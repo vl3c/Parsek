@@ -519,7 +519,7 @@ saves/<save>/Parsek/Race/
 |-----------------------|--------------|
 | Committed, effective recordings: trajectory, part events, ghost snapshot, flag events | Funds, science, reputation and every ledger row except the milestone dates below |
 | Tree topology (so debris and stages replay with their parent) | Contracts, strategies, tech, part purchases |
-| Vessel and mission names | The roster, crew assignments, kerbal stats |
+| Vessel and mission names; one that is a kerbal's name goes out as "Kerbal on EVA" | The roster, crew assignments, kerbal stats |
 | Milestone table: ladder milestone id, game date reached, the recording that reached it | Vessel snapshots used for spawning (rivals never spawn) |
 | Leftovers: which flights left a vessel in the world, from when until when | Rewind points, quicksaves, unmerged flights, an open Re-Fly session |
 | Look, display name, site slot | Supply routes and their cargo |

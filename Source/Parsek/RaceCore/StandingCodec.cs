@@ -86,7 +86,12 @@ namespace Parsek
                 || !TryReadNames(node, NodeVesselName, read.VesselNames, out reason)
                 || !TryReadNames(node, NodeMissionName, read.MissionNames, out reason)
                 || !TryReadMarks(node.GetNode(NodeDisclosure), NodeSaveMark, KeyKind, KeyDetail, read.SaveMarks, out reason))
+            {
+                // What a newer format may hold is not known here, so a value is not bad for it.
+                if (read.FormatClass == RaceFormatClass.Newer)
+                    reason = RaceLinkCodec.ReasonFormatNewer;
                 return false;
+            }
             standing = read;
             return true;
         }

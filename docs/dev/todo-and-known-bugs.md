@@ -5067,9 +5067,12 @@ Decided in it:
   change nothing. The copies hold only what is shared; the output is then cut to one list of keys
   and nodes (`RaceTreeProjection.Shared`), so a key a later build adds stays private.
 - **A kerbal's name never goes out.** A kerbal outside is a vessel with the kerbal's name, so such a
-  recording is shared as "Kerbal on EVA".
-- **Only an open Re-Fly holds everything back.** A flight with unsaved changes, no content hash, an
-  unsafe id or a time that is no number holds back its own mission, whole; a mission this build could
+  recording is shared as "Kerbal on EVA", also when only its snapshot or its start situation says
+  that it is one. A mission or vessel that carries a kerbal's name goes out the same way and keeps
+  its number ("Kerbal on EVA #2"). The names come from every recording of the shared missions (crew
+  end states, recovered crew, both snapshots) and from the stand-ins, whom the end states do not name.
+- **Only an open Re-Fly holds everything back.** A flight with unsaved changes, no content hash, files
+  that could not be read, an unsafe id or a time that is no number holds back its own mission, whole; a mission this build could
   not read at load is named with the reason `inert`.
 - **When the first recording of a mission is not shared**, the earliest shared one is written as the
   root: the reader drops a tree whose root is missing.

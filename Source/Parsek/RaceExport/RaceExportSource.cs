@@ -19,7 +19,7 @@ namespace Parsek
         internal const string ReasonUnsafeId = "unsafe-id";
         /// <summary>The flight has changes that no save has written yet.</summary>
         internal const string ReasonFilesDirty = "files-dirty";
-        /// <summary>The flight names no trajectory file by its content.</summary>
+        /// <summary>The flight names no trajectory file by its content, or its files could not be read.</summary>
         internal const string ReasonNoTrajectory = "no-trajectory";
         internal const string ReasonBadTime = "bad-time";
 
@@ -29,11 +29,12 @@ namespace Parsek
                 return new PublicStateResult { NotReadyReason = ReasonReFly };
 
             IReadOnlyList<Recording> visible = EffectiveState.ComputeERS();
-            var names = new RacePublicNames(visible);
+            Dictionary<RecordingTree, List<Recording>> missions = ByTree(visible);
+            var names = new RacePublicNames(missions.Keys);
             var recordings = new List<PublicRecording>();
             var trees = new List<PublicTree>();
             var notReady = new List<PublicTreeNotReady>();
-            foreach (KeyValuePair<RecordingTree, List<Recording>> mission in ByTree(visible))
+            foreach (KeyValuePair<RecordingTree, List<Recording>> mission in missions)
             {
                 RecordingTree tree = mission.Key;
                 List<Recording> flights = mission.Value;
@@ -86,7 +87,7 @@ namespace Parsek
                 double span = rec.EndUT - rec.StartUT;
                 string reason = !RaceFileNames.IsSafeSharedId(rec.RecordingId) ? ReasonUnsafeId
                     : rec.FilesDirty ? ReasonFilesDirty
-                    : !SidecarContentHash.IsWellFormed(rec.PrecHash) ? ReasonNoTrajectory
+                    : rec.SidecarLoadFailed || !SidecarContentHash.IsWellFormed(rec.PrecHash) ? ReasonNoTrajectory
                     : double.IsNaN(span) || double.IsInfinity(span) ? ReasonBadTime : null;
                 if (reason != null)
                     return reason;
