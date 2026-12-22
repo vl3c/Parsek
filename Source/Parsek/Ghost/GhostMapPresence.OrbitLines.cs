@@ -1024,5 +1024,25 @@ namespace Parsek
                     rawExpandedStart, rawExpandedEnd,
                     startUT, endUT, clampedToStored, shift));
         }
+
+        /// <summary>
+        /// The plan digest (<see cref="Parsek.Reaim.ReaimMemberKey"/>) behind the re-aimed window
+        /// <see cref="ResolveEffectiveMapOrbitSegments(int, string, List{OrbitSegment}, double, GhostPlaybackLogic.LoopUnitSet, out long)"/>
+        /// returned with <paramref name="windowIndex"/>: the member's own, or for a turned later piece
+        /// the transfer member's, whose window it shares. 0 for a recorded list (window -1). A window
+        /// number alone is not a cache key: a loop started again counts from 0 over another schedule.
+        /// </summary>
+        internal static ulong ResolveReaimWindowDigest(
+            int committedIndex, string recordingId, List<OrbitSegment> recorded,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, long windowIndex)
+        {
+            if (windowIndex < 0 || loopUnits == null
+                || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit))
+                return 0UL;
+            Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
+            return key.Eligible
+                ? key.Digest
+                : unit.ResolveReaimMemberKey(unit.TransferMemberRecordingId, unit.TransferMemberSegments).Digest;
+        }
     }
 }

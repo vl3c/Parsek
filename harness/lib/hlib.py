@@ -1381,7 +1381,9 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # key struct of todo MAP-ICON-FRAME-COST landed above it.
     # It moved 757 -> 793 on 2026-12-10: the RunFrame pid copy (CopyFramePids) of the
     # same todo landed above it.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:840"),
+    # It moved 840 -> 849 on 2026-12-22: the own sample clock of overlapping map copies
+    # (todo MAP-COPIES-ON-NEWEST-ORBIT) landed above it.
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:849"),
     ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2855"),
 )
 

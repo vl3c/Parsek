@@ -453,26 +453,30 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## MAP-COPY-BOOKKEEPING: copies of an overlapping mission loop lose their label, can leak, and can break the map camera [FILED 2026-12-22 from the project review, findings MAP1-1, MAP1-2 and MAP1-5; map, medium]
+## ~~MAP-COPY-BOOKKEEPING: copies of an overlapping mission loop lose their label, can leak, and can break the map camera~~ DONE 2026-12-22 (branch `claude/review-small-b`, a flight owed) [FILED 2026-12-22 from the project review, findings MAP1-1, MAP1-2 and MAP1-5; map, medium]
 
-- MAP1-5 (by reading): when the map is focused on an older copy that ends, `RemoveOverlapInstance` (`GhostMapPresence.OverlapInstances.cs` 740) calls `Die()` without `RetargetPlanetariumCameraOffDyingGhost`. GHOST-MAP-SINGLE-REMOVAL-CAMERA-NRE (done v12) saw stock's map throw every frame for that.
-- MAP1-1, MAP1-2: a removed row leaks its copies, and an inserted row makes the copies lose their recording. Tests `MAP1-1`, `MAP1-2`.
-- Fix (S): the retarget call; destroy the copies first in `HandleCommittedRecordingRemoving`; add the shifted copies when the pid index is rebuilt.
-
----
-
-## MAP-COPIES-ON-NEWEST-ORBIT: older copies of a looped mission are drawn on the newest copy's orbit [FILED 2026-12-22 from the project review, finding MAP1-3; map, medium]
-
-- Cause: `ShadowRenderDriver.RunFrame` seeds every copy at the shared time, and `GhostOrbitLinePatch.cs` (547-592) applies it to copies too.
-- Proof: by reading. Flight: V17M, compare each copy's body and orbit with its own cycle time. Fix: skip that seed for copies (S), or seed at each copy's own time.
+- MAP1-5: `RemoveOverlapInstance` calls `RetargetPlanetariumCameraOffDyingGhost` before `Die()`, as the single removal does (GHOST-MAP-SINGLE-REMOVAL-CAMERA-NRE, done v12, saw stock's map throw every frame without it).
+- MAP1-1: `HandleCommittedRecordingRemoving` destroys the removed row's copies first. MAP1-2: `ShiftIndexKeyedPresence` puts the shifted copies back into the pid index.
+- Tests: `OverlapCopyMapTests`. Owed, a flight: the map focused on an older copy until it ends (FW-31's looped mission).
 
 ---
 
-## REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet a map line can be drawn off its orbit or for the previous window [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
+## ~~MAP-COPIES-ON-NEWEST-ORBIT: older copies of a looped mission are drawn on another copy's orbit~~ DONE 2026-12-22 (branch `claude/review-small-b`, a flight owed) [FILED 2026-12-22 from the project review, finding MAP1-3; map, medium]
 
-- MAP2-1: `ResolveLandingTurnedMapOrbitSegments` returns nothing for an orbit arrival, so a burn between two target orbits is anchored to the unturned ones. MAP2-2: the anchor slides a long leg on a tilted orbit. MAP2-3: two caches key a window by number only, so a loop turned off and on shows the old path.
+- Cause, two halves. `ShadowRenderDriver.RunFrame` seeded every copy at the unit's shared clock, one launch's time, and `GhostOrbitIconDrivePatch` applied that orbit to each copy at the copy's own shift. And a copy was given its orbit once, at creation: when its launch left that orbit its span was over, so the icon hid for the rest of the launch.
+- Built: a copy is sampled at its own launch's time (`GhostMapPresence.TryGetOverlapInstanceSampleUT`, the live clock less its registered shift, no unit clock), and is put on its next orbit when its launch leaves the one it has (`ReseedOverlapInstancePastItsOrbit`). Skipping the seed for copies, the fix first filed here, would have left the second half and dropped the Director's traced-path stamp.
+- The boundary-overlap secondary of a launch hold is such a copy too and is now sampled at its own time.
+- Left as they were: a copy made from a state vector or a terminal orbit (no registered shift), and the copies of a recording's own Loop toggle, which the Director never seeded (they do get the next orbit).
+- Tests: `OverlapCopyMapTests`.
+- Owed, a flight. V17M is no host any more: since its 2026-11-10 re-pin its launches do not overlap. It takes a mission loop with a period shorter than its span (FW-31 builds one, but on a single orbit) whose recording changes orbit or body: compare each copy's icon and line with its own launch's time, before and after the change.
+
+---
+
+## REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet a map line can be drawn off its orbit [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
+
+- MAP2-1: `ResolveLandingTurnedMapOrbitSegments` returns nothing for an orbit arrival, so a burn between two target orbits is anchored to the unturned ones. MAP2-2: the anchor slides a long leg on a tilted orbit. ~~MAP2-3: two caches key a window by number only, so a loop turned off and on shows the old path.~~ DONE 2026-12-22 (branch `claude/review-small-b`): the Director's chain key and the run arcs' key carry the window's plan digest (`GhostMapPresence.ResolveReaimWindowDigest`); tests `ReaimWindowCacheKeyTests`.
 - Left from REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS: the 3D ghost of an orbit arrival stands still during the capture burn.
-- Proof: tests `MAP2-1`, `MAP2-2`, `MAP2-3`. Fix: return the turned list for every turned window and turn the leg before anchoring (one change); put the `ReaimWindowDigest` digest in both keys.
+- Proof: tests `MAP2-1`, `MAP2-2`. Fix: return the turned list for every turned window and turn the leg before anchoring (one change).
 
 ---
 

@@ -169,6 +169,13 @@ namespace Parsek
                     ref frameSpawnCount);
             }
 
+            for (int i = 0; i < existing.Count; i++)
+            {
+                if (existing[i] >= firstCycle && existing[i] <= lastCycle)
+                    ReseedOverlapInstancePastItsOrbit(
+                        recIdx, rec, existing[i], currentUT, liveLaunchMatchedAnchorOfActiveMember);
+            }
+
             int spawnBudget = GhostPlayback.MaxSpawnsPerFrame - frameSpawnCount;
             if (spawnBudget < 0) spawnBudget = 0;
 
@@ -766,6 +773,72 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A copy is seeded on the orbit its launch is on when it is made, and nothing else reseeds it.
+        /// When its own launch has left that orbit's time span, this puts the copy on the orbit it is on
+        /// now, at the copy's own loop shift. Between two orbits, or on a stretch with none, the copy
+        /// keeps what it has and its icon stays hidden by the old span. Only a segment-seeded copy (one
+        /// with a registered shift and span) is touched.
+        /// </summary>
+        private static void ReseedOverlapInstancePastItsOrbit(
+            int recIdx, Recording rec, long cycle, double currentUT, bool liveLaunchMatchedAnchorOfActiveMember)
+        {
+            if (!overlapInstanceVessels.TryGetValue((recIdx, cycle), out Vessel vessel) || vessel == null
+                || vessel.orbitDriver == null)
+                return;
+            uint pid = vessel.persistentId;
+            if (!ghostOrbitEpochShift.TryGetValue(pid, out double shift)
+                || !ghostOrbitBounds.TryGetValue(pid, out var bounds)
+                || (currentUT >= bounds.startUT && currentUT <= bounds.endUT))
+                return;
+
+            int cachedStateVectorIndex = -1;
+            TrackingStationGhostSource source = ResolveMapPresenceGhostSource(
+                rec,
+                false,
+                IsMaterializedForMapPresence(rec),
+                currentUT - shift,
+                true,
+                null, // asked on every frame of a gap: no decision line of its own
+                ref cachedStateVectorIndex,
+                out OrbitSegment segment,
+                out _,
+                out _,
+                recordingIndex: recIdx,
+                loopMemberInWindow: true,
+                liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember);
+            if ((source != TrackingStationGhostSource.Segment && source != TrackingStationGhostSource.EndpointTail)
+                || (segment.startUT + shift == bounds.startUT && segment.endUT + shift == bounds.endUT))
+                return;
+
+            // The propagate record belongs to the old orbit (the same drop TryRepointOverlapInstance does).
+            ghostIconDrivePropagation.Remove(pid);
+            ApplyOrbitToVessel(vessel, segment,
+                string.Format(ic, "overlap instance rec=#{0} cycle={1} (source={2}, next orbit)", recIdx, cycle, source),
+                shift, rec);
+            ParsekLog.VerboseRateLimited(Tag, "overlap-reseed-" + recIdx.ToString(ic),
+                string.Format(ic,
+                    "Overlap copy moved to its next orbit rec=#{0} \"{1}\" cycle={2} pid={3} source={4} " +
+                    "effUT={5:F1} loopShift={6:F1} segment=[{7:F1},{8:F1}]",
+                    recIdx, rec.VesselName ?? "(null)", cycle, pid, source, currentUT - shift, shift,
+                    segment.startUT, segment.endUT),
+                2.0);
+        }
+
+        /// <summary>
+        /// The recorded UT the copy with <paramref name="pid"/> is at: the live UT less the shift of its
+        /// own launch. False for any other ghost, and for a copy with no registered shift (a state-vector
+        /// or terminal-orbit copy, which stock flies on the live clock).
+        /// </summary>
+        internal static bool TryGetOverlapInstanceSampleUT(uint pid, double currentUT, out double sampleUT)
+        {
+            sampleUT = currentUT;
+            if (!IsOverlapInstanceVesselPid(pid) || !ghostOrbitEpochShift.TryGetValue(pid, out double shift))
+                return false;
+            sampleUT = currentUT - shift;
+            return true;
+        }
+
+        /// <summary>
         /// Remove ONE per-instance overlap map ProtoVessel for (recIdx, cycle): Die() the vessel,
         /// drop all per-pid map entries, and clear the store slot. Mirrors
         /// <see cref="RemoveGhostVesselForRecording"/> but keyed on the (recIdx, cycle) instance and
@@ -780,6 +853,9 @@ namespace Parsek
 
             if (vessel != null)
             {
+                // As RemoveGhostVesselForRecording: a map camera centred on the copy moves on before
+                // Die() destroys its map object.
+                RetargetPlanetariumCameraOffDyingGhost(vessel, reason);
                 BeginGhostTeardown();
                 try { vessel.Die(); }
                 catch (Exception ex)

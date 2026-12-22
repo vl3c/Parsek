@@ -1928,6 +1928,9 @@ namespace Parsek
         /// </summary>
         internal static void HandleCommittedRecordingRemoving(int index)
         {
+            // The copies of an overlapping loop live in a store of their own, which the reindex drops
+            // the removed row from: a copy still flying then could never be removed.
+            DestroyAllOverlapInstancesForRecording(index, "committed-removed");
             bool hadProto = vesselsByRecordingIndex.ContainsKey(index);
             bool hadFlightEntries = flightPendingMapVessels.ContainsKey(index)
                 || flightPlacedMapVessels.ContainsKey(index)
@@ -2025,6 +2028,11 @@ namespace Parsek
             {
                 if (kv.Value != null)
                     vesselPidToRecordingIndex[kv.Value.persistentId] = kv.Key;
+            }
+            foreach (var kv in overlapInstanceVessels)
+            {
+                if (kv.Value != null)
+                    vesselPidToRecordingIndex[kv.Value.persistentId] = kv.Key.recIdx;
             }
 
             if (flightChainMapOwner.Count > 0)

@@ -392,10 +392,10 @@ namespace Parsek.Tests
             string normalized = CollapseWhitespace(StripLineComments(ReadShadowRenderDriverSource()));
 
             Assert.Contains("if (phaseChain != null)", normalized);
-            Assert.Contains("ChainSampler.Sample(phaseChain, currentUT, units)", normalized);
+            Assert.Contains("ChainSampler.Sample(phaseChain, sampleLiveUT, sampleUnits)", normalized);
             // The fenced exception fallback: warn + assembler sample.
             Assert.Contains("WarnSpineAssemblerFallback(pid, traj.RecordingId, currentUT);", normalized);
-            Assert.Contains("ChainSampler.Sample(chain, currentUT, units)", normalized);
+            Assert.Contains("ChainSampler.Sample(chain, sampleLiveUT, sampleUnits)", normalized);
         }
 
         // The swapped spine is THREE files (ShadowRenderDriver + ChainSampler + GhostRenderDirector); the

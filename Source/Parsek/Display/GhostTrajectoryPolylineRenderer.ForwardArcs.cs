@@ -1024,18 +1024,24 @@ namespace Parsek.Display
         /// static, but a re-aim window rollover swaps the EFFECTIVE geometry without changing the recorded
         /// segment count, so <paramref name="reaimWindowIndex"/> (the <c>ResolveEffectiveMapOrbitSegments</c>
         /// out window index, also the <c>ShadowRenderDriver.BuildChainSignature</c> discriminator) MUST be
-        /// part of the key or a stale wrong-aimed arc would survive the rollover. The selected indices are
+        /// part of the key or a stale wrong-aimed arc would survive the rollover. A window number names a
+        /// window of one schedule only (a loop started again counts from 0), so
+        /// <paramref name="reaimWindowDigest"/> (<see cref="GhostMapPresence.ResolveReaimWindowDigest"/>,
+        /// 0 outside a re-aimed window) is part of it too. The selected indices are
         /// emitted in ascending order (the selector scans ascending), so the key is order-stable. Pure;
         /// xUnit-testable.
         /// </summary>
         internal static string BuildForwardArcKey(
-            List<int> selectedSegmentIndices, long reaimWindowIndex)
+            List<int> selectedSegmentIndices, long reaimWindowIndex, ulong reaimWindowDigest = 0UL)
         {
             string indices = selectedSegmentIndices == null || selectedSegmentIndices.Count == 0
                 ? "-"
                 : string.Join(",", selectedSegmentIndices);
-            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "{0}|{1}", indices, reaimWindowIndex);
+            return reaimWindowDigest == 0UL
+                ? string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "{0}|{1}", indices, reaimWindowIndex)
+                : string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "{0}|{1}:{2:x}", indices, reaimWindowIndex, reaimWindowDigest);
         }
 
         /// <summary>

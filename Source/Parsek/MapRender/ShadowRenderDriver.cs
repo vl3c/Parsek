@@ -413,13 +413,10 @@ namespace Parsek.MapRender
                     }
 
                     // Resolve this member's trimmed render window (interval-level start/end trim if it
-                    // belongs to a unit). Integration #2: overlap members are NO LONGER skipped here. On
-                    // the map there is no per-instance model — an overlapping mission renders as exactly
-                    // ONE ghost at the SELECTED cycle's span-clock head-UT, which ChainSampler.Sample
-                    // resolves through the SAME pure clock (ResolveTrackingStationSampleUT, driven by the
-                    // unit's span-raised CadenceSeconds) the legacy single head uses. So an overlap member
-                    // flows through the normal assemble→sample→decide path like any faithful single
-                    // instance. Re-aim is still decided PER ACTIVE SEGMENT after Decide (below).
+                    // belongs to a unit). Overlap members flow through the same assemble, sample, decide
+                    // path as any single instance; a mission that overlaps itself has one map vessel per
+                    // launch, each sampled at its own launch's time (sampleLiveUT below). Re-aim is still
+                    // decided PER ACTIVE SEGMENT after Decide (below).
                     ShadowScope scope = ClassifyOverlapForMember(
                         units, idx, out double wStart, out double wEnd, traj.StartUT, traj.EndUT);
                     if (scope == ShadowScope.SkipOverlap)
@@ -438,11 +435,21 @@ namespace Parsek.MapRender
                     // geometry byte-matches the assembler (Phase-2 parity). The director's prior-intent
                     // gap-hold is shared (one priorIntentByPid map).
                     priorIntentByPid.TryGetValue(pid, out GhostRenderIntent prior);
+                    // A mission loop's overlap copy flies its own launch: it is sampled at the recorded
+                    // time its icon is driven at (its own loop shift), with no unit, so the clock is the
+                    // identity. The unit's shared clock answers for one launch only, and would seed every
+                    // copy with that launch's orbit.
+                    double sampleLiveUT = currentUT;
+                    GhostPlaybackLogic.LoopUnitSet sampleUnits = units;
+                    bool ownLaunchClock = units != null && units.IsMember(idx)
+                        && GhostMapPresence.TryGetOverlapInstanceSampleUT(pid, currentUT, out sampleLiveUT);
+                    if (ownLaunchClock)
+                        sampleUnits = null;
                     GhostSample sample;
                     GhostRenderIntent intent;
                     if (phaseChain != null)
                     {
-                        sample = ChainSampler.Sample(phaseChain, currentUT, units);
+                        sample = ChainSampler.Sample(phaseChain, sampleLiveUT, sampleUnits);
                         intent = GhostRenderDirector.Decide(sample, prior, traj.VesselName);
                     }
                     else
@@ -453,7 +460,7 @@ namespace Parsek.MapRender
                         // (NOT tracing-gated - it is a correctness signal - but one-shot so it cannot
                         // flood). This is the ONLY route to the assembler sample post-5b.
                         WarnSpineAssemblerFallback(pid, traj.RecordingId, currentUT);
-                        sample = ChainSampler.Sample(chain, currentUT, units);
+                        sample = ChainSampler.Sample(chain, sampleLiveUT, sampleUnits);
                         intent = GhostRenderDirector.Decide(sample, prior, traj.VesselName);
                     }
                     // M-A7 render-composition DWELL capture (capture point 3): the Director stamp is
@@ -531,7 +538,9 @@ namespace Parsek.MapRender
                             Seg = intent.Payload.Conic,
                             BodyName = intent.FrameBodyName
                         };
-                        if (units != null && units.TryGetUnitForMember(idx, out GhostPlaybackLogic.LoopUnit seedUnit))
+                        // A copy on its own launch's time reads that shift, not the unit's shared clock.
+                        if (!ownLaunchClock && units != null
+                            && units.TryGetUnitForMember(idx, out GhostPlaybackLogic.LoopUnit seedUnit))
                             seedLoopUnitByPid[pid] = seedUnit;
                         else
                             seedLoopUnitByPid.Remove(pid);
@@ -670,7 +679,9 @@ namespace Parsek.MapRender
             if (bridged)
                 CoastBridgePlayback.NoteMapUse(traj.RecordingId, CoastBridgePlayback.SiteDirector);
 
-            ChainSignatureKey key = ChainSignatureKey.Of(traj, wStart, wEnd, windowIndex, bridgeCount);
+            ulong windowDigest = GhostMapPresence.ResolveReaimWindowDigest(
+                idx, traj.RecordingId, recorded, units, windowIndex);
+            ChainSignatureKey key = ChainSignatureKey.Of(traj, wStart, wEnd, windowIndex, bridgeCount, windowDigest);
             if (chainByPid.TryGetValue(pid, out CachedChain cached) && cached.Key.Matches(key))
             {
                 chainHasReaimedSegments = cached.HasReaimedSegments;
@@ -722,7 +733,7 @@ namespace Parsek.MapRender
                     "phase-chain build threw for rec={0}: {1}", traj?.RecordingId ?? "?", ex.Message));
             }
 
-            string sig = BuildChainSignature(traj, wStart, wEnd, windowIndex);
+            string sig = BuildChainSignature(traj, wStart, wEnd, windowIndex, windowDigest);
             chainByPid[pid] = new CachedChain
             {
                 Key = key,
@@ -852,12 +863,17 @@ namespace Parsek.MapRender
         // the cache and the stale prior-window chain would keep rendering. windowIndex = -1 for every
         // non-re-aim member, so the token is constant there and the signature is identical to the pre-wiring
         // shape modulo the trailing "|w-1" (still unique per member, still rebuilds on the same triggers).
+        // A window number names a window of ONE schedule: a loop started again counts from 0 over another
+        // departure, so a re-aimed window's plan digest (0 otherwise, and then not written) follows it.
         internal static string BuildChainSignature(
-            IPlaybackTrajectory traj, double wStart, double wEnd, long windowIndex)
+            IPlaybackTrajectory traj, double wStart, double wEnd, long windowIndex, ulong windowDigest = 0UL)
         {
-            return string.Format(CultureInfo.InvariantCulture, "{0}|{1:R}|{2:R}|{3}|{4}|w{5}",
+            string sig = string.Format(CultureInfo.InvariantCulture, "{0}|{1:R}|{2:R}|{3}|{4}|w{5}",
                 traj.RecordingId ?? "?", wStart, wEnd,
                 traj.OrbitSegments?.Count ?? 0, traj.Points?.Count ?? 0, windowIndex);
+            return windowDigest == 0UL
+                ? sig
+                : sig + ":" + windowDigest.ToString("x", CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -865,8 +881,8 @@ namespace Parsek.MapRender
         /// signature strings are equal (or, for a window bound that formats alike from different
         /// bits, when they differ, which only costs a rebuild): the recording id ordinally (null
         /// reads as the signature's "?"), each window bound by its bits ("R" round-trips a
-        /// double, so equal strings mean equal bits; every NaN prints "NaN"), and the counts and
-        /// window index as integers.
+        /// double, so equal strings mean equal bits; every NaN prints "NaN"), and the counts,
+        /// window index and window digest as integers.
         /// </summary>
         internal readonly struct ChainSignatureKey
         {
@@ -876,9 +892,10 @@ namespace Parsek.MapRender
             internal readonly int OrbitSegmentCount;
             internal readonly int PointCount;
             internal readonly long WindowIndex;
+            internal readonly ulong WindowDigest;
 
             internal ChainSignatureKey(string recordingId, double windowStartUT, double windowEndUT,
-                int orbitSegmentCount, int pointCount, long windowIndex)
+                int orbitSegmentCount, int pointCount, long windowIndex, ulong windowDigest)
             {
                 RecordingId = recordingId ?? "?";
                 WindowStartUT = windowStartUT;
@@ -886,6 +903,7 @@ namespace Parsek.MapRender
                 OrbitSegmentCount = orbitSegmentCount;
                 PointCount = pointCount;
                 WindowIndex = windowIndex;
+                WindowDigest = windowDigest;
             }
 
             /// <summary>
@@ -893,10 +911,11 @@ namespace Parsek.MapRender
             /// the recorded orbit segments (0 reads exactly as the recording alone).
             /// </summary>
             internal static ChainSignatureKey Of(
-                IPlaybackTrajectory traj, double wStart, double wEnd, long windowIndex, int bridgeCount)
+                IPlaybackTrajectory traj, double wStart, double wEnd, long windowIndex, int bridgeCount,
+                ulong windowDigest = 0UL)
             {
                 return new ChainSignatureKey(traj.RecordingId, wStart, wEnd,
-                    (traj.OrbitSegments?.Count ?? 0) + bridgeCount, traj.Points?.Count ?? 0, windowIndex);
+                    (traj.OrbitSegments?.Count ?? 0) + bridgeCount, traj.Points?.Count ?? 0, windowIndex, windowDigest);
             }
 
             /// <summary>True when the signature of <paramref name="other"/> is this one's. Pure.</summary>
@@ -905,6 +924,7 @@ namespace Parsek.MapRender
                 return OrbitSegmentCount == other.OrbitSegmentCount
                     && PointCount == other.PointCount
                     && WindowIndex == other.WindowIndex
+                    && WindowDigest == other.WindowDigest
                     && SameBits(WindowStartUT, other.WindowStartUT)
                     && SameBits(WindowEndUT, other.WindowEndUT)
                     && string.Equals(RecordingId, other.RecordingId, System.StringComparison.Ordinal);

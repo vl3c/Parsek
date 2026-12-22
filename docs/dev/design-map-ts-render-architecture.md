@@ -377,7 +377,7 @@ Per ghost, per frame, in one owned pipeline (no side-channel):
 ```
 PlaybackResolver.RunFrame(ghost):                       (= ShadowRenderDriver.RunFrame, renamed)
   traj      = ResolveTrajectory(ghost)                  // faithful or ReaimedTrajectory
-  chain     = GetOrBuildPhaseChain(traj, signature)     // CACHED by BuildChainSignature (+ |w{window})
+  chain     = GetOrBuildPhaseChain(traj, signature)     // CACHED by BuildChainSignature (+ |w{window}:{plan digest})
               -> PhaseFactory builds TrajectoryPhase[] from env-class (faithful) or ReaimMissionPlan
   sampleUt  = ChainSampler.Sample(chain, liveUt)        // span clock: ResolveTrackingStationSampleUT
   intent    = GhostRenderDirector.Decide(sample, prior) // 3-case switch: InSegment | InteriorGap | Outside
@@ -555,10 +555,14 @@ the others are sequenced by the span clock and the existing presence lifecycle.
 
 ### 11.3 Composition & playback
 
-- **Overlap (N simultaneous instances of one looping mission):** `PhaseChain` carries an `InstanceKey`,
-  but map/TS render exactly **one** ghost for the whole overlapping mission at the **selected cycle's**
-  span-clock head-UT (N-instance is flight-mesh-only; the model leaves the slot for flight adoption).
-  Caveat: an overlap member sitting at a seam gap holds prior intent, so the single rendered ghost can
+- **Overlap (N simultaneous instances of one looping mission):** each launch has its own map ProtoVessel
+  (`GhostMapPresence.OverlapInstances.cs`), and `RunFrame` samples each at **its own launch's** recorded
+  time: the live UT less the copy's registered loop shift, with no unit clock
+  (`TryGetOverlapInstanceSampleUT`). The unit's shared clock answers for one launch only. The copy's
+  stock orbit follows the same time: when its launch leaves the orbit it holds, the overlap sweep puts it
+  on the next (`ReseedOverlapInstancePastItsOrbit`). A copy with no registered shift (seeded from a state
+  vector or a terminal orbit) is still sampled on the shared clock.
+  Caveat: an overlap member sitting at a seam gap holds prior intent, so its ghost can
   appear frozen — the "overlap renders nothing (gap-hold)" symptom.
 - **v1 cross-member story (concrete):** a looped multi-member mission renders as **N independent
   `PhaseChain`s sequenced by the span clock**; the **only** cross-member geometric seam built in v1 is
@@ -630,11 +634,11 @@ Demonstrates completeness; "where" names the owning phase/treatment/seam/lifecyc
 | Camera focus / target a ghost across swap | partial | `SuppressedMarker` not targetable; re-home focus anchor (§11.2) |
 | Warp through HoldPhase / loiter / descent re-anchor | gap→addressed | `HoldPhase.CoversUt` warp-step-safe (§11.3) |
 | Warp-reseed-lag at SOI / orbit-raise gaps | covered | `InInteriorGap` hold + SOI-block + CoMD re-snap (§11.4) |
-| Warp across a re-aim synodic window boundary | covered | `\|w{window}` chain-signature token |
+| Warp across a re-aim synodic window boundary | covered | `\|w{window}` chain-signature token, with the window's plan digest (a loop started again counts windows from 0) |
 | Loop a single recording | covered | span clock |
 | Loop a whole multi-member mission | covered | N independent `PhaseChain`s on the span clock (§11.3) |
 | Looping mission while player flies live nearby | covered | disjoint tree indices |
-| Overlap (N instances) | partial | one ghost at the selected cycle head; gap-hold caveat (§11.3) |
+| Overlap (N instances) | covered | one ghost per launch, each at its own launch's time; gap-hold caveat (§11.3) |
 | Loiter compression / arrival hold / loiter trim | covered | span-clock transforms |
 | Chain continuation across vessel switches | partial | `SwitchContinuation` seam — deferred to MissionComposite (§6.1, §17) |
 | Mixed faithful + re-aimed members | covered | provenance per-phase by the producer (§7) |
