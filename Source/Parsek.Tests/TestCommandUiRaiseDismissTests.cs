@@ -549,7 +549,7 @@ namespace Parsek.Tests
             string full = Path.Combine(root, "Source", "Parsek",
                                        relPath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(full), "missing source file " + full);
-            return File.ReadAllText(full);
+            return SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(full));
         }
     }
 }

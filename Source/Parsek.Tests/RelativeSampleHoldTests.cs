@@ -387,7 +387,7 @@ namespace Parsek.Tests
 
         private static string Prepared(string path)
         {
-            return SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            return SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
         }
 
         private static string MethodBody(string file, string signature)

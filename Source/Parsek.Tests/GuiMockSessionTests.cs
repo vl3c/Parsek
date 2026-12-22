@@ -38,6 +38,7 @@ namespace Parsek.Tests
             // claim: nothing outside the armed seam can create a session, and with none
             // every declared site answers false without logging.
             Assert.False(GuiMockSession.IsLive);
+            Assert.NotEmpty(GuiMockSession.SuppressionSites);
             foreach (GuiMockSuppressionSite site in GuiMockSession.SuppressionSites)
             {
                 Assert.False(GuiMockSession.Suppressed(site),
@@ -51,6 +52,7 @@ namespace Parsek.Tests
         public void EverySuppressionSiteNamesASupportedWindowAndIsUniquelyKeyed()
         {
             var sites = new HashSet<string>(StringComparer.Ordinal);
+            Assert.NotEmpty(GuiMockSession.SuppressionSites);
             foreach (GuiMockSuppressionSite site in GuiMockSession.SuppressionSites)
             {
                 Assert.True(sites.Add(site.Site),

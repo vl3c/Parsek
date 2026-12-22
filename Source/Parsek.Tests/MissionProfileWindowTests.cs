@@ -403,8 +403,9 @@ namespace Parsek.Tests
             List<MissionProfileRow> main = p.Rows.Where(r => r.Kind == MissionProfileRowKind.Phase && lineKeys.Contains(r.ParentKey)).ToList();
             Assert.NotEmpty(main);
             Assert.All(main, r => Assert.True(MissionProfileWindowUI.IsStrongRow(r), r.Element));
-            Assert.All(p.Rows.Where(r => r.Kind == MissionProfileRowKind.Event),
-                r => Assert.False(MissionProfileWindowUI.IsStrongRow(r), r.Element));
+            List<MissionProfileRow> events = p.Rows.Where(r => r.Kind == MissionProfileRowKind.Event).ToList();
+            Assert.NotEmpty(events);
+            Assert.All(events, r => Assert.False(MissionProfileWindowUI.IsStrongRow(r), r.Element));
         }
 
         // catches: an empty or "-" Spent cell drawn orange, or a figure left white (design 2.3).

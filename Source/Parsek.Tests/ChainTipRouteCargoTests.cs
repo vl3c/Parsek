@@ -586,7 +586,7 @@ namespace Parsek.Tests
             Assert.Single(parsek.GetNodes(RetiredRouteCargoStore.NodeName));
             // The stash moved out of the ledger file: it persists with the routes.
             Assert.True(Ledger.SaveToFile(path));
-            Assert.DoesNotContain(RetiredRouteCargoStore.NodeName, File.ReadAllText(path));
+            Assert.DoesNotContain(RetiredRouteCargoStore.NodeName, SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)));
 
             RetiredRouteCargoStore.ResetForTesting();
             RouteStore.LoadRoutesFrom(parsek);
@@ -1152,8 +1152,8 @@ namespace Parsek.Tests
         {
             // VesselSpawner is a partial class; read every split file as one text.
             string text = (Path.GetFileName(path) == "VesselSpawner.cs"
-                ? VesselSpawnerSourceFiles.ReadAll(Path.GetDirectoryName(path))
-                : File.ReadAllText(path)).Replace("\r\n", "\n");
+                ? SourceScanText.StripCSharpComments(VesselSpawnerSourceFiles.ReadAll(Path.GetDirectoryName(path)))
+                : SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path))).Replace("\r\n", "\n");
             int at = text.IndexOf(anchor, StringComparison.Ordinal);
             Assert.True(at >= 0, "anchor not found in " + Path.GetFileName(path) + ": " + anchor);
             // The call must follow the anchor within the same method (before the next member).
@@ -1581,8 +1581,9 @@ namespace Parsek.Tests
             {
                 if (file.StartsWith(inGameTests, StringComparison.OrdinalIgnoreCase))
                     continue;
-                string text = ParsekDialogNamePrefixSourceGateTests.StripComments(
-                    File.ReadAllText(file).Replace("\r\n", "\n"));
+                string raw = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(file));
+                if (!SourceScanText.HoldsAny(raw, "RespawnVessel", "SpawnAtPosition")) continue;
+                string text = ParsekDialogNamePrefixSourceGateTests.StripComments(raw.Replace("\r\n", "\n"));
                 int count = call.Matches(text).Count - declaration.Matches(text).Count;
                 string key = spawnerFiles.Contains(Path.GetFullPath(file))
                     ? "VesselSpawner.cs" : Path.GetFileName(file);

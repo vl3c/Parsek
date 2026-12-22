@@ -13,8 +13,9 @@ Stdlib only; ASCII only; no em dashes.
 import importlib.util
 import os
 import re
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 HARNESS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILDER = os.path.join(HARNESS_ROOT, "tools", "build_refly_a_recorded_replay_scope.py")
@@ -97,8 +98,7 @@ class ReplayScopeFixtureTests(unittest.TestCase):
         self.assertNotIn(pid, live)
 
     def test_fw15_flies_this_fixture_on_the_pod_tip(self):
-        with open(FW15, "rb") as fh:
-            spec = tomllib.load(fh)
+        spec = load_toml(FW15)
         self.assertEqual("fixtures/saves/" + self.builder.TARGET, spec["fixture"]["saveTemplate"])
         starts = [s for s in spec["driver"]["steps"]
                   if s["cmd"] == "FarWatch" and s.get("args", {}).get("op") == "start"]

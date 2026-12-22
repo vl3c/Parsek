@@ -297,8 +297,8 @@ namespace Parsek.Tests
         {
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string orbit = System.IO.File.ReadAllText(System.IO.Path.Combine(
-                root, "Source", "Parsek", "Controllers", "ParsekFlightGhostPositioner.Orbit.cs"));
+            string orbit = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "Controllers", "ParsekFlightGhostPositioner.Orbit.cs")));
 
             Assert.Contains("planetTurnSeconds: planetTurnSeconds);", orbit);
             Assert.Contains("bool isLoopCycle = state != null && state.loopCycleIndex >= 0;", orbit);
@@ -308,8 +308,8 @@ namespace Parsek.Tests
             int orbitEntry = orbit.IndexOf("mode = ParsekFlight.GhostPosMode.Orbit,", StringComparison.Ordinal);
             Assert.True(turnedReturn > 0 && turnedReturn < orbitEntry);
 
-            string continuity = System.IO.File.ReadAllText(System.IO.Path.Combine(
-                root, "Source", "Parsek", "Controllers", "ParsekFlightGhostPositioner.OrbitTailContinuity.cs"));
+            string continuity = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "Controllers", "ParsekFlightGhostPositioner.OrbitTailContinuity.cs")));
             Assert.Contains("Vector3d orbitAtAnchor = planetTurn.Apply(", continuity);
         }
     }

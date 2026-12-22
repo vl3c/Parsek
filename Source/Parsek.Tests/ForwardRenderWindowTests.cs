@@ -297,7 +297,7 @@ namespace Parsek.Tests
             string path = LocatePolylineRendererSource();
             Assert.True(File.Exists(path), $"GhostTrajectoryPolylineRenderer.cs not found at {path}");
 
-            string prepared = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            string prepared = SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
             int callIdx = prepared.IndexOf(
                 "ForwardRenderWindow.ComputeForwardWindow(", StringComparison.Ordinal);
             Assert.True(callIdx >= 0,
@@ -502,7 +502,7 @@ namespace Parsek.Tests
         public void ForwardWindowCall_PassesTheChainDataStart()
         {
             string path = LocatePolylineRendererSource();
-            string prepared = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            string prepared = SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
             int callIdx = prepared.IndexOf(
                 "ForwardRenderWindow.ComputeForwardWindow(", StringComparison.Ordinal);
             Assert.True(callIdx >= 0);

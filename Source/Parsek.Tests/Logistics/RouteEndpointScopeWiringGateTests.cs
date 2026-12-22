@@ -49,6 +49,7 @@ namespace Parsek.Tests.Logistics
             int sites = 0;
             foreach (KeyValuePair<string, string> file in ProductionSources())
             {
+                if (!SourceScanText.HoldsAny(file.Value, ScopedTypes.Keys.ToArray())) continue;
                 string prepared = SourceScanText.StripCommentsAndMaskLiterals(file.Value);
                 foreach (Match m in ScopedConstruction.Matches(prepared))
                 {
@@ -303,7 +304,7 @@ namespace Parsek.Tests.Logistics
                 {
                     continue;
                 }
-                yield return new KeyValuePair<string, string>(rel, File.ReadAllText(path));
+                yield return new KeyValuePair<string, string>(rel, SourceTextCache.ReadAllText(path));
             }
         }
 

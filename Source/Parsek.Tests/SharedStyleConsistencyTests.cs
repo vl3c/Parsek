@@ -99,16 +99,16 @@ namespace Parsek.Tests
             foreach (string f in files.Concat(RecordingsTableUISourceFiles.SplitFileNames)
                          .Concat(MissionsWindowUISourceFiles.SplitFileNames))
             {
-                string code = StripComments(ReadSource("UI", f));
+                string code = ReadSource("UI", f);
                 Assert.DoesNotContain("SelectiveSpawnUI.FormatCountdown", code);
                 Assert.DoesNotContain("FormatCountdownCompact", code);
                 Assert.DoesNotContain("\"T- \"", code);
                 Assert.DoesNotContain("\"T-\"", code);
             }
             Assert.Contains("ParsekTimeFormat.FormatCountdown(delta)",
-                StripComments(ReadSource("UI", "SpawnControlUI.cs")));
+                ReadSource("UI", "SpawnControlUI.cs"));
             Assert.Contains("ParsekTimeFormat.FormatCountdown(entryUT - currentUT)",
-                StripComments(ReadSource("UI", "TimelineWindowUI.cs")));
+                ReadSource("UI", "TimelineWindowUI.cs"));
         }
 
         [Fact]
@@ -128,17 +128,17 @@ namespace Parsek.Tests
         public void TheCountdownCellsAreDrawnInTheHouseAmber()
         {
             Assert.Equal(ParsekUI.CountdownTextColor, MissionsWindowUI.LoopPeriodClampColor);
-            string spawn = Dense(StripComments(ReadSource("UI", "SpawnControlUI.cs")));
+            string spawn = Dense(ReadSource("UI", "SpawnControlUI.cs"));
             Assert.Contains("GUI.contentColor=ParsekUI.CountdownTextColor;GUILayout.Label(ParsekTimeFormat.FormatCountdown(delta)", spawn);
             // The Status word "Leaves" names a departure still ahead: amber, not the palette yellow.
             Assert.Contains("caseSpawnCandidateStatus.Leaves:returnParsekUI.CountdownTextColor;", spawn);
             Assert.DoesNotContain("StatusColorKind.Yellow", spawn);
-            string timeline = Dense(StripComments(ReadSource("UI", "TimelineWindowUI.cs")));
+            string timeline = Dense(ReadSource("UI", "TimelineWindowUI.cs"));
             Assert.Contains("timelineCountdownStyle.normal.textColor=ParsekUI.CountdownTextColor;", timeline);
             Assert.Contains("GUILayout.Label(time,showCountdownTime?timelineCountdownStyle:style,", timeline);
-            string logistics = Dense(StripComments(ReadLogisticsWindowClass()));
+            string logistics = Dense(ReadLogisticsWindowClass());
             Assert.Contains("nextAmberStyle.normal.textColor=ParsekUI.CountdownTextColor;", logistics);
-            string recordings = Dense(StripComments(ReadRecordingsTableClass()));
+            string recordings = Dense(ReadRecordingsTableClass());
             Assert.Contains("statusStyleFuture.normal.textColor=ParsekUI.CountdownTextColor;", recordings);
         }
 
@@ -150,9 +150,9 @@ namespace Parsek.Tests
             Assert.Equal(new UnityEngine.Color(0.78f, 0.78f, 0.78f), ParsekUI.MutedTextColor);
             Assert.Equal(ParsekUI.MutedTextColor, MissionsWindowUI.MissionSummaryTextColor);
             Assert.Contains("detailStyle.normal.textColor=ParsekUI.MutedTextColor;",
-                Dense(StripComments(ReadLogisticsWindowClass())));
+                Dense(ReadLogisticsWindowClass()));
             Assert.Contains("textColor=ParsekUI.MutedTextColor",
-                Dense(StripComments(ReadSource("UI", "KerbalsWindowUI.cs"))));
+                Dense(ReadSource("UI", "KerbalsWindowUI.cs")));
         }
 
         [Fact]
@@ -164,7 +164,7 @@ namespace Parsek.Tests
             // Control departing orange carry meanings of their own and are not in this set.)
             foreach (string f in new[] { "KerbalsWindowUI.cs", "TimelineWindowUI.cs", "TestRunnerUI.cs" })
             {
-                string code = StripComments(ReadSource("UI", f));
+                string code = ReadSource("UI", f);
                 foreach (Match m in Regex.Matches(code, @"new Color\(([^)]*)\)"))
                 {
                     string args = Regex.Replace(m.Groups[1].Value, @"\s+", "");
@@ -205,7 +205,7 @@ namespace Parsek.Tests
             {
                 if (Path.GetFileName(f).StartsWith("StockUi", StringComparison.Ordinal))
                     continue;
-                string code = StripComments(File.ReadAllText(f));
+                string code = StripComments(SourceTextCache.ReadAllText(f));
                 Assert.False(code.Contains("\"(none)\""), Path.GetFileName(f) + " draws \"(none)\"");
             }
         }
@@ -219,7 +219,7 @@ namespace Parsek.Tests
             // Mission Log and the Route History) draw the table - headers, then the one grey
             // sentence as the body row - then the hover strip and Close at the bottom, with
             // no early return before the table.
-            string code = Dense(StripComments(ReadSource("UI", "StructureListWindowUI.cs")));
+            string code = Dense(ReadSource("UI", "StructureListWindowUI.cs"));
             Assert.DoesNotContain("DrawsTableWhenEmpty", code);
             string window = MethodBody(code, "privatevoidDrawWindow(intwindowID)");
             Assert.DoesNotContain("return;", window);
@@ -264,7 +264,7 @@ namespace Parsek.Tests
             Assert.True(Directory.GetFiles(SourceDir("UI"), "*.cs").Length >= 90, "UI/ scan floor: the UI module folder moved or emptied");
             foreach (string f in Directory.GetFiles(SourceDir("UI"), "*.cs"))
             {
-                string code = StripComments(File.ReadAllText(f));
+                string code = StripComments(SourceTextCache.ReadAllText(f));
                 Assert.False(code.Contains("\"GoTo\""), Path.GetFileName(f) + " still labels a button \"GoTo\"");
             }
         }
@@ -284,25 +284,24 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(SourceDir(sub), file);
             Assert.True(File.Exists(path), "source not found: " + path);
-            return File.ReadAllText(path).Replace("\r\n", "\n");
+            return StripComments(SourceTextCache.ReadAllText(path).Replace("\r\n", "\n"));
         }
 
         // RecordingsTableUI is a partial class: a whole-file gate reads every file of it.
         private static string ReadRecordingsTableClass() =>
-            RecordingsTableUISourceFiles.ReadAll(SourceDir("UI")).Replace("\r\n", "\n");
+            StripComments(RecordingsTableUISourceFiles.ReadAll(SourceDir("UI")).Replace("\r\n", "\n"));
 
         // MissionsWindowUI and LogisticsWindowUI are partial classes too.
         private static string ReadMissionsWindowClass() =>
-            MissionsWindowUISourceFiles.ReadAll(SourceDir("UI")).Replace("\r\n", "\n");
+            StripComments(MissionsWindowUISourceFiles.ReadAll(SourceDir("UI")).Replace("\r\n", "\n"));
 
         private static string ReadLogisticsWindowClass() =>
-            LogisticsWindowUISourceFiles.ReadAll(SourceDir("UI")).Replace("\r\n", "\n");
+            StripComments(LogisticsWindowUISourceFiles.ReadAll(SourceDir("UI")).Replace("\r\n", "\n"));
 
                 private static string Dense(string s) => Regex.Replace(s, @"\s+", string.Empty);
 
-        // Line comments only (the gates read code, never a comment quoting it).
-        private static string StripComments(string s) =>
-            Regex.Replace(s, @"(?m)^\s*//.*$", string.Empty);
+        // The gates read code, never a comment quoting it.
+        private static string StripComments(string s) => SourceScanText.StripCSharpComments(s);
 
         private static string MethodBody(string code, string signature)
         {

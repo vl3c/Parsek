@@ -361,8 +361,9 @@ namespace Parsek.Tests
         {
             string uiDir = Path.Combine(SourceRoot(), "UI");
             var drawing = Directory.GetFiles(uiDir, "*.cs", SearchOption.AllDirectories)
-                .Where(f => SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(f))
-                    .Contains("ParsekUiScale.Window("))
+                .Where(f => SourceScanText.HoldsAny(SourceTextCache.ReadAllText(f), "ParsekUiScale.Window(")
+                    && SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(f))
+                        .Contains("ParsekUiScale.Window("))
                 .Select(f => Path.GetFileName(f))
                 .OrderBy(f => f, StringComparer.Ordinal)
                 .ToArray();

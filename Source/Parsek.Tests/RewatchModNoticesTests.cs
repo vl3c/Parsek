@@ -37,8 +37,8 @@ namespace Parsek.Tests
         [Fact]
         public void Patch_TargetsTheSixArgumentPostMessage_AndReadsTheRewatchGate()
         {
-            string src = SourceTextCache.ReadAllText(Path.Combine(
-                FixtureCorpus.RepoRoot(), "Source", "Parsek", "Patches", "RewatchModNoticePatch.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                FixtureCorpus.RepoRoot(), "Source", "Parsek", "Patches", "RewatchModNoticePatch.cs")));
             Assert.Contains("typeof(ScreenMessages), \"PostMessage\"", src);
             Assert.Contains("typeof(ScreenMessageStyle), typeof(Color)", src);
             Assert.Contains("RewatchModNotices.ShouldHide(__1, RewatchHooks.CallIsRunning())", src);

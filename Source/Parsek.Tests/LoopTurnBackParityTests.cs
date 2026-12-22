@@ -330,7 +330,7 @@ namespace Parsek.Tests
         {
             var all = new List<string> { RepoRoot(), "Source", "Parsek" };
             all.AddRange(parts);
-            return File.ReadAllText(Path.Combine(all.ToArray()));
+            return SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(all.ToArray())));
         }
 
         private static int Count(string text, string literal)
