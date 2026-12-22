@@ -26,6 +26,7 @@ import tempfile
 import textwrap
 import unittest
 import zlib
+from unittest import mock
 
 import careercmp
 import soakcheck
@@ -61,6 +62,11 @@ from _fixture_corpus import load_toml  # noqa: E402
 
 def setUpModule():
     corpus.share_toml(run)
+    # Pure (text -> same-length mask), and several cells mask the same C# files.
+    patcher = mock.patch.object(hlib, "_mask_csharp_noise",
+                                functools.lru_cache(maxsize=None)(hlib._mask_csharp_noise))
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
 
 
 def load_registry():
@@ -192,9 +198,7 @@ def batch_owning_specs():
     Discovered, never hardcoded, so a scenario added later is gated automatically.
     """
     out = []
-    for name in sorted(os.listdir(SCENARIOS_DIR)):
-        if not name.endswith(".toml"):
-            continue
+    for name in corpus.scenario_names():
         spec = load_spec(name)
         driver = spec.get("driver", {}) or {}
         steps = driver.get("steps", []) or []
@@ -782,7 +786,7 @@ class CommittedSpecValidationTests(unittest.TestCase):
     def test_every_committed_spec_validates_via_real_path(self):
         reg = run.load_registry()
         bug_ids = run._load_bug_ids()
-        names = sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml"))
+        names = corpus.scenario_names()
         self.assertTrue(names, "no committed scenario specs found under %s" % SCENARIOS_DIR)
         for name in names:
             with self.subTest(spec=name):
@@ -1635,9 +1639,7 @@ class SpecValidationRejectTests(unittest.TestCase):
         # Repo-wide, DISCOVERED rather than hardcoded: a rule the committed corpus
         # cannot satisfy on the day it lands is a rule nobody can satisfy.
         checked = 0
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             declared = "renderComposition" in (spec.get("expectations", {}) or {})
             steps = (spec.get("driver", {}) or {}).get("steps", []) or []
@@ -2385,7 +2387,7 @@ class SpecValidationRejectTests(unittest.TestCase):
         # question open forever - a SECOND spec arming strict still reds here, and
         # still has to record its own subject before it can go green.
         armed = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             for step in ((spec.get("driver") or {}).get("steps") or []):
                 if ((step or {}).get("args") or {}).get(hlib.RUNTESTS_STRICT_KEY) is not None:
@@ -2797,9 +2799,7 @@ class BatchVacuityGateTests(unittest.TestCase):
         """Repo-wide: no committed spec may own a batch it cannot gate. Discovered,
         never hardcoded, so a scenario added later is covered automatically."""
         checked = []
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             steps = (spec.get("driver", {}) or {}).get("steps", []) or []
             selector = next((((s or {}).get("args", {}) or {}).get("category")
@@ -5233,9 +5233,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         cls.decls = load_ingame_test_declarations()
         cls.specs = {}
         cls.on_disk = set()
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             sid = spec.get("id") or ""
             # THE THIRD CONDITION IS NEW (2026-09-02) AND IT CORRECTS AN ASSUMPTION,
@@ -6660,9 +6658,7 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         cls.decls = load_ingame_test_declarations()
         cls.specs = {}
         cls.on_disk = set()
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             sid = spec.get("id") or ""
             cls.on_disk |= discover_isolated_spec_ids([(sid, spec)])
@@ -8226,9 +8222,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         cls.decls = load_ingame_test_declarations()
         cls.specs = {}
         cls.on_disk = set()
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             sid = spec.get("id") or ""
             cls.on_disk |= discover_multi_category_spec_ids([(sid, spec)])
@@ -8291,7 +8285,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # claimed twice - a spec in two families is checked against two
         # incompatible derivations and the first red names the wrong cause.
         named = []
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
+        for name in corpus.scenario_names():
             if name.endswith(".toml"):
                 spec = load_spec(name)
                 named.append((spec.get("id") or "", spec))
@@ -9265,9 +9259,8 @@ class ExpectedFailSaveStructureOptionalSignatureTests(unittest.TestCase):
         with open(todo, "r", encoding="utf-8") as fh:
             text = fh.read()
         filed = set(re.findall(r"^## (?:~~)?([A-Z0-9][A-Z0-9-]+):", text, re.M))
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        self.assertTrue(filed, "no `## ID:` heading parsed out of the todo file")
+        for name in corpus.scenario_names():
             ef = (load_toml(os.path.join(SCENARIOS_DIR, name)).get("expectedFail") or {})
             opt = ef.get("optionalBugId")
             if opt:
@@ -10170,7 +10163,7 @@ class UnityExceptionScanTests(unittest.TestCase):
         armed_parsek_frames = {}
         armed_throw_site = {}
         declared = set()
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             block = (spec.get("expectations") or {}).get(hlib.UNITY_EXCEPTIONS_BLOCK)
             if block is not None:
@@ -12550,7 +12543,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
 
     def _specs(self):
         out = {}
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             path = os.path.join(SCENARIOS_DIR, name)
             spec = load_toml(path)
             with open(path, "r", encoding="utf-8") as fh:
@@ -13901,7 +13894,7 @@ class SaveStructureVerifierWiringTests(unittest.TestCase):
 
     def test_no_committed_spec_arms_gating(self):
         armed = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             if saveparse.gating_armed(spec.get("expectations") or {}):
                 armed.append(name)
@@ -14482,7 +14475,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
 
     def test_no_committed_spec_arms_render_composition_gating(self):
         armed = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             if rendercompose.gating_armed(spec.get("expectations") or {}):
                 armed.append(name)
@@ -14904,7 +14897,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
         ExportRenderManifest step expects (which the coupling rule then refuses
         pre-launch, but by then the roster here has already gone stale)."""
         declarers = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             if rendercompose.declared_composition_blocks(spec.get("expectations") or {}):
                 declarers.append(name)
@@ -15205,9 +15198,7 @@ class SweepStepVocabularyTests(unittest.TestCase):
         mlib = self._mlib()
         known = set(mlib.KXRW_SWEEP_STEP_NAMES)
         checked = 0
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             steps = (spec.get("driver", {}) or {}).get("missionParams", {})                        .get("partSweepSteps")
             if steps is None:
@@ -15305,7 +15296,7 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
 
     def test_armed_specs_are_exactly_the_roster_members_that_exist(self):
         armed, existing = [], set()
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             sid = name[:-len(".toml")]
             existing.add(sid)
@@ -15508,7 +15499,7 @@ class GhostLifecycleVerifierWiringTests(unittest.TestCase):
 
     def test_no_committed_spec_arms_ghost_lifecycle_gating(self):
         armed = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             if ghostlife.gating_armed(spec.get("expectations") or {}):
                 armed.append(name)
@@ -15766,7 +15757,7 @@ class GhostLifecycleVerifierWiringTests(unittest.TestCase):
         for, and a spec LOSING the block silently stops measuring the derender
         balance its own name promises."""
         declarers = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             if ghostlife.declared_ghost_lifecycle_blocks(spec.get("expectations") or {}):
                 declarers.append(name)
@@ -15820,7 +15811,7 @@ class WorldRosterDeclarerTests(unittest.TestCase):
 
     def _declarers(self):
         out = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             world = (spec.get("expectations") or {}).get("world") or {}
             roster = world.get("roster") or {}
@@ -20566,7 +20557,7 @@ class SoakVerifierWiringTests(unittest.TestCase):
 
     def test_armed_specs_are_exactly_the_roster_members_that_exist(self):
         armed, existing = [], set()
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             sid = name[:-len(".toml")]
             existing.add(sid)
@@ -22131,7 +22122,7 @@ class PartParityFxLaneShapeTests(unittest.TestCase):
     def test_no_two_part_parity_lanes_share_a_label(self):
         """A shared label would let one lane's `op=reset` clear another's case files."""
         labels = {}
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             for label in partparity.sweep_labels(spec):
                 labels.setdefault(label, []).append(name)
@@ -22346,7 +22337,7 @@ class PartParityArmedRosterTests(unittest.TestCase):
 
     def test_no_committed_spec_arms_part_parity_gating(self):
         armed = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             if partparity.gating_armed(spec.get("expectations") or {}):
                 armed.append(name)
@@ -23886,9 +23877,7 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         mirror_reads_mock = ('"mock"' in mirror_src and "stateId" in mirror_src)
 
         offenders = []
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             for index, step in enumerate(
                     (spec.get("driver", {}) or {}).get("steps", []) or []):
@@ -25341,7 +25330,7 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
 
     def test_no_other_committed_spec_turns_the_analyzer_row_off(self):
         declared = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             if not hlib.analyzer_gating(spec.get("expectations") or {}):
                 declared.append(name)
@@ -25821,9 +25810,7 @@ class PlanUnmetMissionTailTests(unittest.TestCase):
         convert a retryable driver-INVALID into a KILLED that MASKS the mission subkind.
         """
         checked = []
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             driver = spec.get("driver", {}) or {}
             steps = driver.get("steps", []) or []
@@ -25949,9 +25936,7 @@ class SkipTailSpecSurfaceTests(unittest.TestCase):
     def test_every_committed_spec_takes_the_default(self):
         # No committed scenario opts out today; if one ever does, the opt-out must be
         # a deliberate, reviewed edit rather than something that drifted in.
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             self.assertTrue(hlib.spec_skips_tail_on_unmet_mission(spec), name)
 
@@ -26513,7 +26498,7 @@ class CapturedAwardCorroborationKeyTests(unittest.TestCase):
         # (PASS with the gate live). Full record in the spec's own comment block.
         allowed = {"CL-2-pod-impact-ledger.toml"}
         armed = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             ledger = ((load_spec(name).get("expectations", {}) or {}).get("ledger") or {})
             if hlib.capture_cross_check_gates(ledger):
                 armed.append(name)
@@ -26909,7 +26894,7 @@ class FlownScenarioUtWindowCorroborationTests(unittest.TestCase):
         allowed = {"CL-2-pod-impact-ledger.toml"}
         rewind_aware = set()
         declaring = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             ledger = ((load_spec(name).get("expectations", {}) or {}).get("ledger") or {})
             if ledger.get(hlib.LEDGER_TIMELINE_KEY) == oracle.TIMELINE_REWIND_AWARE:
                 rewind_aware.add(name)
@@ -27135,7 +27120,7 @@ class WhatThePreLaunchGateMirrorsTests(unittest.TestCase):
         # must not start refusing a spec that flies today. (The armed CL-2 included -
         # its three utWindow entries are the only committed windows in the tree.)
         offenders = {}
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             ledger = (load_spec(name).get("expectations", {}) or {}).get("ledger")
             if ledger is None:
                 continue
@@ -28092,7 +28077,7 @@ class MisplacedAllowedAnomaliesRejectionTests(unittest.TestCase):
         # where run.py reads it. A spec that regresses fails validate_spec now,
         # but this cell names the offender instead of just reddening a run.
         tripped, undeclared = [], []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             exp = load_spec(name).get("expectations", {}) or {}
             for sub_name, sub in exp.items():
                 if isinstance(sub, dict) and "allowedAnomalies" in sub:
@@ -28122,7 +28107,7 @@ class MisplacedAllowedAnomaliesRejectionTests(unittest.TestCase):
         # committed specs declare) or a table. Every committed declaration must still
         # parse with ZERO errors and produce an UNBUDGETED (None) ceiling, so the new
         # surface cannot have changed a single scenario's tolerance.
-        names = sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml"))
+        names = corpus.scenario_names()
         self.assertTrue(names)
         for name in names:
             with self.subTest(spec=name):
@@ -28144,7 +28129,7 @@ class MisplacedAllowedAnomaliesRejectionTests(unittest.TestCase):
         # mechanism ships INERT. Arming one is an operator decision taken against
         # measured `anomalySweep.hitCounts` from a green run.
         armed = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             declared = (load_spec(name).get("expectations", {}) or {}).get(
                 "allowedAnomalies", [])
             if any(isinstance(e, dict) for e in declared):
@@ -28727,9 +28712,7 @@ class DebrisPopulationGateTests(unittest.TestCase):
         # the claim to any spec with no token stayed green, which is precisely
         # the "claim is not gate" fail-open the roadmap lists as risk 5.
         offenders = []
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             if self.CELL not in (spec.get("dimensionsCovered", {}) or {}).get("D3", []):
                 continue
@@ -29413,7 +29396,7 @@ class SharedShipsManifestTests(unittest.TestCase):
         manifest = _read_manifest()
         library = set(_library_ship_names())
         unresolved = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             params = ((spec.get("driver", {}) or {}).get("missionParams", {}) or {})
             crafts = [params.get(key) for key in ("craftName", "watcherCraftName")]
@@ -29644,7 +29627,7 @@ class SharedShipsManifestTests(unittest.TestCase):
     def test_every_spec_saveTemplate_names_a_real_fixture(self):
         manifest = _read_manifest()
         saves = set(_fixture_save_names())
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             path = os.path.join(SCENARIOS_DIR, name)
             spec = load_toml(path)
             template = (spec.get("fixture", {}) or {}).get("saveTemplate", "")

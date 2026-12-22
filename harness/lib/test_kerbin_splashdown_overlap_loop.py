@@ -108,8 +108,8 @@ class OverlapLoopFixtureTests(unittest.TestCase):
         self.assertLess(END_UT, launch(6) + 20)
 
     def test_no_mission_is_looped(self):
-        for _indent, body in re.findall(r"\n(\t+)MISSION\n\1\{\n(.*?)\n\1\}", self.derived, re.S):
-            self.assertNotEqual("True", _value(body, "loopPlayback"))
+        # The fixture holds no MISSION row at all, so nothing but the recording loops.
+        self.assertNotRegex(self.derived, r"(?m)^\t*MISSION\r?$")
 
     def test_the_ship_is_the_pad_debris(self):
         # Every FLIGHTSTATE vessel: a pattern that consumed the closing newline skipped every

@@ -88,7 +88,9 @@ class PsubCraftShapeTests(unittest.TestCase):
         # from: the only edits are the documented resource amounts.
         donors = builder.tails()
         strip = lambda s: re.sub(r"^\t\tamount = \S+\n", "", s, flags=re.M)  # noqa: E731
-        for token, _d, tail in builder.part_headers(_committed()):
+        headers = builder.part_headers(_committed())
+        self.assertTrue(headers)
+        for token, _d, tail in headers:
             name = token.rsplit("_", 1)[0]
             self.assertEqual(strip(donors[name]), strip(tail), token)
 

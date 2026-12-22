@@ -5066,6 +5066,7 @@ class MachineLockWiringTests(unittest.TestCase):
     def test_release_of_absent_lock_is_a_noop(self):
         run.release_run_lock(self._lock(), self.logger)      # never acquired
         run.release_run_lock(None, self.logger)
+        self.assertFalse(os.path.exists(self._lock()))
 
     # ---- heartbeat -------------------------------------------------------
 

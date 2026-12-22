@@ -20,6 +20,7 @@ Runnable with the stdlib runner only::
 import os
 import unittest
 
+import _fixture_corpus as corpus
 from _fixture_corpus import load_toml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -97,7 +98,7 @@ class UnguardedTimeStepRuleTests(unittest.TestCase):
 
 class CommittedSpecsWaitForFlightReadyTests(unittest.TestCase):
     def test_no_committed_spec_jumps_before_the_refly_scene_is_ready(self):
-        names = sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml"))
+        names = corpus.scenario_names()
         self.assertTrue(names)
         offenders = []
         for name in names:

@@ -37,7 +37,7 @@ import hlib  # noqa: E402
 import savepatch  # noqa: E402
 import build_career_pad_craft as nodebase  # noqa: E402
 import build_rover_relay_c_recorded as relayc  # noqa: E402
-from _fixture_corpus import load_toml  # noqa: E402
+from _fixture_corpus import load_toml, scenario_names  # noqa: E402
 
 FIXTURE_NAME = "rover-relay-c-recorded"
 FIXTURE_SFS = os.path.join(HARNESS_ROOT, "fixtures", "saves", FIXTURE_NAME,
@@ -1496,7 +1496,7 @@ class CommittedSpecUsageTests(unittest.TestCase):
 
     def _specs(self):
         scenarios = os.path.join(HARNESS_ROOT, "scenarios")
-        for name in sorted(n for n in os.listdir(scenarios) if n.endswith(".toml")):
+        for name in scenario_names():
             yield name, load_toml(os.path.join(scenarios, name))
 
     def test_live_state_only_names_derived_fixtures_and_pids(self):
@@ -1540,6 +1540,7 @@ class CommittedSpecUsageTests(unittest.TestCase):
                 self.assertIn(str(entry.get("pid")), live,
                               "%s declares pid %r, which %s does not carry"
                               % (name, entry.get("pid"), template))
+        self.assertTrue(cache, "no committed spec declares [[fixture.liveState]]")
 
     def test_a_declared_fill_capacity_matches_the_builders_measured_constant(self):
         """`fill.slots` is the ONE number in this mechanism that no committed

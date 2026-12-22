@@ -63,6 +63,7 @@ if _HERE not in sys.path:
 # through the same pure module, so a declaration this suite accepts is one the
 # staged run can apply.
 import savepatch  # noqa: E402
+import _fixture_corpus as corpus  # noqa: E402
 from _fixture_corpus import load_toml  # noqa: E402
 
 FIXTURE_DIR = os.path.join(_HARNESS, "fixtures", "saves", "rover-route-recorded")
@@ -386,9 +387,7 @@ class RoverRouteSpecFixtureSyncTests(unittest.TestCase):
         # The reverse direction: every committed spec whose PARSED staging key
         # names this fixture, whether SPECS lists it or not.
         cls.on_disk = []
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             staged = (spec.get("fixture", {}) or {}).get("saveTemplate")
             if staged == cls.FIXTURE_PATH:

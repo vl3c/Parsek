@@ -144,7 +144,9 @@ class CareerEarnedPadOldGenFixtureTests(unittest.TestCase):
 
     def test_the_sidecars_of_both_recordings_are_present(self):
         rec_dir = os.path.join(FIXTURE_DIR, "Parsek", "Recordings")
-        for rid in self._tree_recording_ids():
+        rids = self._tree_recording_ids()
+        self.assertEqual(2, len(rids))
+        for rid in rids:
             self.assertTrue(os.path.isfile(os.path.join(rec_dir, rid + ".prec")), rid)
 
 

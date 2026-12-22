@@ -115,7 +115,9 @@ class CsOrbiterCraftTests(unittest.TestCase):
     def test_every_child_is_linked_from_its_parent(self):
         # A child its parent does not link is dropped at craft load, silently.
         text = _read(CRAFT)
-        for token in re.findall(r"(?m)^\tpart = (\S+)$", text)[1:]:
+        children = re.findall(r"(?m)^\tpart = (\S+)$", text)[1:]
+        self.assertTrue(children)
+        for token in children:
             with self.subTest(part=token):
                 self.assertIn("\tlink = %s\n" % token, text)
 
@@ -206,7 +208,9 @@ class CsMunFlybyCraftTests(unittest.TestCase):
 
     def test_every_child_is_linked_from_its_parent(self):
         text = _read(MUN_CRAFT)
-        for token in re.findall(r"(?m)^\tpart = (\S+)$", text)[1:]:
+        children = re.findall(r"(?m)^\tpart = (\S+)$", text)[1:]
+        self.assertTrue(children)
+        for token in children:
             with self.subTest(part=token):
                 self.assertIn("\tlink = %s\n" % token, text)
 
@@ -327,7 +331,9 @@ class CsMunLanderCraftTests(unittest.TestCase):
 
     def test_every_child_is_linked_from_its_parent(self):
         text = _read(LANDER_CRAFT)
-        for token in re.findall(r"(?m)^\tpart = (\S+)$", text)[1:]:
+        children = re.findall(r"(?m)^\tpart = (\S+)$", text)[1:]
+        self.assertTrue(children)
+        for token in children:
             with self.subTest(part=token):
                 self.assertIn("\tlink = %s\n" % token, text)
 
@@ -481,7 +487,9 @@ class CsMunScienceCraftTests(unittest.TestCase):
 
     def test_every_child_is_linked_from_its_parent(self):
         text = _read(MUNSCI_CRAFT)
-        for token in re.findall(r"(?m)^\tpart = (\S+)$", text)[1:]:
+        children = re.findall(r"(?m)^\tpart = (\S+)$", text)[1:]
+        self.assertTrue(children)
+        for token in children:
             with self.subTest(part=token):
                 self.assertIn("\tlink = %s\n" % token, text)
 
@@ -827,7 +835,9 @@ class CsMunSolarLanderCraftTests(unittest.TestCase):
 
     def test_every_child_is_linked_from_its_parent(self):
         text = _read(SOLAR_CRAFT)
-        for token in re.findall(r"(?m)^\tpart = (\S+)$", text)[1:]:
+        children = re.findall(r"(?m)^\tpart = (\S+)$", text)[1:]
+        self.assertTrue(children)
+        for token in children:
             with self.subTest(part=token):
                 self.assertIn("\tlink = %s\n" % token, text)
         # Each Thumper rides a TT-38K by surface attach (THE STAGING); no TD-12 holds one.

@@ -3734,10 +3734,10 @@ class WindowSummaryTests(unittest.TestCase):
         self.assertIn("known to the seam, never photographed: ", html)
 
     def test_the_uncaptured_list_is_the_windows_own(self):
-        model = self._model()
-        s = model["windowSummaries"]["widgets"]
-        for m in s["uncaptured"]:
-            self.assertEqual(m["window"], "widgets")
+        own = {"window": "widgets", "tab": "qorvex"}
+        s = gmi.window_compare_summary([], {}, "widgets",
+                                       missing=[own, {"window": "gadgets", "tab": None}])
+        self.assertEqual([own], s["uncaptured"])
 
 
 # --------------------------------------------------------------------------

@@ -260,9 +260,11 @@ class L2LogContractHygieneTests(unittest.TestCase):
         cls.contracts = _load(SPEC_PATH)["expectations"]["logContracts"]
 
     def test_every_pattern_compiles_and_is_ascii(self):
+        self.assertTrue(self.contracts["required"])
+        self.assertTrue(self.contracts["forbidden"])
         for pattern in self.contracts["required"] + self.contracts["forbidden"]:
             re.compile(pattern)
-            pattern.encode("ascii")
+            self.assertTrue(pattern.isascii(), pattern)
 
     def test_the_required_tokens_carry_no_unescaped_regex_metacharacters(self):
         # Both required tokens are meant as LITERALS. A stray metacharacter would make
