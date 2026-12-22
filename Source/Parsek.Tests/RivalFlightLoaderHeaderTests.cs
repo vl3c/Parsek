@@ -368,6 +368,7 @@ namespace Parsek.Tests
         public void AFlightWithAKeyManyTimes_IsRefusedInTime()
         {
             ConfigNode file = FileOf(Rec("a"), Rec("b"), Rec("c"));
+            NodeOf(file, "a").values.listCapacitySteps = 200000;
             for (int i = 0; i < 100000; i++)
                 NodeOf(file, "a").AddValue("vesselName", "x");
             for (int i = 0; i < 100000; i++)
