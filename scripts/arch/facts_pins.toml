@@ -402,7 +402,6 @@ keys = [
     "Parsek.SessionMerger::ResolveOverlaps(System.Collections.Generic.List`1<Parsek.TrackSection>,int32)",
     "Parsek.SettingsWindowUI::IsMouseOverOpenWindow(UnityEngine.Vector2)",
     "Parsek.SlotVesselWalk::get_OwnKerbalRecordingIds()",
-    "Parsek.SnapshotSidecarCodec::get_MaxPayloadBytes()",
     "Parsek.SpawnCollisionDetector::DecideKscEndOfFlightRetirement(System.Nullable`1<Parsek.TerminalState>,bool,bool,float64,float64,float64,bool,float64,float64)",
     "Parsek.SpawnCollisionDetector::SimplePointToWorldPos(Parsek.TrajectoryPoint,float64)",
     "Parsek.SpawnCollisionDetector::WalkbackAlongTrajectory(System.Collections.Generic.List`1<Parsek.TrajectoryPoint>,UnityEngine.Bounds,float32,System.Func`2<Parsek.TrajectoryPoint,Vector3d>,System.Func`2<Vector3d,bool>)",

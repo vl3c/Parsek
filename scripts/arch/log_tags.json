@@ -3358,13 +3358,14 @@
   },
   "RivalLane": {
    "levels": {
-    "INFO": 3,
-    "VERBOSE": 6
+    "INFO": 5,
+    "VERBOSE": 6,
+    "WARN": 1
    },
    "modules": {
-    "RaceWorld": 9
+    "RaceWorld": 12
    },
-   "sites": 9
+   "sites": 12
   },
   "Route": {
    "helperSites": 1,
