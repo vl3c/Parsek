@@ -380,6 +380,13 @@ RCS and engines, where a rule can name another plume (`ModuleRCSFX` `runningEffe
 `ModuleWaterfallFX`): a ghost of such a subtype keeps the part's default plume. Also not modelled:
 B9's tank / resource switching, which changes nothing visible.
 
+Two B9 modules with one `moduleID` on a part: `CustomPartModule.Start` logs an error and removes the
+second, so its choice is in no later save or snapshot. Near Future has two such parts,
+`orbital-engine-375` (`meshSwitch`: mount and tanks) and `nflv-cluster-mount-upper-5-2` (`shroudLength`:
+length and colour). The real part keeps the second choice until it is next loaded, the ghost shows its
+default: lane PP-21 photographed `orbital-engine-375` with its tanks on the real part and none on the
+ghost, and its four `skin-not-applied` cases are these two parts. A mod defect, left alone.
+
 A stacked engine shroud: stock parents it to the part below, and a switch that recalculates drag cubes
 then leaves a copy there (`<name>(Clone)`) and switches the engine's own object off with `isJettisoned`
 still false (`PartExtensions.FixModuleJettison`, 2.21.0.4). `PartStatePoller.PollJettisons` looks for that
