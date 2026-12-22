@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
@@ -99,8 +101,8 @@ namespace Parsek
                     e.semiMajorAxis * (1.0 - e.eccentricity) - reading.BodyRadius,
                     reading.BodyHasAtmosphere, reading.BodyAtmosphereDepth))
                 return false;
-            periodSeconds = 2.0 * System.Math.PI
-                * System.Math.Sqrt(e.semiMajorAxis * e.semiMajorAxis * e.semiMajorAxis / reading.BodyGravParameter);
+            periodSeconds = 2.0 * Math.PI
+                * Math.Sqrt(e.semiMajorAxis * e.semiMajorAxis * e.semiMajorAxis / reading.BodyGravParameter);
             orbitBodyName = e.bodyName;
             return true;
         }
@@ -119,6 +121,21 @@ namespace Parsek
             return LiveStationVessels.Find(identity, out match, out _);
         }
 
+        // The text of each live launch guid, kept because the loop signature reads every station
+        // every frame.
+        private readonly Dictionary<Guid, string> guidTexts = new Dictionary<Guid, string>();
+
+        private string GuidText(Guid id)
+        {
+            if (guidTexts.TryGetValue(id, out string text))
+                return text;
+            if (guidTexts.Count >= LiveStationIdentityCache.DefaultCapacity)
+                guidTexts.Clear();
+            text = id.ToString();
+            guidTexts[id] = text;
+            return text;
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static BodyRotation ReadBodyRotationCore(CelestialBody body)
         {
@@ -135,12 +152,12 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static StationLiveOrbit ReadStationOrbitCore(Vessel v)
+        private StationLiveOrbit ReadStationOrbitCore(Vessel v)
         {
             var live = new StationLiveOrbit
             {
                 Found = true,
-                LaunchGuid = v.id.ToString(),
+                LaunchGuid = GuidText(v.id),
                 VesselName = v.vesselName,
                 OnSurface = MissionPeriodicity.IsSurfaceAnchorSituation(v.LandedOrSplashed, v.situation),
                 Packed = v.packed,

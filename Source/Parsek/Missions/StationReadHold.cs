@@ -9,8 +9,8 @@ namespace Parsek
     /// drivers still tick; a station read then would be "no live vessel is the station", and a
     /// loop built on that holds its runs (<see cref="StationOrbitClass.Gone"/>). A reading is held
     /// only when the scene has NO real vessel and the game's own vessel list still carries the
-    /// station; a station that was recovered or destroyed has left that list, and a scene with
-    /// any vessel in it is read as it is. Pure over its inputs; one instance per reader.
+    /// station; a recovered or terminated station has left that list (stock saves the game right
+    /// after, which rebuilds it), and a scene with any vessel in it is read as it is. Pure over its inputs; one instance per reader.
     /// </summary>
     internal sealed class StationReadHold
     {
