@@ -1,0 +1,144 @@
+schema = 1
+id = "OC-2-mission-copies-cross-soi-apart"
+# =====================================================================================
+# TWO COPIES OF A LOOPED FLY-BY THAT IS NOT RE-AIMED CHANGE SPHERES OF INFLUENCE AT THEIR
+# OWN TIMES, AND THE CROSSING CENSUS MEASURES EACH CHANGE.
+#
+# AUTHORED 2026-12-22, NEVER FLOWN (branch `claude/seam-census-every-jump`, plan
+# `docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md` row S4, todos
+# FLYBY-SEAM-CENSUS-MISSES-JUMPS and OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP).
+#
+# HOST: V20M's `kerbin-return-recorded`, one recording that leaves Jool's sphere, coasts
+# around the Sun and enters Kerbin's (span 27787321.140 .. 60393896.914, 32,606,575.8 s).
+# Its loop is not re-aimed (a return, not a launch from Kerbin), so no setting is forced.
+# The loop unit read headless from the real builder with a 20,000,000 s interval
+# (`SeamCrossingTrackerTests.ARealLoopThatIsNotReaimed_JumpsAtEveryCrossingOfEveryCopy`):
+# overlapCadence=20000000, overlaps=yes, so copy k launches at A + 20,000,000 k and two
+# copies fly from A+20,000,000 to A+32,606,575 (A = `${mc.phaseAnchorUt}`).
+#
+# SCHEDULE, seconds after A. Leaving Jool is 8,411,198.3 s into the recording (UT
+# 36198519.43), entering Kerbin's sphere 32,578,749.2 s (UT 60366070.33):
+#   8,411,000  / 8,411,300    copy 0 leaves Jool (alone in flight).
+#   28,411,000 / 28,411,300   copy 1 leaves Jool; copy 0 is 20,000,000 s ahead, around the Sun.
+#   32,578,600 / 32,578,850   copy 0 enters Kerbin's sphere; copy 1 is around the Sun.
+# Each stop is on the leg that ends or starts at the change, so the census can read both
+# orbits at the recorded instant. 12 s at 1x at each stop: the map spine's per-ghost line is
+# written every 2 s and the seam summary every 5 s.
+#
+# WHAT IT PROVES:
+#   1. Each copy follows its own clock. At copy 1's crossing the shadow line reads copy 1
+#      around Jool, then the Sun, while its `headUT` (the recording's one span clock, copy 0's
+#      instant) is already past the crossing; at copy 0's crossing copy 0 reads Kerbin and
+#      copy 1 the Sun. A copy on the span clock reads driveUT equal to headUT.
+#   2. The prediction looks at every copy: `evaluated=2 outsideSoi=2` with both around the
+#      Sun, and one raise per copy (cycle=o0, cycle=o1).
+#   3. The crossing census counts three changes, measures all three, and calls all three
+#      jumps, in both directions. They are real: the loop shift is 32.6 or 52.6 million s
+#      against Jool's 104.7 million s year and Kerbin's 9.2 million s, so the planets are
+#      nowhere near where the recording met them (the headless run reads every ratio over 1).
+#      Keeping a second copy whose planets do not line up is todo FLYBY-SEAM-CENSUS-MISSES-JUMPS'
+#      W3 half; when that lands, this lane's jump count is the reading that changes.
+#
+# NOT READ FROM A FLIGHT (the first one confirms): that a copy's icon or line is on its orbit
+# within 30 drawn frames of each jump, the drawn orbits' own elements, and that no gated
+# anomaly is raised while the map is open across the jumps (V8F flies the same shape closed).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: V20M flies this host on the automatic interval (20 copies); a second interval in
+#     one flight would mix the two sets of copies in the census, so this is its own flight.
+#   2 waits: explicit-UT `WarpToUT maxRate=1`, TimeJump between stops.
+#   3 dwells: 12 s, sized above.
+#   4/5 not applicable (no burn, no b5 coast).
+#   6 fail fast: retry "none", the outcome is deterministic.
+#   7 windows: the census count is exact.
+#   8 tier: operator until measured; estimated wall 2.5 min (72 s of 1x dwell, boot and load).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Two copies of a looped return from Jool that is not re-aimed cross spheres of influence at their own times (interval 20,000,000 s on kerbin-return-recorded): at each crossing the other copy still reads the body it is around, the seam prediction evaluates both copies, and the crossing census measures all three changes and counts all three as jumps. Authored 2026-12-22, never flown."
+instanceProfile = "stock-minimal"
+tags = ["OC-2", "player-loop", "loop-playback", "self-overlap", "seam-census", "jool", "kerbin", "map-render", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-return-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView",                                                    expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "6c0002fea2134f688e2c3e9252026543", loop = "true", intervalSeconds = "20000000", unit = "sec" }, label = "mc", expect = "OK" },
+  # Copy 0 leaves Jool.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+8411000}" },         expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+8411012}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+8411300}" },         expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+8411312}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Copy 1 leaves Jool, copy 0 around the Sun.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+28411000}" },        expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+28411012}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+28411300}" },        expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+28411312}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Copy 0 enters Kerbin's sphere, copy 1 around the Sun.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+32578600}" },        expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+32578612}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+32578850}" },        expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+32578862}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+# None until it has flown (D6 and D11 `self-overlap` are V8F's today).
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=6c0002fea2134f688e2c3e9252026543 loop=True intervalSeconds=20000000 [^\\r\\n]*unitBuilt=True [^\\r\\n]*overlapCadenceSeconds=20000000 ",
+  "MissionLoopUnit: mission='[^']*' tree=6c0002fea2134f688e2c3e9252026543 [^\\r\\n]*overlapCadence=20000000 overlaps=yes ",
+  # Copy 1 around its own crossing: Jool before it, the Sun after it, the span clock 20,000,000 s on.
+  "\\[MapRender\\] shadow pid=\\d+ [^\\r\\n]*driveUT=361983[23]\\d\\.\\d{3} body=Jool copyCycle=1 headUT=561983[23]\\d\\.\\d{3}",
+  "\\[MapRender\\] shadow pid=\\d+ [^\\r\\n]*driveUT=361986[23]\\d\\.\\d{3} body=Sun copyCycle=1 headUT=561986[23]\\d\\.\\d{3}",
+  # Copy 0's crossing: copy 0 at Kerbin, copy 1 still around the Sun.
+  "\\[MapRender\\] shadow pid=\\d+ [^\\r\\n]*driveUT=603661[78]\\d\\.\\d{3} body=Kerbin copyCycle=0 headUT=603661[78]\\d\\.\\d{3}",
+  "\\[MapRender\\] shadow pid=\\d+ [^\\r\\n]*driveUT=403661[78]\\d\\.\\d{3} body=Sun copyCycle=1 headUT=603661[78]\\d\\.\\d{3}",
+  "phase=body-orbit surface=ProtoOrbitLine [^\\r\\n]*body=Kerbin ",
+  # The prediction, per copy.
+  "seam-endpoint summary evaluated=2 outsideSoi=2",
+  "reason=seam-endpoint-outside-soi fromBody=Sun toBody=Kerbin [^\\r\\n]* cycle=o0",
+  "reason=seam-endpoint-outside-soi fromBody=Sun toBody=Kerbin [^\\r\\n]* cycle=o1",
+  # The crossings, measured.
+  "seam-crossing pid=\\d+ recId=6d171d14ef474fbf95c69ada863bda12 cycle=o0 from=Jool to=Sun verdict=jump ratio=[1-9]\\d*\\.\\d{4} [^\\r\\n]*soiBody=Jool [^\\r\\n]*readAt=seam reaimed=false",
+  "seam-crossing pid=\\d+ recId=6d171d14ef474fbf95c69ada863bda12 cycle=o1 from=Jool to=Sun verdict=jump ratio=[1-9]\\d*\\.\\d{4} [^\\r\\n]*soiBody=Jool [^\\r\\n]*readAt=seam reaimed=false",
+  "seam-crossing pid=\\d+ recId=6d171d14ef474fbf95c69ada863bda12 cycle=o0 from=Sun to=Kerbin verdict=jump ratio=[1-9]\\d*\\.\\d{4} [^\\r\\n]*soiBody=Kerbin [^\\r\\n]*readAt=seam reaimed=false",
+  "seam-crossing census crossings=3 measured=3 jumps=3 phaseLocked=0 clean=0 unmeasured=0",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "ENGAGED re-aim",
+  # No crossing the census could not read, and none beyond the three.
+  "seam-crossing census [^\\r\\n]*unmeasured=[1-9]",
+  "seam-crossing census crossings=([4-9]|[1-9]\\d)",
+  # The two reasons the copies read while they all followed one clock.
+  "seam-endpoint summary [^\\r\\n]*skip\\.reaimed-seam-instant-unknown=",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

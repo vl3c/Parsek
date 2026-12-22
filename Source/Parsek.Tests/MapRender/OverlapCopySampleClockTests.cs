@@ -224,6 +224,31 @@ namespace Parsek.Tests.MapRender
         }
 
         [Fact]
+        public void RunFrame_EveryCopyGivesTheSeamCensusItsOwnLegAndSeam()
+        {
+            // Todo FLYBY-SEAM-CENSUS-MISSES-JUMPS: on the head's clock the copies read
+            // skip.body-mismatch or skip.reaimed-seam-instant-unknown on a mission that is not re-aimed.
+            RunCopies(1060.0, 5, 9);
+            List<OrbitSegment> legs = FlyBy().OrbitSegments;
+            var seams = new List<string>();
+            for (long cycle = 5; cycle <= 9; cycle++)
+            {
+                uint pid = PidBase + (uint)cycle;
+                Assert.True(ShadowRenderDriver.TryGetFreshStockConicSeed(pid, frame, out OrbitSegment seed, out _));
+                Assert.True(ShadowRenderDriver.TryGetFreshStockConicSeedLoopUnit(
+                    pid, frame, out GhostPlaybackLogic.LoopUnit unit));
+                Assert.False(unit.IsReaim);
+                int covering = MapRenderProbe.FindCoveringOrbitSegmentIndex(legs, OwnUT(1060.0, cycle));
+                Assert.Equal(legs[covering].bodyName, seed.bodyName);
+                Assert.Equal(MapRenderProbe.SeamSeedKindFaithful,
+                    MapRenderProbe.ResolveSeamSeedKind(seed, legs[covering], legs, unit.IsReaim));
+                int next = MapRenderProbe.FindCrossBodySuccessorIndex(legs, covering, seed.bodyName);
+                seams.Add(next < 0 ? "none" : seed.bodyName + ">" + legs[next].bodyName);
+            }
+            Assert.Equal(new[] { "none", "none", "Sun>Dres", "Sun>Dres", "Kerbin>Sun" }, seams);
+        }
+
+        [Fact]
         public void RunFrame_CopiesAheadOfTheHead_KeepTheirOwnOrbit()
         {
             // Live 1120: the span clock has wrapped, so the head is the newest flight (120, Kerbin)

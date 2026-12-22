@@ -954,6 +954,39 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   `faithful-parity-summary-skip-only` for one that only skipped), so a skip-only pass cannot
   shadow a `sampled=[1-9]` reading for 5 s. The appended skip token keeps every committed
   `faithful-parity summary` / `seam-endpoint summary` pin's prefix.
+- The map seam census has two readings of a sphere-of-influence change on a replayed ghost.
+  Neither raises for the other.
+  - AHEAD OF TIME, `seam-endpoint` (`SeamEndpointOracle`, `MapRenderProbe.ComputeSeamEndpointGeometry`):
+    does the drawn conic reach the next body's sphere at the seam? Arrivals only. Every ghost the
+    pass looked at lands in exactly one counter of the summary, so `evaluated` plus the skips is the
+    number of map ghosts. Ghosts whose orbit was not asked about read `vessel-unresolved`,
+    `no-reference-body`, `no-orbit`, `icon-hidden` or `icon-lift-frame`; a pass of only those has its
+    own rate key. The next body is looked for in the vessel's next recording too
+    (`GhostMapPresence.TryResolveNextRecordingOfVessel`; `next-recording-no-orbit`,
+    `next-recording-same-body`, `next-recording-gap` past 600 s). `exit-seam`: the next body has a
+    finite sphere the ghost is already inside; the Sun stays `no-usable-ratio`. Only a re-aimed unit's
+    seed can be `reaimed-seed`; on any other, a seed equal to another recorded leg is
+    `seed-not-at-clock` and a cut or turned one is measured as `adjusted-seed`. One
+    `seam-endpoint-outside-soi` line per ghost, seam and launch: the raise ends with
+    `cycle=o<copy>|u<unit cycle>|r<restarts>` and that token is in its once-only signature, so a hold
+    does not repeat it and the next loop does.
+  - AT THE CHANGE, `seam-crossing` (`SeamCrossingTracker`, pure; live half
+    `MapRenderProbe.SeamCrossing.cs`): when the drawn orbit changes its body, both orbits are read at
+    the recorded instant of the change (`readAt=seam`; `readAt=frame` when the recording has none) and
+    the distance between them is taken over the smaller finite sphere of the two bodies. One rule
+    covers an arrival, a departure, a change between moons and a hand-over to the next recording.
+    `seam-crossing pid= recId= cycle= from= to= verdict= [why=] ratio= tol= gap= soi= soiBody=
+    recordedUT= liveUT= readAt= reaimed= [fromRecId=]`, then `seam-crossing census crossings=
+    measured= jumps= phaseLocked= clean= unmeasured= [unmeasured.<why>=]`, running totals since the
+    scene opened. Clean is at most 0.005 of the sphere; `phase-locked` is a larger gap inside the
+    loop's own PhaseLock allowance. A change seen but not measured, or a recorded change the map drew
+    no orbit for, is `unmeasured` with a reason, never clean: read `jumps=0` together with
+    `unmeasured=0` and `crossings=` at least 1.
+  - REPORT-ONLY: the crossing lines are plain Verbose lines under `mapRenderTracing`, not
+    `phase=Anomaly`, so the harness `anomalySweep` does not see them; a lane gates on them only
+    through its own `logContracts`. `seam-endpoint-outside-soi` stays in
+    `hlib.ANOMALY_REASONS_RAISED_UNGATED`. A re-aimed loop leaves its launch planet where the recorded
+    flight left, so about one sphere of `jump` there is its normal value.
 - The `body-orbit` truth line keys a `Placed` frame on its
   body alone (`MapRenderTrace.BuildBodyOrbitTruthKey`, `placedCarrier=True` on the line): the
   writer reseeds the carrier every frame, so keying it on sma / ecc would log one rebind per frame.

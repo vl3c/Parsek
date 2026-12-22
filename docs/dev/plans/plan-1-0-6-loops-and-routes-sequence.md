@@ -97,7 +97,7 @@ landings (#3357).
 | S1 | PR #3358, W1 riders, MERGED 2026-12-20 | dropped stages turn with the landing ship | read the W1E-eve3 result (section 3) |
 | S2 | W1 landings, the rest of the W1 landing build plan (outside the repo, PC handoff `w1-reaim-landings`): lanes V3L / V3LD on the stock copies, step D (a later-piece turn: built, both uses off, todo REAIM-LATER-PIECE-TURN), step E2, the arrival hold on the parking path (none today), step F; the S4 site-align offset into the RC-DESCENT reading; a controlled child's turn | every looped landing lands on its recorded spot with no jump | S1 |
 | S3 | W1 departure restitch, mirroring the arrival restitch (not designed yet) | the escape leaves the launch planet in the new transfer's direction | S2 |
-| S4 | `FLYBY-SEAM-CENSUS-MISSES-JUMPS`, the census part | the map seam census flags every jump, so lanes can trust it | nothing |
+| S4 | `FLYBY-SEAM-CENSUS-MISSES-JUMPS`, the census part: BUILT 2026-12-22 on branch `claude/seam-census-every-jump` (stacked on the overlap-copies fix), lane OC-2 authored, first flight owed | the map seam census flags every jump, so lanes can trust it | nothing |
 | S5 | W3 shapes, the moon launch first, then the fly-by set (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`'s missions) | a Minmus base to Duna and similar shapes loop aimed | S4 |
 | S6 | W4, one schedule over every wait (ruling O10), one design pass with R7 | mixed shapes stop failing closed | R7's design pass |
 | S7 | W2, overlapping copies (every window; in 1.0.6, owner 2026-12-20) | outer-planet routes deliver every window | S6 (a large map-render build in all three scenes) |

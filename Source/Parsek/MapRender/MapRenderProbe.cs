@@ -44,7 +44,7 @@ namespace Parsek
     /// </summary>
     [DefaultExecutionOrder(10000)]
     [KSPAddon(KSPAddon.Startup.Instantly, true /* once */)]
-    internal sealed class MapRenderProbe : MonoBehaviour
+    internal sealed partial class MapRenderProbe : MonoBehaviour
     {
         private static readonly CultureInfo ic = CultureInfo.InvariantCulture;
         private static MapRenderProbe instance;
@@ -219,6 +219,7 @@ namespace Parsek
             new Dictionary<string, int>(System.StringComparer.Ordinal);
         private int seamEndpointEvaluatedCount;
         private int seamEndpointOutsideSoiCount;
+        private int seamEndpointNotOfferedCount;
         // A1 cutover-instrument: soft rate-limit timestamps for the per-pid SYNTHESIZED-mode (rendered conic
         // vs the Director's intended re-aimed seed) parity-drift anomaly. SEPARATE from the faithful dict so
         // a faithful drift and a synthesized drift on the same pid do not suppress each other. PERSISTENT
@@ -320,6 +321,7 @@ namespace Parsek
             firstPositionEmittedPids.Clear();
             lastUnaccountedEmitRealtime.Clear();
             lastBakedSynthEpochByPid.Clear();
+            ClearSeamCrossingState();
         }
 
         void LateUpdate()
@@ -362,6 +364,7 @@ namespace Parsek
             seamEndpointEvaluatedCount = 0;
             seamEndpointOutsideSoiCount = 0;
             seamEndpointSkipCounts.Clear();
+            seamEndpointNotOfferedCount = 0;
             if (pids != null)
             {
                 foreach (uint pid in pids)
@@ -370,12 +373,15 @@ namespace Parsek
                     if (!FlightGlobals.FindVessel(pid, out v) || v == null)
                     {
                         resolveMisses++;
+                        CountSeamEndpointNotOffered(Parsek.MapRender.SeamEndpointOracle.SkipVesselUnresolved);
                         continue;
                     }
                     Sample(v, pid, frame, currentUT, foShiftFrame, realtime);
+                    ObserveSeamCrossing(v, pid, frame, currentUT);
                     sampled++;
                 }
             }
+            EndSeamCrossingFrame(pids);
 
             // Drop the whole per-pid LINE history for any pid that is no longer a tracked ghost, so a
             // destroyed-and-recreated ghost starts from a clean slate instead of inheriting the dead
@@ -438,7 +444,7 @@ namespace Parsek
             // on a ghostless frame would prime the shared 5 s rate-limit key at scene entry and swallow
             // every real reading on a lane that quits a few seconds later (the probe-frame-summary
             // failure mode). Both counters are only ever touched from inside the per-ghost capture, so
-            // passing the guard means at least one ghost genuinely reached the lens on this frame.
+            // passing the guard means at least one ghost was on the map on this frame.
             if (Parsek.MapRender.SeamEndpointOracle.ShouldEmitPassSummary(
                     seamEndpointEvaluatedCount, seamEndpointSkipCounts.Count))
             {
@@ -448,7 +454,8 @@ namespace Parsek
                 // that forced this.
                 ParsekLog.VerboseRateLimited(MapRenderTrace.Tag,
                     Parsek.MapRender.SeamEndpointOracle.ResolvePassSummaryRateKey(
-                        seamEndpointEvaluatedCount),
+                        seamEndpointEvaluatedCount, SumSkips(seamEndpointSkipCounts),
+                        seamEndpointNotOfferedCount),
                     Parsek.MapRender.SeamEndpointOracle.FormatPassSummary(
                         seamEndpointEvaluatedCount, seamEndpointOutsideSoiCount, seamEndpointSkipCounts),
                     5.0);
@@ -1266,6 +1273,9 @@ namespace Parsek
                 // icon un-suppresses: the drive record and the (often just-rebound) orbit can
                 // belong to different sides of the handoff there. A lift frame the drive did not
                 // place is measured against the Director's seed above (CheckUndrivenLift).
+                if (positionCheck == MapRenderTrace.IconPositionCheck.None)
+                    CountSeamEndpointNotOffered(Parsek.MapRender.SeamEndpointOracle.ResolveNotOfferedReason(
+                        offOrbit != null, iconSuppressedNow));
                 if (positionCheck == MapRenderTrace.IconPositionCheck.OrbitReference)
                 {
                     // Compare against the UT the icon-drive ACTUALLY propagated the icon to this frame
@@ -1431,6 +1441,7 @@ namespace Parsek
                 prevBodyRelFrame.Remove(pid);
                 lastIconJumpBody.Remove(pid);
                 placedMotion.Remove(pid);
+                CountSeamEndpointNotOffered(Parsek.MapRender.SeamEndpointOracle.SkipNoReferenceBody);
             }
             // Retain the raw world position for the dPosWorld context log above.
             prevWorldPos[pid] = worldPos;
@@ -2440,7 +2451,8 @@ namespace Parsek
             Orbit renderedOrbit, CelestialBody renderedBody,
             double loopShift, double currentUT, string recId,
             OrbitSegment? intendedSeed = null,
-            GhostPlaybackLogic.LoopUnit? loopUnit = null)
+            GhostPlaybackLogic.LoopUnit? loopUnit = null,
+            bool seedMayBeReaimed = true, Recording nextRecording = null)
         {
             if (renderedOrbit == null || renderedBody == null)
                 return SeamEndpointSample.Skip("no-rendered-orbit");
@@ -2470,9 +2482,19 @@ namespace Parsek
 
             int nextIndex = FindCrossBodySuccessorIndex(
                 rec.OrbitSegments, coveringIndex, covering.bodyName);
-            if (nextIndex < 0)
-                return SeamEndpointSample.Skip("no-cross-body-successor");
-            OrbitSegment next = rec.OrbitSegments[nextIndex];
+            OrbitSegment next;
+            if (nextIndex >= 0)
+            {
+                next = rec.OrbitSegments[nextIndex];
+            }
+            else
+            {
+                // The vessel may cross in its next recording.
+                string noSeam = ResolveNextRecordingSeam(
+                    rec, covering.bodyName, nextRecording, out next);
+                if (noSeam != null)
+                    return SeamEndpointSample.Skip(noSeam);
+            }
 
             double recordedSeamUT = next.startUT;
             if (double.IsNaN(recordedSeamUT) || double.IsInfinity(recordedSeamUT))
@@ -2483,6 +2505,11 @@ namespace Parsek
             CelestialBody toBody = ResolveBodyByName(next.bodyName);
             if (toBody == null)
                 return SeamEndpointSample.Skip("to-body-unresolved");
+            // Leaving for the body this one orbits is not an arrival: the ghost is inside that sphere
+            // all along, so the distance says nothing about the change. The crossing census measures
+            // it (MapRenderProbe.SeamCrossing.cs). The Sun keeps the oracle's no-usable-ratio.
+            if (IsFiniteSphere(toBody) && IsAncestorBody(toBody, renderedBody))
+                return SeamEndpointSample.Skip("exit-seam");
 
             // Map the recorded seam instant onto the clock the RENDERED conic is read on. See the
             // CLOCK paragraph above: the re-aimed (neither-convention) case deliberately falls through
@@ -2490,11 +2517,11 @@ namespace Parsek
             double seamUT = ResolveSeamUTOnRenderedClock(
                 renderedOrbit.epoch, covering.epoch, shift, recordedSeamUT, out string clockConvention);
 
-            string seedKind = !intendedSeed.HasValue
-                ? SeamSeedKindNone
-                : (AreSameConicElements(intendedSeed.Value, covering)
-                    ? SeamSeedKindFaithful
-                    : SeamSeedKindReaimed);
+            string seedKind = ResolveSeamSeedKind(
+                intendedSeed, covering, rec.OrbitSegments, seedMayBeReaimed);
+            // The orbit still shows another recorded leg, not the one that leads into the seam.
+            if (seedKind == null)
+                return SeamEndpointSample.Skip("seed-not-at-clock");
 
             // RE-TIMED ARRIVAL GUARD (see the doc's RE-TIMED ARRIVALS paragraph). The clock mapping
             // above relocates the recorded seam instant; it cannot discover that the producer moved
@@ -2621,6 +2648,78 @@ namespace Parsek
         internal const string SeamSeedKindFaithful = "faithful-seed";
         /// <summary>The Director's fresh seed differs from the covering recorded segment - a re-aimed arc.</summary>
         internal const string SeamSeedKindReaimed = "reaimed-seed";
+
+        /// <summary>The fresh seed is not the covering recorded segment and the ghost's unit is not
+        /// re-aimed: the recorded leg turned or cut for display.</summary>
+        internal const string SeamSeedKindAdjusted = "adjusted-seed";
+
+        /// <summary>
+        /// Pure: where the driven arc comes from. Only a re-aimed unit's seed can be a re-aimed arc
+        /// (<paramref name="mayBeReaimed"/>); on any other ghost a seed that differs from the covering
+        /// segment is another recorded leg (null: the orbit is a frame or two behind the clock) or the
+        /// covering leg adjusted for display.
+        /// </summary>
+        internal static string ResolveSeamSeedKind(
+            OrbitSegment? seed, OrbitSegment covering, IReadOnlyList<OrbitSegment> segments,
+            bool mayBeReaimed)
+        {
+            if (!seed.HasValue)
+                return SeamSeedKindNone;
+            if (AreSameConicElements(seed.Value, covering))
+                return SeamSeedKindFaithful;
+            if (mayBeReaimed)
+                return SeamSeedKindReaimed;
+            for (int i = 0; segments != null && i < segments.Count; i++)
+                if (AreSameConicElements(seed.Value, segments[i]))
+                    return null;
+            return SeamSeedKindAdjusted;
+        }
+
+        /// <summary>
+        /// Pure: the body change at the start of the vessel's next recording, for a recording that
+        /// ends around <paramref name="fromBody"/>. Null and the first orbit of
+        /// <paramref name="successor"/> when it is around another body and starts within
+        /// <see cref="Parsek.MapRender.SeamCrossingTracker.MaxReadPastLegSeconds"/> of the end of this
+        /// recording's last orbit; else the skip reason. A next recording still around the same body
+        /// is asked about its own changes when its own ghost replays it.
+        /// </summary>
+        internal static string ResolveNextRecordingSeam(
+            Recording rec, string fromBody, Recording successor, out OrbitSegment next)
+        {
+            next = default(OrbitSegment);
+            if (successor == null)
+                return "no-cross-body-successor";
+            if (successor.OrbitSegments == null || successor.OrbitSegments.Count == 0)
+                return "next-recording-no-orbit";
+            next = successor.OrbitSegments[0];
+            if (string.IsNullOrEmpty(next.bodyName)
+                || string.Equals(next.bodyName, fromBody, System.StringComparison.Ordinal))
+                return "next-recording-same-body";
+            double gap = next.startUT - rec.OrbitSegments[rec.OrbitSegments.Count - 1].endUT;
+            return System.Math.Abs(gap) <= Parsek.MapRender.SeamCrossingTracker.MaxReadPastLegSeconds
+                ? null
+                : "next-recording-gap";
+        }
+
+        private static bool IsFiniteSphere(CelestialBody body) =>
+            !double.IsNaN(body.sphereOfInfluence) && !double.IsInfinity(body.sphereOfInfluence)
+            && body.sphereOfInfluence > 0.0;
+
+        private static bool IsAncestorBody(CelestialBody candidate, CelestialBody body)
+        {
+            for (int i = 0; body != null && i < 8; i++)
+            {
+                CelestialBody parent = body.orbitDriver != null && body.orbit != null
+                    ? body.orbit.referenceBody
+                    : null;
+                if (parent == null || ReferenceEquals(parent, body))
+                    return false;
+                if (ReferenceEquals(parent, candidate))
+                    return true;
+                body = parent;
+            }
+            return false;
+        }
 
         /// <summary>
         /// How far the driven seed's own end may sit from the recorded seam and still be the SAME
@@ -2760,7 +2859,7 @@ namespace Parsek
         /// anomaly ONCE PER ONSET (per pid + seam signature, via
         /// <see cref="MapRenderTrace.ShouldEmitCutoverAnomalyOnChange"/>) when the rendered arc fails to
         /// reach the destination's SOI. A steadily-true condition therefore emits ONE line per member
-        /// per seam per scene session, not one per frame; a changed seam re-emits. Read-only.
+        /// per seam per launch of its loop, not one per frame. Read-only.
         /// </summary>
         private void TrySampleAndEmitSeamEndpoint(
             Orbit renderedOrbit, CelestialBody renderedBody, double loopShift,
@@ -2776,8 +2875,11 @@ namespace Parsek
                     pid, Time.frameCount, out GhostPlaybackLogic.LoopUnit freshUnit))
                 seedUnit = freshUnit;
 
+            string cycle = ResolveSeamCycle(pid, currentUT, loopShift);
             SeamEndpointSample sample = ComputeSeamEndpointGeometry(
-                renderedOrbit, renderedBody, loopShift, currentUT, recId, intendedSeed, seedUnit);
+                renderedOrbit, renderedBody, loopShift, currentUT, recId, intendedSeed, seedUnit,
+                seedMayBeReaimed: seedUnit.HasValue && seedUnit.Value.IsReaim,
+                nextRecording: NextRecordingOf(recId));
 
             // M-A7 render-composition SEAM-ENDPOINT capture: recorded BEFORE the skip / no-measurement
             // returns below, so the manifest carries the SKIPS too (a skip is the defined-unevaluable
@@ -2842,13 +2944,12 @@ namespace Parsek
             // rather than what happened to be logged.
             seamEndpointOutsideSoiCount++;
 
-            // Once-per-onset: key on the member, signature on the seam being measured (bodies + the
-            // recorded seam instant), so re-measuring the same seam every frame emits one line and a
-            // NEW seam (or a rebound recording) emits its own.
+            // Once per onset and per launch: key on the member, signature on the seam being measured
+            // (bodies + the recorded seam instant) and the ghost's launch, so re-measuring one seam
+            // every frame, or through a hold, emits one line while the next loop emits its own.
             string eventKey = pidKey + ":" + MapRenderTrace.AnomalySeamEndpointOutsideSoi;
-            string signature = string.Format(ic, "{0}>{1}@{2}",
-                sample.FromBody ?? "?", sample.ToBody ?? "?",
-                MapRenderTrace.FormatDouble(sample.RecordedSeamUT, "F0"));
+            string signature = FormatSeamSignature(
+                sample.FromBody, sample.ToBody, sample.RecordedSeamUT, cycle);
             if (!MapRenderTrace.ShouldEmitCutoverAnomalyOnChange(eventKey, signature))
                 return;
 
@@ -2859,7 +2960,7 @@ namespace Parsek
                     "fromBody={0} toBody={1} seamUT={2} endpointDist={3}m soi={4}m ratio={5} "
                     + "tol={6} recordedSeamUT={7} clock={8} seed={9} loopShift={10} "
                     + "rendOrbit=[sma={11} ecc={12} body={13}] lineActive={14} "
-                    + "tolSource={15} phaseResidual={16}s destSeamUT={17}",
+                    + "tolSource={15} phaseResidual={16}s destSeamUT={17} cycle={18}",
                     sample.FromBody ?? "(null)", sample.ToBody ?? "(null)",
                     MapRenderTrace.FormatDouble(sample.SeamUT, "F1"),
                     MapRenderTrace.FormatDouble(result.EndpointDistanceMeters, "F0"),
@@ -2875,7 +2976,8 @@ namespace Parsek
                     lineActive,
                     sample.ToleranceSource ?? "(null)",
                     MapRenderTrace.FormatDouble(sample.PhaseResidualSeconds, "F1"),
-                    MapRenderTrace.FormatDouble(sample.DestinationSeamUT, "F1")),
+                    MapRenderTrace.FormatDouble(sample.DestinationSeamUT, "F1"),
+                    cycle),
                 recId);
         }
 
