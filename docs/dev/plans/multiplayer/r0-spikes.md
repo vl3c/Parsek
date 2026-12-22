@@ -3,9 +3,10 @@
 Status line: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main). **S4a, S4b and S5
 flew on 2026-12-22: the space center can move, at a scene change.** Their answers are in "As flown"
 under each spike. S0 is done with them. S10a's half over the committed saves is done. S6's first
-question is answered without the game; S6 is next. Design sections covered: 12 (feasibility table and "still to prove"), 15.11 (S8 to S10), 7.3 (sites), 7.4 (looks),
-7.7 (flag replica, launch areas), 7.12 (observable debug actions), 15.9 (file access on sync
-clients), 15.5 (flattened relative stretches), 15.13 (costs). Phase R0.
+question is answered without the game; S6 is next. Design sections covered: 12 (feasibility table and
+"still to prove"), 15.11 (S8 to S10), 7.3 (sites), 7.4 (looks), 7.7 (flag replica, launch areas), 7.12
+(observable debug actions), 15.9 (file access on sync clients), 15.5 (flattened relative stretches),
+15.13 (costs). Phase R0.
 
 ## 1. Goal and scope
 
@@ -1046,8 +1047,8 @@ difficulty panel is up, and step (g) proves the skin copy the Space Race window 
 
 - **Question:** when a docking or an EVA beside a lander plays from body-fixed copies
   instead of the anchor, how far apart do the two ghosts drift at contact. Settles 15.5's
-  accepted error; soft for R3W-04, which is built and measured without the game (within 0.5 m of the own ghost and
-  0.05 m a frame at contact, over nine committed saves): S10b is now the look at it.
+  accepted error; soft for R3W-04, which is built and measured without the game (within 0.5 m of the own
+  ghost and 0.05 m a frame at contact, over nine committed saves): S10b is now the look at it.
 - **Change:** `Source/Parsek/InGameTests/Spikes/S10/SpikeS10Flatten.cs`: under
   `PARSEK_SPIKE=S10b`, a hand-applied patch forces the candidate check at
   `GhostPlaybackEngine.SectionPositioning.cs:118` to true for every recording (so each
@@ -1153,7 +1154,7 @@ Which run at the same time on two or three game copies:
   share one port pair, so at most one kRPC session at a time unless the second copy's
   `settings.cfg` is stamped with its own pair, the way `run.py` stamps a slot.
 - C1 and C2 on two copies (S4a is done).
-- Never in parallel: S5's frame cost, S8b and S11. Their numbers need an otherwise idle PC.
+- Never in parallel: S8b and S11. Their numbers need an otherwise idle PC.
 - The harness machine lock covers `run.py`, `provision.py` and `harness/tools/parallel_runner.py`,
   and slot children hold slot locks (`automation/.ksp-slot-<slot>.lock`); spike sessions launched by
   hand take neither, so the owner does not run a harness tier while a spike session runs (the zombie
@@ -1327,9 +1328,9 @@ KSP 1.12.5, DLCs <yes/no>, mods <list from the instance manifest>
    confirm from the DLL (biome names live in the planet's config, not the code). kRPC's
    `biome_at` may differ from stock `ScienceUtil.GetExperimentBiome` (radians, 3.3). The
    plan takes biomes from the stock function in game (S2), never from the survey.
-7. (Answered 2026-12-22: identical to the last bit.) **"Sample heights on two machines"** (section 12, S5) is planned as two processes on
-   one PC; heights are a function of the same data and code. A second machine is a
-   cross-check when a second tester exists, not a gate. Settled: two processes on one PC
+7. (Answered 2026-12-22: identical to the last bit.) **"Sample heights on two machines"** (section 12,
+   S5) is planned as two processes on one PC; heights are a function of the same data and code. A second
+   machine is a cross-check when a second tester exists, not a gate. Settled: two processes on one PC
    gate it; R2-02 takes that reading (DC-091).
 8. **"The KSC area biome is in the biome map"** (section 12) is a hypothesis: the KSC
    science names may come from tagged colliders (`SetLandedAt`) and mini-biomes rather than

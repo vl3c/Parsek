@@ -103,9 +103,9 @@ and accepts only `kind = HUMAN`.
   main menu, the difficulty panel opened from the dialog and back, and the content table reads. It
   gates R1-14, R1-15 (through R1-14), R1-19 and R1-20. R1-10 is soft on it: it is built on the
   create path the `NewGame` verb has flown for months, and RACE-1 proves the rest. It no longer
-  gates R1-03, R1-05 or R1-06 (2026-12-22): the decompiled stock code answers that a `None` scenario's node survives
-  (section 3.8), and R1-03's cell `MarkSurvivesSaveLoad` is the live proof. A task it gates can be
-  written ahead; it merges after S6's answer.
+  gates R1-03, R1-05 or R1-06 (2026-12-22): the decompiled stock code answers that a `None` scenario's
+  node survives (section 3.8), and R1-03's cell `MarkSurvivesSaveLoad` is the live proof. A task it
+  gates can be written ahead; it merges after S6's answer.
 - **Spike S4a** flew on 2026-12-22 and gates nothing any more. It proved the turn-back R1-20 needs,
   and that at a request into FLIGHT `HighLogic.CurrentGame` is still the old game, which R1-04's
   `EntersFlightCache` already handles.
@@ -800,9 +800,9 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     (written by R3E-17), `lastStandingDigest` (R3E-04), `firstImportDone` (false written by
     R1-11's join, true by R3E-18) and the `SHOW` block (kept as the node read). A typed
     reader, setter or accessor lands with its first caller (R3W-13 the SHOW reader, R4-10
-    the SHOW setter, R3E-04 / R3E-17 / R3E-18 their keys). R1-10 added `PART_SETS` and the link's `partSets`; R1-19 adds
-    `contentTableId` and `allowUnscoredPlay` to both files (design 6.1), to these codecs and to
-    R1-10's writers, with their first callers.
+    the SHOW setter, R3E-04 / R3E-17 / R3E-18 their keys). R1-10 added `PART_SETS` and the link's
+    `partSets`; R1-19 adds `contentTableId` and `allowUnscoredPlay` to both files (design 6.1), to these
+    codecs and to R1-10's writers, with their first callers.
   - `RaceCore/RaceTimestamp.cs`: parse `yyyy-MM-ddTHH:mm:ssZ` (design 6.5), called by the
     manifest reads. `Format` lands with R1-10's writers. A stamp is the PC clock as it is, in
     UTC; nothing corrects it (design 6.5, 2026-12-22; there is no `NextStamp`).
@@ -1039,13 +1039,12 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   `CustomParameterNode`, leaves the copy and the digest unchanged; changing an `AdvancedParams`
   value (`GKerbalLimits`) or a `CommNetParams` value (`plasmaBlackout`) changes the digest and names
   that key; `de-DE` culture gives the same digest), the `RaceLinkCodecTests` and
-  `RaceTimestampTests` round trips (their writers land here), `RaceCreatePlanTests` (request to files plan) and `RaceSetupRunTests` (the write order, `race.cfg`
-  last; a step that fails, a shared write among them, leaves neither a save nor a shared file and
-  names the reason; an existing save or race is never touched),
-  `TestCommandRaceSetupTests` (every arg, every
-  refusal) and a harness `RaceSetupSourceSyncTests` cell like `NewGameSourceSyncTests`. Harness lane
-  RACE-1 (T-13). Logs: `[Race] Create: raceId=.. folder=.. save=.. slot=0 look=..`, `[Race] Create
-  refused: reason=..`.
+  `RaceTimestampTests` round trips (their writers land here), `RaceCreatePlanTests` (request to files
+  plan) and `RaceSetupRunTests` (the write order, `race.cfg` last; a step that fails, a shared write
+  among them, leaves neither a save nor a shared file and names the reason; an existing save or race is
+  never touched), `TestCommandRaceSetupTests` (every arg, every refusal) and a harness
+  `RaceSetupSourceSyncTests` cell like `NewGameSourceSyncTests`. Harness lane RACE-1 (T-13). Logs:
+  `[Race] Create: raceId=.. folder=.. save=.. slot=0 look=..`, `[Race] Create refused: reason=..`.
 - **Registers:** `TestCommandVerbs.ImplementedVerbs`; `design-autotest-command-seam.md`
   (known-verb row and a `#### RaceSetup` contract); the hlib rows beside the NewGame rows;
   the `lanecatalog.py` operation map; `TestCommands` placement is automatic (its folder
@@ -1092,25 +1091,25 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   words gain the join's own (`race-missing`, `race-full`, `display-name-taken` and the like). The
   folder check is the reverse of Create's: `race.cfg` must be there and read. A display name is
   compared with the taken ones after trimming and without regard to case, and a name with an
-  invisible character is refused (R1-10), so two names never look alike. The save comes from the manifest's `gameMode` and `DIFFICULTY` node
-  (the mode's default `GameParameters` with R1-10's forty-three `RaceDifficulty.Keys` values
-  applied, S6) through the same P10-01 sequence as Create (`CreateGame`, its own before-start step,
-  `StartGame`; no callback parameter); the `local.cfg` it writes carries `firstImportDone = false`
-  (OV-27; R3E-18 sets it true). A display name that is taken by a player folder with no standing (a
-  join that broke off, or a player who has not flown yet) is offered as "start over as" without the
-  warning, because nothing is lost by it. `StartOver(playerId)`: same, with the existing id, slot
-  and look, and a fresh save name; it touches none of the shared folder's player files (`player.cfg`
-  is write-once). Seam verb `RaceSetup`, action `join` (OV-01), in the files R1-10 created: T-11's
-  argument names `folder`, `name`, `look`, `as`, plus `startOverPlayerId` for start over (accepted
-  departure, A3). First callers landing here (A1): `RaceSlots.StartOverSeat` (R1-09's file),
-  `RaceCore/RaceModDiff.cs` (the mod differences, listed as information) and `RaceCore/RaceText.cs`:
-  `Clean(string text, int maxLength, int maxLines)` for every text that comes from another player
-  (PC review F11: a name `<size=80><color=red>Ana` would redraw labels, board and messages). It
-  drops `<` and `>` (KSP's text and its `<<1>>` patterns read both), control characters and line
-  breaks past `maxLines`, trims, and cuts at `maxLength`: 64 for a player or game name, 100 for a
-  vessel, mission or site name, 400 in 8 lines for a plaque (default numbers). An empty result reads
-  "(no name)". Here for the names the Join page shows; R3E-18 calls it for all the rest, and brings
-  the file itself when it lands first.
+  invisible character is refused (R1-10), so two names never look alike. The save comes from the
+  manifest's `gameMode` and `DIFFICULTY` node (the mode's default `GameParameters` with R1-10's
+  forty-three `RaceDifficulty.Keys` values applied, S6) through the same P10-01 sequence as Create
+  (`CreateGame`, its own before-start step, `StartGame`; no callback parameter); the `local.cfg` it
+  writes carries `firstImportDone = false` (OV-27; R3E-18 sets it true). A display name that is taken by
+  a player folder with no standing (a join that broke off, or a player who has not flown yet) is offered
+  as "start over as" without the warning, because nothing is lost by it. `StartOver(playerId)`: same,
+  with the existing id, slot and look, and a fresh save name; it touches none of the shared folder's
+  player files (`player.cfg` is write-once). Seam verb `RaceSetup`, action `join` (OV-01), in the files
+  R1-10 created: T-11's argument names `folder`, `name`, `look`, `as`, plus `startOverPlayerId` for
+  start over (accepted departure, A3). First callers landing here (A1): `RaceSlots.StartOverSeat`
+  (R1-09's file), `RaceCore/RaceModDiff.cs` (the mod differences, listed as information) and
+  `RaceCore/RaceText.cs`: `Clean(string text, int maxLength, int maxLines)` for every text that comes
+  from another player (PC review F11: a name `<size=80><color=red>Ana` would redraw labels, board and
+  messages). It drops `<` and `>` (KSP's text and its `<<1>>` patterns read both), control characters
+  and line breaks past `maxLines`, trims, and cuts at `maxLength`: 64 for a player or game name, 100 for
+  a vessel, mission or site name, 400 in 8 lines for a plaque (default numbers). An empty result reads
+  "(no name)". Here for the names the Join page shows; R3E-18 calls it for all the rest, and brings the
+  file itself when it lands first.
 - **Proof:** xUnit `RaceJoinPlanTests` (late join takes slot 1 then 2; the "no retakes"
   late-join note flag is set when the race has standings; full race; taken name; start
   over keeps the seat; the same name with an empty folder offers it without the warning; an
@@ -1362,10 +1361,10 @@ Singleplayer / Multiplayer before the career type selection".
   with the player's next standing; `player.cfg` is a write-once join record and is not touched
   (2026-12-22). `local.cfg` exists already and R1-10's ports only create files, so this task adds the
   replacing write to `IRaceFolder` (temporary file, then a swap, the old file whole until then), with
-  `RaceFreeze` asked first. The folder field uses R1-10's reason words. Nothing else is offered: mode, end date, "no retakes" and shared launch sites are
-  fixed for good after Create, and the creator is a player like the others (owner, 2026-11-15).
-  R4-09 adds the Sync now button (calling `RequestSyncNow`) and the sync status text to this
-  section (OV-40); rivals' times are R4.
+  `RaceFreeze` asked first. The folder field uses R1-10's reason words. Nothing else is offered: mode,
+  end date, "no retakes" and shared launch sites are fixed for good after Create, and the creator is a
+  player like the others (owner, 2026-11-15). R4-09 adds the Sync now button (calling `RequestSyncNow`)
+  and the sync status text to this section (OV-40); rivals' times are R4.
 - **Proof:** xUnit `RacePlayerSettingsTests` (the four folder cases, name clash, look
   taken); `TooltipEchoBudgetTests` (hover text within 71 characters); the section's state
   read through `UiAction op=state` in SPACECENTER by T-43's RACE-19. Logs: `[Race] Folder changed:

@@ -4,8 +4,8 @@ In progress. The plan is of 2026-11-14, with the owner's answers and the milesto
 2026-11-15; work was paused after the first 47 tasks and resumed on 2026-12-21, when main (1.0.x)
 was merged into the branch (#3396). A full review on 2026-12-22 checked every open task against
 today's code, a second and deeper one the same day and the owner's answers changed more;
-`task-index.md` E.3 lists what. 60 tasks are merged; 191 are left, in 168 pull requests. 15 of the
-191 are built and wait for review or merge.
+`task-index.md` E.3 lists what. 60 tasks are merged and 4 spikes flown; 188 are left, in 165 pull
+requests. 21 of the 188 are built and wait for review or merge.
 All of it lands on the branch `multiplayer`, not on main (section 3, rule 10).
 The multiplayer mode ships as version 1.1.0 (owner, 2026-11-14), and 1.1.0 holds
 multiplayer only (owner, 2026-11-15); single-player fixes ship from main as 1.0.x.
@@ -27,9 +27,9 @@ code. Every task below is one pull request with its own tests, docs and one clea
 | `README.md` | this file: the rules, the decisions, what starts first, the owner's questions | first |
 | `task-index.md` | every task once, with its dependencies, its wave or the pull request that merged it, its milestone (section F), the shared files, the PC use, what to start now (C.2) | picking the next task |
 | `design-corrections.md` | 138 corrections to the design found while planning, folded into design v3 on 2026-11-15 (kept as the record; its design line numbers are v2's), and 26 questions for the owner with their answers | to see why the design changed, or which questions are still open |
-| `r0-spikes.md` | 17 spikes on the owner's PC that settle the open feasibility questions; no spike holds R1-03, R1-04 or P1-03 any more (2026-12-22) | S4a, S4b and S5 first of all; S6 before R1-10; S1b before R2 |
+| `r0-spikes.md` | 17 spikes on the owner's PC that settle the open feasibility questions; no spike holds R1-03, R1-04 or P1-03 any more (2026-12-22) | S0, S4a, S4b and S5 are flown (2026-12-22); S6 next, then S2 and S9; S1b before R2-12 |
 | `r0b-prep-small.md` | prerefactors P12, P11, P7, P1, P10; all merged | for the record |
-| `r0b-prep-playback.md` | prerefactors P2c, P2a, P2b (the second playback lane); only the three P2b pull requests are left | now; P2b-02 to P2b-06 are in review |
+| `r0b-prep-playback.md` | prerefactors P2c, P2a, P2b (the second playback lane); only the three P2b pull requests are left | now; P2b-02 to P2b-08 are in review |
 | `r0b-prep-map-watch-codec.md` | prerefactors P3 and P6 (merged), P3b (deferred; rewrite it before building it) | when watching a rival is scheduled |
 | `r1-mode-and-setup.md` | the Multiplayer mode, the race mark, the race freeze, the Start New window, create, join and continue, the setup dialog | phase R1 |
 | `r2-sites.md` | the four space centers, the camera, the launch-site rule | phase R2 |
@@ -79,21 +79,21 @@ Counts and waves as of 2026-12-22; a wave counts from today (section 5).
 
 | Milestone | Tasks (merged) | Waves left | DO / SEE | Exit proof (task-index F has the full list) |
 |---|---|---|---|---|
-| MS-1a Test bench and prepared ground | 56 (40) | 0 to 5 | The race test bench runs headless and the prepared ground is in; single-player Parsek is unchanged; the spike answers are in the design. | T-01, T-02, T-05 and T-38 cells; RACE-0 (T-07); `--tag race` (T-45); the campaign runner's replay (T-49); the prerefactor lanes; S13's reports |
-| MS-1b A race save, created and joined | 19 (7) | 0 to 4 | Through the seam, a race save is created and three players join it at slots 1 to 3; a test game says so; a single-player save stays byte-identical. | RACE-1 (T-13); RACE-9, its own race at slot 1 (T-29); RACE-20 and the inertness test (T-44, T-10); the format and race grep gates; the race overlay's validator and staging cells (T-48; first flown by T-53) |
-| MS-1c Headless skeleton: two machines, one board | 22 (2) | 3 to 9 | In xUnit alone, N simulated machines exchange standings through a fake synced folder and compute byte-equal boards in any arrival order. | `RaceFolderBuilderTests` (T-16), `RaceSyncSimulatorTests` (T-18), same files same board (T-31), the import and board tests (R3E-18, R4-04 with T-52) |
-| MS-1d Live skeleton: two games, one folder, one flight, one board | 35 (4) | 0 to 10 | Two real saves share one folder: A flies and exports, B syncs and sees A's ghost and A's row; the two scripted players trade a first and see each other's ghosts. | RACE-6 (T-28, T-39), RACE-3 (T-26), RACE-2 (T-24), RACE-10 (T-35); the P2b lanes; RCA-1, RCB-1, RCA-2 to its sync head (T-53), flown under a lease (T-60) |
-| MS-1e Two people, two PCs, one evening | 14 (1) | 0 to 10 | From Start New two friends create and join a game through screens that look like stock KSP, fly from the stock space center, see each other's ghosts, read the Space Race window and continue the next evening. | RACE-19 (T-43); the R1 form and model tests; the R4 presentation and claim tests; then the owner's play test, which gates nothing |
-| MS-2 The four sites | 18 (0) | 4 to 10 | Each player's space center sits at the player's site; launches, recoveries and the editor follow it; stock Kerbin comes back after a race; scripted player B flies from slot 2. | SITES-1 to SITES-3 (R2-12 to R2-14); RACE-11 (T-36); RACE-16, RACE-17 (T-42); the R2-12 / T-50 schedule row (stage S3, flown with or after T-53, wave 11) |
-| MS-3 Edit evidence and self-heal | 7 (0) | 8 to 10 | A changed or deleted standing is caught by the witness log; offline exports copy out later; a foreign edit of the own subfolder heals; a new PC gets the player's own history back. | R3E-19, R3E-20 and R3E-29 tests; R3E-24's cell on RACE-9; RACE-8 (T-25); RCI-1 to RCI-9 (T-55) |
-| MS-4 The rival world beyond flight | 30 (3) | 1 to 14 | Rivals everywhere outside the one flight: leftovers, map and Tracking Station objects, labels, flags, plaques and the ghost budget, none leaking into the career. | RACE-4 (T-27); the rival-lane and isolation cells on RACE-10 and RACE-11; RACE-2's Tracking Station step; RACE-12 over a harvested folder (T-33) |
-| MS-5 Messages and the finished window | 6 (1) | 9 to 11 | Each change of a first is told once, also one that happened while the game was closed; a cell says when to rewind to see that flight; every state of the window is photographed. | RACE-7 (T-32); `SpaceRace` and `SpaceRaceFlight` on RACE-9 and RACE-10; the message tests; the census step (R4-12) |
-| MS-6 Scoring rules | 13 (1) | 2 to 12 | The board marks tools, debug completions, save marks, uncounted parts, a differing content table and locked settings; a test game's test-tools mark alone still scores. | R3E-08, R3E-09, R1-19 to R1-22, R6-01, R6-05, R6-06, R6-12 tests; `RaceFacts` on RACE-10; RACE-15 (T-41) |
-| MS-7 Looks | 7 (1) | 2 to 14 | Kerbals and EVA ghosts wear their player's look; a rival's look shows without Making History; the suit choice is blocked in a race save. | `RaceLooks` on RACE-9; `RaceLooksFlight` on RACE-10; the `GhostVisuals` cells on H15; the zip-listing cell; the single-player halves on RACE-20 |
-| MS-8 End date and no retakes | 10 (0) | 8 to 13 | No retakes, the end date with a final board and joint winners, late standings and the keep rule; a scripted player retakes by rewind and flies a Re-Fly against a rival. | the R6 and R3E-21 tests; T-37; RACE-14 (T-40); RCA-3r to RCA-3f and RCB-3r to RCB-3f (T-56, stage S4) |
-| MS-9 Sync tuning (S8, last) | 4 (0) | 11 to 13 | The poll numbers are tuned on real sync clients; the copy worker exists only with the owner's yes. | S8a and S8b; R6-10's tests and diagnostics budget; R3E-23's worker tests |
-| MS-10 Two scripted careers to the Mun (capstone) | 3 (0) | 9 to 13 | Both scripted players fly their whole careers to the Mun in one race from two sites, and the board oracle agrees at every stage. | RCA-1 to RCA-5 and RCB-1 to RCB-5 on two slots (T-57, stage S5), with the board oracle (T-51) |
-| unanchored | 8 | - | P3b-01 to P3b-04, R3W-26 and R5-06 wait for the Watch camera; R2-10 and R5-05 are conditional | - |
+| MS-1a Test bench and prepared ground | 56 (40, 4 flown) | 0 to 2 | The race test bench runs headless and the prepared ground is in; single-player Parsek is unchanged; the spike answers are in the design. | T-01, T-02, T-05 and T-38 cells; RACE-0 (T-07); `--tag race` (T-45); the campaign runner's replay (T-49); the prerefactor lanes; S13's reports |
+| MS-1b A race save, created and joined | 19 (7) | 0 to 3 | Through the seam, a race save is created and three players join it at slots 1 to 3; a test game says so; a single-player save stays byte-identical. | RACE-1 (T-13); RACE-9, its own race at slot 1 (T-29); RACE-20 and the inertness test (T-44, T-10); the format and race grep gates; the race overlay's validator and staging cells (T-48; first flown by T-53) |
+| MS-1c Headless skeleton: two machines, one board | 22 (2) | 2 to 8 | In xUnit alone, N simulated machines exchange standings through a fake synced folder and compute byte-equal boards in any arrival order. | `RaceFolderBuilderTests` (T-16), `RaceSyncSimulatorTests` (T-18), same files same board (T-31), the import and board tests (R3E-18, R4-04 with T-52) |
+| MS-1d Live skeleton: two games, one folder, one flight, one board | 35 (4) | 0 to 9 | Two real saves share one folder: A flies and exports, B syncs and sees A's ghost and A's row; the two scripted players trade a first and see each other's ghosts. | RACE-6 (T-28, T-39), RACE-3 (T-26), RACE-2 (T-24), RACE-10 (T-35); the P2b lanes; RCA-1, RCB-1, RCA-2 to its sync head (T-53), flown under a lease (T-60) |
+| MS-1e Two people, two PCs, one evening | 14 (1) | 0 to 9 | From Start New two friends create and join a game through screens that look like stock KSP, fly from the stock space center, see each other's ghosts, read the Space Race window and continue the next evening. | RACE-19 (T-43); the R1 form and model tests; the R4 presentation and claim tests; then the owner's play test, which gates nothing |
+| MS-2 The four sites | 18 (0) | 1 to 7 | Each player's space center sits at the player's site; launches, recoveries and the editor follow it; stock Kerbin comes back after a race; scripted player B flies from slot 2. | SITES-1 to SITES-3 (R2-12 to R2-14); RACE-11 (T-36); RACE-16, RACE-17 (T-42); the R2-12 / T-50 schedule row (stage S3, flown with or after T-53, wave 9) |
+| MS-3 Edit evidence and self-heal | 7 (0) | 7 to 9 | A changed or deleted standing is caught by the witness log; offline exports copy out later; a foreign edit of the own subfolder heals; a new PC gets the player's own history back. | R3E-19, R3E-20 and R3E-29 tests; R3E-24's cell on RACE-9; RACE-8 (T-25); RCI-1 to RCI-9 (T-55) |
+| MS-4 The rival world beyond flight | 30 (3) | 1 to 13 | Rivals everywhere outside the one flight: leftovers, map and Tracking Station objects, labels, flags, plaques and the ghost budget, none leaking into the career. | RACE-4 (T-27); the rival-lane and isolation cells on RACE-10 and RACE-11; RACE-2's Tracking Station step; RACE-12 over a harvested folder (T-33) |
+| MS-5 Messages and the finished window | 6 (1) | 8 to 10 | Each change of a first is told once, also one that happened while the game was closed; a cell says when to rewind to see that flight; every state of the window is photographed. | RACE-7 (T-32); `SpaceRace` and `SpaceRaceFlight` on RACE-9 and RACE-10; the message tests; the census step (R4-12) |
+| MS-6 Scoring rules | 13 (1) | 2 to 11 | The board marks tools, debug completions, save marks, uncounted parts, a differing content table and locked settings; a test game's test-tools mark alone still scores. | R3E-08, R3E-09, R1-19 to R1-22, R6-01, R6-05, R6-06, R6-12 tests; `RaceFacts` on RACE-10; RACE-15 (T-41) |
+| MS-7 Looks | 7 (1) | 1 to 13 | Kerbals and EVA ghosts wear their player's look; a rival's look shows without Making History; the suit choice is blocked in a race save. | `RaceLooks` on RACE-9; `RaceLooksFlight` on RACE-10; the `GhostVisuals` cells on H15; the zip-listing cell; the single-player halves on RACE-20 |
+| MS-8 End date and no retakes | 10 (0) | 7 to 12 | No retakes, the end date with a final board and joint winners, late standings and the keep rule; a scripted player retakes by rewind and flies a Re-Fly against a rival. | the R6 and R3E-21 tests; T-37; RACE-14 (T-40); RCA-3r to RCA-3f and RCB-3r to RCB-3f (T-56, stage S4) |
+| MS-9 Sync tuning (S8, last) | 4 (0) | 10 to 12 | The poll numbers are tuned on real sync clients; the copy worker exists only with the owner's yes. | S8a and S8b; R6-10's tests and diagnostics budget; R3E-23's worker tests |
+| MS-10 Two scripted careers to the Mun (capstone) | 3 (0) | 8 to 12 | Both scripted players fly their whole careers to the Mun in one race from two sites, and the board oracle agrees at every stage. | RCA-1 to RCA-5 and RCB-1 to RCB-5 on two slots (T-57, stage S5), with the board oracle (T-51) |
+| unanchored | 9 | - | P3b-01 to P3b-04, R3W-26 and R5-06 wait for the Watch camera; R2-10 is conditional, R2-16 is polish, R5-05 is in review | - |
 
 The two scripted players (test-and-harness section 4b) are a track through the ladder, not one
 late milestone: player A replays the single-player career campaign on a race overlay, player B
@@ -122,7 +122,7 @@ wrong.
    added 2026-11-15; R1-19 to R1-22, R3E-25 and R6-12, added 2026-11-15 for the rulings on the tech
    tree and the counted parts; R1-23 and T-37 to T-59, added 2026-11-15 for the milestones and test
    games; R1-24 to R1-27, R3E-26 to R3E-30, R3W-33 and T-60, added 2026-12-22 by the reviews and the
-   owner's answers). T-61 is
+   owner's answers; R2-16, added the same day after the space center spikes). T-61 is
    not used: the review's name for what is R1-25. P2a-01 is a specification, not a pull request.
 4. **Race code is inert outside a race save.** Two answers, never one (R1-04, R1-24): does this
    save carry a race mark (the sites and the held rules follow it, also while Parsek is off), and
@@ -150,12 +150,12 @@ wrong.
    spec that runs a batch pins the tally of every category it runs, and a tally counts every cell
    of the category (`total=` is attribute-exact), so every spec that runs a category is re-pinned
    together when a cell is added. The race categories have six such specs: the host lanes RACE-9
-   (T-29, wave 4), RACE-10 (T-35) and RACE-11 (T-36, both wave 5), one per scene, which run them in
+   (T-29, wave 3), RACE-10 (T-35) and RACE-11 (T-36, both wave 4), one per scene, which run them in
    a race save; RACE-20 (T-44), which runs `RaceLooks`, `RaceFacts` and `RaceFactsTrackingStation`
    in a SINGLE-PLAYER save, one `RunTests` step per category in that category's scene (the cells
    that need a race save skip there, the single-player halves run), so a cell added to one of those
    three re-pins RACE-20 with its race host; and the SITES lanes, which pin their own categories
-   from wave 10 (`RaceSitesStock` in SITES-2, R2-13; `RaceSitesEditor` in SITES-3, R2-14). RACE-9
+   from wave 7 (`RaceSitesStock` in SITES-2, R2-13; `RaceSitesEditor` in SITES-3, R2-14). RACE-9
    creates and joins its own race at slot 1; RACE-10 and RACE-11 move onto the staged race when the
    rival categories need rivals (R3W-09, R3W-20). A spec that does not pin a category yet needs no
    re-pin when a test is added to it (R5-14's `RaceLooks` cell re-pins RACE-20, which has run
@@ -287,11 +287,11 @@ wrong.
        T-21 one wave after it.
     4. A milestone's exit proof flies in the wave after its last task lands, and milestones are
        signed off in ladder order (MS-1a to MS-1e, MS-2 to MS-10), even where a
-       later one closes in an earlier or the same wave (MS-2's own tasks close at wave 10 with
-       MS-1d; its scripted-player stage S3 flies with or after T-53, wave 10). A proof
+       later one closes in an earlier or the same wave (MS-2's own tasks close at wave 7, before
+       MS-1d; its scripted-player stage S3 flies with or after T-53, wave 9). A proof
        whose flight comes later is shown headless at its milestone: MS-1b's race overlay
        (T-48) by its hlib validator cells and the `test_run_smoke` staging cells, with its
-       first flight in T-53's lanes (wave 10).
+       first flight in T-53's lanes (wave 9).
     5. A red exit proof freezes only the tasks whose dependency closure reaches into that
        milestone, until it is green again; everything else keeps merging. The measured freeze
        radius (task-index B.2 and F give the members):
@@ -318,8 +318,8 @@ wrong.
        waiting only on the milestones its own dependencies sit in still gave 29 waves.
     6. No task relies on a manual check where a headless test, an in-game test or a lane can
        prove it. A race-only in-game category waits for its host lane (SPACECENTER to
-       RACE-9 at wave 4; FLIGHT and TRACKSTATION to RACE-10 and RACE-11 at
-       wave 5); the host's first flight runs every cell written so far, and a cell that needs
+       RACE-9 at wave 3; FLIGHT and TRACKSTATION to RACE-10 and RACE-11 at
+       wave 4); the host's first flight runs every cell written so far, and a cell that needs
        no race save goes into an existing category instead (rule 7). What needs the owner's
        eyes or two PCs is listed once, in `test-and-harness.md` section 1, "What only the
        owner proves".
@@ -485,35 +485,38 @@ The review of 2026-12-22 and the owner's rulings of that day changed these:
 
 ## 5. What starts first
 
-`task-index.md` puts the 168 pull requests that are left (191 tasks) into 15 waves: a task is in
+`task-index.md` puts the 165 pull requests that are left (188 tasks) into 14 waves: a task is in
 wave 0 when everything it needs is merged, and in wave N when everything it needs is in a lower
 wave. A wave is not a week; it only says what can run side by side. The milestones (section 2) say
 what to take first: what MS-1a still needs, then the rest of the skeleton.
 
-**Ready on 2026-12-22** (11 tasks, 10 pull requests): S0, R1-08 with R1-09, R1-25, R3E-30, R3W-06 and
-R3W-07, R5-03, R5-07, T-10 and T-44. All but S0 are built: R5-03 has an open pull request, the others
-are in review (`task-index.md`, "In flight"), and so is P2b-02 with P2b-03 to P2b-06, on top of
-R5-03. `task-index.md` C.2 has the table with the files and the PC use:
+**Ready on 2026-12-22.** 21 tasks are built and in review, in twelve branches, and R1-11, R2-01,
+R3E-01 with R3E-02 and the spike S6 are being built. Free and waiting for nothing are the other
+spikes; everything else that can start is written on top of a branch in review. `task-index.md` C.2
+has the table with the files and the PC use:
 
-| Track | In review or free now | Next | Why |
+| Track | In review or being built | Next | Why |
 |-------|-----|------|-----|
-| Gate | R1-08 with R1-09, R1-25 | R1-10 (after S6), R1-11, R1-12, R1-19 | the critical chain: everything waits for it |
-| Rival lane rules | R3W-06 with R3W-07 | R3W-04 (after S10a and S10b) | the pure half of the rival lane |
-| Snapshot limit | R3E-30 | - | one small file; R3W-04 needs it |
-| Engine and lane | R5-03, P2b-02 to P2b-06 | P2b-07 with P2b-08, then P2b-09 with P2b-10 | main keeps changing these files, so they go early |
+| Gate and setup | R1-08 with R1-09, R1-25, R1-10; R1-11 | R1-12 with R1-23, then T-13; R1-19 after S6 | the first race save |
+| Export | R3E-01 with R3E-02 | R3E-03, R3E-26, then R3E-04 | the critical chain: everything shared waits for it |
 | Exchange facts | - | R3E-06, then R3E-08, R3E-13 | they wait for no spike |
-| Harness | T-10 with T-44 | T-12, T-48 | RACE-20 hosts the single-player halves |
-| Looks | R5-07 | R5-04, R5-12 | R5-04 needs R5-03; R5-12 needs S3 |
-| Spikes | S0 | S4a, S4b, S5, then S6 as reworked | the owner's PC; moving the space center is the one part with no second choice agreed; S6 is the one spike before R1-10 |
+| Rival lane | R3W-06 with R3W-07, R3W-04, R3E-30 | R3W-21; R3W-03 after R3E-01 | what draws a rival |
+| Engine and lane | R5-03, P2b-02 to P2b-06, P2b-07 with P2b-08 | P2b-09 with P2b-10 | main keeps changing these files, so they go early |
+| Board | - | R4-01 with R4-02 | small, and the board waits for it |
+| Sites | R2-01 | R2-03, then R2-04, R2-02, R2-08 | the move is proven; nothing in front of it but R2-01 |
+| Harness | T-10 with T-44 | T-12, T-13, T-48, T-29 | the lanes that prove MS-1b |
+| Looks | R5-07, R5-04 with R5-05 | R5-12 | R5-12 needs S3 |
+| Spikes | S6 | S2, S9, then S3, S7, S1b, S10a, S10b, S11, S12 | the owner's PC; S6 holds the screens of MS-1e, S2 the science at the sites |
 
 Merge one pull request at a time and regenerate the pin files after each; two tracks that edit the
 same file do not run side by side (C.2 names them). At most 6 agents build at once.
 
-**What comes next.** MS-1b (a race save, created and joined) closes at wave 4, MS-1c (the headless
-two-machine board) at wave 9 and MS-1d (the live skeleton) at wave 10: 47 pull requests in all, on a
-chain of 11 steps. MS-1e (two people play it through the real screens) closes at wave 10 too. The
-chain is the spikes S0 and S6, then R1-10, R3E-01, R3E-03, R3E-04, T-16, R3W-05, R3W-08, R3W-09,
-T-28, each with the tasks it carries; `task-index.md` B.2 has the others. MS-1e's tasks (R1-14,
+**What comes next.** MS-1b (a race save, created and joined) closes at wave 3, MS-1c (the headless
+two-machine board) at wave 8 and MS-1d (the live skeleton) at wave 9: 47 pull requests in all, on a
+chain of 10 steps. MS-1e (two people play it through the real screens) closes at wave 9 too. The
+chain is R1-08, R1-10 (both in review), R3E-01 (being built), R3E-03, R3E-04, T-16, R3W-05, R3W-08,
+R3W-09, T-28, each with the tasks it carries, and no spike is on it any more; `task-index.md` B.2
+has the others. MS-1e's tasks (R1-14,
 R1-15, R1-17, R1-26, R4-09, R4-10 and what they carry) are taken straight after MS-1d.
 
 ## 6. The owner's PC
@@ -521,12 +524,13 @@ R1-15, R1-17, R1-26, R4-09, R4-10 and what they carry) are taken straight after 
 The spikes and the harness lanes need the same machine. `task-index.md` section D lists every
 task that needs the PC, by wave. In short:
 
-- **Spikes:** about 25 hours over four days (`r0-spikes.md`, day plan), then about 3 hours for
-  S8 (sync program speed) at the very end. They run on their own game copies, a test copy and
+- **Spikes:** about 16 hours are left (`r0-spikes.md` section 5; the first four were flown on
+  2026-12-22 as unattended lanes, in a small part of their hours), then about 3 hours for S8 (sync
+  program speed) at the very end. They run on their own game copies, a test copy and
   a copy without the expansions, not on the dev game and not on the harness copies (question
   Q-01, answered 2026-11-16).
 - **The ghost positioner change (P2b):** three pull requests: eleven lanes after the second, a
-  representative set of 18 lanes after the third (question Q-05, answered 2026-11-14);
+  representative set of 18 lanes and three more after the third (question Q-05, answered 2026-11-14);
   the full run of every lane happens once, at release time.
 - **The race lanes:** every one tier operator with the tag `race`, flown on a leased copy
   (`run.py --lease --tag race`). Their first flights add about 2.05 hours one lane
@@ -550,7 +554,7 @@ installs its build there (`provision.py --profile <p> --lease`), flies (`run.py 
 yes; how many copies may be in the air at once is the owner's word. The parallel runner
 (`parallel_runner.py`), a tier, a paired lane and a two-slot campaign need the whole machine: they
 refuse to start while any lease is live, so they wait for a window in which one session has the PC.
-What always runs alone: the spikes' frame-cost sessions (S5's frame cost, S8b, S11).
+What always runs alone: the spikes' frame-cost sessions (S8b, S11).
 
 ## 7. Questions for the owner
 

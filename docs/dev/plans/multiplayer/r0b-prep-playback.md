@@ -285,8 +285,8 @@ Tests and gates that pin these names:
   build already holds NEW (P2b-03 to P2b-06) reported NEW as `type-only-before`; P2b-01 folds
   both builds.
 - Its tests are `scripts/refactor/test_parsekflight_tools.py` (fold cells at :119-446). CI did not
-  run them before P2b-01 (which adds the step): `.github/workflows/tests.yml` runs `harness/lib`, `missions/lib`, `provision` (:89-91)
-  and `scripts/arch` (:100, :191) only.
+  run them before P2b-01 (which adds the step): `.github/workflows/tests.yml` runs `harness/lib`,
+  `missions/lib`, `provision` (:89-91) and `scripts/arch` (:100, :191) only.
 - Module placement: the folder is the module (pull request #2611). `scripts/arch/modules.toml`
   holds one `[[module]] name / folder` rule per module and no name rules; a `.cs` file in the
   root of `Source/Parsek` reds the arch suite. A new file is created in its module's folder
@@ -375,29 +375,26 @@ differences, with the leftovers (accessor, host field, constructor) named in the
   `GhostPlaybackLogic.ShouldThrottleSpawn` from the budget put the budget in the 437-type knot,
   since `GhostPlaybackLogic` and the engine are both in it; the engine keeps the decision at its
   one site as `GhostPlaybackLogic.ShouldThrottleSpawn(spawnBudget.Used, spawnBudget.MaxPerFrame)`,
-  so the budget references no knot type and no canary moves.) The engine gets `spawnBudget` and `ownsSpawnBudget`: a constructor
-  overload takes an optional external budget; null creates a private budget and owns it, a
-  budget passed in is not owned. The existing constructors chain to it with null, so the
-  overload has a production caller before R3W-09 (section 8).
-  `ResetPerFramePlaybackCounters` calls `spawnBudget.ResetForFrame()`
-  only when it owns the budget. `TryReserveSpawnSlot` checks the budget's `Used` against its
-  `MaxPerFrame`; the
-  increment at `GhostPlaybackEngine.GhostVisuals.cs:25` also calls `spawnBudget.Consume()`.
-  (Re-anchored on the P2c-03 base: the constructors are `GhostPlaybackEngine.cs:364` (one
-  argument) and :369 (positioner and sink, P2c-02); the overload is a third constructor
-  `(IGhostPositioner, IGhostPlaybackDiagnosticsSink, GhostSpawnFrameBudget)` that the two-argument
-  one chains to with null, so `ParsekFlight.cs:1210` is unchanged; the reset is :1071, the frame
-  log :922, the test hooks :1327-1348. A shared budget also logs one extra `[Engine]` line at
+  so the budget references no knot type and no canary moves.) The engine gets `spawnBudget` and
+  `ownsSpawnBudget`: a constructor overload takes an optional external budget; null creates a private
+  budget and owns it, a budget passed in is not owned. The existing constructors chain to it with null,
+  so the overload has a production caller before R3W-09 (section 8). `ResetPerFramePlaybackCounters`
+  calls `spawnBudget.ResetForFrame()` only when it owns the budget. `TryReserveSpawnSlot` checks the
+  budget's `Used` against its `MaxPerFrame`; the increment at `GhostPlaybackEngine.GhostVisuals.cs:25`
+  also calls `spawnBudget.Consume()`. (Re-anchored on the P2c-03 base: the constructors are
+  `GhostPlaybackEngine.cs:364` (one argument) and :369 (positioner and sink, P2c-02); the overload is a
+  third constructor `(IGhostPositioner, IGhostPlaybackDiagnosticsSink, GhostSpawnFrameBudget)` that the
+  two-argument one chains to with null, so `ParsekFlight.cs:1210` is unchanged; the reset is :1071, the
+  frame log :922, the test hooks :1327-1348. A shared budget also logs one extra `[Engine]` line at
   construction naming it; the owned case logs only the existing `GhostPlaybackEngine created`.)
   `frameSpawnCount` stays as the engine's own count for its log lines (`GhostPlaybackEngine.cs:911`,
-  `Diagnostics.cs:297`) and the throttle log at `SpawnDestroy.cs:444` keeps its text, printing
-  the budget's `Used`. The test hooks keep their names and drive both counters. With one engine
-  the two counters are always equal, so behavior is identical. Owners outside this task
-  (OV-46): R3W-09 builds one shared budget, passes it to both engines and resets it once per
-  frame before the first engine runs; the ghost-count budget `PlaybackGhostBudget` (R3W-14) is
-  a different budget with its own name; the `GhostMapPresence` throttle is untouched and the
-  rival map vessels' throttle is R3W-18's. Constructor order (OV-48, A3): this task follows
-  P2c-02 and precedes P2a-02, R5-03, R3W-09 and R3W-14.
+  `Diagnostics.cs:297`) and the throttle log at `SpawnDestroy.cs:444` keeps its text, printing the
+  budget's `Used`. The test hooks keep their names and drive both counters. With one engine the two
+  counters are always equal, so behavior is identical. Owners outside this task (OV-46): R3W-09 builds
+  one shared budget, passes it to both engines and resets it once per frame before the first engine
+  runs; the ghost-count budget `PlaybackGhostBudget` (R3W-14) is a different budget with its own name;
+  the `GhostMapPresence` throttle is untouched and the rival map vessels' throttle is R3W-18's.
+  Constructor order (OV-48, A3): this task follows P2c-02 and precedes P2a-02, R5-03, R3W-09 and R3W-14.
 - **Proof:** new xUnit `GhostSpawnFrameBudgetTests`: an owned budget resets each frame; two
   engines on one external budget refuse the third spawn across both; an external budget is not
   reset by either engine; the throttle log line is unchanged (log-sink capture). Existing
@@ -660,7 +657,8 @@ proven alone:
   pass-through forwarder to the other (one basic block: arguments loaded once in order, one
   call of the same folded signature on the other type, its result returned), and a
   same-named user nested type on both. The 25 same-signature pairs the nine ParsekFlight
-  seams on main hold are all such forwarders; none is flagged. CI now runs the suite (step "Refactor tool tests"). Docstring updated.
+  seams on main hold are all such forwarders; none is flagged. CI now runs the suite (step "Refactor
+  tool tests"). Docstring updated.
 - **Proof:** new cells in `scripts/refactor/test_parsekflight_tools.py`: an alias folds a
   `lane.x` body onto a `host.Lane.x` body; without the alias the difference is reported; an alias
   on another type does not apply; and still reported: a renamed field whose type differs, a read
@@ -1053,10 +1051,10 @@ half): about 13 minutes plus the two unmeasured lanes, and never less than the l
 (GS-12, 432 s).
 
 Paths with no lane, said rather than stretched (the re-apply in late update has one after all: LT-5
-hosts `GhostReapplyFrame` and `ChainTipBlockedGhost`): a non-loop Relative section placed by the FLIGHT positioner (LT-2
-covers the same recorded-anchor resolver at the KSC only); a Re-Fly ghost placed through an anchor
-(RF-8 shows the sibling ghost during a Re-Fly, H11 the anchor resolver without playback; RW-5, RW-6
-and RW-7 are ledger lanes on another install with no measured p50).
+hosts `GhostReapplyFrame` and `ChainTipBlockedGhost`): a non-loop Relative section placed by the FLIGHT
+positioner (LT-2 covers the same recorded-anchor resolver at the KSC only); a Re-Fly ghost placed
+through an anchor (RF-8 shows the sibling ghost during a Re-Fly, H11 the anchor resolver without
+playback; RW-5, RW-6 and RW-7 are ledger lanes on another install with no measured p50).
 
 After P2b-07 (with P2b-08) a shorter list flies the same way: S1.4-injected-playback,
 H11-pipeline-anchor, H36-playback-fidelity, S1.7-maprender-parity,

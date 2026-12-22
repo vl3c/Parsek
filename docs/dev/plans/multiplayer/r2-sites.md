@@ -3,10 +3,10 @@
 Status: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). The spikes that decide it flew
 on 2026-12-22 and passed: the space center moves at a scene change, and three full copies cost
 nothing measurable (`r0-spikes.md`, S4a, S4b, S5, "As flown"). R2-01 is being built; what it builds
-on, the launch area (P1-02, P1-03) and the race gate (R1-04), is merged. Design sections covered: `docs/dev/design-competitive-multiplayer.md` 7.3 in full, the site rows of
-section 12, 7.14 (science parity), 15.6 and 15.7 where they name the sites, section 8 cases 16,
-16a, 22, 23, 24, 25, 26 and 31, prerefactor P1 (consumer side). Phase R2 ("the world of the race,
-still without rivals").
+on, the launch area (P1-02, P1-03) and the race gate (R1-04), is merged. Design sections covered:
+`docs/dev/design-competitive-multiplayer.md` 7.3 in full, the site rows of section 12, 7.14 (science
+parity), 15.6 and 15.7 where they name the sites, section 8 cases 16, 16a, 22, 23, 24, 25, 26 and 31,
+prerefactor P1 (consumer side). Phase R2 ("the world of the race, still without rivals").
 
 ## 1. Goal and scope
 
@@ -23,9 +23,9 @@ Built in this phase:
   - three scenery copies of the KSC (fully built, solid, inert) at the three other sites;
   - the home position Parsek's own rules read (`HomeSpaceCenter`, P1) set to the home site.
 - One reconcile at every scene load request, called by R1-04's `ParsekRaceBoot` (no second
-  addon), and never inside a loaded scene (S4b: a live move leaves the camera behind): the wanted state (stock, or a race save's table and home slot) is compared with
-  what is applied, and the difference is applied. A single-player save always finds stock
-  Kerbin, whichever way it was reached.
+  addon), and never inside a loaded scene (S4b: a live move leaves the camera behind): the wanted state
+  (stock, or a race save's table and home slot) is compared with what is applied, and the difference is
+  applied. A single-player save always finds stock Kerbin, whichever way it was reached.
 - Launch rules: only the own space center and, when the race uses them, the stock alternate
   sites; a guard on the stock launch entry point and the matching stock control state.
 - Science parity: the KSC area and building mini-biomes at the home site, none at a copy;
@@ -428,14 +428,13 @@ Logging (tag `RaceSites`, design section 10):
     and, for Apply, the apply itself; the scene request's own `Reconcile` then finds
     Nothing). On `Refuse`, or an apply that failed and restored stock, it returns false:
     stock does not load the scene, `HighLogic.CurrentGame` is set back to null (flown in S4a: the
-    main menu goes on working and another save loads), and one screen message names the reason (an event: the load
-    did not happen). A game without a race mark passes after one check, with no log line. A
-    mark that is there but newer than this build or unreadable (R1-04's `link-newer`,
-    `link-invalid`) is refused the same way (2026-12-22): its home site is unknown, and a race
-    save never loads on stock Kerbin (question Q-10). Continue greys such a save for the same
-    reason (R1-26).
-    R2-04's "restored to stock" outcome becomes this refusal, as an edit to R2-04's file in
-    this PR. Log: Warn `Race load refused: reason=.. path=..`. What happens on each way in:
+    main menu goes on working and another save loads), and one screen message names the reason (an
+    event: the load did not happen). A game without a race mark passes after one check, with no log
+    line. A mark that is there but newer than this build or unreadable (R1-04's `link-newer`,
+    `link-invalid`) is refused the same way (2026-12-22): its home site is unknown, and a race save
+    never loads on stock Kerbin (question Q-10). Continue greys such a save for the same reason (R1-26).
+    R2-04's "restored to stock" outcome becomes this refusal, as an edit to R2-04's file in this PR.
+    Log: Warn `Race load refused: reason=.. path=..`. What happens on each way in:
     - main menu, Resume Saved (the load dialog): the player stays at the main menu with the
       message. Stock has already rewritten `persistent.sfs` from the game it just read
       before it calls `Game.Start()` (MainMenu.cs:1497); no Parsek code and no scene runs,
@@ -493,10 +492,10 @@ Logging (tag `RaceSites`, design section 10):
   then one `PSystemSetup.Instance.SetPQSActive(sphere)`, which makes the terrain re-read its mod list
   (S5, about 1.3 s once per apply, not per patch). S5's recipe: a new GameObject under the sphere
   with a `PQSMod_MapDecalTangent`, the stock patch's public fields copied, and only `position`,
-  `angle` and `absoluteOffset` changed. The stock decal is never touched, so site 0 keeps its stock patch (design 7.3).
-  Restore destroys the three objects and re-collects and rebuilds. `RaceSitesSequence`
-  gets its first two steps (`AddDecals`, `RemoveDecals`); `IRaceSitesWorld` is declared with
-  them. `RaceSites.Reconcile` now applies and restores (decals only).
+  `angle` and `absoluteOffset` changed. The stock decal is never touched, so site 0 keeps its stock
+  patch (design 7.3). Restore destroys the three objects and re-collects and rebuilds.
+  `RaceSitesSequence` gets its first two steps (`AddDecals`, `RemoveDecals`); `IRaceSitesWorld` is
+  declared with them. `RaceSites.Reconcile` now applies and restores (decals only).
 - **Proof:** xUnit `RaceSitesSequenceTests` with a fake world (order of steps, rollback after
   a failed step, restore removes exactly what apply added, a second apply is a no-op);
   `SitePlacementMathTests` (radial from lat / lon round trip, offsets). In-game
@@ -615,10 +614,11 @@ Logging (tag `RaceSites`, design section 10):
   of its LAST `UpgradeLevel.facilityPrefab` at the level's local pose, applies the policy,
   parents it under Kerbin's PQS at a local position and rotation computed once from the slot
   (`SitePlacementMath`) and activates. As S5 built it the copy carries NO `PQSCity`: without one it
-  is a plain object of the sphere, it never re-places itself, and no stock list knows it. `Destroy(slot)` removes it. In this task the copy is built only by an
-  in-game test, not by apply: the attribute-rooted `CopyIsInert` (InGameTests is live for
-  the ratchet, `docs/dev/arch/README.md` "Uncalled code") is the first caller of `Build`,
-  `Destroy` and `SceneryStripPolicy`; R2-07 adds the apply caller.
+  is a plain object of the sphere, it never re-places itself, and no stock list knows it.
+  `Destroy(slot)` removes it. In this task the copy is built only by an in-game test, not by apply: the
+  attribute-rooted `CopyIsInert` (InGameTests is live for the ratchet, `docs/dev/arch/README.md`
+  "Uncalled code") is the first caller of `Build`, `Destroy` and `SceneryStripPolicy`; R2-07 adds the
+  apply caller.
 - **Proof:** xUnit `SceneryStripPolicyTests` (each stock type named in 3.1 is removed:
   `UpgradeableFacility`, `UpgradeableObject`, `DestructibleBuilding`, `SpaceCenterBuilding`,
   `SpaceCenter`, `CommNetHome`, `PQSCity`, any unknown MonoBehaviour; tags always become
@@ -673,18 +673,17 @@ Logging (tag `RaceSites`, design section 10):
   The expansion has EIGHT sites, not the four `StockLaunchSiteNames` lists
   (LaunchSiteExclusionZones.cs:79): RACE-0's first flight (`2026-11-17_0035`) reads
   Cove_Launch_Site, Crater_Launch_Site, Desert_Airfield, Desert_Launch_Site,
-  GlacierLake_Launch_Site, Island_Airfield, MahiMahi_Launch_Site and Woomerang_Launch_Site. `Patches/RaceLaunchGuardPatch.cs`: in a race save a
-  prefix on `FlightDriver.StartWithNewLaunch` (asking `RaceGate.HasRaceMark`, so the rule holds
-  while Parsek is inert too) skips a refused launch with a Warn line and one
-  screen message (an event: the launch did not happen), and a postfix on
-  `EditorDriver.OtherLaunchSitesValid` returns false when the race does not use the
-  alternate sites. Decompile fact (`il/acs.il`, `EditorDriver::setupValidLaunchSites`):
-  that method is the only caller, and when it reads false it does not add the alternate
-  sites to the editor's list, so the postfix HIDES them from the editor's picker rather than
-  greying them (the same thing a stock game with the option off shows; no annotation is
-  needed for an entry that is not there). The race setting wins over a mid-game difficulty
-  change (question 10.2, owner, 2026-11-15: launches from those sites stay refused and the
-  stock option is greyed). Three parts, all reading one predicate,
+  GlacierLake_Launch_Site, Island_Airfield, MahiMahi_Launch_Site and Woomerang_Launch_Site.
+  `Patches/RaceLaunchGuardPatch.cs`: in a race save a prefix on `FlightDriver.StartWithNewLaunch`
+  (asking `RaceGate.HasRaceMark`, so the rule holds while Parsek is inert too) skips a refused launch
+  with a Warn line and one screen message (an event: the launch did not happen), and a postfix on
+  `EditorDriver.OtherLaunchSitesValid` returns false when the race does not use the alternate sites.
+  Decompile fact (`il/acs.il`, `EditorDriver::setupValidLaunchSites`): that method is the only caller,
+  and when it reads false it does not add the alternate sites to the editor's list, so the postfix HIDES
+  them from the editor's picker rather than greying them (the same thing a stock game with the option
+  off shows; no annotation is needed for an entry that is not there). The race setting wins over a
+  mid-game difficulty change (question 10.2, owner, 2026-11-15: launches from those sites stay refused
+  and the stock option is greyed). Three parts, all reading one predicate,
   `RaceLaunchRules.AlternateSitesBlocked(link)`:
   - CERTAIN: the field itself is held off. In a race created without the alternate sites,
     `GameParameters.DifficultyParams.AllowOtherLaunchSites` (GameParameters.cs:223) is set
@@ -773,12 +772,13 @@ Logging (tag `RaceSites`, design section 10):
 
 - **Change:** in-game tests for the surfaces design 7.3 names, and the fixes S4b asks for
   (none beyond R2-04's camera and caches). SPACECENTER: the camera pivot within 200 m of its stock
-  place relative to the city, on the first visit and after a recovery from the runway; the morning warp target uses the home longitude (`SpaceCenter.Instance.Longitude`
-  equals the table). TRACKSTATION: the KSC map node's world position (`KSCSiteNode`, the
-  Runway facility transform) at the home runway. FLIGHT: `SpaceCenter.Instance.GreatCircleDistance`
-  of the vessel on the home pad below 100 m; the KSC CommNet home node within 2 km of the
-  home centre after network initialisation. The map and the Tracking Station go on showing the stock
-  KSC painted into Kerbin's texture; nothing hides it (known and accepted, 2026-12-22).
+  place relative to the city, on the first visit and after a recovery from the runway; the morning warp
+  target uses the home longitude (`SpaceCenter.Instance.Longitude` equals the table). TRACKSTATION: the
+  KSC map node's world position (`KSCSiteNode`, the Runway facility transform) at the home runway.
+  FLIGHT: `SpaceCenter.Instance.GreatCircleDistance` of the vessel on the home pad below 100 m; the KSC
+  CommNet home node within 2 km of the home centre after network initialisation. The map and the
+  Tracking Station go on showing the stock KSC painted into Kerbin's texture; nothing hides it (known
+  and accepted, 2026-12-22).
 - **Proof:** in-game `RaceSites.SpaceCenterCamera` (RACE-9),
   `RaceSitesTrackingStation.MapKscNode` (RACE-11), `RaceSitesFlight.RecoveryDistance` and
   `RaceSitesFlight.CommNetHome` (RACE-10).

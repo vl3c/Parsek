@@ -462,10 +462,10 @@ cells and stay their own pull requests; the one member that waits for a later ta
   One Verbose line per tree and one summary line per rival.
 - **Proof:** xUnit `RivalFlightLoaderHeaderTests` over trees built with `RecordingBuilder`:
   fields copied (a decoupled piece reads `ParentAnchored`, a flight continued elsewhere
-  `EndIsLinkedOldTip`, an ordinary one neither), a `NAMES` entry wins over the recorded name, a tree whose root is of a newer
-  format loads the rest, a missing body gives `unplayable:missing-body`, a newer generation gives
-  `unplayable:newer-format`, and a file-open counting port records zero `.prec` and zero
-  `.craft` opens.
+  `EndIsLinkedOldTip`, an ordinary one neither), a `NAMES` entry wins over the recorded name, a tree
+  whose root is of a newer format loads the rest, a missing body gives `unplayable:missing-body`, a
+  newer generation gives `unplayable:newer-format`, and a file-open counting port records zero `.prec`
+  and zero `.craft` opens.
 - **Registers:** `RaceWorld/RivalFlightLoader.cs` in `scripts/race-loader-files-allowlist.txt`,
   the file R1-06's loader arch cell reads. R1-06 lands first, so the entry lands in this
   change or that cell reds; R3W-27 owns the rival loader entries and checks them.
@@ -1028,16 +1028,17 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
   `GhostMap.StyledGhostMapVesselKeepsColor` (S1.6 and H44 re-pinned here), because
   this tick is their first production caller (the service has no per-tick pass). Never touches
   `GhostMapPresence`'s own collections: its rename refresh rewrites every name in them with no style
-  (R5-04 as built), so a rival's vessel in there would lose its owner's name. It never puts one in, never constructs `GhostCommNetManager`. Vessel type: for a
-  leftover the header's `LeftoverVesselType` (the `vtype` key R3W-11 reads, R3E-14, OV-36), else
-  from the ghost snapshot once the payload is open, else `Ship`. Map spawn throttle (OV-46):
-  P2c-04's spawn budget does not cover map presence and P3 plans none, so this type owns its own
-  per-tick create budget (a fixed small count of map vessel creates per tick, the rest wait for the
-  next tick, one rate-limited line when it cuts). `RemoveAll(reason)` at scene exit. Flight wiring:
-  `ParsekFlightRivalLane` calls `Tick` every 0.25 s and `RemoveAll` in its `Dispose`. A rival has
-  one icon from its pad to its landing, in the owner's name and color, like an own ghost (question
-  10.2, settled 2026-12-22); it draws no path line inside an atmosphere in the first build. The
-  pose needs the trajectory, so there is no icon until R3W-10 has opened the file.
+  (R5-04 as built), so a rival's vessel in there would lose its owner's name. It never puts one in,
+  never constructs `GhostCommNetManager`. Vessel type: for a leftover the header's `LeftoverVesselType`
+  (the `vtype` key R3W-11 reads, R3E-14, OV-36), else from the ghost snapshot once the payload is open,
+  else `Ship`. Map spawn throttle (OV-46): P2c-04's spawn budget does not cover map presence and P3
+  plans none, so this type owns its own per-tick create budget (a fixed small count of map vessel
+  creates per tick, the rest wait for the next tick, one rate-limited line when it cuts).
+  `RemoveAll(reason)` at scene exit. Flight wiring: `ParsekFlightRivalLane` calls `Tick` every 0.25 s
+  and `RemoveAll` in its `Dispose`. A rival has one icon from its pad to its landing, in the owner's
+  name and color, like an own ghost (question 10.2, settled 2026-12-22); it draws no path line inside an
+  atmosphere in the first build. The pose needs the trajectory, so there is no icon until R3W-10 has
+  opened the file.
 - **Proof:** xUnit `RivalMapPresenceDecideTests` (truth table: pad, ascent, orbit, descent, landed
   leftover, filtered, inside a not-drawn window and at its two ends) and a throttle case (more
   creates than the per-tick budget spread over ticks) and the pose answers (`Tail` in orbit, an ended
@@ -1106,9 +1107,9 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
 - **Change:** the strip itself is built (R3W-04, 2026-12-22): a part this install lacks keeps its
   place and loses its name and modules, and a kerbal on EVA stays, so R5's dresser sees a DLC suit's
   kerbal (OV-56, DC-048). What is left here: record
-  `MissingParts` (distinct names, which the loader already collects for its log) on the flight; one summary line per flight
-  (`[RivalStore] missing parts rec=... count=N names=...`). The ghost builder therefore
-  never warns per part for a rival. Small enough to ride with R3W-10 or R3W-11.
+  `MissingParts` (distinct names, which the loader already collects for its log) on the flight; one
+  summary line per flight (`[RivalStore] missing parts rec=... count=N names=...`). The ghost builder
+  therefore never warns per part for a rival. Small enough to ride with R3W-10 or R3W-11.
 - **Proof:** xUnit: the names reach the flight; live,
   RACE-10's `logContract` pins the `[RivalStore] missing parts` line and the absence of a
   `ResolveAvailablePart failed` WRN against T-47's unknown-part rival (each literal with a
