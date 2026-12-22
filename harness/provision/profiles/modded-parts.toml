@@ -5,8 +5,15 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 
 # modded-parts = modded-restock PLUS the part mods the owner asked Parsek to support
 # (2026-12-21, todo PART-MOD-SUPPORT-PRIORITY), all PINNED in pins.toml: TweakScale
-# Rescaled, Station Parts Expansion Redux, SystemHeat and the eight Near Future packs.
-# The part ghost parity lanes PP-20 to PP-25 photograph their parts beside their ghosts.
+# Rescaled, Station Parts Expansion Redux, SystemHeat, the eight Near Future packs and
+# DMagic Orbital Science (2026-12-22, todo DMAGIC-SCIENCE-REPLAY). The part ghost parity
+# lanes PP-20 to PP-27 photograph their parts beside their ghosts.
+#
+# DMAGIC AND KSPCOMMUNITYFIXES. The dev install supplies KSPCommunityFixes 1.41.1, and the
+# mod's soil moisture sensor (dmSoilMoisture) is reported to crash the VAB with 1.41.x: its
+# IScalarModule.OnStop getter calls itself. The lanes here never open the VAB and Parsek
+# never reads that member, but whether spawning the part in flight is safe is not known.
+# CKAN also marks the mod as conflicting with ForScience, which no profile installs.
 #
 # WHY modded-restock AND NOT modded-compat. Both carry what these mods need from the dev
 # install (B9PartSwitch, ModuleManager, KSPCommunityFixes, Harmony). modded-compat adds
@@ -154,6 +161,12 @@ name = "NearFutureExploration"
 required = true
 pin = "nearfutureexploration"
 reason = "Owner request 2026-12-21: Near Future Exploration 1.1.3; lanes PP-22 / PP-25."
+
+[[optionalMods]]
+name = "DMagicOrbitalScience"
+required = true
+pin = "dmagicorbitalscience"
+reason = "Owner request 2026-12-22: DMagic Orbital Science 1.4.3; lanes PP-26 / PP-27."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

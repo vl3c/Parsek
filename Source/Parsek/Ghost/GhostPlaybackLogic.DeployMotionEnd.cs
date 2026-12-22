@@ -14,7 +14,8 @@ namespace Parsek
     // consumption of the event itself lands on the same window. Every number is a pure function
     // of the recorded UTs, so a spawn, a scrub, a loop cycle and a warp jump show the same pose.
     // The families whose event marks the START (animation groups, aero and control surfaces,
-    // the robot arm scanner) keep the transition that starts at the event and runs the clip.
+    // the robot arm scanner, the DMagic modules) keep the transition that starts at the event
+    // and runs the clip.
     // A top-level type, not nested in GhostPlaybackLogic: GhostPlaybackState holds a list of
     // them, and a state field naming GhostPlaybackLogic would close a type cycle.
     /// <summary>One end-markable deploy event of a trajectory.</summary>

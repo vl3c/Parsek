@@ -38,6 +38,7 @@ namespace Parsek
             clone.deployedControlSurfaceModules = new HashSet<ulong>(source.deployedControlSurfaceModules ?? new HashSet<ulong>());
             clone.deployedRobotArmScannerModules = new HashSet<ulong>(source.deployedRobotArmScannerModules ?? new HashSet<ulong>());
             clone.spinningParts = new HashSet<uint>(source.spinningParts ?? new HashSet<uint>());
+            clone.modClipLevels = new Dictionary<ulong, float>(source.modClipLevels ?? new Dictionary<ulong, float>());
             clone.animateHeatLevels = new Dictionary<ulong, HeatLevel>(source.animateHeatLevels ?? new Dictionary<ulong, HeatLevel>());
             clone.activeEngineKeys = new HashSet<ulong>(source.activeEngineKeys ?? new HashSet<ulong>());
             clone.lastThrottle = new Dictionary<ulong, float>(source.lastThrottle ?? new Dictionary<ulong, float>());
@@ -158,8 +159,9 @@ namespace Parsek
             // span and extended after it was repaired AND re-deployed, which is two real events
             // (DeployableRetracted from the broken departure here, then DeployableExtended
             // below) and both belong in the recording.
-            DiffUintSet(before.brokenDeployables, after.brokenDeployables,
-                PartEventType.DeployableBroken, PartEventType.DeployableRetracted);
+            DiffUintSetWithDepartureCarveOut(before.brokenDeployables, after.brokenDeployables,
+                PartEventType.DeployableBroken, PartEventType.DeployableRetracted,
+                departureCarveOut: PidsRepairedDeployed(before, after));
 
             DiffUintSetWithDepartureCarveOut(
                 before.extendedDeployables, after.extendedDeployables,
@@ -222,6 +224,8 @@ namespace Parsek
                     {
                         if (afterSet != null && afterSet.Contains(key)) continue;
                         FlightRecorder.DecodeEngineKey(key, out uint pid, out int midx);
+                        // A mod part that broke: its DeployableBroken says it all, as for a panel above.
+                        if (after.brokenDeployables != null && after.brokenDeployables.Contains(pid)) continue;
                         Emit(pid, midx, PartEventType.DeployableRetracted, 0f);
                     }
                 }
@@ -234,6 +238,7 @@ namespace Parsek
             DiffUlongSet(before.deployedControlSurfaceModules, after.deployedControlSurfaceModules);
             DiffUlongSet(before.deployedRobotArmScannerModules, after.deployedRobotArmScannerModules);
 
+            DiffModClipLevels(before.modClipLevels, after.modClipLevels, Emit);
             DiffAnimateHeat(before, after, Emit);
             DiffEngines(before, after, Emit);
             DiffRcs(before, after, Emit);
@@ -253,6 +258,43 @@ namespace Parsek
             }
 
             return events;
+        }
+
+        /// <summary>The mod parts repaired across the span that now stand deployed: their
+        /// DeployableExtended is the whole of it (<see cref="ModPartModulePoll.CheckBrokenTransition"/>).
+        /// Null for none.</summary>
+        private static HashSet<uint> PidsRepairedDeployed(PartTrackingSets before, PartTrackingSets after)
+        {
+            if (before.brokenDeployables == null || before.brokenDeployables.Count == 0
+                || after.deployedAnimateGenericModules == null) return null;
+            HashSet<uint> result = null;
+            foreach (ulong key in after.deployedAnimateGenericModules)
+            {
+                FlightRecorder.DecodeEngineKey(key, out uint pid, out _);
+                if (!before.brokenDeployables.Contains(pid)) continue;
+                if (result == null) result = new HashSet<uint>();
+                result.Add(pid);
+            }
+            return result;
+        }
+
+        /// <summary>A mod clip that holds another level after the span; a level gone is rest (0).</summary>
+        private static void DiffModClipLevels(
+            Dictionary<ulong, float> before, Dictionary<ulong, float> after,
+            System.Action<uint, int, PartEventType, float> emit)
+        {
+            var keys = new SortedSet<ulong>();
+            if (before != null) keys.UnionWith(before.Keys);
+            if (after != null) keys.UnionWith(after.Keys);
+            foreach (ulong key in keys)
+            {
+                float was = 0f, now = 0f;
+                before?.TryGetValue(key, out was);
+                after?.TryGetValue(key, out now);
+                if (System.Math.Abs(now - was) < ModClipEvents.LevelEpsilon) continue;
+                FlightRecorder.DecodeEngineKey(key, out uint pid, out int slot);
+                emit(pid, slot, PartEventType.ModuleClipPlayed, now);
+            }
         }
 
         private static void DiffBlinkingLights(

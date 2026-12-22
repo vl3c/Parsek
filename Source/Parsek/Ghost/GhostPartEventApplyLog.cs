@@ -92,6 +92,7 @@ namespace Parsek
         Inventory,
         WheelDamage,
         ModuleSpin,
+        ModuleClip,
     }
 
     internal static class GhostPartEventApplyLog
@@ -187,6 +188,7 @@ namespace Parsek
                 case GhostPartEventSurface.Inventory: return "inventory";
                 case GhostPartEventSurface.WheelDamage: return "wheel-damage";
                 case GhostPartEventSurface.ModuleSpin: return "module-spin";
+                case GhostPartEventSurface.ModuleClip: return "module-clip";
                 default: return "unknown";
             }
         }

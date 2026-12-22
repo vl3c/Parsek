@@ -65,6 +65,11 @@ namespace Parsek
         internal bool hasShroud;
         /// <summary>A covered module of <see cref="ModPartModuleTable"/> with a spin.</summary>
         internal bool hasModSpin;
+        /// <summary>A covered deploy module that can break (its broken state is tracked).</summary>
+        internal bool hasModBreak;
+        /// <summary>The held clips of a covered module: slot and the level that is the clip end,
+        /// for those whose level the snapshot saves. Null for none.</summary>
+        internal List<KeyValuePair<int, float>> savedModClips;
         internal bool hasFairing;
 
         // The module of each per-module family the snapshot reader has an opinion on, when its

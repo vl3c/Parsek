@@ -35,8 +35,9 @@ namespace Parsek
                 DeployClipModule module;
                 if (fromTable)
                 {
-                    if (!ModPartModuleTable.TryGetOwningRow(names, m, false, out ModPartModuleRow row)
-                        || row.family != ModPartStateFamily.Deploy) continue;
+                    if (!ModPartModuleTable.TryGetOwningRow(
+                            names, m, ModPartStateFamily.Deploy, false, out ModPartModuleRow row)
+                        || ModPartModulePoll.WaitsForSecondClip(row, prefab.Modules[m])) continue;
                     module = new DeployClipModule
                     {
                         moduleIndex = m, row = row,

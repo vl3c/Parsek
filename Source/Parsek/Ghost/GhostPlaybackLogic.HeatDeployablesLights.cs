@@ -462,6 +462,7 @@ namespace Parsek
             info.breakSubtreeHidden = broken;
 
             SetBreakSubtreeActive(info.breakSubtreeRoot, !broken);
+            WriteStowedObjects(info);
 
             return GhostPartEventOutcome.Applied;
         }
@@ -1251,6 +1252,14 @@ namespace Parsek
                         owned[m] = glow.colors[i].property;
                 }
             }
+            List<ModClipGhostInfo> modClips = ModClipsOf(state);
+            for (int c = 0; modClips != null && c < modClips.Count; c++)
+                for (int i = 0; i < modClips[c].colors.Count; i++)
+                {
+                    Material m = modClips[c].colors[i].material;
+                    if (m != null && !owned.ContainsKey(m))
+                        owned[m] = modClips[c].colors[i].property;
+                }
             return owned;
         }
 

@@ -54,6 +54,10 @@ Not released yet.
   mod; their engine plumes grow or shrink the way that version does it. (TWEAKSCALE-SUPPORT)
 - **Station Parts, Near Future and SystemHeat parts move and glow on replays:** habitats inflate,
   centrifuges turn, panels unfold, radiators glow, each door moves. (MOD-PART-MODULE-REPLAY)
+- **Engine shrouds of Near Future and other B9PartSwitch parts stay on in replays** until the stage
+  below leaves, instead of missing from the start. (B9-SHROUD-RECORDED-AS-THROWN)
+- **DMagic Orbital Science parts unfold, turn and glow on replays,** and drills, lasers and sample
+  bays play. The first Universal Storage versions stay folded for now. (DMAGIC-SCIENCE-REPLAY)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
 - **A probe dropped from a fast ship no longer starts its ghost a few hundred metres away,** and far

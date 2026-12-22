@@ -438,6 +438,8 @@ namespace Parsek
                 }
             }
 
+            RestartStowedObjects(state);
+
             // 2b. Wheels: back to intact. A wheel that broke during the prior cycle must be whole at
             //     the top of the next one; the snapshot baseline (step 3f) re-breaks any wheel that
             //     was already broken when the recording started, and the cycle's own WheelBroken

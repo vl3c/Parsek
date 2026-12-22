@@ -3,7 +3,7 @@
 Status: PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later").
 RESUMED by the owner 2026-12-21 for ranks 1, 4 (DMagic) and 5. Rank 3 (RealChute) built
 2026-12-20; ranks 1 and 5 built 2026-12-22 with the test install of section 6 (`modded-parts`) and its
-parity lanes, not flown; the rest not built. The ranking below is the owner's order of 2026-12-16 (13:46Z to 13:56Z);
+parity lanes, and DMagic of rank 4 the same day, none flown; the rest not built. The ranking below is the owner's order of 2026-12-16 (13:46Z to 13:56Z);
 the per-mod gaps are read from Parsek's code and notes plus the mods' public pages, and are
 not yet checked in the mods' source or in game. Working copy of the same list:
 https://claude.ai/artifact/CzNgq5CMoBiUfzQ3iweqVF
@@ -56,7 +56,7 @@ Downloads are CKAN lifetime totals (section 6).
 | 1 | TweakScale (classic and Rescaled) | 1.53M + 1.09M | Built 2026-12-22 (size on replays, plumes per version); not flown | Small |
 | 2 | KAS | 0.61M | Risk to check: a winch or pipe link may read as a dock, or be missed | Small to check; large if links read as docks |
 | 3 | RealChute | 0.99M | Built 2026-12-20 (canopies replay per canopy, case size, VAB looks); not flown | Small |
-| 4 | DMagic Orbital Science, Station Science | 0.76M / 0.19M + 0.14M | Deploy animations not replayed; science pay path unchecked | Small to medium |
+| 4 | DMagic Orbital Science, Station Science | 0.76M / 0.19M + 0.14M | DMagic built 2026-12-22, not flown (its first Universal Storage parts wait for several clips per part); Station Science deploys not replayed, its science pay path unchecked | Small to medium |
 | 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | Built 2026-12-22 (habitats, centrifuges, curved panels, radiator glow, engine shrouds, propellers, reactor panels, cabin light); not flown; gaps in the compatibility notes | Medium |
 | 6 | Spaceplane and rocket part packs (Mk2 and Mk3 Expansion, OPT, AirplanePlus, Mk IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra) | 0.23M to 0.51M each | Probably fine: stock modules plus B9 and Waterfall; to measure | Small, measure only |
 | 7 | Kerbal Planetary Base Systems | 0.95M | Base modules replay folded or as the wrong variant; matters for supply route depots | Medium |
@@ -84,7 +84,10 @@ Downloads are CKAN lifetime totals (section 6).
 4. DMagic and Station Science. Their experiments deploy through their own modules
    (`DMModuleScienceAnimate` derives from the stock science experiment, not from
    `ModuleAnimateGeneric`), so replays never unfold them. Science paid through KSP's normal
-   path should already reach the timeline; a unit test per mod confirms it.
+   path should already reach the timeline; a unit test per mod confirms it. DMagic built
+   2026-12-22 (todo DMAGIC-SCIENCE-REPLAY): its modules are rows of `ModPartModuleTable`; its
+   asteroid science correction is booked but owned by no flight (todo
+   DMAGIC-ASTEROID-CORRECTION-UNTAGGED). Station Science is not started.
 5. Near Future family. The largest pack (Solar, Electrical, Propulsion, Spacecraft,
    Construction, Launch Vehicles, Aeronautics, Exploration) is mostly stock modules plus B9 and
    Waterfall, so most of it should already replay. Pin it, run the existing part parity sweeps,

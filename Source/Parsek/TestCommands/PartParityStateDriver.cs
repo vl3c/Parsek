@@ -489,6 +489,17 @@ namespace Parsek.TestCommands
             {
                 if (m is ModuleJettison j && j.jettisonTransform != null && !run.JettisonTransforms.Contains(j.jettisonTransform))
                     run.JettisonTransforms.Add(j.jettisonTransform);
+                // B9PartSwitch leaves a copy of a stacked shroud on the part below and switches
+                // the module's own one off: the copy is what the player sees.
+                if (m is ModuleJettison b)
+                {
+                    Transform copy = PartStatePoller.FindShroudCopyOnBottomPart(part, b);
+                    if (copy != null && !run.JettisonTransforms.Contains(copy))
+                    {
+                        run.JettisonTransforms.Add(copy);
+                        ParsekLog.Verbose(Tag, $"case {wc.CaseId}: shroud copy '{copy.name}' on the part below is read as the shroud (B9PartSwitch)");
+                    }
+                }
                 // A deployed fairing's panels leave as free physical objects (D.3, thrown
                 // parts): kept with the jettison transforms, hidden once thrown, destroyed at
                 // teardown.
@@ -571,7 +582,14 @@ namespace Parsek.TestCommands
                 run.WaitSeconds = 0.0;
                 run.EndpointField = "context";
                 run.EndpointValue = run.Option.State;
-                ParsekLog.Verbose(Tag, $"case {wc.CaseId}: context case, nothing pressed");
+                // The recorder's own first poll: a shroud that is still drawn must not be
+                // recorded as thrown. Stamped at the seed UT, so a wrong event is applied to
+                // the ghost and the picture shows the missing shroud.
+                if (run.Sets != null)
+                    PartStatePoller.PollJettisons(wc.Real, run.Sets.jettisonedShrouds, run.Scratch.JettisonNameRaw,
+                        run.Scratch.JettisonNameParsed, run.SeedUT, run.Sink);
+                ParsekLog.Verbose(Tag, $"case {wc.CaseId}: context case, nothing pressed, " +
+                    $"shroudEvents={run.Sink.Events.Count.ToString(Ic)}");
                 return;
             }
             if (run.ReachedBeforePress)
@@ -1546,7 +1564,7 @@ namespace Parsek.TestCommands
             foreach (Transform jt in jettison)
             {
                 if (jt == null || jt.GetComponentInParent<Part>() == part) continue;
-                Transform home = prefab.FindModelTransform(jt.name);
+                Transform home = prefab.FindModelTransform(PartStatePoller.ShroudNameOf(jt.name));
                 if (home == null) continue;
                 string prefix = PartParityCaseCapture.RelativePath(prefab.transform, home);
                 for (int i = 0; i < records.Count && i < renderers.Count; i++)

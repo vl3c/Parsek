@@ -87,6 +87,7 @@ namespace Parsek
                     trajectoryStartUT);
                 ApplyNozzleGlowEvent(state, evt);
                 ApplyEngineLinkedMods(state, evt, trajectoryStartUT);
+                ApplyDeployLinkedMods(state, evt, trajectoryStartUT);
                 if (IsParachutePartEvent(evt.eventType))
                     state.parachuteEventsApplied = true;
                 if (evt.eventType == PartEventType.RoboticMotionStarted
@@ -343,6 +344,13 @@ namespace Parsek
                         GhostPartEventSurface.ModuleSpin,
                         evt.partPersistentId,
                         ApplyModSpinEvent(state, evt));
+                    break;
+                case PartEventType.ModuleClipPlayed:
+                    tally.Record(
+                        evt.eventType,
+                        GhostPartEventSurface.ModuleClip,
+                        evt.partPersistentId,
+                        ApplyModClipEvent(state, evt, trajectoryStartUT));
                     break;
                 // S7: evt.ut is the loop's phase origin, which is what makes a scrubbed or
                 // looping replay land on the SAME pose for the same recorded moment.

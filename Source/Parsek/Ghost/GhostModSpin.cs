@@ -22,11 +22,18 @@ namespace Parsek
         public float degreesPerSecond;
         /// <summary>Degrees per second per second; 0 or less reaches the rate at once.</summary>
         public float acceleration;
+        /// <summary>Above 0: a stop turns on the same way at this rate to angle 0
+        /// (<see cref="ModSpinBodyRow.unwindRate"/>).</summary>
+        public float unwindRate;
+        /// <summary>Above 0: turns to this angle and stands (<see cref="ModSpinBodyRow.limitDegrees"/>).</summary>
+        public float limitDegrees;
 
         public double segmentStartUT;
         public double segmentStartAngle;
         public double segmentStartRate;
         public double segmentTargetRate;
+        /// <summary>The angle the segment stands at once reached; NaN for a turn without end.</summary>
+        public double segmentEndAngle = double.NaN;
         /// <summary>The angle last written to the transform.</summary>
         public double writtenAngle;
     }
@@ -77,8 +84,32 @@ namespace Parsek
             else
                 angle += 0.5 * (b.segmentStartRate + b.segmentTargetRate) * ramp
                     + b.segmentTargetRate * (elapsed - ramp);
+            if (!double.IsNaN(b.segmentEndAngle)
+                && (b.segmentTargetRate == 0.0
+                    || (b.segmentTargetRate > 0.0 ? angle >= b.segmentEndAngle : angle <= b.segmentEndAngle)))
+                angle = b.segmentEndAngle;
             angle %= 360.0;
             return angle < 0.0 ? angle + 360.0 : angle;
+        }
+
+        /// <summary>Pure: a body with an end to its turn: to its limit and back, or on to angle 0 when
+        /// it stops. Its rate is constant.</summary>
+        private static void SetBoundedSpinSegment(ModSpinBody b, bool on, double ut, bool ramped)
+        {
+            double angle = ModSpinAngleAt(b, ut);
+            double end = b.limitDegrees > 0f ? (on ? b.limitDegrees : 0.0) : (on ? double.NaN : 0.0);
+            double rate = b.degreesPerSecond;
+            if (b.limitDegrees > 0f) rate = on ? rate : -rate;
+            else if (!on)
+            {
+                rate = angle > 0.0 ? b.unwindRate : 0.0;
+                if (angle > 0.0) end = 360.0;
+            }
+            bool fromOrigin = on && !ramped && double.IsNaN(end);
+            b.segmentStartUT = fromOrigin ? 0.0 : ut;
+            b.segmentStartAngle = ramped ? angle : double.IsNaN(end) ? 0.0 : end;
+            b.segmentStartRate = b.segmentTargetRate = ramped || fromOrigin ? rate : 0.0;
+            b.segmentEndAngle = end;
         }
 
         /// <summary>
@@ -94,6 +125,11 @@ namespace Parsek
             for (int i = 0; i < info.bodies.Count; i++)
             {
                 ModSpinBody b = info.bodies[i];
+                if (b.unwindRate > 0f || b.limitDegrees > 0f)
+                {
+                    SetBoundedSpinSegment(b, on, ut, ramped);
+                    continue;
+                }
                 double target = on ? b.degreesPerSecond : 0.0;
                 bool fromOrigin = on && !ramped;
                 double angle = fromOrigin ? 0.0 : ModSpinAngleAt(b, ut);
@@ -115,6 +151,7 @@ namespace Parsek
             {
                 ModSpinBody b = info.bodies[i];
                 b.segmentStartUT = b.segmentStartAngle = b.segmentStartRate = b.segmentTargetRate = 0.0;
+                b.segmentEndAngle = double.NaN;
             }
         }
 
@@ -136,7 +173,8 @@ namespace Parsek
             return matched;
         }
 
-        /// <summary>Unity-free: every mod spin stands and no engine module counts as running.</summary>
+        /// <summary>Unity-free: every mod spin stands, every mod clip is where the start snapshot has
+        /// it, and no engine module counts as running.</summary>
         internal static void ResetModPartMotion(GhostPlaybackState state)
         {
             if (state?.deployableInfos != null)
@@ -145,6 +183,7 @@ namespace Parsek
             List<ModSpinGhostInfo> spins = ModSpinsOf(state);
             for (int i = 0; spins != null && i < spins.Count; i++)
                 ResetModSpin(spins[i]);
+            ResetModClips(state);
         }
 
         /// <summary>A walk from the first event (a spawn, a scrub back, a loop cycle) starts over
@@ -152,6 +191,8 @@ namespace Parsek
         internal static void RestartModPartMotion(GhostPlaybackState state)
         {
             ResetModPartMotion(state);
+            RestartStowedObjects(state);
+            if (state?.synthesizedMotionInfos != null) RestoreModClips(state.synthesizedMotionInfos);
             List<ModSpinGhostInfo> spins = ModSpinsOf(state);
             for (int i = 0; spins != null && i < spins.Count; i++)
             {
@@ -261,8 +302,14 @@ namespace Parsek
             if (spin.blurredBlades != null) SetTransformsActive(spin.blurredBlades, spin.blurred);
         }
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
         private static void SetTransformsActive(List<Transform> transforms, bool active)
+        {
+            if (transforms != null && transforms.Count > 0) WriteTransformsActive(transforms, active);
+        }
+
+        // Apart: the Windows test host refuses to compile a method that calls SetActive.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void WriteTransformsActive(List<Transform> transforms, bool active)
         {
             for (int i = 0; i < transforms.Count; i++)
                 if (transforms[i] != null) transforms[i].gameObject.SetActive(active);

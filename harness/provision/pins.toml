@@ -388,3 +388,16 @@ version = "1.1.3"
 downloadUrl = "https://github.com/post-kerbin-mining-corporation/NearFutureExploration/releases/download/1.1.3/NearFutureExploration_1_1_3.zip"
 sha256 = "b4560cbeb7b9e2695bde45f5e27b193af066a82f155857e85948d2ffb60a03b1"
 gamedataFolders = ["NearFutureExploration"]
+
+[dmagicorbitalscience]
+# DMagic Orbital Science 1.4.3 (DMagic): science parts that unfold, turn and glow on the mod's
+# own modules (todo DMAGIC-SCIENCE-REPLAY). Needs ModuleManager only. Code BSD-3-Clause, assets
+# CC-BY-NC-SA-4.0, so its files are never committed here. CKAN marks it as conflicting with
+# ForScience; its soil moisture sensor is reported to crash the VAB with KSPCommunityFixes 1.41.x.
+# 15976171 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.4.3"
+downloadUrl = "https://github.com/DMagic1/Orbital-Science/releases/download/1.4.3/DMagic_Orbital_Science-1.4.3.zip"
+sha256 = "a648deee718e84cab673f8b9b8db0a65f90aeceeaa9954f40de0da0eebbadbe9"
+gamedataFolders = ["DMagicOrbitalScience"]

@@ -443,9 +443,9 @@ profile of its own because the patch removes stock `ModuleParachute` from those 
 which would change what the modded-restock lanes photograph. kRPC port base 50120. The D17
 registry dimension stays `modded-compat`'s.
 
-`modded-parts.toml` (2026-12-21, todo PART-MOD-SUPPORT-PRIORITY) is `modded-restock` plus eleven
-pinned optional mods: TweakScale Rescaled, Station Parts Expansion Redux, SystemHeat and the eight
-Near Future packs, appended after modded-restock's own, and its own `instanceDir`
+`modded-parts.toml` (2026-12-21, todo PART-MOD-SUPPORT-PRIORITY) is `modded-restock` plus twelve
+pinned optional mods: TweakScale Rescaled, Station Parts Expansion Redux, SystemHeat, the eight
+Near Future packs and DMagic Orbital Science (2026-12-22), appended after modded-restock's own, and its own `instanceDir`
 (`automation/modded-parts`); every other key is modded-restock's, which
 `test_provlib.ModdedPartsProfileTests` asserts key for key. The base is modded-restock rather than
 modded-compat because both carry B9PartSwitch and KSPCommunityFixes and the only difference is
@@ -457,7 +457,9 @@ each other's shared folders; one pin owns each (Near Future Electrical: `Communi
 `NearFutureProps`; Near Future Aeronautics: `WildBlueIndustries`; the 0.9.1 pin: `SystemHeat`), and
 the bundled B9PartSwitch and ModuleManager copies stay in the zips. First provisioned 2026-12-22. It is a
 profile of its own because SystemHeat patches the stock radiators and TweakScale adds a module to
-most parts, which would change what the modded-restock lanes photograph. The pinned zips are about
+most parts, which would change what the modded-restock lanes photograph. DMagic's soil moisture
+sensor is reported to crash the VAB with KSPCommunityFixes 1.41.x, and the dev install supplies
+1.41.1; no lane here opens the VAB. The pinned zips are about
 0.9 GB in the artifact cache. kRPC port base 50140. The D17 registry dimension stays
 `modded-compat`'s.
 

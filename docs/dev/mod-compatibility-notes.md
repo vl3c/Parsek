@@ -222,6 +222,57 @@ Known gaps. A leg moved during the recording keeps the length it started with, a
 
 **Status:** xUnit-proven (`ModPartModuleTests`, both recorders over stand-in modules). In-game cells `ModPartModules` (8, FLIGHT, each skips without its mod) are written. Not flown: the `modded-parts` install carries these mods and lane PP-23 runs the cells. First flight 2026-12-22 (PP-23, 110 cases): the deploy clips, centrifuges, cabin lights and domes match the real parts; it found the untextured B9 skins, the leg lengths and the second animations. To check: that the deploy clips run at speed 1.
 
+## DMagic Orbital Science - science parts that move on the mod's own modules
+Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. Same table, recorders and ghost code as the section above (`ModPartModuleTable`), matched by name and read by reflection. The mod needs ModuleManager only. Its code is BSD-3-Clause, its assets CC-BY-NC-SA-4.0: nothing of it is committed here.
+
+`IsDeployed` flips at the button press, before the clip plays, so a DMagic row is `startMarked`: the deploy event marks the clip's START, and the clip runs at the module's `animSpeed`.
+
+| Module (parts) | Recorded as | On the ghost |
+| --- | --- | --- |
+| `DMModuleScienceAnimate` and `DMUniversalStorageScience` (GoreSat, imaging platform, magnetometer boom, RPWS, telescope, Universal Storage 2 parts) | `IsDeployed`: DeployableExtended / DeployableRetracted | the `animationName` clip, its colours included |
+| a module with `oneWayAnimation` (`dmDAN`, `dmsurfacelaser`, `dmXRay`, `dmbioDrill` with either of its two drill clips) | ModuleClipPlayed, value -1, once at the clip's start | the clip runs once and holds its last pose |
+| sample clips (`sampleAnim`, `indicatorAnim`: drill, solar collector, rover goo and materials bays) | ModuleClipPlayed, value = `experimentNumber` / `experimentLimit` | the clip goes to that level |
+| `DMReconScope` | the deploy events | doors, then the scope turning; its turn ends before the doors close |
+| `DMSolarCollector`, `DMUniversalStorageSolarCollector` | the deploy events | the collector and its glowing loop |
+| `DMSoilMoisture`, `DMUniversalStorageSoilMoisture` | the deploy events, and ModuleSpinStarted / ModuleSpinStopped | the array opens, the arm turns at 20 deg/s and unwinds |
+| `DMAnomalyScanner` | the same, and ModuleClipPlayed for `camDeployed` | the dish turns at 40 deg/s and unwinds, the camera swings out |
+| `DMAsteroidScanner` | the deploy events and the spin events | the dish opens, tilts 45 degrees and searches; the yellow lamp blinks |
+| `DMSIGINT` | the deploy events; `broken` is the stock deployable break | the dish opens; its objects are hidden while stowed, as the mod does on load; the shrouds are stock `ModuleJettison` |
+| `DMBathymetry` | the deploy events, and `lightsOn`: LightOn / LightOff | the clip, the red and blue lamps and their lights |
+| `DMSeismicHammer` | the deploy events, and ModuleClipPlayed -1 per blow | the arm, and the hammer clip once per blow |
+
+`ModuleClipPlayed` (51) is additive: no format bump, and an older Parsek ignores it. `moduleIndex` is the clip's slot in its table row, so a new clip goes last in the row. A split seeds a one-shot clip as already run (value 1). A stock install has none of these modules: the recorders cache nothing and the ghost builder builds nothing.
+
+NEVER read `IScalarModule.OnStop` on `DMSoilMoisture` or `DMUniversalStorageSoilMoisture`: the getter returns itself, and the stack overflow kills KSP. `ModPartMember.IsForbidden` refuses that member by name for every module.
+
+**Waiting for SECOND-ANIMATION-OF-A-PART.** A ghost part holds one deploy clip today. These parts have two deploying modules, or one module that also plays a bay door clip, so they are not recorded and their ghosts stay folded; `WaitsForSecondClip` and the one-owner rule of `TryGetOwningRow` keep the table off them (a bay clip logs `deploys two clips; it is not recorded yet`). All are the first Universal Storage's versions, whose models come from that mod:
+
+| Part | Module index, type | Clips |
+| --- | --- | --- |
+| `dmUSAccGrav` | 2 and 3, `DMModuleScienceAnimate` | both `US_Enviro_Deploy` and bay `Take 001` |
+| `dmUSPresTemp` | 2 and 3, `DMModuleScienceAnimate` | both `Take 001` |
+| `dmUSAsert` | 2, `DMAsteroidScanner` | `dishDeploy`, bay `Take 001` (`USBayAnimation`) |
+| `dmUSAtmosSense` | 0, `DMModuleScienceAnimate` | `atmosDeploy`, bay `Take 001` |
+| `dmUSGoo` | 0, `DMModuleScienceAnimate` | `RollingTop`, bay `Take 001`, looper `RollingGoo` |
+| `dmUSMat` | 0, `DMModuleScienceAnimate` | `matBayDoors`, bay `Take 001` |
+| `dmUSGoreSat` | 0, `DMModuleScienceAnimate` | `USshutterDeploy`, bay `Take 001` |
+| `dmUSImagingPlatform` | 2, `DMModuleScienceAnimate` | `Deploy`, bay `Take 001` |
+| `dmUSMagBoom` | 1, `DMModuleScienceAnimate` | `magBoom`, bay `Take 001` |
+| `USRPWS` | 0, `DMModuleScienceAnimate` | `rpwsAnimation`, bay `Take 001` |
+| `dmUSScope` | 1, `DMModuleScienceAnimate` | `scopeShutter`, bay `Take 001` |
+| `dmUSSoilMoisture` | 0, `DMSoilMoisture` | `Deploy`, bay `Take 001` |
+| `dmUSSolarParticles` | 0, `DMSolarCollector` | `collectorDeploy`, bay `Take 001` |
+
+Every one saves `IsDeployed` as True / False, and clip time 1 is the deployed end.
+
+Not replayed: the looper clips of Universal Storage parts; the anomaly scanner's found lamp and its camera aim; the asteroid scanner's green lamp and its aim at the target (the ghost keeps searching under the yellow lamp); the score lamps of the seismic parts; the film canisters the recon scopes drop; the drill emptying its sample (the fill clip plays backwards instead); the reversed hammer clip on an asteroid; the 0.75 s delay before a broken signals dish hides its objects. A dish deployed through its antenna module starts late, because the mod flips `IsDeployed` near the end of that motion. One-shot clips, loops and turning parts stand still on Space Center ghosts, like centrifuges. `dmSeismicPod` has no clip.
+
+Known conflicts, both outside Parsek: CKAN marks the mod as conflicting with ForScience; and its soil moisture sensor is reported to crash the VAB with KSPCommunityFixes 1.41.x (the getter above).
+
+Science: ordinary DMagic results pay through stock and reach the timeline as stock science does. Its asteroid science correction is booked, untagged (todo DMAGIC-ASTEROID-CORRECTION-UNTAGGED).
+
+**Status:** xUnit-proven (`DMagicPartModuleTests`, both recorders over stand-in modules). In-game cells `DMagicPartModules` (5, FLIGHT, each skips without the mod) are written. Not flown: the harness install `modded-parts` pins the mod, with KSPCommunityFixes 1.41.1 from the dev install (the reported crash line), and lanes PP-26 (stowed) and PP-27 (states, then the cells) sweep its parts.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 
@@ -321,9 +372,18 @@ belongs to the first module that changes it. Station Parts' default surface (Ins
 metal and foil surfaces are such textures. `ModuleB9DisableTransform` switches the transforms it names
 off when the prefab loads, and only a shown subtype that lists one switches it back on; the ghost hides
 the same ones (cargo decals, spare end caps). B9 reads no compile-time reference: everything comes from
-the part config and the snapshot. Not modelled: `MODULE` rules and a `MATERIAL`'s `COLOR` (no mod of
-the harness installs uses one on a part; a subtype carrying either is flagged `skin-not-modelled:b9`
-by the parity sweep), and B9's tank / resource switching, which changes nothing visible.
+the part config and the snapshot. Not modelled: a `MATERIAL`'s `COLOR` (no mod of the harness installs
+uses one on a part) and `MODULE` rules; the parity sweep flags a subtype carrying either
+`skin-not-modelled:b9`. On `modded-parts` the `MODULE` rules are Near Future Solar's panels (charge rate
+only, nothing to see; lane PP-25 photographed 16 of them, all alike) and Near Future Launch Vehicles'
+RCS and engines, where a rule can name another plume (`ModuleRCSFX` `runningEffectName`,
+`ModuleWaterfallFX`): a ghost of such a subtype keeps the part's default plume. Also not modelled:
+B9's tank / resource switching, which changes nothing visible.
+
+A stacked engine shroud: stock parents it to the part below, and a switch that recalculates drag cubes
+then leaves a copy there (`<name>(Clone)`) and switches the engine's own object off with `isJettisoned`
+still false (`PartExtensions.FixModuleJettison`, 2.21.0.4). `PartStatePoller.PollJettisons` looks for that
+copy before it reads a switched-off shroud as thrown.
 
 - **Utility Weight 2.0.0** (`UtilityWeight.OsmiumTank`): a probe-cored mass dummy with two NO_FLOW,
   non-transferable resources (`Tons`, `Kilograms`) setting its mass, and, with B9 installed, mass,

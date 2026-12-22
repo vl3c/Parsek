@@ -72,8 +72,9 @@ namespace Parsek.Tests
 
         private static ModPartModuleRow Row(string name)
         {
-            Assert.True(ModPartModuleTable.TryGetRow(name, out ModPartModuleRow row), name);
-            return row;
+            ModPartModuleRow[] rows = ModPartModuleTable.RowsOf(name);
+            Assert.True(rows.Length > 0, name);
+            return rows[0];
         }
 
         // ------------------------------------------------------------- the table
@@ -81,7 +82,11 @@ namespace Parsek.Tests
         [Fact]
         public void EveryRow_IsCompleteForItsFamily_AndNamesNoStockModule()
         {
-            Assert.Equal(ModPartModuleTable.Rows.Length, ModPartModuleTable.Rows.Select(r => r.moduleName).Distinct().Count());
+            // One row per module and family: only the bathymetry scanner has two families.
+            Assert.Equal(ModPartModuleTable.Rows.Length,
+                ModPartModuleTable.Rows.Select(r => (r.moduleName, r.family)).Distinct().Count());
+            Assert.Equal(ModPartModuleTable.BathymetryModuleName, Assert.Single(
+                ModPartModuleTable.Rows.GroupBy(r => r.moduleName), g => g.Count() > 1).Key);
             foreach (ModPartModuleRow row in ModPartModuleTable.Rows)
             {
                 Assert.Null(typeof(Part).Assembly.GetType(row.moduleName));
@@ -94,10 +99,10 @@ namespace Parsek.Tests
                     Assert.Equal(1f, row.deployedTime + row.StowedTime);
                 }
                 if (row.family == ModPartStateFamily.Light)
-                    Assert.True(row.shaderProperty != null && row.transformName != null, row.moduleName);
+                    Assert.True(row.shaderProperty != null && (row.transformName != null || row.lamps != null), row.moduleName);
             }
-            Assert.False(ModPartModuleTable.TryGetRow("ModuleAnimateGeneric", out _));
-            Assert.False(ModPartModuleTable.TryGetRow(null, out _));
+            Assert.False(ModPartModuleTable.Covers("ModuleAnimateGeneric"));
+            Assert.False(ModPartModuleTable.Covers(null));
         }
 
         // Station Parts plays its clips backwards: time 0 is the DEPLOYED pose.
@@ -156,7 +161,8 @@ namespace Parsek.Tests
         public void AFamilyOwnership_AndAStockModuleOfTheFamilyComesFirst()
         {
             bool Owns(int index, bool stockDeploy, params string[] names)
-                => ModPartModuleTable.TryGetOwningRow(names, index, stockDeploy, out _);
+                => ModPartModuleTable.TryGetOwningRow(
+                    names, index, ModPartModuleTable.RowsOf(names[index])[0].family, stockDeploy, out _);
 
             Assert.True(Owns(1, false, "ModuleAnimateGeneric", "ModuleDeployableHabitat"));
             Assert.False(Owns(1, true, "ModuleDeployableSolarPanel", "ModuleDeployableHabitat"));
@@ -176,7 +182,7 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------- live reading
 
-        private static T Module<T>(string moduleName) where T : PartModule
+        internal static T Module<T>(string moduleName) where T : PartModule
         {
             T m = Alive<T>();
             m.moduleName = moduleName;
@@ -190,7 +196,7 @@ namespace Parsek.Tests
             f.SetValue(target, value);
         }
 
-        private static Vessel MakeVessel(string partName, params PartModule[] modules)
+        internal static Vessel MakeVessel(string partName, params PartModule[] modules)
         {
             Part p = Alive<Part>();
             p.persistentId = Pid;
@@ -254,13 +260,13 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------- both recorders
 
-        private sealed class Side
+        internal sealed class Side
         {
             public Action<double> Poll;
             public Func<List<PartEvent>> Events;
         }
 
-        private static Side ActiveSide(Vessel v)
+        internal static Side ActiveSide(Vessel v)
         {
             var rec = new FlightRecorder();
             SetField(rec, typeof(FlightRecorder), "cachedModPartModules", ModPartModulePoll.Cache(v, "Recorder"));
@@ -276,7 +282,7 @@ namespace Parsek.Tests
             };
         }
 
-        private static Side BackgroundSide(Vessel v)
+        internal static Side BackgroundSide(Vessel v)
         {
             Type stateType = typeof(BackgroundRecorder).GetNestedType("BackgroundVesselState", BindingFlags.NonPublic);
             object state = Activator.CreateInstance(stateType, nonPublic: true);
@@ -419,7 +425,7 @@ namespace Parsek.Tests
         private static PartEvent Evt(double ut, PartEventType type, float value = 0f, int midx = 0)
             => new PartEvent { ut = ut, partPersistentId = Pid, eventType = type, partName = RingPart, value = value, moduleIndex = midx };
 
-        private static ConfigNode PartNode(params (string module, string key, string value)[] modules)
+        internal static ConfigNode PartNode(params (string module, string key, string value)[] modules)
         {
             var node = new ConfigNode("PART");
             foreach (var group in modules.GroupBy(m => m.module))
@@ -486,13 +492,18 @@ namespace Parsek.Tests
             Assert.Equal(48, (int)PartEventType.RCSNozzles);
             Assert.Equal(49, (int)PartEventType.ModuleSpinStarted);
             Assert.Equal(50, (int)PartEventType.ModuleSpinStopped);
-            foreach (var type in new[] { PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped })
+            Assert.Equal(51, (int)PartEventType.ModuleClipPlayed);
+            foreach (var type in new[]
+            {
+                PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped, PartEventType.ModuleClipPlayed,
+            })
             {
                 Assert.False(GhostingTriggerClassifier.IsGhostingTrigger(type));
                 Assert.False(RecordingOptimizer.IsPermanentVisualStateEvent(type));
                 Assert.False(RecordingOptimizer.IsInertPartEventForTailTrim(Evt(1, type)));
             }
             Assert.Equal("module-spin", GhostPartEventApplyLog.SurfaceToken(GhostPartEventSurface.ModuleSpin));
+            Assert.Equal("module-clip", GhostPartEventApplyLog.SurfaceToken(GhostPartEventSurface.ModuleClip));
             Assert.DoesNotContain(logLines, l => l.Contains("unknown PartEventType"));
         }
 
@@ -745,6 +756,9 @@ namespace Parsek.Tests
         [InlineData("ModuleMultiStateEngine", true)]
         [InlineData("WBIPropSpinner", true)]
         [InlineData("ModuleAdjustableLeg", true)]
+        [InlineData("DMModuleScienceAnimate", true)]
+        [InlineData("DMBathymetry", true)]
+        [InlineData("DMSeismicSensor", false)]
         [InlineData("ModuleAnimateGeneric", false)]
         [InlineData("ModuleActiveRadiator", false)]
         [InlineData(null, false)]

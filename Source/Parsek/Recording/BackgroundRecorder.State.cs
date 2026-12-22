@@ -89,6 +89,7 @@ namespace Parsek
             public HashSet<ulong> deployedControlSurfaceModules = new HashSet<ulong>();
             public HashSet<ulong> deployedRobotArmScannerModules = new HashSet<ulong>();
             public HashSet<uint> spinningParts = new HashSet<uint>();
+            public Dictionary<ulong, float> modClipLevels = new Dictionary<ulong, float>();
             public Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
 
             // Engine/RCS/robotic caches

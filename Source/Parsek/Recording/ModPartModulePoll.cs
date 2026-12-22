@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -15,11 +17,15 @@ namespace Parsek
         internal ModPartMember state;
         internal ModPartMember present;
         internal ModPartMember spin;
+        internal ModPartMember broken;
+        /// <summary>The module's recorded clips (<see cref="ModPartModuleRow.clips"/>), or null.</summary>
+        internal List<ModPartClipEntry> clips;
 
-        /// <summary>The module's state now.</summary>
+        /// <summary>The module's state now. A broken part has no opinion of its deploy state.</summary>
         internal ModPartStateRead ReadState()
         {
             if (state == null) return ModPartStateRead.Unreadable;
+            if (ReadBroken() == true) return ModPartStateRead.NoOpinion;
             return row.WithPresence(row.Classify(state.ReadText(module)),
                 present != null ? present.ReadText(module) : null);
         }
@@ -27,9 +33,32 @@ namespace Parsek
         /// <summary>Whether the part's spin parts are commanded to turn; null when not readable.</summary>
         internal bool? ReadSpinning()
         {
-            string raw = spin?.ReadText(module);
+            return ReadBool(spin);
+        }
+
+        /// <summary>Whether the part is broken; null for a module that cannot break.</summary>
+        internal bool? ReadBroken() => ReadBool(broken);
+
+        private bool? ReadBool(ModPartMember member)
+        {
+            string raw = member?.ReadText(module);
             return raw != null && bool.TryParse(raw, out bool on) ? on : (bool?)null;
         }
+    }
+
+    /// <summary>One recorded clip of a covered module: its row, slot and members, resolved once.</summary>
+    internal sealed class ModPartClipEntry
+    {
+        internal int slot;
+        internal ModClipRow row;
+        internal string clipName;
+        /// <summary>Held clips: the level or flag member, and the level that means the clip's end.</summary>
+        internal ModPartMember level;
+        internal float limit = 1f;
+        /// <summary>PlayOnce clips: the model's animations holding the clip, and whether it played at
+        /// the last poll.</summary>
+        internal Animation[] animations;
+        internal bool playing;
     }
 
     /// <summary>The tracking containers the table's modules write: the caller's own instances, one
@@ -41,6 +70,8 @@ namespace Parsek
         internal HashSet<uint> lightsOn;
         internal HashSet<uint> spinningParts;
         internal Dictionary<ulong, HeatLevel> heatLevels;
+        internal HashSet<uint> brokenDeployables;
+        internal Dictionary<ulong, float> clipLevels;
 
         internal static ModPartStateSets From(PartTrackingSets sets) => new ModPartStateSets
         {
@@ -49,6 +80,8 @@ namespace Parsek
             lightsOn = sets.lightsOn,
             spinningParts = sets.spinningParts,
             heatLevels = sets.animateHeatLevels,
+            brokenDeployables = sets.brokenDeployables,
+            clipLevels = sets.modClipLevels,
         };
     }
 
@@ -57,8 +90,9 @@ namespace Parsek
     /// recorder: which modules of a vessel the table covers (cached where the recorders cache
     /// engines, so a vessel without one pays a null check per poll), the poll, and the start seeds.
     /// A row writes into the tracking set its event family already has, so seeds, rails-span
-    /// diffs, promotion and the terminal rules come from that family; only the spin has a set of
-    /// its own (<see cref="PartTrackingSets.spinningParts"/>).
+    /// diffs, promotion and the terminal rules come from that family; only the spin and the held
+    /// clips have containers of their own (<see cref="PartTrackingSets.spinningParts"/>,
+    /// <see cref="PartTrackingSets.modClipLevels"/>).
     /// </summary>
     internal static class ModPartModulePoll
     {
@@ -86,7 +120,7 @@ namespace Parsek
         private static bool HasTableModule(Part p)
         {
             for (int m = 0; p.Modules != null && m < p.Modules.Count; m++)
-                if (p.Modules[m] != null && ModPartModuleTable.TryGetRow(p.Modules[m].moduleName, out _))
+                if (p.Modules[m] != null && ModPartModuleTable.Covers(p.Modules[m].moduleName))
                     return true;
             return false;
         }
@@ -99,26 +133,62 @@ namespace Parsek
             for (int m = 0; m < p.Modules.Count; m++)
             {
                 PartModule module = p.Modules[m];
-                if (module == null || !ModPartModuleTable.TryGetOwningRow(names, m, stockDeploy, out ModPartModuleRow row))
-                    continue;
-                ModPartModuleEntry entry = BuildEntry(module, row, out string failure);
-                if (entry == null)
+                if (module == null) continue;
+                ModPartModuleRow[] rows = ModPartModuleTable.RowsOf(names[m]);
+                for (int r = 0; r < rows.Length; r++)
                 {
-                    ParsekLog.WarnRateLimited(logTag, "mod-part-module-unreadable-" + row.moduleName,
-                        $"Mod part module {row.moduleName} on '{p.partInfo?.name ?? "unknown"}' " +
-                        $"pid={p.persistentId} has no {failure} (a version with another shape?); " +
-                        "its state is not recorded", 60.0);
-                    continue;
+                    if (!ModPartModuleTable.TryGetOwningRow(
+                        names, m, rows[r].family, stockDeploy, out ModPartModuleRow row)) continue;
+                    if (WaitsForSecondClip(row, module))
+                    {
+                        ParsekLog.VerboseRateLimited(logTag, "mod-part-module-two-clips-" + row.moduleName,
+                            $"Mod part module {row.moduleName} on '{p.partInfo?.name ?? "unknown"}' " +
+                            $"pid={p.persistentId} deploys two clips; it is not recorded yet", 60.0);
+                        continue;
+                    }
+                    ModPartModuleEntry entry = BuildEntry(module, row, out string failure);
+                    if (entry == null)
+                    {
+                        ParsekLog.WarnRateLimited(logTag, "mod-part-module-unreadable-" + row.moduleName,
+                            $"Mod part module {row.moduleName} on '{p.partInfo?.name ?? "unknown"}' " +
+                            $"pid={p.persistentId} has no {failure} (a version with another shape?); " +
+                            "its state is not recorded", 60.0);
+                        continue;
+                    }
+                    entry.part = p;
+                    entry.module = module;
+                    entry.moduleIndex = m;
+                    // The spin is one state per part, so one module reports it.
+                    if (spinFound) entry.spin = null;
+                    spinFound |= entry.spin != null;
+                    BindClipAnimations(p, entry.clips);
+                    if (result == null) result = new List<ModPartModuleEntry>();
+                    result.Add(entry);
                 }
-                entry.part = p;
-                entry.module = module;
-                entry.moduleIndex = m;
-                // The spin is one state per part, so one module reports it.
-                if (spinFound) entry.spin = null;
-                spinFound |= entry.spin != null;
-                if (result == null) result = new List<ModPartModuleEntry>();
-                result.Add(entry);
             }
+        }
+
+        /// <summary>
+        /// Finds the animations of the play-once clips and notes which play already, so a clip
+        /// running when the recording (or a re-read after a staging) starts writes no event.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void BindClipAnimations(Part p, List<ModPartClipEntry> clips)
+        {
+            for (int c = 0; clips != null && c < clips.Count; c++)
+            {
+                if (clips[c].row.kind != ModClipKind.PlayOnce) continue;
+                clips[c].animations = p.FindModelAnimators(clips[c].clipName);
+                clips[c].playing = IsClipPlaying(clips[c]);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsClipPlaying(ModPartClipEntry clip)
+        {
+            for (int a = 0; clip.animations != null && a < clip.animations.Length; a++)
+                if (clip.animations[a] != null && clip.animations[a].IsPlaying(clip.clipName)) return true;
+            return false;
         }
 
         /// <summary>The part's module names in order; an empty name stands for a missing module.</summary>
@@ -133,8 +203,8 @@ namespace Parsek
 
         /// <summary>
         /// Resolves a row's members on a live module (any object, for tests); null with the missing
-        /// member's name when the state cannot be read. A missing spin or presence member only
-        /// drops that half.
+        /// member's name when the state cannot be read. A missing spin, presence, break or clip
+        /// member only drops that half.
         /// </summary>
         internal static ModPartModuleEntry BuildEntry(object module, ModPartModuleRow row, out string failure)
         {
@@ -154,7 +224,69 @@ namespace Parsek
             }
             entry.present = ModPartMember.Resolve(module, row.presentField);
             entry.spin = ModPartMember.Resolve(module, row.spinField);
+            entry.broken = ModPartMember.Resolve(module, row.brokenField);
+            entry.clips = BuildClipEntries(module, row);
             return entry;
+        }
+
+        /// <summary>The row's clips the recorder watches on this module: those its config names, less
+        /// the ones that follow the deploy events and a one-way clip on a module that deploys.</summary>
+        private static List<ModPartClipEntry> BuildClipEntries(object module, ModPartModuleRow row)
+        {
+            List<ModPartClipEntry> clips = null;
+            for (int c = 0; row.clips != null && c < row.clips.Length; c++)
+            {
+                ModClipRow clip = row.clips[c];
+                if (clip.kind == ModClipKind.DeployLoop
+                    || !TryResolveClip(row, clip, module, out string clipName)) continue;
+                var entry = new ModPartClipEntry { slot = c, row = clip, clipName = clipName };
+                if (clip.kind == ModClipKind.Held)
+                {
+                    entry.level = ModPartMember.Resolve(module, clip.flagField ?? clip.levelField);
+                    if (entry.level == null) continue;
+                    entry.limit = ResolveClipLimit(module, clip);
+                }
+                if (clips == null) clips = new List<ModPartClipEntry>();
+                clips.Add(entry);
+            }
+            return clips;
+        }
+
+        /// <summary>Whether the module has the row's clip at all, and its name. The recorder and the
+        /// ghost builder both ask here, so a slot means one clip on both sides.</summary>
+        internal static bool TryResolveClip(ModPartModuleRow row, ModClipRow clip, object module, out string clipName)
+        {
+            clipName = ModPartMember.ReadText(module, clip.clipField);
+            return !string.IsNullOrEmpty(clipName) && (!clip.oneWayOnly || IsOneWay(row, module));
+        }
+
+        /// <summary>Whether the module only ever plays its clip once and never deploys.</summary>
+        internal static bool IsOneWay(ModPartModuleRow row, object module)
+            => row.oneWayField != null && string.Equals(
+                ModPartMember.ReadText(module, row.oneWayField), "True", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Whether the module's deploy plays two clips (<see cref="ModPartModuleRow.secondClipField"/>):
+        /// neither the recorders nor the ghost builder take it then.</summary>
+        internal static bool WaitsForSecondClip(ModPartModuleRow row, object module)
+            => !string.IsNullOrEmpty(ModPartMember.ReadText(module, row.secondClipField));
+
+        /// <summary>The level that means a held clip's end; 1 when the module names none.</summary>
+        internal static float ResolveClipLimit(object module, ModClipRow clip)
+            => clip.limitField != null && ModPartMember.TryReadFloat(module, clip.limitField, out float limit)
+                && limit > 0f ? limit : 1f;
+
+        /// <summary>A held clip's level now, 0 to 1; null when not readable.</summary>
+        private static float? ReadClipLevel(ModPartClipEntry clip, object module)
+            => ResolveClipLevel(clip.level?.ReadText(module), clip.row.flagField != null, clip.limit);
+
+        /// <summary>Pure: a held clip's level, 0 to 1, from its member's text; null when unreadable.</summary>
+        internal static float? ResolveClipLevel(string raw, bool isFlag, float limit)
+        {
+            if (string.IsNullOrEmpty(raw)) return null;
+            if (isFlag) return bool.TryParse(raw, out bool on) ? (on ? 1f : 0f) : (float?)null;
+            if (!float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out float number)
+                || float.IsNaN(number) || !(limit > 0f)) return null;
+            return Math.Min(Math.Max(number / limit, 0f), 1f);
         }
 
         private static string Describe(List<ModPartModuleEntry> entries)
@@ -207,6 +339,32 @@ namespace Parsek
             return false;
         }
 
+        internal static bool HasBreakModule(Part p)
+        {
+            List<ModPartModuleEntry> entries = FindDeployEntries(p);
+            for (int i = 0; entries != null && i < entries.Count; i++)
+                if (entries[i].broken != null) return true;
+            return false;
+        }
+
+        /// <summary>The slot and limit of each held clip of the part whose level the module saves; null
+        /// for none. A slot names a clip of one module, so the first module with clips answers.</summary>
+        internal static List<KeyValuePair<int, float>> SavedClipLimits(Part p)
+        {
+            List<ModPartModuleEntry> entries = FindDeployEntries(p);
+            List<ModPartClipEntry> clips = null;
+            for (int i = 0; entries != null && clips == null && i < entries.Count; i++)
+                clips = entries[i].clips;
+            List<KeyValuePair<int, float>> result = null;
+            for (int c = 0; clips != null && c < clips.Count; c++)
+            {
+                if (clips[c].row.levelField == null) continue;
+                if (result == null) result = new List<KeyValuePair<int, float>>();
+                result.Add(new KeyValuePair<int, float>(clips[c].slot, clips[c].limit));
+            }
+            return result;
+        }
+
         private static List<ModPartModuleEntry> FindDeployEntries(Part p)
         {
             if (p == null || !HasTableModule(p)) return null;
@@ -229,6 +387,7 @@ namespace Parsek
                 if (!sink.ShouldPollCachedModule(e.part, e.module, v, key, "mod-part-module")) continue;
                 string partName = e.part.partInfo?.name ?? "unknown";
 
+                Append(CheckBroken(e, partName, sets, ut), e, sink);
                 PartEvent? evt = e.row.family == ModPartStateFamily.HeatGlow
                     ? CheckGlow(e, key, partName, sets, ut)
                     : CheckState(e.row, e.ReadState(), e.part.persistentId, e.moduleIndex, partName, sets, ut);
@@ -238,7 +397,71 @@ namespace Parsek
                 if (spinning.HasValue)
                     Append(CheckSpinTransition(e.part.persistentId, partName, spinning.Value,
                         sets.spinningParts, ut), e, sink);
+                for (int c = 0; e.clips != null && c < e.clips.Count; c++)
+                    Append(PollClip(e.clips[c], e.module, e.part.persistentId, partName, sets, ut), e, sink);
             }
+        }
+
+        private static PartEvent? CheckBroken(
+            ModPartModuleEntry e, string partName, ModPartStateSets sets, double ut)
+        {
+            bool? broken = e.ReadBroken();
+            if (!broken.HasValue) return null;
+            return CheckBrokenTransition(e.part.persistentId, e.moduleIndex, partName, broken.Value,
+                !broken.Value && e.ReadState() == ModPartStateRead.On, sets, ut);
+        }
+
+        /// <summary>
+        /// Pure: the part broke or was repaired, by stock panels' own rules
+        /// (<see cref="FlightRecorder.CheckDeployableBrokenTransition"/>): the break drops the deploy
+        /// state silently and the repair writes DeployableRetracted. A part repaired while it stands
+        /// deployed, which a stock panel cannot, writes only the DeployableExtended the state poll
+        /// that follows gives it.
+        /// </summary>
+        internal static PartEvent? CheckBrokenTransition(
+            uint pid, int moduleIndex, string partName, bool broken, bool deployed, ModPartStateSets sets, double ut)
+        {
+            if (sets.brokenDeployables == null) return null;
+            PartEvent? evt = FlightRecorder.CheckDeployableBrokenTransition(
+                pid, partName, broken, sets.brokenDeployables, null, ut);
+            if (broken) sets.deployed?.Remove(FlightRecorder.EncodeEngineKey(pid, moduleIndex));
+            return !broken && deployed ? null : evt;
+        }
+
+        private static PartEvent? PollClip(
+            ModPartClipEntry clip, object module, uint pid, string partName, ModPartStateSets sets, double ut)
+        {
+            if (clip.row.kind == ModClipKind.PlayOnce)
+                return CheckClipStart(clip, IsClipPlaying(clip), pid, partName, ut);
+            float? level = ReadClipLevel(clip, module);
+            return level.HasValue
+                ? CheckClipLevel(pid, clip.slot, partName, level.Value, sets.clipLevels, ut) : null;
+        }
+
+        /// <summary>Pure over the entry: a play-once clip started. One event per run, at its start.</summary>
+        internal static PartEvent? CheckClipStart(
+            ModPartClipEntry clip, bool playing, uint pid, string partName, double ut)
+        {
+            bool started = playing && !clip.playing;
+            clip.playing = playing;
+            if (!started) return null;
+            PartEvent evt = Event(PartEventType.ModuleClipPlayed, pid, partName, ModClipEvents.PlayedOnce, ut);
+            evt.moduleIndex = clip.slot;
+            return evt;
+        }
+
+        /// <summary>Pure over the levels: a held clip was sent to another level. Rest (0) is no entry.</summary>
+        internal static PartEvent? CheckClipLevel(
+            uint pid, int slot, string partName, float level, Dictionary<ulong, float> clipLevels, double ut)
+        {
+            if (clipLevels == null) return null;
+            ulong key = FlightRecorder.EncodeEngineKey(pid, slot);
+            clipLevels.TryGetValue(key, out float last);
+            if (Math.Abs(level - last) < ModClipEvents.LevelEpsilon) return null;
+            ModClipEvents.SetLevel(clipLevels, key, level);
+            PartEvent evt = Event(PartEventType.ModuleClipPlayed, pid, partName, level, ut);
+            evt.moduleIndex = slot;
+            return evt;
         }
 
         private static PartEvent? CheckGlow(
@@ -266,7 +489,8 @@ namespace Parsek
             if (!evt.HasValue) return;
             sink.Events.Add(evt.Value);
             ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix(e.row.moduleName)}");
+                $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex} " +
+                $"value={evt.Value.value.ToString("0.##", CultureInfo.InvariantCulture)}{sink.LabelSuffix(e.row.moduleName)}");
         }
 
         /// <summary>
@@ -327,6 +551,11 @@ namespace Parsek
             {
                 ModPartModuleEntry e = entries[i];
                 PartEvent? seeded = null;
+                CheckBroken(e, partName, sets, 0.0);
+                int heldClips = 0;
+                for (int c = 0; e.clips != null && c < e.clips.Count; c++)
+                    if (e.clips[c].row.kind == ModClipKind.Held
+                        && PollClip(e.clips[c], e.module, p.persistentId, partName, sets, 0.0).HasValue) heldClips++;
                 if (e.row.family != ModPartStateFamily.HeatGlow)
                     seeded = CheckState(e.row, e.ReadState(), p.persistentId, e.moduleIndex, partName, sets, 0.0);
                 else if (TryReadGlow(e.module, out float glow))
@@ -335,11 +564,12 @@ namespace Parsek
                         glow, sets.heatLevels, 0.0, e.moduleIndex);
                 PartEvent? spin = e.ReadSpinning() == true
                     ? CheckSpinTransition(p.persistentId, partName, true, sets.spinningParts, 0.0) : null;
-                if (seeded.HasValue || spin.HasValue)
+                if (seeded.HasValue || spin.HasValue || heldClips > 0)
                     ParsekLog.Verbose(logTag,
                         $"Seeded mod part module: '{partName}' pid={p.persistentId} " +
                         $"midx={e.moduleIndex.ToString(CultureInfo.InvariantCulture)} module={e.row.moduleName} " +
-                        $"state={(seeded.HasValue ? seeded.Value.eventType.ToString() : "rest")} spinning={spin.HasValue}");
+                        $"state={(seeded.HasValue ? seeded.Value.eventType.ToString() : "rest")} spinning={spin.HasValue} " +
+                        $"heldClips={heldClips.ToString(CultureInfo.InvariantCulture)}");
             }
         }
 
@@ -349,9 +579,27 @@ namespace Parsek
             if (p == null || !HasTableModule(p)) return false;
             List<string> names = ModuleNames(p);
             for (int m = 0; m < names.Count; m++)
-                if (ModPartModuleTable.TryGetOwningRow(names, m, false, out ModPartModuleRow row) && row.family == family)
+                if (ModPartModuleTable.TryGetOwningRow(names, m, family, false, out _))
                     return true;
             return false;
+        }
+    }
+
+    /// <summary>What a <see cref="PartEventType.ModuleClipPlayed"/> value means.</summary>
+    internal static class ModClipEvents
+    {
+        /// <summary>The clip plays through once from its start. A split's seed carries 1 instead: the
+        /// clip stands at its end and does not play again.</summary>
+        internal const float PlayedOnce = -1f;
+        internal const float LevelEpsilon = 1e-3f;
+
+        internal static bool IsHeldLevel(float value) => value >= 0f;
+
+        /// <summary>Stores a held level; rest is the absence of one.</summary>
+        internal static void SetLevel(Dictionary<ulong, float> levels, ulong key, float level)
+        {
+            if (level < LevelEpsilon) levels.Remove(key);
+            else levels[key] = level;
         }
     }
 }

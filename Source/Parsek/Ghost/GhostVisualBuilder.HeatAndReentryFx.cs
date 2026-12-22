@@ -20,6 +20,7 @@ namespace Parsek
             animationRestSampleCache.Clear();
             nozzleGlowSampleCache.Clear();
             waterfallLightFxPlanCache.Clear();
+            modClipSampleCache.Clear();
         }
 
         private static bool TryGetAnimateHeatAnimation(
