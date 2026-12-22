@@ -59,6 +59,7 @@ namespace Parsek
         private readonly GhostMarkerPopup ghostPopup =
             new GhostMarkerPopup(Tag, "Tracking Station ghost popup");
         private string currentGhostPopupKey;
+        internal const string GhostPopupDialogName = "ParsekTrackingStationGhostMenu";
         private MapObject atmosphericFocusTarget;
         private string atmosphericFocusRecordingId;
         private int atmosphericFocusCachedIndex = -1;
@@ -1632,6 +1633,13 @@ namespace Parsek
                 return;
             }
 
+            if (WasGhostPopupClosedByStock(currentGhostPopupKey, ghostPopup.IsOpen))
+            {
+                ParsekLog.Info(Tag, "Tracking Station ghost popup closed with Esc: selection cleared");
+                DismissCurrentGhostPopup("closed-by-escape", clearSelection: true);
+                return;
+            }
+
             TrackingStationGhostSelectionInfo selection = GhostTrackingStationSelection.SelectedGhost;
             if (GhostTrackingStationSelection.TryResolveRecording(
                     selection,
@@ -1660,6 +1668,13 @@ namespace Parsek
 
             CheckGhostPopupOutsideClick();
         }
+
+        /// <summary>
+        /// Pure: the popup this window opened is gone and nothing here closed it (every close of
+        /// ours clears the key first), so stock closed it: the player pressed Esc.
+        /// </summary>
+        internal static bool WasGhostPopupClosedByStock(string openPopupKey, bool popupOpen)
+            => openPopupKey != null && !popupOpen;
 
         internal static bool ShouldOpenSelectedGhostPopup(TrackingStationGhostSelectionInfo selection)
         {
@@ -1757,7 +1772,7 @@ namespace Parsek
 
             ghostPopup.Show(
                 new MultiOptionDialog(
-                    "ParsekTrackingStationGhostMenu",
+                    GhostPopupDialogName,
                     BuildGhostPopupText(selection, currentUT),
                     "Ghost",
                     HighLogic.UISkin,
