@@ -1293,15 +1293,15 @@
    "levels": {
     "ERROR": 3,
     "INFO": 258,
-    "VERBOSE": 207,
+    "VERBOSE": 209,
     "WARN": 126
    },
    "modules": {
-    "Controllers": 570,
+    "Controllers": 572,
     "Ghost": 8,
     "Logistics": 16
    },
-   "sites": 594
+   "sites": 596
   },
   "FlightGhostPosition": {
    "levels": {
@@ -4253,7 +4253,7 @@
  "totals": {
   "forwarders": 75,
   "nonLiteralSites": 235,
-  "sites": 12627,
+  "sites": 12629,
   "tags": 362
  }
 }
