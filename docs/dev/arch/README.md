@@ -858,7 +858,7 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 13 | 0% | 0% | 0% | 754 | 0% | 0% | 0 |
+| RaceCore * | 24 | 0% | 0% | 0% | 1,087 | 0% | 0% | 0 |
 | Core * | 297 | 5% | 2% | 3% | 15,137 | 6% | 2% | 14 |
 | LogIO | 293 | 9% | 6% | 3% | 10,756 | 14% | 9% |  |
 | Missions * | 1,337 | 9% | 4% | 5% | 122,088 | 19% | 4% | 173 |
@@ -876,9 +876,9 @@ for instructions, and the leaks of the headless ones (`*`):
 | Display | 356 | 24% | 20% | 4% | 31,922 | 49% | 44% |  |
 | UI | 2,396 | 35% | 23% | 12% | 134,363 | 56% | 42% |  |
 | Ghost | 4,111 | 33% | 24% | 9% | 318,035 | 56% | 45% |  |
-| Controllers | 4,947 | 41% | 28% | 13% | 369,580 | 63% | 48% |  |
+| Controllers | 4,962 | 41% | 28% | 13% | 370,174 | 63% | 48% |  |
 | Config | 122 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
-| Patches | 1,238 | 66% | 49% | 17% | 55,691 | 80% | 65% |  |
+| Patches | 1,239 | 66% | 49% | 17% | 55,686 | 80% | 65% |  |
 At the pin: 314 leaks in 140 methods, 36 seam calls.
 The live things leaked to most: `UnityEngine.Object` 52, `CelestialBody` 50, `Orbit` 43, `Vessel` 23, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
@@ -910,8 +910,8 @@ rules is headless however long its leak list.
   hold), rules over recorded data; its live reads of bodies and orbits are its
   leaks.
 - **RaceCore**: the race-mode rules (multiplayer): the race mark's value,
-  its read codec over ConfigNode, the race format constants and the child
-  handler contract. It names no game type and has no leaks. Only the floor,
+  its read codec over ConfigNode, the race format constants, the child
+  handler contract and the race gate's decision. It names no game type and has no leaks. Only the floor,
   the UI and the entry layer may name it, and it names nothing above the
   floor (the `[forbidden]` edges in `modules.toml`, design 15.4).
 
