@@ -89,21 +89,23 @@ namespace Parsek.Tests
             return bg;
         }
 
-        private static void FeedStationWindow(BackgroundRecorder bg, uint piecePid = PiecePid)
+        private static void FeedStationWindow(BackgroundRecorder bg, uint piecePid = PiecePid, bool controlled = false)
         {
             bg.FeedBackgroundSeparationWindowCore(
-                StationPid, "station", 150.0, SegmentBoundaryLogic.BrokeOffSplitCause, piecePid, false,
+                StationPid, "station", 150.0, SegmentBoundaryLogic.BrokeOffSplitCause, piecePid, controlled,
                 new ConfigNode("VESSEL"), new TrajectoryPoint { ut = 150.02, altitude = 900.0, bodyName = "Kerbin" });
         }
 
         /// <summary>The focused breakup's own emission of the piece (ProcessBreakupEvent's calls).</summary>
-        private static Recording FocusedBreakupRecordsPiece(RecordingTree tree, uint piecePid = PiecePid)
+        private static Recording FocusedBreakupRecordsPiece(RecordingTree tree, uint piecePid = PiecePid,
+            bool controlled = false)
         {
             var bp = new BranchPoint { Id = "focused-bp", UT = 150.0, Type = BranchPointType.Breakup };
             bp.ParentRecordingIds.Add("ship");
             tree.BranchPoints.Add(bp);
             Recording focused = ParsekFlight.CreateBreakupChildRecording(
-                tree, bp, piecePid, null, true, "Debris", parentRecordingId: "ship");
+                tree, bp, piecePid, null, !controlled, controlled ? "Unknown" : "Debris",
+                fallbackSnapshot: new ConfigNode("VESSEL"), parentRecordingId: "ship");
             tree.BackgroundMap[piecePid] = focused.RecordingId;
             return focused;
         }
@@ -146,18 +148,22 @@ namespace Parsek.Tests
 
         // catches: the background window that closes after the focused breakup giving the same
         // piece a second recording (two ghosts, one recording never continued).
-        [Fact]
-        public void BackgroundWindowClosesAfterTheFocusedBreakup_PieceIsRecordedOnce_AcrossSaveAndLoad()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void BackgroundWindowClosesAfterTheFocusedBreakup_PieceIsRecordedOnce_AcrossSaveAndLoad(bool controlled)
         {
             RecordingTree tree = Flight();
             BackgroundRecorder bg = StationRecorder(tree);
-            FeedStationWindow(bg);
-            Recording focused = FocusedBreakupRecordsPiece(tree);
+            FeedStationWindow(bg, controlled: controlled);
+            Recording focused = FocusedBreakupRecordsPiece(tree, controlled: controlled);
 
             Assert.Equal(1, bg.TickBackgroundSeparationWindows(151.0));
 
             AssertPieceRecordedOnce(tree, PiecePid, "focused-bp");
             Assert.Equal(focused.RecordingId, tree.BackgroundMap[PiecePid]);
+            // A headless controlled piece would also be dropped as dead on arrival after the
+            // check; the line proves the check ran first.
             Assert.Contains(logLines, l => l.Contains("[BgRecorder]")
                 && l.Contains("piece already recorded by the same separation") && l.Contains("pid=" + PiecePid));
 
@@ -168,22 +174,42 @@ namespace Parsek.Tests
         // breakup that also collected it (no origin known) then emits through the real
         // ProcessBreakupEvent and makes no second recording.
         [Theory]
-        [InlineData(true)]
-        [InlineData(false)]
-        public void FocusedBreakupEmitsAfterTheBackgroundWindow_PieceIsRecordedOnce_AcrossSaveAndLoad(bool mapEntry)
+        [InlineData(true, false)]
+        [InlineData(false, false)]
+        [InlineData(true, true)]
+        public void FocusedBreakupEmitsAfterTheBackgroundWindow_PieceIsRecordedOnce_AcrossSaveAndLoad(
+            bool mapEntry, bool controlled)
         {
             RecordingTree tree = Flight();
-            BackgroundRecorder bg = StationRecorder(tree);
-            FeedStationWindow(bg);
-            Assert.Equal(1, bg.TickBackgroundSeparationWindows(151.0));
-            BranchPoint bgBp = Assert.Single(tree.BranchPoints);
+            BranchPoint bgBp;
+            if (!controlled)
+            {
+                BackgroundRecorder bg = StationRecorder(tree);
+                FeedStationWindow(bg);
+                Assert.Equal(1, bg.TickBackgroundSeparationWindows(151.0));
+                bgBp = Assert.Single(tree.BranchPoints);
+            }
+            else
+            {
+                // A headless controlled piece has no live vessel, so the window drops it as dead on
+                // arrival; build the background record a live one gets (its branch point, child
+                // recording and map entry), as RegisterBackgroundSeparationChildren writes them.
+                bgBp = new BranchPoint { Id = "bg-bp", UT = 150.0, Type = BranchPointType.JointBreak };
+                bgBp.ParentRecordingIds.Add("station");
+                tree.BranchPoints.Add(bgBp);
+                ParsekFlight.CreateBreakupChildRecording(tree, bgBp, PiecePid, null, false, "Unknown",
+                    fallbackSnapshot: new ConfigNode("VESSEL"), parentRecordingId: "station");
+            }
             Recording bgPiece = Assert.Single(tree.Recordings.Values, r => r.VesselPersistentId == PiecePid);
             // A live piece gets this map entry from the window (headless pieces are not live).
             if (mapEntry)
                 tree.BackgroundMap[PiecePid] = bgPiece.RecordingId;
 
             ParsekFlight flight = FlightHost(tree);
-            flight.crashCoalescer.OnSplitEvent(150.0, PiecePid, false, "CRASH");
+            // The split-time snapshot a live piece gives the coalescer (a controlled piece with
+            // none and no live vessel is skipped as dead on arrival before the check).
+            flight.crashCoalescer.OnSplitEvent(150.0, PiecePid, controlled, "CRASH",
+                preSnapshot: new ConfigNode("VESSEL"));
             BranchPoint focusedBp = flight.crashCoalescer.EmitNow();
             Assert.NotNull(focusedBp);
             flight.SplitBrancher.ProcessBreakupEvent(focusedBp);
@@ -191,8 +217,9 @@ namespace Parsek.Tests
             Assert.Contains(tree.BranchPoints, b => b.Id == focusedBp.Id);
             Assert.Empty(focusedBp.ChildRecordingIds);
             AssertPieceRecordedOnce(tree, PiecePid, bgBp.Id);
+            string site = controlled ? "ProcessBreakupEvent controlled child" : "ProcessBreakupEvent debris";
             Assert.Contains(logLines, l => l.Contains("[Coalescer]")
-                && l.Contains("ProcessBreakupEvent debris: piece already recorded by the same separation"));
+                && l.Contains(site + ": piece already recorded by the same separation"));
 
             AssertPieceRecordedOnce(SaveAndLoad(tree), PiecePid, bgBp.Id);
         }
