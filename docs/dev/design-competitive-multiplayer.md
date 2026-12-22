@@ -1226,7 +1226,7 @@ back under the player's space center, pad and parked vessels.
   code, and the checks before a race save loads (7.2, 7.3) sit in that one path.
 - The sites, the terrain patches and the scenery (7.3) exist only while a race save is loaded.
   One handler reconciles them at every scene load request against the mark of the game being
-  loaded (which game that is on each way in is known, 7.3; spike S4a proves it in game): applied
+  loaded (which game that is on each way in is known and proven in game, 7.3): applied
   when a race save starts, before its first scene is built, and removed
   before the first scene of a single-player save by whatever route it is reached (the main
   menu, a load from inside a game, a harness load), so a single-player save always finds the
@@ -1299,7 +1299,11 @@ Then Parsek creates the save, adds the race mark to it and writes it to disk bef
 starts (the Space Center scene reads the save file back from disk, so a mark added after the
 start would be missing), writes the creator's `player.cfg` and, last of all, `race.cfg`, and
 starts the game at the creator's home site (slot 0, the stock KSC). The race file comes last so that
-a crash in between never leaves a race in the shared folder that nobody can play.
+a crash in between never leaves a race in the shared folder that nobody can play. **Creating and
+joining are all or nothing** (2026-12-22): when any step fails, the shared folder's writes included,
+Parsek removes the new save and the files it has just written, touches nothing that was there before,
+and the dialog says why. Only a crash of the game in the middle can leave something behind: an
+ordinary save with no race.
 
 **Join a race.** The player enters the shared folder's location the same way. The dialog
 then shows the race name,
@@ -1309,7 +1313,7 @@ show two players alike), picks one of the free looks (taken ones are greyed), an
 site they will get. Joining creates the player's id; it is stored in the new save. Join
 creates their save from the manifest with the race mark written
 in before the start (as for Create), then writes their `player.cfg`, and starts the game at their
-home site. A joiner who finds
+home site, all or nothing as for Create. A joiner who finds
 differences between their mods and the creator's list sees them named, as information. The
 summary also names the ticked part sets and whether play without scoring is allowed, shows
 the race name, followed by the words "Test game" when the race is one (7.12), and a set this
@@ -1497,7 +1501,7 @@ mod and named by `siteTableId`:
 - Site 2 and site 3: a quarter turn either way (ideal longitudes 15.36 E and 164.64 W).
 
 Site 0's centre above is the midpoint of the pad and the runway, the point the survey tool
-uses. A move places the KSC by its own origin point, which spike S4a measures, so the other
+uses. A move places the KSC by its own origin point, which spike S4a measured, so the other
 sites' offsets in the table are taken from that measured origin.
 
 The ideal longitudes are where the sites would be if spacing were exact. The terrain survey
@@ -1532,7 +1536,9 @@ with the same rotation speed; room for the full footprint at the KSC's orientati
 the east); and the same terrain patch data in every game. The survey alone cannot give the
 exact spots: its fine grid does not cover them all, its fine step is about 262 m, and none of
 its rows lies on the KSC's latitude (-0.074). Spike S1b scans that row at about 20 m around
-each spot and checks that the whole footprint is dry.
+each spot and checks that the whole footprint is dry. Spike S4b has already stood the space center
+on all three spots at the KSC's latitude (2026-12-22): the 3 x 3 km under the buildings is dry and
+within 30, 15 and 2 m of the level the buildings stand at.
 
 **Slot assignment.** A human player takes the first free slot in the order 0, 1, 2, 3: two
 players are opposite each
@@ -1591,8 +1597,9 @@ with the game by the stock building ids and two buildings with one id would shar
 state.
 
 Solid scenery is real ground, so a player can land on a rival's runway and take off from it;
-that is allowed, it is terrain like any other. Three things must be made true for it to stay
-only terrain (task S5):
+that is allowed, it is terrain like any other. Three things must be true for it to stay
+only terrain (spike S5 built such copies: no scripts, only meshes and solid shapes, and a rocket
+standing on one does not count as at the KSC):
 
 - A stock building's colliders carry tags that the game reads: a vessel standing on one is
   "landed at the launch pad" or "at the runway", stock checks by name whether a launch site
@@ -1642,7 +1649,7 @@ in every game.
 pad (a circle around the pad's spawn point) and the runway (the whole strip, not only its
 threshold), and for each stock alternate site its pad or airstrip, each with a margin.
 Proposed sizes: 100 m around a pad; the strip's own length and width plus 50 m around a
-runway. The exact numbers are measured with the sites (tasks S1 and S4). Because they are in
+runway. The exact numbers come with the sites' final coordinates (spike S1b). Because they are in
 the site table, every game agrees on them. They are the exclusion areas of section 7.7.
 
 **Equal science at every site.** The KSC area and its buildings are science locations of
@@ -1673,26 +1680,38 @@ same for everyone. Three things differ and are accepted:
   second, so this can decide the first direct Mun and Minmus flights; the owner accepted
   that seat luck knowingly (6.6).
 
-**Moving the space center cleanly.** The review listed what holds the stock position and
-must follow the move, so the spike (S4) and the implementation reset each one and nothing is
-found later: the stock space center object caches its latitude, longitude and surface
+**Moving the space center cleanly.** It works, at a scene change only (spike S4, flown 2026-12-22 at
+all three sites): the move takes under a millisecond, launches, recoveries and the Space Center work,
+recovery pays in full, and moving back restores stock Kerbin to the last bit, so a race and a
+single-player save can share one session of the game. Moving it while a Space Center is on screen
+does not work (the camera stays behind), so Parsek never does. No recovery and no career needs
+converting.
+
+What holds the stock position and must follow the move: the stock space center object caches its latitude, longitude and surface
 normal once at start, and every stock reader of that cache (recovery value, survey
 contracts, the warp to the next morning, the distance records, random surface points,
 music) reads it through that one object, so one refresh serves them all; the KSC city,
 moved along the equator, turns about its own up axis by the longitude change unless its
 final angle is corrected; both kinds of stock spawn point cache their position, each launch
 site's and each space center facility's (stock refreshes the second only on a facility
-level change); the CommNet home station caches its position when the network starts;
+level change); the CommNet home station caches its position when the network starts; the Space Center
+camera keeps the height it has above the stock KSC, 55 to 490 m too high at the other sites, so
+Parsek lowers it by the difference in every Space Center scene; the launch points exist only once the
+new scene is up, so the caches are read again then;
 Parsek holds the stock pad and runway coordinates as four constants and caches the circles
 of the other stock launch sites for the life of the process once a read is complete, with no
 reset (prerefactor P1). That cache needs nothing when the space center moves: stock keeps the
 KSC's own pad and runway in a list of their own, which the cache does not read (decompiled,
 2026-12-22). (The two single-player defects of the launch-area rule, a longitude wound past the
 date line and a partial read of the stock sites kept until the game restarts, are already
-fixed in base Parsek.) Last, the flattening patches need the terrain rebuilt after they are
-added or removed; which stock call re-collects an added patch and rebuilds the ground in
-each scene is for spikes S4b and S5 to settle. Site 0's stock patch stays where it is in
-every game, and every race save, whatever its home site, adds the patches of sites 1 to 3.
+fixed in base Parsek.) Last, the flattening patches: each is a copy of the stock KSC's own patch, and
+adding or removing them takes one restart of the terrain (about 1.3 seconds, inside the load). Site
+0's stock patch stays where it is in every game, and every race save, whatever its home site, adds
+the patches of sites 1 to 3.
+
+**What does not match yet.** The buildings' grass plates are pale and stand out against the darker
+grass of the other sites, most at site 1; recolouring them is a later polish step. The map and the
+Tracking Station go on showing the stock KSC painted into Kerbin's surface.
 
 The whole set is applied or undone at the scene load request, before the next scene is built. The
 one scene request handler, `ParsekRaceBoot.OnSceneRequest`, calls `RaceSites.Reconcile` on every
@@ -1709,10 +1728,9 @@ cache there. When a Space Center save is loaded from inside a game, or a flight 
 editor, it is still the old one too (stock writes `persistent.sfs`, then asks for the scene). Such a
 load normally stays inside one save folder, where the mark is the same. The race gate therefore
 decides twice, at the scene request and again after the load, and the second answer wins and is
-logged when it differs. For the gate that is enough. It is not for the terrain, where a late answer
-is too late: spike S4a proves every way in before the sites are built, and if one fails, the
-reconcile moves to an earlier hook of that way in, the loaded game's post-load event or a prefix on
-`Game.Start`, so one place still decides on every way in. Apply and restore are one pair of
+logged when it differs. The terrain takes the first answer: spike S4a showed that the scene request
+comes before the space center is set up on every way in, and that the later event, the game's state
+load, is too late for all but a launch from the editor. Apply and restore are one pair of
 operations with an in-game test on both. A failed step rolls the whole set back to stock and logs
 the step. A race save whose sites cannot be set up (a step fails, or Kerbin was changed by a mod
 after the race started) is not loaded: the game stays at the main menu with one message naming the
@@ -1721,10 +1739,10 @@ its home site (owner, 2026-11-15). The refusal is decided before the save's firs
 prefix on `Game.Start()`, which every way into a saved game calls and which is what loads that
 scene; a scene request cannot do it, since stock fires the request event and then loads the scene
 anyway. Stock itself rewrites `persistent.sfs` from the game it has just read before `Game.Start()`
-(the load dialog and the quickload), so "untouched" means no scene ran and no Parsek code wrote;
-spike S4a checks the file's bytes. If the prefix cannot be used, the load finishes at the stock
-space center with the save copied aside first and copied back after the return to the main menu. The
-same prefix, with the same fallback, compares the save's tech tree and counted parts with the race
+(the load dialog and the quickload), so "untouched" means no scene ran and no Parsek code wrote.
+Spike S4a flew it: the player stays at the main menu with the message, another save loads normally,
+and the file differs in its timestamp and one empty message node only. The
+same prefix compares the save's tech tree and counted parts with the race
 content table (7.2): it refuses the load when the race does not allow play without scoring, and
 otherwise shows the one warning, Continue or Cancel, before the scene loads.
 
@@ -2045,7 +2063,8 @@ Rival ghosts play at the game dates they were recorded, against the local player
   to what is SHOWN. Both use one pure shape test over plain coordinates (a
   circle or a strip, longitude wrapped), each with its own areas: single player keeps its
   50 m circles, the race passes the site table (prerefactor P1). In a race save the
-  single-player circles must follow the moved home site (task S4).
+  single-player circles must follow the moved home site (measured by S4b: until they do, they stay
+  918 to 1871 km away at the stock pad).
 
   While a rival's flight is being replayed its ghost is shown wherever it is, launch areas
   included: a launch has to start on a pad, and a ghost cannot block anything. The first
@@ -3298,10 +3317,10 @@ running game.
 | Idea | Finding | Still to prove (spike) |
 |------|---------|------------------------|
 | Launch from another place | Stock has a launch-site mechanism: `LaunchSite` (public constructor) and `PSystemSetup.AddLaunchSite` (public); the stock alternate sites use it | Not needed for the home site if the working KSC is moved |
-| Move the working KSC | `SpaceCenter` reads its position from its transform at `Start` (private latitude, longitude, surface normal); the flatten patch is a `PQSMod_MapDecalTangent` with public position, radius and absolute offset; the KSC is a `PQSCity`. KSCSwitcher and Kopernicus move all three on 1.12. A race moves the space center object and leaves the stock patch at site 0, adding the patches of sites 1 to 3 (7.3). What also caches the old place: the city's longitude rotation, the facility spawn points (`PSystemSetup.SpaceCenterFacility.SpawnPoint`, refreshed only on a level change), every reader of the space center's cached position (survey contracts, morning warp, records, random surface points, music) and `CommNetHome` | S4: move it in a spike and run a full launch, recovery and Space Center visit; check Parsek's own readers of the space center position (`LaunchSiteExclusionZones`, launch-site names in recordings, KSC-scene ghost playback; the optimizer's launch-site rule reads only the name, not a position) |
-| The Space Center camera at the home site | `SpaceCenterCamera2` finds its start position by a named transform under Kerbin's surface (`pqsName`, `initialPositionTransformName`), which is part of the KSC object that moves; `altitudeInitial` is public. KSCSwitcher resets this camera after a move | S4: enter the Space Center scene at each of the four sites; camera height, building clicks, the day and night lighting |
-| Exact KSC copies as scenery | Kerbal Konstructs clones the stock KSC buildings at run time as static objects | S5: clone the hierarchy at the fully built level, from each facility's last `UpgradeLevel.facilityPrefab` rather than the live KSC (which shows the local levels and registers duplicate ids), strip facility, click and destruction behaviour before `Awake`, keep the colliders but remove the tags stock reads from them (launch pad, runway, building science); measure load, memory and frame cost of three copies |
-| Same terrain in every game | The patch is data on a PQS mod; the same patch data gives the same heights | S5: sample heights in two game processes on one PC (the gate); a second machine is a cross-check |
+| Move the working KSC | `SpaceCenter` reads its position from its transform at `Start` (private latitude, longitude, surface normal); the flatten patch is a `PQSMod_MapDecalTangent` with public position, radius and absolute offset; the KSC is a `PQSCity`. KSCSwitcher and Kopernicus move all three on 1.12. A race moves the space center object and leaves the stock patch at site 0, adding the patches of sites 1 to 3 (7.3). What also caches the old place: the city's longitude rotation, the facility spawn points (`PSystemSetup.SpaceCenterFacility.SpawnPoint`, refreshed only on a level change), every reader of the space center's cached position (survey contracts, morning warp, records, random surface points, music) and `CommNetHome` | PROVEN 2026-12-22 (S4a, S4b), at a scene request, at all three sites: launch points within 1.35 m, recovery in full, moving back exact to the bit. A move inside a loaded scene fails. Left for the tasks that build it: the shape of the ground point by point, a launch from the Space Center's own window |
+| The Space Center camera at the home site | `SpaceCenterCamera2` finds its start position by a named transform under Kerbin's surface (`pqsName`, `initialPositionTransformName`), which is part of the KSC object that moves; `altitudeInitial` is public. KSCSwitcher resets this camera after a move | PROVEN 2026-12-22 (S4b): 55, 363 and 488 m off as stock leaves it, at most 1.2 m after lowering it by the height difference. One reading of 55.5 m at site 1 after a runway recovery is not explained; the task that builds it looks again |
+| Exact KSC copies as scenery | Kerbal Konstructs clones the stock KSC buildings at run time as static objects | PROVEN 2026-12-22 (S5): the hierarchy cloned at the fully built level, from each facility's last `UpgradeLevel.facilityPrefab` rather than the live KSC (which shows the local levels and registers duplicate ids), stripped of facility, click and destruction behaviour before `Awake`, the colliders kept without the tags stock reads. Costs in 15.13. Left for the task that builds it: a crash that surely hits a copy, daylight pictures of every site |
+| Same terrain in every game | The patch is data on a PQS mod; the same patch data gives the same heights | PROVEN 2026-12-22 (S5): 150 heights are the same to the last bit in every process and on two installs; a second machine is a cross-check |
 | Dry land on the equator | MEASURED 2026-11-14 (`docs/dev/research/kerbin-equator-survey-2026-11-14/`): half the KSC latitude is dry, and there is dry ground within 3.4 degrees of each ideal point, at 135 m, about 520 m and about 675 m. The eastern quarter point itself is open sea. No fine survey grid covers the three spots (the fine step is about 262 m) and no survey row is at the KSC latitude (-0.074) | Site height is decided (natural height). Remaining: S1b scans the KSC latitude at about 20 m around the three spots for the exact coordinates and checks that the whole footprint is dry |
 | KSC science at every site | Building mini-biomes are tag-based (`MiniBiome`), so they should follow the buildings. Stock names the landed-at place from collider and trigger tags (`Part.SetLandedAt`), and the experiment biome reads that name first (`ScienceUtil.GetExperimentBiome`), so the KSC area is probably named by tags too; the survey's biome read finds no KSC biome at the KSC's longitudes | S2: prove both at a moved site; a biome override is designed only if S2 shows the KSC area is read from the biome map; prove the scenery copies give none |
 | The shared launch sites | All stock alternate launch sites belong to Making History; a game without it has none (`LaunchSiteExclusionZones` already checks for the expansion) | None; it is a race setting (7.3) |
@@ -3314,7 +3333,7 @@ running game.
 | Create a save from code | `GamePersistence.CreateNewGame(name, mode, parameters, flag, scene, facility)` is public and is what the stock New Game dialog calls | S6: create and start a race save from the dialog; open the stock difficulty panel from it (if it cannot, the creator gets the four stock presets: owner, 2026-11-15, Q-17 in 13.A) |
 | Milestones in every mode | `ProgressTracking` is added to every new game, Sandbox included; Parsek's recorder writes a milestone event in every mode | None |
 | Readable rival flags | `FlagSite` exposes Read Plaque, Take Down and Pick Up as separate part events, but a real flag is a saved vessel whose placed state re-enables taking it down, and the plaque is readable only from within 2 m on EVA. A replica (flag model, click target, the stock plaque dialog) avoids all of that. The stock `flag` part has a prefab with its model, which stock's `FlagSite.CreateFlag` instantiates, so the replica is an ordinary ghost clone; the dialog's entry `FlagPlaqueDialog.Spawn(string, string, Callback)` is public, static and shows the text it is given (decompiled, 2026-12-22) | S7: look at the clone; open the stock plaque dialog with supplied text (if it cannot, one small Parsek popup, owner 2026-11-15, 7.7); decide the click range |
-| Launch areas stay clear | Parsek already retires a flight that ends parked on the KSC pad, the runway threshold or a stock alternate site (50 m circles: the KSC pad and runway threshold are constants in `SpawnCollisionDetector`, the other launch sites are read from `PSystemSetup` by `LaunchSiteExclusionZones`); a rival end state is only a ghost, so not showing it is a filter at the rival store | S4: measure the pad and full runway footprints at the moved sites and the alternate sites |
+| Launch areas stay clear | Parsek already retires a flight that ends parked on the KSC pad, the runway threshold or a stock alternate site (50 m circles: the KSC pad and runway threshold are constants in `SpawnCollisionDetector`, the other launch sites are read from `PSystemSetup` by `LaunchSiteExclusionZones`); a rival end state is only a ghost, so not showing it is a filter at the rival store | None: the pads and runways move with the space center (S4b); their final coordinates come with S1b |
 | Cheat disclosure | `CheatOptions` holds the stock cheat switches as public static fields; hack gravity is not one of them but the state of the `HackGravity` debug widget, whose switch Parsek refuses. The stock teleport buttons lead into teleport test mode, which marks nothing (7.12). The debug menu's ACTIONS (set orbit, set position, add science, unlock technology, max tech, max facilities, the console's currency sets) are not switches, no "fill resources" action is among the 1.12.5 cheat types (S9 confirms it in game), and Max Progression and the console complete milestones through `ProgressNode.CheatComplete()` | S9: which of those actions and completions a mod can observe |
 | One tree and one set of part values in every game | `GameParameters.CareerParams.TechTreeUrl` names the tree file (default `GameData/Squad/Resources/TechTree.cfg`), but stock's `RDTechTree.LoadTechTree(path, list, loadFromDatabase)` reads the game database's `TechTree` nodes first (`GetTechNodesFromDB`, which takes every such node) and the file only when there are none, so a tree mod that patches the database wins. A node's keys are `id`, `cost`, `anyToUnlock`, `hideEmpty` and `Parent { parentID }`; a part's are `AvailablePart.TechRequired` and its entry cost (`entryCost`, through the public static `AvailablePart.EntryCostGetter`). Part upgrades are `PARTUPGRADE` nodes (`PartUpgradeHandler.Upgrade`: `techRequired`, `entryCost`), named from a part module's `UPGRADES`. Experiments are `EXPERIMENT_DEFINITION` nodes (`ScienceExperiment.baseValue`, `scienceCap`, `dataScale`); a body's multipliers are `CelestialBody.scienceValues` (`CelestialBodyScienceParams`). `PartLoader.LoadedPartsList` is public and holds every part at the main menu, its name already in dot form and its `partUrl` naming its folder (`SquadExpansion/MakingHistory`, `SquadExpansion/Serenity`) | S6: read the tree at the main menu and in the Space Center of a created game, and check both agree with what the R&D building shows; read every part's config as ModuleManager left it (`AvailablePart.partConfig`, public) and turn its gameplay values into the fingerprint; measure what plain ReStock changes on stock parts (it must change no gameplay value and move no node, or the owner decides before the table is frozen); list the ReStock+ parts, their nodes and the variants that change values; check a tree patch and a stat patch are both found; whether stock ships any part upgrade. Then the dev tool that writes the race content table from that clean install (a plan task). If the main-menu read cannot be trusted, the check moves to the first Space Center entry, before any save is written |
 | Joining later | Nothing game-side: a join writes one new subfolder; all four sites exist in every game from the start | None |
@@ -3540,9 +3559,9 @@ The full run of every harness lane flies once, at release time, on the final sta
 work (owner answer to Q-05).
 
 **The space center first.** Of all the spikes, moving the working space center (S4a, S4b) and
-standing copies of it elsewhere (S5) come first, because that is the one part of the race with no
-second choice agreed: if it fails, the shape of the race changes. The menu, difficulty and skin
-spike (S6) follows (review of 2026-12-22).
+standing copies of it elsewhere (S5) came first, because that was the one part of the race with no
+second choice agreed. They flew on 2026-12-22 and it works (7.3, 12). The menu, difficulty and skin
+spike (S6) follows.
 
 **Built along a milestone ladder.** The phases R0 to R8 say what is built; the order in which it is
 built and proven is the plan's milestone ladder (owner, 2026-11-15: work from the ground up while
@@ -3925,7 +3944,7 @@ The sizes and the order of the prerefactors are in 15.11.
 | `RaceLocal`: folder location, display name and look, show toggles, last export digest, time of the last sync, whether the first import after joining is done, who held each first when the player was last told and which final result they were told (7.8, 7.10); local copies of `race.cfg` and of the own `player.cfg` | `Race/local.cfg`, `Race/race.cfg` and `Race/own/player.cfg` beside the save | the machine | Not in the save, so no load rolls a setting back; missing file means "ask for the folder again" and the name and look are read back from the newest standing of the own mirror, else from `Race/own/player.cfg` (the join record, never edited); the Settings folder change rebuilds the shared `race.cfg` and `player.cfg` from the local copies |
 | Rival cache, witness log, own mirror | `Race/` beside the save | until deleted | Never named by the save, never synced. Checked in the inventory: no save-folder sweep walks unknown children of `Parsek/`, Parsek's own file collector walks only its recordings, rewind points and saves folders, and a race save has a footprint from birth so no pre-Parsek backup is taken. Three sweeps do take the whole folder and get the change of addition A7: `collect-logs.py`, the test-batch crash reconcile, and the in-game test runner's batch snapshot and restore |
 | The race freeze: whether race data may be written now | memory, one pure answer over a probe the Controllers host sets | the process | False from pressing Rewatch until the return is finished, and while Parsek is off. Every writer under `Parsek/Race/`, every write to the shared folder, the sync tick, export, import, the fact capture and the dressing pass ask it first; a source gate finds one that does not. The sites and the held settings are not part of it (7.1, 7.5) |
-| Applied sites (moved space center, terrain patches, scenery) | Kerbin's own objects | the process, across saves | The one piece of state that outlives a save: `RaceSites` owns apply and restore as a pair. The one handler of scene load requests, `ParsekRaceBoot.OnSceneRequest`, calls `RaceSites.Reconcile` on every request, the main menu included, against the race mark of the game being loaded (which game that is on each way in: 7.3; spike S4a proves it in game before the sites are built): so a load from inside a game (stock's load menu, the harness's `LoadGame`), a race-to-race load and a return to the main menu all apply or restore, and a race save's sites are applied before its first scene; an in-game test pins stock Kerbin after leaving a race save by each route (7.3 lists what must be reset) |
+| Applied sites (moved space center, terrain patches, scenery) | Kerbin's own objects | the process, across saves | The one piece of state that outlives a save: `RaceSites` owns apply and restore as a pair. The one handler of scene load requests, `ParsekRaceBoot.OnSceneRequest`, calls `RaceSites.Reconcile` on every request, the main menu included, against the race mark of the game being loaded (which game that is on each way in: 7.3, proven in game by spike S4a): so a load from inside a game (stock's load menu, the harness's `LoadGame`), a race-to-race load and a return to the main menu all apply or restore, and a race save's sites are applied before its first scene; an in-game test pins stock Kerbin after leaving a race save by each route (7.3 lists what must be reset) |
 | Exchange files | shared folder | until pruned by their writer (6.3) | `raceFormat` is registered in `SaveFormat.cs` together with `raceLinkFormat` (rows `race-exchange` and `race-link`), both at 1. The golden gate's frozen folders are saves, so the first golden folder is a race save holding the mark and the local files (`race.cfg`, `player.cfg`, `local.cfg`), written when the two rows are registered, since `race.cfg` exists from the first phase; a later golden folder adds a standing, its payload and an own mirror at the same format numbers (a new folder needs no bump). Unknown blocks in a newer standing are ignored, the additive rule of the save-format policy |
 
 ### 15.8 Inert outside a race
@@ -4180,7 +4199,7 @@ existing module needs no registration; a new module registers with its first fil
 
 Ghost visuals must be "correct visually, minimal, and efficient" (the standing design
 principle), and a race adds up to three more players' worth of ghosts. The budget, measured
-in spikes S5 (scenery) and S11 (ghosts per frame, the first lazy open) and pinned where it
+in spikes S5 (scenery, done) and S11 (ghosts per frame, the first lazy open) and pinned where it
 can be:
 
 | Cost | Rule |
@@ -4189,7 +4208,8 @@ can be:
 | Per frame | Rival ghosts and leftovers draw from the same ghost budget as own ghosts, own first, leftovers last (15.6). A hidden rival costs nothing |
 | A sync tick on the main thread | The shared copy of a trajectory or a ghost snapshot is made and hashed once per version of the recording: the own mirror's index finds it again by the hash the save already recorded for its sidecar. The long proofs of each flight's files travel in the tree files, once, so a standing carries one short row per recording (6.1). The board is a table of at most four players by about a hundred milestones. The no-retakes rule and the chain check read the kept standings (6.3), not the whole history |
 | During a flight | No polling, no import. One export after a commit: the public state is built in memory and the file copy is the copy step's work (15.9); while the copy step runs on the main thread, an export in flight writes the own mirror only and the copy-out waits until after the flight |
-| Scenery | Three building sets, always fully built, measured in spike S5 for load time, memory and frame cost at each site; a copy far from the camera is not built |
+| Opening a rival's flight | Reading and rebuilding one big craft (92 parts, 171 stretches) takes 40 to 60 ms, about 30 of them stock's own reading of the craft file. So the work is spread over several frames and no frame stalls for it |
+| Scenery | Three building sets, always fully built and all built at the load. Measured (S5, 2026-12-22): 20 ms for the three plus one terrain restart of about 1.3 s, under 4 MB, and no measurable frame time |
 | Disk | The rival cache holds what each rival's applied standing names plus the kept standings; the shared folder holds, per player, the kept standings, and the tree and flight files of the 3 newest and of the last one before the end date (6.3) |
 
 ### 15.14 Existing gates the feature has to satisfy
