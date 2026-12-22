@@ -302,7 +302,7 @@ namespace Parsek
                         relativeStationApproach = true,
                         relativeStationApproachGuid = frame.StationGuid,
                     };
-                    host.Lane.AddOrReplaceGhostPosEntry(entry);
+                    lane.AddOrReplaceGhostPosEntry(entry);
                     ghost.transform.position = drawnPos;
                     StampPositionedThisFrame(state);
                     ghost.transform.rotation = ResolveFinalAttitude(entry, drawnPos, drawnRot);

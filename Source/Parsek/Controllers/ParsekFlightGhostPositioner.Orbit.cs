@@ -193,8 +193,8 @@ namespace Parsek
         private void SetOrbitTailInterpolated(
             GhostPlaybackState state, OrbitSegment seg, double ut, long cacheKey)
         {
-            if (state?.ghost == null || host.Lane.orbitCache == null
-                || !host.Lane.orbitCache.TryGetValue(cacheKey, out Orbit orbit) || orbit == null)
+            if (state?.ghost == null || lane.orbitCache == null
+                || !lane.orbitCache.TryGetValue(cacheKey, out Orbit orbit) || orbit == null)
                 return;
             CelestialBody body = orbit.referenceBody;
             if (body == null)
@@ -262,8 +262,8 @@ namespace Parsek
                 planetTurnSeconds: ResolveLoopTailPlanetTurnSeconds(traj, seg, state, ut));
             GhostPlaybackLogic.TailPlanetTurn startTurn = lastOrbitPlacementTurn;
             GhostCoastPlacement startCoast = lastOrbitPlacementCoast;
-            if (host.Lane.orbitCache == null
-                || !host.Lane.orbitCache.TryGetValue(cacheKey, out Orbit orbit) || orbit == null)
+            if (lane.orbitCache == null
+                || !lane.orbitCache.TryGetValue(cacheKey, out Orbit orbit) || orbit == null)
                 return;
             CelestialBody body = orbit.referenceBody;
             if (body == null)
@@ -352,7 +352,7 @@ namespace Parsek
                     if (!TrajectoryMath.HasUsableOrbitSegmentElements(seg))
                     {
                         int smaKey = ~orbitCacheBase; // bitwise complement — guaranteed no collision with positive cache keys
-                        if (host.Lane.loggedOrbitSegments.Add(smaKey))
+                        if (lane.loggedOrbitSegments.Add(smaKey))
                             host.Log($"Orbit segment rejected (unusable elements): sma={seg.semiMajorAxis:F0}, " +
                                 "falling through to point interpolation");
                     }
@@ -363,14 +363,14 @@ namespace Parsek
                         int segIdx = TrajectoryMath.ResolveOrbitSegmentIndexOfFound(
                             segments, foundSegIdx, targetUT);
                         int cacheKey = orbitCacheBase + segIdx;
-                        if (host.Lane.loggedOrbitSegments.Add(cacheKey))
+                        if (lane.loggedOrbitSegments.Add(cacheKey))
                             host.Log($"Orbit segment activated: cache={cacheKey}, body={seg.bodyName}, " +
                                 $"sma={seg.semiMajorAxis:F0}, UT {seg.startUT:F0}-{seg.endUT:F0}");
                         PositionGhostFromOrbit(ghost, seg, targetUT, cacheKey, recordingId,
                             attitudeTraj: coastTrajectory);
                         Vector3 vel = Vector3.zero;
                         Orbit orbit;
-                        bool hasOrbit = host.Lane.orbitCache.TryGetValue(cacheKey, out orbit);
+                        bool hasOrbit = lane.orbitCache.TryGetValue(cacheKey, out orbit);
                         Vector3d zupVelocity = hasOrbit ? orbit.getOrbitalVelocityAtUT(targetUT) : Vector3d.zero;
                         if (hasOrbit)
                             vel = zupVelocity;
@@ -404,8 +404,8 @@ namespace Parsek
 
         internal void ClearOrbitPlaybackCaches()
         {
-            host.Lane.orbitCache?.Clear();
-            host.Lane.orbitCacheSources?.Clear();
+            lane.orbitCache?.Clear();
+            lane.orbitCacheSources?.Clear();
             predictedOrbitTailContinuityCache?.Clear();
         }
 
@@ -601,9 +601,9 @@ namespace Parsek
             }
 
             // First-activation logging (once per segment)
-            if (!host.Lane.loggedOrbitRotationSegments.Contains(cacheKey))
+            if (!lane.loggedOrbitRotationSegments.Contains(cacheKey))
             {
-                host.Lane.loggedOrbitRotationSegments.Add(cacheKey);
+                lane.loggedOrbitRotationSegments.Add(cacheKey);
                 if (attitudeAligned)
                     ParsekLog.Verbose("Playback", $"Orbit segment {cacheKey}: aligned attitude (controllable ghost, nose along velocity)");
                 else if (spinning)
@@ -625,7 +625,7 @@ namespace Parsek
             }
 
             // Register for LateUpdate re-positioning after FloatingOrigin shift
-            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
+            lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = ghost,
                 mode = ParsekFlight.GhostPosMode.Orbit,
@@ -666,7 +666,7 @@ namespace Parsek
         {
             if (ghost == null || body == null || body.bodyTransform == null)
                 return;
-            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
+            lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = ghost,
                 mode = ParsekFlight.GhostPosMode.SinglePoint,
@@ -930,7 +930,7 @@ namespace Parsek
                         continue;
 
                     int cacheKey = orbitCacheBase + s;
-                    if (host.Lane.loggedOrbitSegments.Add(cacheKey))
+                    if (lane.loggedOrbitSegments.Add(cacheKey))
                         host.Log($"Orbit-only segment activated: cache={cacheKey}, body={seg.bodyName}, " +
                             $"sma={seg.semiMajorAxis:F0}, UT {seg.startUT:F0}-{seg.endUT:F0}");
                     PositionGhostFromOrbit(ghost, seg, ut, cacheKey, rec?.RecordingId, rec);
@@ -982,8 +982,8 @@ namespace Parsek
             out Orbit orbit, out Exception buildError)
         {
             buildError = null;
-            if (host.Lane.orbitCache.TryGetValue(cacheKey, out orbit) && orbit != null
-                && OrbitCacheElements.IsCurrent(host.Lane.orbitCacheSources, cacheKey, segment))
+            if (lane.orbitCache.TryGetValue(cacheKey, out orbit) && orbit != null
+                && OrbitCacheElements.IsCurrent(lane.orbitCacheSources, cacheKey, segment))
                 return true;
             bool replaced = orbit != null;
             try
@@ -1004,9 +1004,9 @@ namespace Parsek
                 buildError = ex;
                 return false;
             }
-            host.Lane.orbitCache[cacheKey] = orbit;
-            if (host.Lane.orbitCacheSources != null)
-                host.Lane.orbitCacheSources[cacheKey] = OrbitCacheElements.From(segment);
+            lane.orbitCache[cacheKey] = orbit;
+            if (lane.orbitCacheSources != null)
+                lane.orbitCacheSources[cacheKey] = OrbitCacheElements.From(segment);
             if (replaced)
                 ParsekLog.VerboseRateLimited("Playback", "orbit-cache-rebuilt-" + cacheKey.ToString(CultureInfo.InvariantCulture),
                     string.Format(CultureInfo.InvariantCulture,

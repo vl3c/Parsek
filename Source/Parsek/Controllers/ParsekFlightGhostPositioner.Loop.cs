@@ -113,7 +113,7 @@ namespace Parsek
                 double currentUT = Planetarium.GetUniversalTime();
                 CelestialBody segBody = FindLiveBodyByBodyNameOrNull(FlightGlobals.Bodies, seg.bodyName);
                 CelestialBody target = null, launch = null;
-                if (host.Lane.cachedLoopUnits != null && host.Lane.cachedLoopUnits.TryGetUnitForMember(memberIndex, out GhostPlaybackLogic.LoopUnit unit)
+                if (lane.cachedLoopUnits != null && lane.cachedLoopUnits.TryGetUnitForMember(memberIndex, out GhostPlaybackLogic.LoopUnit unit)
                     && unit.ReaimPlan.HasValue)
                 {
                     target = FindLiveBodyByBodyNameOrNull(FlightGlobals.Bodies, unit.ReaimPlan.Value.TargetBody);
@@ -370,7 +370,7 @@ namespace Parsek
                 if (useAnchor)
                 {
                     long relKey = ((long)recIdx << 32) | anchorVesselId;
-                    if (host.Lane.loggedRelativeStart.Add(relKey))
+                    if (lane.loggedRelativeStart.Add(relKey))
                         ParsekLog.Info("Loop",
                             $"Anchor-relative loop playback started: recording #{recIdx} " +
                             $"\"{rec.VesselName}\" anchorPid={anchorVesselId} " +
@@ -392,7 +392,7 @@ namespace Parsek
                 if (retireSignalState != null)
                     retireSignalState.anchorRetiredThisFrame = true;
                 long missingAnchorKey = RelativeAnchorResolution.DedupeKey(recIdx, anchorVesselId);
-                if (host.Lane.loggedAnchorNotFound.Add(missingAnchorKey))
+                if (lane.loggedAnchorNotFound.Add(missingAnchorKey))
                 {
                     string retiredMessage = RelativeAnchorResolution.FormatRetiredMessage(
                         recIdx,
@@ -592,7 +592,7 @@ namespace Parsek
                 CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
                 double alt = body != null ? body.GetAltitude(ghostPos) : 0;
 
-                host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
+                lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
                 {
                     ghost = ghost,
                     mode = ParsekFlight.GhostPosMode.Relative,
@@ -637,7 +637,7 @@ namespace Parsek
                 if (retireSignalState != null)
                     retireSignalState.anchorRetiredThisFrame = true;
                 long key = RelativeAnchorResolution.DedupeKey(recordingIndex, anchorVesselId);
-                if (host.Lane.loggedAnchorNotFound.Add(key))
+                if (lane.loggedAnchorNotFound.Add(key))
                     ParsekLog.Warn("Anchor",
                         RelativeAnchorResolution.FormatRetiredMessage(
                             recordingIndex,
@@ -722,7 +722,7 @@ namespace Parsek
                 }
 
                 CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
-                host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
+                lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
                 {
                     ghost = ghost,
                     mode = ParsekFlight.GhostPosMode.Relative,
@@ -762,7 +762,7 @@ namespace Parsek
                 if (retireSignalState != null)
                     retireSignalState.anchorRetiredThisFrame = true;
                 long key = RelativeAnchorResolution.DedupeKey(recordingIndex, anchorVesselId);
-                if (host.Lane.loggedAnchorNotFound.Add(key))
+                if (lane.loggedAnchorNotFound.Add(key))
                     ParsekLog.Warn("Anchor",
                         RelativeAnchorResolution.FormatRetiredMessage(
                             recordingIndex,

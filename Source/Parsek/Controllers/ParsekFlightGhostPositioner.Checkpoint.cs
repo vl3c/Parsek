@@ -475,7 +475,7 @@ namespace Parsek
                 Quaternion pointRot = orbitBody.bodyTransform != null
                     ? Quaternion.Inverse(orbitBody.bodyTransform.rotation) * ghostRot
                     : ghostRot;
-                host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
+                lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
                 {
                     ghost = ghost,
                     mode = ParsekFlight.GhostPosMode.CheckpointPoint,

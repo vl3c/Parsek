@@ -29,7 +29,7 @@ namespace Parsek
                 target.AnchorRecordingId ?? "(missing)",
                 "|",
                 sectionIdx.ToString(CultureInfo.InvariantCulture));
-            if (host.Lane.loggedRecordedRelativeStart.Add(relKey))
+            if (lane.loggedRecordedRelativeStart.Add(relKey))
             {
                 string sectionUt = sectionIdx >= 0
                     ? $"[{traj.TrackSections[sectionIdx].startUT:F1},{traj.TrackSections[sectionIdx].endUT:F1}]"
@@ -408,7 +408,7 @@ namespace Parsek
             CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
             double alt = body != null ? body.GetAltitude(ghostPos) : 0;
 
-            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
+            lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = ghost,
                 mode = ParsekFlight.GhostPosMode.Relative,
@@ -565,7 +565,7 @@ namespace Parsek
 
             CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
             altitude = body != null ? body.GetAltitude(ghostPos) : 0.0;
-            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
+            lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = ghost,
                 mode = ParsekFlight.GhostPosMode.Relative,
@@ -691,7 +691,7 @@ namespace Parsek
                     target.AnchorRecordingId ?? "(missing)",
                     "|",
                     target.SectionIndex.ToString(CultureInfo.InvariantCulture));
-                if (host.Lane.loggedRelativeBodyFixedPrimaryStart.Add(key))
+                if (lane.loggedRelativeBodyFixedPrimaryStart.Add(key))
                 {
                     ParsekLog.Warn("Playback",
                         $"RELATIVE recorded-anchor fallback to body-fixed primary: " +

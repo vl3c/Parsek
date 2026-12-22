@@ -195,7 +195,7 @@ namespace Parsek
                         splineLatLonAlt.x, splineLatLonAlt.y, splineLatLonAlt.z,
                         bodyBefore, targetUT,
                         recordingId, sectionIndex,
-                        host.Lane.unknownFrameTagWarned);
+                        lane.unknownFrameTagWarned);
                     if (!double.IsNaN(splineWorld.x) && !double.IsNaN(splineWorld.y) && !double.IsNaN(splineWorld.z))
                     {
                         interpolatedPos = splineWorld;
@@ -317,7 +317,7 @@ namespace Parsek
             entry.anchorSectionIndex = hasLookupKey ? sectionIndex : -1;
             entry.hasRecordedGroundClearance = hasInterpClearance;
             entry.recordedGroundClearance = interpClearance;
-            host.Lane.AddOrReplaceGhostPosEntry(entry);
+            lane.AddOrReplaceGhostPosEntry(entry);
 
             interpResult = new InterpolationResult(
                 Vector3.Lerp(before.velocity, after.velocity, t),
@@ -526,7 +526,7 @@ namespace Parsek
 
             return ParsekFlight.TryComputeLateUpdateSplineWorldPositionPure(
                 e.anchorRecordingId, e.anchorSectionIndex, e.pointUT, e.bodyBefore,
-                host.Lane.unknownFrameTagWarned, out worldPos);
+                lane.unknownFrameTagWarned, out worldPos);
         }
 
         internal void PositionGhostAt(GameObject ghost, TrajectoryPoint point, string recordingId = null,
@@ -601,7 +601,7 @@ namespace Parsek
             }
 
             // Register for LateUpdate re-positioning after FloatingOrigin shift
-            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
+            lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = ghost,
                 mode = ParsekFlight.GhostPosMode.SinglePoint,
@@ -657,7 +657,7 @@ namespace Parsek
                 ghost.SetActive(true);
 
             // Register for LateUpdate re-positioning after FloatingOrigin shift
-            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
+            lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = ghost,
                 mode = ParsekFlight.GhostPosMode.Surface,

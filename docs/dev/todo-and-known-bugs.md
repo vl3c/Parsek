@@ -3956,7 +3956,7 @@ fake-catalog cells in `ProductionAnchorWorldFrameResolverTests` (a tree only the
 resolves; a tree only the store holds fails `focus-tree-missing`). Owed on the PC: in-game
 `MapRender` and `GhostMap`, lanes S1.6, S1.7 and H44.
 
-## MP-P2B-PLAYBACK-LANE: the per-engine ghost playback state moves off `ParsekFlight`, so a second engine for rivals can run beside the player's own [FILED 2026-12-22 for the multiplayer prerefactor P2b (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2b-01 to P2b-10). IN PROGRESS on branch `mp/p2b-02-playback-lane`: P2b-02 to P2b-05 done; P2b-06 to P2b-10 open; refactor, no product change]
+## MP-P2B-PLAYBACK-LANE: the per-engine ghost playback state moves off `ParsekFlight`, so a second engine for rivals can run beside the player's own [FILED 2026-12-22 for the multiplayer prerefactor P2b (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2b-01 to P2b-10). IN PROGRESS on branch `mp/p2b-02-playback-lane`: P2b-02 to P2b-06 done; P2b-07 to P2b-10 open; refactor, no product change]
 
 `ParsekFlightPlaybackLane` (`Source/Parsek/Controllers/`, reached as `ParsekFlight.Lane`) holds what
 one playback engine positions its ghosts with:
@@ -3972,6 +3972,9 @@ one playback engine positions its ghosts with:
   `GhostPosMode` and `RelativeAnchorPoseSnapshot` stay nested in `ParsekFlight`.
 - P2b-05: `cachedLoopUnits`, the one set the engine, the positioner and the map readers share
   (`ParsekFlight.CurrentCachedLoopUnits` forwards it). `builtLoopUnits` stays on the playback host.
+- P2b-06: `ParsekFlightGhostPositioner(host, lane, catalog)` holds its lane as a field, and every
+  `host.Lane.` read in it became `lane.`; the proof adds
+  `--alias-field Parsek.ParsekFlightGhostPositioner::lane=host`.
 
 Proof per step: `scripts/refactor/il_compare.py --fold Parsek.ParsekFlight=Parsek.ParsekFlightPlaybackLane`
 reports no moved-body difference. The clears stay where they were until P2b-10. Lanes are owed after

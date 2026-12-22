@@ -161,10 +161,10 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek"));
             string text = StripLineComments(ParsekFlightGhostPositionerSourceFiles.ReadAll(sourceDir));
             Assert.Equal(1, Regex.Matches(text, @"new Orbit\(").Count);
-            Assert.Equal(1, Regex.Matches(text, @"host\.Lane\.orbitCache\[[^\]]+\]\s*=").Count);
-            Assert.Equal(1, Regex.Matches(text, @"host\.Lane\.orbitCacheSources\[[^\]]+\]\s*=").Count);
-            Assert.Contains("OrbitCacheElements.IsCurrent(host.Lane.orbitCacheSources, cacheKey, segment)", text);
-            Assert.Contains("host.Lane.orbitCacheSources?.Clear();", text);
+            Assert.Equal(1, Regex.Matches(text, @"lane\.orbitCache\[[^\]]+\]\s*=").Count);
+            Assert.Equal(1, Regex.Matches(text, @"lane\.orbitCacheSources\[[^\]]+\]\s*=").Count);
+            Assert.Contains("OrbitCacheElements.IsCurrent(lane.orbitCacheSources, cacheKey, segment)", text);
+            Assert.Contains("lane.orbitCacheSources?.Clear();", text);
         }
 
         // A resolve-only reader shares the engine's orbit cache key, so it must resolve the

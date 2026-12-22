@@ -945,10 +945,10 @@ namespace Parsek
         internal ParsekFlightPlaybackLane Lane => lane ?? (lane = new ParsekFlightPlaybackLane());
 
         // The IGhostPositioner the engine is built with: ghost placement and the positioning caches
-        // only it reads (ParsekFlightGhostPositioner). Created on first use; holds only this host.
+        // only it reads (ParsekFlightGhostPositioner). Created on first use; holds this host and its lane.
         private ParsekFlightGhostPositioner positioner;
         internal ParsekFlightGhostPositioner Positioner =>
-            positioner ?? (positioner = new ParsekFlightGhostPositioner(this));
+            positioner ?? (positioner = new ParsekFlightGhostPositioner(this, Lane));
         private ParsekFlightPlaybackHost playbackHost;
         private readonly FrameGapWatchdog frameGapWatchdog = new FrameGapWatchdog();
         internal ParsekFlightPlaybackHost PlaybackHost =>
