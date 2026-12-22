@@ -213,6 +213,10 @@ Not released yet.
   contract,** as in stock, instead of staying free to use. (CONTRACT-CLOSE-SKIPS-CLEANUP)
 - **Two contracts that run out in the same moment of a fast time warp now both charge their
   penalty,** as in stock. Before, only the first did. (WARP-LOSES-DEADLINE-PENALTY)
+- **A contract that comes back after a rewind or Re-Fly no longer gets the progress of a flight
+  you discarded.** (CONTRACT-SNAPSHOTS-LEFT-BEHIND)
+- **A one-time strategy, such as Bail-Out Grant, no longer blocks an Administration slot** after
+  a rewind.
 - **Parsek's dates, durations, route intervals and Warp to time now follow a modded calendar,**
   such as Kronometer's, instead of stock's days and years. (PLANET-MOD-SUPPORT-PRIORITY)
 
