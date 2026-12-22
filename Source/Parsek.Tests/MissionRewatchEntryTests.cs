@@ -309,6 +309,10 @@ namespace Parsek.Tests
             string root = Path.Combine(tempDir, "Rewatch");
             Assert.Null(RewatchReturnPoint.Prepare(save, Path.Combine(root, "e6"),
                 NewMarker("e6", "crashed", DateTime.UtcNow.AddMinutes(-1)), null));
+            // The dates decide for a marker of the builds before the visit's stamp.
+            RewatchMarker dates = RewatchReturnPoint.ReadMarker(Path.Combine(root, "e6"));
+            dates.RecoveryRule = RewatchMarker.RecoveryRuleDates;
+            RewatchReturnPoint.WriteMarker(Path.Combine(root, "e6"), dates);
             File.WriteAllText(Path.Combine(save, "persistent.sfs"), "GAME { UT = 8 }");
             Rewrite(Rec(save, 5));
             File.SetLastWriteTimeUtc(Rec(save, 5), old.AddSeconds(secondsFromTheRecordedDate));
@@ -345,11 +349,12 @@ namespace Parsek.Tests
             RewatchMarker entry = NewMarker("e8", "crashed", DateTime.UtcNow.AddMinutes(-1));
             Assert.Null(RewatchReturnPoint.Prepare(save, point, entry, null));
             File.Delete(Path.Combine(point, "copy", "persistent.sfs"));
-            File.WriteAllText(Path.Combine(save, "persistent.sfs"), "GAME { UT = 8 }");
+            // No game in it, so the dates say it is the visit's.
+            File.WriteAllText(Path.Combine(save, "persistent.sfs"), "rewound");
             Rewrite(Rec(save, 1));
             byte[] visits = File.ReadAllBytes(Rec(save, 1));
             Assert.Equal(0, RewatchRecoveryAddon.RunRecovery(root, "this-process", false, f => Path.Combine(tempDir, "saves", f)));
-            Assert.Equal("GAME { UT = 8 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.Equal("rewound", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
             Assert.Equal(visits, File.ReadAllBytes(Rec(save, 1)));
             // Final like every skip (6.4).
             string kept = Path.Combine(tempDir, RewatchReturnPoint.KeptDirName, RewatchReturnPoint.KeptNameFor("e8", entry.StartedUtcTicks));

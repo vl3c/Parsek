@@ -632,7 +632,8 @@ namespace Parsek
         /// <para>Skipped intentionally when <c>restoringActiveTree=true</c> because
         /// the restore coroutine is rebuilding <c>activeTree</c> and consume mutating
         /// tree state mid-restore would race that coroutine. The intent marker
-        /// stays armed; the TTL handles the leak.</para>
+        /// stays armed; the TTL (10 s from <c>onFlightReady</c> for a Fly) handles
+        /// the leak.</para>
         ///
         /// <para>M1 (PR #876 final review): also skipped when
         /// <see cref="ParsekScenario.ScheduleActiveTreeRestoreOnFlightReady"/>

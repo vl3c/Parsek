@@ -390,6 +390,64 @@ namespace Parsek.Tests
             Assert.False(RewindContext.IsRewinding);
         }
 
+        public static bool GateOpen(ref bool __result, ref string reason) { __result = true; reason = null; return false; }
+        public static bool StagedCopy(ref string tempAbsolutePath, ref string tempLoadName)
+        {
+            tempAbsolutePath = tempLoadName = "Parsek_Rewind_probe";
+            return false;
+        }
+        public static bool SkipVoid() => false;
+
+        private void WatchTheIdTables(string loadGame)
+        {
+            Prefix(typeof(GamePersistence).GetMethod("LoadGame",
+                new[] { typeof(string), typeof(string), typeof(bool), typeof(bool) }), loadGame);
+            foreach (string capture in new[] { "CaptureLive", "CaptureLiveVessels" })
+                Prefix(typeof(PreRewindWorldCapture).GetMethod(capture, S), nameof(SkipVoid));
+            VesselIdTables.ClearForTesting = () => IdTableSteps.Add("clear");
+            VesselIdTables.RefillForTesting = why => IdTableSteps.Add("refill");
+        }
+
+        // Stock's LoadGame empties the id tables whatever it makes of the file, so a Re-Fly KSP
+        // refuses to load, and one whose load throws, both leave the player in a scene without them.
+        [Theory]
+        [InlineData(nameof(NoParsedGame), "Rewind failed: KSP rejected the quicksave")]
+        [InlineData(nameof(Throw), "Rewind failed: load error (injected)")]
+        public void AReFlyWhoseLoadFails_RebuildsTheVesselIdTables(string loadGame, string message)
+        {
+            RecordingPaths.SaveRootOverrideForTesting = saveDir;
+            WatchTheFailureExit();
+            WatchTheIdTables(loadGame);
+            Prefix(typeof(RewindInvoker).GetMethod("CanInvoke", S, null,
+                new[] { typeof(RewindPoint), typeof(ChildSlot), typeof(string).MakeByRefType() }, null), nameof(GateOpen));
+            Prefix(System.Linq.Enumerable.Single(typeof(RewindInvoker).GetMethods(S),
+                m => m.Name == "CopyQuicksaveToSaveRoot" && m.GetParameters().Length == 5), nameof(StagedCopy));
+            Prefix(typeof(RewindInvoker).GetMethod("HandleQuicksaveMissing", S), nameof(SkipVoid));
+            Prefix(typeof(RewindInvoker).GetMethod("TryRestoreBundle", S), nameof(SkipVoid));
+            var slot = new ChildSlot { SlotIndex = 0, OriginChildRecordingId = "probe" };
+            ParsekScenario.SetInstanceForTesting(new ParsekScenario { RewindPoints = new List<RewindPoint>() });
+
+            RewindInvoker.StartInvoke(new RewindPoint
+                { RewindPointId = "rp_ids", UT = 42.0, ChildSlots = new List<ChildSlot> { slot } }, slot);
+
+            Assert.Equal(message, Assert.Single(Messages));
+            Assert.Equal(new[] { "clear", "refill" }, IdTableSteps);
+            Assert.False(RewindInvokeContext.Pending);
+        }
+
+        [Theory]
+        [InlineData(nameof(NoParsedGame))]
+        [InlineData(nameof(Throw))]
+        public void ADiscardReFlyWhoseLoadFails_RebuildsTheVesselIdTables(string loadGame)
+        {
+            WatchTheIdTables(loadGame);
+
+            Assert.False((bool)typeof(RevertInterceptor).GetMethod("TryLoadGameAndAssign", S)
+                .Invoke(null, new object[] { null, "Parsek_Rewind_probe", "rp_ids", "sess_ids" }));
+
+            Assert.Equal(new[] { "clear", "refill" }, IdTableSteps);
+        }
+
         // By the time the write finds the file held, a Re-Fly under way has ended: the message says so.
         [Theory]
         [InlineData(false)]

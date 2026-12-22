@@ -674,6 +674,8 @@ namespace Parsek
             bool dispatched = DispatchScene(target, facility);
             if (!dispatched)
                 DiscardReFlyLoadIntent.Clear("DiscardReFly:scene-dispatch-failed");
+            if (!dispatched)
+                VesselIdTables.Rebuild("Discard Re-Fly scene did not open");
             if (!dispatched && restoredDetachedTree && pruneSummary.Tree != null)
             {
                 // The player stays in flight on the live tree; the scene exit that will commit
@@ -953,6 +955,7 @@ namespace Parsek
                 if (game == null)
                 {
                     PreRewindWorldCapture.Drop("Discard Re-fly load failed");
+                    VesselIdTables.Rebuild("Discard Re-Fly load failed");
                     ParsekLog.Error(RewindSaveTag,
                         $"DiscardReFly: LoadGame returned null rp={rpId} sess={sessionId}");
                     return false;
@@ -965,6 +968,7 @@ namespace Parsek
             catch (Exception ex)
             {
                 PreRewindWorldCapture.Drop("Discard Re-fly load threw");
+                VesselIdTables.Rebuild("Discard Re-Fly load threw");
                 ParsekLog.Error(RewindSaveTag,
                     $"DiscardReFly: LoadGame threw rp={rpId} sess={sessionId}: {ex.GetType().Name}: {ex.Message}");
                 return false;

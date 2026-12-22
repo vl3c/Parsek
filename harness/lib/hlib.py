@@ -3440,6 +3440,12 @@ SWITCHCLICK_FLY_ERROR_REASONS: Tuple[str, ...] = (
 SWITCHCLICK_SITE_SCENE_DEFERS: Dict[str, str] = {
     "map": "not-in-flight", "ts": "not-in-trackstation", "ksc": "not-at-space-center"}
 SWITCHCLICK_FLY_ROUTE = "stock-fly-control"
+# site=ts / site=ksc only: hold the main thread for so many whole seconds inside stock's
+# FLIGHT load request, as a slow PC does (todo FLY-INTENT-EXPIRES-ON-SLOW-LOAD). Mirrors
+# LoadStallArgKey / MaxLoadStallSeconds / LoadStallArgInvalidReason of the C# table.
+SWITCHCLICK_LOAD_STALL_KEY = "loadStallSeconds"
+SWITCHCLICK_LOAD_STALL_VALUES: Tuple[str, ...] = tuple(str(n) for n in range(1, 61))
+SWITCHCLICK_LOAD_STALL_INVALID_REASON = "load-stall-arg-invalid"
 
 # career-ledger B.4: RunTests' `strict` arg, the per-scenario seam for
 # LedgerGroundTruthDiff.StrictPerIdentityForTesting (which promotes the ground-truth
@@ -5259,15 +5265,23 @@ NEWGAME_ERROR_REASONS: Tuple[str, ...] = (
 )
 
 
+# What Parsek names a save it makes beside the run save: PreParsekBackup's copy, and the copy
+# of a rewatch's return point as a save of its own (RewatchOwnSave.NameFor, lane MRW-20), or what an
+# older build's marker put back over (RewatchOwnSave.KeepReplaced).
+RUN_SAVE_SIBLING_MARKERS: Tuple[str, ...] = (" (pre-Parsek ", " (before rewatch ",
+                                        " (after rewatch ")
+
+
 def is_run_save_backup_entry(entry: str, run_save_name: str) -> bool:
-    """True for a saves-root entry that is a PreParsekBackup sibling of the run save, or of a
-    NewGame ``as=<runSave>-<suffix>`` save: ``<runSave> (pre-Parsek <ts>)`` or
-    ``<runSave>-<suffix> (pre-Parsek <ts>)``. Never the run save, a second save, or another
-    fixture's backup whose name merely starts with the run save's (``<runSave>x (pre-Parsek``)."""
+    """True for a saves-root entry Parsek made beside the run save, or beside a NewGame
+    ``as=<runSave>-<suffix>`` save: ``<runSave> (pre-Parsek <ts>)``, ``<runSave>-<suffix>
+    (pre-Parsek <ts>)``, or the same with ``(before rewatch <ts>)`` or
+    ``(after rewatch <ts>)``. Never the run save, a
+    second save, or another fixture's sibling whose name merely starts with the run save's
+    (``<runSave>x (pre-Parsek``)."""
     if not run_save_name:
         return False
-    marker = " (pre-Parsek"
-    i = entry.find(marker)
+    i = max(entry.find(marker) for marker in RUN_SAVE_SIBLING_MARKERS)
     if i < 0:
         return False
     owner = entry[:i]
@@ -5882,6 +5896,10 @@ RELAUNCH_OLD_FILE_TEXT = "written by run.py between two boots (relaunchOldFile)\
 # in the player's case), and lets go once the next boot's LoadGame has answered. The file
 # must exist when the boot ended.
 RELAUNCH_HOLD_FILE_KEY = "relaunchHoldFile"
+# The third companion (lane MRW-20): seconds run.py adds to the clock of the run save's
+# persistent.sfs between the two boots, what play without Parsek leaves: stock writes its own
+# FLIGHTSTATE/UT and carries the PARSEK node, with its savedAtUT, along unread.
+RELAUNCH_ADD_SECONDS_KEY = "relaunchAddSeconds"
 _RELAUNCH_FILE_KEYS: Tuple[str, ...] = (RELAUNCH_OLD_FILE_KEY, RELAUNCH_HOLD_FILE_KEY)
 _RELAUNCH_FILE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$")
 # The same hold for ONE step of a running game (lane QL-20): run.py opens the file before it
@@ -5915,6 +5933,34 @@ def step_relaunch_mode(step: Dict) -> Optional[str]:
         return None
     value = step.get(RELAUNCH_AFTER_KEY)
     return value if value in RELAUNCH_VALUES else None
+
+
+def raise_save_clock(text: str, seconds: float) -> Optional[Tuple[str, float, float]]:
+    """``relaunchAddSeconds`` on a persistent.sfs: (new text, old UT, new UT) with only the
+    value of FLIGHTSTATE's own ``UT`` changed, or None when there is no such line."""
+    lines = text.split("\n")
+    depth = 0
+    inside = 0  # the brace depth of FLIGHTSTATE's own values, 0 outside it
+    for i, line in enumerate(lines):
+        bare = line.strip()
+        if bare == "{":
+            depth += 1
+            if not inside and i > 0 and lines[i - 1].strip() == "FLIGHTSTATE":
+                inside = depth
+        elif bare == "}":
+            if inside == depth and inside:
+                return None
+            depth -= 1
+        elif inside == depth and inside and re.match(r"UT = ", bare):
+            try:
+                old = float(bare[len("UT = "):])
+            except ValueError:
+                return None
+            new = old + seconds
+            tail = "\r" if line.endswith("\r") else ""
+            lines[i] = line[:line.index("UT = ")] + "UT = " + repr(new) + tail
+            return "\n".join(lines), old, new
+    return None
 
 
 def spec_boot_count(spec: Dict) -> int:
@@ -6034,6 +6080,14 @@ def validate_relaunch_steps(steps: Sequence[Dict], driver: Dict,
             if RELAUNCH_AFTER_KEY not in step:
                 errors.append("driver.steps[%d].%s: only a %s step has a gap between two boots"
                               % (i, key, RELAUNCH_AFTER_KEY))
+        if RELAUNCH_ADD_SECONDS_KEY in step:
+            add = step.get(RELAUNCH_ADD_SECONDS_KEY)
+            if isinstance(add, bool) or not isinstance(add, (int, float)) or not 0 < add < 1e9:
+                errors.append("driver.steps[%d].%s: %r must be a number of seconds above 0"
+                              % (i, RELAUNCH_ADD_SECONDS_KEY, add))
+            if RELAUNCH_AFTER_KEY not in step:
+                errors.append("driver.steps[%d].%s: only a %s step has a gap between two boots"
+                              % (i, RELAUNCH_ADD_SECONDS_KEY, RELAUNCH_AFTER_KEY))
         if RELAUNCH_AFTER_KEY not in step:
             continue
         where = "driver.steps[%d].%s" % (i, RELAUNCH_AFTER_KEY)
@@ -8298,6 +8352,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     RECORDINGSTATE_AWAIT_RECORDER_LIVE_KEY: ("RecordingState",
                                              RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES),
     SWITCHCLICK_SITE_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_SITE_VALUES),
+    SWITCHCLICK_LOAD_STALL_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_LOAD_STALL_VALUES),
     RUNTESTS_STRICT_KEY: ("RunTests", RUNTESTS_STRICT_VALUES),
     LISTHANDLES_KIND_KEY: ("ListHandles", LISTHANDLES_KIND_VALUES),
     UIACTION_OP_KEY: ("UiAction", UIACTION_OP_VALUES),
@@ -15763,6 +15818,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # target-not-found / -name-ambiguous / -is-ghost are arg-class because each one means
     # the SPEC named the wrong thing, the same call `unknown-target` gets for KscAction.
     "site-arg-invalid": "driver-arg",
+    "load-stall-arg-invalid": "driver-arg",
     "target-arg-missing": "driver-arg",
     "pid-arg-invalid": "driver-arg",
     "vessel-arg-invalid": "driver-arg",
