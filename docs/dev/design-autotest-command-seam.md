@@ -2174,10 +2174,21 @@ rails array, so it is not the physics ceiling).
 **The ladder is advisory; the read-back is truth.** Stock owns the real clamps - a body's
 rails altitude limit, a vessel under acceleration, an SOI-transition guard - and applies
 them inside `TimeWarp.SetRate`. The pure `TestCommandWarpToUT.SelectRateIndex` picks the
-highest rung whose rate is within the optional cap AND can still run for
-`MinRealSecondsAtRate` (2.5 s, stock's own `WarpTo` default `minTimeWarping`) before the
-target arrives, bounded by the ceiling stock publishes
+highest rung whose rate is within the optional cap AND can still run for its margin before
+the target arrives, bounded by the ceiling stock publishes
 (`TimeWarp.GetMaxRateForAltitude`, lifted for a landed vessel and for no active vessel).
+The margin depends on the direction (`MinRealSecondsForRung`, against the live rung the applier
+reads back): `MinRealSecondsAtRate` (2.5 s, stock's own `WarpTo` default `minTimeWarping`) to go
+UP to a rung, `HoldMinRealSeconds` (0.5 s since 2026-12-22, 2.5 before) to STAY on one or step
+down to one. The entry margin decides which rungs a span reaches, so every warp keeps the peak
+rate it always had; the hold margin decides only how early the way down starts. At 2.5 s a
+tenfold step held the lower rung 22.5 real seconds (now 4.5) and the way down from 1000x took
+42 s (now 10). It cannot overshoot, by the bottom rung's argument below: a frame at rung R would
+have to advance 0.5 - 0.25 / R real seconds (0.475 s at 10x, 0.417 s at the physics 3x) to reach
+the arrival latch, and the longest advance in 1,835 step-downs of the archived flights is 0.040 s
+on rails, 0.060 s in physics warp. The way down still spends about 5.5 real seconds at or under
+50x (50x from 50 game-s out, 10x from 25, 5x from 5, 1x from 2.5), which is where ghosts are drawn
+and the warp-deferred work runs; that, and an eighth of the gain, is why it is not lower.
 The BOTTOM rung alone (`BottomRungIndex`: the lowest rate above 1x on the ladder handed in,
 rails 5x, physics 2x) uses `BottomRungMinRealSeconds` (0.5 s) instead, so the 1x tail of a
 warp is 2.5 game-s on rails and 1.0 on the physics ladder (it was 12.5 and 5.0, measured
