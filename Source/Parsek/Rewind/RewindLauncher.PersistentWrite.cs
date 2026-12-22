@@ -158,7 +158,7 @@ namespace Parsek
         }
 
         /// <summary>The loaded save's persistent.sfs; null when it cannot be resolved (no game loaded).</summary>
-        private static string ResolvePersistentSavePath()
+        internal static string ResolvePersistentSavePath()
         {
             try
             {

@@ -3,6 +3,12 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-22, a Discard Re-Fly while its save is in use (owner ruling 2026-12-22, todo
+REWIND-FAILURE-LEFTOVERS): no new producer, window or control. `Cannot discard the Re-Fly: a save file
+is in use by another program. Try again in a moment.` goes through the existing
+`RevertInterceptor.PostScreenMessage`, one per click that found the rewind point's save held to the end
+of the short wait; the Re-Fly goes on.
+
 SURFACE CHANGE 2026-12-22, a rewind while the save file is in use (owner ruling 2026-12-22, todo
 REWIND-FAILURE-LEFTOVERS): one screen message producer joins (3.14, **110** producers, was 109), no
 window, dialog, overlay or control. `Cannot rewind: the save file is in use by another program. Try

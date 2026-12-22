@@ -287,6 +287,8 @@ Not released yet.
   scene change, so its later landing is in the replay. (LOOK-AT-SHIP-STOPS-ITS-RECORDING)
 - **A rewind stops with a message when another program is using your save file,** and your game
   stays as it is, though a Re-Fly under way may end. (REWIND-FAILURE-LEFTOVERS)
+- **Discard Re-Fly works when another program briefly holds a save file;** if it holds the rewind
+  save for longer, a message says so and your Re-Fly goes on. (REWIND-FAILURE-LEFTOVERS)
 - **A station held back by a rewind no longer shows its ghost in the shape of an earlier rewind**
   when you then start a Re-Fly.
 - **Flying a ship from the Tracking Station or Space Center now keeps the timeline's rules:** a
