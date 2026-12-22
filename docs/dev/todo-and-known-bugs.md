@@ -334,11 +334,13 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING: when two background ships of your flight dock with each other, the one that is absorbed gets no Docked ending [FILED 2026-12-22 while fixing TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING; docking, medium, rare, by reading]
+## BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING: when two background ships of your flight dock with each other, the one that is absorbed gets no Docked ending [FILED 2026-12-22 while fixing TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING; docking, medium harm, very rare, by reading; checked again 2026-12-22 and left open: too rare for its cost]
 
-- What: its recording stays open though the ship is gone. A commit later can end it as orbiting, so a second copy can be placed, or as Destroyed, which marks living crew Dead. Older than that fix, not made worse by it.
-- Cause: `ParsekFlightSplitBrancher.OnPartCouple` closes only a merge the recorded ship is part of, and stock removes the absorbed ship without `onVesselWillDestroy`.
-- Fix (M): close the absorbed member with a Docked ending at the couple and carry its crew to the ship that took it. Open case: a member absorbed by a ship of no recording needs a claim on that ship. First step: read the endings in the produced save of a DKN-2 variant whose tug and station are both in the tree.
+- What: its recording stays open though the ship is gone, and the commit guesses the ending. At a scene exit the last cached prediction ends it Orbiting with its last snapshot, so after a rewind a second copy with the same crew can be placed beside the station. A commit in flight without a usable cache ends it Destroyed (`ParsekFlight.MarkMissingVesselDestroyed`), which marks living crew Dead. Which one a real flight gets is not measured.
+- Cause: stock's `Part.Couple` removes the absorbed ship with `DestroyImmediate`, so only `onVesselDestroy` fires, and `ParsekFlightSplitBrancher.OnPartCouple` closes only a merge the recorded ship is part of.
+- When: both ships must be members of the live flight, neither flown, and their ports must meet with nobody steering. That takes an undock or a `]` switch with a change on each ship, then an EVA or a third ship. A map Switch-To chain does not get there: from an armed segment, the switch to another ship commits or drops the running recording first (Case A of the pre-switch check). Two halves just undocked do not take each other back either: stock keeps their ports off until they are `minDistanceToReEngage` (1 m) apart, and the undock pushes them on. DKN-2's ships are outside the flight, so it does not show this.
+- Fix (M, about 100 lines on a live path): at the couple, when both ships are in `BackgroundMap`, no merge is pending and neither is the recorded one (also with no recorder running), wait one frame as an undock does, then end both Docked at the couple and add a Dock branch point with one merged child kept in the background (`BuildMergeBranchData` takes two parents); the dock crew hand-offs then carry the crew. A Docked ending alone would stop the second copy but keep the crew reserved on the ended piece. A member absorbed by a ship outside the flight needs a claim on that ship.
+- Proof owed first: a new lane. No seam verb gives a plain `]` switch (`CycleVessel` leaves it to stock), so it needs a kRPC mission on `dkn-drift-dock-lko` that records the station, nudges the tug, goes back to the watcher and waits for the dock, or a fixture saved with all three ships in one live tree. Do it if a player reports it or that host gets built for another reason.
 
 ---
 
@@ -468,15 +470,16 @@ Small items, listed only here ("once" = read once, not checked again):
 
 - Built: one `ReputationPenalty(KerbalDeath)` row per captured loss of the flight, at its own time, never for more kerbals than it lost (`KerbalDeathRepPenalty.Decide` returns a list; an event that merged several deaths counts them in its `hits` detail, so another ship's earlier loss no longer fits beside it). When the commit cuts the flight between two deaths, both losses go to the piece that holds the dead crew (`CommittedListOptimizer.RetagLedgerActionsAfterOptimizationSplit`), so the merge check's preview and the filed rows agree. A Re-Fly that saves everybody gives every loss back. In a merge the last row follows the death row's screening; an earlier one is screened at its own time (`TombstoneAttributionHelper.TryGetPairedDeathAttributionUT`).
 - Proof: `KerbalDeathPenaltyPerLossTests`, `KerbalDeathRepPenaltyTests`, `TombstoneScreeningMirrorTests`, `OptimizerSplitCommitAttributionTests`. Mod-only, no flight owed; CL-2, CL-4, KD-1 and RW-7 guard the single death. Log: one `KerbalDeath rep penalty: ... applied=... ut=...` line per loss.
-- Left: a death on a background ship, filed as BACKGROUND-DEATH-NO-PENALTY-ROW.
+- A death on a ship not being flown: BACKGROUND-DEATH-NO-PENALTY-ROW.
 
 ---
 
-## BACKGROUND-DEATH-NO-PENALTY-ROW: a kerbal who dies on a ship you are not flying gets no reputation row [FILED 2026-12-22, split from ONE-DEATH-PENALTY-PER-FLIGHT; career, low-medium, by reading]
+## ~~BACKGROUND-DEATH-NO-PENALTY-ROW: a kerbal who dies on a ship you are not flying gets no reputation row~~ DONE 2026-12-22 (FILED 2026-12-22, split from ONE-DEATH-PENALTY-PER-FLIGHT; career, low-medium)
 
-- Cause: the reputation change is tagged with the recording of the ship you fly, not the dead kerbal's, so the dead kerbal's recording finds no loss to file. A Re-Fly that saves him does not give the reputation back.
-- The mirror: the other ship's loss sits under the flown ship's tag. The flown ship takes it only when its own captured losses account for fewer kerbals than it lost (a loss below the capture threshold, or an event from an older build with no `hits` count); a Re-Fly of the flown ship would then give that loss back too.
-- Proof: by reading. Fix (M): tag the capture with the recording of the vessel the kerbal died on, which reads live objects while stock destroys them, and needs a flight (a drone in sight of a crewed ship that crashes).
+- Was: the loss carried the tag of the ship being flown, so the dead kerbal's recording found none and the loss fell into the untagged difference row dated at the commit. A rewind to between the crash and the merge replayed the career without it, and a Re-Fly that saved him never gave it back.
+- Built: the capture names the kerbal stock charged for (`ProtoCrewMember.Die` changes his status to Dead right before the reputation; `GameStateRecorder.TakeReputationEventDetail`, detail `crew=`), and the tree commit moves such a loss, before it files any row, to the recording that lost every kerbal it names, is new in that commit (no crew row in the ledger) and whose recorded part ends within 5 s of the charge (`LedgerOrchestrator.MoveDeathLossesToTheirShips`, `KerbalDeathRepPenalty.FindShipOfTheDead`). The merge check's preview reads the same tags. Amount and time stay the captured ones: 20, not 10, for a ship stock removes under warp (STOCK-CHARGES-A-RAILS-DEATH-TWICE). A committed recording never gets another row: a kerbal who respawns and dies again on a ship of another launch does not add to his first death.
+- Stays as it was, under the flown ship's tag (a Re-Fly that saves the kerbal does not give it back): an event without a name for every hit (older build), a kerbal of a ship outside the flight, a ship that ends more than 5 s after its crew died, and deaths on two ships within 0.1 s, which the store merges into one event (one row could not be given back for only one of them).
+- Proof: `KerbalDeathOnAnotherShipTests`. Mod-only, no flight owed; CL-2, CL-4, KD-1 and RW-7 guard the flown ship's death. Log: `KerbalDeath rep loss moved to the ship he died on: crew='...' ut=... flown='...' ship='...'`, then `KerbalDeath rep penalty: recording='<ship>' applied=... ut=...`.
 
 ---
 
