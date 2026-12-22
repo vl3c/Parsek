@@ -1528,8 +1528,15 @@ namespace Parsek.Tests
                 + "'deny type <Name> save lifetime (lifetimes.toml)' line to scripts/" + RaceNoWriterAllowlist + "): "
                 + string.Join(", ", missing));
 
-            // The persistence writers of the save, named by design 15.4.
-            foreach (string writer in new[] { "GamePersistence", "ScenarioRunner", "ProtoScenarioModule" })
+            // The persistence writers of the save, named by design 15.4: stock's, and Parsek's own,
+            // most of which hold no save-lifetime state for lifetimes.toml to name.
+            foreach (string writer in new[]
+                     {
+                         "GamePersistence", "ScenarioRunner", "ProtoScenarioModule",
+                         "SidecarFileCommitBatch", "SidecarVersions", "ParsekFileCollector",
+                         "RewindFileContainer", "RewindPointAuthor", "CareerStartSnapshot",
+                         "LostSwitchLinkRepair", "RewatchReturnPoint", "NewSaveStarter",
+                     })
                 Assert.Contains(writer, denied);
             Assert.Contains(deny, d => d.Kind == "member" && d.Name == "OnSave");
 
@@ -1563,6 +1570,29 @@ namespace Parsek.Tests
                 .Select(d => d.Name).ToList();
             Assert.True(stale.Count == 0,
                 "deny line(s) citing lifetimes.toml for a type it gives no save lifetime: " + string.Join(", ", stale));
+        }
+
+        [Fact]
+        public void RaceDeniedTypes_StillExistUnderTheirNames()
+        {
+            // A name gate goes blind when the type it names is renamed: every denied type and every
+            // banned recorder must still be a type of Parsek or of stock.
+            var deny = new List<RaceWriterEntry>();
+            var bad = new List<string>();
+            RaceParseNoWriterAllowlist(
+                File.ReadAllLines(Path.Combine(ResolveRepoRoot(), "scripts", RaceNoWriterAllowlist)),
+                deny, new List<RaceWriterAllow>(), bad);
+            Assert.Empty(bad);
+            var parsekTypes = new HashSet<string>(
+                typeof(ParsekLog).Assembly.GetTypes().Select(t => t.Name), StringComparer.Ordinal);
+            List<string> gone = deny.Where(d => d.Kind == "type").Select(d => d.Name)
+                .Concat(RaceRecorderTypes)
+                .Where(name => !parsekTypes.Contains(name)
+                    && typeof(Game).Assembly.GetType(name, throwOnError: false) == null)
+                .ToList();
+            Assert.True(gone.Count == 0,
+                "the race gates name type(s) that no longer exist; follow the rename in scripts/"
+                + RaceNoWriterAllowlist + " or RaceRecorderTypes: " + string.Join(", ", gone));
         }
 
         // ------------------------------------------------------------------ race log tags

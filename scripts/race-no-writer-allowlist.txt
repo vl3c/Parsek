@@ -47,6 +47,18 @@ deny member OnSave calling a scenario module's save (or any OnSave) writes into 
 deny member scenarios the stock list of scenario protos in the game (game.scenarios), the save's scenario nodes
 deny member moduleRef the live scenario module behind a proto (ProtoScenarioModule.moduleRef), whose OnSave writes the save
 
+# --- persistence writers of the save (Parsek): each writes, moves or deletes the save's own files
+# and most hold no save-lifetime state, so lifetimes.toml does not name them ---
+deny type SidecarFileCommitBatch writes a recording's sidecar files
+deny type SidecarVersions keeps, restores and deletes the older versions of the sidecars
+deny type ParsekFileCollector quarantines and deletes files under the save's Parsek folder
+deny type RewindFileContainer writes and moves the compressed rewind saves
+deny type RewindPointAuthor writes the rewind points' quicksaves
+deny type CareerStartSnapshot writes the save's career start snapshot
+deny type LostSwitchLinkRepair backs up the save's files before its link repair
+deny type RewatchReturnPoint copies the whole save folder aside and puts it back (Mission Rewatch)
+deny type NewSaveStarter creates, loads, writes and starts a save (R1-10's setup needs an allow line)
+
 # --- the save's own stock state the race is known to touch (design 15.4's two writes) ---
 deny type KerbalRoster the save's crew roster (hire, add, remove)
 deny member suit a kerbal's suit, a stock roster field (RaceLooks's reserved write)
@@ -83,6 +95,14 @@ deny type StockShadowTakeBack save lifetime (lifetimes.toml)
 deny type LedgerHeldWindow save lifetime (lifetimes.toml)
 deny type RewindVesselHold save lifetime (lifetimes.toml)
 deny type RemovedReplayFlags save lifetime (lifetimes.toml)
+deny type GroundScienceClusterRestore save lifetime (lifetimes.toml)
+deny type RescueAcceptDeferrals save lifetime (lifetimes.toml)
+deny type RestoredWorldCarry save lifetime (lifetimes.toml)
+deny type RouteOrchestrator save lifetime (lifetimes.toml)
+deny type SidecarVerifiedStamps save lifetime (lifetimes.toml)
+deny type StationLaunchCommitment save lifetime (lifetimes.toml)
+deny type StationLoopCancel save lifetime (lifetimes.toml)
+deny type UnrecordedDepartures save lifetime (lifetimes.toml)
 deny type Ledger save lifetime (lifetimes.toml)
 
 # --- allowed: none yet ---
