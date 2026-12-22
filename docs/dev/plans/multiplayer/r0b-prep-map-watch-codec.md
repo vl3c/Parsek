@@ -1,6 +1,10 @@
 # Map primitive, lane-qualified watch and trajectory payload - implementation plan
 
-Status: PLAN (2026-11-14), not started. Design sections covered: 15.11 (P3, P3b, P6),
+Status: P3 (P3-01 to P3-05) and P6 (P6-01 to P6-05) are merged into `multiplayer`; the pull
+requests are in `task-index.md` section A, and what each built is in its text below. P3b is
+deferred, and its text is older than the far watch and Mission Rewatch now on main (both changed
+`WatchModeController`): rewrite sections 3.2 and P3b against main before building any of it
+(2026-12-22). Design sections covered: 15.11 (P3, P3b, P6),
 with 15.5 and 15.6 as the consumer contract and 7.7 (watching) for P3b. Phase: R0b
 (prerefactors to single-player code, before any race feature code).
 
@@ -479,6 +483,11 @@ section 9), and any change to what is written to disk.
   lifetimes and layers green with no re-pin).
 
 ### P3b: the lane-qualified watch target (deferred)
+
+Written 2026-11-14, before the far watch and Mission Rewatch. Do not build from this text as it
+is: read `docs/dev/design-far-watch.md` and today's `WatchModeController` (about 3700 lines and
+several files more than in November), then rebuild the site tables and rewrite it. Its proof set
+gains the far watch, coast and rewatch lanes named in `r0b-prep-playback.md` section 6.4.
 
 Deferred out of R0b (question 10.2, Q-07, answered 2026-11-14: later, not in the first
 build): planned work, built when watching a rival flight is scheduled. What waits with it:
