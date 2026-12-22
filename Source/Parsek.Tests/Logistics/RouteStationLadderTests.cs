@@ -587,6 +587,21 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(new[] { announced + DockOffset }, DeliveredRunUTs());
         }
 
+        // catches: a cadence change that prices the interval by the whole recorded flight on a
+        // route whose docked time is cut: every other branch counts the run the route flies.
+        [Fact]
+        public void CadenceChange_OnACutRun_CountsTheRunTheRouteFlies()
+        {
+            InstallLadderResolver();
+            Route r = LadderRoute();
+            r.RunLengthSeconds = r.TransitDuration - 100.0;
+            Assert.True(r.HasCutRun);
+            Assert.True(RouteCadence.ApplyMultiplier(r, 12, 1500.0));
+            Assert.Equal(12 * r.RunLengthSeconds, r.DispatchInterval, 6);
+            Assert.Contains(logLines, l => l.Contains("station ladder kept")
+                && l.Contains(" span=" + r.RunLengthSeconds.ToString("R", CultureInfo.InvariantCulture) + " "));
+        }
+
         // catches: a route whose unit stops being a ladder (a station moved, the lattice is
         // back) keeping its base, so a later ladder build installs a stale chain. One Info line.
         [Fact]

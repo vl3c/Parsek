@@ -402,7 +402,7 @@ namespace Parsek.Logistics
             int oldN = route.CadenceMultiplier;
             double oldInterval = route.DispatchInterval;
             route.CadenceMultiplier = multiplier;
-            route.DispatchInterval = DeriveDispatchInterval(multiplier, route.TransitDuration);
+            route.DispatchInterval = DeriveDispatchInterval(multiplier, route.RunSeconds);
             string announced = RouteLadderChain.Format(
                 route.LadderNextCycle, route.LadderNextRung, route.LadderNextLaps, route.LadderNextUT);
             if (route.HasLadderBase)
@@ -410,7 +410,7 @@ namespace Parsek.Logistics
             ParsekLog.Info("Route",
                 $"RouteCadence: route {ShortId(route.Id)} cadence {oldN.ToString(ic)}x->{multiplier.ToString(ic)}x " +
                 $"interval {FormatR(oldInterval)}->{FormatR(route.DispatchInterval)} " +
-                $"span={FormatR(route.TransitDuration)} station ladder kept at ut={FormatR(currentUT)}: base " +
+                $"span={FormatR(route.RunSeconds)} station ladder kept at ut={FormatR(currentUT)}: base " +
                 $"{RouteLadderChain.Format(route.LadderBaseCycle, route.LadderBaseRung, route.LadderBaseLaps, route.LadderBaseUT)} " +
                 $"lastObservedLoopCycleIndex={route.LastObservedLoopCycleIndex.ToString(ic)} " +
                 $"announced [{announced}] {(route.HasLadderNext ? "kept" : "searched again")}");

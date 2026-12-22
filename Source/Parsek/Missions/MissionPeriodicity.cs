@@ -4052,8 +4052,8 @@ namespace Parsek
         }
 
         // Materializes the per-launch timing for a chosen rev shift d: static cuts plus the phasing
-        // cut for d < 0 (appended - static cuts all end before the phasing run starts, so order is
-        // preserved), or the last-rev extension for d > 0 (the wrap window [RunEnd - T, RunEnd) is
+        // cut for d < 0 (put in recorded order: a static cut may lie after the phasing run),
+        // or the last-rev extension for d > 0 (the wrap window [RunEnd - T, RunEnd) is
         // cut-free by construction). EffectiveSpanSeconds drives the per-launch spacing and the
         // clock's tail boundary.
         private LaunchTimingEntry BuildTimingEntry(long d, double residualSeconds, bool withinTolerance)
