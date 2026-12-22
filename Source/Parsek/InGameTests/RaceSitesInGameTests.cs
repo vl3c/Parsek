@@ -326,10 +326,11 @@ namespace Parsek.InGameTests
                 GameObject copy = Copy(site.Slot);
                 InGameAssert.IsTrue(copy != null, "the copy at site " + site.Slot);
                 world.GetLatLonAlt(CopyLaunchPoint(copy).position, out double latitude, out double longitude, out double altitude);
-                // Stock adds the height of its own ground to the one it is given.
+                // Stock adds the height of its own ground to the one it is given. Eased down at a tenth of the
+                // weight: a small rocket dropped from a metre tips over and loses a fin (spike S5).
                 double ground = Height(Terrain(), world.GetRelSurfaceNVector(latitude, longitude));
                 FlightGlobals.fetch.SetVesselPosition(world.flightGlobalsIndex, latitude, longitude,
-                    Math.Max(0.5, altitude + stands + 1.0 - ground), 0.0, 90.0, true);
+                    Math.Max(0.1, altitude + stands + 0.3 - ground), 0.0, 90.0, true, true);
                 // The craft is packed at first, and still lands from its last pose for a few frames.
                 yield return new WaitForSecondsRealtime(3f);
                 deadline = Time.realtimeSinceStartup + 60f;
