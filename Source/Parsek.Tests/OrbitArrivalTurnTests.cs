@@ -578,6 +578,144 @@ namespace Parsek.Tests
             Assert.True(OrbitArrivalTurn.SolveShell(i).Turned);
         }
 
+        // ------------------------------------------------------------ the folded leg
+
+        // The coplanar window with the target's orbit inclined 6 degrees about the line through 90
+        // deg, so one arc leaves Kerbin's plane at once. repinned = one arc keeps today's look.
+        private static OrbitArrivalTurn.ShellInputs InclinedWindow(bool repinned, bool retrograde = false)
+        {
+            OrbitArrivalTurn.ShellInputs i = CoplanarWindow(new CountingSolver());
+            double nDuna = Math.Sqrt(SunMu / (DunaR * DunaR * DunaR)) * 180.0 / Math.PI;
+            double arrival = i.DepartureUT + i.TofSeconds, at = retrograde ? -150.0 : 150.0;
+            Vector3d Tilt(Vector3d v)
+            {
+                double a = 6.0 * Math.PI / 180.0;
+                return new Vector3d(v.x * Math.Cos(a), v.x * Math.Sin(a), v.z);
+            }
+            i.Prograde = !retrograde;
+            i.TargetPos = Tilt(Circ(DunaR, at));
+            i.TargetVel = Tilt(CircVel(DunaR, at));
+            i.TargetPositionAtUT = t => Tilt(Circ(DunaR, at + nDuna * (t - arrival)));
+            i.TargetIncDeg = 6.0;
+            i.ExitVel = new Vector3d(100.0, 0.0, 900.0);
+            i.CentreTiltRepinned = repinned;
+            i.Fold = TransferFoldPolicy.WhereSmaller;
+            return i;
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Fold_TurnsAnArrivalOneArcLeavesAtTheCentre(bool retrograde)
+        {
+            OrbitArrivalTurn.ShellInputs i = InclinedWindow(repinned: true, retrograde: retrograde);
+            OrbitArrivalTurn.ShellResult r = OrbitArrivalTurn.SolveShell(i);
+            Assert.True(r.Folded, r.PlaneReason);
+            Assert.True(r.Turned && r.Reason == null);
+            Assert.Equal(OrbitArrivalTurn.PlaneFoldTurnsArrival, r.PlaneReason);
+            Assert.True(r.InboundDot < 0.0 && r.EndpointGapMeters < 1.0e3);
+
+            // Both arcs go round the Sun the way the recorded flight did, the first in Kerbin's plane.
+            double way = retrograde ? -1.0 : 1.0;
+            Vector3d kerbinNormal = Vector3d.Cross(i.R1, i.LaunchVelocity).normalized;
+            Vector3d n1 = Vector3d.Cross(i.R1, r.V1).normalized, n2 = Vector3d.Cross(r.HingePos, r.HingeVelOut).normalized;
+            Assert.True(way * Vector3d.Dot(n1, kerbinNormal) > 1.0 - 1e-12);
+            Assert.True(way * Vector3d.Dot(n2, kerbinNormal) > 0.9);
+
+            // The same window under each choice of the one switch.
+            i.Fold = TransferFoldPolicy.WhereArrivalWouldJump;
+            Assert.True(OrbitArrivalTurn.SolveShell(i).Folded);
+            i.Fold = TransferFoldPolicy.Never;
+            OrbitArrivalTurn.ShellResult off = OrbitArrivalTurn.SolveShell(i);
+            Assert.False(off.Folded || off.Turned);
+            Assert.Equal(OrbitArrivalTurn.ReasonTiltRepin, off.Reason);
+            Assert.Equal(OrbitArrivalTurn.PlaneFoldOff, off.PlaneReason);
+        }
+
+        [Fact]
+        public void Fold_OfATurnedWindow_FollowsTheChosenPolicy()
+        {
+            OrbitArrivalTurn.ShellInputs i = InclinedWindow(repinned: false);
+            OrbitArrivalTurn.ShellResult r = OrbitArrivalTurn.SolveShell(i);
+            Assert.True(r.Folded, r.PlaneReason);
+            Assert.Equal(OrbitArrivalTurn.PlaneFoldSmaller, r.PlaneReason);
+            i.Fold = TransferFoldPolicy.WhereArrivalWouldJump;
+            r = OrbitArrivalTurn.SolveShell(i);
+            Assert.True(r.Turned && !r.Folded);
+            Assert.Equal(OrbitArrivalTurn.PlaneArrivalTurns, r.PlaneReason);
+        }
+
+        [Fact]
+        public void Fold_WithoutARecordedExit_LeavesTheDepartureCornerOut()
+        {
+            OrbitArrivalTurn.ShellInputs i = InclinedWindow(repinned: true);
+            i.ExitVel = Vector3d.zero;
+            OrbitArrivalTurn.ShellResult r = OrbitArrivalTurn.SolveShell(i);
+            Assert.True(r.Folded, r.PlaneReason);
+            Assert.True(double.IsNaN(r.DepartDeg));
+            Assert.False(double.IsNaN(r.ArriveDeg));
+        }
+
+        [Fact]
+        public void Fold_KeepsOneArc_WithItsReason()
+        {
+            OrbitArrivalTurn.ShellInputs flat = CoplanarWindow(new CountingSolver());
+            flat.Fold = TransferFoldPolicy.WhereSmaller;
+            Assert.Equal(OrbitArrivalTurn.PlaneCornersSmall, OrbitArrivalTurn.SolveShell(flat).PlaneReason);
+
+            // A steep recorded entry: no fold of a flat leg has a corner, so it cannot be told from
+            // one arc and is not stored as two.
+            flat.EntryVel = new Vector3d(-900.0, 600.0, -150.0);
+            OrbitArrivalTurn.ShellResult r = OrbitArrivalTurn.SolveShell(flat);
+            Assert.True(r.Turned && !r.Folded);
+            Assert.Equal(ReaimSegmentAssembler.FoldTooSmall, r.PlaneReason);
+
+            // Moving outward at the entry: the fold fails the same gate one arc fails, and the
+            // window keeps the one-arc answer and its reason.
+            OrbitArrivalTurn.ShellInputs outward = InclinedWindow(repinned: true);
+            outward.EntryPos = -1.0 * outward.EntryPos;
+            r = OrbitArrivalTurn.SolveShell(outward);
+            Assert.False(r.Turned || r.Folded);
+            Assert.Equal(OrbitArrivalTurn.ReasonNotInbound, r.Reason);
+            Assert.Equal("fold-not-inbound", r.PlaneReason);
+
+            // No entry state, or no centre solution: nothing to fold.
+            OrbitArrivalTurn.ShellInputs blind = InclinedWindow(repinned: true);
+            blind.EntryVel = Vector3d.zero;
+            Assert.Equal(OrbitArrivalTurn.PlaneNoEntryState, OrbitArrivalTurn.SolveShell(blind).PlaneReason);
+            blind = InclinedWindow(repinned: true);
+            blind.Solver = new CountingSolver { Fail = true };
+            Assert.Equal(OrbitArrivalTurn.PlaneSolver, OrbitArrivalTurn.SolveShell(blind).PlaneReason);
+        }
+
+        [Fact]
+        public void Fold_ArcInsideTheEntryRadius_IsJudgedOnTheArcDrawnThen()
+        {
+            OrbitArrivalTurn.ShellInputs i = InclinedWindow(repinned: true);
+            OrbitArrivalTurn.ShellResult r = OrbitArrivalTurn.SolveShell(i);
+            Assert.True(r.Folded, r.PlaneReason);
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(
+                r.HingePos.xzy, r.HingeVelOut.xzy, SunMu, r.FoldUT, out var second));
+            double arrival = i.DepartureUT + i.TofSeconds;
+            Func<double, Vector3d> real = i.TargetPositionAtUT;
+            i.TargetPositionAtUT = t => t < arrival - 0.1 * i.TofSeconds ? second.GetPositionAtUT(t).xzy : real(t);
+            r = OrbitArrivalTurn.SolveShell(i);
+            Assert.False(r.Folded);
+            Assert.Equal("fold-inside-entry-radius", r.PlaneReason);
+        }
+
+        // Two orbits a reader would merge are never this far apart at the fold.
+        [Fact]
+        public void SmallestStoredCorner_IsWiderThanTheMergeTolerance()
+        {
+            var a = Seg("Sun", 0, 100);
+            var b = a;
+            b.inclination += 0.0099; b.longitudeOfAscendingNode += 0.0099; b.argumentOfPeriapsis += 0.0099;
+            Assert.Equal(ReaimSegmentAssembler.FoldTooSmall,
+                ReaimSegmentAssembler.FoldRefusal(a, b, "Sun", 50.0, 0.0, 100.0));
+            Assert.True(3 * 0.01 < OrbitArrivalTurn.MinFoldBendDeg);
+        }
+
         // ------------------------------------------------------------ assembler + adapter
 
         [Fact]

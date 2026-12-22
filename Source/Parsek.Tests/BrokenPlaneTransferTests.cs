@@ -327,6 +327,90 @@ namespace Parsek.Tests
             Assert.All(f, x => Assert.True(x.HingeSoiGap > 1.9));
         }
 
+        private static double Worst(in OrbitArrivalTurn.ShellResult r)
+        {
+            return Math.Max(r.MidDeg, Math.Max(r.ArriveDeg, r.DepartDeg));
+        }
+
+        // The rule as the product's own solve applies it (SolveShell), windows 0 to 20: arrivals one
+        // arc leaves at the planet's centre; windows folded; windows whose largest corner is at most
+        // 10 degrees. The launch end stays at the planet's centre here (the departure turn is not
+        // built); the counts are the cell above's, less one duna-one window that keeps one arc.
+        [Theory]
+        [InlineData("duna-direct-recorded", 0, 0, 21)]
+        [InlineData("duna-one-recorded", 8, 8, 21)]
+        [InlineData("eve-orbit-recorded", 17, 20, 19)]
+        [InlineData("eve3-landing-stock", 0, 20, 20)]
+        [InlineData("moho-orbit-recorded", 8, 20, 20)]
+        [InlineData("eeloo-orbit-recorded", 0, 15, 11)]
+        [InlineData("jool-orbit-recorded", 7, 19, 21)]
+        [InlineData("dres-orbit-recorded", 0, 19, 19)]
+        public void FixtureWindows_ThroughTheProductSolve(string fixture, int oneArcDeclines, int foldedWindows, int within10)
+        {
+            OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit(fixture);
+            var k = OrbitArrivalTurnFixtureTests.Body(u.Plan.LaunchBody);
+            var t = OrbitArrivalTurnFixtureTests.Body(u.Plan.TargetBody);
+            double tof = u.Schedule.TofSeconds;
+            int declines = 0, folded = 0, within = 0;
+            var sb = new StringBuilder(fixture + "\n");
+            for (long w = 0; w <= LastWindow; w++)
+            {
+                double dep = u.Schedule.DepartureUTForWindow(w);
+                Func<TransferFoldPolicy, OrbitArrivalTurnFixtureTests.WindowOutcome> solve = p =>
+                    OrbitArrivalTurnFixtureTests.SolveWindow(u.Plan, k, t, w, dep, tof, fold: p);
+                var one = solve(TransferFoldPolicy.Never);
+                var smaller = solve(TransferFoldPolicy.WhereSmaller);
+                var jump = solve(TransferFoldPolicy.WhereArrivalWouldJump);
+                OrbitArrivalTurn.ShellResult a = one.Shell, b = smaller.Shell, c = jump.Shell;
+                sb.AppendLine(string.Format(IC, "  w{0:D2} one={1} dep={2:F1} arr={3:F1} | {4} psi={5:F2} mid={6:F2} arr={7:F2} dep={8:F2} at={9:F2} gap={10:F3} foldUT={11:R}",
+                    w, one.Reason ?? "turned", a.DepartDeg, a.ArriveDeg, b.PlaneReason, b.PsiDeg, b.MidDeg, b.ArriveDeg, b.DepartDeg,
+                    (b.FoldUT - dep) / tof, smaller.ArrivalGapMeters, b.FoldUT));
+                if (one.Reason != null) declines++;
+                if (b.Folded) folded++;
+                if (b.Turned && Worst(b) <= 10.0) within++;
+
+                output.WriteLine(sb.ToString());
+                sb.Clear();
+                Assert.Equal(OrbitArrivalTurn.PlaneFoldOff, a.PlaneReason);
+                Assert.False(a.Folded);
+                Assert.Null(smaller.Reason);
+                Assert.Null(jump.Reason);
+                Assert.True(smaller.ArrivalGapMeters < (b.Folded ? 1.0e3 : 1.0), "gap " + smaller.ArrivalGapMeters.ToString("R", IC));
+                Assert.True(jump.ArrivalGapMeters < (c.Folded ? 1.0e3 : 1.0), "gap " + jump.ArrivalGapMeters.ToString("R", IC));
+                Assert.True(b.InboundDot < 0.0);
+                Assert.True(b.MinEntryRadiusRatio >= 1.0 - OrbitArrivalTurn.InsideRadiusMargin);
+                // The three choices are one constant apart: the middle one folds exactly the
+                // arrivals one arc leaves at the centre.
+                Assert.Equal(one.Reason != null, c.Folded);
+                if (one.Reason != null)
+                    Assert.Equal(OrbitArrivalTurn.PlaneFoldTurnsArrival, c.PlaneReason);
+                if (b.Folded)
+                {
+                    if (one.Reason == null) Assert.True(Worst(b) < Worst(a) && Worst(a) > OrbitArrivalTurn.KeepOneArcDeg);
+                    Assert.True(b.FoldUT > dep && b.FoldUT < dep + tof);
+                }
+                else AssertSameLeg(a, b);
+                if (!c.Folded) AssertSameLeg(a, c);
+            }
+            output.WriteLine(string.Format(IC, "{0}: declines {1} folded {2} within10 {3}", fixture, declines, folded, within));
+            Assert.Equal(oneArcDeclines, declines);
+            Assert.Equal(foldedWindows, folded);
+            Assert.Equal(within10, within);
+        }
+
+        // Bit for bit, everything playback reads from a window that keeps one arc.
+        private static void AssertSameLeg(OrbitArrivalTurn.ShellResult a, OrbitArrivalTurn.ShellResult b)
+        {
+            Func<OrbitArrivalTurn.ShellResult, string> bits = x => string.Join(" ", new[]
+            {
+                x.PsiDeg, x.FirstPsiDeg, x.LastStepDeg, x.R2.x, x.R2.y, x.R2.z, x.V1.x, x.V1.y, x.V1.z,
+                x.V2.x, x.V2.y, x.V2.z, x.CentreVinfLatitudeDeg, x.InboundDot, x.MinEntryRadiusRatio,
+                x.EndpointGapMeters, x.IncDeg, x.RepinPlaneAngleDeg, x.MidDeg, x.ArriveDeg, x.DepartDeg, x.FoldUT,
+            }.Select(v => BitConverter.DoubleToInt64Bits(v).ToString(IC)))
+                + " " + x.Turned + " " + x.Reason + " " + x.Detail + " " + x.Tilt + " " + x.Folded;
+            Assert.Equal(bits(a), bits(b));
+        }
+
         // The recorded time of flight is accepted in every loop window up to 200, so no window falls
         // back to the recorded path or to another time of flight. The folded leg is found in all of
         // them too, except Moho past window 130: its whole-day window spacing (weakness W12) has by

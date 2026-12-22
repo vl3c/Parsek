@@ -4,7 +4,8 @@ namespace Parsek.Reaim
 {
     /// <summary>
     /// PURE maths of a broken-plane transfer (plan docs/dev/plans/plan-reaim-transfer-plane.md, todo
-    /// REAIM-TRANSFER-PLANE-KINK). NOTHING IN PLAYBACK CALLS IT YET.
+    /// REAIM-TRANSFER-PLANE-KINK). <see cref="OrbitArrivalTurn.SolveShell"/> calls it where
+    /// <see cref="OrbitArrivalTurn.ShippedFoldPolicy"/> allows a fold.
     ///
     /// <para>One Lambert conic from r1 to r2 lies in the plane those two points span, which near a
     /// 180 degree sweep stands steeply on the planets' planes. Here the leg is two arcs of ONE planar
@@ -75,6 +76,13 @@ namespace Parsek.Reaim
         private static double ArcDeg(Vector3d a, Vector3d b)
         {
             return Math.Atan2(Vector3d.Cross(a, b).magnitude, Vector3d.Dot(a, b)) * 180.0 / Math.PI;
+        }
+
+        // Latitude above the equator (pole +Y, as OrbitArrivalTurn.TryBearing reads it); NaN for a
+        // zero vector.
+        private static double LatitudeDeg(Vector3d v)
+        {
+            return Math.Asin(v.y / v.magnitude) * 180.0 / Math.PI;
         }
 
         // Unit normal of plane(a, b) for the arc that sweeps under 180 degrees from a to b, and that
@@ -174,10 +182,9 @@ namespace Parsek.Reaim
                 if (!(secondArcDeg >= MinArcDeg) || !(secondArcDeg <= MaxArcDeg)
                     || !TrySolve(solver, mu, r1, r2, tofSeconds, sweepNormal, p, out Legs legs)
                     || legs.HingeSeconds < EndMarginFraction * tofSeconds
-                    || legs.HingeSeconds > (1.0 - EndMarginFraction) * tofSeconds
-                    || !OrbitArrivalTurn.TryBearing(legs.V2 - targetVel, out _, out double latitude))
+                    || legs.HingeSeconds > (1.0 - EndMarginFraction) * tofSeconds)
                     continue;
-                double kink = Math.Abs(latitude - entryLatitudeDeg);
+                double kink = Math.Abs(LatitudeDeg(legs.V2 - targetVel) - entryLatitudeDeg);
                 double worst = Math.Max(legs.BendDeg, kink);
                 if (!(worst < best))
                     continue;

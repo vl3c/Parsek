@@ -185,7 +185,7 @@ namespace Parsek.Tests
             internal OrbitArrivalTurn.ShellResult Shell;
             internal double ArrivalGapMeters = double.NaN;
             internal string CentreTilt;
-            internal BallisticExtrapolator.TwoBodyOrbit Conic; // the turned window's shell conic
+            internal BallisticExtrapolator.TwoBodyOrbit Conic; // the turned window's shell conic, its second arc when folded
         }
 
         // Candidate 0 of the centre synthesis: the synthesizer's guard chain on the centre conic.
@@ -240,8 +240,12 @@ namespace Parsek.Tests
             return false;
         }
 
+        /// <summary>One window through the product's own solve. <paramref name="fold"/> defaults to one
+        /// arc, today's look; a test of what playback draws passes
+        /// <see cref="OrbitArrivalTurn.ShippedFoldPolicy"/>.</summary>
         internal static WindowOutcome SolveWindow(ReaimMissionPlan plan, Planet k, Planet t,
-            long window, double dep, double tof, bool requireCentreCandidate = true)
+            long window, double dep, double tof, bool requireCentreCandidate = true,
+            TransferFoldPolicy fold = TransferFoldPolicy.Never)
         {
             var o = new WindowOutcome { Window = window, DepartureUT = dep, ArrivalUT = dep + tof };
             bool prograde = !(plan.HeliocentricLeg.inclination > 90.0);
@@ -253,6 +257,8 @@ namespace Parsek.Tests
             OrbitSegment leg = plan.ArrivalLeg;
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(leg, t.Mu, out var legOrbit));
             legOrbit.GetStateAtUT(plan.RecordedArrivalUT, out Vector3d ep, out Vector3d ev);
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(plan.ParkingOrbit, k.Mu, out var escape));
+            escape.GetStateAtUT(plan.RecordedSoiExitUT, out _, out Vector3d xv);
             double arr = dep + tof;
             k.State(dep, out Vector3d r1, out Vector3d vK);
             t.State(arr, out Vector3d rT, out Vector3d vT);
@@ -264,6 +270,7 @@ namespace Parsek.Tests
                 EntryPos = ep.xzy, EntryVel = ev.xzy,
                 TargetPositionAtUT = t.Pos, Solver = UvLambertTransferSolver.Default,
                 CentreTiltRepinned = o.CentreTilt == "Fire",
+                ExitVel = xv.xzy, Fold = fold,
             };
             o.Shell = OrbitArrivalTurn.SolveShell(inputs);
             o.Reason = o.Shell.Turned ? null : o.Shell.Reason;
@@ -274,6 +281,13 @@ namespace Parsek.Tests
                 Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(turned, t.Mu, out var tOrbit));
                 Vector3d chainStart = rT + tOrbit.GetPositionAtUT(plan.RecordedArrivalUT).xzy;
                 Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(r1.xzy, o.Shell.V1.xzy, SunMu, dep, out var conic));
+                if (o.Shell.Folded)
+                {
+                    // The first arc ends where the second starts.
+                    Assert.True((conic.GetPositionAtUT(o.Shell.FoldUT).xzy - o.Shell.HingePos).magnitude < 1.0e4);
+                    Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(
+                        o.Shell.HingePos.xzy, o.Shell.HingeVelOut.xzy, SunMu, o.Shell.FoldUT, out conic));
+                }
                 o.Conic = conic;
                 o.ArrivalGapMeters = (conic.GetPositionAtUT(arr).xzy - chainStart).magnitude;
             }
