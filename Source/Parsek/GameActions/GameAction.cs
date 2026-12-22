@@ -2430,13 +2430,13 @@ namespace Parsek
         private void SerializeVesselEnded(ConfigNode n)
         {
             if (EndedVesselName != null) n.AddValue("vesselName", EndedVesselName);
-            n.AddValue("endCause", ((int)EndCause).ToString(IC));
+            AddEnum(n, "endCause", (int)EndCause);
         }
 
         private static void DeserializeVesselEnded(ConfigNode n, GameAction a)
         {
             a.EndedVesselName = n.GetValue("vesselName");
-            TryParseEnum(n, "endCause", out a.EndCause);
+            TryParseEnum(n, a, "endCause", out a.EndCause);
         }
 
         private void SerializeResourceScanUnlocked(ConfigNode n)

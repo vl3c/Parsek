@@ -2656,9 +2656,9 @@ namespace Parsek
         /// </summary>
         internal IPlaybackTrajectory ResolveCopyTrajectory(int index, IPlaybackTrajectory slotTraj, long copyCycle)
         {
-            if (slotTraj == null || host.cachedLoopUnits == null || host.cachedLoopUnits.Count == 0
+            if (slotTraj == null || host.Lane.cachedLoopUnits == null || host.Lane.cachedLoopUnits.Count == 0
                 || double.IsNaN(reaimSubstitutionUT)
-                || !host.cachedLoopUnits.TryGetUnitForMember(index, out GhostPlaybackLogic.LoopUnit unit))
+                || !host.Lane.cachedLoopUnits.TryGetUnitForMember(index, out GhostPlaybackLogic.LoopUnit unit))
                 return slotTraj;
             return SelectReaimCopyTrajectory(unit, index, slotTraj, reaimSubstitutionUT, copyCycle);
         }
@@ -3041,7 +3041,7 @@ namespace Parsek
                         recIdx,
                         baseIntervalSeconds,
                         out var autoSchedule,
-                        host.cachedLoopUnits?.OwnerByIndex))
+                        host.Lane.cachedLoopUnits?.OwnerByIndex))
                 {
                     scheduleStartUT = autoSchedule.LaunchStartUT;
                     intervalSeconds = autoSchedule.LaunchCadenceSeconds;

@@ -67,7 +67,7 @@ namespace Parsek.Tests
             GhostPlaybackLogic.LoopUnitSet units = FirstRowsMissionLoops();
             ParsekFlight host = FlightPlaybackExplainabilityTests.CreateFlightHostForPlaybackFlagTests();
             host.engine = new GhostPlaybackEngine(null);
-            host.cachedLoopUnits = units;
+            host.Lane.cachedLoopUnits = units;
             FieldInfo cached = typeof(ParsekFlightPlaybackHost).GetField("cachedTrajectories", I);
             var frameRows = new List<IPlaybackTrajectory> { member, solo, null };
             cached.SetValue(host.PlaybackHost, frameRows);
