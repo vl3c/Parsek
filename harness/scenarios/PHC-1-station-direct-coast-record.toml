@@ -74,17 +74,19 @@ tier = "operator"
 #   - the meet: `gate xferMeetUt` / `xferShiftDSma` in the mission log, about 84 s after
 #     burn 2 against PHC-0's 39 s.
 #
-# HARVEST (the first action after a green run; no --force), from the run's own snapshot:
+# HARVEST (DONE 2026-12-22 from the green run, no --force; to repeat it, snapshot first), from
+# the run's own snapshot:
 #   python harness/tools/harvest_bdock_station.py --save-dir harness/results/<runId>_save
 #       --target-name station-direct-recorded --keep-parsek --expect-situation ORBITING
-# Then read the harvested tree: the docking tug recording (the one that starts at the undock
-# from A) must hold one on-rails ORBIT_SEGMENT longer than 600 s and shorter than 1500 s, not
-# predicted, and no segment of 1925 s or more before the dock with B.
-# In the SAME commit as the fixture, as PHC-0's harvest did (PR #3359):
+# Read off the harvested tree: the tug recording that starts at the undock from A (7cf9ba6a)
+# holds one on-rails ORBIT_SEGMENT, UT 1152.47 to 2022.99 (870.5 s, SMA 692187.2, not
+# predicted), and no other segment before the dock with B. A new harvest must hold one longer
+# than 600 s and shorter than 1500 s.
+# The fixture is pinned in (re-pin all of them with a new harvest):
 #   `test_saveparse` RECORDED_FIXTURES (beside `station-phasing-recorded`);
 #   `RecordingLayoutFixtureSweepTests`; the split-rule pins (PARSEK_SPLIT_PINS_WRITE=1, new
 #   rows only); `ReaimLandingCensusTests`' unit count and digest; `MeasuredOrbitTests`' fixture
-#   gate; the lane's measured numbers here, the tag `flown` and the status row.
+#   gate (two rows, one per transfer burn).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: PHC-0's host and mission. Its flight cannot carry this claim: one tree has one

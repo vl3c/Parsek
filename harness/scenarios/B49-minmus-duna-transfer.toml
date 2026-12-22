@@ -210,7 +210,7 @@ required  = [
   "SOI change boundary suppressed in tree mode: Kerbin to Sun",
   "SOI change boundary suppressed in tree mode: Sun to Duna",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Duna",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Duna",
   "Split rules v4: judged lines=[1-9]",
   "Organized: rows=1 \\(judged=1 eva-or-debris=0\\) still-pending=0 cuts placed=0",
 ]

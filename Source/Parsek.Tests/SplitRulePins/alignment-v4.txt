@@ -94,6 +94,14 @@ line 397664441cc14229b3f324f41fe060fc/5d4a191c20714100af9f6885c424c288 rows=8 sp
   edge 23009.3 Descent > SurfaceStay row
   off-edge 4897.3
   off-edge 22843.0
+# harness/fixtures/saves/station-direct-recorded edges=4 on-row=4
+line 52781a5417d44142ac0c3067fa74c7ae/7cf9ba6a4a054634b29fddbb67cf2490 rows=3 span=[1044.9,7350.0]
+  edge 2674.8 Orbit > Docked row
+  edge 2680.8 Docked > Orbit row
+line 52781a5417d44142ac0c3067fa74c7ae/ce896972ebf4447ca5a03d73f00bf72a rows=1 span=[2680.8,7350.1]
+line 52781a5417d44142ac0c3067fa74c7ae/e6c11e6cd03545399e7608354c127c08 rows=3 span=[939.9,1054.7]
+  edge 1038.5 Orbit > Docked row
+  edge 1044.9 Docked > Orbit row
 # harness/fixtures/saves/station-phasing-recorded edges=4 on-row=4
 line d06a8384dbe646b18d9210de151a459f/4c24a4fd985a44aeb2f4094dd05d0981 rows=3 span=[2836.2,2962.5]
   edge 2945.9 Orbit > Docked row

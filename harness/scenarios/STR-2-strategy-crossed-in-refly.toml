@@ -27,7 +27,7 @@ tier = "operator"
 #   re-fly    save, reload, re-fly the booster (session clock about UT 30-60). Stock must have
 #             Appreciation OFF from the invoke until the clock reaches ~250 (no
 #             `PatchStrategies: activated=1` in that window), then the gate switches it on
-#             during the descent (warp to 400), without cost or capture. Merge.
+#             during the descent (warp to 345), without cost or capture. Merge.
 #   check     recover the landed booster from the Tracking Station (L13: it blocks the pad),
 #             VAB launch of the Settings Probe (unrecorded), warp to 450, save,
 #             LedgerGroundTruth: Appreciation active on both sides, pools exact.
@@ -96,7 +96,9 @@ steps = [
   { cmd = "PartAction",        args = { button = "inspect", part = "probeCoreOcto2.v2" }, label = "bst", expect = "OK" },
   # The descent under canopy crosses the activation's UT.
   { cmd = "MissionMark",       args = { label = "str2-cross" },                         expect = "OK" },
-  { cmd = "WarpToUT",          args = { ut = "400", maxRate = "2", ladder = "phys" },   expect = "OK", budget = 540 },
+  # Touchdown read at UT 271 (`2026-11-24_0357`); 345 (was 400) keeps the stock autosave
+  # at UT 332 inside the wait, and nothing read below happens after it.
+  { cmd = "WarpToUT",          args = { ut = "345", maxRate = "2", ladder = "phys" },   expect = "OK", budget = 540 },
   { cmd = "AnswerMergeDialog", args = { choice = "merge" },                             expect = "OK", budget = 240 },
   { cmd = "MissionMark",       args = { label = "str2-merged" },                        expect = "OK" },
   # The merge leaves the flight scene; recover the landed booster from the Tracking Station
@@ -142,8 +144,10 @@ D14 = ["kerbin", "career", "scene-flight", "scene-ksc"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# Measured 4 on `2026-10-25_1153`.
-count = { min = 4, max = 4 }
+# Measured 4 on `2026-10-25_1153`, 5 on `2026-12-22_0555`. The count is of `.prec` files on disk. A
+# flight that goes back to the landed ship records a new segment since fe8ffd6ed7; the Re-Fly start
+# drops that segment, but KSP's own Backup/ save still names it, so its file stays. The save holds 4.
+count = { min = 4, max = 5 }
 
 [expectations.logContracts]
 required = [
@@ -184,7 +188,8 @@ forbidden = [
 ]
 
 [expectations.rewind]
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0357`; every bound inverted reds.
+gating        = true
 supersedeRows = { min = 1 }
 tombstones    = { max = 0 }
 

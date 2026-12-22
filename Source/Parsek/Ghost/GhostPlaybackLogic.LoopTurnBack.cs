@@ -73,6 +73,7 @@ namespace Parsek
             state.loopReplayOffsetSeconds = offset;
             return new LoopTurnBack(offset, state.loopTurnBackBodies)
             {
+                KnobShiftSeconds = state.bodyFixedShiftSeconds,
                 StartStation = state.startStationPhase,
                 TurnedConicBody = state.turnedConicBody,
             };
@@ -104,6 +105,7 @@ namespace Parsek
                 ? default(LoopTurnBack)
                 : new LoopTurnBack(state.loopReplayOffsetSeconds, state.loopTurnBackBodies)
                 {
+                    KnobShiftSeconds = state.bodyFixedShiftSeconds,
                     StartStation = state.startStationPhase,
                     TurnedConicBody = state.turnedConicBody,
                 };
@@ -462,15 +464,47 @@ namespace Parsek
             return anchorRecordingId.Trim();
         }
 
+        /// <summary>
+        /// The turn-back of a map / Tracking Station / KSC sample
+        /// (<see cref="ResolveSampleReplayTurnBack"/>) with the phasing knob's shift of the
+        /// sample's loop unit in <see cref="LoopTurnBack.KnobShiftSeconds"/>, the value the flight
+        /// engine stamps on the ghost at the same loop time. Debris on a unit member's clock takes
+        /// the member's. Pure apart from the cache.
+        /// </summary>
+        internal static LoopTurnBack ResolveSampleLoopTurnBack(
+            int index, double liveUT, double sampleUT,
+            IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units,
+            LoopTurnBackBodiesCache cache)
+        {
+            LoopTurnBack turnBack = ResolveSampleReplayTurnBack(
+                index, liveUT, sampleUT, trajectories, units, cache);
+            // No bodies: the sample is not on a loop clock, so its unit's launch says nothing of it.
+            if (turnBack.Bodies != null)
+                turnBack.KnobShiftSeconds = ComputeUnitMemberBodyFixedShiftSeconds(
+                    ResolveKnobClockIndex(index, trajectories, units), liveUT, sampleUT, units);
+            return turnBack;
+        }
+
+        /// <summary>The index whose loop unit times <paramref name="index"/>: itself for a unit
+        /// member, the member it rides for loop-synced debris. Pure.</summary>
+        private static int ResolveKnobClockIndex(
+            int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+        {
+            if (units == null || units.IsMember(index)
+                || trajectories == null || index < 0 || index >= trajectories.Count)
+                return index;
+            int parentIdx = trajectories[index]?.LoopSyncParentIdx ?? -1;
+            return parentIdx >= 0 ? parentIdx : index;
+        }
 
         /// <summary>
-        /// The turn-back of a map / Tracking Station / KSC sample: a recording the sample seam
+        /// The turn-back of a map / Tracking Station / KSC sample, without the knob: a recording the sample seam
         /// mapped onto a loop clock (<paramref name="sampleUT"/> differs from
         /// <paramref name="liveUT"/>, ResolveTrackingStationSampleUT) replays with offset
         /// <c>liveUT - sampleUT</c> over its replay set's bodies; every other recording is
         /// sampled at the live UT and gets the default (nothing turned). Pure apart from the cache.
         /// </summary>
-        internal static LoopTurnBack ResolveSampleLoopTurnBack(
+        private static LoopTurnBack ResolveSampleReplayTurnBack(
             int index, double liveUT, double sampleUT,
             IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units,
             LoopTurnBackBodiesCache cache)
@@ -517,7 +551,7 @@ namespace Parsek
                 + " surface=" + (s.Surface ?? "?")
                 + " shiftSeconds=" + s.ShiftSeconds.ToString("F1", ic)
                 + " deg=" + s.Degrees.ToString("F1", ic)
-                + " (orbit-only body: the body-fixed stretch is drawn with its orbit)";
+                + " (the body-fixed stretch is drawn with its orbit)";
         }
 
         /// <summary>

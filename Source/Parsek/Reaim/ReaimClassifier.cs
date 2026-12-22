@@ -83,6 +83,21 @@ namespace Parsek.Reaim
         // when it never ran). Diagnostic only.
         public string LandingTurnDecline;
 
+        // Departure turn (OrbitDepartureTurn.DecideEligibility, plan-reaim-departure-restitch.md
+        // section 6): stamped by MissionLoopUnitBuilder after every hold of the unit is settled, when
+        // each window's launch-side orbits may turn by psiD about the launch planet's axis and the
+        // launch move to when the planet stands psiD further round. Independent of both arrival stamps. Read by no
+        // solve and no clock while OrbitDepartureTurn's switch is off.
+        public bool DepartureTurnEligible;
+
+        // The first failing reason when DepartureTurnEligible is false after the stamp ran (null when
+        // it never ran). Diagnostic only.
+        public string DepartureTurnDecline;
+
+        // True when an eligible unit's window 0 must keep today's departure
+        // (OrbitDepartureTurn.FirstCopyHasRoom is false). Every later window is free of it.
+        public bool DepartureTurnNoRoomBeforeFirst;
+
         // The loop riders (dropped stages) of a landing-turn plan whose orbit pieces on the target
         // follow the ship (OrbitArrivalTurn.ClassifyLandingRider, todo
         // REAIM-LANDING-DROPPED-STAGE-TURN); null or empty when none or not eligible. Carried to the

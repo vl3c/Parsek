@@ -33,13 +33,13 @@ tier = "operator"
 #     decouple part=radialDecoupler`: the pod and the TT-38K probe stand are both controllable, so
 #     the split authors a Rewind Point with two slots (IR-3 / RW-25 measured `slots=2
 #     controllablePids=2`). The pod stays the active vessel (its Mk1 pod is the craft's root).
-#   * the hop, RW-11's measured profile: activate the Flea at 1120, the chute at 1167, landed on
-#     KSC grass by 1310, all at 1x. The atmospheric run lasts well over 120 s
+#   * the hop, RW-11's measured profile: activate the Flea at 1075, the chute at 1122, landed on
+#     KSC grass 143.4 s after the light (about 1218), all at 1x. The atmospheric run lasts well over 120 s
 #     (`BriefSectionMaxSeconds`), so it is not a surface graze, and the landing boundary is not the
 #     launch-site departure, so the commit's optimizer pass splits the pod's recording there
-#     (`Split candidate (SurfaceInvolved)`). The pod then sits landed until 1340, so the second
+#     (`Split candidate (SurfaceInvolved)`). The pod then sits landed until 1240 (over 20 s), so the second
 #     half clears the optimizer's 5 s minimum.
-#   * `PartAction explode part=mk1pod.v2` at ~1340: the pod's slot ends Destroyed, an open
+#   * `PartAction explode part=mk1pod.v2` at ~1240: the pod's slot ends Destroyed, an open
 #     Unfinished Flight. The stand is still alive on the pad, so no post-destruction dialog
 #     (`not all leaves terminal`, SURV-2's line).
 #   * ExitToSpaceCenter: the silent scene-exit auto-commit, the commit promotion, then the
@@ -112,17 +112,17 @@ steps = [
   { cmd = "ListHandles",  args = { kind = "active" }, label = "a",              expect = "OK" },
   { cmd = "MissionMark",  args = { label = "ssc1-decoupled-${a.tree}" },        expect = "OK" },
   # ---- the hop: RW-11's profile, landed on KSC grass ----
-  { cmd = "WarpToUT",     args = { ut = "1120", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",     args = { ut = "1075", maxRate = "1" },                expect = "OK", budget = 120 },
   { cmd = "PartAction",   args = { button = "activate", part = "solidBooster.sm.v2" }, expect = "OK" },
-  { cmd = "WarpToUT",     args = { ut = "1167", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",     args = { ut = "1122", maxRate = "1" },                expect = "OK", budget = 120 },
   { cmd = "PartAction",   args = { button = "chute", part = "parachuteSingle" }, expect = "OK" },
-  { cmd = "WarpToUT",     args = { ut = "1310", maxRate = "1" },                expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",     args = { ut = "1233", maxRate = "1" },                expect = "OK", budget = 240 },
   { cmd = "PartAction",   args = { button = "inspect", part = "mk1pod.v2" }, label = "landed", expect = "OK" },
-  { cmd = "WarpToUT",     args = { ut = "1340", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",     args = { ut = "1240", maxRate = "1" },                expect = "OK", budget = 120 },
   # ---- the pod destroyed on the ground: an open Unfinished Flight ----
   { cmd = "MissionMark",  args = { label = "ssc1-before-explode" },             expect = "OK" },
   { cmd = "PartAction",   args = { button = "explode", part = "mk1pod.v2" },    expect = "OK" },
-  { cmd = "WarpToUT",     args = { ut = "1350", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",     args = { ut = "1250", maxRate = "1" },                expect = "OK", budget = 120 },
   { cmd = "PartAction",   args = { button = "inspect", part = "mk1pod.v2" },    expect = "REJECTED" },
   { cmd = "ListHandles",  args = { kind = "rewindpoints" }, label = "r",        expect = "OK" },
   { cmd = "MissionMark",  args = { label = "ssc1-after-crash-${r.count}" },     expect = "OK" },

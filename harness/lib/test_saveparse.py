@@ -1736,6 +1736,25 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "db1bb850768542ab8bebe1682b2da667"],
             "schemaGeneration": 4,
         },
+        # --- TWO STATIONS ON DIFFERENT ORBITS, A COAST UNDER ONE LAP BETWEEN THEM --
+        # PROVENANCE: station-direct-recorded <- PHC-1-station-direct-coast-record,
+        # run 2026-12-22_0559, PASS attempt 1, --keep-parsek. station-phasing-recorded's
+        # flight with a direct transfer: the tug's coast is one on-rails orbit segment of
+        # 870.5 s (0.45 of a lap) in recording 7cf9ba6a, so no whole lap can be repeated.
+        # 75 Ore taken at Station A and given to Station B: two docks, two undocks, seven
+        # recordings in one committed, unsealed tree; no route.
+        "station-direct-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 7,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 2,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 2, "Orbiting": 3},
+            "branchPoints": {"Dock": 2, "Undock": 2},
+            "minAuthoritativeSidecars": 24,
+            "recordingIds": ["e6c11e6cd03545399e7608354c127c08",
+                             "7cf9ba6a4a054634b29fddbb67cf2490",
+                             "49da8b4d380945949c60747b88390524"],
+            "schemaGeneration": 4,
+        },
         # --- A 1.0.5 SAVE WITH A LOST SWITCH LINK (SWL-2's host) ---------
         # PROVENANCE: fw24-switch-link-105 <- FW-24-watch-coasts-to-switch-child,
         # run 2026-12-16_2332 (a 1.0.5-shaped build, `parsekWrittenBy = 1.0.5.0`),
@@ -4814,6 +4833,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     RECORDED_FIXTURES["depot-route-recorded-career"] = RECORDED_FIXTURES["depot-route-recorded"]
     RECORDED_FIXTURES["bdock-recorded-career"] = RECORDED_FIXTURES["bdock-recorded"]
     RECORDED_FIXTURES["rover-route-recorded-career"] = RECORDED_FIXTURES["rover-route-recorded"]
+    # RVR-26's host, built by harness/tools/build_rover_relay_c_trimmed_only.py: one
+    # unfinished dock added to the launch recording's cargo windows, everything else the
+    # source's (gated by lib/test_build_rover_relay_c_trimmed_only.py).
+    RECORDED_FIXTURES["rover-relay-c-trimmed-only"] = RECORDED_FIXTURES["rover-relay-c-recorded"]
     # The far-body timeline lanes' career host (FAR-1, FAR-3): the same builder over
     # duna-ike-recorded, so it pins its source's payload the same way.
     RECORDED_FIXTURES["duna-ike-recorded-career"] = RECORDED_FIXTURES["duna-ike-recorded"]

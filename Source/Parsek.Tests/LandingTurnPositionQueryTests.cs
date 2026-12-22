@@ -96,7 +96,7 @@ namespace Parsek.Tests
                 StringComparison.Ordinal);
             Assert.True(query >= 0 && conics > query && section > conics, "the section read follows the conics");
             int body = code.IndexOf("internal bool TryResolveLandingTurnSectionWorldPosition(", StringComparison.Ordinal);
-            Assert.Contains("TurnLoopWorldPositionBack(state, playbackUT, reaimed.LandingTurnBody, worldPos)",
+            Assert.Contains("TurnLoopWorldPositionBack(state, playbackUT, reaimed.LandingTurnBody, worldPos,",
                 code.Substring(body, 1800));
         }
     }

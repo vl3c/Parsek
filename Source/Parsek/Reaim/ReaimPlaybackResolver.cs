@@ -48,6 +48,10 @@ namespace Parsek.Reaim
             // spin-axis angle that built the shell endpoint. 0 when the window keeps today's look.
             // ResolveForFrame turns the terminal orbit LAN by the same angle.
             public double OrbitArrivalTurnDeg;
+            // The departure turn psiD (OrbitDepartureTurn) of this window. 0 when the window keeps
+            // today's departure; always 0 until BuildWindowSegments solves it (plan
+            // plan-reaim-departure-restitch.md, P5).
+            public double DepartureTurnDeg;
             // A later piece's entry (ReaimPlaybackResolver.Pieces.cs): its turned surface for the
             // window and the body-fixed turn it took. Unset on a member's entry.
             public OrbitArrivalTurn.TurnedPieceSurface PieceSurface;
@@ -71,6 +75,8 @@ namespace Parsek.Reaim
             public double CaptureShiftSeconds;
             /// <summary>The orbit-arrival turn psi (0 when the window keeps today's look).</summary>
             public double OrbitArrivalTurnDeg;
+            /// <summary>The departure turn psiD (0 when the window keeps today's look).</summary>
+            public double DepartureTurnDeg;
         }
 
         // Keyed by (member recording id, plan digest, synodic window). The member id is stable across
@@ -136,6 +142,10 @@ namespace Parsek.Reaim
         // deg, i.e. what BuildWindowSegments' shell solve would put in OrbitArrivalTurnDeg. Read only
         // on the BuilderOverrideForTesting path; null => 0.
         internal Func<string, long, double> ArrivalTurnOverrideForTesting;
+
+        // Test-only: the departure turn psiD the override builder's window carries, on the same terms;
+        // a window OrbitDepartureTurn.DeclineWindowBeforeSolve refuses gets 0 whatever it answers.
+        internal Func<string, long, double> DepartureTurnOverrideForTesting;
 
         /// <summary>True when this window's build solves the arrival shell for a LANDING (the plan
         /// was stamped landing-turn eligible and not orbit-turn eligible; the two are exclusive by
@@ -285,6 +295,7 @@ namespace Parsek.Reaim
             decision.ArrivalRestitchRotationDeg = entry.ArrivalRestitchRotationDeg;
             decision.CaptureShiftSeconds = entry.CaptureShiftSeconds;
             decision.OrbitArrivalTurnDeg = entry.OrbitArrivalTurnDeg;
+            decision.DepartureTurnDeg = entry.DepartureTurnDeg;
             return true;
         }
 
@@ -506,6 +517,7 @@ namespace Parsek.Reaim
             double captureShiftSeconds;
             double arrivalRestitchRotationDeg = 0.0;
             double orbitArrivalTurnDeg = 0.0;
+            double departureTurnDeg = 0.0;
             List<OrbitSegment> built;
             try
             {
@@ -521,6 +533,9 @@ namespace Parsek.Reaim
                             arrivalRestitchRotationDeg = RestitchRotationOverrideForTesting(memberId, window);
                         if (ArrivalTurnOverrideForTesting != null)
                             orbitArrivalTurnDeg = ArrivalTurnOverrideForTesting(memberId, window);
+                        if (DepartureTurnOverrideForTesting != null
+                            && OrbitDepartureTurn.DeclineWindowBeforeSolve(plan, window) == null)
+                            departureTurnDeg = DepartureTurnOverrideForTesting(memberId, window);
                     }
                     else
                     {
@@ -553,6 +568,7 @@ namespace Parsek.Reaim
                 RecordedArrivalUT = plan.RecordedArrivalUT,
                 ArrivalRestitchRotationDeg = arrivalRestitchRotationDeg,
                 OrbitArrivalTurnDeg = orbitArrivalTurnDeg,
+                DepartureTurnDeg = departureTurnDeg,
                 LastUse = ++useClock
             };
             cacheByKey[key] = entry;
