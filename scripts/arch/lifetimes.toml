@@ -217,6 +217,11 @@ default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
 
 [[type]]
+name = "Parsek.LiveBookedRows"
+default = "save"
+reason = "reset by ResetSaveScopedSessionState through LedgerOrchestrator (SaveScopedSessionResetTests)"
+
+[[type]]
 name = "Parsek.RewindContext"
 default = "load-transition"
 reason = "set by BeginRewind before a rewind's LoadGame and read by the OnLoad it causes; ResetSaveScopedSessionState clears a stale one"

@@ -29,6 +29,7 @@ namespace Parsek.Tests
             typeof(MilestoneStore),
             typeof(GameStateRecorder),
             typeof(LedgerOrchestrator),
+            typeof(LiveBookedRows),
             typeof(KspStatePatcher),
             typeof(ParsekScenario),
             typeof(InertRecordingTrees),

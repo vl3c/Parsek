@@ -177,7 +177,8 @@ namespace Parsek
         private Dictionary<uint, GhostChain> passGhostChains;
         private bool passGhostChainsBuilt;
         private bool pauseMenuOpen;
-        private readonly CareerLedgerClockCursor kscLedgerClock = new CareerLedgerClockCursor("ksc");
+        private readonly CareerLedgerClockCursor kscLedgerClock = new CareerLedgerClockCursor(
+            "ksc", passesWithoutRecalculation: LedgerOrchestrator.ClockPassesRecalculatedRowsOnly);
         internal static Action<GhostPlaybackState> PauseGhostAudioAction = GhostPlaybackLogic.PauseAllAudio;
         internal static Action<GhostPlaybackState> UnpauseGhostAudioAction = GhostPlaybackLogic.UnpauseAllAudio;
         internal static Func<int> PauseExplosionOneShotAudioAction = GhostPlaybackLogic.PauseExplosionOneShotAudio;
