@@ -165,6 +165,63 @@ namespace Parsek.Tests
             finally { ParsekScenario.ResetInstanceForTesting(); }
         }
 
+        // Todo PER-FRAME-COSTS-2026-12-22 (MAP2-4): the walk asks "has this run started" before it
+        // hashes the recording and collects its chain. On a career of a real one's shape, at heads
+        // before, inside and after it, the early answer is the one the forward pass reaches.
+        [Fact]
+        public void IsRunNotStarted_EqualsTheForwardPass_ForEveryRecordingAndHead()
+        {
+            RealCareerShape.Install(1);
+            try
+            {
+                IReadOnlyList<Recording> rows = RecordingStore.CommittedRecordings;
+                var starts = new Dictionary<string, GhostTrajectoryPolylineRenderer.ChainDataStart>(
+                    StringComparer.Ordinal);
+                GhostTrajectoryPolylineRenderer.CollectChainDataStarts(rows, starts);
+                var heads = new List<double> { -10.0, RealCareerShape.NowUT };
+                for (int i = 0; i < rows.Count; i += 9)
+                    heads.AddRange(new[] { rows[i].StartUT - 1.5, rows[i].StartUT - 0.5, rows[i].EndUT });
+                var run = new List<(int index, Recording rec)>();
+                int notStarted = 0, laterPieceOfAStartedChain = 0;
+                foreach (double head in heads)
+                    for (int i = 0; i < rows.Count; i++)
+                    {
+                        GhostTrajectoryPolylineRenderer.CollectChainRunMembers(rows, rows[i], i, run);
+                        double dataStart = double.PositiveInfinity;
+                        foreach (var m in run) dataStart = Math.Min(dataStart, m.rec.StartUT);
+                        bool pass = ForwardRenderWindow.ComputeForwardWindow(null, head, body => double.NaN,
+                                double.NegativeInfinity, dataStart).Reason
+                            == ForwardRenderWindow.ForwardStopReason.BeforeDataStart;
+                        Assert.Equal(pass, GhostTrajectoryPolylineRenderer.IsRunNotStarted(
+                            rows[i], head, starts, out GhostTrajectoryPolylineRenderer.ChainDataStart answer));
+                        Assert.Equal(dataStart, answer.StartUT);
+                        Assert.Equal(run.Count, answer.Members);
+                        if (pass) notStarted++;
+                        else if (head < rows[i].StartUT - 1.0) laterPieceOfAStartedChain++;
+                    }
+                Assert.True(notStarted > rows.Count);
+                Assert.True(laterPieceOfAStartedChain > 0);
+            }
+            finally { ParsekScenario.ResetInstanceForTesting(); }
+        }
+
+        // The walk itself needs Unity. catches: the early test moved behind the hash it saves, or
+        // asked before the legs were built once, for a loop's member or for a second head.
+        [Fact]
+        public void Walk_AsksForANotStartedRun_BeforeTheHash_OnlyOnceItsLegsAreBuilt()
+        {
+            string walk = GhostTrajectoryPolylineRendererSourceFiles.ReadAll(System.IO.Path.GetFullPath(
+                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                    "..", "..", "..", "..", "Parsek", "Display"))).Replace("\r\n", "\n");
+            int gate = walk.IndexOf(
+                "if (!hasSecondaryHead && polylineCache.ContainsKey(rec.RecordingId)\n"
+                + "                        && (loopUnits == null || !loopUnits.IsMember(recordingIndex)))",
+                StringComparison.Ordinal);
+            int ask = walk.IndexOf("if (IsRunNotStarted(rec, headUT, chainDataStarts,", StringComparison.Ordinal);
+            int hash = walk.IndexOf("RefreshForRecording(rec, surface, liveGapSampler);", StringComparison.Ordinal);
+            Assert.True(gate > 0 && ask > gate && hash > ask, $"gate={gate} ask={ask} hash={hash}");
+        }
+
         private static Dictionary<MapLineGhostHideReason, int> ComparePass(
             IReadOnlyList<Recording> rows, HashSet<string> looping)
         {
