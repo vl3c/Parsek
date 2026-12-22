@@ -1490,9 +1490,13 @@ class CommittedSpecUsageTests(unittest.TestCase):
             2815888106,   # `Ast. MII-526`, FLIGHTSTATE index 0
         ),
         # EVA-10 removes the same index-0 asteroid so the landed Kerbal X lander
-        # (2708531065) is what the Space Center save it reloads into FLIGHT focuses.
+        # (2708531065) is what the Space Center save it reloads into FLIGHT focuses. FW-38
+        # removes the recorded launch's three pad clamps so a fresh rocket can stand there.
         "mun-landing-recorded": (
             2815888106,   # `Ast. MII-526`, FLIGHTSTATE index 0
+            520468236,    # `Kerbal X Debris`, pad clamp
+            3202757057,   # `Kerbal X Debris`, pad clamp
+            3762405460,   # `Kerbal X Debris`, pad clamp
         ),
         # EVA-15 removes the index-0 asteroid so a Space Center save written after the
         # rewind strips Kerbal X focuses the first pad `Kerbal X Debris` (1365670035).

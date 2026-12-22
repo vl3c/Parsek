@@ -21,6 +21,17 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~FAR-WATCH-PULLS-A-CLAMPED-SHIP: a far watch that ends before the ship was unloaded pulls a rocket on its launch clamps out of place~~ DONE 2026-12-22 (filed the same day from lane FW-30's INVALID at 7f21d8fad6; far watch, rare in unmodded play; branch `claude/review-clamp-far-watch`, 1.0.6; xUnit `FarWatchClampedShipTests`; lane FW-38 never flown)
+
+- What happened: FW-30's ship is one leftover launch clamp on the pad. The far watch ended at once (`ghost came near the ship`), and after the hand-back the clamp stood 299 m up. The next watch read that as its rest height, found no ground under it (`terrain under the ship never answered in 1500 ticks; releasing the hold`), let go of it, and it moved another 29.6 km.
+- Cause, from stock code (decompiled 1.12.5) and that log: `LaunchClamp.SetJoint` pins the clamp to a fixed world point. Stock removes the pin on `OnVesselPack`, a message that only the root part's object gets (`Vessel.GoOnRails`), so the clamps of a real rocket keep their first pin for as long as the ship is loaded. `FloatingOrigin.setOffset` moves bodies and vessels, not pins. Stock itself never shifts the origin beside a landed ship (`Krakensbane.SafeToEngage`); the far watch does (`RecentreOriginOnDrone`, since PR #3011). At the hand-back the drone stands 300 m above the ship, so the pins end up 300 m above the ground and pull when the ship comes off rails.
+- Who meets it: a landed ship with clamps (or a base docked to one), or with a standing kerbal beside it (`KerbalEVA.anchorJoint` is not removed on rails either), that is still loaded when the watch hands back. In unmodded play stock unloads the ship within a few ticks of the first follow, so the watch must end before that; with a mod that widens the unload range it would be every watch. A ship that unloaded is rebuilt with fresh pins (FW-6, FW-22, FW-24 green). Ground anchors, deployed science and flags remove their own pins on rails.
+- Fix: (1) a landed or splashed ship that is still loaded when the hand-back starts unloads first: the drone goes past the ship's own unload range, stock unloads it, then the drone goes beside it and it loads with fresh pins (`BeginShipUnloadFirst` / `StepShipUnloadFirst`, design-far-watch.md 7.2 step 1). Not for debris stock has marked for its KSC clean-up (it would be removed at the unload), nor when the drone would leave half the body's sphere of influence behind. (2) A ship whose ground never answers is never released: the player gets the camera and the map, the ship stays on rails with its controls locked (as in stock's own ground wait) until the ground answers (`TickGroundHold`), and the ground ray starts 500 m up and reaches past the height the ship rested at.
+- Not covered: the drone lost to a crash while the ship is still loaded (`ResolveAbort`) and the in-game test runner's reset hand focus straight back to the loaded ship, with no unload. A ship whose ground never answers at all stays on rails until the player leaves the scene.
+- Flown 2026-12-22: on 980497856 FW-38's Kerbal X was thrown off the pad at up to 1,695 m/s, was 1.6 km away after 50 physics ticks and lost 4 of its 73 parts; on the fix (8f72e6611, b8062843b) it stands within 0.04 m and 0.01 m with all 73. FW-30, re-timed for PR 3098's loop turn-back, is green on both (copies at 318 km and 80.2 km); FW-6, FW-22 and FW-24 too. FW-20's `CameraSurvivesGhostRetire` was red on main as well (PR 3397 keeps the camera beside a ghost not drawn yet); the cell now waits for the ghost.
+
+---
+
 ## ~~SAVE-LOCKED-FILE-DROPS-FLIGHT~~: one recording file that cannot be written leaves the whole flight in progress out of the save [FILED 2026-12-22 from the project review, finding REC3-1; FIXED 2026-12-22 on branch `flight-file-loss` (1.0.6); xUnit `UnwritableFlightMemberTests`, `SidecarLockRetryTests`, `SaveActiveTreeSidecarPlanTests`; save, medium-high, rare]
 
 - What: nothing was lost in the session, but F5 then F9, or a crash after an autosave, lost the recording of every vessel of that flight up to the save. A member that loaded without its file (`trajectory-missing`, no data) made every later save do the same.
@@ -354,6 +365,12 @@ Small items, listed only here ("once" = read once, not checked again):
 - First version flown red on 068c145b2 (FLY-7 and FLY-1): it learned that the load ran from `__runOriginal` in a Harmony postfix, which is always false there, so every click was dropped. It now hears it from `HighLogic_LoadScene_Outcome_Patch` (entry MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS).
 - Flight owed: FLY-7 green (`cleared: ... reason=consumed-into-segment ageS=<15 or more>`), with FLY-1 to FLY-6 as guards.
 
+- Cause: `StockActionIntentMarker` (about 85) drops the Fly click after 10 s of real time, and nothing else arms a recording for a ship in orbit.
+- Checked 2026-12-22: the code path is real, but no lane or doc says how long click to flight takes on a real install, so it is not proven that it ever happens. The intent lines now print it: `ageS=` on `intent kept-armed on OnLoad` and on `cleared: ... reason=...`.
+- Read again after PRs 3419 to 3428: still reachable. The age is checked at `ParsekScenario.OnLoad` and again at the consume; only a ship in orbit or in the air is hit (a landed one starts recording at its take-off, click or not).
+- Flight: lane `FLY-7-ts-fly-slow-load` (FLY-3 with the flight load held 15 s by the test command, `loadStallSeconds`), flown RED 2026-12-22 on 6889e9293e as expected: `cleared: ... action=TrackingStationFly ... reason=stale-intent ageS=<over 15>` and 0 recordings. It proves the rule, not that a player's load takes that long: for that, read `ageS=` on `intent kept-armed on OnLoad` in a steam-mirror log.
+- If proven: start the clock at the load (S). Arming the first-change watch at every flight entry would also start recordings on plain loads, so not that.
+
 ---
 
 ## ~~SPAWN-BELOW-ZERO-ALTITUDE: a lander left in a deep basin of the Mun, Vall or Eeloo comes back in the air and falls [FILED 2026-12-22 from the project review, findings CRW-1 and CRW-3; vessel spawn, medium-high, few places]~~ DONE 2026-12-22 (branch `claude/review-endings`; xUnit; flight owed)
@@ -385,7 +402,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 - Cause: `SpawnCollisionDetector.ResolveSpawnOverlapBox` (about 1243) turns the test box along local up and ignores the recorded rotation. The 5 m padding covers rovers.
 - Wider than filed (geometry read 2026-12-22): the snapshot's position is the root part's, for a plane its cockpit at the nose, and the box's centre offset along the plane's length goes down instead of back. Around the Mallard's cockpit the box reaches about 8 m along one horizontal axis and 19 m along the other, on any heading, while the plane reaches 24 m behind its cockpit. So a craft standing under the rear fuselage is missed from 8 m behind the cockpit on one heading and from about 20 m on all; a craft in front is seen.
-- Proof: by reading. Flight: lane `SB-2-spawn-behind-parked-plane` (two Mallards in line, cockpits 16 m apart), authored, never flown. Expected red on 7f21d8fad: `SpawnBehindPlane fixture: ... endpointCheckBlocked=False`, `placed: penetratingPairs=<over 0>`, the cell FAILED with `the recorded plane appeared inside the plane parked behind it`.
+- Proof: by reading. Flight: lane `SB-2-spawn-behind-parked-plane` (two Mallards in line, cockpits 16 m apart), flown RED 2026-12-22 on 6889e9293e as expected: `SpawnBehindPlane fixture: ... endpointCheckBlocked=False`, `placed: penetratingPairs=<over 0>`, the cell FAILED with `the recorded plane appeared inside the plane parked behind it`.
 - Fix (S-M): use the spawn's world rotation for the box and its centre, and a cube when it is unknown.
 
 ---
@@ -478,7 +495,7 @@ Small items, listed only here ("once" = read once, not checked again):
 - Not a hold released early: a seated kerbal stays held until the ship is recovered.
 - Review follow-up, same day: the spawn that seats a held kerbal removed his stand-in from the roster whenever the roster called him Available, and after a rewind it calls everybody so. Now that stand-ins get their own seats, that deleted Mitcal while he sat in B when Jeb's flight A ended, or left a null in the crew when both flew one ship. `CrewReservationManager.CleanUpReplacement` (every caller) keeps a stand-in who is seated in the snapshot or aboard any real ship, live or saved: `Kept replacement '<name>' (status: Available, aboard "B" (pid=N) ...)`. The mapping is dropped as before.
 - And `VesselSpawner.AssignSpawnedCrew` marks the crew of a ship that loaded Assigned, as stock does where it crews a ship (`Part.AddCrewmember`, `RecoverAsset`); stock's next save did it anyway (`KerbalRoster.ValidateAssignments`), but until then the launch dialog at the Space Center offered a kerbal who sat in a ship that had just come back. Log: `Spawned crew Available -> Assigned (RespawnVessel): <names>`.
-- Tests: `KscCrewSwapTests`, `GapDeadEvaSpawnPathTests`, `CrewInventorySnapshotTests`. Flights owed: `EVA-23-flag-credit-at-space-center` (old code c39e90a61 red on `[CrewFlightLog] Restore: 'Jebediah Kerman' outcome=NotAboard`), and the re-pinned EVA-7 (old code red, the inventory goes to 'Mitcal Kerman') and EVA-21.
+- Tests: `KscCrewSwapTests`, `GapDeadEvaSpawnPathTests`, `CrewInventorySnapshotTests`. Flown 2026-12-22, all green on 7fda48a63: `EVA-23-flag-credit-at-space-center` (old code c39e90a61 red on `[CrewFlightLog] Restore: 'Jebediah Kerman' outcome=NotAboard`), and the re-pinned EVA-7 (old code red, the inventory goes to 'Mitcal Kerman') and EVA-21.
 
 ---
 
@@ -611,7 +628,7 @@ Small items, listed only here ("once" = read once, not checked again):
 - Cause: `WatchModeController.OnVesselSwitchComplete` and `DrawWatchModeOverlay` read `ghostStates[watchedRecordingIndex]`, the row's newest launch.
 - Built: both read `ResolveWatchedStateReadOnly()`. `FindWatchedGhostState()` was not used in the handler: it adopts another launch and retargets by itself. While the camera waits on its anchor (the hold at an end, or the wait for the next launch's ghost) a ship change puts it back on that anchor.
 - Tests: `WatchVesselSwitchRetargetTests` (the box by its source: OnGUI does not run headless).
-- Owed: the first flight of lane `WRC-2-watch-older-copy-ship-change` (a kerbal leaves the ship while launch 0 of WRC-1's loop is watched): `Watch focus (vessel-switch): ... source=overlap cycle=0`; the code before the fix (46ac55fb6^) logs `source=primary` there. The Watching box prints nothing to the log: a look at its distance stays owed.
+- Flown 2026-12-22, green: lane `WRC-2-watch-older-copy-ship-change` (a kerbal leaves the ship while launch 0 of WRC-1's loop is watched): `Watch focus (vessel-switch): ... source=overlap cycle=0`; the code before the fix (46ac55fb6^) logs `source=primary` there. The Watching box prints nothing to the log: a look at its distance stays owed.
 
 ---
 
@@ -667,11 +684,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## ~~LOOP-RESET-KEEPS-OLD-COLOURS: a looping ghost starts its next run with lit cabin lights and a charred heat shield~~ DONE 2026-12-22 (branch `claude/review-small-b`, a flight owed) [FILED 2026-12-22 from the project review, findings GPE2-1 and GPE2-2; ghosts, medium]
+## ~~LOOP-RESET-KEEPS-OLD-COLOURS: a looping ghost starts its next run with lit cabin lights and a charred heat shield~~ DONE 2026-12-22 (branch `claude/review-small-b`) [FILED 2026-12-22 from the project review, findings GPE2-1 and GPE2-2; ghosts, medium]
 
 - GPE2-1: `ResetForLoopCycle` cleared the state but wrote no material. `ReapplySpawnTimeModuleBaselinesForLoopCycle` now calls `ResetColorChangersToBuild` before the snapshot baselines, which light a lamp that was on at the start again; the seam handover's own call is gone, it runs the same reset.
 - GPE2-2 (ReStock's scanner screen): `CollectGhostOwnedMaterials` lists the colours a deployable's clip drives, so the reentry build no longer disconnects them.
-- Tests: `LoopCycleColourResetTests`. Owed: one H36 flight, whose new cell `LoopCycleResetPutsPartColoursBack` reads both colours off a real ghost's material after the loop reset; the code before the fix (562ebeeda^) fails it with `the new loop cycle keeps the last cycle's lit cabin light`. GPE2-2 needs a ReStock install and is not in it.
+- Tests: `LoopCycleColourResetTests`. Flown 2026-12-22, H36 green 12 / 12 and red on the old code: its new cell `LoopCycleResetPutsPartColoursBack` reads both colours off a real ghost's material after the loop reset; the code before the fix (562ebeeda^) fails it with `the new loop cycle keeps the last cycle's lit cabin light`. GPE2-2 needs a ReStock install and is not in it.
 
 ---
 
