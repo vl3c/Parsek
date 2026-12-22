@@ -54,7 +54,7 @@ namespace Parsek.Tests
         }
 
         private const string Marked = "racecommand status: mark=true active=true reason=race raceId=" + RaceId
-            + " playerId=" + LocalPlayerId + " slot=2 session=true race=Mun or Bust name=Vera look=1 ";
+            + " playerId=" + LocalPlayerId + " slot=2 session=true race=Mun or Bust testGame=false name=Vera look=1 ";
 
         [Fact]
         public void ASinglePlayerSave()
@@ -80,10 +80,21 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ATestGame()
+        {
+            ConfigNode race = RaceCfg();
+            race.AddValue("testGame", "True");
+            RaceSession session = RaceSession.Open(RaceSessionTests.Link(),
+                new InMemoryRaceFolder().With("local.cfg", LocalCfg(sharedFolder: null)).With("race.cfg", race));
+            Assert.Contains(" race=Mun or Bust testGame=true name=",
+                Line(true, true, "race", session.Link, session, session.Runtime.ReadStatus(null)));
+        }
+
+        [Fact]
         public void ARaceWithNoFilesAtAll()
         {
             RaceSession session = RaceSession.Open(RaceSessionTests.Link(), new InMemoryRaceFolder());
-            Assert.EndsWith("session=true race=none name=none look=-1 lastSync=none folder=missing",
+            Assert.EndsWith("session=true race=none testGame=none name=none look=-1 lastSync=none folder=missing",
                 Line(true, true, "race", session.Link, session, session.Runtime.ReadStatus(null)));
         }
 

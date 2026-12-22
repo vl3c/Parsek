@@ -6219,6 +6219,7 @@ OK payload, in this order; a field with nothing to say reads `none`:
 | `raceId` `playerId` `slot` | with a readable mark | the race mark's ids and this save's site, 0 to 3 |
 | `session` | always | whether a race session is attached; false ends the payload |
 | `race` | session | the race's name from the local `race.cfg` copy |
+| `testGame` | session | whether the race is a test game, from the same copy (`none` without one) |
 | `name` `look` | session | this player's display name and look (0 to 3, -1 unknown) |
 | `lastSync` | session | the stamp of the last sync |
 | `folder` | session | `ok`, `missing` (none named, or its path is not safe), `other-race`, `no-race:<why>` (its `race.cfg` does not read); `missing` and `other-race` end the payload |
@@ -6259,6 +6260,11 @@ refuses while a player's record has not arrived), `as=` as above. To start over 
 `startOverPlayerId=<player id>` takes the place of `name=` and `look=`: the seat keeps its own, so
 either beside it is `racesetup-arg-invalid`. The race file gives the mode, the difficulty, the part
 sets and the sites, and the site is the first free one of 1 to 3 (0 is the creator's).
+
+**Test game.** Every race this verb creates is one (`testGame = True` in `race.cfg`, multiplayer
+R1-23): its flights score although a tool flew them, and every player sees "- Test game" after its
+name. There is no argument for it, and nothing a player can reach sets it
+(`GrepAuditTests.RaceTestGame_OnlyTheAutomationSeamAsksForOne`).
 
 **Behavior.** TWO-PHASE on `NewGame`'s machinery, `RequiresGameLoaded`, 300 s. At the Space Center
 it asks the race's own checks first, so a refusal leaves the loaded game alone, and then `NewGame`'s

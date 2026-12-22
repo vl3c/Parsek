@@ -10,7 +10,7 @@ namespace Parsek
     {
         /// <summary>The save's folder name.</summary>
         internal string Save;
-        /// <summary>The game's name; the save's when the game's files beside it are missing.</summary>
+        /// <summary>The game's title; the save's when the game's files beside it are missing.</summary>
         internal string Title;
         /// <summary>The player's name in the game; null when unknown.</summary>
         internal string PlayerName;
@@ -124,7 +124,7 @@ namespace Parsek
             row.GameMode = link.GameMode;
             bool ownRace = race != null && race.RaceId == link.RaceId;
             if (ownRace)
-                row.Title = race.Name;
+                row.Title = race.Title;
             row.PlayerName = local?.DisplayName;
             if (!ownRace || local == null)
                 row.Problem = NoteFilesMissing;

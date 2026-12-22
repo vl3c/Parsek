@@ -64,6 +64,7 @@ namespace Parsek.TestCommands
                 return fields;
 
             add("race", session.Manifest != null ? session.Manifest.Name : None);
+            add("testGame", session.Manifest != null ? Bool(session.Manifest.TestGame) : None);
             add("name", session.DisplayName ?? None);
             add("look", Int(session.Look));
             add("lastSync", session.Local != null && session.Local.LastSyncRealTime != null

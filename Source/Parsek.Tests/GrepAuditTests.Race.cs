@@ -1904,6 +1904,59 @@ namespace Parsek.Tests
             }).ToArray());
         }
 
+        // ------------------------------------------------------------------ the test game key (R1-23)
+
+        /// <summary>
+        /// Every place in <paramref name="files"/> that gives a <c>TestGame</c> member a value: an
+        /// assignment (a statement or an object initializer; <c>==</c> is a read) or an <c>out</c> / <c>ref</c>
+        /// argument, as <c>file: text</c>.
+        /// </summary>
+        internal static List<string> RaceTestGameSetters(IEnumerable<KeyValuePair<string, string>> files)
+        {
+            var set = new Regex(
+                @"(?<![A-Za-z0-9_])@?TestGame\s*(?:[|&^]?=(?![=>])[^;,}]*|(?=\s*[,)])(?<=(?:out|ref)\s+[A-Za-z0-9_.@]*))",
+                RegexOptions.CultureInvariant);
+            var found = new List<string>();
+            foreach (var file in files)
+            {
+                if (!file.Value.Contains("TestGame") && !file.Value.Contains("\\u")) continue;
+                foreach (Match m in set.Matches(RaceLexFile(file.Key, "", file.Value).MaskedText))
+                    found.Add(file.Key.Substring("Source/Parsek/".Length) + ": " + Regex.Replace(m.Value, @"\s+", " ").Trim());
+            }
+            found.Sort(StringComparer.Ordinal);
+            return found;
+        }
+
+        [Fact]
+        public void RaceTestGame_OnlyTheAutomationSeamAsksForOne()
+        {
+            // A test game's flights score although a tool flew them (design 7.12), so no window a
+            // player can reach may make one.
+            Assert.Equal(new[]
+            {
+                "RaceCore/RaceCreatePlan.cs: TestGame = request.TestGame",
+                "RaceCore/RaceManifest.cs: TestGame",
+                "TestCommands/ParsekTestCommandAddon.RaceSetup.cs: TestGame = true",
+            }, RaceTestGameSetters(RaceProductionSources()).ToArray());
+        }
+
+        [Fact]
+        public void RaceTestGame_PlantedSetters_AreFound()
+        {
+            var files = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("Source/Parsek/UI/A.cs",
+                    "// r.TestGame = true;\nclass A { string s = \"TestGame = true\"; bool x = m.TestGame == true; bool TestGame => m.TestGame; }\n"),
+                new KeyValuePair<string, string>("Source/Parsek/UI/B.cs", "class B { void F() { r.@TestGame\n= true; } }\n"),
+                new KeyValuePair<string, string>("Source/Parsek/UI/C.cs", "class C { object o = new R { TestGame = x, Look = 1 }; }\n"),
+                new KeyValuePair<string, string>("Source/Parsek/UI/D.cs", "class D { void F() { Read(out r.TestGame, 1); r.TestGame |= y; G(m.TestGame); } }\n"),
+            };
+            Assert.Equal(new[]
+            {
+                "UI/B.cs: @TestGame = true", "UI/C.cs: TestGame = x", "UI/D.cs: TestGame", "UI/D.cs: TestGame |= y",
+            }, RaceTestGameSetters(files).ToArray());
+        }
+
         // ------------------------------------------------------------------ the freeze gate (R1-25)
 
         /// <summary>A write of a file: a write member of a race folder port through any receiver
