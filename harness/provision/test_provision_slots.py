@@ -168,7 +168,9 @@ class ReadSlotLocksTests(unittest.TestCase):
                 ".ksp-slot-stock-tree-2.lock": "",
                 ".ksp-slot-stock-minimal.lock.stale-7": json.dumps({"pid": 7}),
                 ".ksp-slot-stock-minimal-2.lock.tmp-8": json.dumps({"pid": 8}),
-                ".ksp-slot-bogus.lock": json.dumps({"pid": 9}),
+                # A profile only another branch's checkout lists is still a live flight.
+                ".ksp-slot-other-branch-profile.lock": json.dumps({"pid": 9}),
+                ".ksp-slot-Not A Slot.lock": json.dumps({"pid": 11}),
                 ".ksp-machine.lock": json.dumps({"pid": 10}),
                 ".ksp-slot-modded-compat.lock": "{not json",
             }
@@ -176,8 +178,10 @@ class ReadSlotLocksTests(unittest.TestCase):
                 with open(os.path.join(auto, name), "w") as fh:
                     fh.write(body)
             states = {s.slot: s for s in machinelock.read_slot_locks(um)}
-            self.assertEqual(sorted(states), ["modded-compat", "stock-minimal", "stock-tree-2"])
+            self.assertEqual(sorted(states), ["modded-compat", "other-branch-profile",
+                                              "stock-minimal", "stock-tree-2"])
             self.assertEqual(states["stock-minimal"].lock["pid"], 5)
+            self.assertEqual(states["other-branch-profile"].lock["pid"], 9)
             self.assertTrue(states["stock-tree-2"].empty)
             self.assertIsNone(states["modded-compat"].lock)
             self.assertFalse(states["modded-compat"].empty)
