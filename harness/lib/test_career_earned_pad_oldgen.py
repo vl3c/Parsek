@@ -17,8 +17,9 @@ import importlib.util
 import os
 import re
 import sys
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _HARNESS = os.path.dirname(_HERE)
@@ -143,7 +144,9 @@ class CareerEarnedPadOldGenFixtureTests(unittest.TestCase):
 
     def test_the_sidecars_of_both_recordings_are_present(self):
         rec_dir = os.path.join(FIXTURE_DIR, "Parsek", "Recordings")
-        for rid in self._tree_recording_ids():
+        rids = self._tree_recording_ids()
+        self.assertEqual(2, len(rids))
+        for rid in rids:
             self.assertTrue(os.path.isfile(os.path.join(rec_dir, rid + ".prec")), rid)
 
 
@@ -152,8 +155,7 @@ class GC3SpecFixtureSyncTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        with open(SPEC_PATH, "rb") as fh:
-            cls.spec = tomllib.load(fh)
+        cls.spec = load_toml(SPEC_PATH)
         cls.builder = _load_builder()
         cls.lines = _lines(FIXTURE_SFS)
         cls.rows = _ledger_rows(_lines(FIXTURE_LEDGER))

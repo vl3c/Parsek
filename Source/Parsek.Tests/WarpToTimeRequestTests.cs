@@ -184,10 +184,9 @@ namespace Parsek.Tests
             var callers = new List<string>();
             foreach (string path in Directory.GetFiles(ParsekSourceRoot(), "*.cs", SearchOption.AllDirectories))
             {
-                string text = SourceTextCache.ReadAllText(path);
-                // The strip is the slow half, and it only removes text.
-                if (text.IndexOf("WarpToTimeRequest.DropAll(", StringComparison.Ordinal) < 0) continue;
-                string prepared = SourceScanText.StripCommentsAndMaskLiterals(text);
+                string raw = SourceTextCache.ReadAllText(path);
+                if (!SourceScanText.HoldsAny(raw, "WarpToTimeRequest.DropAll(")) continue;
+                string prepared = SourceScanText.StripCommentsAndMaskLiterals(raw);
                 int n = Occurrences(prepared, "WarpToTimeRequest.DropAll(");
                 for (int i = 0; i < n; i++)
                     callers.Add(Path.GetFileName(path));
@@ -237,7 +236,7 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(ParsekSourceRoot(), fileName);
             Assert.True(File.Exists(path), "Source file not found at " + path);
-            return SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            return SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
         }
 
         private static string Body(string prepared, string signatureFragment)

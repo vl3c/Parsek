@@ -3,7 +3,7 @@
 
 Usage:
     python3 scripts/ci_test_timings.py RESULTS [RESULTS ...] [--top N] [--csv DIR]
-        [--summary FILE] [--budget SECONDS [--allowlist FILE]]
+        [--summary FILE] [--budget SECONDS [--allowlist FILE] [--recheck SCRIPT]]
         [--shard-weights FILE [--shard-weights-min SECONDS]]
 
 RESULTS is either the xUnit v2 console XML (`xunit.console.exe ... -xml FILE`,
@@ -48,15 +48,28 @@ deleted, or filtered out of this run; drop it if it is gone). Keep the budget
 for the slowest runner CI uses: a test pinned at 8 s on a fast box can take
 over 10 s on a busy one.
 
+`--recheck SCRIPT` (with --budget) gives a test that ran over the budget a
+second measurement before it fails the run. The times are wall time, and the
+PC runs up to three test jobs at once, so a loaded box reds tests that take a
+second on a quiet one (four pull requests that touched no test were red that
+way on 2026-12-21, each on different names). The script (scripts/cloud-test.sh,
+started with CLOUD_TEST_NO_BUILD=1 and CLOUD_TEST_SHARDS=1) runs just the
+methods of the tests over the budget, one after another in one process, and a
+test fails the gate only when it is over the budget again. A test that did not
+pass or did not run in the second measurement still fails: nothing was shown
+for it. A test that is slow by itself is over both times.
+
 The work is split into pure functions (parse -> aggregate -> render, and
-parse_allowlist -> evaluate_budget -> render_budget) so each part is tested on
-its own.
+parse_allowlist -> evaluate_budget -> apply_recheck -> render_budget) so each
+part is tested on its own.
 """
 
 import argparse
 import csv
 import os
+import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 
 THRESHOLDS = (10.0, 1.0, 0.1)
@@ -329,6 +342,56 @@ def evaluate_budget(tests, budget, pins, growth=GROWTH_FACTOR):
             "under": sorted(under, key=by_time), "absent": sorted(absent, key=by_time)}
 
 
+def method_filters(offenders):
+    """The `-method` arguments that select the offenders' test methods: a
+    Theory case is selected with every case of its method (xunit.console has
+    no filter by argument)."""
+    methods = sorted({name.split("(", 1)[0] for name, _seconds in offenders})
+    args = []
+    for method in methods:
+        args += ["-method", method]
+    return args
+
+
+def apply_recheck(result, rechecked):
+    """`result` with every offender that passed within the budget in the second
+    measurement moved to `cleared` [(name, first seconds, second seconds)]. An
+    offender that is over the budget again, did not pass, or is not in
+    `rechecked` stays one; `again` holds its second time, None when it has
+    none."""
+    second = {}
+    for test in rechecked:
+        key = budget_key(test.name)
+        passed = test.result.lower() in ("pass", "passed")
+        seconds, was_passed = second.get(key, (-1.0, True))
+        second[key] = (max(seconds, test.seconds), was_passed and passed)
+    offenders, cleared, again = [], [], {}
+    for name, seconds in result["offenders"]:
+        time, passed = second.get(name, (None, False))
+        if passed and time <= result["budget"]:
+            cleared.append((name, seconds, time))
+        else:
+            offenders.append((name, seconds))
+            again[name] = time if passed else None
+    return dict(result, offenders=offenders, cleared=cleared, again=again)
+
+
+def run_recheck(script, offenders):
+    """The offenders' second measurement as a list of TestTiming, empty when
+    the run wrote no results (every offender then stays one)."""
+    with tempfile.TemporaryDirectory() as folder:
+        out = os.path.join(folder, "recheck.xml")
+        env = dict(os.environ, CLOUD_TEST_NO_BUILD="1", CLOUD_TEST_SHARDS="1")
+        print("Re-running %d tests over the budget on their own." % len(offenders), flush=True)
+        try:
+            # The exit code is not read: a test that fails here shows in the results.
+            subprocess.run([script] + method_filters(offenders) + ["-xml", out], env=env)
+            return parse_results(out)
+        except (OSError, ResultsError) as error:
+            print("ci_test_timings: the second measurement gave no results: %s" % error)
+            return []
+
+
 def render_budget(result, allowlist_path):
     budget = format_threshold(result["budget"])
     listed = allowlist_path or "the allowlist"
@@ -336,11 +399,21 @@ def render_budget(result, allowlist_path):
     if result["offenders"]:
         lines.append("FAIL: %d tests ran over the %s budget and are not on %s:"
                      % (len(result["offenders"]), budget, listed))
+        again = result.get("again", {})
         for name, seconds in result["offenders"]:
-            lines.append("  %9.2f s  %s" % (seconds, name))
+            note = ""
+            if name in again:
+                note = ("   (on its own: did not run or did not pass)" if again[name] is None
+                        else "   (on its own: %.2f s)" % again[name])
+            lines.append("  %9.2f s  %s%s" % (seconds, name, note))
         lines.append("  Make the test faster, or pin it: add `<display name><TAB><seconds>` to %s." % listed)
     else:
         lines.append("Budget: no unpinned test over %s." % budget)
+    if result.get("cleared"):
+        lines.append("Report: %d tests ran over %s in the suite and within it on their own (a busy box):"
+                     % (len(result["cleared"]), budget))
+        for name, seconds, second in result["cleared"]:
+            lines.append("  %9.2f s, then %.2f s  %s" % (seconds, second, name))
     if result["grown"]:
         lines.append("Report: %d pinned tests ran over %g times their pin:" % (len(result["grown"]), result["growth"]))
         for name, seconds, pin in result["grown"]:
@@ -371,6 +444,8 @@ def main(argv=None):
     parser.add_argument("--budget", type=float, metavar="SECONDS",
                         help="fail when a test not on the allowlist ran longer than this")
     parser.add_argument("--allowlist", metavar="FILE", help="tests pinned over the budget (with --budget)")
+    parser.add_argument("--recheck", metavar="SCRIPT",
+                        help="measure a test over the budget again on its own with this script (with --budget)")
     parser.add_argument("--shard-weights", metavar="FILE", help="write the class weights the sharded run balances by")
     parser.add_argument("--shard-weights-min", type=float, default=SHARD_WEIGHT_MIN, metavar="SECONDS",
                         help="leave out classes under this (default %g)" % SHARD_WEIGHT_MIN)
@@ -379,6 +454,8 @@ def main(argv=None):
     gating = args.budget is not None
     if args.allowlist and not gating:
         parser.error("--allowlist needs --budget")
+    if args.recheck and not gating:
+        parser.error("--recheck needs --budget")
 
     pins = {}
     if gating:
@@ -411,6 +488,9 @@ def main(argv=None):
         with open(args.shard_weights, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(render_shard_weights(agg, args.shard_weights_min))
     result = evaluate_budget(tests, args.budget, pins) if gating else None
+    if result is not None and result["offenders"] and args.recheck:
+        sys.stdout.flush()
+        result = apply_recheck(result, run_recheck(args.recheck, result["offenders"]))
     if result is not None:
         sys.stdout.write("\n" + render_budget(result, args.allowlist))
     if args.summary:

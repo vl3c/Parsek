@@ -51,7 +51,8 @@ namespace Parsek.Tests
                 string rel = Relative(repoRoot, file);
                 bool fileAllowed = IsUnderAllowedPrefix(rel, allowedPrefixes);
 
-                string[] lines = File.ReadAllLines(file);
+                if (!SourceScanText.HoldsAny(SourceTextCache.ReadAllText(file), "TerminalStateValue")) continue;
+                string[] lines = SourceTextCache.ReadAllLines(file);
                 for (int i = 0; i < lines.Length; i++)
                 {
                     string code = StripComment(lines[i]);
@@ -107,7 +108,8 @@ namespace Parsek.Tests
             foreach (string file in Directory.GetFiles(sourceRoot, "*.cs", SearchOption.AllDirectories))
             {
                 string rel = Relative(repoRoot, file);
-                foreach (string line in File.ReadAllLines(file))
+                if (!SourceScanText.HoldsAny(SourceTextCache.ReadAllText(file), "TerminalStateValue")) continue;
+                foreach (string line in SourceTextCache.ReadAllLines(file))
                 {
                     if (!RawAssignment.IsMatch(StripComment(line))) continue;
                     seen.Add(rel + " | " + line.Trim());
