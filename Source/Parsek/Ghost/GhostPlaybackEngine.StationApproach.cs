@@ -132,11 +132,13 @@ namespace Parsek
             int kept = 0;
             int dropped = 0;
             List<string> drop = null;
+            string firstDrop = null;
             foreach (KeyValuePair<string, StationApproachRuntime> kv in stationApproachRuntime)
             {
                 LoopStationApproachPlan before = FindApproachPlanForCarrier(previous, kv.Key);
                 LoopStationApproachPlan after = FindApproachPlanForCarrier(current, kv.Key);
-                if (before != null && before.IsSameApproach(after))
+                string difference = before == null ? "no plan before" : before.FirstDifference(after);
+                if (difference == null)
                 {
                     kept++;
                     continue;
@@ -144,6 +146,7 @@ namespace Parsek
                 if (drop == null)
                     drop = new List<string>();
                 drop.Add(kv.Key);
+                firstDrop = firstDrop ?? difference;
                 dropped++;
             }
             if (drop != null)
@@ -152,7 +155,8 @@ namespace Parsek
             ParsekLog.Verbose(LoopStationAnchor.Tag,
                 "unit set replaced: kept " + kept.ToString(CultureInfo.InvariantCulture)
                     + " station approach runtime(s) whose approach is unchanged, dropped "
-                    + dropped.ToString(CultureInfo.InvariantCulture));
+                    + dropped.ToString(CultureInfo.InvariantCulture)
+                    + (firstDrop != null ? " (" + firstDrop + ")" : ""));
         }
 
         /// <summary>The station approach plan whose carrier is <paramref name="carrierId"/> in
