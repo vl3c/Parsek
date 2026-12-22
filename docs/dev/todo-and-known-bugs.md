@@ -177,11 +177,12 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## FLY-INTENT-EXPIRES-ON-SLOW-LOAD: when a load takes over 10 seconds, Fly on a ship no mission owns may record nothing [FILED 2026-12-22 from the project review, finding FLT-4; flight entry, medium on slow installs]
+## FLY-INTENT-EXPIRES-ON-SLOW-LOAD: when a load takes over 10 seconds, Fly on a ship no mission owns may record nothing [FILED 2026-12-22 from the project review, finding FLT-4; flight entry, medium on slow installs; NEEDS A FLIGHT before any fix]
 
 - Cause: `StockActionIntentMarker` (about 85) drops the Fly click after 10 s of real time, and nothing else arms a recording for a ship in orbit.
-- Proof: by reading. Flight: a slow steam-mirror Fly on an unrecorded ship.
-- Fix (S): with nothing recording and no fresh rollout, arm the existing first-change watch at the end of the scene-entry steps (after TS-FLY-SKIPS-SCENE-SETUP), or start the clock at the load.
+- Checked 2026-12-22: the code path is real, but no lane or doc says how long click to flight takes on a real install, so it is not proven that it ever happens. The intent lines now print it: `ageS=` on `intent kept-armed on OnLoad` and on `cleared: ... reason=...`.
+- Flight: a steam-mirror Tracking Station Fly on an unrecorded ship in orbit. `reason=stale-intent ageS=<over 10>` and no recording prove it.
+- If proven: start the clock at the load (S). Arming the first-change watch at every flight entry would also start recordings on plain loads, so not that.
 
 ---
 
