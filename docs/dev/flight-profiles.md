@@ -24,8 +24,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 182 |
 | seam-only lanes | 708 |
-| LIVE-PROVEN date in status row | 760 |
-| no LIVE-PROVEN date | 130 |
+| LIVE-PROVEN date in status row | 769 |
+| no LIVE-PROVEN date | 121 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -133,7 +133,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | PBR | 1 | - | - | 1 | - | - | 1 |
 | PHC | 1 | - | - | 1 | - | 1 | 1 |
 | PLH | 2 | - | - | 2 | - | - | 2 |
-| PP | 25 | - | - | 25 | - | - | 13 |
+| PP | 25 | - | - | 25 | - | - | 22 |
 | PPB | 4 | - | - | 4 | - | - | 4 |
 | PSP | 1 | - | - | 1 | - | - | 1 |
 | PSW | 1 | 1 | - | - | - | - | 1 |
@@ -445,7 +445,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 598 | 150 | 517 | RF 30, RW 28, FW 27, V 27, B 25, PP 25, QL 25, EVA 20 +131 |
+| Kerbin | 598 | 150 | 526 | RF 30, RW 28, FW 27, V 27, B 25, PP 25, QL 25, EVA 20 +131 |
 | Mun | 95 | 15 | 85 | RW 24, V 8, FW 7, B 5, CS 5, RSQ 5, MRW 4, TP 4, SOI 3 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -2048,16 +2048,16 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | PP-15-part-parity-motion-modded | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-28 |
 | PP-16-part-parity-realchute-air | operator | b1-pad-craft | seam | Kerbin | - | RealChuteGhostVisual | AUTHORED 2026-12-20, NEVER FLOWN |
 | PP-17-part-parity-realchute-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-20, NEVER FLOWN |
-| PP-18-part-parity-tweakscale | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| PP-18-part-parity-tweakscale | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-22 |
 | PP-2-part-parity-modded | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-22 |
-| PP-20-part-parity-sspx-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-21-part-parity-nf-structure-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-22-part-parity-nf-power-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-23-part-parity-sspx-states | operator | eva2-lko-crewed | seam | Kerbin | warp | ModPartModules | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-24-part-parity-nf-structure-states | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-25-part-parity-nf-power-states | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-26-part-parity-dmagic-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-27-part-parity-dmagic-states | operator | eva2-lko-crewed | seam | Kerbin | warp | DMagicPartModules | AUTHORED 2026-12-22, NEVER FLOWN |
+| PP-20-part-parity-sspx-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-22 |
+| PP-21-part-parity-nf-structure-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-22 |
+| PP-22-part-parity-nf-power-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-22 |
+| PP-23-part-parity-sspx-states | operator | eva2-lko-crewed | seam | Kerbin | warp | ModPartModules | LIVE-PROVEN 2026-12-22 |
+| PP-24-part-parity-nf-structure-states | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-22 |
+| PP-25-part-parity-nf-power-states | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-22 |
+| PP-26-part-parity-dmagic-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-22 |
+| PP-27-part-parity-dmagic-states | operator | eva2-lko-crewed | seam | Kerbin | warp | DMagicPartModules | LIVE-PROVEN 2026-12-22 |
 | PP-3-part-parity-states-stock | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-22 |
 | PP-4-part-parity-states-modded | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-22 |
 | PP-5-part-parity-chutes-stock | operator | b1-pad-craft | seam | Kerbin | - | - | LIVE-PROVEN 2026-11-23 |

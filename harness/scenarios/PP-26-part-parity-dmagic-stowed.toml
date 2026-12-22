@@ -40,12 +40,12 @@ tier = "operator"
 # (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the
 # measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
-# (8)/(9) after the first flight: tier by measured p50 and a flight_efficiency.py check.
+# (8) Tier: operator, 169 s. (9) flight_efficiency.py check owed.
 #
-# AUTHORED 2026-12-22, NEVER FLOWN.
-description = "AUTHORED 2026-12-22 (todo DMAGIC-SCIENCE-REPLAY), NEVER FLOWN: part ghost parity of DMagic Orbital Science 1.4.3 on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# LIVE-PROVEN 2026-12-22 (run 2026-12-22_0358, PASS attempt 1, 169 s).
+description = "LIVE-PROVEN 2026-12-22 (todo DMAGIC-SCIENCE-REPLAY): part ghost parity of DMagic Orbital Science 1.4.3 on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-parts"
-tags = ["part-parity", "ghost-visual", "modded-parts", "PP-26"]
+tags = ["part-parity", "ghost-visual", "modded-parts", "flown", "PP-26"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -84,7 +84,7 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: never flown, no baseline. The instrument gates gate regardless.
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
 gating = false
 
 [expectations.logContracts]

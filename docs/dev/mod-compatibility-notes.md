@@ -181,8 +181,8 @@ and spool animations on large parts and its procedural fairing radii (not reprod
 come out at f squared. The ghost builder never reads the snapshot's `mirror`, with or without this mod.
 
 **Status:** xUnit-proven (`GhostPartScaleTests`, `PartParitySkinRulesTests`). Lane PP-18
-(`skins=scaled`, `modded-parts`, TweakScale Rescaled) flew once on 2026-12-22: every part alike by eye
-at half and double size, the lane itself not yet green. The other fork needs an install of its own.
+(`skins=scaled`, `modded-parts`, TweakScale Rescaled) is green since 2026-12-22 (run `2026-12-22_0403`): every part alike by eye
+at half and double size. The other fork is not flown: it needs an install of its own.
 
 ## Part modules of Station Parts Expansion Redux, Near Future and SystemHeat
 Parts whose motion or glow runs on the mod's own PartModule (todo MOD-PART-MODULE-REPLAY). The modules are matched by name and read by reflection, with no reference to a mod assembly; `ModPartModuleTable` (`Source/Parsek/Recording/ModPartModuleTable.cs`) holds everything that differs between them. Field names, clips and rates come from the decompiled mods (Station Parts Expansion Redux 2.0.11, Near Future Solar 1.3.3, Electrical 2.0.1, Spacecraft 1.4.6, Aeronautics 2.1.2, Launch Vehicles 2.2.2, SystemHeat 0.9.1, read 2026-12-21).
@@ -221,7 +221,7 @@ Engine modes. `ModuleMultiStateEngine` (`nfa-turbofan-25-2`, `nfa-multimodal-25-
 
 Known gaps. A leg moved during the recording keeps the length it started with, and its foot's tilt is not saved. A recording that starts right after another one of the same flight ends (a split, an undocking) takes every clip as holding its pose, so a transform two clips share can differ there until one of them moves. A ghost antenna whose radio waits for one animation of a part with several counts as opened or closed by any of them (`GhostCommNet`). Values that change continuously are not recorded: storage fill colours, capacitor charge, the hologram, RCS nozzle glow (`ModuleRCSEmissive`), gimbal actuators (`ModuleAdvancedLookAtConstraint`), the old reactor glow, the small lights of heat sinks and exchangers, fuel lights painted by SystemHeat, and lights linked to another module (`ModuleScalarLinkedLight`). A broken curved panel keeps its last pose. The cabin light is plain white. A propeller starts and stops at once, and a hovering rotor under 30% is not blurred. A centrifuge part not in the list of six deploys and does not turn. Ghosts drawn in the Space Center scene deploy and glow and do not turn, like running drills.
 
-**Status:** xUnit-proven (`ModPartModuleTests`, both recorders over stand-in modules). In-game cells `ModPartModules` (8, FLIGHT, each skips without its mod) are written. Not flown: the `modded-parts` install carries these mods and lane PP-23 runs the cells. First flight 2026-12-22 (PP-23, 110 cases): the deploy clips, centrifuges, cabin lights and domes match the real parts; it found the untextured B9 skins, the leg lengths and the second animations. To check: that the deploy clips run at speed 1.
+**Status:** xUnit-proven (`ModPartModuleTests`, both recorders over stand-in modules). In-game cells `ModPartModules` (8, FLIGHT, each skips without its mod) pass on the `modded-parts` install (lane PP-23, run `2026-12-22_0426`). Lanes PP-20 to PP-25 compare every part of the packs stowed and deployed with the real one, all green 2026-12-22; the end poses are compared, the motion between them is not.
 
 ## DMagic Orbital Science - science parts that move on the mod's own modules
 Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. Same table, recorders and ghost code as the section above (`ModPartModuleTable`), matched by name and read by reflection. The mod needs ModuleManager only. Its code is BSD-3-Clause, its assets CC-BY-NC-SA-4.0: nothing of it is committed here.
@@ -272,7 +272,7 @@ Known conflicts, both outside Parsek: CKAN marks the mod as conflicting with For
 
 Science: ordinary DMagic results pay through stock and reach the timeline as stock science does. Its asteroid science correction is booked, untagged (todo DMAGIC-ASTEROID-CORRECTION-UNTAGGED).
 
-**Status:** xUnit-proven (`DMagicPartModuleTests`, both recorders over stand-in modules). In-game cells `DMagicPartModules` (5, FLIGHT, each skips without the mod) are written. Not flown: the harness install `modded-parts` pins the mod, with KSPCommunityFixes 1.41.1 from the dev install (the reported crash line), and lanes PP-26 (stowed) and PP-27 (states, then the cells) sweep its parts.
+**Status:** xUnit-proven (`DMagicPartModuleTests`, both recorders over stand-in modules). In-game cells `DMagicPartModules` (5, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-27, run `2026-12-22_0423`), and PP-26 (run `2026-12-22_0358`) finds no difference on the stowed parts. The mod runs there beside KSPCommunityFixes 1.41.1.
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.

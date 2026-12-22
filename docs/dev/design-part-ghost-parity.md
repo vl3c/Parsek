@@ -138,7 +138,7 @@ the part's `partConfig`; `skins=default` is the base case of each part only, exa
   `authored size factor=` line). A `skins=scaled` run with `states=`, `fx=` or `motion=` plans those
   cases once per size (`PartParitySkinRules.AtScaledSizes`) instead of at the base skin; burst, dust
   and fairing configurations author their own vessels and get none. Lane PP-18 (`modded-parts`),
-  authored 2026-12-22, not flown.
+  green 2026-12-22 (run `2026-12-22_0403`).
 - Other switchers: enumerated only through a known adapter; otherwise tagged and captured in the
   default skin.
 

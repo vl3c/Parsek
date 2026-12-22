@@ -33,14 +33,16 @@ tier = "operator"
 # sweeps. (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is
 # the measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
-# (8)/(9) after the first flight: tier by measured p50 and a flight_efficiency.py check.
+# (8) Tier: operator, 478 s. (9) flight_efficiency.py check owed.
+#
+# LIVE-PROVEN 2026-12-22 (run 2026-12-22_0403, PASS attempt 1, 478 s).
 #
 # FIRST FLIGHT 2026-12-22 (run `2026-12-22_0304`): INVALID(parity-incomplete). A tenth label
 # (`strutConnector`) planned no case and was removed, and the ghost's `resized x2` line was
 # rate-limited behind the `x0.5` one (its key now carries the size). NOT YET GREEN.
-description = "FLOWN ONCE 2026-12-22, NOT YET GREEN (todo TWEAKSCALE-SUPPORT): part ghost parity of parts resized with TweakScale to half and double size on modded-parts (four variant tanks, a radial tank, lights, a solar panel, rover wheels, one engine's plume), photographed beside their Parsek ghosts in LKO over nine name-filtered skins=scaled PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-22 (todo TWEAKSCALE-SUPPORT): part ghost parity of parts resized with TweakScale to half and double size on modded-parts (four variant tanks, a radial tank, lights, a solar panel, rover wheels, one engine's plume), photographed beside their Parsek ghosts in LKO over nine name-filtered skins=scaled PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-parts"
-tags = ["part-parity", "ghost-visual", "modded-parts", "PP-18"]
+tags = ["part-parity", "ghost-visual", "modded-parts", "flown", "PP-18"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"

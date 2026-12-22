@@ -43,9 +43,11 @@ the default. Four kinds of gap:
   to the rewind point, and links between vessels that are not docking ports.
 
 Already supported and tested: B9PartSwitch, ReStock and ReStock+, Waterfall with Stock
-Waterfall Effects, Utility Weight, PicoPort, PersistentRotation, Community Tech Tree. Handled in
+Waterfall Effects, Utility Weight, PicoPort, PersistentRotation, Community Tech Tree, TweakScale
+Rescaled, Station Parts Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital
+Science. Handled in
 code but not flown: RealChute landings of abandoned stages and RealChute canopies on replays
-(rank 3, built 2026-12-20), TweakScale (rank 1, built 2026-12-22), StageRecovery, Firefly.
+(rank 3, built 2026-12-20), the classic TweakScale, StageRecovery, Firefly.
 
 ## 3. The ranked list
 
@@ -53,11 +55,11 @@ Downloads are CKAN lifetime totals (section 6).
 
 | Rank | Mod or family | CKAN downloads | What a player sees wrong today | Work |
 | --- | --- | --- | --- | --- |
-| 1 | TweakScale (classic and Rescaled) | 1.53M + 1.09M | Built 2026-12-22 (size on replays, plumes per version); not flown | Small |
+| 1 | TweakScale (classic and Rescaled) | 1.53M + 1.09M | Built 2026-12-22 (size on replays, plumes per version); Rescaled flown green, the classic version not flown | Small |
 | 2 | KAS | 0.61M | Risk to check: a winch or pipe link may read as a dock, or be missed | Small to check; large if links read as docks |
 | 3 | RealChute | 0.99M | Built 2026-12-20 (canopies replay per canopy, case size, VAB looks); not flown | Small |
-| 4 | DMagic Orbital Science, Station Science | 0.76M / 0.19M + 0.14M | DMagic built 2026-12-22, not flown; Station Science deploys not replayed, its science pay path unchecked | Small to medium |
-| 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | Built 2026-12-22 (habitats, centrifuges, curved panels, radiator glow, engine shrouds, propellers, reactor panels, cabin light); not flown; gaps in the compatibility notes | Medium |
+| 4 | DMagic Orbital Science, Station Science | 0.76M / 0.19M + 0.14M | DMagic built and flown green 2026-12-22; Station Science deploys not replayed, its science pay path unchecked | Small to medium |
+| 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | Built 2026-12-22 (habitats, centrifuges, curved panels, radiator glow, engine shrouds, propellers, reactor panels, cabin light) and flown green; gaps in the compatibility notes | Medium |
 | 6 | Spaceplane and rocket part packs (Mk2 and Mk3 Expansion, OPT, AirplanePlus, Mk IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra) | 0.23M to 0.51M each | Probably fine: stock modules plus B9 and Waterfall; to measure | Small, measure only |
 | 7 | Kerbal Planetary Base Systems | 0.95M | Base modules replay folded or as the wrong variant; matters for supply route depots | Medium |
 | 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | A replayed engine shows its original particle plume, not the Waterfall plume the real engine shows | Large; covers every Waterfall user |
@@ -68,11 +70,11 @@ Downloads are CKAN lifetime totals (section 6).
 
 ## 4. What each one needs
 
-1. TweakScale. Built 2026-12-22 (todo TWEAKSCALE-SUPPORT), not flown. The replay reads the
+1. TweakScale. Built 2026-12-22 (todo TWEAKSCALE-SUPPORT), flown green. The replay reads the
    size both versions save on the part and scales the part model by it
    (`Ghost/GhostPartScale.cs`; rules and assumptions in `docs/dev/mod-compatibility-notes.md`,
    "TweakScale - resized parts"). Lane PP-18 photographs resized parts beside their replays on
-   the `modded-parts` install; that flight is owed, and the other version needs its own install.
+   the `modded-parts` install (green 2026-12-22); the other version needs its own install.
 2. KAS. One test flight first: whether a KAS winch or pipe link fires KSP's docking events
    (`onPartCouple`), which Parsek would read as a dock. If it does, the fix runs through
    docking, undocking and supply route logic.
