@@ -509,7 +509,7 @@ Small items, listed only here ("once" = read once, not checked again):
 - Cause: `WatchModeController.OnVesselSwitchComplete` and `DrawWatchModeOverlay` read `ghostStates[watchedRecordingIndex]`, the row's newest launch.
 - Built: both read `ResolveWatchedStateReadOnly()`. `FindWatchedGhostState()` was not used in the handler: it adopts another launch and retargets by itself. While the camera waits on its anchor (the hold at an end, or the wait for the next launch's ghost) a ship change puts it back on that anchor.
 - Tests: `WatchVesselSwitchRetargetTests` (the box by its source: OnGUI does not run headless).
-- Owed, a flight: a ship change (an undock is enough) while an older copy is watched, on an overlapping loop such as FW-30's or `kerbin-splashdown-overlap-loop`, and a look at the box's distance.
+- Owed: the first flight of lane `WRC-2-watch-older-copy-ship-change` (a kerbal leaves the ship while launch 0 of WRC-1's loop is watched): `Watch focus (vessel-switch): ... source=overlap cycle=0`; the code before the fix (46ac55fb6^) logs `source=primary` there. The Watching box prints nothing to the log: a look at its distance stays owed.
 
 ---
 
@@ -548,7 +548,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 - GPE2-1: `ResetForLoopCycle` cleared the state but wrote no material. `ReapplySpawnTimeModuleBaselinesForLoopCycle` now calls `ResetColorChangersToBuild` before the snapshot baselines, which light a lamp that was on at the start again; the seam handover's own call is gone, it runs the same reset.
 - GPE2-2 (ReStock's scanner screen): `CollectGhostOwnedMaterials` lists the colours a deployable's clip drives, so the reentry build no longer disconnects them.
-- Tests: `LoopCycleColourResetTests`. Owed, a flight: one look at a looped capsule with cabin lights and a heat shield at the start of its second run.
+- Tests: `LoopCycleColourResetTests`. Owed: one H36 flight, whose new cell `LoopCycleResetPutsPartColoursBack` reads both colours off a real ghost's material after the loop reset; the code before the fix (562ebeeda^) fails it with `the new loop cycle keeps the last cycle's lit cabin light`. GPE2-2 needs a ReStock install and is not in it.
 
 ---
 

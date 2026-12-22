@@ -193,7 +193,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `Pipeline-Smoothing` | 4 | 4 | 0 | 0 | 0 | 1 | H18 | A |
 | `Pipeline-Terrain` | 1 | 1 | 0 | 0 | 0 | 1 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 1 - the whole category at FLIGHT with zero skips) | A |
 | `PlaybackControl` | 1 | 0 | 0 | 0 | 1 | 1 | H66-playback-control-isolated (ISOLATED, LIVE-PROVEN 2026-09-06, run `2026-09-06_2015`: PASS attempt 1, 74 s wall - the most expensive per cell in the wave - every verifier PASS or SKIPPED, `BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=PlaybackControl scene=FLIGHT` pinned whole. EXECUTED 1 of 1. Commits a synthetic keep-vessel tree over `gloops-airshow`, fast-forwards the timeline into playback past the 15 s `RewindToLaunchLeadTimeSeconds` lead, and asserts the spawn happens EXACTLY ONCE and is not replaced by a second pid - checked immediately and again after a duplicate-prevention wait. Claims D9 `fast-forward` and D6 `spawn-at-end-pid-dedup`; the unsettled guard - whether `TryBuildSyntheticKeepVesselTree` succeeds unattended, which nothing had ever run - did NOT fire) | A |
-| `PlaybackFidelity` | 11 | 11 | 0 | 0 | 0 | 11 | H36 (cells nine to eleven, ghost removal leaks, added 2026-12-16, flown green `2026-12-16_2106`) | A |
+| `PlaybackFidelity` | 12 | 12 | 0 | 0 | 0 | 12 | H36 (cell twelve, the part colours a loop cycle puts back, added 2026-12-22, flight owed; cells nine to eleven, ghost removal leaks, added 2026-12-16, flown green `2026-12-16_2106`) | A |
 | `PreParsekBackup` | 4 | 4 | 4 | 4 | 0 | 4 | PPB-1 | A |
 | `PromotionConverterSeed` | 1 | 1 | 0 | 0 | 0 | 1 | MINE-15-promotion-converter-seed (authored 2026-10-24 with the live witness for TAIL-TRIM-UNWITNESSED-RESOURCE-CHANGES' promotion seeds, PR #2221; LIVE-PROVEN on its first flight `2026-10-24_2357`, PASS attempt 1, `total=1 passed=1 failed=0 skipped=0` pinned whole). One FLIGHT cell over `miner-rover-landed` with the drills and ISRU running: the recorder's promotion seed pass emits one `ConverterActivated` seed per running converter part on a fresh recording and none on a recording that already holds a converter edge. Self-skips when no converter runs on the active vessel. Its own category so no pinned `BATCH_COMPLETE` tally moves | A |
 | `QuickloadResume` | 3 | 1 | 0 | 0 | 2 | 1 | H65-quickload-resume-isolated (ISOLATED, LIVE-PROVEN 2026-09-06, run `2026-09-06_2014`: PASS attempt 1, 63 s wall, every verifier PASS or SKIPPED, `BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=QuickloadResume scene=FLIGHT` pinned whole. EXECUTED 3 of 3, i.e. the WHOLE category on the isolated path. KSP's stock PROGRAMMATIC quickload backend over `gs1-two-stage-pad`: the `DontDestroyOnLoad` bridge surviving a real quicksave / quickload on a disposable slot, and a mid-recording F5/F9 resuming the SAME `activeRecordingId`. The R6 wave's ONLY partly-batch-disabled member - ordinary executes 1, isolated executes 3 - so it is declared in `PARTLY_BATCH_DISABLED_IDS`; while interim its `passed=` was a FLOOR OF 2, since the plain `[1-9][0-9]*` spelling would accept `passed=1`, the exact line a run that lost the isolated arg prints, and the measured literal 3 now clears that ceiling by construction. Its baseline-slot literal is 2, not the category total 3: only two of the three declarations carry the restore flag. Claims nothing beyond D14 - D9 `rewind-to-launch` names Parsek's own rewind machinery, not KSP's F5/F9) | A |
@@ -270,9 +270,11 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-22: **176 categories / 838 declarations**.
-Buckets **A 137 categories (504 declarations)**, **B 32 categories (314 declarations)**,
-**C 7 categories (20 declarations)**: on 2026-12-22 todo SPAWN-BOX-IGNORES-ROTATION added the FLIGHT
+Totals, re-derived from the table on 2026-12-22: **176 categories / 839 declarations**.
+Buckets **A 137 categories (505 declarations)**, **B 32 categories (314 declarations)**,
+**C 7 categories (20 declarations)**: on 2026-12-22 todo LOOP-RESET-KEEPS-OLD-COLOURS added
+`PlaybackFidelity`'s twelfth cell, FLIGHT (lane H36; A 504 -> 505 declarations), 838 -> 839 declarations.
+Before it, the same day, todo SPAWN-BOX-IGNORES-ROTATION added the FLIGHT
 category `SpawnBehindPlane` 1 (lane SB-2) in **A** (A 136 -> 137 categories, 503 -> 504 declarations),
 175 -> 176 categories, 837 -> 838 declarations. Before it, the same day, todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI added
 the SPACECENTER categories `ClockJumpOtherShips` 6 (lane SOI-4) and `ClockJumpCrewLoss` 1 (lanes
@@ -777,7 +779,7 @@ second deleting layer lived. All six members are Scene = FLIGHT and batch-allowe
 and all six self-skip with a named requirement when no Re-Fly session is live, so the
 category is safe in any batch and vacuous in none.
 
-`PlaybackFidelity` (7 declarations then, 11 since 2026-12-16, wired as `H36-playback-fidelity`) is the live
+`PlaybackFidelity` (7 declarations then, 12 since 2026-12-22, wired as `H36-playback-fidelity`) is the live
 half of P5/P6 - plume magnitude, deployable interpolation and synthesized motion. It
 arrived with its driver rather than as an undriven backlog row, on the same ground
 `ReFlyWorldPreservation` did: the headless suite owns every pure decision these
