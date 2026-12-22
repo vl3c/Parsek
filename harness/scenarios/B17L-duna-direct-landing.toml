@@ -122,7 +122,9 @@ frozenTelemetrySamples     = 10
 # coast above the air is rails-warped by the machine (descentAirRailsFloorMeters);
 # MechJeb's untargeted landing itself never warps.
 landingEnabled             = true
-descentTimeoutSeconds      = 4000
+# GAME seconds. Half an orbit from the highest park the gate lets through (1500 km)
+# down to the ground is about 6330 s, and the last fall comes on top.
+descentTimeoutSeconds      = 8000
 landingTouchdownSpeedMps   = 0.5
 landingDeployGears         = false
 landingDeployChutes        = false
