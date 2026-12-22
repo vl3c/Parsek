@@ -69,7 +69,7 @@ namespace Parsek.Tests
         /// <summary>The race log tags (plan OV-57): one plain tag per subsystem, never a nested
         /// form. A task that first logs under a new tag adds it here. In-game test files
         /// (<c>InGameTests/</c>) are tooling, not race files, and keep their own tags.</summary>
-        internal static readonly string[] RaceLogTags = { "Race", "RivalLane" };
+        internal static readonly string[] RaceLogTags = { "Race", "RaceLooks", "RivalLane" };
 
         internal const string RaceNoWriterAllowlist = "race-no-writer-allowlist.txt";
 

@@ -193,7 +193,7 @@ Trajectory = "pure math over orbits and samples and the trajectory data vocabula
 Missions = "the Missions tab model: composition trees, structure, periodicity, per-vessel rows; the stock Mission Control annotation and the live vessel-name writers placed here are its leaks"
 Timeline = "builds the timeline's entries from ledger and recording events; no method names a game type itself, but its display text calls live formatters and name lookups in other modules (the time format, facility and strategy names), which the leak list names"
 Reaim = "re-aiming a recorded mission: descent triggers, loiter compression and arrival hold planning, rules over recorded data; its live reads of bodies and orbits are its leaks"
-RaceCore = "the race's vocabulary and rules (design 15.2): the race mark and its codec, the race formats and their classifier, the race scenario's child dispatch; plain data over ConfigNode, with no game type, no store and nothing above the floor"
+RaceCore = "the race's vocabulary and rules (design 15.2): the race mark and its codec, the race formats and their classifier, the race scenario's child dispatch, the look table; plain data over ConfigNode, with no game type, no store and nothing above the floor"
 
 # --- dependency policy -----------------------------------------------------
 # Both lists use the edge form "From -> To", meaning "code in From references
