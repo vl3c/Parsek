@@ -1208,8 +1208,8 @@ namespace Parsek
         /// Every material a ghost info holds as a per-ghost instance and writes during
         /// playback, with the shader property its owner drives: light lens
         /// (<c>_EmissiveColor</c>) and flare (<c>_TintColor</c>), colour-changer materials
-        /// (their <c>shaderProperty</c>), a nozzle glow's when it is a colour curve on materials
-        /// of its own, and the colours a deployable's clip drives. The reentry glow reuses these instead of re-cloning
+        /// (their <c>shaderProperty</c>), and a nozzle glow's when it is a colour curve on materials
+        /// of its own. The reentry glow reuses these instead of re-cloning
         /// them (<see cref="GhostVisualBuilder.DecideReentryGlowMaterial"/>). Other HeatGhostInfo
         /// materials are not listed: the glow skips heat-managed parts outright.
         /// </summary>
@@ -1254,19 +1254,6 @@ namespace Parsek
                     Material m = glow.colors[i].material;
                     if (m != null && !owned.ContainsKey(m))
                         owned[m] = glow.colors[i].property;
-                }
-            }
-            if (state.deployableInfos != null)
-            {
-                foreach (var kvp in state.deployableInfos)
-                {
-                    List<DeployableColorState> colors = kvp.Value?.colors;
-                    for (int i = 0; colors != null && i < colors.Count; i++)
-                    {
-                        Material m = colors[i].material;
-                        if (m != null && !owned.ContainsKey(m))
-                            owned[m] = colors[i].property;
-                    }
                 }
             }
             List<ModClipGhostInfo> modClips = ModClipsOf(state);

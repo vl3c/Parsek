@@ -1185,9 +1185,11 @@ namespace Parsek
             // identity (FarWatchPlayerVessel answers the active vessel when no drone exists);
             // GetWorldPos3D also places an unloaded ship hundreds of km away.
             string distText = "";
-            GhostPlaybackState watchState = ResolveWatchedStateReadOnly();
+            var ghostStates = host.Engine.ghostStates;
+            GhostPlaybackState watchState;
             Vessel playerShip = FarWatchPlayerVessel.Resolve();
-            if (watchState?.ghost != null && playerShip != null)
+            if (ghostStates.TryGetValue(watchedRecordingIndex, out watchState)
+                && watchState?.ghost != null && playerShip != null)
             {
                 double dist = Vector3d.Distance(
                     (Vector3d)watchState.ghost.transform.position,
@@ -4960,14 +4962,6 @@ namespace Parsek
             return true;
         }
 
-        // Not inlined: the live camera is a Unity read.
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private void ReturnCameraToOverlapAnchor()
-        {
-            if (FlightCamera.fetch != null)
-                KeepCameraOnOverlapAnchor(FlightCamera.fetch);
-        }
-
         // Not inlined: the anchor's transform is a Unity call.
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private void KeepCameraOnOverlapAnchor(FlightCamera flightCamera)
@@ -5306,27 +5300,15 @@ namespace Parsek
 
         /// <summary>
         /// Handles vessel switch re-targeting: when KSP switches the active vessel
-        /// while in watch mode, re-point the camera at the watched ghost: the launch the player
-        /// watches, not the row's newest one. While the camera waits on the anchor at an end or for
-        /// the next launch's ghost, it goes back to that anchor instead.
+        /// while in watch mode, re-point the camera at the watched ghost.
         /// </summary>
         internal void OnVesselSwitchComplete()
         {
             if (watchedRecordingIndex < 0) return;
 
-            if (HasPendingOverlapBridgeRetarget()
-                || (watchedOverlapCycleIndex == GhostPlaybackEngine.WatchHoldCycleIndex
-                    && IsUnityObjectAvailable(overlapCameraAnchor)))
-            {
-                ParsekLog.Info("CameraFollow",
-                    $"onVesselChange: camera stays at the anchor it waits on, ghost #{watchedRecordingIndex} " +
-                    $"watchedCycle={watchedOverlapCycleIndex}");
-                ReturnCameraToOverlapAnchor();
-                return;
-            }
-
-            GhostPlaybackState ws = ResolveWatchedStateReadOnly();
-            if (ws != null && ws.ghost != null)
+            var ghostStates = host.Engine.ghostStates;
+            GhostPlaybackState ws;
+            if (ghostStates.TryGetValue(watchedRecordingIndex, out ws) && ws != null && ws.ghost != null)
             {
                 TryRetargetWatchCameraPreservingState(ws);
                 var boundTarget = FlightCamera.fetch?.Target ?? GetWatchTarget(ws.cameraPivot) ?? ws.ghost.transform;
