@@ -63,7 +63,8 @@ namespace Parsek
             return Clean(Cut(raceName, forNames - player.Length) + SaveNameSeparator + player);
         }
 
-        private static string Cut(string text, int length)
+        /// <summary>The first <paramref name="length"/> characters, never half of a two-part one.</summary>
+        internal static string Cut(string text, int length)
         {
             if (text.Length <= length)
                 return text;
