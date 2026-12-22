@@ -180,8 +180,9 @@ required = [
   # The rewind lands in its own save's world (written to persistent.sfs before the Space
   # Center load), whose pools are already at the launch values, so the recalc either patches
   # down to the target or finds the balance already there.
-  "PatchScience: (?:[0-9.]+ -> 100\\.0 \\([^)]*target=100\\.0\\)|balance unchanged \\(current=100\\.0, target=100\\.0\\))",
-  "PatchReputation: (?:[0-9.]+ -> 0\\.00 \\(target=0\\.00\\)|no change needed \\(current=0\\.00, target=0\\.00\\))",
+  # Both lines also print before the flight, so they only count after the rewind.
+  "(?s)\\[Rewind\\] Rewind-to-Launch initiated to UT .*PatchScience: (?:[0-9.]+ -> 100\\.0 \\([^)]*target=100\\.0\\)|balance unchanged \\(current=100\\.0, target=100\\.0\\))",
+  "(?s)\\[Rewind\\] Rewind-to-Launch initiated to UT .*PatchReputation: (?:[0-9.]+ -> 0\\.00 \\(target=0\\.00\\)|no change needed \\(current=0\\.00, target=0\\.00\\))",
 ]
 forbidden = [
   "Seeded initial reputation: amount=(?!0,)",
