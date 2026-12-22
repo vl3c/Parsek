@@ -170,7 +170,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 |---|---|---|---|
 | T5.0a | fixture | Record a depot-and-two-stations fixture (RDK-0 pattern: a recording lane, harvested at once and committed) | a PC turn |
 | T5.0b | fixture | Record a three-station fixture (two station stops) for T2.6 (the A to B to C route) and B13 if one fixture serves both | a PC turn |
-| T5.0c | fixture | Record a station stay of several orbits for T3.3. Lane AUTHORED 2026-12-22, never flown: `STY-0-station-stay-round-trip-record` (load at A, deliver at B on the same orbit, five laps docked on rails, a one-lap return, cargo at A again), to be harvested into `station-stay-recorded` | a PC turn |
+| T5.0c | fixture | Record a station stay of several orbits for T3.3. Lane AUTHORED 2026-12-22, three attempts INVALID, never green: `STY-0-station-stay-round-trip-record` (load at A, deliver at B on the same orbit, five laps docked on rails, a one-lap return, cargo at A again), to be harvested into `station-stay-recorded` | a PC turn |
 | T5.0d | fixture | Record an interplanetary flight with a docked stop for T3.4 | a PC turn |
 | T5.0e | fixture | Record a pad-launched miner under Parsek for T5.11 | a PC turn |
 | T5.0f | fixture | Record two stations on different orbits round Kerbin with a recorded whole-lap phasing coast between them (and a direct-hop flight) for T2.4 and T2.5. The phasing flight: DONE 2026-12-20, `PHC-0-station-phasing-coast-record` green `2026-12-20_1335`, harvested into `station-phasing-recorded` (T2.4 can start). The direct-hop flight for T2.5: DONE 2026-12-22, `PHC-1-station-direct-coast-record` green `2026-12-22_0559`, harvested into `station-direct-recorded` | nothing |
