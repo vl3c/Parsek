@@ -4014,6 +4014,35 @@ in FLIGHT and TRACKSTATION; lanes H44, S1.6, GC-4, GUI-9, CN-5, RF-7M, RF-8, FAR
 V23T. Plan note: P3-04 says the positioner calls `GhostMapPresence.FindBodyByName`; it has its own
 `FindBodyByName(List<CelestialBody>, string)`, and the forwarder stays for the presence partials.
 
+## MP-RIVAL-FLIGHT: a rival's flight as the ghost engine reads it, `RivalFlight` [BUILT 2026-12-22, branch `mp/r3w-02-rival-flight`; multiplayer R3W-02, design 15.5; no player-visible change, nothing plays it until R3W-09]
+
+What: `RaceWorld/RivalFlight.cs` (first file of the module `RaceWorld`) implements
+`IPlaybackTrajectory` for one flight of another player. The header comes from the rival's tree file
+at construction; the payload (points, segments, sections, part events, ghost snapshot) is attached
+once. It is sealed, not a `Recording`, and has no conversion to one.
+
+Decided in it:
+
+- **Id.** `IPlaybackTrajectory.RecordingId` answers `<recording id>/<player id>`; the bare id is
+  `Header.RecordingId`. A copied save carries the same recording ids, and playback looks ids up in the
+  own store and per-recording caches (`RecordedRelativeAnchorPoseResolver.TryFindFocusRecording`, the
+  smoothing splines).
+- **Coast holes.** `CoastBridgePlayback` bridges a `Recording` only. `RivalCoastHoles` runs the same
+  pure scan at attach and puts the bridges into the flight's own `OrbitSegments`, which every
+  positioner and map reader already uses. A hole with no fitting conic keeps the straight line only
+  where that line stays out of the body; the rest is a not-drawn window (`IsNotDrawnAt`). An own ghost
+  still draws the line there.
+- **Relative sections** are refused at attach.
+
+Owed: R3W-04 flattens relative stretches BEFORE attaching (so a hole beside a docking can be bridged)
+and passes `CoastBridgePlayback.LiveBodies`; R3W-07 skips on `IsNotDrawnAt`; R3W-18 must read it too
+for the map.
+
+Gates: `RivalFlightTests`; `TrajectoryRecordingCastGateTests` lists every production cast back to a
+`Recording` with what a rival gets there (accepted losses: a part held in hand, nozzle glow carried
+over from an earlier piece of the flight, a placed ground part before its first sample). In-game
+cell `RaceRivalLane.RivalFlightFromOwnRecording`, never flown.
+
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 
 `tools/campaign_runner.py` stages each CS lane from the previous lane's fresh save instead of its

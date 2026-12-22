@@ -1,0 +1,8 @@
+# Recording types only in the race loader (multiplayer design 15.4, plan R1-06 / OV-12).
+#
+# Inside the RaceWorld module a type of the Recording module (the sidecar codecs, the recording
+# data types) is named only in the files listed here. R1-06 adds the cell that reads this list.
+#
+# One file per line: its repo-relative path (Source/Parsek/RaceWorld/<Name>.cs), a blank, then
+# the reason it reads recordings (required).
+Source/Parsek/RaceWorld/RivalFlight.cs IPlaybackTrajectory's own members are typed with PartEvent, FlagEvent, SurfacePosition and LoopTimeUnit; no recording, tree or codec is named

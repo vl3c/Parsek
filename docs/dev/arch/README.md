@@ -744,7 +744,7 @@ lower layers.
 | --- | --- | --- |
 | floor | LogIO, Config, Core, Trajectory | the vocabulary every module leans on: logging and file I/O, settings, the Core kernel files, the trajectory math and data |
 | model | Recording, GameActions, Crew | the persistent model: recordings and their store, the ledger, the kerbal state the ledger books (`KerbalsModule`) |
-| features | Ghost, Rewind, Missions, Logistics, MapRender, SwitchIntent, Reaim, Rendering, Display | what the mod does with the model |
+| features | Ghost, Rewind, Missions, Logistics, MapRender, SwitchIntent, Reaim, Rendering, Display, RaceWorld | what the mod does with the model |
 | presentation | UI, Timeline | the windows and the timeline rows they show |
 | entry | Controllers, Patches | what KSP calls: the scene controllers (the composition roots that build the windows) and the Harmony patches |
 

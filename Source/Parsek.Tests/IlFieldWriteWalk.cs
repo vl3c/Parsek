@@ -112,9 +112,19 @@ namespace Parsek.Tests
         internal static IEnumerable<MethodBase> NamedMethods(MethodBase m)
             => Scan(m, new List<FieldWrite>(), skipMissingAssemblies: true);
 
+        /// <summary>Every type <paramref name="m"/> tests for or casts to (<c>is</c>, <c>as</c>, a
+        /// cast: <c>isinst</c> and <c>castclass</c>), in IL order. One whose assembly is not beside
+        /// the tests is left out.</summary>
+        internal static List<Type> CastTargets(MethodBase m)
+        {
+            var casts = new List<Type>();
+            Scan(m, new List<FieldWrite>(), skipMissingAssemblies: true, casts: casts);
+            return casts;
+        }
+
         // Records the method's field writes and returns every method it names.
         private static IEnumerable<MethodBase> Scan(MethodBase m, List<FieldWrite> writes,
-            bool skipMissingAssemblies = false)
+            bool skipMissingAssemblies = false, List<Type> casts = null)
         {
             var named = new List<MethodBase>();
             byte[] il = m.GetMethodBody()?.GetILAsByteArray();
@@ -157,6 +167,11 @@ namespace Parsek.Tests
                 else if (op.OperandType == OperandType.InlineMethod)
                 {
                     try { named.Add(m.Module.ResolveMethod(token, typeArgs, methodArgs)); }
+                    catch (System.IO.FileNotFoundException) when (skipMissingAssemblies) { }
+                }
+                else if (casts != null && (op == OpCodes.Isinst || op == OpCodes.Castclass))
+                {
+                    try { casts.Add(m.Module.ResolveType(token, typeArgs, methodArgs)); }
                     catch (System.IO.FileNotFoundException) when (skipMissingAssemblies) { }
                 }
             }
