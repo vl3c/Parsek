@@ -87,6 +87,8 @@ Not released yet.
   that broke before it. (FLT-2)
 - **A part a kerbal took off the ship no longer comes back on its ghost** later in the same flight.
   (CUT-BRINGS-BACK-REMOVED-PARTS)
+- **A ghost's map icon no longer sweeps round the planet** when its path crosses longitude 180.
+  (DATE-LINE-LONGITUDE-AVERAGED)
 
 ### Mission Rewatch
 

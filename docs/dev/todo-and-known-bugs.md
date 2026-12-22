@@ -395,8 +395,10 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## DATE-LINE-LONGITUDE-AVERAGED: a ghost's map icon sweeps round the planet for one sample when its path crosses longitude 180 [FILED 2026-12-22 from the project review, finding REC4-3; map, merge, low-medium]
+## ~~DATE-LINE-LONGITUDE-AVERAGED: a ghost's map icon sweeps round the planet for one sample when its path crosses longitude 180~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, finding REC4-3; map, merge, low-medium]
 
+- Built: one shared `TrajectoryMath.LerpLongitudeDegrees` (the short way round; bit-identical when the two longitudes are at most 180 apart) at all seven sites. The optimizer's boundary point keeps the plain lerp beside a Relative section, whose values are metres. A seam point already stored wrong stays. Test: `DateLineLongitudeTests`.
+- Owed, a look: a ghost's map icon crossing longitude 180.
 - What: +179.7 and -179.7 average to 0. A merge seam there stores the wrong point for good.
 - Where: `GhostMapPlacementResolver.cs` 489, `SessionMerger.cs` 1920, `RecordingOptimizer.cs` 1807 (point rebuilt later, only EndBiome at risk), `RecordingOptimizer.TailTrim.cs` 1206, `ParachuteDescentPlanner.cs` 385, `SpawnCollisionDetector.cs` 1046 and 1121.
 - Proof: test `REC4-3`. Fix (S): one shared longitude lerp at all seven. Not for the metre offsets of Relative sections.

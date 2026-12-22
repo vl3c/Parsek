@@ -1797,14 +1797,17 @@ namespace Parsek
                 {
                     double t = (splitUT - before.ut) / (after.ut - before.ut);
                     float tf = (float)t;
-                    // NOTE: Longitude is linearly lerped here. This does not handle the 360/0
-                    // wraparound edge case, but adjacent adaptive-sampled points should never
-                    // straddle the antimeridian — the sampling interval is far too short.
+                    // A Relative section's flat point holds metres, not degrees: no wrap there.
+                    bool relative = original.TrackSections[sectionIndex].referenceFrame == ReferenceFrame.Relative
+                        || (sectionIndex > 0
+                            && original.TrackSections[sectionIndex - 1].referenceFrame == ReferenceFrame.Relative);
                     boundaryPoint = new TrajectoryPoint
                     {
                         ut = splitUT,
                         latitude = before.latitude + (after.latitude - before.latitude) * t,
-                        longitude = before.longitude + (after.longitude - before.longitude) * t,
+                        longitude = relative
+                            ? before.longitude + (after.longitude - before.longitude) * t
+                            : TrajectoryMath.LerpLongitudeDegrees(before.longitude, after.longitude, t),
                         altitude = before.altitude + (after.altitude - before.altitude) * t,
                         rotation = UnityEngine.Quaternion.Slerp(before.rotation, after.rotation, tf),
                         velocity = UnityEngine.Vector3.Lerp(before.velocity, after.velocity, tf),
