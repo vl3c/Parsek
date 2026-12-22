@@ -375,7 +375,7 @@ namespace Parsek.Tests
                     },
                 },
             };
-            string[][] cells = StructureTimeFormatter.FormatSubStepTimes(steps);
+            string[][] cells = StructureTimeFormatter.FormatSubStepTimes(steps, 21600, 426);
             Assert.Null(cells[0]);
             Assert.Equal(new[] { "T+0:01:40", "T+1:01:40" }, cells[1]);
             Assert.Equal("Y1, D2, 01:00:00 - Touchdown",

@@ -26,6 +26,12 @@ namespace Parsek
             // Keyed by the dock itself, so a child line emitted mid-parent cannot clobber it.
             public readonly Dictionary<ProfileOtherMissionDock, ProfilePhase> OtherDockPhase =
                 new Dictionary<ProfileOtherMissionDock, ProfilePhase>();
+
+            // The two time texts of the window, in the request's calendar.
+            public string Elapsed(double ut)
+                => StructureTimeFormatter.FormatElapsed(ut - MissionStart, Request.SecondsPerDay, Request.DaysPerYear);
+            public string Duration(double seconds)
+                => ProfileLabels.Duration(seconds, Request.SecondsPerDay, Request.DaysPerYear);
         }
 
         private static void EmitRows(ProfileRowContext ctx)
@@ -128,7 +134,7 @@ namespace Parsek
                 Time = TimeCell(ctx, startUT),
                 Element = LineElement(line),
                 Location = LineLocation(line),
-                Duration = ProfileLabels.Duration(plan.EndUT - plan.StartUT),
+                Duration = ctx.Duration(plan.EndUT - plan.StartUT),
                 Result = ProfileLabels.Outcome(plan.Terminal, plan.EndBody),
                 IsReflown = line.Reflown,
                 IsClipped = line.ExcludedSpans.Count > 0,
@@ -186,14 +192,14 @@ namespace Parsek
                 Time = TimeCell(ctx, p.StartUT),
                 Element = label,
                 Location = PhaseLocation(p),
-                Duration = ProfileLabels.Duration(p.Duration),
+                Duration = ctx.Duration(p.Duration),
                 Result = PhaseResult(ctx, line, p),
                 IsClipped = p.Clipped,
                 IsInferred = p.LastOrbit.Tier == ProfileEvidenceTier.Inferred,
                 IsUnclassified = p.Kind == ProfilePhaseKind.Unclassified,
             };
             SetRecorded(row, p.SpentRecorded, p.LeftAtEnd);
-            row.Hover = PhaseHover(p, label, row.Result);
+            row.Hover = PhaseHover(ctx, p, label, row.Result);
             ctx.Profile.Rows.Add(row);
             EmitChildren(ctx, line, p, depth + 1, key);
         }
@@ -302,7 +308,7 @@ namespace Parsek
                 Time = TimeCell(ctx, first.UT),
                 Element = label,
                 Location = EventLocation(first, p),
-                Duration = ProfileLabels.Duration(seconds),
+                Duration = ctx.Duration(seconds),
                 Result = EventResult(line, last),
                 IsInferred = inferred,
                 HasDataGap = gap || !spentKnown,
@@ -317,7 +323,7 @@ namespace Parsek
                 row.Spent = ProfileLabels.Missing;
             if (!double.IsNaN(last.LeftRecorded)) row.Left = ProfileLabels.DeltaV(last.LeftRecorded);
             row.Hover = ProfileLabels.BurnGroupHover(label, count, seconds, BurnEnd(last) - first.UT,
-                spentKnown ? row.Spent : null);
+                spentKnown ? row.Spent : null, ctx.Request.SecondsPerDay, ctx.Request.DaysPerYear);
             ctx.Profile.Rows.Add(row);
             foreach (ProfileEvent b in burns) EmitEvent(ctx, line, b, p, depth + 1, key);
         }
@@ -392,7 +398,8 @@ namespace Parsek
                 && Math.Abs(e.UT - phase.StartUT) < 1e-6)
                 return;
             string name = e.Anchor?.RefName;
-            string label = ProfileLabels.EventLabel(e, name, line.Plan.EndBody);
+            string label = ProfileLabels.EventLabel(e, name, line.Plan.EndBody,
+                ctx.Request.SecondsPerDay, ctx.Request.DaysPerYear);
             string key = UniqueKey(ctx, "event:" + line.LineId + ":" + e.Kind + ":" + e.UT.ToString("F2", Ic));
             MissionProfileLine child = ChildLineOf(line, e);
             if (e.Kind == ProfileEventKind.Eva && child != null && child.IsPerson
@@ -414,7 +421,7 @@ namespace Parsek
                 Time = TimeCell(ctx, e.UT),
                 Element = label,
                 Location = EventLocation(e, phase),
-                Duration = e.Kind == ProfileEventKind.Burn ? ProfileLabels.Duration(e.BurnSeconds) : "",
+                Duration = e.Kind == ProfileEventKind.Burn ? ctx.Duration(e.BurnSeconds) : "",
                 Result = EventResult(line, e),
                 IsReflown = e.Kind == ProfileEventKind.Reflown,
             };
@@ -518,7 +525,7 @@ namespace Parsek
         // ------------------------------------------------------------------ cells
 
         // The first timed row shows the launch date (the Log's formatter); every other row the
-        // mission clock, floored, hours unbounded; child lines keep the mission clock.
+        // mission clock, floored, in the request's days and years; child lines keep the mission clock.
         private static string TimeCell(ProfileRowContext ctx, double ut)
         {
             if (!ctx.FirstTimedRowDone)
@@ -527,7 +534,7 @@ namespace Parsek
                 Func<double, string> date = ctx.Request.DateFormatter;
                 return date != null ? (date(ut) ?? "") : ut.ToString("F0", Ic);
             }
-            return StructureTimeFormatter.FormatElapsed(ut - ctx.MissionStart);
+            return ctx.Elapsed(ut);
         }
 
         private static string LineElement(MissionProfileLine line)

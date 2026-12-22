@@ -31,7 +31,8 @@ namespace Parsek.UI.Gallery
     ///
     /// <para>The request carries the window's own date formatter
     /// (<c>MissionProfileWindowUI.FormatDate</c>), so the first row's Time cell is the calendar
-    /// string the game prints; the headless suite gets the invariant UT number.</para>
+    /// string the game prints, and the player's calendar; the headless suite gets the invariant
+    /// UT number and Kerbin's.</para>
     /// </summary>
     internal static class GuiMockProfileStates
     {
@@ -131,6 +132,8 @@ namespace Parsek.UI.Gallery
                 Tree = tree,
                 BodyFacts = MissionProfileBuilder.StockBodyFacts,
                 DateFormatter = MissionProfileWindowUI.FormatDate,
+                SecondsPerDay = MissionProfileWindowUI.ReadSecondsPerDay(),
+                DaysPerYear = MissionProfileWindowUI.ReadDaysPerYear(),
             });
         }
 
@@ -149,6 +152,8 @@ namespace Parsek.UI.Gallery
                 Tree = tree,
                 BodyFacts = MissionProfileBuilder.StockBodyFacts,
                 DateFormatter = MissionProfileWindowUI.FormatDate,
+                SecondsPerDay = MissionProfileWindowUI.ReadSecondsPerDay(),
+                DaysPerYear = MissionProfileWindowUI.ReadDaysPerYear(),
             });
         }
 

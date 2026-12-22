@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -43,7 +44,7 @@ namespace Parsek
         internal const float CascadeOffset = 80f;
 
         // Column widths (design 2.3). Element expands.
-        internal const float ColW_Time = 100f;
+        internal const float ColW_Time = 130f; // "T+12y 371d 1:51:18"
         internal const float ColW_Location = 150f;
         internal const float ColW_Duration = 80f;
         internal const float ColW_Spent = 80f;
@@ -210,22 +211,24 @@ namespace Parsek
         {
             return ComputeChangeSignature(RecordingStore.StateVersion,
                 EffectiveState.CurrentSupersedeStateVersion(),
-                mission != null, mission?.Name, mission?.ExcludedIntervalKeys, DisplayNames.Version);
+                mission != null, mission?.Name, mission?.ExcludedIntervalKeys, DisplayNames.Version,
+                ReadSecondsPerDay());
         }
 
         /// <summary>
         /// The rebuild signature (design 6): the Log's signature (committed recordings, the
         /// mission's presence, name and include set, display names) plus the supersede
-        /// version the effective id set reads. Pure; an in-memory compare value.
+        /// version the effective id set reads and the calendar (its day length tells Kerbin's
+        /// from Earth's). Pure; an in-memory compare value.
         /// </summary>
         internal static int ComputeChangeSignature(int stateVersion, int supersedeVersion,
             bool missionFound, string missionName, ICollection<string> excludedIntervalKeys,
-            int displayNamesVersion)
+            int displayNamesVersion, int secondsPerDay)
         {
             unchecked
             {
                 int h = LogTableWindowFrame.ComputeChangeSignature(stateVersion, missionFound,
-                    missionName, excludedIntervalKeys, displayNamesVersion);
+                    missionName, excludedIntervalKeys, displayNamesVersion, secondsPerDay);
                 return h * 31 + supersedeVersion;
             }
         }
@@ -859,6 +862,23 @@ namespace Parsek
             {
                 return ut.ToString("F0", System.Globalization.CultureInfo.InvariantCulture);
             }
+        }
+
+        /// <summary>Seconds in a day of the player's calendar (Kerbin's headless): what both
+        /// windows hand to the pure row formatters, which read no game settings.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static int ReadSecondsPerDay()
+        {
+            try { return ParsekTimeFormat.SecsPerDay; }
+            catch (Exception) { return ElapsedCalendar.KerbinSecondsPerDay; }
+        }
+
+        /// <summary>Days in a year of the player's calendar (Kerbin's headless).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static int ReadDaysPerYear()
+        {
+            try { return ParsekTimeFormat.DaysPerYear; }
+            catch (Exception) { return ElapsedCalendar.KerbinDaysPerYear; }
         }
     }
 }

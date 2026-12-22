@@ -16,8 +16,10 @@ namespace Parsek
         internal const string PredictedSentence =
             "Predicted: the recording stopped before this; read from the orbit predicted then.";
 
-        internal static string PredictedTailSentence(double seconds)
-            => "The last " + ProfileLabels.Duration(seconds)
+        internal static string PredictedTailSentence(double seconds,
+            int secondsPerDay = ElapsedCalendar.KerbinSecondsPerDay,
+            int daysPerYear = ElapsedCalendar.KerbinDaysPerYear)
+            => "The last " + ProfileLabels.Duration(seconds, secondsPerDay, daysPerYear)
                + " is predicted: the recording stopped; read from the orbit predicted then.";
 
         // ------------------------------------------------------------------ hovers
@@ -35,7 +37,7 @@ namespace Parsek
             var sb = new StringBuilder();
             sb.Append(line.IsPerson ? "EVA: " + line.Name : line.Name ?? "").Append(": ");
             if (line.ParentLineId == null) sb.Append("launched");
-            else sb.Append(StartWord(line.StartEvent)).Append(" at ").Append(StructureTimeFormatter.FormatElapsed(plan.StartUT - ctx.MissionStart));
+            else sb.Append(StartWord(line.StartEvent)).Append(" at ").Append(ctx.Elapsed(plan.StartUT));
             if (lonePhase == null)
             {
                 int phases = CountPhases(plan.Phases);
@@ -49,13 +51,15 @@ namespace Parsek
             if (line.Reflown) sb.Append(' ').Append(ReflownSentence(ctx, line.ReflownUT));
             if (line.ExcludedSpans.Count > 0) sb.Append(' ').Append(ExcludedSentence);
             if (lonePhase != null && lonePhase.Kind == ProfilePhaseKind.EvaSurface) sb.Append(' ').Append(SurfaceEvaSentence);
-            if (lonePhase != null) AppendPhaseExtras(sb, lonePhase);
+            if (lonePhase != null) AppendPhaseExtras(sb, lonePhase, ctx.Request.SecondsPerDay, ctx.Request.DaysPerYear);
             return sb.ToString();
         }
 
         // The counts and the predicted-time sentence of a phase's hover (PhaseHover), for a
         // header that stands in for a phase row left out.
-        internal static void AppendPhaseExtras(StringBuilder sb, ProfilePhase p)
+        internal static void AppendPhaseExtras(StringBuilder sb, ProfilePhase p,
+            int secondsPerDay = ElapsedCalendar.KerbinSecondsPerDay,
+            int daysPerYear = ElapsedCalendar.KerbinDaysPerYear)
         {
             int burns = 0, evas = 0, flags = 0;
             foreach (ProfileEvent e in p.Events)
@@ -71,7 +75,8 @@ namespace Parsek
             if (parts.Count > 0) sb.Append(' ').Append(char.ToUpperInvariant(parts[0][0])).Append(parts[0].Substring(1))
                 .Append(parts.Count > 1 ? ", " + string.Join(", ", parts.GetRange(1, parts.Count - 1).ToArray()) : "").Append('.');
             if (p.PredictedSeconds > 0)
-                sb.Append(' ').Append(p.PredictedSeconds >= p.Duration - 1e-6 ? PredictedSentence : PredictedTailSentence(p.PredictedSeconds));
+                sb.Append(' ').Append(p.PredictedSeconds >= p.Duration - 1e-6 ? PredictedSentence
+                    : PredictedTailSentence(p.PredictedSeconds, secondsPerDay, daysPerYear));
         }
 
         private static string StartWord(string startEvent)
@@ -88,12 +93,12 @@ namespace Parsek
         }
 
         private static string ReflownSentence(ProfileRowContext ctx, double ut)
-            => "Flown again from here (Re-Fly at " + StructureTimeFormatter.FormatElapsed(ut - ctx.MissionStart)
+            => "Flown again from here (Re-Fly at " + ctx.Elapsed(ut)
                + "). The first attempt is not shown.";
 
-        private static string PhaseHover(ProfilePhase p, string label, string result)
+        private static string PhaseHover(ProfileRowContext ctx, ProfilePhase p, string label, string result)
         {
-            var sb = new StringBuilder(label).Append(": ").Append(ProfileLabels.Duration(p.Duration));
+            var sb = new StringBuilder(label).Append(": ").Append(ctx.Duration(p.Duration));
             string first = OrbitText(p.FirstOrbit), last = OrbitText(p.LastOrbit);
             if (!ShowsOrbitInHover(p.Kind))
             {
@@ -117,7 +122,8 @@ namespace Parsek
             if (p.Kind == ProfilePhaseKind.Unclassified)
                 sb.Append(" No rule named this span: ").Append(p.UnclassifiedReason ?? "unknown").Append('.');
             if (p.PredictedSeconds > 0)
-                sb.Append(' ').Append(p.PredictedSeconds >= p.Duration - 1e-6 ? PredictedSentence : PredictedTailSentence(p.PredictedSeconds));
+                sb.Append(' ').Append(p.PredictedSeconds >= p.Duration - 1e-6 ? PredictedSentence
+                    : PredictedTailSentence(p.PredictedSeconds, ctx.Request.SecondsPerDay, ctx.Request.DaysPerYear));
             if (p.Clipped) sb.Append(' ').Append(ExcludedSentence);
             return sb.ToString();
         }
@@ -154,7 +160,7 @@ namespace Parsek
                 case ProfileEventKind.Eva:
                     if (e.Anchor != null && e.Anchor.Collapsed && !double.IsNaN(e.Anchor.EndUT))
                         return (e.Anchor.RefName ?? "The kerbal") + " left the vessel for "
-                            + ProfileLabels.Duration(e.Anchor.EndUT - e.UT) + " and boarded it again.";
+                            + ctx.Duration(e.Anchor.EndUT - e.UT) + " and boarded it again.";
                     return label + ".";
                 default:
                     string result = EventResult(line, e);
@@ -181,7 +187,7 @@ namespace Parsek
         // after: Ap 11,524 km, Pe 82 km, 0.9 deg; Mun encounter."
         private static string BurnHover(ProfileRowContext ctx, MissionProfileLine line, ProfileEvent e, string label)
         {
-            var sb = new StringBuilder(label).Append(": ").Append(ProfileLabels.Duration(e.BurnSeconds));
+            var sb = new StringBuilder(label).Append(": ").Append(ctx.Duration(e.BurnSeconds));
             if (!double.IsNaN(e.AltitudeAtStart)) sb.Append(" at ").Append(ProfileLabels.Distance(e.AltitudeAtStart));
             string engines = EngineTitles(ctx, e.Engines);
             if (!string.IsNullOrEmpty(engines)) sb.Append(" on the ").Append(engines);
@@ -267,7 +273,7 @@ namespace Parsek
             AddFact(profile, BodiesFact(drawn));
             AddFact(profile, LandingsFact(drawn));
             AddFact(profile, FlagsFact(drawn));
-            foreach (MissionProfileLine l in drawn) AddFact(profile, CrewFact(l, drawn));
+            foreach (MissionProfileLine l in drawn) AddFact(profile, CrewFact(ctx, l, drawn));
             AddFact(profile, CareerFact(ctx.Request.Career));
             AddFact(profile, CraftFact(drawn));
             AddFact(profile, VesselsFact(drawn));
@@ -275,7 +281,7 @@ namespace Parsek
             profile.Rows.Add(new MissionProfileRow
             {
                 Kind = MissionProfileRowKind.Summary, Key = "summary", HasCaret = true, Element = "Summary",
-                Duration = ProfileLabels.Duration(profile.EndUT - profile.StartUT),
+                Duration = ctx.Duration(profile.EndUT - profile.StartUT),
                 Hover = "The mission at a glance: bodies, landings, crew, career results and craft.",
             });
             foreach (string fact in profile.SummaryFacts)
@@ -348,7 +354,7 @@ namespace Parsek
         }
 
         // "Crew of CS Mun Science: Jebediah Kerman (2 EVAs, 3s on EVA, recovered)".
-        private static string CrewFact(MissionProfileLine line, List<MissionProfileLine> drawn)
+        private static string CrewFact(ProfileRowContext ctx, MissionProfileLine line, List<MissionProfileLine> drawn)
         {
             if (line.IsPerson || line.CrewNames.Count == 0) return null;
             var parts = new List<string>();
@@ -369,7 +375,7 @@ namespace Parsek
                 if (evas > 0)
                 {
                     notes.Add(evas.ToString(Ic) + (evas == 1 ? " EVA" : " EVAs"));
-                    notes.Add(ProfileLabels.Duration(evaSeconds) + " on EVA");
+                    notes.Add(ctx.Duration(evaSeconds) + " on EVA");
                 }
                 string outcome = KerbalOutcome(line, kerbal);
                 if (!string.IsNullOrEmpty(outcome)) notes.Add(outcome);

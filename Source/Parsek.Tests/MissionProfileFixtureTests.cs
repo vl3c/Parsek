@@ -219,9 +219,9 @@ namespace Parsek.Tests
             Assert.Equal("3m 1s", RowOf(p, "Mun orbit").Duration);
             Assert.Equal("Ap 140 km, Pe -20 km", RowOf(p, "Deorbit burn").Result);
             Assert.Equal("51s", RowOf(p, "Landing burn").Duration);
-            Assert.Equal("T+6:24:11", RowOf(p, "Landing burn").Time);
+            Assert.Equal("T+1d 0:24:11", RowOf(p, "Landing burn").Time);
             Assert.Equal("landed 3,854 m", RowOf(p, "Touchdown").Result);
-            Assert.Equal("T+6:25:08", RowOf(p, "Touchdown").Time);
+            Assert.Equal("T+1d 0:25:08", RowOf(p, "Touchdown").Time);
             Assert.Equal("1m 54s", RowOf(p, "On the surface").Duration);
         }
 
@@ -250,7 +250,7 @@ namespace Parsek.Tests
             Assert.Equal("Mun orbit", RowOf(p, "Transfer to Mun").Result);
             Assert.Equal("Ap 11,524 km, Pe 82 km", RowOf(p, "Transfer burn").Result);
             Assert.Equal("Mun encounter, Pe 229 km", RowOf(p, "Correction").Result);
-            Assert.Equal("T+7:03:27", RowOf(p, "Entered Mun SOI").Time);
+            Assert.Equal("T+1d 1:03:27", RowOf(p, "Entered Mun SOI").Time);
             Assert.Equal("229 x 229 km, 1.0" + Deg, RowOf(p, "Capture burn").Result);
             Assert.Equal("2h 26m", RowOf(p, "Mun orbit").Duration);
             Assert.Equal("45 x 30 km, 1.0" + Deg, RowOf(p, "Mun orbit").Result);
@@ -261,7 +261,7 @@ namespace Parsek.Tests
             Assert.Equal("direct entry", RowOf(p, "Reentry").Result);
             Assert.Equal("4m 30s", RowOf(p, "Reentry").Duration);
             Assert.Equal("Kerbin, Shores", RowOf(p, "Touchdown").Location);
-            Assert.Equal("T+18:22:02", RowOf(p, "Touchdown").Time);
+            Assert.Equal("T+3d 0:22:02", RowOf(p, "Touchdown").Time);
             AssertNear(362, EstimateOf(RowOf(p, "Circularization burn")), 8);
             AssertNear(860, EstimateOf(RowOf(p, "Transfer burn")), 17);
             AssertNear(220, EstimateOf(RowOf(p, "Capture burn")), 5);
@@ -269,6 +269,25 @@ namespace Parsek.Tests
             AssertNear(67, EstimateOf(RowOf(p, "Orbit change", 1)), 2);
             AssertNear(262, EstimateOf(RowOf(p, "Return burn")), 6);
             Assert.Contains(p.SummaryFacts, f => f.StartsWith("Crew of CS Mun Science: Jebediah Kerman (2 EVAs", StringComparison.Ordinal));
+        }
+
+        // catches: a cell or hover of the Profile that ignores the request's calendar (the Earth
+        // calendar keeps the whole mission inside its first day).
+        [Fact]
+        public void EarthCalendar_ReachesTheTimesDurationsAndHovers()
+        {
+            List<RecordingTree> trees = StructureListBdockFixtureTests.LoadFixtureTrees("cs-career-mun4", -1);
+            Built b = BuildLikeTheWindow(trees, MunScienceTree, id => MissionNameOf(trees, id));
+            Assert.Equal("1d 2h", RowOf(b.Profile, "Transfer to Mun").Duration);
+            Assert.Contains("1d 2h", RowOf(b.Profile, "Transfer to Mun").Hover);
+            b.Request.SecondsPerDay = 86400;
+            b.Request.DaysPerYear = 365;
+            MissionProfile earth = MissionProfileBuilder.BuildProfile(b.Request);
+            Assert.Equal("T+18:22:02", RowOf(earth, "Touchdown").Time);
+            Assert.Equal("8h 37m", RowOf(earth, "Transfer to Mun").Duration);
+            Assert.Contains("8h 37m", RowOf(earth, "Transfer to Mun").Hover);
+            Assert.Equal("18h 22m", RowOf(earth, "CS Mun Science (Jebediah)").Duration);
+            Assert.Equal("18h 22m", RowOf(earth, "Summary").Duration);
         }
 
         // Appendix A.3: Kerbal X #2 (bdock-recorded, second tree): probe separation,

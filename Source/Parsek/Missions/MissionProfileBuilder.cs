@@ -40,6 +40,11 @@ namespace Parsek
         /// <summary>A row's game date and time for its hover sentence (the Log's
         /// <c>FormatGameTime</c> in game). Null: the hover carries no date.</summary>
         public Func<double, string> GameTimeFormatter;
+        /// <summary>The player's calendar, as numbers (this module reads no game settings): the
+        /// length of a day in the elapsed times and durations. Kerbin's when not set.</summary>
+        public int SecondsPerDay = ElapsedCalendar.KerbinSecondsPerDay;
+        /// <summary>The player's calendar: days in a year. Kerbin's when not set.</summary>
+        public int DaysPerYear = ElapsedCalendar.KerbinDaysPerYear;
         /// <summary>Internal part name -> player title (the Log's resolver).</summary>
         public Func<string, string> PartTitleResolver;
         /// <summary>The other side of a Dock / Board for a viewer recording (the Log's resolver).</summary>

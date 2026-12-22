@@ -150,10 +150,10 @@ Click: `ParsekLog.Info("UI", "Mission Profile button: tree=... mission=... name=
 
 | Column | Width | Content |
 |---|---|---|
-| Time | 100 | First row: the launch date (the Log's first cell, through the same date-formatter delegate `FormatStepTimes` takes, so the pure builder never calls `KSPUtil`). Every other row: `T+h:mm:ss` from the mission start (`StructureTimeFormatter.FormatElapsed`, floored, hours unbounded). Child lines keep the mission clock (Apollo GET / MET). |
+| Time | 130 | First row: the launch date (the Log's first cell, through the same date-formatter delegate `FormatStepTimes` takes, so the pure builder never calls `KSPUtil`). Every other row: the elapsed time from the mission start (`StructureTimeFormatter.FormatElapsed`, floored): `T+0:03:00`, `T+5:00:00`, from a day on `T+40d 0:00:00`, from a year on `T+2y 371d 1:51:18`, zero parts kept, in the player's Kerbin or Earth calendar (owner report 2026-12-21, "a normal readable mission elapsed time" for `T+7655:51:18`; built as the recommended option, owner's final word pending). The builder is headless, so the calendar comes in as two numbers on the request (`MissionProfileRequest.SecondsPerDay` / `DaysPerYear`, default Kerbin's). Child lines keep the mission clock (Apollo GET / MET). |
 | Element | expands | The tree: indent + caret (phases and vessel headers) + the element label (section 3). |
 | Location | 150 | Where it happens, never a repeat of the label; on an event only when it differs from its phase's location or names a site or biome (owner decision 2026-11-22): `Kerbin, Launch Pad`, `Kerbin`, `Mun`, `Kerbin, Shores`, `Kerbin -> Mun` for a transfer (the Log's `StructureLocationFormatter` words). An orbit phase is labelled `Kerbin orbit` and located `Kerbin`. |
-| Duration | 80 | Phases and burns: `3m 52s`, `2h 26m`, `4d 2h` (KSP 6-hour days). Instant events: empty. |
+| Duration | 80 | Phases and burns: `3m 52s`, `2h 26m`, `4d 2h`, `2y 371d` (the top two units, same calendar as Time). Instant events: empty. |
 | Spent (header `Spent \u0394v`, the Greek capital delta) | 80 | Drawn in the house orange, a new palette entry `ParsekUI.StatusColorKind.Orange` = (1, 0.6, 0.25), #ff9940, between the countdown amber #ffcc66 and the error red (owner decision 2026-11-22: "use an orange color for the spent deltav values"); the `~` of an estimate in the same orange. Delta-v spent: per burn, per phase (the sum of its burns, ascent and landing included) and per vessel line, from the game's own delta-v recorded at each step (section 8.1). Flights recorded before that: burns only, `~` estimate (4.6) or `-`. |
 | Left (header `Left \u0394v`) | 80 | Delta-v left after the burn, at the phase end, at a staging that dropped fuel, and at the line's end (8.1). Empty for flights recorded before that. |
 | Orbit / result | 190 | The orbit a coast holds or a burn produced: `83 x 77 km, 0.1 deg` (Ap x Pe above the surface, inclination). Hyperbolic: `escape, Pe 38 km`. Encounters: `Mun encounter, Pe 229 km`. Surface: `landed 3,854 m`. End rows: the outcome. |
@@ -2182,7 +2182,9 @@ pins these rows (`AppendixA1_*`, `AppendixA2_*`, `AppendixA3_*`). The first writ
 before the build; section 10.1 lists how the built rows read them. Conventions: a leading `- ` per
 level below the phase rows marks the tree depth (events and burns inside a phase, a child line
 under its separation); the header row's time is the game's date (the fixture test formats it as
-`UT <seconds>`); a day is a 6-hour Kerbin day (`1d 2h` is 8h 37m); the window draws `deg` as the
+`UT <seconds>`); a day is a 6-hour Kerbin day (`1d 2h` is 8h 37m); since 2026-12-21 the Time cells
+from six hours on read days (2.3: `T+18:22:02` below is drawn `T+3d 0:22:02`), which the tables do
+not repeat; the window draws `deg` as the
 degree sign. The fixtures predate 8.1, so Spent shows the estimate fallback on burns only and Left
 is empty; the estimates are the build's stored-frame vector computation (11.1), `-` where a burn
 has no orbit on one side. Each fixture's Summary block follows its table as one line.
