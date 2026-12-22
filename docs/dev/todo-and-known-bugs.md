@@ -724,6 +724,12 @@ What was seen: `StationApproach` lines `Lead->HandOver loopUT=7918.37 ... seamJu
 - Why: the balance starts at the leg after the first undock, which sets out with 100 ore, but it counted what BOTH stops received. The mirror let a wrong flight through: cargo loaded at the first stop, already part of what that leg starts with, was counted a second time and could hide the same amount appearing on the way with no source.
 - Fix: the flow closure and the gain check count only docks from the leg they start at (`RouteAnalysisEngine.IsFromGainAnchor`), loads and deliveries alike. A flight with an unexplained gain after a pickup is now refused.
 
+## ~~ROUTE-REAIM-COUNTDOWN-LATE~~: the countdown of a route to another planet ran on after its ship had launched [FILED and FIXED 2026-12-22 from a code read, then a failing test; branch `claude/route-trim-offers-local` (1.0.6); xUnit `RouteWindowBasisPresentationTests.CountdownPresentation_ReaimWindows_CountsToTheEarlyLaunch`; not flown; logistics, low]
+
+- What the player saw: a re-aimed route's ship can leave the pad before its window, by up to one turn of the launch body (about 6 hours at Kerbin), so that the pad points the way it did in the recording. The Next column and the detail line counted to the window, so for those hours they named a launch already under way.
+- Fix: `RouteOrchestrator.TryResolveNextReaimLaunch` compares and shows the launch the loop clock draws. The Missions window's countdown and the route's share `GhostPlaybackLogic.ComputeLoopInstanceLaunchAdvanceSeconds`. "arrives ... later" grew by the same time (`NextRunTransitSeconds`), because the ship waits the early part out on the way and docks at the same date as before.
+- Not changed: which window delivers, and when.
+
 ## ~~ROUTE-CANDIDATES-ANALYSED-TWICE~~: the open Logistics window analysed every mission twice a second and wrote a log line each time [FILED and FIXED 2026-12-22 from the project review of 2026-12-22 (code read, cost not measured); branch `claude/project-thread-3n1blr` (1.0.6); xUnit `RouteCandidateFinderTests.OneSweep_FillsBothLists_AndLogsBothSummaries`, `TableRowInsetAlignmentTests`; logistics, low]
 
 - What: the list of flights that can become routes and the list of those that cannot were each built once a second from the same committed missions, so each mission was analysed twice, and the second list wrote `Logistics near-miss groups rebuilt` to the log every time (about 3600 lines an hour with verbose logging on).

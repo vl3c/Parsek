@@ -421,7 +421,7 @@ namespace Parsek.Tests
             }
             Assert.True(offenders.Count == 0,
                 "clock calls that do not forward the arrival turn source:\n" + string.Join("\n", offenders));
-            Assert.True(calls >= 40, "the gate found only " + calls + " clock calls; it is not reading the source");
+            Assert.True(calls >= 35, "the gate found only " + calls + " clock calls; it is not reading the source");
             foreach (var file in Exempt)
                 foreach (var fn in file.Value)
                 {

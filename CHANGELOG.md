@@ -321,6 +321,8 @@ Not released yet.
   it is refused until Parsek can record such a stop whole. (ROUTE-SPLIT-STAY-FREE-CARGO)
 - **A flight that drops cargo at two bases in turn is no longer refused as over-delivered.**
   (ROUTE-TWO-DROPS-REFUSED)
+- **The countdown of a supply route to another planet now ends when its ship really lifts off,**
+  up to about 6 hours before the launch window. (ROUTE-REAIM-COUNTDOWN-LATE)
 - **When a route is changed while its ship is drawn docked at a middle stop,** station parts hidden
   for the old route show again if the new one draws them. (ROUTES-FINISH-1-0-6)
 - **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**
