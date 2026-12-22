@@ -220,6 +220,12 @@ Not released yet.
   even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
 - **A ship you switched back to and flew on now ends its old recording where you took over,**
   keeps its crew alive and comes back after a rewind. (PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE)
+- **A ship you leave falling toward the Mun or another airless body now crashes when it hits the
+  ground,** not an orbit later or as a ship around Kerbin. (LEFT-SHIP-CRASH-PREDICTED-LATE)
+- **A lander left in a deep basin of the Mun, Vall or Eeloo comes back on the ground,** not in the
+  air above it. (SPAWN-BELOW-ZERO-ALTITUDE)
+- **A kerbal left on EVA comes back even if his stand-in is flying another ship by then,** and an
+  EVA with nobody in it is never put in the world. (CREWLESS-EVA-SPAWN)
 - **A missing part mod no longer closes a Re-Fly point for good:** install the mod again and it
   works, also for points that were already closed. (MISSING-MOD-DISABLES-REWIND-POINT)
 - **A ship you docked with in a flight you then reverted comes back after a later rewind,** also in

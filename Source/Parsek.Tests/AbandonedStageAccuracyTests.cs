@@ -453,6 +453,111 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("Terminal reason=surface-impact"));
         }
 
+        /// <summary>
+        /// One pass of the Mun with a 3 km low point at longitude 0 over flat ground, except a
+        /// 5 km ridge between the two longitudes. The pass starts 60 degrees before the low point.
+        /// </summary>
+        private static ExtrapolationResult ExtrapolateSinglePassOverARidge(
+            double eccentricity, double ridgeFromLon, double ridgeToLon, double deletionAltitude = 0.0,
+            double startAnomalyDegrees = -60.0)
+        {
+            const double peakAltitude = 5000.0;
+            const double munOrbitRadius = 12000000.0;
+            double p = (MunRadius + 3000.0) * (1.0 + eccentricity);
+            double anomaly = startAnomalyDegrees * Math.PI / 180.0;
+            double r = p / (1.0 + eccentricity * Math.Cos(anomaly));
+            double speed = Math.Sqrt(MunGravParameter / p);
+            var bodies = new Dictionary<string, ExtrapolationBody>
+            {
+                ["Kerbin"] = new ExtrapolationBody
+                {
+                    Name = "Kerbin",
+                    GravitationalParameter = 3.5316e12,
+                    Radius = 600000.0
+                },
+                ["Mun"] = new ExtrapolationBody
+                {
+                    Name = "Mun",
+                    ParentBodyName = "Kerbin",
+                    GravitationalParameter = MunGravParameter,
+                    Radius = MunRadius,
+                    MaxTerrainAltitude = peakAltitude,
+                    DeletionAltitude = deletionAltitude,
+                    SphereOfInfluence = MunSoi,
+                    ParentFrameState = (double ut, out Vector3d position, out Vector3d velocity) =>
+                    {
+                        double munSpeed = Math.Sqrt(3.5316e12 / munOrbitRadius);
+                        double angle = munSpeed / munOrbitRadius * ut;
+                        position = new Vector3d(Math.Cos(angle), Math.Sin(angle), 0.0) * munOrbitRadius;
+                        velocity = new Vector3d(-Math.Sin(angle), Math.Cos(angle), 0.0) * munSpeed;
+                    },
+                    TerrainAltitude = (double lat, double lon, out double altitude) =>
+                    {
+                        altitude = lon >= ridgeFromLon && lon <= ridgeToLon ? peakAltitude : 0.0;
+                        return true;
+                    }
+                }
+            };
+            return BallisticExtrapolator.Extrapolate(
+                new BallisticStateVector
+                {
+                    ut = 0.0,
+                    bodyName = "Mun",
+                    position = new Vector3d(r * Math.Cos(anomaly), r * Math.Sin(anomaly), 0.0),
+                    velocity = new Vector3d(
+                        -speed * Math.Sin(anomaly), speed * (eccentricity + Math.Cos(anomaly)), 0.0),
+                    orbitalFrameRotation = Quaternion.identity
+                },
+                bodies);
+        }
+
+        // catches: the ground scan of a pass that never comes round again stopped at its low
+        // point, so a mountain on the way up was flown through. An open conic, and a closed one
+        // that leaves the Mun's sphere before its next pass.
+        [Theory]
+        [InlineData(1.3, 4.0, 5.0, -60.0)]
+        [InlineData(0.95, 4.0, 5.0, -60.0)]
+        [InlineData(1.3, -5.0, -4.0, -60.0)]
+        [InlineData(1.3, 4.0, 5.0, 1.0)]
+        [InlineData(0.95, 4.0, 5.0, 1.0)]
+        public void Extrapolate_SinglePassAmongThePeaks_HitsTheRidge(
+            double eccentricity, double ridgeFromLon, double ridgeToLon, double startAnomalyDegrees)
+        {
+            ExtrapolationResult result = ExtrapolateSinglePassOverARidge(
+                eccentricity, ridgeFromLon, ridgeToLon, startAnomalyDegrees: startAnomalyDegrees);
+
+            Assert.Equal(TerminalState.Destroyed, result.terminalState);
+            Assert.Equal("Mun", result.terminalBodyName);
+            BallisticExtrapolator.GetApproximateLatitudeLongitude(
+                result.terminalPosition, out _, out double lon);
+            Assert.InRange(lon, ridgeFromLon - 0.01, ridgeToLon);
+            Assert.Contains(logLines, l => l.Contains("Terminal reason=surface-impact") && l.Contains("body=Mun"));
+        }
+
+        // Mirror: ground as high as the peaks where the climbing conic is already above them.
+        [Theory]
+        [InlineData(1.3)]
+        [InlineData(0.95)]
+        public void Extrapolate_SinglePassAmongThePeaks_ClearOfTheRidge_LeavesTheMun(double eccentricity)
+        {
+            ExtrapolationResult result = ExtrapolateSinglePassOverARidge(eccentricity, 20.0, 40.0);
+
+            Assert.Equal("Mun", result.segments[0].bodyName);
+            Assert.Equal("Kerbin", result.segments[1].bodyName);
+            Assert.Contains(logLines, l => l.Contains("Single-pass terrain scan: body=Mun impactUT=NaN"));
+        }
+
+        // Mirror: the low point comes before the ridge, so a deletion there still ends the fall.
+        [Fact]
+        public void Extrapolate_SinglePassUnderTheDeletionAltitude_EndsAtItsLowPointNotAtTheRidge()
+        {
+            ExtrapolationResult result = ExtrapolateSinglePassOverARidge(1.3, 4.0, 5.0, deletionAltitude: 4000.0);
+
+            Assert.Equal(TerminalState.Destroyed, result.terminalState);
+            Assert.Contains(logLines, l => l.Contains(
+                "Terminal reason=" + BallisticExtrapolator.CutoffReasonDeletionPeriapsis));
+        }
+
         // ---------------------------------------------------------------- L3
 
         [Fact]

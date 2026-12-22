@@ -134,12 +134,15 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## LEFT-SHIP-CRASH-PREDICTED-LATE: a ship left falling over an airless body is recorded as crashing one orbit too late, or as orbiting Kerbin [FILED 2026-12-22 from the project review, findings REC4-1 and REC4-1b; scene-exit prediction, medium-high]
+## ~~LEFT-SHIP-CRASH-PREDICTED-LATE: a ship left falling over an airless body is recorded as crashing one orbit too late, or as orbiting Kerbin [FILED 2026-12-22 from the project review, findings REC4-1 and REC4-1b; scene-exit prediction, medium-high]~~ DONE 2026-12-22 (branch `claude/review-endings`; xUnit; flight owed)
 
 - What: (a) the crash comes one full orbit after the exit. (b) Fly to the Mun, capture and deorbit in one scene visit, then leave: the ending reads Orbiting Kerbin, and after a rewind a real ship with crew can be placed there.
 - Cause: (a) `IncompleteBallisticSceneExitFinalizer.TryShortCircuitSolverPredictedImpact` (about 2868) takes the patch's end as the crash time. (b) `PatchedConicSnapshot` walks past a Final patch into the old one stock leaves linked.
 - Proof: tests `REC4-1`, `REC4-1b`. The spawn is by reading; flight: do (b), leaving over 30 s before impact.
 - Fix: stop the walk after a Final transition (S). Drop the shortcut and give the extrapolator the first patch that goes below the ground, on any body (S-M).
+- Built: `PatchedConicSnapshot` stops after a patch that ends Final (confirmed in decompiled stock: `PatchedConics._CalculatePatch` links the next patch first and nothing unlinks it; `StaleStockPatchChainTests` runs stock's own code). The shortcut is gone: `BallisticExtrapolator.TryFindFallToBodyClip` now also clips a patch that dips under the highest terrain of an airless body, on any patch of the chain, and the extrapolator finds the ground, also behind the low point of a pass that never comes round again (`FindSinglePassTerrainImpact`: a hyperbola, or an orbit that leaves the sphere first). A pass that hits nothing goes on in the extrapolator.
+- New flights only; a saved recording keeps its ending.
+- Flight owed (no lane: it needs a new flown mission from low Kerbin orbit to a Mun deorbit in one scene visit): do (b), leave over 30 s before the impact, and read `SnapshotPatchedConicChain: ... lastBody=Mun ... endedAtFinalPatch=True`, `clipped re-entering predicted orbit ... at highest-terrain ... body=Mun` and `Terminal reason=surface-impact: body=Mun` in KSP.log.
 
 ---
 
@@ -216,20 +219,27 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## SPAWN-BELOW-ZERO-ALTITUDE: a lander left in a deep basin of the Mun, Vall or Eeloo comes back in the air and falls [FILED 2026-12-22 from the project review, findings CRW-1 and CRW-3; vessel spawn, medium-high, few places]
+## ~~SPAWN-BELOW-ZERO-ALTITUDE: a lander left in a deep basin of the Mun, Vall or Eeloo comes back in the air and falls [FILED 2026-12-22 from the project review, findings CRW-1 and CRW-3; vessel spawn, medium-high, few places]~~ DONE 2026-12-22 (branch `claude/review-endings`; xUnit; flight owed)
 
 - Cause: stock `TerrainAltitude(lat, lon)` returns 0 for ground below zero altitude unless `allowNegative` is passed. Landed reads without it: `VesselSpawner.EndOfRecording.cs` about 760, 1296, 1386, 1898; `VesselGhoster.cs` 1630; the end-height capture in `ParsekFlightMergeFlow.cs` 1855 and `ParsekFlight.TerminalOrbit.cs` 1133. `IncompleteBallisticSceneExitFinalizer.cs` 2786 has the same gap, so ABANDONED-STAGE-L7's fix never works in the game and a predicted crash ends at height 0.
 - Proof: tests `CRW-1`, `CRW-3`. Flight: a multi-part lander near 35.34, -76.64 on the Mun, rewind, warp past its end.
 - Fix (S): pass `true` in all of them, through one helper.
+- Built: `LiveGround.ReadAltitude` (always `allowNegative`) is read by the landed spawn, walkback, placed-part and chain-tip placement, both end-height captures and the scene-exit terrain reader. `TipSpawnPlacementTests.Wiring_NoClampedTerrainRead_OutsideTheTwoSeaTests` refuses a new clamped read; the two left (splash and launch dust) ask whether a spot is sea.
+- A recording made before this keeps its stored end height (0 over such ground): only the reads at spawn time changed, and those decide the landed spawn's height.
+- Flight owed (no lane: `CheatTeleport` cannot land a craft, so it needs a flown landing near 35.34, -76.64): the Proof flight above, with no `Clamped altitude for LANDED spawn` line and the lander standing.
 
 ---
 
-## CREWLESS-EVA-SPAWN: a kerbal's EVA whose kerbal is dead or aboard another ship at its end is spawned empty and broken [FILED 2026-12-22 from the project review, area CRW; vessel spawn, medium-low]
+## ~~CREWLESS-EVA-SPAWN: a kerbal's EVA whose kerbal is dead or aboard another ship at its end is spawned empty and broken [FILED 2026-12-22 from the project review, area CRW; vessel spawn, medium-low]~~ DONE 2026-12-22 (branch `claude/review-endings`; xUnit; lane EVA-21 red on the old code and on the first fix, green on the second)
 
 - Until now only a "still open" line inside the closed GC5-ORBITING-EVA-SPAWN-USES-STALE-SURFACE-POINT (done v10).
 - Cause: `VesselSpawner.cs` (about 415-422) and `VesselSpawner.Respawn.cs` (101-115) strip the kerbal, and an EVA is exempt from the no-crew-left guard. Stock `KerbalEVA.OnStart` then reads crew 0 of an empty list.
 - Proof: test `CRW-EVA`; the spawn needs a flight.
 - Fix (S-M): refuse before the load and settle as `TryAbandonEvaSpawnForGapDeadKerbal` does.
+- Also found, and the likely road in play: after a Rewind-to-Launch the kerbal's stand-in flies another ship, and `ParsekKSC.SpawnAtKscEnd` emptied the EVA's one seat to avoid seating the stand-in twice. In flight the kerbal spawns as himself.
+- Flown 2026-12-22, EVA-21. Old code (b4815247f): `stand-in 'Mitcal Kerman' for reserved 'Jebediah Kerman' is Assigned`, seat left empty in PART[0], then `Vessel spawned for #9 "Jebediah Kerman"`; the save holds a spacewalk vessel with nobody in it, Jeb Available. First fix (1e6a1877c): still red, the seat emptied by the same line, then `Spawn ABANDONED (RespawnVessel) for EVA rec=... no kerbal left in the snapshot`. It read `Recording.EvaCrewName`, which is set only when a kerbal leaves a ship already being recorded; EVA-21 starts recording with Jeb outside. EVA-7 passed on that fix (a stand-in at home still takes the seat).
+- Built: at the Space Center an EVA's kerbal keeps his own seat when his stand-in is away. `SwapReservedCrewInSnapshot` decides it from the snapshot itself (every part a kerbalEVA, `VesselSnapshotOps.IsEvaVesselSnapshot`). It is the only spawn path that swaps crew in a snapshot; flight, Tracking Station and chain tips seat the recorded kerbal. A kerbal in a ship's external seat is ship crew as before. An EVA left with nobody (he is dead or aboard another live ship) is refused by both spawn paths after their last crew pass and settled as abandoned (`VesselSpawner.TryRefuseCrewlessEvaSpawn`); a later load asks again.
+- Second fix flown green 2026-12-22 (EVA-21, build 1130ec69b): `'Jebediah Kerman' keeps his own seat in PART[0]`, then `Vessel respawned (sit=LANDED`; the save holds Jeb outside on his own.
 
 ---
 
