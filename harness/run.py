@@ -2746,6 +2746,8 @@ class DriveResult:
         self.pending_step_id: Optional[str] = None
         self.exit_code: Optional[int] = None
         self.killed_pids: List[int] = []
+        # The open handle of a relaunch step's `relaunchHoldFile` (hold_file), or None.
+        self.held_file = None
         # M-B1: the one mission-kind step's outcome row (design "Mission result"
         # driver.steps row), or None for a seam-only driver.
         self.mission_step: Optional[Dict] = None
@@ -3185,6 +3187,59 @@ def plant_old_file(save_dir: str, rel_path: str,
     return True
 
 
+def _open_exclusive(path: str):
+    """Open ``path`` so no other program can open, replace or delete it, and return an object
+    with ``close()``. Windows: CreateFileW with share mode 0. Elsewhere there is no such
+    lock: a plain handle, enough for the fake game."""
+    if os.name != "nt":
+        return open(path, "rb")
+    import ctypes
+    from ctypes import wintypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                     ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD,
+                                     wintypes.HANDLE]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    # GENERIC_READ, share nothing, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL.
+    handle = kernel32.CreateFileW(path, 0x80000000, 0, None, 3, 0x80, None)
+    if handle is None or handle == wintypes.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+
+    class _Handle:
+        closed = False
+
+        def close(self):
+            if not self.closed:
+                self.closed = True
+                kernel32.CloseHandle(handle)
+
+        __del__ = close
+    return _Handle()
+
+
+def hold_file(result: "DriveResult", save_dir: str, rel_path: str,
+              logger: "HarnessLogger") -> bool:
+    """Take the `relaunchHoldFile` of a relaunch step (hlib.RELAUNCH_HOLD_FILE_KEY). The drive
+    lets it go once the next boot's LoadGame answered, and on every way out of the drive."""
+    path = os.path.join(save_dir, *rel_path.split("/"))
+    try:
+        result.held_file = _open_exclusive(path)
+    except OSError as ex:
+        logger.warn("Relaunch", "file NOT held path=%s (%s)" % (path, ex))
+        return False
+    logger.info("Relaunch", "holding a file between the boots path=%s" % path)
+    return True
+
+
+def release_held_file(result: "DriveResult", logger: "HarnessLogger", why: str) -> None:
+    if result.held_file is None:
+        return
+    result.held_file.close()
+    result.held_file = None
+    logger.info("Relaunch", "released the held file (%s)" % why)
+
+
 def _relaunch_between_boots(result: "DriveResult", step: Dict, step_id: str, verb: str,
                             proc, instance_dir: str, runtime: "Runtime",
                             logger: "HarnessLogger", run_start: float, run_budget: float,
@@ -3248,6 +3303,9 @@ def _relaunch_between_boots(result: "DriveResult", step: Dict, step_id: str, ver
     old_file = step.get(hlib.RELAUNCH_OLD_FILE_KEY)
     if old_file:
         plant_old_file(save_dir, old_file, logger)
+    held_file = step.get(hlib.RELAUNCH_HOLD_FILE_KEY)
+    if held_file:
+        hold_file(result, save_dir, held_file, logger)
     new_proc, new_watch = relaunch_fn()
     result.boots = boot + 1
     result.proc = new_proc
@@ -3562,6 +3620,9 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
             # Fast right after the write (the addon answers a synchronous verb within a
             # frame or two), the old cadence once the step has been pending a while.
             runtime.sleep(hlib.seam_poll_interval(now - step_start))
+
+        # The next boot's LoadGame answered (met or not): the file it met held is free again.
+        release_held_file(result, logger, "step id=%s answered" % step_id)
 
         # Two-boot lanes: a met `relaunchAfter` step ends this boot.
         if (hlib.step_relaunch_mode(step) is not None and verdict == record_step["expect"]
@@ -5735,6 +5796,7 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
                            hold_plan=hold.plan if hold is not None else None,
                            relaunch_fn=_relaunch,
                            stay_after_flush=shared is not None and shared.stay)
+        release_held_file(drive, logger, "the drive ended")
         if drive.proc is not None:
             proc = drive.proc
         # A multi-boot drive whose KSP is down: stitch the boots' logs into one now, so

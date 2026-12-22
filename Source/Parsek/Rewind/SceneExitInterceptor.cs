@@ -741,8 +741,24 @@ namespace Parsek
         /// </summary>
         internal static bool SafeWritePersistent(GameScenes destination)
         {
+            return SafeWritePersistent(destination, out _);
+        }
+
+        /// <summary>
+        /// The same write, for a caller that must know whether persistent.sfs now holds the scene
+        /// being left: <paramref name="written"/> is false when the save threw or stock refused it,
+        /// and when it was skipped because the file holds a rewind's or a revert's game. The return
+        /// value alone does not say so: it is true after a failed save for every destination but
+        /// MAINMENU.
+        /// </summary>
+        internal static bool SafeWritePersistent(GameScenes destination, out bool written)
+        {
+            written = false;
             if (SafeWritePersistentForTesting != null)
-                return SafeWritePersistentForTesting(destination);
+            {
+                written = SafeWritePersistentForTesting(destination);
+                return written;
+            }
 
             if (RewindContext.IsRewinding && RewindContext.RewindGameWrittenToPersistent)
             {
@@ -807,6 +823,7 @@ namespace Parsek
                 if (PersistentSaveStepForTesting != null)
                 {
                     PersistentSaveStepForTesting(destination);
+                    written = true;
                     ParsekLog.Info("SceneExit",
                         $"SafeWritePersistent: persistent.sfs written dest={destination}");
                     return true;
@@ -817,13 +834,18 @@ namespace Parsek
                         "SafeWritePersistent: HighLogic.CurrentGame is null - skipping save");
                     return true;
                 }
-                GamePersistence.SaveGame(
+                string savedAs = GamePersistence.SaveGame(
                     HighLogic.CurrentGame.Updated(),
                     "persistent",
                     HighLogic.SaveFolder,
                     SaveMode.OVERWRITE);
-                ParsekLog.Info("SceneExit",
-                    $"SafeWritePersistent: persistent.sfs written dest={destination}");
+                written = !string.IsNullOrEmpty(savedAs);
+                if (written)
+                    ParsekLog.Info("SceneExit",
+                        $"SafeWritePersistent: persistent.sfs written dest={destination}");
+                else
+                    ParsekLog.Warn("SceneExit",
+                        $"SafeWritePersistent: stock wrote no persistent.sfs dest={destination}");
                 return true;
             }
             catch (Exception ex)
@@ -842,6 +864,20 @@ namespace Parsek
                     "save cycle will eventually persist)");
                 return true;
             }
+        }
+
+        /// <summary>
+        /// The save of a flight that is left for the Space Center without stock's pause menu
+        /// (<c>WarpToTimeController.LeaveFlightForWarp</c>): whether persistent.sfs now holds it.
+        /// When not, the caller stays in flight, so KSP's id tables, emptied for the save, are
+        /// filled again.
+        /// </summary>
+        internal static bool TryWritePersistentToLeaveFlight()
+        {
+            SafeWritePersistent(GameScenes.SPACECENTER, out bool written);
+            if (!written)
+                RefillVesselIdTables("save-failed");
+            return written;
         }
 
         // INTERNAL, not private, for exactly one automation reader: `UiAction op=raise

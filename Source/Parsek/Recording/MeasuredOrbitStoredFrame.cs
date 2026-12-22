@@ -32,8 +32,9 @@ namespace Parsek
         /// inclination, node and argument of periapsis, radians for the mean anomaly. Spans the
         /// pair (<see cref="MeasuredOrbit.Elements.StartUT"/> to <see cref="MeasuredOrbit.Elements.EndUT"/>). Checked by a round
         /// trip: the segment's stored-frame position at the epoch must be the state turned by the
-        /// initial rotation (<see cref="RoundTripRelTolerance"/>), which also refuses an element set
-        /// the state-to-elements step cannot express (an exactly equatorial retrograde orbit).
+        /// initial rotation (<see cref="RoundTripRelTolerance"/>), which refuses an element set too
+        /// ill-conditioned to give its own state back (a state within about 1e-8 of escape
+        /// speed).
         /// Pure.
         /// </summary>
         internal static bool TryToStoredFrameSegment(

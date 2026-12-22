@@ -3013,6 +3013,10 @@ step-level key `relaunchAfter`:
 - `relaunchOldFile = "<path inside the save folder>"` on the same step (optional): between
   the boots run.py writes a small file there, dated 30 days back (lane MRW-4: a file that is
   not the rewatch's). Never over an existing file; only plain relative paths.
+- `relaunchHoldFile = "<path inside the save folder>"` on the same step (optional): run.py
+  opens that file with no sharing before it launches the next boot and lets it go once the
+  next boot's `LoadGame` has answered (lane MRW-19: another program uses a file of the save).
+  That `LoadGame` may expect `REJECTED`. The lock is real on Windows only.
 
 Between the boots run.py moves `KSP.log` / `Player.log` aside (`KSP.boot1.log`), launches
 again exactly as the first time (same env, args, launch spacing, window handling) and
