@@ -6776,6 +6776,35 @@ namespace Parsek.Tests
             Assert.Equal(1010.0, loopUT, 6); // newest instance, NOT the span-clock single-instance UT
         }
 
+        // Launches at 1000 + 60 k, each 300 s long. A copy in flight keeps its own clock across the
+        // next launch (the far watch reads it on the physics tick the launch is due on, before the
+        // engine has moved the slot on); without one the newest copy answers, as before.
+        [Theory]
+        [InlineData(1239.9, 3, 1059.9)]
+        [InlineData(1240.0, 3, 1060.0)] // copy 4 launches: copy 3 does not jump back to the start
+        [InlineData(1241.0, 3, 1061.0)]
+        [InlineData(1241.0, 0, 1241.0)]
+        [InlineData(1241.0, -1, 1001.0)]
+        [InlineData(1239.9, 4, 1059.9)] // not launched yet
+        [InlineData(1301.0, 0, 1001.0)] // ended
+        [InlineData(1300.0, 0, 1300.0)] // its last instant
+        public void TryResolveUnitMemberPlaybackUT_SelfOverlap_ACopyInFlightReadsItsOwnClock(
+            double ut, long cycle, double expected)
+        {
+            var engine = new GhostPlaybackEngine(null);
+            var unit = new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: 0, memberIndices: new[] { 0 }, spanStartUT: 1000.0, spanEndUT: 1300.0,
+                cadenceSeconds: 300.0, phaseAnchorUT: 1000.0, overlapCadenceSeconds: 60.0);
+            engine.SetLoopUnits(new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { 0, unit } },
+                new Dictionary<int, int> { { 0, 0 } }));
+
+            Assert.True(engine.TryResolveUnitMemberPlaybackUT(
+                0, ut, 1000.0, 1300.0, cycle, out double loopUT, out bool betweenLaunches));
+            Assert.Equal(expected, loopUT, 6);
+            Assert.False(betweenLaunches);
+        }
+
         // --- Per-loop LAUNCH ALIGNMENT watch<->render clock parity (borrow-at-launch / repay-at-SOI-exit) -
         // The watch-camera UT resolver (TryResolveUnitMemberPlaybackUT) feeds
         // WatchModeController.ResolveWatchPlaybackUT -> EnsureGhostVisualsLoadedForWatch and MUST
