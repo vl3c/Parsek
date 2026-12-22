@@ -331,8 +331,9 @@ Small items, listed only here ("once" = read once, not checked again):
 - Cause: stock `PauseMenu.saveAndExit` clears the persistentId tables before the scene load that `SceneExitInterceptor` blocks; nothing refills them.
 - Proof: by reading; the look on the map needs a flight.
 - Fix (S): refill the three tables from `FlightGlobals.Vessels` whenever the dialog ends with the player still in flight.
-- Built: a scene load that is refused in flight refills the three tables at once (`HighLogic_LoadScene_Patch.Postfix`, `VesselIdTables.Refill`, by stock `AddVessel`'s rule, rows already there kept), so Esc, a refused merge and a failed save are all covered; a failed save behind the dialog refills them too.
+- Built: a scene load that is refused in flight refills the three tables at once (`HighLogic_LoadScene_Outcome_Patch`, `VesselIdTables.Refill`, by stock `AddVessel`'s rule, rows already there kept), so Esc, a refused merge and a failed save are all covered; a failed save behind the dialog refills them too.
 - Proof: `SceneExitInterceptorTests`. Flown 2026-12-22, lane ESC-1: red on c9fba3777 (`merge dialog closed via=esc: vesselFound=False partFound=False`), green on d34aa4a02.
+- Corrected 2026-12-22 (branch claude/review-refill-only-refused): the first version asked Harmony for `__runOriginal` in the POSTFIX, which the installed Harmony 2.2.1 always answers with false, so every load into FLIGHT was taken for a refused one and the tables were refilled in the old scene (`scene-load-refused dest=FLIGHT` in every flight log of the day; no effect seen: a destroyed vessel takes its own row out again, stock `FlightGlobals.RemoveVessel`). A last prefix of its own now hands the answer over in `__state`. Never released. Tests: `LoadSceneOutcomePair_UnderHarmony_RefillsAfterARefusedLoadOnly` (real Harmony, red with the old read) and `NoHarmonyPostfixOrFinalizer_ReadsRunOriginal`.
 
 ---
 
