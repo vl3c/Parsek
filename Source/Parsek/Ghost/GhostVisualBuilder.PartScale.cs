@@ -15,11 +15,10 @@ namespace Parsek
         {
             if (partSize.Factor == 1f) return;
             modelNode.localScale = ScaledModelScale(modelNode.localScale, partSize.Factor);
-            string size = partSize.Factor.ToString("0.####", CultureInfo.InvariantCulture);
-            // The size is in the key: the same part at another size prints at once.
-            ParsekLog.VerboseRateLimited("GhostVisual", $"part-scale-{partName}-{size}",
+            ParsekLog.VerboseRateLimited("GhostVisual",
+                $"part-scale-{partName}-{partSize.Factor.ToString("R", CultureInfo.InvariantCulture)}",
                 $"  Part '{partName}' pid={persistentId.ToString(CultureInfo.InvariantCulture)}: resized x" +
-                $"{size} by={partSize.Fork}, model node scale " +
+                $"{partSize.Factor.ToString("0.####", CultureInfo.InvariantCulture)} by={partSize.Fork}, model node scale " +
                 $"{modelNode.localScale.x.ToString("0.####", CultureInfo.InvariantCulture)}", 60.0);
         }
 
