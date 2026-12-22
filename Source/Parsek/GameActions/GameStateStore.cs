@@ -150,7 +150,7 @@ namespace Parsek
                         // penalty knows how many kerbals this one event paid for.
                         if (KerbalDeathRepPenalty.IsVesselLoss(existing)
                             && KerbalDeathRepPenalty.IsVesselLoss(e))
-                            existing.detail = KerbalDeathRepPenalty.DetailWithOneMoreHit(existing);
+                            existing.detail = KerbalDeathRepPenalty.DetailWithOneMoreHit(existing, e);
                         existing.valueAfter = e.valueAfter;
                         events[i] = existing;
                         // The caller sees the merged event's capture number (a direct
