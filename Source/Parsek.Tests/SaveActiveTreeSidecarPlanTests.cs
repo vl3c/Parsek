@@ -7,32 +7,26 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// Regression coverage for the <c>SaveActiveTreeIfAny</c> sidecar-orphan bug
-    /// (BUG-C latent secondary, 2026-06-07 career playtest).
+    /// Coverage for the classify pass of <c>SaveActiveTreeIfAny</c>
+    /// (<c>PlanActiveTreeSidecarSaves</c>) and for the rule that the active-tree node is
+    /// always written.
     ///
-    /// <para><b>The bug.</b> <c>SaveActiveTreeIfAny</c> used to write each recording's
-    /// sidecars inline while iterating the active tree, and early-return — skipping the
-    /// WHOLE <c>RECORDING_TREE</c> node — as soon as any one recording turned out to be
-    /// a committed-restore overlap. A legitimately-new marker-owned switch-segment
-    /// recording earlier in the (unspecified) dictionary iteration order therefore had
-    /// its sidecar flushed to disk and then lost the metadata that referenced it:
-    /// a sidecar file with no tree node naming it, i.e. an orphan.</para>
-    ///
-    /// <para><b>The invariant.</b> Either the active-tree node AND its sidecars are
-    /// persisted, or neither is. The fix defers every sidecar write until after the
-    /// skip decision: <c>PlanActiveTreeSidecarSaves</c> classifies every recording
-    /// first (both skip predicates are pure functions of recording state), and
-    /// <c>SaveActiveTreeIfAny</c> abandons every deferred write when the plan reports a
-    /// skip.</para>
+    /// <para><b>History.</b> The writer once skipped the WHOLE <c>RECORDING_TREE</c> node
+    /// when any one recording could not be written, which first orphaned sidecars already
+    /// flushed (BUG-C latent secondary, 2026-06-07) and then, under a "both or neither"
+    /// rule, dropped the whole flight from the save over one unwritable piece of debris
+    /// (todo SAVE-LOCKED-FILE-DROPS-FLIGHT). Now a recording whose files cannot be written
+    /// costs only its own write: the node is written from memory, naming that recording by
+    /// the epoch and hashes of its last good files.</para>
     ///
     /// <para>The full <c>Scenario.OnSave</c> path is not drivable from xUnit (it needs
-    /// a live FLIGHT scene and <c>ParsekFlight.Instance</c>), which is why the existing
-    /// coverage for this method is source-text-gated. The classify pass was extracted
-    /// as <c>internal static</c> precisely so the decision half IS drivable; the
-    /// ordering half stays a source gate.</para>
+    /// a live FLIGHT scene and <c>ParsekFlight.Instance</c>), so the classify pass is
+    /// tested directly and the always-written shape of the method is a source gate; the
+    /// write half itself is driven through <c>WriteActiveTreeNode</c> in
+    /// <c>UnwritableFlightMemberTests</c>.</para>
     /// </summary>
     [Collection("Sequential")]
-    public class SaveActiveTreeSidecarBothOrNeitherTests : IDisposable
+    public class SaveActiveTreeSidecarPlanTests : IDisposable
     {
         private const string AttemptTreeId = "tree_attempt";
         private const string LiveTreeId = "tree_attempt_live";
@@ -41,7 +35,7 @@ namespace Parsek.Tests
 
         private readonly List<string> logLines = new List<string>();
 
-        public SaveActiveTreeSidecarBothOrNeitherTests()
+        public SaveActiveTreeSidecarPlanTests()
         {
             RecordingStore.SuppressLogging = true;
             MilestoneStore.ResetForTesting();
@@ -86,7 +80,7 @@ namespace Parsek.Tests
             ParsekScenario.ActiveTreeSidecarSavePlan plan =
                 ParsekScenario.PlanActiveTreeSidecarSaves(activeTree);
 
-            Assert.True(plan.AllRecordingsWritable);
+            Assert.Empty(plan.SkippedIds);
             Assert.Equal(1, plan.CommittedRestoreOverlapCount);
             Assert.Equal(0, plan.SkippedDegradedCount);
             Assert.Equal(2, plan.WriteCandidates.Count);
@@ -117,7 +111,7 @@ namespace Parsek.Tests
             ParsekScenario.ActiveTreeSidecarSavePlan plan =
                 ParsekScenario.PlanActiveTreeSidecarSaves(activeTree);
 
-            Assert.True(plan.AllRecordingsWritable);
+            Assert.Empty(plan.SkippedIds);
             Assert.Equal(1, plan.CommittedRestoreOverlapCount);
             Assert.Equal(2, plan.RecordingCount);
             Assert.Equal(2, plan.DirtyCount);
@@ -147,7 +141,7 @@ namespace Parsek.Tests
             ParsekScenario.ActiveTreeSidecarSavePlan plan =
                 ParsekScenario.PlanActiveTreeSidecarSaves(activeTree);
 
-            Assert.True(plan.AllRecordingsWritable);
+            Assert.Empty(plan.SkippedIds);
             Assert.Equal(0, plan.CommittedRestoreOverlapCount);
             Assert.Same(shared, Assert.Single(plan.WriteCandidates));
             Assert.Contains(logLines, l =>
@@ -169,7 +163,7 @@ namespace Parsek.Tests
             ParsekScenario.ActiveTreeSidecarSavePlan plan =
                 ParsekScenario.PlanActiveTreeSidecarSaves(activeTree);
 
-            Assert.True(plan.AllRecordingsWritable);
+            Assert.Empty(plan.SkippedIds);
             Assert.Equal(2, plan.WriteCandidates.Count);
             Assert.Equal(2, plan.RecordingCount);
             Assert.Equal(1, plan.DirtyCount);
@@ -177,12 +171,13 @@ namespace Parsek.Tests
             Assert.Equal(0, plan.SkippedDegradedCount);
         }
 
-        // Fails if: the OTHER skip (a hydration-failed recording with an empty
-        // trajectory payload, which must not overwrite a good sidecar with nothing)
-        // stops defeating the whole-tree write. It orphans sidecars exactly the same
-        // way, so it obeys the same both-or-neither rule.
+        // Fails if: the skip of a hydration-failed recording with an empty trajectory
+        // payload (which must not overwrite a good sidecar with nothing) stops skipping
+        // that one recording's write, or starts cancelling the other recordings' writes
+        // again: the healthy recording stays a write candidate and the skipped one is
+        // reported for the tree's warning.
         [Fact]
-        public void DegradedEmptySidecarRecording_PlanDefersEverySidecarWrite()
+        public void DegradedEmptySidecarRecording_PlanSkipsOnlyThatRecording()
         {
             var healthy = MakeRecording("rec_healthy", LiveTreeId);
             var degraded = MakeRecording("rec_degraded", LiveTreeId);
@@ -196,7 +191,7 @@ namespace Parsek.Tests
             ParsekScenario.ActiveTreeSidecarSavePlan plan =
                 ParsekScenario.PlanActiveTreeSidecarSaves(activeTree);
 
-            Assert.False(plan.AllRecordingsWritable);
+            Assert.Equal(new[] { "rec_degraded" }, plan.SkippedIds);
             Assert.Equal(1, plan.SkippedDegradedCount);
             Assert.Same(healthy, Assert.Single(plan.WriteCandidates));
             // The degraded recording is skipped BEFORE the recording counter, matching
@@ -216,51 +211,54 @@ namespace Parsek.Tests
         {
             ParsekScenario.ActiveTreeSidecarSavePlan nullPlan =
                 ParsekScenario.PlanActiveTreeSidecarSaves(null);
-            Assert.True(nullPlan.AllRecordingsWritable);
+            Assert.Empty(nullPlan.SkippedIds);
             Assert.Empty(nullPlan.WriteCandidates);
             Assert.Equal(0, nullPlan.RecordingCount);
 
             ParsekScenario.ActiveTreeSidecarSavePlan emptyPlan =
                 ParsekScenario.PlanActiveTreeSidecarSaves(MakeTreeWithRecordings(LiveTreeId));
-            Assert.True(emptyPlan.AllRecordingsWritable);
+            Assert.Empty(emptyPlan.SkippedIds);
             Assert.Empty(emptyPlan.WriteCandidates);
         }
 
         // -----------------------------------------------------------------
-        // Ordering gate — source text
+        // Shape gate - source text
         //
-        // The decision half is unit-tested above; what a unit test cannot reach is
-        // that SaveActiveTreeIfAny actually CLASSIFIES BEFORE IT WRITES. That
-        // ordering is the whole fix, so it is pinned by reading the source, the same
-        // way the sibling gates for this method do.
+        // The decision half is unit-tested above. What the source pins is that the
+        // write half classifies first, writes from the plan, and then ALWAYS writes the
+        // tree node: no return between the plan and the node.
         // -----------------------------------------------------------------
 
-        // Fails if: SaveActiveTreeIfAny writes a sidecar before it knows whether the
-        // tree node will be written — i.e. the orphan is reintroduced.
+        // Fails if: a return comes back between the classify pass and the tree node, so a
+        // recording whose files cannot be written costs the whole flight again (todo
+        // SAVE-LOCKED-FILE-DROPS-FLIGHT), or the writes stop coming from the plan.
         [Fact]
-        public void SaveActiveTreeIfAny_ClassifiesBeforeAnySidecarWrite()
+        public void SaveActiveTreeIfAny_ClassifiesThenAlwaysWritesTheTreeNode()
         {
             string methodSrc = ReadSaveActiveTreeIfAnyBody();
+            int writerStart = methodSrc.IndexOf(
+                "private static void WriteActiveTreeNode(", StringComparison.Ordinal);
+            Assert.True(writerStart >= 0, "WriteActiveTreeNode not found after SaveActiveTreeIfAny");
+            string writer = methodSrc.Substring(writerStart);
 
-            int planIdx = methodSrc.IndexOf(
+            int planIdx = writer.IndexOf(
                 "PlanActiveTreeSidecarSaves(activeTree)", StringComparison.Ordinal);
-            int bothOrNeitherIdx = methodSrc.IndexOf(
-                "outcome=both-or-neither", StringComparison.Ordinal);
-            int writeIdx = methodSrc.IndexOf(
+            int writeIdx = writer.IndexOf(
                 "EnsureRecordingFilesCurrentForSave(writeCandidate, ActiveTreeKind)",
                 StringComparison.Ordinal);
+            int nodeIdx = writer.IndexOf(
+                "node.AddNode(\"RECORDING_TREE\")", StringComparison.Ordinal);
 
-            Assert.True(planIdx >= 0,
-                "SaveActiveTreeIfAny no longer runs the classify pass");
-            Assert.True(bothOrNeitherIdx >= 0,
-                "SaveActiveTreeIfAny no longer logs the grep-stable both-or-neither skip outcome");
+            Assert.True(planIdx >= 0, "WriteActiveTreeNode no longer runs the classify pass");
             Assert.True(writeIdx >= 0,
-                "SaveActiveTreeIfAny no longer writes active-tree sidecars from the deferred plan");
+                "WriteActiveTreeNode no longer writes active-tree sidecars from the deferred plan");
+            Assert.True(nodeIdx >= 0, "WriteActiveTreeNode no longer writes the tree node");
+            Assert.True(planIdx < writeIdx, "the classify pass must run before any sidecar write");
+            Assert.True(writeIdx < nodeIdx, "the sidecar writes come before the tree node");
 
-            Assert.True(planIdx < bothOrNeitherIdx,
-                "the classify pass must run before the skip decision is logged");
-            Assert.True(bothOrNeitherIdx < writeIdx,
-                "the skip decision (and its early return) must precede every sidecar write");
+            string between = writer.Substring(planIdx, nodeIdx - planIdx);
+            Assert.DoesNotContain("return;", between);
+            Assert.DoesNotContain("both-or-neither", writer);
         }
 
         // Fails if: a second, un-deferred sidecar write sneaks back into the method.

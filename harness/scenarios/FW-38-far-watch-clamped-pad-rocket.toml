@@ -1,0 +1,135 @@
+schema = 1
+id = "FW-38-far-watch-clamped-pad-rocket"
+# =====================================================================================
+# FW-38: A ROCKET ON ITS LAUNCH CLAMPS STANDS WHERE IT STOOD AFTER A FAR WATCH THAT ENDS
+# BEFORE THE ROCKET WAS UNLOADED. Todo FAR-WATCH-PULLS-A-CLAMPED-SHIP.
+# AUTHORED 2026-12-22 (branch `claude/review-clamp-far-watch`), LIVE-PROVEN the same day (red on 980497856).
+#
+# THE GAP. A launch clamp is pinned to a fixed point of the game world (stock
+# `LaunchClamp.SetJoint`). The far watch re-centres the world on its camera drone; bodies and
+# vessels move with it, the pin does not. While the ship is on rails nothing shows; when it
+# comes off rails the clamps are pulled back to the old point. At the hand-back the drone stands
+# 300 m above the ship, so the pull is 300 m. A ship that unloaded during the watch is rebuilt
+# with fresh pins and is safe, which is why FW-6 (the same rocket, on the runway) and FW-22 /
+# FW-24 (a lone clamp) are green. FW-30 showed it on a lone clamp (299 m up). No lane had a
+# real rocket that stays loaded.
+#
+# HOST: FW-6's `mun-landing-recorded` (tree 0da22482a8a648c6835b7bcd6b0f200d, looped) and FW-6's
+# road to a fresh ship, launched from the VAB onto the pad: the three clamps the recorded launch
+# left there are taken out before the load, or stock's launch-site check refuses the pad.
+#
+# THE ACT. The loop's ghost lifts off beside the rocket; a minute later it is about 10 km up
+# (the watch needs a ghost, not a distance). `mode=hold` keeps the drone 50 m from the rocket,
+# so stock never unloads it, and `op=stop` hands back at once. The seam alone has `hold`; the
+# hand-back is the player's own code, the one a watch left in its first ticks runs.
+#
+# WHAT IT PROVES: the rocket is within 2 m of its place 50 ticks after it came off rails, and
+# has as many parts as before (no clamp torn off).
+#
+# EXPECTED RED on main 980497856 (any build since PR #3011):
+#   `[FarWatch] ship after the far watch verdict=Moved shipPid=... driftM=` about 300, or
+#   `verdict=Lost`, or a changed part count. The two lines of the fix ("waits for the loaded ship to
+#   unload first", "ship unloaded before the hand-back") are missing there too. The release
+#   line's `unloads=` is not asserted: the physics tick that counts it can miss a short unload.
+# `verdict=Moved` alone is not the red: FW-6's clamp-held rocket reads Moved for its speed
+# (`maxSrfSpeed=0.87`) with no drift. The bound here is the drift.
+#
+# GUESSED (the first flight confirms): how the rocket breaks on the old code; the seconds the
+# start and the stop take (25 s at 1x follow them, the settle needs about 1 s unpacked).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FW-6's host and road. 2 waits: explicit-UT WarpToUT keyed on the captured relaunch.
+#   3 dwells: 10 s at 1x before the start, 25 s after the stop. 4/5 no burn, no coast.
+#   6 fail fast: retry "none". 7 counts: the part count compared with itself. 8 tier: operator
+#   until measured; estimated wall about 2 min. 9 flight_efficiency.py owed after the first
+#   green flight.
+# =====================================================================================
+tier = "operator"
+description = "A fresh Kerbal X stands on the pad on its three launch clamps (mun-landing-recorded, the old pad clamps removed). A far watch in hold mode keeps it loaded and is stopped at once. After the hand-back the rocket must stand within 2 m of its place with every part, although the far watch moved the world's origin while the clamps were pinned to it. Red on main 980497856: about 300 m of drift, or the rocket torn apart."
+instanceProfile = "stock-minimal"
+tags = ["FW-38", "far-watch", "launch-clamp", "launch-pad", "loop-playback", "editor", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/mun-landing-recorded"
+injectedRecordings = "none"
+craft              = []
+
+# The three `Kerbal X Debris` launch clamps on the LaunchPad.
+[[fixture.liveState]]
+pid    = 520468236
+remove = true
+
+[[fixture.liveState]]
+pid    = 3202757057
+remove = true
+
+[[fixture.liveState]]
+pid    = 3762405460
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Kerbal X" },     expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "l",                                   expect = "OK", budget = 180 },
+  { cmd = "MissionConfig", args = { tree = "0da22482a8a648c6835b7bcd6b0f200d", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "0da22482a8a648c6835b7bcd6b0f200d" }, label = "slp", expect = "OK", budget = 300 },
+  # The ghost has left the pad; the rocket comes off rails at 1x before the watch starts.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+50}", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+60}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { pid = "${l.pid}", resources = "ElectricCharge" }, label = "p0", expect = "OK" },
+  { cmd = "FarWatch", args = { op = "start", tree = "0da22482a8a648c6835b7bcd6b0f200d", mode = "hold" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "stop" },                                expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+95}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { pid = "${l.pid}", resources = "ElectricCharge" }, label = "p1", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw38-parts-${p0.parts}-then-${p1.parts}-end" }, expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D14 = ["scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "launchfromeditor complete scene=FLIGHT vessel=Kerbal X pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
+  "farwatch start index=[0-9]+ mode=hold via=seam tree=0da22482a8a648c6835b7bcd6b0f200d",
+  "farwatch start complete ",
+  "\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack ",
+  "farwatch stop complete ",
+  # The fix: the rocket is unloaded by stock and rebuilt with fresh pins before the hand-back.
+  "(?s)\\[FarWatch\\] hand-back waits for the loaded ship to unload first shipPid=([0-9]+) .*?\\[FarWatch\\] ship unloaded before the hand-back shipPid=\\1 frames=[0-9]+; .*?\\[FarWatch\\] hold release ground target=ship pid=\\1 ",
+  # The rocket stands where it stood (Settled, or Moved for its speed alone).
+  "(?s)\\[FarWatch\\] FarWatch transition from=Teardown to=Idle .*?\\[FarWatch\\] ship after the far watch verdict=(?:Settled|Moved) shipPid=[0-9]+ sit=(?:PRELAUNCH|LANDED) driftM=[01]\\.[0-9]+ ",
+  # Every part is still there.
+  "MISSIONMARK label=fw38-parts-([1-9][0-9]+)-then-\\1-end ",
+  "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
+]
+forbidden = [
+  "ship still loaded [0-9]+ frames after the drone left its range",
+  # THE DEFECT.
+  "ship after the far watch verdict=[A-Za-z]+ shipPid=[0-9]+ sit=\\S+ driftM=(?:[2-9]|[1-9][0-9]+)\\.",
+  "ship after the far watch verdict=(?:Lost|StillPacked) ",
+  "terrain under the ship never answered",
+  "player ship lost during far watch",
+  "launchfromeditor refused",
+  "farwatch rejected reason=",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

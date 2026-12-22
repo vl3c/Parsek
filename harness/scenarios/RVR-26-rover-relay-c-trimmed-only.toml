@@ -1,0 +1,178 @@
+schema = 1
+id = "RVR-26-rover-relay-c-trimmed-only"
+tier = "nightly"
+# =====================================================================================
+# RVR-26: A FLIGHT THAT IS REFUSED AS A SUPPLY ROUTE BUT OF WHICH ONE PART QUALIFIES is
+# offered in the Logistics window, its Create Route window opens with only that part
+# ticked, and the route made from it delivers what that part delivered (todo
+# ROUTES-FINISH-1-0-6 C5, plan `docs/dev/plans/plan-routes-1-0-6.md` T4.2). It is also the
+# first lane that PRESSES a button of the Trim window (todo ROUTES-FINISH-1-0-6 B4, create half).
+#
+# NEVER FLOWN (authored 2026-12-22). The amounts, rows and offered part are held by
+# `RoverRelayCTrimmedOnlyFixtureTests` on this fixture's bytes; the log patterns shared with
+# RVR-24 are lines RVR-24 measured, the others are built from their C# format strings.
+#
+# THE HOST `rover-relay-c-trimmed-only` IS PARTLY EDITED, NOT FLOWN. It is RVR-24's
+# `rover-relay-c-recorded` (RVR-7's header is the authority for that drive) plus ONE dock
+# written into the launch recording by `harness/tools/build_rover_relay_c_trimmed_only.py`:
+# at UT 140, on the way from the runway to B, with no recorded undock. No committed recording
+# is such a flight. Fuel gained at a dock nobody saw the end of has no recorded source, so
+# the whole flight is refused (`UntrackedCargoGain`), and so is every part that starts at the
+# launch. The part from B's undock (UT 212.54) to A's dock (UT 274.18) does not contain it.
+# A really flown flight of this kind stays owed to play.
+#
+# THE DRIVE.
+#   1. `RouteCommand action=create` with no start or end: refused `candidate-ineligible`, so
+#      the seam cannot make a route of the whole flight.
+#   2. The Logistics window is opened and drawn: its candidate list holds the flight
+#      (`Trim offer: ... offered=[start=Stop:...]`, `trimmedOnly=1`). Photographed.
+#   3. `UiAction op=target window=routetrim mission=` runs the body of the row's Create route
+#      button. It is refused `target-not-a-candidate` unless the flight is in the drawn list.
+#      The read-only `op=trim` then reports the ticks `0010`: launch leg, docked at B, leg
+#      from B (ticked), tail. Photographed.
+#   4. `trimPress=createpaused` presses Create Paused. The route takes its default name, the
+#      mission's: `C`.
+#   5. RVR-24's send-once and TimeJump to UT 1100, then the tanks.
+#
+# THE EXPECTED AMOUNTS are RVR-24's (its header derives them): B pays LiquidFuel 154.4 and
+# three stored parts, A gets the same, B + A stay at 400, nothing comes from the space center.
+#
+# NOT PINNED: `path=loaded` vs `unloaded`, the interval, and how many parts the search tried.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: RVR-24's host drive and dispatch. Not folded into RVR-24: the whole flight must
+#     be refused here and eligible there.
+#   2 no idle waits: one TimeJump (instant).
+#   3 minimal dwells: none.
+#   4/5 not applicable (no burn, no coast).
+#   6 fail fast: retry "none"; the outcome is deterministic.
+#   7 tight windows: amounts pinned to the derived values, recordings.count 10..10.
+#   8 tier: nightly with RVR-24 (same cost, about 1 min).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "RVR-26 (todo ROUTES-FINISH-1-0-6 C5): on rover-relay-c-trimmed-only (the rover C relay with one unfinished dock edited into its drive to B, not flown) the whole flight is refused as a supply route, the Logistics window still offers it, its Create Route window opens with only the leg from B ticked, Create Paused is pressed, and one cycle debits B 154.4 LiquidFuel and three stored parts and credits A the same. NEVER FLOWN."
+instanceProfile = "stock-minimal"
+tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery",
+        "gui", "RVR-26"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-relay-c-trimmed-only"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  { cmd = "DiscardTree",                                                      expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SealSlot",     args = { tree = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK", budget = 120 },
+  # The whole flight is not a route.
+  { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "whole" }, expect = "REJECTED", budget = 120 },
+  # The Logistics window offers it all the same. The describe waits for a drawn frame, which
+  # is what fills the candidate list the target step reads.
+  { cmd = "UiAction", args = { op = "complexity", mode = "advanced" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "open", window = "logistics" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "rect", window = "logistics", x = "0", y = "8", w = "1270", h = "700" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "expand", window = "logistics", key = "all" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rvr26-logistics-offered" }, expect = "OK" },
+  { cmd = "DumpGuiTree",       args = { label = "rvr26-logistics-offered" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "close", window = "logistics" }, expect = "OK" },
+  # Create route: the leg from B is ticked, the launch leg is not.
+  { cmd = "UiAction", args = { op = "target", window = "routetrim", mission = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "rect", window = "routetrim", x = "270", y = "8", w = "980", h = "400" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "trim", window = "routetrim" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rvr26-create-route" }, expect = "OK" },
+  { cmd = "DumpGuiTree",       args = { label = "rvr26-create-route" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "trim", window = "routetrim", trimPress = "createpaused" }, expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "send-once", route = "C" },        expect = "OK", budget = 120 },
+  { cmd = "TimeJump",     args = { ut = "1100" },                             expect = "OK", budget = 300 },
+  # B paid, A got it, and the pair kept the 400 they held before.
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:45.6", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:354.4", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594,4280917262", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only (CLAIM-IS-NOT-GATE): no D10 value is claimed before the first flight.
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required  = [
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  "sealslot complete mode=tree tree=88c012a6eed94bf09ff73397a4a31410 total=8 sealed=0 remaining=0 alreadySealed=True",
+  # The whole flight: refused, and no part was asked for.
+  "routecommand create gate tree=88c012a6eed94bf09ff73397a4a31410 treeFound=True dismissed=False sealed=True eligible=False status=UntrackedCargoGain alreadyPromoted=False refusal=CandidateIneligible trimEligible=<not-asked>",
+  "routecommand rejected reason=candidate-ineligible UntrackedCargoGain tree=88c012a6eed94bf09ff73397a4a31410",
+  # The search and the list.
+  "Trim offer: tree=88c012a6 default=UntrackedCargoGain offered=\\[start=Stop:dock-155\\.8200000000059-target-90564594\\] tried=[1-9][0-9]* builds=1 ",
+  "DeriveCandidates: [^\\r\\n]*trimmedOnly=1",
+  # The Create Route window: four rows, only the leg from B ticked.
+  "Trim sections: tree=88c012a6 rows=4 cargoWindows=2 midTreeOrigin=False startable=[0-9]+ ticked=1 docked=1 start=Stop:dock-155\\.8200000000059-target-90564594 whole=UntrackedCargoGain",
+  "Route Trim window opened: mode=create tree=88c012a6eed94bf09ff73397a4a31410 name='C' rows=4 ticks=0010 offered=\\[start=Stop:dock-155\\.8200000000059-target-90564594\\]",
+  "uiaction target window=routetrim target=mission id=88c012a6eed94bf09ff73397a4a31410 .* mode=create steps=4 ",
+  "uiaction trim window=routetrim action=read mode=create target=88c012a6eed94bf09ff73397a4a31410 rows=4 ticks=0010 .* confirm=true open=true ",
+  "capturescreenshot ok label=rvr26-logistics-offered",
+  "dumpguitree ok label=rvr26-logistics-offered ",
+  "capturescreenshot ok label=rvr26-create-route",
+  "dumpguitree ok label=rvr26-create-route ",
+  # Create Paused, pressed.
+  "RouteAnalysis trim eligible origin=39ac117a8a8b4d61b1296983e7d538a8 originWindow=dock-155\\.8200000000059-target-90564594 originDocks=1 spanStartUT=212\\.54[0-9]* stops=1 droppedStops=0 clampReduced=2 clampDropped=0 ",
+  "CreatePausedFromCandidate trimmed tree=88c012a6 start=Stop:dock-155\\.8200000000059-target-90564594 ",
+  "Built route id=[^\\r\\n]* tree=88c012a6eed94bf09ff73397a4a31410 spanStartUT=212\\.54[0-9]* undockUT=335\\.3[0-9]* dockUT=274\\.18[0-9]* span=61\\.64[0-9]* [^\\r\\n]*stops=1 stop-resources=1 stop-inventory=3 stop-pickup=0 stop-inventory-pickup=0 mode=SANDBOX",
+  "CreatePausedFromCandidate created tree=88c012a6 route=[0-9a-f]{8} name='C' status=Paused ",
+  "uiaction trim window=routetrim action=createpaused mode=create target=88c012a6eed94bf09ff73397a4a31410 .* open=false ",
+  "PauseAfterCurrentCycle=true \\(route will dispatch one cycle when conditions allow, then transition to Paused\\)",
+  # One cycle: B pays LiquidFuel and the three parts, A gets them.
+  "Origin debit: route=\\S+ origin=B pid=90564594 resource=LiquidFuel requested=154\\.399999999995[0-9]* debited=154\\.399999999995[0-9]* tankBefore=200 tankAfter=45\\.(?:6|59999)[0-9]* path=(?:loaded|unloaded) ",
+  "OriginDebit inventory: route=[0-9a-f]{8} requested=3 removed=3 short=0 path=(?:loaded|unloaded)",
+  "Delivery write: route=\\S+ dest=A pid=4280917262 resource=LiquidFuel requested=154\\.399999999995[0-9]* written=154\\.399999999995[0-9]* tankBefore=200 tankAfter=354\\.399999999995[0-9]* capacity=400 path=(?:loaded|unloaded) ",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=1 inventoryUnits=3/3 inventoryUnitsSkipped=0 partial=0 ut=",
+  "LoopRoute: route [0-9a-f]{8} cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.E+-]+; snapped lastObserved=[0-9]+ completedCycles=1",
+  "LifecycleMarker: route [0-9a-f]{8} type=RoutePaused reason=delivered-then-paused ut=[0-9.E+-]+ seq=[0-9]+",
+  # The tanks, read independently of Parsek's own lines.
+  "readvesselresources expect resource=LiquidFuel expected=45\\.6000 actual=45\\.6000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+  "readvesselresources expect resource=LiquidFuel expected=354\\.4000 actual=354\\.4000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+  "readvesselresources expect resource=LiquidFuel expected=400\\.0000 actual=400\\.0000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Route Trim window Create refused",
+  "BLOCKED kind=",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "space-center origin: dispatch row only",
+  "LoopRoute\\(multi\\): ",
+  "PickupDebit plan: ",
+  "Delivery write: [^\\r\\n]*requested=200 ",
+]
+
+[expectations.routes]
+# Report-only (no `gating` key) until a reading run matches every window.
+count           = { min = 1, max = 1 }
+dormant         = { min = 0, max = 0 }
+stops           = { min = 1, max = 1 }
+completedCycles = { min = 1, max = 1 }
+skippedCycles   = { min = 0, max = 0 }
+statuses        = { Paused = { min = 1, max = 1 } }
+
+[runtime]
+# LoadGame 300 + route verbs 240 + TimeJump 300 + SaveGame 120, the window steps and the fast verbs.
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

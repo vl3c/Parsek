@@ -28,6 +28,8 @@ Not released yet.
   the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
 - **The far camera stays on the copy of a looped mission you watch** when a newer copy launches
   beside your ship. (FAR-WATCH-DROPS-COPY-AT-A-LAUNCH)
+- **A rocket on its launch clamps can no longer be pulled out of place** when you stop watching a
+  far ghost right after you started. (FAR-WATCH-PULLS-A-CLAMPED-SHIP)
 - **A watched loop that ends in orbit keeps flying at its end,** and a watch left with no ghost of
   the mission to follow ends by itself after 45 s. (LOOP-WATCH-HOLD-HAS-NO-LIMIT)
 - **A looped ship that flies extra laps to meet its launch window now stays on its map line,**
@@ -90,6 +92,18 @@ Not released yet.
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
 - **A big ship's ghost no longer vanishes as a load or staging finishes,** and its undocks show as
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
+- **The map stays usable when a ship of a looped mission you focused ends its flight** while newer
+  ones fly on. (MAP-COPY-BOOKKEEPING)
+- **A looping ghost starts each run with the lights it was recorded with and a clean heat shield.**
+  (LOOP-RESET-KEEPS-OLD-COLOURS)
+- **A looping ghost's old crash no longer explodes when you leave time warp,** in flight and at the
+  Space Center.
+- **Watching an older copy of a loop, the camera stays on it when your ship changes,** and the
+  Watching box shows its distance. (WATCH-CAMERA-ON-NEWEST-COPY)
+- **The watch camera and the map keep time with a ghost on the Auto loop** while a mission loops
+  beside it.
+- **A flight to another planet whose loop you turn off and on again no longer shows its old path**
+  on the map. (REAIM-MAP-LEG-TURN-LEFTOVERS)
 - **Esc now closes the ghost popup in the Tracking Station,** which came straight back.
 - **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
 - **A part a kerbal held before an F5 still shows in the replay after an F9.** (FLT-2)
@@ -137,6 +151,8 @@ Not released yet.
   so its correction burns stay done. (TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT)
 - **A looped mission to another planet no longer jumps millions of km at each planet after its
   first loop:** every loop draws its own transfer. (REAIM-STALE-ORBIT-CACHE-SEAM-JUMP)
+- **A looped mission or supply route no longer stops for good after its 8192nd launch,** and
+  looped moon missions no longer cause a hitch late in a career. (LOOP-SCHEDULE-STOPS-AT-8192)
 - **Fewer hitches with the Missions window open:** a mission is worked out again only when
   something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
 - **The Recordings window no longer slows a large career to a crawl** once a flight has left a
@@ -193,6 +209,15 @@ Not released yet.
   and Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
 - **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**
   for the rest of that flight. (MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS)
+
+### Saving and loading
+
+- **A file another program holds for a moment no longer drops your flight from a save:** the save
+  waits briefly, then writes the rest of the flight anyway. (SAVE-LOCKED-FILE-DROPS-FLIGHT)
+- **A piece of a flight whose file cannot be read during a load is kept, not lost:** a later load
+  reads it again once the file is fine. (LOAD-UNREADABLE-FILE-DROPS-RECORDING)
+- **Mission, folder, route and ship names you type with "//" in them are refused,** because the
+  save file would cut them short. (FOLDER-NAME-DOUBLE-SLASH)
 
 ### Installing Parsek into a running career
 
@@ -302,6 +327,8 @@ Not released yet.
   route from it is no longer refused for cargo with no recorded source.
 - **The Trim window can start a route at a stop when the flight's last stop only loads cargo:**
   tick the legs up to a stop that receives cargo and the route ends there.
+- **Flights where only part of the run works as a supply route can now become one:** Create route
+  opens with that part chosen. (ROUTES-FINISH-1-0-6)
 - **The Trim window no longer offers a cut whose ghost would stop just short of a stop's dock,** so
   a trimmed route can no longer run without ever delivering. (ROUTES-FINISH-1-0-6)
 - **A route's ghost no longer draws the depot at a dock where nothing was moved** before the
@@ -315,10 +342,12 @@ Not released yet.
   not lost between two stops. (ROUTE-SEND-CANCELLED-MID-RUN)
 - **A route with several stops no longer skips its last stop after a long stay docked there.**
   Delete an affected route and create it again. (ROUTE-LONG-LAST-STAY-CUTS-HOP)
-- **A flight with an EVA while docked at an earlier stop no longer makes a route with free cargo;**
-  it is refused until Parsek can record such a stop whole. (ROUTE-SPLIT-STAY-FREE-CARGO)
+- **An EVA while docked at an earlier stop, or a module left there, no longer makes cargo free:**
+  the flight is refused until Parsek can record such a stop whole. (ROUTE-SPLIT-STAY-FREE-CARGO)
 - **A flight that drops cargo at two bases in turn is no longer refused as over-delivered.**
   (ROUTE-TWO-DROPS-REFUSED)
+- **The countdown of a supply route to another planet now ends when its ship really lifts off,**
+  up to about 6 hours before the launch window. (ROUTE-REAIM-COUNTDOWN-LATE)
 - **When a route is changed while its ship is drawn docked at a middle stop,** station parts hidden
   for the old route show again if the new one draws them. (ROUTES-FINISH-1-0-6)
 - **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**

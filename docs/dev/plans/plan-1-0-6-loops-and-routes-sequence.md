@@ -73,7 +73,7 @@ a refinery's input charged (#3331); the forward jump no longer turns orbits (#33
 | R7 | T5.0d, T3.4 | instant docks step 4: one up-front schedule over every wait place; one design pass shared with track S step S6 | R6 |
 | R8 | T5.0b, T2.6 | lock step 6: A to B to C, waiting docked at B (Q1) | R4, R7 |
 | R9 | T2.7 | lock step 7, rung 3: a solver near-copy of the transfer within +10% delta-v, extra fuel charged to the source; rung 3b (catch-up hop) first, then rung 3a (a new transfer round one planet, F3 ruled yes) | R4 |
-| R10 | ~~T4.1d~~ (built 2026-12-21), T4.2 | trim: a loop unit that cannot be built is refused in the preview; flights that qualify only once trimmed are offered | nothing |
+| R10 | ~~T4.1d~~ (built 2026-12-21), ~~T4.2~~ (built 2026-12-22, lane RVR-26 owed a flight) | trim: a loop unit that cannot be built is refused in the preview; flights that qualify only once trimmed are offered | nothing |
 | R11 | ~~`ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST`~~ (fixed 2026-12-21), ~~T6.1~~ (same fix, pinned 2026-12-22; fixture and lane owed), ~~T6.2~~ (same fix), ~~T6.4~~, ~~T6.5~~ (both fixed 2026-12-22), ~~T6.6~~ (built 2026-12-22, fixture and lane owed), T6.7 | route bugs; T6.6 a re-dock flown from the station is that station's stop (ruled 2026-12-20) | nothing |
 | R12 | T5.0a, T5.0e, T2.0c, T5.3, T5.4, T5.5, T5.7a to T5.7d, T5.8 to T5.15 | the proving lanes for every route feature; each lane right after the step it proves where it has one | the step it proves |
 | R13 | T7.1 to T7.3 | docs, PDFs, the owner's career play (A6) | the rest |
@@ -96,14 +96,14 @@ landings (#3357).
 |---|---|---|---|
 | S1 | PR #3358, W1 riders, MERGED 2026-12-20 | dropped stages turn with the landing ship | read the W1E-eve3 result (section 3) |
 | S2 | W1 landings, the rest of the W1 landing build plan (outside the repo, PC handoff `w1-reaim-landings`): lanes V3L / V3LD on the stock copies, step D (a later-piece turn, todo REAIM-LATER-PIECE-TURN: built), step E2 (landing pieces switched on, the turned conics checked on the recorded moho2-landing-stock pieces; lane V3L2 on B17L's duna-direct-landing-recorded green `2026-12-22_0006`; moho2 itself stays faithful, its transfer leaving a five-revolution Sun park, and its transfer stage escaping Moho would decline the turn next), the arrival hold on the parking path and the S4 site-align offset in the RC-DESCENT reading (both built 2026-12-22, todo REAIM-PARKING-PATH-ARRIVAL-HOLD; not flown, fences V25M / AT-1 / TP-4 / TP-9), step F; a controlled child's turn | every looped landing lands on its recorded spot with no jump | S1 |
-| S3 | W1 departure restitch, mirroring the arrival restitch (not designed yet) | the escape leaves the launch planet in the new transfer's direction | S2 |
+| S3 | W1 departure restitch, mirroring the arrival restitch: DESIGNED 2026-12-22, `plan-reaim-departure-restitch.md` (todo REAIM-SOI-EDGE-DEPARTURE-JUMP), the solve measured and committed uncalled; step P1 (each copy reads its own window) built 2026-12-22, P2 to P6 open | the escape leaves the launch planet in the new transfer's direction | S2 |
 | S4 | `FLYBY-SEAM-CENSUS-MISSES-JUMPS`, the census part: BUILT 2026-12-22 (PR #3427, with the overlap-copies fix), lane OC-2 green `2026-12-22_0936` | the map seam census flags every jump, so lanes can trust it | nothing |
 | S5 | W3 shapes, the moon launch first, then the fly-by set (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`'s missions) | a Minmus base to Duna and similar shapes loop aimed | S4 |
 | S6 | W4, one schedule over every wait (ruling O10), one design pass with R7 | mixed shapes stop failing closed | R7's design pass |
 | S7 | W2, overlapping copies (every window; in 1.0.6, owner 2026-12-20) | outer-planet routes deliver every window | S6 (a large map-render build in all three scenes) |
 | S8 | W6 and W7 (Lambert limits, the transfer plane) | fewer windows drawn off the planet | nothing |
 | S9 | W8 moon tours | moon systems loop aimed | the moon-mission gate of S5 |
-| S10 | W11, W12 (fixed search horizons, slow drift) | long careers keep their windows | nothing |
+| S10 | W11, W12 (fixed search horizons, slow drift), MEASURED 2026-12-22. W11 done: loops no longer stop at launch 8192 (`LOOP-SCHEDULE-STOPS-AT-8192`), a longer or exact search closed as not worth it (`LOOP-LAUNCH-SEARCH-HORIZON`). W12 designed, not built (`REAIM-PAD-ALIGNED-WINDOWS-DRIFT`) | long careers keep their windows | W12: an owner choice (a wait of up to a day at the planet's edge, new loops only) |
 | S11 | W13 (what is proven only in a model) | lanes for the model-only proofs | each step it covers |
 | S12 | `MAP-LINE-BLINK-CHAIN-HANDOFF-PREVIOUS-ORBIT`, `V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP` (in flight) | no blink or icon jump on looped interplanetary ghosts | nothing |
 

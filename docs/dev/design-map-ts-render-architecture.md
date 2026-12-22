@@ -377,7 +377,7 @@ Per ghost, per frame, in one owned pipeline (no side-channel):
 ```
 PlaybackResolver.RunFrame(ghost):                       (= ShadowRenderDriver.RunFrame, renamed)
   traj      = ResolveTrajectory(ghost)                  // faithful or ReaimedTrajectory
-  chain     = GetOrBuildPhaseChain(traj, signature)     // CACHED by BuildChainSignature (+ |w{window})
+  chain     = GetOrBuildPhaseChain(traj, signature)     // CACHED by BuildChainSignature (+ |w{window}:{plan digest})
               -> PhaseFactory builds TrajectoryPhase[] from env-class (faithful) or ReaimMissionPlan
   sampleUt  = ChainSampler.Sample(chain, liveUt)        // span clock: ResolveTrackingStationSampleUT
   intent    = GhostRenderDirector.Decide(sample, prior) // 3-case switch: InSegment | InteriorGap | Outside
@@ -641,7 +641,7 @@ Demonstrates completeness; "where" names the owning phase/treatment/seam/lifecyc
 | Camera focus / target a ghost across swap | partial | `SuppressedMarker` not targetable; re-home focus anchor (§11.2) |
 | Warp through HoldPhase / loiter / descent re-anchor | gap→addressed | `HoldPhase.CoversUt` warp-step-safe (§11.3) |
 | Warp-reseed-lag at SOI / orbit-raise gaps | covered | `InInteriorGap` hold + SOI-block + CoMD re-snap (§11.4) |
-| Warp across a re-aim synodic window boundary | covered | `\|w{window}` chain-signature token |
+| Warp across a re-aim synodic window boundary | covered | `\|w{window}` chain-signature token, with the window's plan digest (a loop started again counts windows from 0) |
 | Loop a single recording | covered | span clock |
 | Loop a whole multi-member mission | covered | N independent `PhaseChain`s on the span clock (§11.3) |
 | Looping mission while player flies live nearby | covered | disjoint tree indices |

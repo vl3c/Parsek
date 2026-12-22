@@ -789,12 +789,25 @@ namespace Parsek
 
         /// <summary>
         /// Returns true if the group name contains characters that would break ConfigNode serialization.
+        /// Stock's ConfigNode reader cuts a line at "//" (a comment), so such a name would come back
+        /// shortened on the next load (todo FOLDER-NAME-DOUBLE-SLASH).
         /// </summary>
         internal static bool IsInvalidGroupName(string name)
         {
             return string.IsNullOrEmpty(name) ||
                    name.Contains("=") || name.Contains("{") || name.Contains("}") ||
-                   name.Contains("\n") || name.Contains("\r");
+                   name.Contains("\n") || name.Contains("\r") ||
+                   ContainsConfigNodeComment(name);
+        }
+
+        /// <summary>
+        /// True when <paramref name="value"/> holds "//", which stock's ConfigNode reader treats as
+        /// the start of a comment (decompiled <c>ConfigNode.PreFormatConfig</c> removes the rest of
+        /// the line), so the text after it is lost on the next load.
+        /// </summary>
+        internal static bool ContainsConfigNodeComment(string value)
+        {
+            return !string.IsNullOrEmpty(value) && value.IndexOf("//", StringComparison.Ordinal) >= 0;
         }
 
         /// <summary>

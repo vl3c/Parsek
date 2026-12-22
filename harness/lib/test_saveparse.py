@@ -4767,6 +4767,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     RECORDED_FIXTURES["depot-route-recorded-career"] = RECORDED_FIXTURES["depot-route-recorded"]
     RECORDED_FIXTURES["bdock-recorded-career"] = RECORDED_FIXTURES["bdock-recorded"]
     RECORDED_FIXTURES["rover-route-recorded-career"] = RECORDED_FIXTURES["rover-route-recorded"]
+    # RVR-26's host, built by harness/tools/build_rover_relay_c_trimmed_only.py: one
+    # unfinished dock added to the launch recording's cargo windows, everything else the
+    # source's (gated by lib/test_build_rover_relay_c_trimmed_only.py).
+    RECORDED_FIXTURES["rover-relay-c-trimmed-only"] = RECORDED_FIXTURES["rover-relay-c-recorded"]
     # The far-body timeline lanes' career host (FAR-1, FAR-3): the same builder over
     # duna-ike-recorded, so it pins its source's payload the same way.
     RECORDED_FIXTURES["duna-ike-recorded-career"] = RECORDED_FIXTURES["duna-ike-recorded"]
