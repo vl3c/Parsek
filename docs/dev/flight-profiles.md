@@ -24,8 +24,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 185 |
 | seam-only lanes | 724 |
-| LIVE-PROVEN date in status row | 787 |
-| no LIVE-PROVEN date | 122 |
+| LIVE-PROVEN date in status row | 788 |
+| no LIVE-PROVEN date | 121 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -151,7 +151,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RCS | 1 | - | 1 | - | - | - | 1 |
 | RDK | 3 | - | - | 3 | - | 2 | 3 |
 | REV | 1 | - | - | 1 | - | - | 1 |
-| RF | 34 | - | 2 | 32 | - | 15 | 31 |
+| RF | 34 | - | 2 | 32 | - | 15 | 32 |
 | RFF | 6 | - | - | 6 | - | - | 6 |
 | RFK | 2 | - | - | 2 | - | - | 2 |
 | RFN | 2 | - | - | 2 | - | - | 2 |
@@ -451,7 +451,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 616 | 152 | 543 | RF 31, FW 28, RW 28, V 28, B 25, PP 25, QL 25, EVA 21 +133 |
+| Kerbin | 616 | 152 | 544 | RF 31, FW 28, RW 28, V 28, B 25, PP 25, QL 25, EVA 21 +133 |
 | Mun | 100 | 15 | 90 | RW 24, V 8, FW 7, B 5, CS 5, MRW 5, RSQ 5, SOI 5, CT 4 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -2254,7 +2254,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RF-20-stashed-eva-slot-refly | operator | gs2-orbital-stack | gs2_orbital_probe_deploy | Kerbin | re-fly, reload, save, scene-change | - | LIVE-PROVEN 2026-09-27 |
 | RF-21-refly-sibling-crosses-mun-soi | operator | gs2-orbital-stack | b23_ike_orbit | Kerbin, Mun, Ike | re-fly, warp | - | LIVE-PROVEN 2026-11-14 |
 | RF-22-sealed-slot-refused | operator | bdock-recorded | seam | Kerbin | re-fly | - | LIVE-PROVEN 2026-11-30 |
-| RF-23-second-refly-hides-first-attempt | operator | refly-autopilot-recorded | seam | Kerbin | re-fly, warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| RF-23-second-refly-hides-first-attempt | operator | refly-autopilot-recorded | seam | Kerbin | re-fly, warp | - | LIVE-PROVEN 2026-12-22 |
 | RF-3-refly-discard-then-commit | operator | bdock-recorded | seam | Kerbin | re-fly, reload, time-jump | - | LIVE-PROVEN 2026-09-09 |
 | RF-4-rewind-to-launch-after-merge | operator | gs1-two-stage-pad | gs1_auto_chute_booster | Kerbin | rewind-to-launch, re-fly, reload, save +1 | - | LIVE-PROVEN 2026-09-09 |
 | RF-5-seal-closes-the-slot | operator | bdock-recorded | seam | Kerbin | reload | - | LIVE-PROVEN 2026-09-09 |
