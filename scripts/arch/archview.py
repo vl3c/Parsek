@@ -4980,11 +4980,24 @@ def growth_git_args(since, rev="HEAD"):
     ]
 
 
+FULL_SHA_RE = re.compile(r"[0-9a-f]{40}")
+_NUMSTAT_TEXT = {}  # (repository, since, full sha) -> the text, which can never change
+
+
 def git_numstat_lines(repo_root, since=None, rev="HEAD"):
-    """Return raw `git log --numstat` text for Source/Parsek, or "" on failure."""
+    """Return raw `git log --numstat` text for Source/Parsek, or "" on failure.
+
+    The slowest git call here (about 12 s), so a process that reads the same
+    commit's history twice runs it once when `rev` is a full sha."""
     if since is None:
         since = default_since()
-    return _git_text(repo_root, growth_git_args(since, rev), "git log --numstat") or ""
+    key = (str(Path(repo_root).resolve()), since, rev)
+    text = _NUMSTAT_TEXT.get(key)
+    if text is None:
+        text = _git_text(repo_root, growth_git_args(since, rev), "git log --numstat") or ""
+        if text and FULL_SHA_RE.fullmatch(rev):
+            _NUMSTAT_TEXT[key] = text
+    return text
 
 
 _GIT_PATH_ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
@@ -6228,7 +6241,7 @@ def read_history(repo_root, model, rules, rev="HEAD", growth=True):
         return history, None
     if growth:
         growth = parse_growth(
-            git_numstat_lines(repo_root, history["since"], rev), commit_history["parsed"]["resolution"]
+            git_numstat_lines(repo_root, history["since"], commit_history["head"]), commit_history["parsed"]["resolution"]
         )
     else:
         growth = None
