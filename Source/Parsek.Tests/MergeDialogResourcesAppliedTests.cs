@@ -811,7 +811,7 @@ namespace Parsek.Tests
             // M13: a duplicate-commit skip toasted "Merged" although nothing reached the
             // timeline. Keeping the skipped tree pending instead would hold every later route
             // (each skips it again) and the rewind / fast-forward gates
-            // (RewindLauncher: "Merge or discard pending tree first") for good, so the skip
+            // (RewindLauncher: "Merge or discard your last flight first") for good, so the skip
             // drops it, honestly.
             var cloneTree = CommitTreeThenStashUnchangedClone();
             var screenMessages = new List<string>();
@@ -1705,7 +1705,7 @@ namespace Parsek.Tests
                 projectRoot, "Source", "Parsek", "Rewind", "MergeDialog.cs");
             Assert.True(System.IO.File.Exists(mergeDialogPath),
                 $"MergeDialog.cs not found at {mergeDialogPath}");
-            string source = System.IO.File.ReadAllText(mergeDialogPath);
+            string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(mergeDialogPath));
 
             // The pre-switch dialog body must reference the re-spawn log
             // line that fires when OnDismiss runs without a button click.

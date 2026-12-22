@@ -68,6 +68,8 @@ namespace Parsek
         private CelestialBody holdBody;
         private double holdLat, holdLon, holdAlt;
 
+        /// <summary>The terrain of the bodies the watch leaves.</summary>
+        private readonly FarWatchTerrainReset terrainReset = new FarWatchTerrainReset();
         private int framesInState;
         private int shipLoadedFrames;
         private bool handbackRetried;
@@ -840,13 +842,16 @@ namespace Parsek
             TickPauseMenuReplay();
             if (!IsRunning)
             {
+                terrainReset.Clear();
                 RunPostTeardown();
                 TickHandbackWarpCarry();
                 return;
             }
             framesInState++;
+            ReassertInputLock();
             CheckShipLiveness();
             CheckCamera();
+            terrainReset.Tick();
             if (shipLastPlacePending)
                 UpdateShipLastPlace();
             if (pendingMissionCopyRoot >= 0)
@@ -2059,6 +2064,8 @@ namespace Parsek
                 DropCameraCarry("scene-exit");
                 return;
             }
+            // The camera object outlives the scene: give stock's pitch range back first.
+            StopModeEase("scene-exit");
             endReason = FarWatchEndReason.SceneExit;
             Transition(FarWatchTrigger.SceneExit, FarWatchEndReason.SceneExit);
             ClearRewatch();
@@ -2546,6 +2553,18 @@ namespace Parsek
             inputLockSet = true;
             ParsekLog.Info(Tag, "input lock set " + InputLockId + ": " + mask);
             HideStageStack();
+        }
+
+        // Docking mode picked on the map empties stock's whole lock list (see
+        // WatchModeController.ShouldReassertControlLock); the far watch goes on.
+        private void ReassertInputLock()
+        {
+            if (!WatchModeController.ShouldReassertControlLock(
+                    inputLockSet, InputLockManager.lockStack.ContainsKey(InputLockId)))
+                return;
+            InputLockManager.SetControlLock(InputLockMaskFor(rewatch), InputLockId);
+            ParsekLog.InfoRateLimited(Tag, "input-lock-reasserted",
+                "input lock " + InputLockId + " was cleared by something else: set again");
         }
 
         private void RemoveInputLock()

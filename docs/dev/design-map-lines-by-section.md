@@ -8,6 +8,7 @@ patch clip and the full stay), their nine lanes flown green on the step 6 build 
 step 7 BUILT 2026-12-04 (forward arcs from the head, the stay ellipse with no stock line, the
 leg-less entry) and its fix-up flown green 2026-12-05 with FRM-3 live-proven, step 8 (docs and
 test pins) 2026-12-05 (7.4). Shipped in PRs #3021, #3025, #3031 and #3038 and the step 8 docs PR.
+2.6 (the line runs across branch points) and 3.8 BUILT 2026-12-21, lanes FRM-5 (Tracking Station) and FRM-6 (flight map) green 2026-12-22.
 Todo MAP-LINES-BY-PROFILE-SECTION (closed). Owner ruling of 2026-12-03
 (`design-mission-profile.md` 4.10). It replaced the draw-window clause of
 `design-map-ts-render-architecture.md` Appendix A ("a later orbit or transfer appears only once the
@@ -242,8 +243,8 @@ cuts.
 Edges:
 
 - Half-open: a head exactly on an edge belongs to the NEXT group, so the hand-over happens once.
-- A group's `EndUT` is clamped to the drawing end: the chain run's data end (2.6), predicted tail
-  included (5).
+- A group's `EndUT` is clamped to the drawing end: the run's data end over every piece it draws
+  (2.6), predicted tail included (5).
 - A head before the first group finds no group (`before-line`): the recording draws today's
   window, which the wiring step takes as it is (FRM-1). It is NOT the forward pass's before-data
   skip: on 19 fixture lines `LineStartUT` (the data's start) sits up to 0.54 s before the first
@@ -332,14 +333,38 @@ elements (3.5). The full-ellipse test is PER PIECE, never per group:
 
 ### 2.6 Lines, chains and branch points
 
+The rule in player words: the line ahead of a ghost ship runs to the next real change of its path
+(the end of its group: a burn, a change of the body it flies around, a landing) and does not stop
+because the recording was cut there. A kerbal going out and back in, a dropped stage or an undock
+cuts the ship into a new recording; none of them changes where the ship goes.
+
 A Profile line follows one vessel across pieces and across branch points (a staging keeps the
-vessel's line on the recording that continues it). The forward pass draws one CHAIN RUN: the
-committed recordings sharing the head recording's `ChainId` (`CollectChainRunMembers`,
-`GhostTrajectoryPolylineRenderer.ForwardArcs.cs:105-156`). A recording past a branch point is not a
-chain member, so the forward pass draws nothing past a branch point today, and this design draws
-nothing more: for drawing, the line ends at the chain run's data end, and a group that runs past it
-is clamped there. When the ghost crosses the branch point, the continuing recording's own ghost
-asks the lookup, gets the same line's groups and draws its part of the same group from its head.
+vessel's line on the recording that continues it). The forward pass starts from one CHAIN RUN: the
+committed recordings sharing the head recording's `ChainId` (`CollectChainRunMembers`). A recording
+past a branch point is on a chain of its own, so until 2026-12-21 the line ended at the chain run's
+data end: before an EVA it stopped at the EVA, and during one the ship had only its own short
+recording ahead, a few kilometres that do not show at map scale (todo MAP-LINE-ENDS-AT-EVA).
+
+As built (2026-12-21, `TakeLinePieces`, pure half `MapLinePieces`):
+
+- The group answer carries the line's pieces, one per recording, in flight order
+  (`MapGroupAnswer.Pieces`, filled with the group cache, 2.7).
+- The piece the head is on (`FindHeadPiece`) is the last one started that has not ended; in the one
+  or two physics frames a branch point leaves between its sides, the next one if it starts within
+  1 s (`MaxPieceGapSeconds`).
+- The run whose recording is that piece takes the pieces after it as members, up to the group's end
+  (`AddLinePiecesAhead`), and reads its window, its legs and its arcs over all of them. The walk ends
+  at a hole of more than 1 s (flown time this line does not hold: a docked leg shown on the partner's
+  line), at a piece no longer committed, and at one replayed on a loop clock.
+- One run draws each piece. A run whose pieces are all still ahead, while another run's piece holds
+  the head, draws nothing (`MapLineRunRole.NotReached`); a run whose pieces overlap the head piece
+  draws its own only. When the head crosses the branch point the next recording's run takes over
+  with the same group, the same stop and the same pieces ahead.
+- A piece taken from further along gets no stored head-leg / arc answer (`IsOwnRunMember`): its own
+  run, once reached, gives it.
+- Unchanged: a `SurfaceOrAir` group (a stay on the ground, a drive, a flight in the air) keeps its
+  chain run, and a run with no group (loops, re-aim, overlap copies, routes, an EVA recording, 2.8)
+  is not extended. It is not limited to a rewatch: any non-looped ghost had the same cut.
 
 Every member of a chain run belongs to the same line, so the run takes its groups from the member
 that holds the head (falling back to the other members' answers in order); a group may cross a
@@ -545,7 +570,9 @@ MapDrawWindow ResolveMapDrawWindow(MapLineGroup? group, double headUT,
 ```
 
 - `ComputeForwardWindow` still runs: it feeds the fallback, `curIdx`, the logging and the
-  `BeforeDataStart` skip, which stays an early return in both paths.
+  `BeforeDataStart` skip, which stays an early return in both paths. The walk gives the same
+  answer earlier (`IsRunNotStarted`, before the content hash) for a run no loop drives, once its
+  legs are built (todo PER-FRAME-COSTS-2026-12-22).
 - With a group, none of the other early returns fires: not `IconOnClosedOrbit` (the stay's ellipse
   is stock's, and the pass goes on to draw the orbit change ahead on it, R4), and not
   `NoCurrentElement` or the no-bracket case (a line flown all in physics has no orbit segment, and
@@ -1117,6 +1144,41 @@ The architecture doc's section 14 said `line-blink` carries THREE exemptions
 (`design-map-ts-render-architecture.md:734`); the code has four (`MapRenderTrace.cs:1115-1149`).
 Fixed in step 8: it now names all four.
 
+### 3.8 A coast flown under physics lies on its orbit
+
+The rule in player words: a stretch of a coast that was recorded point by point (a kerbal outside, a
+moment out of time warp) is the same path as the coast around it, so it is drawn on that orbit, and
+the kerbal's icon and the ship's icon share the one line.
+
+A traced leg is body-fixed: drawn at the live rotation of the planet, only the point at the head is
+where the ship is, and the rest is off its orbit by the planet's spin over the time to it (at Duna
+about 6 km for the 18 s of the EVA in todo MAP-LINE-ENDS-AT-EVA). The conic anchor corrects a leg
+whose own recording has a conic on both sides; a ship cut into short recordings by an EVA has none.
+
+- Which legs (`DecideLegInSpace`, pure): a leg of a grouped run whose group's nearest conic before it
+  and nearest conic after it, on its body and whichever recordings hold them, are the same orbit
+  (`MapLineGroups.IsCoastOnOneOrbit` over `MapLineGroup.Conics`,
+  `TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay`) and which its own recording's conics do
+  not already bracket (the anchor places that one). A burn (another orbit after it), a launch or a
+  landing (no orbit on one side) and a run with no group answer no and draw as before.
+- How: each sample is turned by `its own UT - head` seconds of the body's spin
+  (`LegPointSpinSeconds`), so it stands where the ship was in space at that moment. The turn is 0 at
+  the head, so the line passes through the icon. No seam turn (3.6) is added on top. The same turned
+  points feed the seam bridges and the published head, so both agree with the drawn line.
+- The kerbal: an EVA recording has no group of its own (`none:collapsed-to-event`, 2.8). While his
+  ship's run (`ParentRecordingId`) has an answer for the same head and his stretch lies on that
+  coast, his leg is drawn in space too, from the head on. He gets no line ahead of his own: the
+  ship's line passes through him, so there are never two different lines at one spot.
+- Not covered: a stretch with an orbit on one side only (an EVA straight after a capture burn, as
+  cs-career-mun4 at UT 151275.8). The line runs on past it (2.6); the short stretch itself keeps the
+  body-fixed or seam-turned draw (todo MAP-HEAD-LEG-END-BEFORE-ORBIT).
+- Logs (tag `GhostMap`, InvariantCulture, composed, every 2 s per recording, only while true):
+  `Line runs past its branch points: rec= headPiece= (<i>/<n>) headUT= ownMembers= added= groupEnd=`;
+  `Forward pass skipped (line piece not reached): rec= headPiece= (<i>/<n>) headUT=`; and
+  `Leg clipped:` ends with ` inSpace=1` for a leg drawn this way.
+- Cells: `MapLinePiecesTests`, `MissionProfileSectionsMapTests.Line_*`, the wiring gates of
+  `MapGroupDrawGateTests`. Lane: FRM-5 (7.3).
+
 ## 4. Worked shapes
 
 What is drawn at each moment, today and after. "Today" is what section 3's "today" paragraphs
@@ -1270,7 +1332,7 @@ FRM-2's pins hold the same way (7.3).
 | High time warp | Groups the head jumps over are never drawn; the hand-over is one frame; counted in `skipped=` | R5 and R7 leave nothing to catch up. |
 | Performance with many ghosts | Per drawn recording per frame: one dictionary read for the slice, one for the line's groups, one binary search; per proto ghost in the arc Prefix: the same; zero per-frame allocations. A tree is built through `BuildAnalyzedLines` (no rows), lazily, at most one per frame, when `RecordingSectionCacheKey` moves | The rule draws fewer lines than today; the analyzer run is the only cost and it is bounded and cached. |
 | The Director's phase labels (`PhaseKind`: Ascent, DepartureLoiter, SoiDeparture, ...) | Unchanged; groups do not read them and they do not read groups | They are cosmetic, outside the parity set. |
-| EVA kerbals | Fallback | The Profile's EVA lines group differently (`GroupEva`); nothing in the ruling names them. |
+| EVA kerbals | Fallback | The Profile's EVA lines group differently (`GroupEva`); nothing in the ruling names them. A kerbal out in the middle of his ship's coast is drawn on that coast (3.8). |
 | Debris | Fallback unless the debris recording is a piece of a drawn line | Debris has no line of its own in most trees (`not-on-a-line`); the debris rule is not moved. |
 
 ## 6. What must not move (checks)
@@ -1687,6 +1749,13 @@ walk skips statically (no trajectory points at all, 7.4 row 7 "not covered"); a 
 gets no map vessel (`GhostMapPresence` declines `isDebris`), and no lane shows the no-points
 case.
 
+FRM-5-map-line-across-eva (2026-12-21; first flight `2026-12-22_0113` found todo TS-EVA-HIDES-SHIP) and its
+flight-map twin FRM-6-flight-map-line-across-eva (2026-12-22, same marks and clauses), green `_0222` / `_0228`: FRM-3's host with the preset `eva-coast-map`, its
+Mun flight with a kerbal out and back in during the Kerbin transfer, so the ship is three recordings.
+At a mark before, during and after the EVA the ship's run stops at the transfer group's end
+(`drawStop=16778.3`) with the transfer ahead as an arc, and the ship's and the kerbal's own short legs
+log `inSpace=1` (2.6, 3.8). Pre-registered by `MissionProfileSectionsMapTests.Line_Frm5Preset_MarkReadings`.
+
 ### 7.4 Build order (small, shippable, each with its proof)
 
 | Step | What | Proof |
@@ -1748,6 +1817,6 @@ nothing while the ghost is in the air).
 | A20 | `SyntheticRecordingTests.cs:8761-8768` | The FRM-2 preset has no burns, so the Profile reads one Orbit section; only G2b's implicit cut (or the fallback) keeps FRM-2's pins. As built G2b gives the four groups (`ShapeG_Frm2Preset_FourGroupsAtTheConicEdges`). |
 | A21 | `harness/scenarios/RF-7M-predicted-tail-map-render.toml:291` | Pins `drawStop=Infinity`; a group end is finite. |
 | A22 | `GhostOrbitLinePatch.cs:217` | The visible-bounds helper is shared with the icon drive; the head clip must not go there (C2). |
-| A23 | `GhostTrajectoryPolylineRenderer.ForwardArcs.cs:105-156` | A chain run stops at a branch point although the Profile line continues; the map draws nothing past it (2.6). |
+| A23 | `GhostTrajectoryPolylineRenderer.ForwardArcs.cs:105-156` | A chain run stops at a branch point although the Profile line continues; the map drew nothing past it. Closed 2026-12-21: the run holding the head takes the line's next pieces (2.6, todo MAP-LINE-ENDS-AT-EVA). |
 | A24 | `TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay` (argument of periapsis compared to 0.01 deg at any eccentricity) | G2b as first written cut a near-circular orbit where only the argument of periapsis moved (cs-career-mun4 151284.4: e about 6e-5, argPe 19.38 vs 19.10, 0.24 m of shape) and a recorder re-seed (depot-route 17435.5, 13.9 m). Fixed inside the group builder: a shape test in metres (`IsSameStayShape`, 50 m; 2.4 "As built"); the `TrajectoryMath` helper keeps its own callers' behaviour. `ShapeB_CsCareerMun4_MunOrbitGroups` pins the design's three Mun groups. |
 | A25 | `ProfileElementKinds.cs:68-87` | The Profile has no Descent burn kind (2.4's "leave" list); the departures as built are Transfer, Return, Escape, Injection, Deorbit, Landing and PeriapsisLowering. Arrivals inside an orbit run cut at their last burn's end like an orbit change. |

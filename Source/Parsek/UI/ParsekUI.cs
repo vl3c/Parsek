@@ -1961,14 +1961,14 @@ namespace Parsek
 
         // Auto is resolved separately by callers; falls through to seconds if called directly.
         internal static double ConvertFromSeconds(double seconds, LoopTimeUnit unit)
-            => unit == LoopTimeUnit.Min ? seconds / 60.0
-             : unit == LoopTimeUnit.Hour ? seconds / 3600.0
+            => unit == LoopTimeUnit.Min ? seconds / ParsekTimeFormat.SecsPerMinute
+             : unit == LoopTimeUnit.Hour ? seconds / ParsekTimeFormat.SecsPerHour
              : seconds;
 
         // Auto is resolved separately by callers; falls through to seconds if called directly.
         internal static double ConvertToSeconds(double value, LoopTimeUnit unit)
-            => unit == LoopTimeUnit.Min ? value * 60.0
-             : unit == LoopTimeUnit.Hour ? value * 3600.0
+            => unit == LoopTimeUnit.Min ? value * ParsekTimeFormat.SecsPerMinute
+             : unit == LoopTimeUnit.Hour ? value * ParsekTimeFormat.SecsPerHour
              : value;
 
         internal static string FormatLoopValue(double value, LoopTimeUnit unit)
@@ -1977,6 +1977,17 @@ namespace Parsek
                 return value.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
             return ((long)System.Math.Truncate(value)).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
+
+        /// <summary>A stored period as an unedited period box shows it (rounded).</summary>
+        internal static string FormatStoredLoopSeconds(double storedSeconds, LoopTimeUnit unit)
+            => FormatLoopValue(ConvertFromSeconds(storedSeconds, unit), unit);
+
+        /// <summary>
+        /// True when a period box holds exactly the rounded text of the value already stored,
+        /// so closing it must not write that rounded text back (45 s reads "0.8" min = 48 s).
+        /// </summary>
+        internal static bool IsLoopTextOfStoredValue(string text, double storedSeconds, LoopTimeUnit unit)
+            => string.Equals(text, FormatStoredLoopSeconds(storedSeconds, unit), System.StringComparison.Ordinal);
 
         internal static bool TryParseLoopInput(string text, LoopTimeUnit unit, out double value)
         {
@@ -2055,6 +2066,8 @@ namespace Parsek
             routeHistoryUI.ReleaseInputLock();
             missionProfileUI.ReleaseInputLock();
             routeTrimUI.ReleaseInputLock();
+            logisticsUI.ReleaseInputLock();
+            testRunnerUI.ReleaseInputLock();
             ResetCachedWindowStylesForSceneChange();
             // Map marker resources (icon atlas, fallback diamond, label style) are
             // owned by MapMarkerRenderer and reset per scene via ResetForSceneChange.

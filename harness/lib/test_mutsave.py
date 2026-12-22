@@ -18,6 +18,7 @@ import mutlib  # noqa: E402
 import mutsave  # noqa: E402
 import saveparse  # noqa: E402
 from test_saveparse import B9_MERGED_SFS, ONE_ROUTE_SFS, THREE_TREE_SFS  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 _VESSELS = (
     "\t\tVESSEL\n\t\t{\n\t\t\tname = Spawned One\n\t\t\ttype = Ship\n"
@@ -208,11 +209,9 @@ class PerturbationKillTests(unittest.TestCase):
         self._assert_all_proven(doubled)
 
     def test_the_v3c_windows_are_proven_on_its_doubled_save(self):
-        import tomllib
         from test_saveparse import (SCENARIOS_DIR, V3C_ATTEMPT_V3, V3C_COMMITTED_V3,
                                     V3C_INJECTED, _census_save)
-        with open(os.path.join(SCENARIOS_DIR, "V3C-flight-arrival-companion.toml"), "rb") as fh:
-            exp = tomllib.load(fh)["expectations"]
+        exp = load_toml(os.path.join(SCENARIOS_DIR, "V3C-flight-arrival-companion.toml"))["expectations"]
         exp = {"recordings": {"structure": exp["recordings"]["structure"]}}
         _lane, gates = _run(exp, _census_save(V3C_INJECTED, V3C_COMMITTED_V3, V3C_ATTEMPT_V3))
         self.assertTrue(gates)

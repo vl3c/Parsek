@@ -264,10 +264,10 @@ namespace Parsek.Tests
         public void SourceGate_TheForwardPassTurnsItsLegs_AndOnlyItsLegs()
         {
             string displayDir = Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek", "Display");
-            string main = SourceTextCache.ReadAllText(Path.Combine(displayDir,
-                GhostTrajectoryPolylineRendererSourceFiles.MainFileName));
-            string legDraw = SourceTextCache.ReadAllText(Path.Combine(displayDir,
-                GhostTrajectoryPolylineRendererSourceFiles.LegDraw));
+            string main = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(displayDir,
+                GhostTrajectoryPolylineRendererSourceFiles.MainFileName)));
+            string legDraw = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(displayDir,
+                GhostTrajectoryPolylineRendererSourceFiles.LegDraw)));
 
             string run = Body(main, "private void DecideForwardWindowForRecording(");
             int seam = run.IndexOf("double legSeamUT = ResolveForwardLegSeamUT(", StringComparison.Ordinal);
@@ -275,7 +275,7 @@ namespace Parsek.Tests
                 StringComparison.Ordinal);
             Assert.True(seam >= 0 && gate > seam,
                 "the seam carry walks every leg, the head leg included, before the forward gate");
-            Assert.Contains("double legSeamSpin = ForwardLegSeamSpinSeconds(legSeamUT, headUT);", run);
+            Assert.Contains("double legSeamSpin = legInSpace ? 0.0 : ForwardLegSeamSpinSeconds(legSeamUT, headUT);", run);
             Assert.Contains("seamSpinSeconds = legSeamSpin,", run);
             // Per frame per turned leg, so the key and message are interpolated handlers built
             // only when the line emits, never an eager concat / string.Format.
@@ -289,10 +289,10 @@ namespace Parsek.Tests
             Assert.Equal(1, Count(main, "seamSpinSeconds = "));
 
             // The draw passes it through and turns the filled points (both fills).
-            Assert.Contains("seamSpinSeconds: p.seamSpinSeconds, anchorSegments: p.anchorSegments);", main);
+            Assert.Contains("seamSpinSeconds: p.seamSpinSeconds, anchorSegments: p.anchorSegments,", main);
             string draw = Body(legDraw, "internal static bool TryDrawLeg(");
             Assert.Equal(2, Count(draw, "SeamTurnedLongitude("));
-            Assert.Contains("seamSpinSeconds, rotationPeriod),", draw);
+            Assert.Equal(2, Count(draw, "LegPointSpinSeconds(leg, i, seamSpinSeconds, inSpaceHeadUT), rotationPeriod),"));
             // The bridge logs the turn it measured against.
             Assert.Contains("seamTurnDeg={13:F2}", main);
         }

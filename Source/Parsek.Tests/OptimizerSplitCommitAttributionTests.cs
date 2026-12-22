@@ -314,6 +314,82 @@ namespace Parsek.Tests
             Assert.DoesNotContain(els, a => a.ActionId == penalty.ActionId);
         }
 
+        private static List<GameAction> DeathPenalties(IEnumerable<GameAction> rows)
+        {
+            return rows.Where(a => a.Type == GameActionType.ReputationPenalty
+                    && a.RepPenaltySource == ReputationPenaltySource.KerbalDeath)
+                .OrderBy(a => a.UT).ToList();
+        }
+
+        private static RecordingTree InstallFlightCutBetweenTwoDeaths(string id)
+        {
+            var tree = InstallInTree(BuildSplittableCrashedFlight(id));
+            AddEvent(GameStateEventType.ReputationChanged, KerbalDeathRepPenalty.VesselLossEventKey,
+                12.0, id, valueBefore: 30.0, valueAfter: 20.0);
+            AddEvent(GameStateEventType.ReputationChanged, KerbalDeathRepPenalty.VesselLossEventKey,
+                53.0, id, valueBefore: 20.0, valueAfter: 10.0);
+            return tree;
+        }
+
+        // ONE-DEATH-PENALTY-PER-FLIGHT: the cut at UT 20 falls between two deaths. The piece before it
+        // counts no dead kerbal, so its loss follows the crew to the second half: the merge check's
+        // preview of the uncut flight and the rows the commit files agree.
+        [Fact]
+        public void CutBetweenTwoDeaths_FilesTheLossesThePreviewCounted()
+        {
+            var tree = InstallFlightCutBetweenTwoDeaths("rec_two");
+            var preview = DeathPenalties(LedgerOrchestrator.BuildTreeCommitRowsPreview(tree).Rows);
+
+            CommittedListOptimizer.RunOptimizationPass();
+            Assert.Equal(2, RecordingStore.CommittedRecordings.Count);
+            string seg2 = RecordingStore.CommittedRecordings[1].RecordingId;
+            LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
+
+            var filed = DeathPenalties(Ledger.Actions);
+            Assert.Equal(new[] { 12.0, 53.0 }, filed.Select(a => a.UT));
+            Assert.All(filed, a => Assert.Equal(seg2, a.RecordingId));
+            Assert.Equal(preview.Select(a => a.UT), filed.Select(a => a.UT));
+            Assert.Equal(preview.Select(a => a.NominalPenalty), filed.Select(a => a.NominalPenalty));
+
+            // A Re-Fly from between the two deaths gives back only the later one.
+            Assert.True(TombstoneAttributionHelper.IsPreRewindAttributedAction(filed[0], RewindUT, Ledger.Actions));
+            Assert.False(TombstoneAttributionHelper.IsPreRewindAttributedAction(filed[1], RewindUT, Ledger.Actions));
+        }
+
+        // The other order (the ghost-only auto-commit, or a cold load cutting a filed flight): the filed
+        // rows move with their events, so a later commit of the tree files neither loss again.
+        [Fact]
+        public void CutOfAnAlreadyFiledFlight_MovesBothLossRowsAndFilesNoneAgain()
+        {
+            var tree = InstallFlightCutBetweenTwoDeaths("rec_filed");
+            LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
+            Assert.Equal(2, DeathPenalties(Ledger.Actions).Count);
+
+            CommittedListOptimizer.RunOptimizationPass();
+            string seg2 = RecordingStore.CommittedRecordings[1].RecordingId;
+            Assert.All(DeathPenalties(Ledger.Actions), a => Assert.Equal(seg2, a.RecordingId));
+
+            LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
+            Assert.Equal(new[] { 12.0, 53.0 }, DeathPenalties(Ledger.Actions).Select(a => a.UT));
+        }
+
+        // The version-4 append cut and the Re-Fly split keep a death before the cut on the first half.
+        [Fact]
+        public void CutWithoutTheCrewRule_KeepsTheEarlierLossOnTheFirstHalf()
+        {
+            var tree = InstallFlightCutBetweenTwoDeaths("rec_keep");
+            LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
+
+            int deathIntervals;
+            Ledger.RetagActionsForSplitSecondHalf("rec_keep", "rec_later", CutUT, out deathIntervals);
+            GameStateStore.RetagEventsForSplitSecondHalf("rec_keep", "rec_later", CutUT);
+
+            Assert.Equal(new[] { "rec_keep", "rec_later" },
+                DeathPenalties(Ledger.Actions).Select(a => a.RecordingId));
+            Assert.Equal(new[] { "rec_keep", "rec_later" },
+                GameStateStore.Events.OrderBy(e => e.ut).Select(e => e.recordingId));
+        }
+
         // Guard: a split with nothing captured past the cut moves nothing and says so.
         [Fact]
         public void OptimizerSplit_NothingPastTheCut_RetagsNothing()

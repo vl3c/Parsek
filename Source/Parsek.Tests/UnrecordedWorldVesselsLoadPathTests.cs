@@ -312,7 +312,7 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Controllers", "ParsekScenario.UnrecordedWorldVessels.cs");
-            string src = File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             int method = src.IndexOf("private static bool CopyUnrecordedVessel(", StringComparison.Ordinal);
             Assert.True(method >= 0);
             int end = src.IndexOf("private static (bool changed", method, StringComparison.Ordinal);
@@ -332,14 +332,14 @@ namespace Parsek.Tests
         {
             string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Controllers");
-            string brancher = File.ReadAllText(Path.Combine(dir, "ParsekFlightSplitBrancher.cs"));
+            string brancher = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(dir, "ParsekFlightSplitBrancher.cs")));
             int couple = brancher.IndexOf("internal void OnPartCouple(", StringComparison.Ordinal);
             int note = brancher.IndexOf("host.NoteCoupleAbsorbedVessel(data);", couple, StringComparison.Ordinal);
             int restoreGuard = brancher.IndexOf("if (ParsekFlight.restoringActiveTree)", couple, StringComparison.Ordinal);
             Assert.True(couple >= 0 && note > couple && note < restoreGuard,
                 "the couple is noted before any early return of OnPartCouple");
 
-            string flight = File.ReadAllText(Path.Combine(dir, "ParsekFlight.cs"));
+            string flight = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(dir, "ParsekFlight.cs")));
             Assert.Contains("if (v != null && !IsDockAbsorption(v.persistentId))", flight);
             Assert.Contains("=> dockingInProgress.Contains(pid) | (coupleAbsorbedPids != null && coupleAbsorbedPids.Remove(pid));", flight);
         }
@@ -640,11 +640,11 @@ namespace Parsek.Tests
         {
             string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Controllers");
-            string flight = File.ReadAllText(Path.Combine(dir, "ParsekFlight.cs"));
+            string flight = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(dir, "ParsekFlight.cs")));
             int note = flight.IndexOf("internal void NoteCoupleAbsorbedVessel(", StringComparison.Ordinal);
             Assert.True(flight.IndexOf("ParsekScenario.NoteUnrecordedDockAbsorption(from, to);", note, StringComparison.Ordinal) > note);
 
-            string scenario = File.ReadAllText(Path.Combine(dir, "ParsekScenario.UnrecordedWorldVessels.cs"));
+            string scenario = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(dir, "ParsekScenario.UnrecordedWorldVessels.cs")));
             Assert.Contains("partUIds: CollectPartUIds(null, pv)", scenario);
             Assert.Contains("partUIds: CollectPartUIds(v, v.protoVessel)", scenario);
             Assert.Contains("Planetarium.GetUniversalTime(), partUIds, IsOwnVesselInWorld);", scenario);

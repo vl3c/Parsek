@@ -121,6 +121,9 @@ namespace Parsek
 
         private KerbalsViewModel? cachedVM;
 
+        // The calendar the gathered view model's date cells were printed in.
+        private GameCalendar gatheredCalendar;
+
         /// <summary>
         /// The built view model, writable from outside the draw pass. The expand seam's
         /// key enumerations read it (a key the window does not draw must never be
@@ -506,7 +509,8 @@ namespace Parsek
                     mainWindowRect.x + mainWindowRect.width + 10,
                     mainWindowRect.y,
                     DefaultWindowWidth,
-                    DefaultWindowHeight);
+                    WideWindowLayout.CapFirstOpenHeight(DefaultWindowHeight, mainWindowRect.y,
+                        ParsekUiScale.ScaledScreenHeight, MinWindowHeight));
                 var ic = System.Globalization.CultureInfo.InvariantCulture;
                 ParsekLog.Verbose("UI",
                     $"Kerbals window initial position: x={kerbalsWindowRect.x.ToString("F0", ic)} y={kerbalsWindowRect.y.ToString("F0", ic)}");
@@ -620,6 +624,10 @@ namespace Parsek
             // Breathing room below the title bar - matches Timeline's visual spacing.
             GUILayout.Space(5);
 
+            GameCalendar calendar = ParsekTimeFormat.Calendar;
+            if (cachedVM != null && !calendar.Equals(gatheredCalendar))
+                InvalidateCache();
+            gatheredCalendar = calendar;
             if (cachedVM == null) cachedVM = GatherViewModel();
             var vm = cachedVM.Value;
 
@@ -898,7 +906,7 @@ namespace Parsek
         internal static string DescribeFlightRow(KerbalsPresentation.FlightRow row)
         {
             string rec = string.IsNullOrEmpty(row.RecordingName) ? "(unnamed)" : row.RecordingName;
-            return "Recorded flight '" + rec + "' (id " + row.RecordingId + ").";
+            return "Recorded flight '" + rec + "'.";
         }
 
         /// <summary>
@@ -1001,6 +1009,7 @@ namespace Parsek
         /// </summary>
         private KerbalsViewModel GatherViewModel()
         {
+            gatheredCalendar = ParsekTimeFormat.Calendar;
             var kerbals = LedgerOrchestrator.Kerbals;
             // [Phase 3] ERS-routed: the kerbals window reads visible recordings only;
             // NotCommitted / superseded / session-suppressed entries are excluded from
@@ -1051,7 +1060,7 @@ namespace Parsek
         private static List<KerbalsPresentation.RosterKerbal> GatherRoster()
         {
             var rows = new List<KerbalsPresentation.RosterKerbal>();
-            int crew = 0, extra = 0, skipped = 0;
+            int crew = 0, extra = 0, skipped = 0, lost = 0;
             try
             {
                 if (HighLogic.CurrentGame == null || HighLogic.CurrentGame.CrewRoster == null)
@@ -1066,8 +1075,10 @@ namespace Parsek
                 foreach (ProtoCrewMember pcm in HighLogic.CurrentGame.CrewRoster.Crew)
                 {
                     if (pcm == null || string.IsNullOrEmpty(pcm.name)) continue;
-                    rows.Add(BuildRosterKerbal(pcm, vesselOf, evaCrew));
+                    KerbalsPresentation.RosterKerbal kerbal = BuildRosterKerbal(pcm, vesselOf, evaCrew);
+                    rows.Add(kerbal);
                     crew++;
+                    if (kerbal.LostInStock) lost++;
                 }
                 foreach (ProtoCrewMember pcm in HighLogic.CurrentGame.CrewRoster.Applicants)
                 {
@@ -1093,7 +1104,7 @@ namespace Parsek
                     $"KerbalsWindow: roster gather failed ({ex.GetType().Name}) - ledger names only");
             }
             ParsekLog.Verbose("UI",
-                $"KerbalsWindow: roster gathered - crew={crew} managedNonCrew={extra} skipped={skipped}");
+                $"KerbalsWindow: roster gathered - crew={crew} managedNonCrew={extra} skipped={skipped} lostInStock={lost}");
             return rows;
         }
 
@@ -1107,7 +1118,9 @@ namespace Parsek
                 Name = pcm.name,
                 Trait = pcm.trait ?? "",
                 AssignedVesselName = vessel,
-                AssignedVesselIsEva = vessel != null && evaCrew != null && evaCrew.Contains(pcm.name)
+                AssignedVesselIsEva = vessel != null && evaCrew != null && evaCrew.Contains(pcm.name),
+                LostInStock = pcm.rosterStatus == ProtoCrewMember.RosterStatus.Dead
+                    || pcm.rosterStatus == ProtoCrewMember.RosterStatus.Missing
             };
         }
 

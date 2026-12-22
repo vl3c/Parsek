@@ -36,6 +36,10 @@ tier = "operator"
 #      visit line's `firstDockUT=` (a regex back-reference across the two lines).
 #   4. A Send delivers the net: one FIRED cycle, `Origin debit ... requested=45` at A,
 #      `Delivery write ... requested=45 written=45` at B; A 150 -> 105, B 45 -> 90.
+#   5. The Mission Profile measures the tug's 640-958 coast without the points of its burns
+#      (todo MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN, added 2026-12-22): `measured=1/1` and
+#      `measureBurnPoints=2`, the counts xUnit reads from this fixture
+#      (MissionProfileFixtureTests.RedockTransfer_LeavesTheBurnPointsOutOfItsMeasuredCoasts).
 #
 # THE NUMBERS, derived (none measured): Ore A 150 -> 105, B 45 -> 90 (A + B = 195 before and
 #   after). The TimeJump target: the save is at UT >= 3900 (RDK-0's WarpToUT); the route's
@@ -74,6 +78,9 @@ steps = [
   { cmd = "DiscardTree",                                                                  expect = "OK" },
   { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # The tug's Mission Profile, through the Missions tab's own opener (item 5).
+  { cmd = "UiAction",            args = { op = "target", window = "profile", mission = "LSD5 Tug" }, expect = "OK" },
+  { cmd = "UiAction",            args = { op = "close", window = "profile" },             expect = "OK" },
   # As recorded: A 150, B 45.
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "r0a", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r0b", expect = "OK" },
@@ -119,6 +126,8 @@ destinationVesselPids = ["2710513000"]
 [expectations.logContracts]
 required = [
   "sealslot complete mode=tree tree=[0-9a-f]{32} ",
+  # 5. THE PROFILE: the one measured coast, two burn points left out of it.
+  "\\[Parsek\\]\\[VERBOSE\\]\\[Profile\\] Profile build: mission=[0-9a-f]{32} tree=78573ea3346d4deea0750c6db983ed67 [^\\r\\n]* measured=1/1 measureRefused=none [^\\r\\n]* measureBurnPoints=2\\b",
   # 1. THE VISITS: three windows, two visits, B's two docks one stop with the net cargo.
   "(?s)MISSIONMARK label=rdk1-create (?:(?!MISSIONMARK label=rdk1-send ).)*?Route visits: windows=3 visits=2 folded=1 mining=0",
   "(?s)MISSIONMARK label=rdk1-create (?:(?!MISSIONMARK label=rdk1-send ).)*?Route visits: one stop for windows=dock-[^ ,\\r\\n]+-target-2710513000,dock-[^ ,\\r\\n]+-target-2710513000 firstDockUT=[0-9.E+]+ lastUndockUT=[0-9.E+]+ netDelivery=\\[Ore:(?:45|44\\.9[0-9]*|45\\.0[0-9]*)\\] netLoad=\\[\\] netParts=0/0",

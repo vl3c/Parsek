@@ -739,11 +739,9 @@ namespace Parsek
                     out int beforeShadowSection, out int afterShadowSection))
             {
                 if (beforeShadowSection >= 0)
-                    beforeShadowAnchor = GhostPlaybackLogic.NormalizeTurnBackAnchorId(
-                        sections[beforeShadowSection].anchorRecordingId);
+                    beforeShadowAnchor = GhostPlaybackLogic.TurnBackAnchorKey(sections[beforeShadowSection]);
                 if (afterShadowSection >= 0)
-                    afterShadowAnchor = GhostPlaybackLogic.NormalizeTurnBackAnchorId(
-                        sections[afterShadowSection].anchorRecordingId);
+                    afterShadowAnchor = GhostPlaybackLogic.TurnBackAnchorKey(sections[afterShadowSection]);
                 if (substituted > 0)
                 {
                     ParsekLog.VerboseRateLimited("Playback",

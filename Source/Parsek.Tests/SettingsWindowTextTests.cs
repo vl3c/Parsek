@@ -105,6 +105,8 @@ namespace Parsek.Tests
             Assert.Contains("disk", SettingsWindowUI.ReadableMirrorsTooltip);
         }
 
+        // catches: the Defaults tooltip losing the one scoping claim that makes the button
+        // honest: uiComplexityMode is drawn in the same window and deliberately NOT reset.
         [Fact]
         public void DefaultsButtonTooltip_ClaimsAdvancedOnlySettingsAndExemptsTheMode()
         {

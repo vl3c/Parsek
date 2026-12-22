@@ -431,7 +431,7 @@ namespace Parsek.Tests
             Assert.DoesNotContain("ChangeWatchCameraMode(", horizon);
             string step = Body(src, "private void StepWatchOrbitClass(");
             int unchanged = step.IndexOf("if (to == from)", System.StringComparison.Ordinal);
-            int change = step.IndexOf("ChangeWatchCameraMode(state, next, byPlayer: false);", System.StringComparison.Ordinal);
+            int change = step.IndexOf("ChangeWatchCameraMode(state, next, byPlayer: false, carryView: !steppedGhost);", System.StringComparison.Ordinal);
             Assert.True(unchanged >= 0 && change > unchanged, "the mode changes only after a class change");
             Assert.Contains("ResetWatchOrbitClass();", step);
             // A chain transfer exits and re-enters the watch; the class must survive it, or a
@@ -497,7 +497,7 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek"));
-            return File.ReadAllText(Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar)));
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar))));
         }
 
         private static string Body(string src, string signature)

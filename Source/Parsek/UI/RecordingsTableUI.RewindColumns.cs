@@ -533,13 +533,13 @@ namespace Parsek
         {
             if (rp == null)
             {
-                reason = "rewind point is null";
+                reason = RewindInvoker.SeparationGoneReason;
                 LogRewindSlotCanInvokeDecision(rp, slotListIndex, canInvoke: false, reason: reason, slot: null);
                 return false;
             }
             if (rp.ChildSlots == null || slotListIndex < 0 || slotListIndex >= rp.ChildSlots.Count)
             {
-                reason = "rewind slot missing";
+                reason = RewindInvoker.SeparationGoneReason;
                 LogRewindSlotCanInvokeDecision(rp, slotListIndex, canInvoke: false, reason: reason, slot: null);
                 return false;
             }
@@ -547,21 +547,22 @@ namespace Parsek
             var slot = rp.ChildSlots[slotListIndex];
             if (slot == null)
             {
-                reason = "rewind slot missing";
+                reason = RewindInvoker.SeparationGoneReason;
                 LogRewindSlotCanInvokeDecision(rp, slotListIndex, canInvoke: false, reason: reason, slot: null);
                 return false;
             }
             if (slot.Disabled)
             {
-                reason = !string.IsNullOrEmpty(slot.DisabledReason)
-                    ? "rewind slot disabled: " + slot.DisabledReason
-                    : "rewind slot disabled";
+                // The recorded token goes to the log line; "no-live-vessel" is the only one written.
+                reason = "This craft was not found when the separation was saved.";
                 LogRewindSlotCanInvokeDecision(rp, slotListIndex, canInvoke: false, reason: reason, slot: slot);
                 return false;
             }
 
             bool canInvoke = RewindInvoker.CanInvoke(rp, slot, out reason);
             LogRewindSlotCanInvokeDecision(rp, slotListIndex, canInvoke, reason, slot);
+            // The log line above keeps the token; both Fly hovers show this text.
+            reason = UnfinishedFlightClassifier.PlayerReason(reason);
             return canInvoke;
         }
 
@@ -596,7 +597,8 @@ namespace Parsek
                 canInvoke
                     ? $"CanInvokeSlot: slot-ok rp={rpId} slot={slotId} listIndex={slotListIndex} origin={slotOrigin}"
                     : $"CanInvokeSlot: {blockedKind} rp={rpId} slot={slotId} listIndex={slotListIndex} " +
-                      $"origin={slotOrigin} reason='{normalizedReason}'");
+                      $"origin={slotOrigin} reason='{normalizedReason}'" +
+                      (slotDisabled ? $" disabledReason={slot.DisabledReason ?? "<none>"}" : ""));
         }
 
         internal static int ClearRewindSlotCanInvokeLogState(string rewindPointId)
@@ -650,6 +652,11 @@ namespace Parsek
             return UnfinishedFlightClassifier.ResolveSlotListIndexForRecording(rp, rec);
         }
 
+        internal static string FormatFutureReplaysSentence(int futureCount)
+            => futureCount.ToString(CultureInfo.InvariantCulture)
+                + (futureCount == 1 ? " recording" : " recordings")
+                + " after this launch will replay as ghosts.";
+
         internal void ShowRewindConfirmation(Recording rec)
         {
             // Resolve the rewind save owner — may be the tree root for branch recordings.
@@ -659,7 +666,7 @@ namespace Parsek
 
             int futureCount = RecordingStore.CountFutureRecordings(owner.StartUT);
             string futureText = futureCount > 0
-                ? $"\n\n{futureCount} recording(s) after this launch will replay as ghosts."
+                ? "\n\n" + FormatFutureReplaysSentence(futureCount)
                 : "";
 
             string launchDate = KSPUtil.PrintDateCompact(owner.StartUT, true);

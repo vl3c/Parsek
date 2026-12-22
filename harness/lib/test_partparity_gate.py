@@ -32,6 +32,7 @@ import partparity as pp  # noqa: E402
 import test_partparity as tp  # noqa: E402  (the FX case builders)
 import part_parity_baseline as ppb  # noqa: E402
 import part_parity_view as ppv  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 HARNESS = os.path.dirname(HERE)
 REPO_ROOT = os.path.dirname(HARNESS)
@@ -1309,8 +1310,7 @@ class PageStateTests(unittest.TestCase):
             self.assertEqual((1, None), (len(errors), entries[0].kind), bad)
 
     def test_the_committed_list_names_a_kind_for_every_entry(self):
-        with open(os.path.join(COMMITTED_DIR, pp.ACCEPTED_FILE), "rb") as fh:
-            entries, errors = pp.parse_accepted(tomllib.load(fh))
+        entries, errors = pp.parse_accepted(load_toml(os.path.join(COMMITTED_DIR, pp.ACCEPTED_FILE)))
         self.assertEqual([], errors)
         self.assertEqual([], [e.label() for e in entries if e.kind not in pp.ACCEPTED_KINDS])
         # Only a todo that records the ruling may back ``ruled`` (the RCS pair: owner rulings
@@ -1452,10 +1452,10 @@ class BaselineToolTests(unittest.TestCase):
         m = _manifest(sorted(cases), label)
         m["progress"]["complete"] = complete
         with open(os.path.join(d, pp.MANIFEST_FILE), "w", encoding="utf-8") as fh:
-            json.dump(m, fh)
+            fh.write(json.dumps(m))
         for cid, doc in cases.items():
             with open(os.path.join(d, cid + pp.SIDECAR_SUFFIX), "w", encoding="utf-8") as fh:
-                json.dump(doc, fh)
+                fh.write(json.dumps(doc))
         return d
 
     def _run(self, *argv):
@@ -1623,8 +1623,7 @@ class CommittedFilesTests(unittest.TestCase):
 
     def _accepted(self):
         path = os.path.join(COMMITTED_DIR, pp.ACCEPTED_FILE)
-        with open(path, "rb") as fh:
-            return pp.parse_accepted(tomllib.load(fh))
+        return pp.parse_accepted(load_toml(path))
 
     def _baselines(self):
         out = {}
@@ -1685,8 +1684,7 @@ class CommittedFilesTests(unittest.TestCase):
         for name in sorted(os.listdir(SCENARIOS)):
             if not name.endswith(".toml"):
                 continue
-            with open(os.path.join(SCENARIOS, name), "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(os.path.join(SCENARIOS, name))
             if not pp.gating_armed(spec.get("expectations") or {}):
                 continue
             armed.append(name)

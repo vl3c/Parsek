@@ -231,6 +231,8 @@ namespace Parsek.Tests
         [Fact]
         public void PayloadAndFootprintKeys_AreSingleTokens()
         {
+            Assert.NotEmpty(TestCommandMemoryProbe.PayloadKeys);
+            Assert.NotEmpty(TestCommandMemoryProbe.FootprintKeys);
             foreach (string key in TestCommandMemoryProbe.PayloadKeys)
                 Assert.Matches("^[A-Za-z]+$", key);
             foreach (string key in TestCommandMemoryProbe.FootprintKeys)

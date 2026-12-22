@@ -36,7 +36,7 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(projectRoot, "Parsek", "UI", "SettingsWindowUI.cs");
             Assert.True(File.Exists(path), $"SettingsWindowUI.cs not found at {path}");
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         // The section draw AND its trailing separator must both sit inside the gate.
@@ -105,8 +105,8 @@ namespace Parsek.Tests
             Assert.Matches(
                 new Regex(
                     @"if\s*\(\s*!UiSurfaceVisibility\.IsVisible\(\s*UiSurface\.SettingsSectionLooping\s*,"
-                    + @"\s*complexity\s*\)\s*\)(?<drop>.*?)else if\s*\(\s*Event\.current\.type"
-                    + @"\s*==\s*EventType\.MouseDown\s*\)",
+                    + @"\s*complexity\s*\)\s*\)(?<drop>.*?)else if\s*\(\s*settingsAutoLoopEditing"
+                    + @"\s*&&\s*EditFieldClickAway\.IsPressOutside\(\s*settingsAutoLoopEditRect\s*\)\s*\)",
                     RegexOptions.Singleline),
                 src);
 

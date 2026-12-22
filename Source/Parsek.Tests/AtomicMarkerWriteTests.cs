@@ -183,7 +183,7 @@ namespace Parsek.Tests
                 l.Contains("[WARN]") &&
                 l.Contains("[Rewind]") &&
                 l.Contains("precondition failed after dialog confirm") &&
-                l.Contains("corrupted") &&
+                l.Contains("The save for this separation is damaged") &&
                 l.Contains(rp.RewindPointId));
         }
 
@@ -199,8 +199,8 @@ namespace Parsek.Tests
             string srcRoot = System.IO.Path.GetFullPath(
                 System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,
                     "..", "..", "..", "..", "Parsek"));
-            string invokerSrc = System.IO.File.ReadAllText(
-                System.IO.Path.Combine(srcRoot, RewindInvokerSourceFiles.ModuleFolder, RewindInvokerSourceFiles.MainFileName));
+            string invokerSrc = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(
+                System.IO.Path.Combine(srcRoot, RewindInvokerSourceFiles.ModuleFolder, RewindInvokerSourceFiles.MainFileName)));
 
             int startInvokeStart = invokerSrc.IndexOf(
                 "internal static void StartInvoke(", StringComparison.Ordinal);
@@ -238,8 +238,8 @@ namespace Parsek.Tests
             string srcRoot = System.IO.Path.GetFullPath(
                 System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,
                     "..", "..", "..", "..", "Parsek"));
-            string invokerSrc = System.IO.File.ReadAllText(
-                System.IO.Path.Combine(srcRoot, RewindInvokerSourceFiles.ModuleFolder, RewindInvokerSourceFiles.PostLoad));
+            string invokerSrc = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(
+                System.IO.Path.Combine(srcRoot, RewindInvokerSourceFiles.ModuleFolder, RewindInvokerSourceFiles.PostLoad)));
 
             // Match the DECLARATION, not one formatting of it: the signature gained the
             // selected-slot pid sets (#16 item 6) and wrapped onto a second line, and the

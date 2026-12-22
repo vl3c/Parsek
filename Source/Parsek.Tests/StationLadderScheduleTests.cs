@@ -732,8 +732,8 @@ namespace Parsek.Tests
         {
             Build(Pair(TS, biasD: 0.4), floor: 10000.0, minSpacing: 3000.0);
             Assert.Contains(logLines, x => x.Contains("[MissionPeriodicity]")
-                && x.Contains("station ladder schedule: mission=m-test origin=100 T_S=2000.00s biasS=0.00s dest=200 T_D=2000.00s biasD=0.40s tolD=1.00s strict=1 cap=43200s floor=10000.00")
-                && x.Contains("firstCycle=0 firstLaunch=10000.00 firstRung=1 kept=0"));
+                && x.Contains("station ladder schedule: mission=m-test origin=100 T_S=2000.00s biasS=0.00s dest=200 T_D=2000.00s biasD=0.40s tolD=1.00s strict=1 coast=[none] cap=43200s floor=10000.00")
+                && x.Contains("firstCycle=0 firstLaunch=10000.00 firstRung=1 firstLaps=0 kept=0"));
         }
     }
 }

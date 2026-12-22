@@ -182,6 +182,11 @@ namespace Parsek
             return double.NegativeInfinity;
         }
 
+        /// <summary>The head stands more than 1 s before the recorded data starts, so the recording
+        /// (or chain) has no ghost and draws nothing. False for a NaN start. Pure.</summary>
+        internal static bool IsBeforeDataStart(double headUT, double dataStartUT)
+            => !double.IsNaN(dataStartUT) && headUT < dataStartUT - 1.0;
+
         /// <summary>
         /// Walk the EFFECTIVE segment timeline forward from the element containing
         /// <paramref name="currentUT"/> and compute the forward render window.
@@ -220,26 +225,27 @@ namespace Parsek
                 Reason = ForwardStopReason.NoCurrentElement,
             };
 
-            int count = effectiveSegments?.Count ?? 0;
-            if (count == 0)
-            {
-                ParsekLog.VerboseRateLimited(Tag, "empty", CultureInfo.InvariantCulture,
-                    $"No effective segments at UT={currentUT:F1} — no render run");
-                return window;
-            }
-
             // 0. BEFORE THE DATA: a recording (or chain) the clock has not reached yet has no ghost, so
             //    no part of its path may draw. Without this guard step 1's gap-before fallback treats a
             //    head before the first sample as "just before the first conic" and paints the whole
             //    first run of a future recording (its first non-orbital legs and arcs) with no icon on
-            //    it. The 1 s slack mirrors the dataEndUT guard. Callers that do not pass dataStartUT
+            //    it. Asked before the empty check: a recording with no conic at all has not begun
+            //    either. The 1 s slack mirrors the dataEndUT guard. Callers that do not pass dataStartUT
             //    (default NaN) keep the old behaviour.
-            if (!double.IsNaN(dataStartUT) && currentUT < dataStartUT - 1.0)
+            if (IsBeforeDataStart(currentUT, dataStartUT))
             {
                 window.Reason = ForwardStopReason.BeforeDataStart;
                 ParsekLog.VerboseRateLimited(Tag, "beforestart", CultureInfo.InvariantCulture,
                     $"Head UT={currentUT:F1} is before the recorded data start {dataStartUT:F1} - no render run " +
                     $"(recording not started, no ghost yet)");
+                return window;
+            }
+
+            int count = effectiveSegments?.Count ?? 0;
+            if (count == 0)
+            {
+                ParsekLog.VerboseRateLimited(Tag, "empty", CultureInfo.InvariantCulture,
+                    $"No effective segments at UT={currentUT:F1} — no render run");
                 return window;
             }
 

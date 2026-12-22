@@ -132,7 +132,7 @@ namespace Parsek.Tests
         {
             var live = TimelineWindowUI.BuildFlySealButtonDescriptor(true, true, null, rewatching: false);
             Assert.True(live.SealEnabled);
-            Assert.Equal("Close this slot without changing the recording.", live.SealTooltip);
+            Assert.Equal("Close this flight for good: it can no longer be flown again. The recording stays.", live.SealTooltip);
 
             var locked = TimelineWindowUI.BuildFlySealButtonDescriptor(true, true, null, rewatching: true);
             Assert.False(locked.SealEnabled);
@@ -335,7 +335,7 @@ namespace Parsek.Tests
         {
             string path = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "UI", file));
-            return SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            return SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
         }
 
         private static string MethodBody(string src, string signature)

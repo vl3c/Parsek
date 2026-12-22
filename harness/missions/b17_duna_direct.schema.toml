@@ -547,6 +547,12 @@ required = false
 type = "number"
 min = 0
 
+# Wait the park dwell out on RAILS, as a player does, so the park is recorded as
+# on-rails checkpoints. Optional; mlib defaults false (4x physics warp).
+[params.parkDwellOnRails]
+required = false
+type = "bool"
+
 # MechJeb DeployChutes. MUST be false for Mun / Minmus: both are AIRLESS, a
 # parachute cannot deploy in vacuum, and arming one would be a lie about the
 # vehicle configuration in a spec whose whole job is to state that

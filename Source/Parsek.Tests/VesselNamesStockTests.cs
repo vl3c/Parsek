@@ -968,10 +968,11 @@ namespace Parsek.Tests
                 Assert.Equal(LoadReconcileAction.Memory, LoadReconcilePolicy.Decide(kind, LoadStateCategory.VesselNames).Action);
             Assert.Contains("RetryHandler", LoadReconcilePolicy.Decide(LoadKind.ReFlyStart, LoadStateCategory.VesselNames).Reason);
             // The undo action belongs to this category, and to the unrecorded departures on a
-            // stock revert alone (todo REWIND-RESTORED-WORLD-PHASE-3 part B).
+            // stock revert alone (todo REWIND-RESTORED-WORLD-PHASE-3 part B), and to the dock marks
+            // (LoadReconcilePolicyTests.DockSupersedeMarksCells_NameTheirPass).
             foreach (LoadKind kind in Enum.GetValues(typeof(LoadKind)).Cast<LoadKind>())
                 foreach (LoadStateCategory cat in Enum.GetValues(typeof(LoadStateCategory)).Cast<LoadStateCategory>())
-                    if (cat != LoadStateCategory.VesselNames
+                    if (cat != LoadStateCategory.VesselNames && cat != LoadStateCategory.DockSupersedeMarks
                         && !(cat == LoadStateCategory.UnrecordedDepartures && kind == LoadKind.StockRevert))
                         Assert.NotEqual(LoadReconcileAction.MemoryUndoRevertedFlight, LoadReconcilePolicy.Decide(kind, cat).Action);
         }
@@ -1048,7 +1049,9 @@ namespace Parsek.Tests
             foreach (string path in Directory.GetFiles(ParsekSourceRoot(), "*.cs", SearchOption.AllDirectories))
             {
                 if (path.StartsWith(inGameTests, StringComparison.OrdinalIgnoreCase)) continue;
-                string text = SourceScanText.StripCommentsAndMaskLiterals(ParsekFlightSourceFiles.ReadText(path));
+                string raw = ParsekFlightSourceFiles.ReadText(path);
+                if (!SourceScanText.HoldsAny(raw, "onVesselRename.Add(")) continue;
+                string text = SourceScanText.StripCommentsAndMaskLiterals(raw);
                 handlers += Occurrences(text, "onVesselRename.Add(");
             }
             Assert.Equal(0, handlers);

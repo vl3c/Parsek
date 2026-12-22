@@ -20,8 +20,9 @@ import importlib.util
 import os
 import re
 import sys
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 HARNESS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILDER = os.path.join(HARNESS_ROOT, "tools", "build_route_career.py")
@@ -43,8 +44,7 @@ def _read(path):
 
 
 def _spec(name):
-    with open(os.path.join(SCENARIOS, name), "rb") as fh:
-        return tomllib.load(fh)
+    return load_toml(os.path.join(SCENARIOS, name))
 
 
 def _scenario_body(text, name):

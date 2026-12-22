@@ -1621,6 +1621,7 @@ namespace Parsek
             farWatch?.SampleCameraCarry();
             // Last: a mode ease or an SOI turn may have written the angles above.
             watchMode.SampleMapOpenView();
+            watchMode.SampleScreenMarkers();
         }
 
         private void OnCameraPreCull(Camera camera)
@@ -2347,6 +2348,7 @@ namespace Parsek
         internal bool WatchCameraUserOverrideForFarWatch => watchMode.UserModeOverrideForFarWatch;
         /// <summary>Whether the watch camera's mode change under way is the player's V press (else stock's rule on the ghost).</summary>
         internal bool WatchCameraModeChangeByPlayerForFarWatch => watchMode.LastModeChangeByPlayerForFarWatch;
+        internal bool IsMapViewOnForFarWatch => WatchModeController.IsMapViewOnForFarWatch;
         internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;
         internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride, bool suppressAutoMode)
             => watchMode.ApplyCarriedWatchCameraModeForFarWatch(mode, userOverride, suppressAutoMode);
@@ -2638,6 +2640,7 @@ namespace Parsek
             {
                 ParsekLog.Info("Flight",
                     "OnFlightReady: live recorder/tree already own the current flight — skipping reset");
+                RunSceneEntryTimelineStepsIfNotYetRun("live-recorder");
                 ConsumeFreshRecordingAfterDiscardedRestore(restoreScheduled: false);
                 return;
             }
@@ -2654,6 +2657,7 @@ namespace Parsek
                     $"OnFlightReady: keeping tree '{activeTree.TreeName}' id={activeTree.Id} " +
                     $"recordings={activeTree.Recordings.Count.ToString(CultureInfo.InvariantCulture)} " +
                     "stopped before flight ready in this scene - skipping reset");
+                RunSceneEntryTimelineStepsIfNotYetRun("stopped-tree");
                 ConsumeFreshRecordingAfterDiscardedRestore(restoreScheduled: false);
                 return;
             }
@@ -2751,43 +2755,7 @@ namespace Parsek
                     "OnFlightReady: no pending cleanup data — skipping CleanupOrphanedSpawnedVessels");
             }
 
-            // Seed lastLandedUT if vessel is already on the surface (save-loaded pad, Mun lander, etc.)
-            var activeVessel = FlightGlobals.ActiveVessel;
-            if (activeVessel != null &&
-                (activeVessel.situation == Vessel.Situations.LANDED ||
-                 activeVessel.situation == Vessel.Situations.SPLASHED))
-            {
-                lastLandedUT = Planetarium.GetUniversalTime();
-                ParsekLog.Verbose("Flight", $"Seeded lastLandedUT={lastLandedUT:F1} (vessel already {activeVessel.situation})");
-            }
-
-            // Phase 6b: Evaluate ghost chains and ghost claimed vessels
-            uint flightReadyPlayerPid = activeVessel != null ? activeVessel.persistentId : 0u;
-            bool playerGhostedBeforeChainFeed = flightReadyPlayerPid != 0
-                && vesselGhoster != null && vesselGhoster.IsGhosted(flightReadyPlayerPid);
-            SpawnHost.EvaluateAndApplyGhostChains();
-            bool playerGhostedByChainFeed = !playerGhostedBeforeChainFeed && flightReadyPlayerPid != 0
-                && vesselGhoster != null && vesselGhoster.IsGhosted(flightReadyPlayerPid);
-            PlaybackHost.RestoreReFlyInvokeHoldsFromMarker(Planetarium.GetUniversalTime());
-            PlaybackHost.RestoreRewindVesselHolds(Planetarium.GetUniversalTime());
-            // A flight load outside Re-Fly onto a vessel a committed flight claims: the chain
-            // feed ghosted it, so the player leaves for the Space Center (design 12.5).
-            OnFlightReadyClaimedPlayerVesselLeave(flightReadyPlayerPid, playerGhostedByChainFeed);
-
-            // Capture active vessel PID at scene entry for stateless spawn dedup bypass.
-            // After revert, the pad vessel shares the same PID as recorded vessels — at
-            // spawn time, SpawnVesselOrChainTip checks this static PID instead of relying
-            // on per-recording transient flags that could be lost on Recording recreation.
-            SceneEntryVesselScope.SceneEntryActiveVesselPid =
-                (activeVessel != null) ? activeVessel.persistentId : 0;
-            SceneEntryVesselScope.SceneEntryActiveVesselGuid =
-                (activeVessel != null && activeVessel.id != Guid.Empty)
-                    ? activeVessel.id.ToString("N")
-                    : null;
-            if (SceneEntryVesselScope.SceneEntryActiveVesselPid != 0)
-                ParsekLog.Verbose("Flight",
-                    $"Scene entry active vessel pid={SceneEntryVesselScope.SceneEntryActiveVesselPid} " +
-                    $"guid={SceneEntryVesselScope.SceneEntryActiveVesselGuid ?? "(none)"}");
+            RunSceneEntryTimelineSteps("flight-ready");
 
             MaybeShowPendingTreeMergeDialogOnFlightReady();
 
@@ -3430,11 +3398,11 @@ namespace Parsek
 
         /// <summary>The watch camera's mode toggle reaches the far watch through here, so the
         /// watch controller does not name the far watch's type (the architecture knot).</summary>
-        internal void ApplyFarWatchCameraModeToggle(WatchCameraMode previousMode, WatchCameraMode nextMode)
+        internal void ApplyFarWatchCameraModeToggle(WatchCameraMode previousMode, WatchCameraMode nextMode, bool carryView)
         {
             if (farWatch == null || !farWatch.IsRunning)
                 return;
-            farWatch.ApplyWatchCameraModeToggle(previousMode, nextMode);
+            farWatch.ApplyWatchCameraModeToggle(previousMode, nextMode, carryView);
         }
 
         /// <summary>The watch's entry framing was written again by its first reading: the far watch
@@ -3444,6 +3412,14 @@ namespace Parsek
             if (farWatch == null || !farWatch.IsRunning)
                 return;
             farWatch.PlaceEntryView();
+        }
+
+        /// <summary>The rewatch's lost watch was found again with its view (7.7).</summary>
+        internal void PlaceFarWatchLostWatchView()
+        {
+            if (farWatch == null || !farWatch.IsRunning)
+                return;
+            farWatch.PlaceLostWatchView();
         }
 
         /// <summary>

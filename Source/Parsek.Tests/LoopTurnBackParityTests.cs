@@ -330,7 +330,7 @@ namespace Parsek.Tests
         {
             var all = new List<string> { RepoRoot(), "Source", "Parsek" };
             all.AddRange(parts);
-            return File.ReadAllText(Path.Combine(all.ToArray()));
+            return SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(all.ToArray())));
         }
 
         private static int Count(string text, string literal)
@@ -350,7 +350,7 @@ namespace Parsek.Tests
             string recorded = Src("Controllers", "ParsekFlightGhostPositioner.RecordedRelative.cs");
             Assert.Contains("BeginLoopTurnBack(state, ut, traj.RecordingId)", recorded);
             Assert.Equal(2, Count(recorded, "relativeLoopTurnBack = activeLoopTurnBack"));
-            Assert.Contains("activeRelativeAnchorRecordingId =\n                GhostPlaybackLogic.NormalizeTurnBackAnchorId(target.Section.anchorRecordingId);", recorded.Replace("\r\n", "\n"));
+            Assert.Contains("activeRelativeAnchorRecordingId =\n                GhostPlaybackLogic.TurnBackAnchorKey(target.Section);", recorded.Replace("\r\n", "\n"));
             string anchor = Src("Controllers", "ParsekFlightGhostPositioner.RelativeAnchor.cs");
             Assert.Contains("TurnRecordedAnchorPoseBack(turnBack, anchorPose, recordingId,", anchor);
             Assert.Contains("e.relativeLoopTurnBack", Src("Controllers", "ParsekFlightPlaybackHost.cs"));
@@ -390,7 +390,7 @@ namespace Parsek.Tests
             Assert.Equal(3, Count(main, "turnBack = ResolveLegLoopTurnBack("));
             Assert.Equal(2, Count(main, "turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack"));
             string head = Src("Display", "GhostTrajectoryPolylineRenderer.HeadPublish.cs");
-            Assert.Contains("p.turnBackSeconds, p.turnBack, p.anchorSegments)", head);
+            Assert.Contains("p.turnBackSeconds, p.turnBack, p.anchorSegments,", head);
             Assert.Contains("LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body)", head);
             Assert.Contains("StampRelativeShadowMasks(legs, rec.TrackSections)",
                 Src("Display", "GhostTrajectoryPolylineRenderer.Builder.cs"));

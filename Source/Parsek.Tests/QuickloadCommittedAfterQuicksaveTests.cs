@@ -93,7 +93,6 @@ namespace Parsek.Tests
             Assert.Contains(RecordingStore.CommittedTrees, t => ReferenceEquals(t, committed));
             Assert.Contains(logLines, l => l.Contains("dropped entire tree 'ql_after'"));
             AssertNoLine("removed committed tree 'ql_after'");
-            AssertNoLine("Quickload committed-copy restore");
         }
 
         // ============================================================

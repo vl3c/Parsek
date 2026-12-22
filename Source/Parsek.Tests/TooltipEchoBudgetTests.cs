@@ -112,7 +112,7 @@ namespace Parsek.Tests
             // Timeline: DefaultWindowWidth = 940 since the Funds / Science columns
             // (2026-12-12; it was 820).
             // Single-line strip: longest literal is 93 chars; watch-button tooltips cap
-            // at 77 ("No active ghost - recording is in the past/future ...").
+            // at 130 (the body Parsek cannot read, which fits the strip).
             // Margin 0 as of 2026-08-29: the file carries exactly 14 literal tooltips
             // against this floor, after RESOURCE-BUDGET-READOUTS-ARE-DEAD removed the
             // "Resources" section header and its per-line tooltip. ANY removal here reds
@@ -1106,7 +1106,7 @@ namespace Parsek.Tests
         internal static List<int> ExtractTooltipEchoBoxLineArgs(string src)
         {
             var result = new List<int>();
-            string code = StripLineComments(src);
+            string code = SourceScanText.StripCSharpComments(src);
             const string Needle = "new TooltipEchoBox(";
             int i = 0;
             while (true)
@@ -1221,7 +1221,7 @@ namespace Parsek.Tests
                 return ReadParsekSource(relPath);
             var texts = new List<string>();
             foreach (string path in paths)
-                texts.Add(File.ReadAllText(path));
+                texts.Add(SourceTextCache.ReadAllText(path));
             return string.Join("\n", texts);
         }
 
@@ -1237,7 +1237,7 @@ namespace Parsek.Tests
             int start = 1;
             foreach (string path in paths)
             {
-                int lines = File.ReadAllText(path).Split('\n').Length;
+                int lines = SourceTextCache.ReadAllText(path).Split('\n').Length;
                 if (line < start + lines)
                 {
                     file = "UI/" + Path.GetFileName(path);

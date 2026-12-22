@@ -156,7 +156,8 @@ namespace Parsek.Tests.Rendering
                 // marker-null in the in-game fixtures is paired with
                 // RenderSessionState.Clear("ingame-test-teardown").
 
-                string[] lines = File.ReadAllLines(file);
+                if (!SourceScanText.HoldsAny(SourceTextCache.ReadAllText(file), "ActiveReFlySessionMarker")) continue;
+                string[] lines = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(file)).Split('\n');
                 for (int i = 0; i < lines.Length; i++)
                 {
                     if (lines[i].IndexOf(
@@ -241,7 +242,7 @@ namespace Parsek.Tests.Rendering
                 sourceRoot, "*.cs", SearchOption.AllDirectories))
             {
                 string name = Path.GetFileName(file);
-                string text = File.ReadAllText(file);
+                string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(file));
                 helperCalls += CountOccurrences(text, "ClearActiveReFlySessionMarker(");
 
                 // ParsekScenario owns the helper and the OnLoad reset;

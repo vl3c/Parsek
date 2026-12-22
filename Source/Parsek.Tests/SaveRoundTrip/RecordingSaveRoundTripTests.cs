@@ -285,12 +285,16 @@ namespace Parsek.Tests.SaveRoundTrip
                 RouteProofCodec.DeserializeRouteProofMetadata(node, read);
 
                 var problems = new List<string>();
+                var matched = new List<string>();
                 foreach (var f in FieldRoundTrip.GetFields(typeof(Recording)))
                 {
                     string name = FieldRoundTrip.LogicalName(f);
-                    if (owned.Contains(name))
-                        problems.AddRange(rt.Diff(f.GetValue(written), f.GetValue(read), "Recording." + name));
+                    if (!owned.Contains(name)) continue;
+                    matched.Add(name);
+                    problems.AddRange(rt.Diff(f.GetValue(written), f.GetValue(read), "Recording." + name));
                 }
+                // An owned name that is no longer a field would drop out of the diff unseen.
+                Assert.Equal(owned.OrderBy(n => n, StringComparer.Ordinal), matched.OrderBy(n => n, StringComparer.Ordinal));
                 Assert.True(problems.Count == 0, FieldRoundTrip.Report("RecordingStore forwarders", problems));
             });
         }

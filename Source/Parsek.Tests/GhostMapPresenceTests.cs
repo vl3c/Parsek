@@ -872,6 +872,35 @@ namespace Parsek.Tests
             Assert.DoesNotContain("mun-leg", suppressed);
         }
 
+        // catches (todo TS-EVA-HIDES-SHIP): the ship gone from the Tracking Station from the moment a
+        // kerbal leaves it, line and icon. Mirror: a later recording of the same kerbal is his own
+        // continuation and still hides the earlier one.
+        [Fact]
+        public void FindTrackingStationSuppressedRecordingIds_KerbalOnEva_DoesNotHideTheShipHeLeft()
+        {
+            Recording Rec(string id, string parent, string kerbal, double start) => new Recording
+            {
+                RecordingId = id,
+                ParentRecordingId = parent,
+                EvaCrewName = kerbal,
+                Points = new List<TrajectoryPoint>
+                {
+                    new TrajectoryPoint { ut = start, bodyName = "Kerbin" },
+                    new TrajectoryPoint { ut = start + 100, bodyName = "Kerbin" }
+                }
+            };
+            var recs = new List<Recording>
+            {
+                Rec("ship", null, null, 200),
+                Rec("kerbal", "ship", "Jebediah Kerman", 200),
+                Rec("kerbal-later", "kerbal", "Jebediah Kerman", 300),
+            };
+
+            Assert.Empty(GhostMapPresence.FindTrackingStationSuppressedRecordingIds(recs, 250));
+            Assert.Equal(new[] { "kerbal" },
+                GhostMapPresence.FindTrackingStationSuppressedRecordingIds(recs, 320));
+        }
+
         [Fact]
         public void FindTrackingStationSuppressedRecordingIds_IndeterminateChildStart_DoesNotHideParent()
         {

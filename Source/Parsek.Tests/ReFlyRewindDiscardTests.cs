@@ -456,7 +456,7 @@ namespace Parsek.Tests
             Assert.True(journal >= 0 && end > journal,
                 "InitiateRewind must end a live Re-Fly session, after the merge-journal refusal");
             Assert.True(begin > end, "the session must end before the rewind is armed");
-            Assert.True(undo > load, "a failed load must undo the live-tree drop");
+            Assert.True(load >= 0 && undo > load, "a failed load must undo the live-tree drop");
         }
 
         [Fact]
@@ -473,7 +473,7 @@ namespace Parsek.Tests
             Assert.True(refusal >= 0 && end > refusal,
                 "the career-start rewind must end a live Re-Fly session only once it is past its refusals");
             Assert.True(begin > end, "the session must end before the rewind is armed");
-            Assert.True(undo > load, "a failed load must undo the live-tree drop");
+            Assert.True(load >= 0 && undo > load, "a failed load must undo the live-tree drop");
         }
 
         [Theory]

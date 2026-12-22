@@ -34,12 +34,18 @@ Not released yet.
   markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
 - **The map line ahead of a landing ghost now meets the end of its incoming orbit,** with no bend
   or break between them. (MAP-FORWARD-ONESIDED-LEG-ROTATED)
+- **The map line ahead of a ghost no longer disappears while a kerbal is outside,** and no longer
+  stops at an EVA, a staging or an undock ahead. (MAP-LINE-ENDS-AT-EVA)
+- **A ghost ship no longer vanishes from the Tracking Station while its kerbal is outside,** icon
+  and line both. (TS-EVA-HIDES-SHIP)
 - **Map view no longer draws ghost lines or markers beside your own flying ships** after a
   merge, or for a past flight that is not replaying. (MAP-FORWARD-LINE-OF-LIVE-VESSEL)
 - **Fewer hitches when time warp starts with far-away ghosts in orbit:** their models are no
   longer rebuilt on every warp. (FAR-GHOST-REBUILT-ON-EACH-WARP)
 - **A ghost kerbal's jetpack now shows a clear puff for every burst of 0.2 s or more,** also
   under time warp up to 10x; shorter taps are not recorded. (GHOST-EVA-JETPACK-PUFFS-INVISIBLE)
+- **Large careers run smoother in flight, in map view and in the Tracking Station:** Parsek does
+  less work per frame for flights that are not replaying. (PER-FRAME-COSTS-2026-12-22)
 - **Ghosts coasting on rails no longer jump to the end of their coast,** which also moved the
   watch camera and made planets look out of place. (COAST-CHECKPOINT-SINGLE-FRAME-HOLD)
 - **Long orbits you record now keep their true place around a spinning planet** when replayed,
@@ -50,8 +56,22 @@ Not released yet.
   landing's 3D ghost keeps moving after it arrives. (MAP-ICON-STALE-FLIGHT-MESH-POSE)
 - **RealChute chutes open on replays,** each canopy when you deployed, cut or repacked it, with
   the case size, textures and canopy models you picked in the VAB. (REALCHUTE-SUPPORT)
+- **Parts you resize with TweakScale now keep their size on replays,** with either version of the
+  mod; their engine plumes grow or shrink the way that version does it. (TWEAKSCALE-SUPPORT)
+- **Station Parts, Near Future and SystemHeat parts move and glow on replays:** habitats inflate,
+  centrifuges turn, panels unfold, radiators glow, each door moves. (MOD-PART-MODULE-REPLAY)
+- **Engine shrouds of Near Future and other B9PartSwitch parts stay on in replays** until the stage
+  below leaves, instead of missing from the start. (B9-SHROUD-RECORDED-AS-THROWN)
+- **DMagic Orbital Science parts unfold, turn and glow on replays;** drills, lasers and sample bays
+  play, and Universal Storage bays open and close with their instrument. (DMAGIC-SCIENCE-REPLAY)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
+- **A ship you undocked next to yours no longer jumps about near sea level in the replay** after
+  both enter the atmosphere, or its engine stops. (BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE)
+- **Your recording no longer ends when two other ships dock near you:** it goes on as the ship
+  or kerbal you fly. (TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING)
+- **Grabbing a bigger ship with the claw is now recorded as a docking,** like any other grab.
+  (CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED)
 - **A probe dropped from a fast ship no longer starts its ghost a few hundred metres away,** and far
   coasts around the Sun or a planet replay along smooth curves. (STEAM-JOOL2-LOW-SUSPECTS)
 
@@ -59,6 +79,8 @@ Not released yet.
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
 - **A big ship's ghost no longer vanishes as a load or staging finishes,** and its undocks show as
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
+- **Esc now closes the ghost popup in the Tracking Station,** which came straight back.
+- **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
 
 ### Mission Rewatch
 
@@ -68,25 +90,39 @@ Not released yet.
   (30 s before a touchdown or dock); only your own warp keys or clicks stop it. (REWATCH-JUMP-WARP)
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
+- **A rewatch no longer shows KSP's messages about science sent, contracts or world firsts,** also
+  not in the mailbox; that progress is undone when you leave. (REWATCH-SCIENCE-NOTICES)
+- **With Parallax, no more freeze near the ground when a watched ship returns to a planet,** as at
+  Kerbin's parachutes after a trip to Duna. (REWATCH-RETURN-TERRAIN-REBUILD)
 - **No short hitch in flight when the clock passes the deadline of a contract done long ago,**
   as at a rewatch's reentry; a rewatch's career updates cost less. (REWATCH-ATMO-ENTRY-RECALC)
 - **Science parts a kerbal placed now stand on the ground when they turn real** in a rewatch,
   instead of floating up to half a metre above it. (PLACED-PART-SPAWN-HOVERS)
-- **A ghost kerbal on a slope near your ship keeps its recorded height above the exact ground,**
-  not a nearby spot's height, so it drifts less above or into the ground. (REWATCH-EVA-GHOST-HOVER)
+- **Ghost kerbals and landed ghost ships on hills and slopes stand where they stood,** instead of
+  floating up to two metres above the ground. (REWATCH-EVA-GHOST-HOVER)
 - **Real ships can no longer be targeted or lit up under the mouse in a rewatch,** like their part
   menus, which were already locked. (REWATCH-REAL-VESSEL-TARGETABLE)
+- **The watch camera keeps your view when it switches between Free and Horizon by itself;** V still
+  goes to the view you last had in the other mode. (WATCH-AUTO-MODE-SWITCH-TURNS-VIEW)
+- **The watch camera no longer turns away when a kerbal leaves the ship you are watching,** also in
+  a rewatch under time warp. (WATCH-LOST-IN-ROW-END-HOLE)
 - **The watch camera now stays with the ship when it undocks a piece without controls,** even
   when KSP keeps that piece as the original vessel.
 
 ### Missions and Re-Fly
 
+- **Long missions now count years and days** (`T+2y 371d 1:51:18`) in the Mission Log, the
+  Mission Profile and the rewatch box, not thousands of hours or days. (MISSION-CLOCK-YEARS-DAYS)
 - **Switching away from a probe of your mission no longer swaps it for a copy on another path,**
   so its correction burns stay done. (TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT)
 - **A looped mission to another planet no longer jumps millions of km at each planet after its
   first loop:** every loop draws its own transfer. (REAIM-STALE-ORBIT-CACHE-SEAM-JUMP)
 - **Fewer hitches with the Missions window open:** a mission is worked out again only when
   something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
+- **The Recordings window no longer slows a large career to a crawl** once a flight has left a
+  Re-Fly point. (RECORDINGS-WINDOW-SLOW-REFLY)
+- **No more hitch every minute with the Recordings or Timeline window open** in a save that has
+  Re-Fly points. (REWIND-SAVES-REREAD-EACH-MINUTE)
 - **A ship flown on from a saved mission** shows its whole flight in Missions again, and a probe
   you land that way leaves the Re-Fly list. (SWITCH-LINK-LOST-AT-COMMIT)
 - **Games saved by 1.0.5** get back a ship's link to the flight that flew it on where no kerbal
@@ -97,8 +133,12 @@ Not released yet.
   small to be recorded. (QUICKLOAD-TRIM-DROPS-CHILDLESS-BRANCH-POINT)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
   on to that ship's landing. (PROFILE-PERSON-LINE-TAKES-BOARDED-VESSEL)
+- **The Mission Profile no longer has the Orbit / result column:** hover a row to read its orbit
+  or landing, and long names get more room. (PROFILE-RESULT-COLUMN)
 - **The Mission Profile shows each EVA and each placed ground part as one row,** instead of
   repeating the kerbal's name or the part two or three times. (PROFILE-EVA-ONE-ROW)
+- **The Mission Profile reads an orbit flown by hand better when RCS thrusters fire for a long
+  time,** instead of counting that burn as coasting. (MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN)
 - **A looped trip to Moho or Eeloo now draws its transfer ending on the planet** in every window,
   instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 - **A looped trip that ends in orbit at another planet no longer jumps where it arrives:** its
@@ -121,6 +161,10 @@ Not released yet.
   discarded flight.** (VESSEL-NAME-STALE-COVERED-IDS)
 - **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
   to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
+- **Esc on a Re-Fly's revert question, or on the Seal question, no longer locks every control,**
+  and Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
+- **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**
+  for the rest of that flight. (MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS)
 
 ### Installing Parsek into a running career
 
@@ -151,6 +195,18 @@ Not released yet.
   instead of being dropped at every later merge. (MILESTONE-WATERMARK-AT-PREDICTED-TAIL-END)
 - **An award earned in the flight you are flying is no longer lost** when another flight is merged
   first, for example after a rewind. (WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE)
+- **A flight that Parsek splits into pieces is no longer charged a second launch cost** when it
+  lost funds on the way, for example to a contract penalty. (SPLIT-FILES-FALSE-VESSEL-BUILD)
+- **When several kerbals die at different moments of a flight, each loss of reputation is kept,**
+  and a Re-Fly that saves them all gives all of it back. (ONE-DEATH-PENALTY-PER-FLIGHT)
+- **An experiment you had already cashed in before installing Parsek no longer pays a little extra**
+  when you repeat it after a rewind. (PRE-PARSEK-SCIENCE-FORGOTTEN)
+- **A part lent to you for a test contract is taken back when a rewound timeline ends that
+  contract,** as in stock, instead of staying free to use. (CONTRACT-CLOSE-SKIPS-CLEANUP)
+- **Two contracts that run out in the same moment of a fast time warp now both charge their
+  penalty,** as in stock. Before, only the first did. (WARP-LOSES-DEADLINE-PENALTY)
+- **Parsek's dates, durations, route intervals and Warp to time now follow a modded calendar,**
+  such as Kronometer's, instead of stock's days and years. (PLANET-MOD-SUPPORT-PRIORITY)
 
 ### Rewind
 
@@ -158,6 +214,14 @@ Not released yet.
   even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
 - **A ship you switched back to and flew on now ends its old recording where you took over,**
   keeps its crew alive and comes back after a rewind. (PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE)
+- **A missing part mod no longer closes a Re-Fly point for good:** install the mod again and it
+  works, also for points that were already closed. (MISSING-MOD-DISABLES-REWIND-POINT)
+- **A ship you docked with in a flight you then reverted comes back after a later rewind,** also in
+  saves where it was already missing. (DOCK-MARK-SURVIVES-UNDONE-DOCK)
+- **A nearby ship you only switched to for a look goes on being recorded** after a quickload or a
+  scene change, so its later landing is in the replay. (LOOK-AT-SHIP-STOPS-ITS-RECORDING)
+- **Flying a ship from the Tracking Station or Space Center now keeps the timeline's rules:** a
+  ship a later mission needs no longer turns real too early. (TS-FLY-SKIPS-SCENE-SETUP)
 
 ### Fast-forward
 
@@ -174,10 +238,12 @@ Not released yet.
   route made before 1.0.6 keeps its old charge: create it again. (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY)
 - **Docking several times at one station in a flight now makes one route stop** with the net cargo;
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
-- **A supply route between orbiting stations launches when both line up as flown within 2 days,**
-  else at once timed to its first stop, and pauses while that stop is moved. (ROUTES-FINISH-1-0-6)
+- **A supply route between orbiting stations launches when both line up within 2 days,** as flown or
+  with extra laps of a coast it flew, else at once for its first stop. (ROUTES-FINISH-1-0-6)
 - **A route ship flying from one station to another now docks at the destination's port,** not
   a few hundred metres away. (ROUTE-APPROACH-ANCHORED-TO-START-STATION)
+- **A looped ship on its way to dock at a real station no longer jumps far away for 20 seconds**
+  minutes before the dock. (LOOPED-DOCK-APPROACH-BODY-FIXED-JUMP)
 - **A route from the pad to a station that waits for its station to line up now shows when it looks
   again** in its Next column, instead of "No run scheduled".
 - **A looped landing route to another planet delivers when its ship lands,** no longer up to a
@@ -189,6 +255,8 @@ Not released yet.
 - **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
 - **A route whose ship refines cargo on the way now takes the ore it used from its depot.** Only
   flights recorded from 1.0.6 on are charged, and a fuel cell powering a drill never is.
+- **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**
+  (LOGISTICS-LOCKS-CAMERA)
 
 ### Performance
 
@@ -264,6 +332,18 @@ Not released yet.
   probe's first section starts at its separation. (PROFILE-STEP2-REVIEW-LEFTOVERS)
 - **Mission Profile shows flown time it cannot read at a flight's end as its own "In space" phase,**
   and rows with nothing under them have no fold triangle. (PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL)
+- **Clicking inside a name or number you are editing no longer closes the field,** and opening a
+  loop period no longer changes its value. (EDIT-FIELD-CLICK-AWAY)
+- **The Timeline's Last Day, 7d, 30d and This Year keep Space Center actions** made after your last
+  flight, and a flight clicked in Kerbals is found and shown. (TIMELINE-ROWS-NOT-FOUND)
+- **A kerbal who died outside a recorded flight shows as Lost in the Kerbals window,** no longer
+  as Available.
+- **Recordings tab folders now sort by # and Launch Site too,** and windows open no taller than the
+  screen at a large UI Scale.
+- **Refusals and help texts use plain words:** why a flight cannot be watched, archived, rewound or
+  flown again, and that Seal is for good. (PLAYER-TEXTS-DEVELOPER-WORDS)
+- **The greyed "Warp to Next Spawn" button now says why,** and a second Diagnostics Report shows
+  the storage sizes of that moment.
 - **Hovering a long help text no longer widens a Parsek window,** and a window closed under the
   mouse no longer keeps time warp locked. (CTB-LOCK-LEFT-BY-A-CLOSED-WINDOW)
 
@@ -354,6 +434,8 @@ Not released yet.
 
 ### Map view and Tracking Station
 
+- **Clicking a looping ghost's own Parsek marker in the Tracking Station now moves the camera**
+  to where that ghost is drawn. (TS-MARKER-CLICK-DOES-NOT-FOCUS)
 - **A ghost shows one stock map icon from the pad to its orbit, landing or crash,** on the line it
   follows; a target on it moves to the ship it becomes. (MAP-ICON-WHOLE-LIFE-GHOST-VESSELS)
 - **A looped mission shows one map icon per replayed vessel,** the same one across its cuts and

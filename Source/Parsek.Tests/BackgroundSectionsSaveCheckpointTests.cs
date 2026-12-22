@@ -303,7 +303,7 @@ namespace Parsek.Tests
         {
             string dir = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers"));
-            string save = File.ReadAllText(Path.Combine(dir, "ParsekScenario.Save.cs"));
+            string save = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(dir, "ParsekScenario.Save.cs")));
             int start = save.IndexOf("private static void SaveActiveTreeIfAny(", StringComparison.Ordinal);
             Assert.True(start >= 0, "SaveActiveTreeIfAny not found");
             int end = save.IndexOf("private static void WriteActiveTreeNode(", start, StringComparison.Ordinal);
@@ -317,7 +317,7 @@ namespace Parsek.Tests
             Assert.True(bgCheckpoint > splitFlush, "background checkpoint must follow the split flush");
             Assert.True(firstWrite > bgCheckpoint, "background checkpoint must precede every tree write");
 
-            string flight = File.ReadAllText(Path.Combine(dir, "ParsekFlight.cs"));
+            string flight = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(dir, "ParsekFlight.cs")));
             int method = flight.IndexOf("internal void CheckpointBackgroundSectionsForSave()", StringComparison.Ordinal);
             Assert.True(method >= 0, "CheckpointBackgroundSectionsForSave missing");
             Assert.Contains("CheckpointLoadedTrackSectionsForSerialization(",

@@ -468,6 +468,13 @@ in `docs/dev/todo-and-known-bugs.md`), and what `run.py` does about them:
   `instance-locked`): the verifiers never judge a flight with stale rules. Log:
   `[Build] tests prebuild ok wall=...` or `tests prebuild REFUSED ...` with the
   build output tail.
+- **Focused discovery.** `dotnet test --filter` still discovers every test of
+  `Parsek.Tests` (52,500 of them, most of the 17 to 18 s a verifier took in December
+  2026). `analyze-recordings.ps1`, `validate-ksp-log.ps1` and `inject-recordings.ps1`
+  therefore set `PARSEK_TEST_ONLY_CLASS` to the one class they run, and
+  `Source/Parsek.Tests/TestShardFramework.cs` discovers only that class (an unknown
+  name fails the run). They also pass `RunConfiguration.TreatNoTestsAsError=true`: a
+  filter that matches nothing used to exit 0.
 - **Analyzer and log validation run concurrently** once prebuilt
   (`hlib.verifiers_may_overlap`): with `-NoBuild` the two `dotnet test` runs share
   no build outputs, and the analyzer writes only under the produced save's
@@ -1712,7 +1719,7 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 
 **kRPC ports.** Each profile owns a block of 20 ports: stock-minimal 50000,
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
-50100, modded-realchute 50120; copy k uses
+50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2012,7 +2019,9 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-compat`, then `modded-restock`, then `c1-career` (V's career mirror, whose
   only lanes sit on an operator-local fixture), then `steam-mirror` (a permanent copy of V's
   Steam install with all its mods), then `modded-realchute` (modded-restock plus RealChute,
-  operator lane PP-16 only); inside that, spec file order. A test pins that every
+  operator lanes PP-16 / PP-17 only), then `modded-parts` (modded-restock plus the pinned part
+  mods, operator part parity lanes only), then `modded-planets` (modded-compat plus Outer Planets
+  Mod, operator lane OPM-1 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
@@ -2067,6 +2076,29 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   ends with `plan=<file> whole-run=[...]`: the latest verdict per plan lane
   across every invocation of that plan, plus `pending=N of M`. That last field
   is the one to read after a resume.
+
+### Several lanes in one KSP process (`run.py --shared-boot`)
+
+`run.py --shared-boot[=N]` (default off; N is the most lanes per boot, default 8, 2 to 20) flies
+eligible lanes that need the same boot in one KSP process, so only the first pays the boot. It
+works with `--lease`; it is refused with `--slot`, `--hold` and `--serial-verify`.
+
+- **Which lanes.** `python tools/shared_boot_plan.py [--per-boot N] [--tier T] [--list]` prints the
+  lanes that may share, why each other lane may not, and the boots saved. The rules are
+  `lib/sharedboot.py` (`ineligible_reason`, `boot_key`). A new seam verb makes its lanes
+  `verb-undecided` (they fly alone and a unit cell reds) until it is put in `SHARED_VERBS` or
+  `SOLO_VERBS` there.
+- **Order.** The eligible lanes fly first, grouped by boot; every other lane follows, alone.
+- **Reading a result.** A `PASS` row that carries `sharedBoot` (`boot`, `index`, `after`) counts like
+  any other. Anything else from a shared boot is written as `INVALID` subkind `shared-boot-refly`,
+  `mode = "shared-boot-provisional"`: no counter, index or coverage reader takes it, and the lane
+  flies again alone at the end of the selection. The flight alone is the lane's verdict. The log
+  line `shared-boot re-flight ... LEAK SUSPECT` names a lane that was red only in the shared boot:
+  read its `sharedBoot.after` list, and file what leaked.
+- **Its KSP.log** is the boot, one `[harness-shared-boot]` line, then only that lane's part.
+- `flight_efficiency.py` leaves these runs out, and their `wallSeconds` holds no boot.
+
+Design, traced scenarios and risks: `docs/dev/plans/plan-harness-shared-boot.md`.
 
 ### Parallel runs (`tools/parallel_runner.py`)
 
@@ -3646,6 +3678,8 @@ added here in the same commit.
 
 `CommittedBatchTallySourceSyncTests` walks `Source/Parsek` to keep each spec's pinned `BATCH_COMPLETE v1 total=N ... skipped=S` tally in step with the C# `[InGameTest]` attributes it counts - adding an in-game test to ANY category a committed spec pins reds locally (since the 2026-09-07 multi-category lanes LT-1 / LT-2 that is nearly every category, `MultiCategoryBatchWiringGroupTests` reds alongside for a constituent of those two), and an attribute spelling the parse does not model also reds.
 
+`test_shared_boot.SeamLiteralTests` reads four files under `Source/Parsek/TestCommands/` for the `FlushAndQuit stay=` argument and the three log lines the shared boot cuts KSP.log at (`recv id=`, `flushandquit: saved=`, `flushandquit stay=menu: main menu settled`).
+
 `test_doc_spec_sync.py` reads `docs/dev`.
 
 `test_the_c_sharp_writer_still_emits_pointcount` reads `Source/Parsek/Recording/RecordingTreeRecordCodec.cs` (the `pointCount` key it writes is the ONLY source for `[expectations.recordings.points]`).
@@ -3692,6 +3726,12 @@ python -m unittest discover -s lib -q
 python -m unittest discover -s provision -q
 python -m unittest discover -s missions/lib -q
 ```
+
+A `lib` test that reads a committed spec reads it through `lib/_fixture_corpus.py`
+(`load_toml`, `scenario_names`): the file is parsed once per test process and every
+caller gets its own copy. A module that drives `run.py` or a tool over the whole spec
+set shares the same cache with `share_toml(run)` in its `setUpModule`. A loop over a
+discovered set asserts that the set is not empty.
 
 Stdlib only (no pytest, no third-party deps) on the BASE interpreter: the
 mission shells lazy-import krpc inside their connect function, so all three

@@ -1233,9 +1233,9 @@ namespace Parsek
             // Marked at MERGE time (not commit time) and never reverted: the dock physically
             // merges the two vessels, which a later active-tree discard does NOT undo, so the
             // absorbed leaf must stay suppressed even if mergedChild is never committed (and
-            // commit-time-only marking would re-expose the phantom on discard). A dangling
-            // supersede id is harmless because ShouldSpawnAtRecordingEnd uses the field only as
-            // a non-empty gate.
+            // commit-time-only marking would re-expose the phantom on discard). A LOAD that lands
+            // before the docking does undo it: ParsekScenario.ClearDockMarksUndoneByLoad and
+            // ClearDockMarksUndoneByRewind then drop the mark.
             uint spawnSuppressionPid = ParsekFlight.ResolveDockMergeSpawnSuppressionPid(
                 branchType, bp.TargetVesselPersistentId, mergedVesselPid);
             if (spawnSuppressionPid != 0)
@@ -2724,6 +2724,24 @@ namespace Parsek
                 $"fromPart={data.from?.partInfo?.name ?? "<null>"} " +
                 $"toPart={data.to?.partInfo?.name ?? "<null>"} involvesEva={coupleInvolvesEva}");
 
+            // Two other ships joined: the recorded one goes on as it was. Not while a merge is
+            // already pending: a second couple in the same frame can absorb the vessel the first
+            // one merged into, and the pending merge then follows it.
+            uint coupleFromPid = data.from?.vessel != null ? data.from.vessel.persistentId : 0u;
+            if (host.recorder != null && !host.pendingTreeDockMerge
+                && ParsekFlight.IsCoupleBetweenOtherVessels(
+                    coupleFromPid, mergedPid, host.recorder.RecordingVesselId))
+            {
+                if (host.recorder.IsRecording && !host.pendingSplitInProgress)
+                    host.backgroundRecorder?.AppendStructuralEventSnapshot(
+                        Planetarium.GetUniversalTime(),
+                        new List<Vessel>(2) { data.from.vessel, data.to.vessel }, "Dock");
+                ParsekLog.Info("Flight",
+                    $"onPartCouple: neither ship is the recorded vessel (fromPid={coupleFromPid}, " +
+                    $"toPid={mergedPid}, recordedPid={host.recorder.RecordingVesselId}) - no dock merge");
+                return;
+            }
+
             // Phase 9 (design doc §12, §18 Phase 9): structural-event snapshot at the
             // exact dock UT for the recorded vessel. Done BEFORE
             // StopRecordingForChainBoundary so the snapshot lands in the active section
@@ -2774,9 +2792,9 @@ namespace Parsek
                     }
                     else
                     {
-                        // Neither side matches the recorder's vessel (rare; e.g. the
-                        // recorder was on a third vessel observing). Prefer the side
-                        // whose pid will not be the surviving merged pid so the snapshot
+                        // Neither side matches the recorder's vessel: only a second couple
+                        // while a merge is pending gets here. Prefer the side whose pid
+                        // will not be the surviving merged pid so the snapshot
                         // captures pre-couple state. data.to is the survivor in KSP.
                         partner = data.from.vessel.persistentId != mergedPid
                             ? data.from.vessel
