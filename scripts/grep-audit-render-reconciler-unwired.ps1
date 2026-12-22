@@ -27,6 +27,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "grep-audit-lib.ps1")
 
 if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
     $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -50,18 +51,18 @@ $repoRootFull = (Resolve-Path $RepoRoot).Path -replace '\\', '/'
 
 $files = Get-ChildItem -Path $sourceRoot -Recurse -Filter *.cs -File
 foreach ($file in $files) {
+    if (-not (Test-GrepAuditFileHoldsToken $file.FullName @($pattern))) { continue }
     $fullPath = $file.FullName -replace '\\', '/'
     $rel = $fullPath
     if ($rel.StartsWith($repoRootFull, [System.StringComparison]::OrdinalIgnoreCase)) {
         $rel = $rel.Substring($repoRootFull.Length).TrimStart('/')
     }
 
-    # @(...) forces an array so a single-line file (Get-Content returns a bare string) is still iterated by
-    # LINE, not by character (the managed xUnit gate is already immune; this hardens the direct .ps1 run too).
-    $lines = @(Get-Content -LiteralPath $file.FullName)
+    # ReadAllLines is an array for a single-line file too (Get-Content returns a bare string, iterated by character).
+    $lines = [System.IO.File]::ReadAllLines($file.FullName)
     for ($i = 0; $i -lt $lines.Length; $i++) {
         $text = $lines[$i]
-        if ($text -clike "*$pattern*") {
+        if ($text.Contains($pattern)) {
             $lineNum = $i + 1
             $trimmed = $text.Trim()
             $violations.Add("${rel}:${lineNum}: ${trimmed}")

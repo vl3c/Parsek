@@ -15,10 +15,7 @@ import os
 import re
 import unittest
 
-try:
-    import tomllib
-except ImportError:  # pragma: no cover - Python < 3.11
-    import tomli as tomllib  # type: ignore
+from _fixture_corpus import load_toml
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _HARNESS = os.path.dirname(_HERE)
@@ -52,8 +49,7 @@ def _read_bytes(path):
 
 
 def _spec(path):
-    with open(path, "rb") as fh:
-        return tomllib.load(fh)
+    return load_toml(path)
 
 
 class Eva2LkoContractDoneFixtureDriftTests(unittest.TestCase):

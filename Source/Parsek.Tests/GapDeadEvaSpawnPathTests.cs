@@ -91,7 +91,7 @@ namespace Parsek.Tests
         {
             string path = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", "ParsekKSC.cs"));
-            string source = SourceTextCache.ReadAllText(path).Replace("\r", "");
+            string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)).Replace("\r", "");
             int start = source.IndexOf("private static void SpawnAtKscEnd(", StringComparison.Ordinal);
             Assert.True(start >= 0, "SpawnAtKscEnd not found");
             int guard = source.IndexOf(

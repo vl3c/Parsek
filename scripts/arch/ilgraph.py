@@ -47,10 +47,14 @@ it with inline IL. Plain stdlib.
 
 from __future__ import annotations
 
+import functools
+import gc
+import os
 import re
 import shutil
 import subprocess
-from collections import defaultdict
+import tempfile
+from collections import defaultdict, deque, namedtuple
 from pathlib import Path
 
 ROOT_NAMESPACE = "Parsek"
@@ -95,7 +99,8 @@ STRING_RE = re.compile(r'"(?:[^"\\\n]|\\.)*"')
 
 def strip_strings_and_comments(line):
     """Drop string literals and `//` comments from one line of IL text."""
-    line = STRING_RE.sub('""', line)
+    if '"' in line:
+        line = STRING_RE.sub('""', line)
     cut = line.find("//")
     return line if cut < 0 else line[:cut]
 
@@ -132,6 +137,8 @@ def short_name(path):
 def type_tokens(text):
     """Canonical owner paths of every in-assembly type token in `text`."""
     found = []
+    if ROOT_NAMESPACE not in text:
+        return found
     for match in TYPE_TOKEN_RE.finditer(text):
         owner = source_owner(canonical_path(match.group(0)))
         if owner is not None:
@@ -357,10 +364,6 @@ def stack_effect(opcode, call=None):
     """(pops, pushes) of one instruction, "flow" for a branch or an opcode the
     tracker does not follow, None when the delta is unknown. `call` is
     (instance, arity, returns) for call / callvirt / newobj."""
-    if opcode in STACK_PREFIXES:
-        return 0, 0
-    if STACK_CONTROL_RE.match(opcode):
-        return "flow"
     if opcode in ("call", "callvirt", "newobj"):
         if call is None or call[1] is None:
             return None
@@ -368,6 +371,16 @@ def stack_effect(opcode, call=None):
         if opcode == "newobj":
             return arity, 1
         return arity + (1 if instance else 0), 1 if returns else 0
+    return _opcode_stack_effect(opcode)
+
+
+@functools.lru_cache(maxsize=None)
+def _opcode_stack_effect(opcode):
+    """stack_effect of every opcode whose delta does not depend on a signature."""
+    if opcode in STACK_PREFIXES:
+        return 0, 0
+    if STACK_CONTROL_RE.match(opcode):
+        return "flow"
     if opcode == "dup":
         return 1, 2
     if STACK_PUSH_ONLY_RE.match(opcode):
@@ -817,6 +830,93 @@ FIELD_FLAGS = frozenset(
 )
 
 
+# What the walk needs from one instruction, a function of its opcode and operand alone.
+# `followed` says when the receiver tracker can act on it with nothing tracked yet.
+_Instruction = namedtuple("_Instruction", (
+    "conditional",      # a conditional branch
+    "switch",           # (distinct targets, arms) of a `switch`, else None
+    "external",         # the outside types its operand names
+    "ref",              # its `refs` row, None when the operand names no member
+    "op",               # its `ops` row: (opcode, use or None)
+    "uses",             # every use its owner is credited with
+    "static_field",     # the key an `ldsfld` of an in-assembly static loads
+    "address_field",    # the same for an `ldsflda`
+    "external_name",    # the member name of a call into another assembly
+    "call",             # (instance, arity, returns) of a call, for stack_effect
+    "followed",         # "local", "argument", "element store" or None
+))
+
+
+def _decode_instruction(opcode, operand):
+    use = ref = static_field = address_field = external_name = call_info = None
+    found_uses = []
+    if opcode in MEMBER_OPCODES or (opcode == "ldtoken" and "::" in operand):
+        parsed = parse_member_signature(operand)
+        if parsed is not None:
+            declaring, name, generic_args, arity, params, ret = parsed
+            assembly, exact, _generic = split_declaring(declaring)
+            generic_arity = len(_split_top_level(generic_args, ",")) if generic_args else 0
+            ref = (
+                opcode,
+                assembly,
+                exact,
+                name,
+                generic_arity,
+                normalize_params(params),
+                normalize_type_text(re.sub(r"^\s*(?:instance\s+)?(?:explicit\s+)?", "", ret))
+                if name in ("op_Implicit", "op_Explicit") else None,
+            )
+            if opcode == "ldsfld" and assembly is None and exact.startswith(ROOT_NAMESPACE):
+                static_field = exact + "::" + name
+            elif opcode == "ldsflda" and assembly is None and exact.startswith(ROOT_NAMESPACE):
+                address_field = exact + "::" + name
+            elif opcode in ("call", "callvirt") and assembly is not None:
+                external_name = name
+            if opcode in ("call", "callvirt", "newobj"):
+                words = re.sub(r"^\s*explicit\s+", "", ret.strip()).split()
+                instance = bool(words) and words[0] == "instance"
+                rest = [w for w in words if w not in ("instance", "explicit")]
+                vararg = params is not None and "..." in params
+                call_info = (instance, None if vararg else arity,
+                             not (rest and rest[0] == "void"))
+            head = declaring.split("<", 1)[0]
+            generic_text = declaring[len(head) :]
+            if head.strip().startswith(ROOT_NAMESPACE):
+                tokens = type_tokens(head)
+                if tokens:
+                    use = ("member", tokens[0], name, arity, opcode)
+                    found_uses.append(use)
+            for target in type_tokens(generic_text + " " + generic_args):
+                found_uses.append(("type", target, "generic"))
+    elif opcode != "ldstr":
+        for target in type_tokens(operand):
+            found_uses.append(("type", target, "operand"))
+    switch = None
+    if opcode == "switch":
+        targets = SWITCH_TARGET_RE.findall(operand)
+        switch = (len(set(targets)), len(targets))
+    followed = None
+    if opcode.startswith(("ldloc", "stloc")):
+        followed = "local"
+    elif opcode.startswith("ldarg") and not opcode.startswith("ldarga"):
+        followed = "argument"
+    elif opcode.startswith("stelem"):
+        followed = "element store"
+    return _Instruction(
+        CONDITIONAL_BRANCH_RE.match(opcode) is not None,
+        switch,
+        external_types(operand) if opcode != "ldstr" else frozenset(),
+        ref,
+        (opcode, use),
+        tuple(found_uses),
+        static_field,
+        address_field,
+        external_name,
+        call_info,
+        followed,
+    )
+
+
 def parse_il(text):
     """Parse an ikdasm dump into per-type uses and per-method bodies.
 
@@ -858,7 +958,7 @@ def parse_il(text):
     fields = []
     type_info = {}
     assembly_name = None
-    class_stack = []  # (brace depth inside the class, canonical path)
+    class_stack = []  # (brace depth inside the class, canonical path, its source owner)
     depth = 0
     pending_class = None
     pending_method = None
@@ -872,11 +972,15 @@ def parse_il(text):
     lines = text.splitlines()
     receivers = [None]  # the current method's StaticReceiverTracker
     last_address = [None]  # (op index, field key) of the current method's last in-assembly ldsflda
-    recent = [[]]  # the current method's last four (opcode, operand), oldest first
+    recent = deque(maxlen=4)  # the current method's last four (opcode, operand), oldest first
+    decoded = defaultdict(dict)  # opcode -> {operand: _Instruction}: an assembly repeats most of them
     handler_guards = []  # (method, constructed type) of each branch shaped like a handler guard
 
     def current_path():
         return class_stack[-1][1] if class_stack else None
+
+    def current_owner():
+        return class_stack[-1][2] if class_stack else None
 
     def attribute_name(text):
         parsed = parse_member_signature(text.strip()[len(".custom") :])
@@ -913,8 +1017,7 @@ def parse_il(text):
                 type_info[current_path()]["events"].add(event_name[-1].strip("'"))
 
     def add_type_uses(chunk, origin):
-        path = current_path()
-        owner = source_owner(path) if path else None
+        owner = current_owner()
         if owner is None:
             return
         for target in type_tokens(chunk):
@@ -935,100 +1038,66 @@ def parse_il(text):
             record_decl_facts(opcode, operand, directive_slot)
             add_type_uses(operand, opcode)
             if opcode == "field" and re.search(r"\bliteral\b", operand):
-                path = current_path()
-                owner = source_owner(path) if path else None
+                owner = current_owner()
                 name_match = re.search(r"('[^']*'|\w+)\s*=", operand)
                 if owner is not None and name_match:
                     literals[owner].add(name_match.group(1).strip("'"))
             return
-        path = current_path()
-        owner = source_owner(path) if path else None
-        use = None
-        call_info = None
-        external_name = None
-        static_field = None
-        if method is not None:
-            if CONDITIONAL_BRANCH_RE.match(opcode):
-                method["branches"] += 1
-                guard = string_handler_guard(recent[0], opcode, operand)
-                if guard is not None:
-                    handler_guards.append((method, guard))
-            elif opcode == "switch":
-                targets = SWITCH_TARGET_RE.findall(operand)
-                method["switchTargets"] += len(set(targets))
-                method["switchArms"] += len(targets)
-            if opcode != "ldstr":
-                method["external"]["body"] |= external_types(operand)
-        if opcode in MEMBER_OPCODES or (opcode == "ldtoken" and "::" in operand):
-            parsed = parse_member_signature(operand)
-            if parsed is not None:
-                declaring, name, generic_args, arity, params, ret = parsed
-                if method is not None:
-                    assembly, exact, _generic = split_declaring(declaring)
-                    generic_arity = len(_split_top_level(generic_args, ",")) if generic_args else 0
-                    method["refs"].append((
-                        opcode,
-                        assembly,
-                        exact,
-                        name,
-                        generic_arity,
-                        normalize_params(params),
-                        normalize_type_text(re.sub(r"^\s*(?:instance\s+)?(?:explicit\s+)?", "", ret))
-                        if name in ("op_Implicit", "op_Explicit") else None,
-                    ))
-                    if opcode == "ldsfld" and assembly is None and exact.startswith(ROOT_NAMESPACE):
-                        static_field = exact + "::" + name
-                    elif opcode == "ldsflda" and assembly is None and exact.startswith(ROOT_NAMESPACE):
-                        last_address[0] = (len(method["ops"]), exact + "::" + name)
-                    elif opcode in ("call", "callvirt") and assembly is not None:
-                        external_name = name
-                    if opcode in ("call", "callvirt", "newobj"):
-                        words = re.sub(r"^\s*explicit\s+", "", ret.strip()).split()
-                        instance = bool(words) and words[0] == "instance"
-                        rest = [w for w in words if w not in ("instance", "explicit")]
-                        vararg = params is not None and "..." in params
-                        call_info = (instance, None if vararg else arity,
-                                     not (rest and rest[0] == "void"))
-                decl_owner = None
-                head = declaring.split("<", 1)[0]
-                generic_text = declaring[len(head) :]
-                if head.strip().startswith(ROOT_NAMESPACE):
-                    tokens = type_tokens(head)
-                    if tokens:
-                        decl_owner = tokens[0]
-                if decl_owner is not None:
-                    use = ("member", decl_owner, name, arity, opcode)
-                if owner is not None:
-                    if use is not None:
-                        uses[owner].append(use)
-                    for target in type_tokens(generic_text + " " + generic_args):
-                        uses[owner].append(("type", target, "generic"))
-        elif owner is not None and opcode != "ldstr":
-            for target in type_tokens(operand):
-                uses[owner].append(("type", target, "operand"))
-        if method is not None:
-            if opcode == "initobj" and last_address[0] is not None \
-                    and last_address[0][0] == len(method["ops"]) - 1:
-                method["staticDefaults"].add(last_address[0][1])
-            ref_position = len(method["refs"]) - 1 if call_info is not None else None
-            receivers[0].note(len(method["ops"]), opcode, operand, call_info, external_name, static_field,
-                              ref_position)
-            method["ops"].append((opcode, use))
-            recent[0] = (recent[0] + [(opcode, operand)])[-4:]
+        known = decoded[opcode]
+        entry = known.get(operand)
+        if entry is None:
+            entry = known[operand] = _decode_instruction(opcode, operand)
+        if entry.uses:
+            owner = current_owner()
+            if owner is not None:
+                uses[owner].extend(entry.uses)
+        if method is None:
+            return
+        if entry.conditional:
+            method["branches"] += 1
+            guard = string_handler_guard(recent, opcode, operand)
+            if guard is not None:
+                handler_guards.append((method, guard))
+        elif entry.switch is not None:
+            method["switchTargets"] += entry.switch[0]
+            method["switchArms"] += entry.switch[1]
+        if entry.external:
+            method["external"]["body"].update(entry.external)
+        ops = method["ops"]
+        here = len(ops)
+        if entry.ref is not None:
+            method["refs"].append(entry.ref)
+        if entry.address_field is not None:
+            last_address[0] = (here, entry.address_field)
+        elif opcode == "initobj" and last_address[0] is not None and last_address[0][0] == here - 1:
+            method["staticDefaults"].add(last_address[0][1])
+        # The tracker is called only where `note` can act: with a value on its stack, or on
+        # an instruction that starts, aliases or ends one.
+        tracker = receivers[0]
+        followed = entry.followed
+        if tracker.tracked or entry.static_field is not None \
+                or (followed == "argument" and tracker.params) or (followed == "local" and tracker.aliases) \
+                or (tracker.window and (entry.external_name is not None or followed == "element store")):
+            tracker.note(here, opcode, operand, entry.call, entry.external_name, entry.static_field,
+                         len(method["refs"]) - 1 if entry.call is not None else None)
+        ops.append(entry.op)
+        recent.append((opcode, operand))
 
+    match_instruction = INSTRUCTION_RE.match
     for raw in lines:
         line = strip_strings_and_comments(raw)
-        stripped = line.strip()
-        if not stripped:
-            continue
-        instruction = INSTRUCTION_RE.match(line)
-        if instruction:
+        instruction = match_instruction(line)
+        if instruction is not None:
             flush_instruction()
-            directive = ("instr", instruction.group(1), instruction.group(2))
-            if instruction.group(1) == "ldstr" and method is not None:
+            opcode, operand = instruction.groups()
+            directive = ("instr", opcode, operand)
+            if opcode == "ldstr" and method is not None:
                 literal = IDENTIFIER_LDSTR_RE.search(raw)
                 if literal:
                     method["strings"].add(literal.group(1))
+            continue
+        stripped = line.strip()
+        if not stripped:
             continue
         if directive is not None and directive[0] in ("instr", "locals", "decl") and not (
             stripped.startswith(".") or stripped in ("{", "}")
@@ -1059,7 +1128,7 @@ def parse_il(text):
                 else:
                     path = parent + "/" + canonical_path(name)
                 parent_generics = type_info[parent]["generics"] if parent in type_info else ()
-                class_stack.append((depth, path))
+                class_stack.append((depth, path, source_owner(path)))
                 type_paths.append(path)
                 if "`" in name:
                     generic_paths.append(path)
@@ -1122,7 +1191,7 @@ def parse_il(text):
                 method["staticArgs"] = receivers[0].static_args
                 method["paramArgs"] = receivers[0].param_args
                 last_address[0] = None
-                recent[0] = []
+                recent.clear()
                 methods.append(method)
                 method_depth = depth
                 pending_method = None
@@ -1308,41 +1377,71 @@ def forwarder_calls(parsed, graph_names):
     return sorted(rows)
 
 
-def run_ikdasm(dll_path):
-    """Disassemble an assembly with ikdasm (mono-devel) and return the text."""
+def run_ikdasm(dll_path, il_path):
+    """Disassemble an assembly with ikdasm (mono-devel) into the file `il_path`.
+
+    ikdasm writes its output in tiny pieces, so reading it through a pipe costs
+    as much as the disassembly itself; a file costs nothing."""
     tool = shutil.which("ikdasm")
     if tool is None:
         raise RuntimeError("ikdasm not found on PATH (install mono-devel)")
-    result = subprocess.run(
-        [tool, str(dll_path)], capture_output=True, text=True, errors="replace", check=False
-    )
+    with open(il_path, "wb") as out:
+        result = subprocess.run([tool, str(dll_path)], stdout=out, stderr=subprocess.PIPE, check=False)
     if result.returncode != 0:
-        raise RuntimeError("ikdasm failed on %s: %s" % (dll_path, result.stderr.strip()[:400]))
-    return result.stdout
+        raise RuntimeError("ikdasm failed on %s: %s" % (
+            dll_path, result.stderr.decode("utf-8", errors="replace").strip()[:400]))
+
+
+def _file_key(path):
+    path = Path(path).resolve()
+    stat = path.stat()
+    return str(path), stat.st_mtime_ns, stat.st_size
+
+
+_DISASSEMBLED = {}  # _file_key of an assembly -> (its .il dump, the temp folder that holds it)
 
 
 def load_il(path):
-    """IL text for a .dll (disassembled) or a ready .il dump (read)."""
+    """IL text for a .dll (disassembled once per process) or a ready .il dump (read)."""
     path = Path(path)
     if path.suffix.lower() == ".il":
         return path.read_text(encoding="utf-8", errors="replace")
-    return run_ikdasm(path)
+    key = _file_key(path)
+    if key not in _DISASSEMBLED:
+        # RUNNER_TEMP is on disk; on the PC's CI runners /tmp is memory.
+        folder = tempfile.TemporaryDirectory(prefix="parsek-il-", dir=os.environ.get("RUNNER_TEMP") or None)
+        il_path = Path(folder.name) / (path.stem + ".il")
+        run_ikdasm(path, il_path)
+        _DISASSEMBLED[key] = (il_path, folder)
+    return _DISASSEMBLED[key][0].read_text(encoding="utf-8", errors="replace")
+
+
+def drop_disassembly():
+    """Delete the kept dumps now: a multiprocessing worker exits without the cleanup a process gets."""
+    while _DISASSEMBLED:
+        _DISASSEMBLED.popitem()[1][1].cleanup()
 
 
 _PARSED_CACHE = {}
 
 
 def load_parsed(path):
-    """parse_il(load_il(path)), disassembled and parsed once per process.
+    """parse_il(load_il(path)), parsed once per process.
 
     The semantic graph and the member facts read the same parse, so a test
     run that needs both (CI's compiled-IL step) pays for one ikdasm and one
     parse. Callers must not mutate the result.
     """
-    path = Path(path).resolve()
-    stat = path.stat()
-    key = (str(path), stat.st_mtime_ns, stat.st_size)
+    key = _file_key(path)
     if key not in _PARSED_CACHE:
         _PARSED_CACHE.clear()
-        _PARSED_CACHE[key] = parse_il(load_il(path))
+        # A parse is millions of small objects that live as long as the process: the
+        # cycle collector finds nothing in them, and would walk them again and again.
+        gc.collect()
+        gc.disable()
+        try:
+            _PARSED_CACHE[key] = parse_il(load_il(path))
+        finally:
+            gc.freeze()
+            gc.enable()
     return _PARSED_CACHE[key]

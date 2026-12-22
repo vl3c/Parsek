@@ -117,7 +117,8 @@ namespace Parsek.Tests
             int removals = 0;
             foreach (string name in new[] { "GhostMapVessels.cs", "GhostMapPresence.ProtoVesselLifecycle.cs", "GhostMapPresence.OverlapInstances.cs" })
             {
-                string[] lines = System.IO.File.ReadAllLines(System.IO.Path.Combine(ghostDir, name));
+                string[] lines = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(
+                    System.IO.Path.Combine(ghostDir, name))).Split('\n');
                 for (int i = 0; i < lines.Length; i++)
                 {
                     string code = lines[i].Trim();
@@ -131,8 +132,8 @@ namespace Parsek.Tests
             }
             Assert.Equal(4, removals);
 
-            string lifecycle = System.IO.File.ReadAllText(
-                System.IO.Path.Combine(ghostDir, "GhostMapPresence.ProtoVesselLifecycle.cs"));
+            string lifecycle = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(
+                System.IO.Path.Combine(ghostDir, "GhostMapPresence.ProtoVesselLifecycle.cs")));
             Assert.Contains("ForgetGhostPidLogKeys(removedGhostPids, reason);", lifecycle);
         }
 

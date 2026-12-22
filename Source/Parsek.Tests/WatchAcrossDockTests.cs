@@ -641,9 +641,9 @@ namespace Parsek.Tests
         [Fact]
         public void LoopUnit_HostWiresTheBranchResolver()
         {
-            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
-                "Source", "Parsek", "Controllers", "ParsekFlight.cs"));
+                "Source", "Parsek", "Controllers", "ParsekFlight.cs")));
             Assert.Contains(
                 "engine.ResolveWatchedBranchContinuation = watchMode.FindWatchedBranchContinuation;", src);
         }

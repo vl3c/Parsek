@@ -119,10 +119,15 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # copy of the owner's Steam install with all its mods (Scatterer, EVE and the
 # rest), the host of the render lanes for todo RENDER-PROBE-WHITE-MASK;
 # modded-realchute is modded-restock plus RealChute with its patches, the host of
-# the RealChute part ghost parity lane PP-16 (todo REALCHUTE-SUPPORT).
+# the RealChute part ghost parity lane PP-16 (todo REALCHUTE-SUPPORT);
+# modded-planets is modded-compat plus Outer Planets Mod, the host of the planet
+# pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
+# modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
+# Redux, SystemHeat, the Near Future packs and DMagic Orbital Science, the host of the
+# mod part parity lanes PP-20 to PP-27 (todo PART-MOD-SUPPORT-PRIORITY).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
-                                      "modded-realchute")
+                                      "modded-realchute", "modded-parts", "modded-planets")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -534,6 +539,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # No RP. Consumer:
                                         # FRM-4-measured-stay-ellipse.
                                         "measured-stay-map",
+                                        # eva-coast-map: ONE committed,
+                                        # NON-looped tree of four recordings
+                                        # opening 60 s after the save's
+                                        # clock: profile-sections-map's Mun
+                                        # flight with a kerbal out and back
+                                        # in during the Kerbin transfer (the
+                                        # ship before, during and after the
+                                        # EVA, and the kerbal).
+                                        # `--filter InjectEvaCoastMap`.
+                                        # No RP. Consumer:
+                                        # FRM-5-map-line-across-eva.
+                                        "eva-coast-map",
                                         # placed-part-hold: ONE committed
                                         # tree, an EVA kerbal and the
                                         # DeployedSeismicSensor he places
@@ -555,7 +572,20 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # `--filter InjectPlacedPartSpawn`.
                                         # No RP. Consumer:
                                         # PLH-2-placed-part-spawns-on-ground.
-                                        "placed-part-spawn")
+                                        "placed-part-spawn",
+                                        # outer-planets: THREE committed
+                                        # single-recording trees, one craft in
+                                        # orbit of Sarnus, Urlum and Eeloo
+                                        # each (bodies only the modded-planets
+                                        # install has; Eeloo is a moon of
+                                        # Sarnus there), opening 15 s after
+                                        # the save's clock. The Sarnus one
+                                        # carries a launch save, so a Mission
+                                        # Rewatch can open it.
+                                        # `--filter InjectOuterPlanets`.
+                                        # No RP. Consumer:
+                                        # OPM-1-outer-planets-replays.
+                                        "outer-planets")
 
 # Retry policies (design [retry].policy).
 RETRY_POLICIES: Tuple[str, ...] = ("once", "none")
@@ -1155,6 +1185,11 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     op=phase dDeg=<deg> keeps the orbit and moves the vessel along it (mean anomaly at
     #     now + dDeg; restore undoes it too).
     "SetVesselOrbit",
+    # ADDITIVE (76 -> 77 implemented, reserved unchanged at 4), multiplayer plan R1-08 / R1-09:
+    #   RaceCommand action=status, any scene with a loaded game, SINGLE-PHASE and read-only:
+    #     the race gate (`mark= active= reason=`), the race session and the seats of the
+    #     race's shared folder. OK also in a save that is no race (`mark=false`).
+    "RaceCommand",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1847,6 +1882,9 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "MenusKey": TAIL_ROLE_WORLD_MUTATING,
     # SetVesselOrbit moves a non-active vessel onto another orbit (stock state a save captures).
     "SetVesselOrbit": TAIL_ROLE_WORLD_MUTATING,
+    # RaceCommand has only `status`, which reads the race's files and logs one line. The first
+    # action that changes anything (set-folder) turns this row world-mutating.
+    "RaceCommand": TAIL_ROLE_INERT,
     # CycleVessel switches the active vessel (stock state a save captures).
     "CycleVessel": TAIL_ROLE_WORLD_MUTATING,
     # The seat pair couples / undocks a kerbal's part (stock state a save captures).
@@ -2120,6 +2158,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # SetVesselOrbit is `recording` for DriveVessel's reason: it sets up the subject a Parsek
     # claim is about (a station off the orbit a route recorded), never a mission outcome.
     "SetVesselOrbit": POST_MISSION_ROLE_RECORDING,
+    # RaceCommand is `recording` for MemoryProbe's reason: its OK says what Parsek knows of the
+    # race, never a mission outcome.
+    "RaceCommand": POST_MISSION_ROLE_RECORDING,
     # CycleVessel is `recording`: its OK is a statement about Parsek's cycle filter (which
     # candidates it dropped, where the press landed), a Parsek claim, never a kerbal's state.
     "CycleVessel": POST_MISSION_ROLE_RECORDING,
@@ -5646,7 +5687,8 @@ REWATCH_VESSEL_AMBIGUOUS_REASON = "vessel-ambiguous"
 REWATCH_PROBE_OP = "probe"
 REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab",
                                           "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel",
-                                          "leaveconfirm", "part-menu-blocked", "vkey", "mod-notice")
+                                          "leaveconfirm", "part-menu-blocked", "vkey", "mod-notice",
+                                          "science-notice")
 REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch")
 # op=abandon (test-only) answers OK and then quits the game without leaving the rewatch.
 REWATCH_ABANDON_OP = "abandon"
@@ -6444,6 +6486,30 @@ SETVESSELORBIT_REASONS: Tuple[str, ...] = (
     "setvesselorbit-phase-arg-missing",
 )
 
+# RaceCommand: mirrored from TestCommands/TestCommandRaceCommand.cs (RaceCommandSourceSyncTests).
+# `action` is not a closed-arg row (RouteCommand and KscAction own the key too).
+RACECOMMAND_VERB = "RaceCommand"
+RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status",)
+
+
+def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``RaceCommand`` step: ``action=`` REQUIRED and one the seam
+    knows, no other key."""
+    errors: List[str] = []
+    action = step_args.get("action")
+    if action is None or str(action) == "":
+        errors.append("driver.steps[%d].args.action: %s REQUIRES it; the seam answers REJECTED "
+                      "missing-arg" % (index, RACECOMMAND_VERB))
+    elif action not in RACECOMMAND_ACTIONS:
+        errors.append("driver.steps[%d].args.action: %r must be one of %s; the seam answers "
+                      "REJECTED unknown-action"
+                      % (index, action, " or ".join(repr(v) for v in RACECOMMAND_ACTIONS)))
+    for key in sorted(step_args):
+        if key != "action":
+            errors.append("driver.steps[%d].args.%s: %s does not read it"
+                          % (index, key, RACECOMMAND_VERB))
+    return errors
+
 
 def _set_vessel_orbit_delta(raw, max_abs: float) -> Optional[float]:
     """The parsed delta, 0.0 for an absent one, None when the seam would refuse it."""
@@ -6982,7 +7048,7 @@ PARTPARITY_ARG_KEYS: Tuple[str, ...] = (
     "views", "tile", "shard", "limit", "controls", "maxSeconds",
 )
 PARTPARITY_OP_VALUES: Tuple[str, ...] = ("reset", "run")
-PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all")
+PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all", "scaled")
 PARTPARITY_CONTROLS_VALUES: Tuple[str, ...] = ("true", "false")
 PARTPARITY_VIEWS_TOKENS: Tuple[str, ...] = ("required", "all")
 # states= / contexts= (design-part-ghost-parity.md D.2; TryParseStates / TryParseContexts
@@ -7302,7 +7368,7 @@ def validate_part_parity_sweep_step(index: int, step_args: Dict,
     delegates to); every other arg is optional and, when present, must parse exactly as
     ``TestCommandPartParitySweep.TryParseArgs`` parses it: ``op`` reset|run, ``filter`` a
     1..128-char glob of ``[A-Za-z0-9._-*?]``, ``source`` a csv of ``[A-Za-z0-9._-]`` names,
-    ``skins`` default|all, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
+    ``skins`` default|all|scaled, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
     of contexts (``air`` alone), ``fx`` none|all|a csv of FX words (no ``states`` and at most
     ``contexts=air`` beside it; a burst csv with exactly ``contexts=air`` and ``fx=dust`` with
     exactly ``contexts=ground``, the one context only a dust run names; a well-formed burst or
@@ -10663,6 +10729,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_menus_key_step(i, step_args))
         elif cmd == SETVESSELORBIT_VERB:
             errors.extend(validate_set_vessel_orbit_step(i, step_args))
+        elif cmd == RACECOMMAND_VERB:
+            errors.extend(validate_race_command_step(i, step_args))
         elif cmd in (EVASEAT_BOARD_VERB, EVASEAT_LEAVE_VERB):
             errors.extend(validate_eva_seat_step(i, cmd, step_args))
         elif cmd == PICKUPFLAG_VERB:
@@ -11024,6 +11092,12 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     errors.extend(validate_relaunch_steps(steps, driver, run_save_name))
     # LoadGame loadFault= only on a load from the main menu (validate_load_fault_steps).
     errors.extend(validate_load_fault_steps(steps))
+
+    # FlushAndQuit stay= belongs to run.py --shared-boot: a spec that carried it would
+    # leave KSP running, and the harness would kill it.
+    if any((s or {}).get("cmd") == "FlushAndQuit" and "stay" in ((s or {}).get("args") or {})
+           for s in steps):
+        errors.append("FlushAndQuit stay= is the harness's own (run.py --shared-boot); remove it")
 
     # Exactly one QUIT owner: a FlushAndQuit step XOR autorun.exit = true (N3).
     has_flush = any((s or {}).get("cmd") == "FlushAndQuit" for s in steps)
@@ -15507,6 +15581,18 @@ HOLD_VERDICT_OBSERVED = "OBSERVED"
 def is_hold_result(result) -> bool:
     """True for a result record an attended ``--hold`` run wrote."""
     return isinstance(result, dict) and result.get(RESULT_MODE_KEY) == RESULT_MODE_HOLD
+
+
+# A shared-boot lane whose verdict waits for a flight alone (harness/lib/sharedboot.py). The
+# record is kept for the reader, and no counter reads it: the flight alone is the lane's run.
+RESULT_MODE_SHARED_PROVISIONAL = "shared-boot-provisional"
+
+
+def is_uncounted_result(result) -> bool:
+    """True for a record no verdict counter may read: a hold, or a provisional one."""
+    return is_hold_result(result) or (
+        isinstance(result, dict)
+        and result.get(RESULT_MODE_KEY) == RESULT_MODE_SHARED_PROVISIONAL)
 
 # The careerCompare row's PARSEK-FAIL subkind (careercmp.py).
 CAREER_COMPARE_SUBKIND = "career-compare"

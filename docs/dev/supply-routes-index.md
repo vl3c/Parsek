@@ -32,7 +32,7 @@ project files, `routes-audit-2026-12-19/`, outside git).
   merged (#3323, #3349, #3351, #3353, #3356; lanes LSD-7, LSD-8, LSD-10 green 2026-12-20); the owner
   ruled the station timing a per-run fallback ladder on 2026-12-19 (as recorded when both stations
   line up, else free extra laps, then a solver near-copy, past about 2 Kerbin days timed to the
-  destination only); Q1 (A to B to C) ruled 2026-12-20: wait docked at B until C lines up. Every
+  destination only); Q1 (A to B to C) ruled 2026-12-20: wait docked at B until C lines up. Step 4 (extra laps of a flown coast) built 2026-12-21, lane LSD-11. Every
   remaining step is in 1.0.6 (owner, 2026-12-20); the order is
   `plans/plan-1-0-6-loops-and-routes-sequence.md`. Section B: B1 (LSD-5) green `2026-12-19_1702`; the other B lanes are not
   started.
@@ -152,7 +152,11 @@ Open:
 - `ROUTE-VISIT-ORIGIN-REDOCK-SPAN`: a depot origin docked to twice before leaving builds no route
   (`origin-span-mismatch`); filed with #3296. Its lane needs a fixture whose transport docks twice
   at its depot origin (none committed).
-- `ROUTE-VISIT-EARLY-DOCK-RENDER`: a skipped dock before the first stop, or on a one-stop route, may not render like a middle stop; filed with #3296.
+- ~~`ROUTE-VISIT-EARLY-DOCK-RENDER`~~: fixed 2026-12-21, the second docked stretch kept 2026-12-22.
+- `ROUTE-REDOCK-STATION-LEG-DRAWN`: the station's leg between two docks at it is drawn over the real
+  station when the station is the dominant vessel.
+- `ROUTE-TRIM-REDOCK-STATION-LINE-CUT`: a trimmed start still loses the second docked stretch there.
+- `ROUTE-LAST-LEG-CUT-BY-NEAREST-UNDOCK`: a last leg shorter than the docked stay after it may be cut.
 - ~~`REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`~~: fixed 2026-12-19 on branch
   `claude/reaim-turn-provider-1797695123` (the re-aim resolver builds an undrawn window's answer on
   demand); the warp catch-up's descent-trigger refusal is lifted there.

@@ -170,8 +170,8 @@ namespace Parsek.Tests
         public void Wiring_ExemptionStampsAndHiddenPathAsksBeforeTheUnload()
         {
             string root = OptimizerRepeatPassSweepTests.RepoRoot();
-            string positioner = SourceTextCache.ReadAllText(Path.Combine(
-                root, "Source", "Parsek", "Controllers", "ParsekFlight.GhostPositioner.cs"));
+            string positioner = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                root, "Source", "Parsek", "Controllers", "ParsekFlight.GhostPositioner.cs")));
             int exempt = positioner.IndexOf(
                 "GhostPlaybackLogic.ShouldApplyWarpZoneHideExemption(", StringComparison.Ordinal);
             int clear = positioner.IndexOf("shouldHideMesh = false;", exempt, StringComparison.Ordinal);
@@ -182,8 +182,8 @@ namespace Parsek.Tests
             Assert.True(stamp < positioner.IndexOf("if (shouldHideMesh)", exempt, StringComparison.Ordinal),
                 "the stamp belongs inside the exemption branch");
 
-            string visuals = SourceTextCache.ReadAllText(Path.Combine(
-                root, "Source", "Parsek", "Ghost", "GhostPlaybackEngine.GhostVisuals.cs"));
+            string visuals = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                root, "Source", "Parsek", "Ghost", "GhostPlaybackEngine.GhostVisuals.cs")));
             int handler = visuals.IndexOf("private bool HandleHiddenGhostVisualState(", StringComparison.Ordinal);
             int keep = visuals.IndexOf(
                 "GhostPlaybackLogic.ShouldKeepWarpExemptGhostLoaded(", handler, StringComparison.Ordinal);

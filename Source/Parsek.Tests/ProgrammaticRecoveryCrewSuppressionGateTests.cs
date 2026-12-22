@@ -173,10 +173,10 @@ namespace Parsek.Tests
             // VesselSpawner, ParsekFlight and ParsekScenario are partial classes; each gate reads
             // every split file as one text.
             if (relPath == "Controllers/VesselSpawner.cs")
-                return VesselSpawnerSourceFiles.ReadAll(Path.GetDirectoryName(path));
+                return SourceScanText.StripCSharpComments(VesselSpawnerSourceFiles.ReadAll(Path.GetDirectoryName(path)));
             if (relPath == "Controllers/ParsekFlight.cs")
-                return ParsekFlightSourceFiles.ReadAll(Path.GetDirectoryName(path));
-            return ParsekScenarioSourceFiles.ReadText(path);
+                return SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadAll(Path.GetDirectoryName(path)));
+            return SourceScanText.StripCSharpComments(ParsekScenarioSourceFiles.ReadText(path));
         }
     }
 }

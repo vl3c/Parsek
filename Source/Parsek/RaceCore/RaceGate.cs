@@ -89,6 +89,9 @@ namespace Parsek
         /// <summary>The race mark of the current game; null when <see cref="HasRaceMark"/> is false.</summary>
         internal static RaceLink CurrentLink => current.Link;
 
+        /// <summary>Why the two answers are what they are: one of the reasons above.</summary>
+        internal static string CurrentReason => current.Reason;
+
         /// <summary>
         /// Pure: the two answers for a game whose race scenario node is <paramref name="raceNode"/>
         /// (null when it has none). A mark that does not read (a newer build's, a damaged one) is

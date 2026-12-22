@@ -412,7 +412,7 @@ namespace Parsek
             Mission backing, MissionThroughLineView view, List<MissionCompositionNode> compRoots,
             IReadOnlyList<Recording> committed)
         {
-            return MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+            return MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, compRoots, committed, backing.ExcludedIntervalKeys,
                 null, out _, out _, backing.SpanStartFloorUT);
         }
@@ -637,7 +637,7 @@ namespace Parsek
             // MissionLoopUnitBuilder actually spawns - so a watch target (and the "watching this
             // mission" check) never picks a vessel that the interval-level trim dropped from the
             // loop.
-            var windows = MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+            var windows = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, GetCompositionRoots(tree), committed, mission.ExcludedIntervalKeys,
                 null, out _, out _);
 

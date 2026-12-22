@@ -731,6 +731,22 @@ namespace Parsek.Tests
             }
         }
 
+        // The map, the far watch and the late-update pass read the host's lane: a positioner built
+        // with any other lane would fill caches and entries nothing re-applies.
+        [Fact]
+        public void HostsPositioner_IsBuiltOnTheHostsLane()
+        {
+            var flight = (ParsekFlight)System.Runtime.Serialization.FormatterServices
+                .GetUninitializedObject(typeof(ParsekFlight));
+            var field = typeof(ParsekFlightGhostPositioner).GetField(
+                "lane", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+            object positionersLane = field.GetValue(flight.Positioner);
+
+            Assert.NotNull(positionersLane);
+            Assert.Same(flight.Lane, positionersLane);
+        }
+
         // --- relative anchor focus tree ---
 
         [Fact]

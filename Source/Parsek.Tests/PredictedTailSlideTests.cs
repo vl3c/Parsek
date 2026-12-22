@@ -395,8 +395,8 @@ namespace Parsek.Tests
         {
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string orbit = System.IO.File.ReadAllText(System.IO.Path.Combine(
-                root, "Source", "Parsek", "Controllers", "ParsekFlightGhostPositioner.Orbit.cs"));
+            string orbit = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "Controllers", "ParsekFlightGhostPositioner.Orbit.cs")));
             int entry = orbit.IndexOf("void IGhostPositioner.PositionFromOrbit", StringComparison.Ordinal);
             int slide = orbit.IndexOf("PositionGhostOnPredictedTailSlide(", entry, StringComparison.Ordinal);
             int fallback = orbit.IndexOf("for (int i = 0; i < traj.OrbitSegments.Count; i++)", entry, StringComparison.Ordinal);

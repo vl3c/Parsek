@@ -457,7 +457,9 @@ namespace Parsek.Tests
         {
             List<StructureStep> steps = BuildDockingMissionLog(out _);
             double launchUT = steps[0].UT;
-            foreach (StructureStep s in steps.Where(x => x.UT - launchUT > 1.0))
+            List<StructureStep> inFlight = steps.Where(x => x.UT - launchUT > 1.0).ToList();
+            Assert.NotEmpty(inFlight);
+            foreach (StructureStep s in inFlight)
             {
                 Assert.DoesNotContain("Launch Pad", s.Location);
                 Assert.DoesNotContain("Shores", s.Location);
@@ -532,7 +534,7 @@ namespace Parsek.Tests
         public void DockingMission_TimeCells()
         {
             List<StructureStep> steps = Structural(BuildDockingMissionLog(out _));
-            string[] cells = StructureTimeFormatter.FormatStepTimes(steps, ut => "DATE");
+            string[] cells = StructureTimeFormatter.FormatStepTimes(steps, ut => "DATE", GameCalendar.StockKerbin);
             Assert.Equal("DATE", cells[0]);
             Assert.Equal("T+0:00:00", cells[1]);   // the clamps, at the launch moment
             Assert.Equal("T+0:00:13", cells[2]);   // 404.37 - 391.07
@@ -566,11 +568,33 @@ namespace Parsek.Tests
         [InlineData(13.3, "T+0:00:13")]
         [InlineData(59.999, "T+0:00:59")]
         [InlineData(3725.9, "T+1:02:05")]
-        [InlineData(100000.0, "T+27:46:40")]
+        [InlineData(100000.0, "T+4d 3:46:40")]
         [InlineData(-5.2, "T-0:00:05")]
-        public void FormatElapsed_IsHoursMinutesSeconds(double seconds, string want)
+        [InlineData(-45.0, "T-0:00:45")]
+        [InlineData(180.0, "T+0:03:00")]
+        [InlineData(5 * 3600.0, "T+5:00:00")]
+        [InlineData(21599.9, "T+5:59:59")]
+        [InlineData(40 * 21600.0, "T+40d 0:00:00")]
+        [InlineData((2 * 426 + 370) * 21600.0 + 6678.5, "T+2y 370d 1:51:18")]
+        [InlineData(2 * 426 * 21600.0 + 6678, "T+2y 0d 1:51:18")]
+        [InlineData(426 * 21600.0 - 1, "T+425d 5:59:59")]
+        [InlineData(426 * 21600.0, "T+1y 0d 0:00:00")]
+        public void FormatElapsed_IsYearsDaysAndTheClock(double seconds, string want)
         {
-            Assert.Equal(want, StructureTimeFormatter.FormatElapsed(seconds));
+            Assert.Equal(want, StructureTimeFormatter.FormatElapsed(seconds, GameCalendar.StockKerbin));
+        }
+
+        // catches: the Earth calendar (stock's KERBIN_TIME off) split into Kerbin days, and a
+        // calendar never set dividing by zero.
+        [Theory]
+        [InlineData(100000.0, 86400, "T+1d 3:46:40")]
+        [InlineData(86399.0, 86400, "T+23:59:59")]
+        [InlineData(365 * 86400.0 - 1, 86400, "T+364d 23:59:59")]
+        [InlineData(365 * 86400.0, 86400, "T+1y 0d 0:00:00")]
+        [InlineData(100000.0, 0, "T+4d 3:46:40")]
+        public void FormatElapsed_FollowsTheCalendarHandedIn(double seconds, int day, string want)
+        {
+            Assert.Equal(want, StructureTimeFormatter.FormatElapsed(seconds, day == 0 ? default(GameCalendar) : GameCalendar.Stock(day == 21600)));
         }
 
         // catches: a culture-formatted elapsed cell (the xUnit host runs under the OS
@@ -582,9 +606,9 @@ namespace Parsek.Tests
             try
             {
                 Thread.CurrentThread.CurrentCulture = new CultureInfo("ar-SA");
-                Assert.Equal("T+1:02:05", StructureTimeFormatter.FormatElapsed(3725.9));
+                Assert.Equal("T+1:02:05", StructureTimeFormatter.FormatElapsed(3725.9, GameCalendar.StockKerbin));
                 Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
-                Assert.Equal("T+1:02:05", StructureTimeFormatter.FormatElapsed(3725.9));
+                Assert.Equal("T+1:02:05", StructureTimeFormatter.FormatElapsed(3725.9, GameCalendar.StockKerbin));
             }
             finally
             {
@@ -603,7 +627,7 @@ namespace Parsek.Tests
                 new StructureStep { UT = 1061 },
             };
             string[] cells = StructureTimeFormatter.FormatStepTimes(
-                steps, ut => "D" + ut.ToString("F0", CultureInfo.InvariantCulture));
+                steps, ut => "D" + ut.ToString("F0", CultureInfo.InvariantCulture), GameCalendar.StockKerbin);
             Assert.Equal(new[] { "-", "D1000", "T+0:00:00", "T+0:01:01" }, cells);
         }
 

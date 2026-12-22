@@ -127,7 +127,7 @@ namespace Parsek.Tests
         }
 
         private static string GhostSource(string file)
-            => File.ReadAllText(Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", file))).Replace("\r\n", "\n");
+            => SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", file)))).Replace("\r\n", "\n");
     }
 }
