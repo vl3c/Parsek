@@ -3056,6 +3056,25 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Who sits in a ship the Space Center brings back: the kerbals who flew it, as in a flight
+        /// and in the Tracking Station. A kerbal held by this flight takes his own seat, whoever
+        /// stands in for him today (being aboard is where the flight left him; the recovery ends his
+        /// hold). A seat a stand-in flew is recorded under its owner's name and goes back to that
+        /// stand-in: the owner was not aboard and his own flight may still be ahead. The spawn
+        /// primitives then check every name alike: a dead kerbal and one already aboard another
+        /// ship leave their seat empty, and one missing from the roster is made again.
+        /// </summary>
+        internal static void SeatRecordedCrew(ConfigNode spawnSnapshot, Recording rec, int recIdx)
+        {
+            int standIns = KerbalsModule.SeatStandInsWhoFlew(spawnSnapshot, $"KSC spawn #{recIdx}");
+            List<string> seated = CrewInventorySnapshot.CollectSeatedCrew(spawnSnapshot);
+            if (seated.Count > 0)
+                ParsekLog.Info("KSCSpawn",
+                    $"Crew seats for #{recIdx} \"{rec.VesselName}\": the crew who flew it: " +
+                    $"{string.Join(", ", seated.ToArray())} (standIns={standIns})");
+        }
+
         private static void SpawnAtKscEnd(Recording rec, int recIdx, bool replacedStaleVessel)
         {
             if (!replacedStaleVessel
@@ -3098,36 +3117,7 @@ namespace Parsek
             ChainTipRouteCargo.ApplyToSpawnCopy(
                 spawnSnapshot, rec, $"KSC spawn #{recIdx} ({rec.VesselName})");
 
-            // Bug #167: apply crew swap directly on the KSC spawn snapshot because
-            // there is no loaded vessel for SwapReservedCrewInFlight to target here.
-            // The roster-status resolver keeps a stand-in who is already
-            // Assigned aboard a live vessel out of the spawn snapshot (the
-            // seat is left empty) - writing them in would seat the same
-            // kerbal on two vessels at once when the ProtoVessel loads.
-            // Null roster (defensive, not expected at KSC): pass a null
-            // resolver to keep the legacy blind swap rather than emptying
-            // every reserved seat with a misleading "not in roster" reason.
-            // An EVA vessel is the kerbal himself, so the swap never leaves his seat empty: when
-            // his stand-in is away he comes back himself, as the in-flight end spawn brings him.
-            var replacements = CrewReservationManager.CrewReplacements;
-            if (replacements.Count > 0)
-            {
-                var kscRoster = HighLogic.CurrentGame?.CrewRoster;
-                Func<string, ProtoCrewMember.RosterStatus?> statusResolver =
-                    kscRoster == null
-                        ? (Func<string, ProtoCrewMember.RosterStatus?>)null
-                        : name => kscRoster[name]?.rosterStatus;
-                int swapped = CrewReservationManager.SwapReservedCrewInSnapshot(
-                    spawnSnapshot, replacements, statusResolver, out int seatsCleared);
-                if (swapped > 0 || seatsCleared > 0)
-                    ParsekLog.Info("KSCSpawn",
-                        $"Crew swap applied to snapshot for #{recIdx} \"{rec.VesselName}\": " +
-                        $"{swapped} crew replaced, {seatsCleared} seat(s) left empty before spawn");
-                else
-                    ParsekLog.Verbose("KSCSpawn",
-                        $"Crew swap: {replacements.Count} reservation(s) exist but " +
-                        $"no seat changed in snapshot for #{recIdx} \"{rec.VesselName}\"");
-            }
+            SeatRecordedCrew(spawnSnapshot, rec, recIdx);
 
             // Correct unsafe snapshot situation before spawning (#169).
             // Same guard as SpawnOrRecoverIfTooClose - prevents on-rails pressure destruction.

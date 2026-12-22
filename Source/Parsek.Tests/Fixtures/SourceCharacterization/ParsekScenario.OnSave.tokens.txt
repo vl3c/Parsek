@@ -99,6 +99,8 @@ A:savePhase
 S:"saved-at-ut"
 C:SavedAtUTStamp.Write
 C:ReadLoadedFlightStateUTRaw
+C:RewatchVisitStamp.Write
+C:RewatchHooks.CallVisitStampTicks
 A:savePhase
 S:"save-format"
 C:SaveFormat.StampScenarioNode

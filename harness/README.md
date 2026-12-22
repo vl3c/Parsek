@@ -3017,6 +3017,10 @@ step-level key `relaunchAfter`:
   opens that file with no sharing before it launches the next boot and lets it go once the
   next boot's `LoadGame` has answered (lane MRW-19: another program uses a file of the save).
   That `LoadGame` may expect `REJECTED`. The lock is real on Windows only.
+- `relaunchAddSeconds = <seconds>` on the same step (optional): between the boots run.py adds
+  that to the clock of the run save's `persistent.sfs` (FLIGHTSTATE's own `UT`) and changes
+  nothing else: a save played on while Parsek was not installed (lane MRW-20).
+
 - `holdFile = "<path inside the save folder>"` on ANY seam step, one-boot lanes included
   (optional): run.py opens that file with no sharing before it writes the step's command and
   lets it go once the step has answered (lane QL-20: another program uses a recording's file

@@ -55,9 +55,9 @@ id = "EVA-6-placed-part-spawn-after-rewind"
 # fix the spawn decision's #114 safety net (GhostPlaybackLogic.IsNonLeafInTree) read the
 # placement's branch point, which names the kerbal as its parent, as "branched into a
 # continuation" and never spawned him (`Spawn not needed ... non-leaf in tree`, forbidden
-# below). His spawned vessel carries a stand-in (`Snapshot swap: 'Jebediah Kerman' ->
-# '<stand-in>'`): the fixture's Kerbal X tree still reserves Jeb open-ended (Aboard) because
-# his EVA out of it is unrecorded here, so the ordinary D12 crew swap applies. Not asserted.
+# below). He is held here (the fixture's Kerbal X tree reserves him open-ended, Aboard, because
+# his EVA out of it is unrecorded) and comes back as himself since 2026-12-22 (todo
+# REWIND-CREW-XP-LOST-TO-STAND-IN; his stand-in got the seat before). Asserted below, by the restore line taken over from EVA-7.
 #
 # READING RUNS. `2026-09-26_2042` (EVA-4 host): INVALID, Jeb splashed down at sea, see
 # HOST. `2026-09-26_2058` (this host): every step OK, PARSEK-FAIL on three spec gaps, no
@@ -205,7 +205,7 @@ required = [
   "\\[CrewInventory\\] CaptureFromLiveVessel: captured 1 crew inventory\\(ies\\) \\(1 from live module\\) for pid=[0-9]+ vessel='Jebediah Kerman'",
   # RESTORE, inside Jeb's KSC spawn: the recorded ONE-part inventory (post-placement), not
   # the TWO-part roster the rewind restored.
-  "\\[KSCSpawn\\] Attempting spawn for #([0-9]+) \\\"Jebediah Kerman\\\" \\(id=[0-9a-f]+\\)[\\s\\S]*?\\[CrewInventory\\] ApplyToRosterKerbal: '[^'\\r\\n]+' roster inventory replaced \\(storedParts=1, droppedLiveInstance=(?:True|False)\\)[\\s\\S]*?\\[CrewInventory\\] RestoreForSpawn: '[^'\\r\\n]*' seated=1 restored=1 noEntry=0 applyFailed=0 unseated=0 \\((?:SpawnAtPosition|RespawnVessel)\\)[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #\\1 \\\"Jebediah Kerman\\\" pid=[0-9]+ sit=LANDED",
+  "\\[KSCSpawn\\] Attempting spawn for #([0-9]+) \\\"Jebediah Kerman\\\" \\(id=[0-9a-f]+\\)[\\s\\S]*?\\[KSCSpawn\\] Crew seats for #\\1 \\\"Jebediah Kerman\\\": the crew who flew it: Jebediah Kerman \\(standIns=0\\)[\\s\\S]*?\\[CrewInventory\\] ApplyToRosterKerbal: 'Jebediah Kerman' roster inventory replaced \\(storedParts=1, droppedLiveInstance=(?:True|False)\\)[\\s\\S]*?\\[CrewInventory\\] RestoreForSpawn: '[^'\\r\\n]*' seated=1 restored=1 noEntry=0 applyFailed=0 unseated=0 \\((?:SpawnAtPosition|RespawnVessel)\\)[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #\\1 \\\"Jebediah Kerman\\\" pid=[0-9]+ sit=LANDED",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
