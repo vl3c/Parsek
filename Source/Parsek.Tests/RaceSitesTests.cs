@@ -153,18 +153,6 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 454.0, 454.0 }, kerbin.Lowered);
         }
 
-        /// <summary>A break in the built scene is a warning; the scene's other work goes on.</summary>
-        [Fact]
-        public void PlacesThatCannotBeRead_AreAWarning()
-        {
-            kerbin.Fails = "reread-places";
-            kerbin.Throws = true;
-            RaceSites.RereadPlaces("FLIGHT");
-            Assert.Equal(new[] { "FLIGHT" }, kerbin.Reread);
-            Assert.Contains("[WARN][RaceSites] Places not read again: scene=FLIGHT InvalidOperationException: broke reread-places",
-                Assert.Single(SitesLines()));
-        }
-
         [Fact]
         public void ASinglePlayerSession_LogsNothing_AndTouchesNothing()
         {

@@ -22,6 +22,10 @@ namespace Parsek
             turnedZ = x * sin + z * cos;
         }
 
+        /// <summary>The longitude <paramref name="degreesEast"/> of another, from -180 to 180.</summary>
+        internal static double LongitudeEast(double longitude, double degreesEast)
+            => LaunchAreaGeometry.WrappedDeltaLongitudeDegrees(longitude + degreesEast, 0.0);
+
         /// <summary>Latitude and longitude of a point of that frame; NaN for the centre.</summary>
         internal static void LatLonOf(double x, double y, double z, out double latitude, out double longitude)
         {

@@ -13,7 +13,6 @@ namespace Parsek.Tests
 
         /// <summary>Where the working space center stands.</summary>
         internal int Home;
-        internal readonly List<string> Reread = new List<string>();
         internal readonly List<double> Lowered = new List<double>();
         internal bool CameraStands = true;
 
@@ -54,12 +53,6 @@ namespace Parsek.Tests
             Steps.Add("move-home-back");
             Outcome("move-home-back");
             Home = 0;
-        }
-
-        public void RereadPlaces(string scene)
-        {
-            Reread.Add(scene);
-            Outcome("reread-places");
         }
 
         public bool LowerCamera(double meters)
@@ -193,6 +186,10 @@ namespace Parsek.Tests
         public void TheSpaceCenterOfASite(int slot, double angle, double offset)
         {
             Assert.Equal(angle, SitePlacementMath.CityAngle(-15.0, Site(slot)), 6);
+            Assert.Equal(Site(slot).CentreLongitude,
+                SitePlacementMath.LongitudeEast(SiteRow.StockCentreLongitude, Site(slot).LongitudeShift), 9);
+            Assert.Equal(SiteRow.StockCentreLongitude,
+                SitePlacementMath.LongitudeEast(Site(slot).CentreLongitude, -Site(slot).LongitudeShift), 9);
             Assert.Equal(offset, 42.7 + Site(slot).HeightAboveStockMeters, 9);
         }
 
