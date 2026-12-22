@@ -74,6 +74,15 @@ namespace Parsek.Tests
             Calls.Add("ClearSceneChangeTransientState");
         }
 
+        public int CompletePendingRewindPointWrites(string reason)
+        {
+            Calls.Add("CompletePendingRewindPointWrites:" + reason);
+            TreeAtRewindPointWrite = activeTree;
+            return 0;
+        }
+
+        public RecordingTree TreeAtRewindPointWrite;
+
         public void FlushPendingSplits(string reason)
         {
             Calls.Add("FlushPendingSplits:" + reason);
@@ -463,6 +472,25 @@ namespace Parsek.Tests
             int ut = host.IndexOf("CurrentUniversalTime");
             Assert.True(clear >= 0 && ut > clear);
             Assert.True(PendingTreeSlot.HasPendingTree);
+        }
+
+        /// <summary>Todo RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT, main-menu residual: the
+        /// main-menu commit finalizes the tree in the LoadScene prefix, before the scene-exit
+        /// handler that writes the pending rewind points, so this entry writes them.</summary>
+        [Fact]
+        public void SceneExit_CallbackEntry_WritesPendingRewindPointsWhileTheTreeIsActive()
+        {
+            AutoMerge(true);
+            var tree = Tree(Rec("a"));
+            var (host, flow) = Flow(tree);
+
+            flow.FinalizeTreeOnSceneChangeForCallback(GameScenes.MAINMENU);
+
+            int flush = host.IndexOf("FlushPendingSplits:FinalizeTreeOnSceneChangeForCallback:MAINMENU");
+            int write = host.IndexOf("CompletePendingRewindPointWrites:FinalizeTreeOnSceneChangeForCallback:MAINMENU");
+            int clear = host.IndexOf("ClearSceneChangeTransientState");
+            Assert.True(flush >= 0 && write > flush && clear > write);
+            Assert.Same(tree, host.TreeAtRewindPointWrite);
         }
 
         // ================= scene-exit finalize: recorders and teardown =================
