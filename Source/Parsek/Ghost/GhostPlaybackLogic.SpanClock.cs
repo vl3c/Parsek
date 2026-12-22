@@ -2905,7 +2905,8 @@ namespace Parsek
                     i, unitCycle, descentPhase, liveUT, dscEntryUT, dscTriggerUT,
                     unit.RecordedDeorbitUT, unit.DescentEndUT, unit.CadenceSeconds,
                     unit.DestinationBodyRotationPeriodSeconds,
-                    ResolveDescentCaptureShiftSeconds(unit, unitCycle));
+                    ResolveDescentCaptureShiftSeconds(unit, unitCycle),
+                    ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle));
 
                 if (renderDescent)
                 {

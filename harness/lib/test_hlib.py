@@ -11640,6 +11640,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PHC-0-station-phasing-coast-record.toml": "tier=operator by the calibration discipline (authored 2026-12-20 on branch claude/route-fixture-t50f, LIVE-PROVEN 2026-12-20 `2026-12-20_1335` PASS attempt 1, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 T5.0f (plan-route-destination-lock step 4) on station-pair-lko: the fixture producer for station-phasing-recorded, a tug that loads 75 Ore at Station A, flies a phasing transfer with a 2.5-lap on-rails coast to Station B (phased 0.262 rad ahead by the seam SetVesselOrbit op=shift) and delivers 75 there; harvested into station-phasing-recorded; owed: the ordinary promotion call",
         "PHC-1-station-direct-coast-record.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch claude/project-thread-3n1blr, LIVE-PROVEN 2026-12-22 `2026-12-22_0559` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 T5.0f (plan-route-destination-lock step 5) on station-pair-lko: the fixture producer for station-direct-recorded, PHC-0's mission with phasingCoastLaps = 0, a tug that loads 75 Ore at Station A, flies a direct transfer whose on-rails coast is 0.45 of a lap to Station B (phased 0.061 rad ahead by the seam) and delivers 75 there; harvested into station-direct-recorded",
         "RDK-0-redock-transfer-record.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2039` PASS on its fifth flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5) on station-pair-lko: the fixture producer for bdock-redock-transfer-recorded, a tug that loads 75 Ore at Station A, delivers 75 to Station B, re-docks with B and takes 30 back (seam PartAction transfer amount=30); harvested into bdock-redock-transfer-recorded",
+        "IR-14-route-on-off-back-to-save.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch claude/project-thread-3n1blr, LIVE-PROVEN 2026-12-22 `2026-12-22_0917` PASS on its first flight, tag `flown`), NOT debt; todo ROUTE-STATE-KEPT-WHEN-GOING-BACK on rover-route-recorded: a route never switched on before a launch, switched on in the flight and reverted is off again and flies nothing, and a route on in a launch's rewind save, paused after it, is on again after Rewind-to-Launch with one run at its next dock and none before; owed: the ordinary promotion call",
         "IR-6b-route-warp-runs-folded.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch claude/project-thread-3n1blr, LIVE-PROVEN 2026-12-22 `2026-12-22_0502` PASS on its first flight, tag `flown`), NOT debt; plan-route-warp-catch-up.md step 5 on bdock-redock-transfer-recorded with the origin full and the destination empty: a 50x warp and then one time jump fly the same four runs into one stored row and one Route History row, unchanged by a cold load, and run 5 at normal speed keeps its own rows; owed: the ordinary promotion call",
         "RDK-1-redock-route-net-delivery.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2053` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 1) on bdock-redock-transfer-recorded: one stop at Station B over both dock windows with netDelivery=[Ore:45], the run ending at the first dock, one FIRED send-once cycle",
         "RDK-2-redock-bounce-route-offered.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2008` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 2) on station-pair-lko: a bounce dock at Station B with nothing moved, then the real dock and delivery, gating one folded visit, an eligible one-stop route ending at the first dock and one sent run of 75 Ore",
@@ -32502,6 +32503,40 @@ class RelaunchStepTests(unittest.TestCase):
                             for e in errs), errs)
         errs = self._errors([dict(self.LOAD, relaunchHoldFile="x.txt"), self.QUIT])
         self.assertTrue(any("only a relaunchAfter step" in e for e in errs), errs)
+
+    def _hold_errors(self, steps):
+        labels = {s["label"]: i for i, s in enumerate(steps) if "label" in s}
+        return hlib.validate_hold_file_steps(steps, labels)
+
+    def test_the_step_hold_takes_a_plain_path_and_an_earlier_handle(self):
+        listing = {"cmd": "ListHandles", "args": {"kind": "active"}, "label": "a",
+                   "expect": "OK"}
+        save = {"cmd": "SaveGame", "args": {"name": "quicksave"}, "expect": "OK"}
+        held = dict(save, holdFile="Parsek/Recordings/${a.bg0rec}.prec")
+        self.assertEqual([], self._hold_errors([self.LOAD, listing, held, self.QUIT]))
+        self.assertEqual([], self._hold_errors([dict(self.LOAD, holdFile="persistent.sfs")]))
+        for bad in ("", "/abs", "../up", "a\\b", "../${a.bg0rec}", "${a.}", "${runSave}", 3,
+                    None):
+            errs = self._hold_errors([self.LOAD, listing, dict(save, holdFile=bad)])
+            self.assertTrue(any("plain relative path" in e for e in errs), (bad, errs))
+        errs = self._hold_errors([self.LOAD, held, listing, self.QUIT])
+        self.assertTrue(any("not EARLIER" in e for e in errs), errs)
+        errs = self._hold_errors([{"phase": "mission", "holdFile": "a.txt"}])
+        self.assertTrue(any("mission-phase step" in e for e in errs), errs)
+
+    def test_the_step_hold_never_overlaps_a_hold_between_the_boots(self):
+        steps = [self.LOAD, self._abandon(relaunchHoldFile="a.txt"),
+                 dict(self.LOAD, holdFile="b.txt"), self.QUIT]
+        self.assertTrue(any("one file is held at a time" in e
+                            for e in self._hold_errors(steps)))
+        steps[1] = self._abandon()
+        self.assertEqual([], self._hold_errors(steps))
+
+    def test_validate_spec_reads_the_step_hold(self):
+        spec = load_spec("MRW-4-rewatch-crash-recovery.toml")
+        spec["driver"]["steps"][0]["holdFile"] = "../persistent.sfs"
+        res = hlib.validate_spec(spec, load_registry())
+        self.assertTrue(any("holdFile" in e for e in res.errors), res.errors)
 
     def test_mission_steps_and_autorun_are_refused(self):
         mission = {"phase": "mission", "expect": "MISSION-OK", "relaunchAfter": "kill"}
