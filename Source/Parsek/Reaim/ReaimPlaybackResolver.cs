@@ -7,8 +7,8 @@ namespace Parsek.Reaim
     // Per-window playback resolver for re-aimed interplanetary loops (docs/dev/plans/
     // reaim-interplanetary-transfers.md, Phase 3c). Called once per frame per re-aim loop member from
     // the trajectory-substitution seam (flight) and the map / Tracking Station orbit path, and on
-    // demand by the span clock and the route delivery clock. It maps the live clock to a synodic
-    // window index, synthesizes that window's heliocentric transfer (live Lambert + PatchedConics),
+    // demand by the span clock and the route delivery clock. The caller names the window by the copy
+    // it draws (GhostPlaybackLogic.ResolveDrawnReaimWindow); the resolver synthesizes that window's heliocentric transfer (live Lambert + PatchedConics),
     // assembles the recorded-span OrbitSegment list, wraps it in a ReaimedTrajectory, and CACHES the
     // result by (member, plan digest, window) so the expensive Lambert/CalculatePatch run happens once
     // per window (never on the per-frame hot path). A reader that never drew the window (a cold route
@@ -349,10 +349,10 @@ namespace Parsek.Reaim
         /// <summary>
         /// Resolves the playback trajectory for one re-aim loop member this frame. Returns the per-window
         /// <see cref="ReaimedTrajectory"/> when the window's transfer synthesizes, or
-        /// <paramref name="inner"/> (the recorded trajectory) on a window miss / pre-first-window. Never
-        /// returns null. <paramref name="windowIndex"/> is the resolved synodic window (or -1 before the
-        /// first window). The unit's phase-anchor / span / cadence are the SAME values the engine uses to
-        /// compute its loop cycle, so this window index matches the engine's per-member cycle exactly.
+        /// <paramref name="inner"/> (the recorded trajectory) on a window miss or a negative
+        /// <paramref name="window"/>. Never returns null. <paramref name="window"/> is the drawn copy's
+        /// (<see cref="GhostPlaybackLogic.ResolveDrawnReaimWindow"/>); <paramref name="windowIndex"/> is
+        /// that window again, or -1 when it is negative or the member is never re-aimed.
         /// <paramref name="member"/> is the unit's key for this member (computed from
         /// <paramref name="inner"/>'s segments when the unit was built).
         /// </summary>
@@ -361,8 +361,7 @@ namespace Parsek.Reaim
             IPlaybackTrajectory inner,
             ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule,
-            double unitPhaseAnchorUT, double unitSpanStartUT, double unitSpanEndUT, double unitCadenceSeconds,
-            double currentUT,
+            long window,
             out long windowIndex)
         {
             if (inner == null)
@@ -373,8 +372,7 @@ namespace Parsek.Reaim
             // The member's OWN recorded segments are the substitution base: only this member's
             // heliocentric leg (if any) is re-aimed; its body-relative segments pass through.
             if (TryResolveWindowEntry(member, inner.OrbitSegments, plan, schedule,
-                    unitPhaseAnchorUT, unitSpanStartUT, unitSpanEndUT, unitCadenceSeconds, currentUT,
-                    out CacheEntry resolved, out windowIndex)
+                    window, out CacheEntry resolved, out windowIndex)
                 && resolved.Segments != null)
             {
                 // Re-time the in-capture PartEvents by the SAME shift the capture OrbitSegment moved (review
@@ -402,50 +400,47 @@ namespace Parsek.Reaim
 
         /// <summary>
         /// <see cref="TryResolveWindowSegments(in ReaimMemberKey, IReadOnlyList{OrbitSegment},
-        /// ReaimMissionPlan, ReaimWindowPlanner.ReaimWindowSchedule, double, double, double, double,
-        /// double, out List{OrbitSegment}, out long)"/> for a caller with no loop unit (the in-game
-        /// tests; the member's key is computed on every call).
+        /// ReaimMissionPlan, ReaimWindowPlanner.ReaimWindowSchedule, long, out List{OrbitSegment},
+        /// out long)"/> for a caller with no loop unit (the in-game tests; the member's key is
+        /// computed on every call).
         /// </summary>
         internal bool TryResolveWindowSegments(
             string memberId,
             IReadOnlyList<OrbitSegment> memberSegments,
             ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule,
-            double unitPhaseAnchorUT, double unitSpanStartUT, double unitSpanEndUT, double unitCadenceSeconds,
-            double currentUT,
+            long window,
             out List<OrbitSegment> segments, out long windowIndex)
         {
             return TryResolveWindowSegments(
                 ReaimMemberKey.Compute(memberId, memberSegments, plan, schedule),
-                memberSegments, plan, schedule, unitPhaseAnchorUT, unitSpanStartUT, unitSpanEndUT,
-                unitCadenceSeconds, currentUT, out segments, out windowIndex);
+                memberSegments, plan, schedule, window, out segments, out windowIndex);
         }
 
         /// <summary>
         /// Resolves the re-aimed OrbitSegment list for one re-aim member at the current frame, or false
-        /// (keep the faithful recorded segments) on a window miss / pre-first-window. Shared by the flight
+        /// (keep the faithful recorded segments) on a window miss or a negative window. Shared by the flight
         /// engine (which wraps the list in a <see cref="ReaimedTrajectory"/>) AND the map-presence /
-        /// tracking-station orbit path (which searches the list at the recorded-span effUT). The window is
-        /// mapped from the LIVE <paramref name="currentUT"/> using the SAME span-clock + unit fields the
-        /// engine uses, so flight and map resolve the IDENTICAL window. Cached by (member, digest, window)
+        /// tracking-station orbit path (which searches the list at the recorded-span effUT). Both take
+        /// <paramref name="window"/> from the drawn copy (<see cref="GhostPlaybackLogic.ResolveDrawnReaimWindow"/>),
+        /// so flight and map resolve the IDENTICAL window. Cached by (member, digest, window)
         /// so the live Lambert / CalculatePatch solve runs only when the window advances.
-        /// <paramref name="windowIndex"/> is the resolved synodic window (or -1 before the first window).
+        /// <paramref name="windowIndex"/> is <paramref name="window"/> again, or -1 when it is negative or
+        /// the member is never re-aimed.
         /// </summary>
         internal bool TryResolveWindowSegments(
             in ReaimMemberKey member,
             IReadOnlyList<OrbitSegment> memberSegments,
             ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule,
-            double unitPhaseAnchorUT, double unitSpanStartUT, double unitSpanEndUT, double unitCadenceSeconds,
-            double currentUT,
+            long window,
             out List<OrbitSegment> segments, out long windowIndex)
         {
             segments = null;
             if (!TryResolveWindowEntry(member, memberSegments, plan, schedule,
-                    unitPhaseAnchorUT, unitSpanStartUT, unitSpanEndUT, unitCadenceSeconds, currentUT,
-                    out CacheEntry entry, out windowIndex)
+                    window, out CacheEntry entry, out windowIndex)
                 || entry.Segments == null)
-                return false; // ineligible / pre-first-window / failed build / window miss => faithful
+                return false; // ineligible / negative window / failed build / window miss => faithful
             segments = entry.Segments;
             return true;
         }
@@ -455,8 +450,7 @@ namespace Parsek.Reaim
             IReadOnlyList<OrbitSegment> memberSegments,
             ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule,
-            double unitPhaseAnchorUT, double unitSpanStartUT, double unitSpanEndUT, double unitCadenceSeconds,
-            double currentUT,
+            long window,
             out CacheEntry entry, out long windowIndex)
         {
             entry = default(CacheEntry);
@@ -464,17 +458,12 @@ namespace Parsek.Reaim
             if (!member.Eligible)
                 return false;
 
-            // Map the live clock to the synodic window index using the SAME span-clock the engine uses
-            // (schedule == null => uniform cadence path; cadence is the synodic period set by the builder).
-            if (!GhostPlaybackLogic.TryComputeSpanLoopUT(
-                    currentUT, unitPhaseAnchorUT, unitSpanStartUT, unitSpanEndUT, unitCadenceSeconds,
-                    out double _, out long cycleIndex, out bool _, schedule: null))
-            {
-                // Parked before the first window: nothing renders yet, keep the faithful surface.
-                return false;
-            }
-            windowIndex = cycleIndex;
-            return TryGetOrBuildEntry(member, memberSegments, plan, schedule, cycleIndex, out entry);
+            // The caller asks by the drawn copy's window (GhostPlaybackLogic.ResolveDrawnReaimWindow);
+            // the resolver never maps a UT to a window itself.
+            if (window < 0)
+                return false; // no copy of the loop, or one drawn from the recording
+            windowIndex = window;
+            return TryGetOrBuildEntry(member, memberSegments, plan, schedule, window, out entry);
         }
 
         // Shared lookup/build/cache core, keyed by (memberId, digest, window). BuildWindowSegments is

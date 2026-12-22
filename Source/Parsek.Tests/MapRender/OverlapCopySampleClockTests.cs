@@ -808,11 +808,13 @@ namespace Parsek.Tests.MapRender
         // ------------------------------------------------------------------ wiring
 
         [Fact]
-        public void Wiring_CopiesUseRecordedSegments_AndEveryLiveCopyPathRefreshes_SourceGate()
+        public void Wiring_CopiesUseTheirOwnWindow_AndEveryLiveCopyPathRefreshes_SourceGate()
         {
             string driver = Source("MapRender", "ShadowRenderDriver.cs");
-            // The re-aim window is the primary cycle's; a copy never takes it.
-            Assert.Contains("overlapCopy ? recorded : GhostMapPresence.ResolveEffectiveMapOrbitSegments(", driver);
+            // A copy asks for its own cycle's re-aim window, never the primary's.
+            Assert.Contains("overlapCopy && GhostMapPresence.TryGetOverlapCycleForPid(pid, out _, out long ownCycle) "
+                + "? ownCycle : GhostPlaybackLogic.PrimaryCopyCycle", driver);
+            Assert.Contains("idx, traj.RecordingId, recorded, currentUT, units, out long windowIndex, copyCycle)", driver);
             Assert.Contains("ownClock ? ChainSampler.SampleAtOwnClock(chain, ownClockUT)", driver);
 
             const string call = "RefreshOverlapCopyOrbit(";

@@ -1332,6 +1332,9 @@ namespace Parsek
             bool suppressGhosts, bool suppressVisualFx,
             double secondaryLoopUT, long secondaryCycle)
         {
+            // The slot's trajectory is the continuing instance N's window; this ghost flies N+1's.
+            traj = CopyTrajectory(index, traj, secondaryCycle);
+
             // Warp suppression: the secondary is the in-SOI launching ghost (moving), so hide its MESH at high warp
             // (mirrors the moving overlap-mesh gate). Destroy it so it re-spawns cleanly when warp drops.
             if (suppressGhosts && GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(ctx.warpRate, traj, secondaryLoopUT))

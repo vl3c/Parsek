@@ -770,6 +770,16 @@ namespace Parsek
         {
             if (m == null || string.IsNullOrEmpty(newName) || string.Equals(m.Name, newName, StringComparison.Ordinal))
                 return;
+            // Stock's ConfigNode reader cuts a value at "//", so the name would come back
+            // shortened on the next load (todo FOLDER-NAME-DOUBLE-SLASH).
+            if (RecordingGroupStore.ContainsConfigNodeComment(newName))
+            {
+                if (!SuppressLogging)
+                    ParsekLog.Warn("Mission",
+                        $"Rename of mission '{m.Name}' (tree={m.TreeId}) refused: the name holds \"//\", " +
+                        "which the save file would cut");
+                return;
+            }
             string old = m.Name;
             m.Name = newName;
             if (!SuppressLogging)

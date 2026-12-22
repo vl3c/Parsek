@@ -241,7 +241,7 @@ namespace Parsek.Logistics
         /// ordinal). A null/empty reason is treated as PLAYER intent for
         /// backward compatibility with legacy rows.
         /// </summary>
-        private static bool IsAutoLifecycleRow(RouteEvent a)
+        internal static bool IsAutoLifecycleRow(RouteEvent a)
         {
             string reason = a.RouteEndpointReason;
             if (string.IsNullOrEmpty(reason))
@@ -252,7 +252,9 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Derives a KEPT route's timeline-correct pause state at a rewind
-        /// cutoff from the KEPT route events (route-timeline events): the LATEST
+        /// cutoff from the KEPT route events (route-timeline events). It stands only for a
+        /// route the loaded save does not hold: every other kept route then takes its status
+        /// from the save's own copy (<c>RouteLoadReconcile.RestorePlayerStateFromSave</c>). The LATEST
         /// PLAYER-DRIVEN <see cref="RouteEventType.RoutePaused"/> /
         /// <see cref="RouteEventType.RouteResumed"/> row for
         /// <paramref name="routeId"/> wins.
@@ -408,7 +410,9 @@ namespace Parsek.Logistics
         /// Unconditionally clears the armed one-shot flags
         /// (<see cref="Route.PauseAfterCurrentCycle"/>,
         /// <see cref="Route.SendOnceArmed"/>) on a KEPT route at rewind.
-        /// Armed one-shots do not survive time travel: the flags carry no
+        /// A route the loaded save holds takes the save's own flags back afterwards
+        /// (<c>RouteLoadReconcile.RestorePlayerStateFromSave</c>); for any other
+        /// route an armed one-shot does not survive time travel: the flags carry no
         /// timestamp, so there is no way to tell whether the arm happened
         /// before or after the cutoff — and an arm that survived a rewind
         /// would pause (or stamp Send Once provenance on) a re-flown cycle

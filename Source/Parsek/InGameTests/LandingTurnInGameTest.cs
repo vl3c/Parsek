@@ -164,13 +164,10 @@ namespace Parsek.InGameTests
             int turned = 0;
             double worstLanErr = 0.0;
             string firstFail = null;
-            double span = spanEnd - spanStart;
             for (int k = 0; k < Windows; k++)
             {
-                double liveUT = sched.PhaseAnchorUT + k * sched.CadenceSeconds + 0.5 * span;
                 bool ok = resolver.TryResolveWindowSegments(
-                    key, members, plan, sched, sched.PhaseAnchorUT, spanStart, spanEnd, sched.CadenceSeconds,
-                    liveUT, out List<OrbitSegment> drawn, out long window);
+                    key, members, plan, sched, k, out List<OrbitSegment> drawn, out long window);
                 if (!ok || window != k
                     || !resolver.TryGetWindowDecision(key, members, plan, sched, k, out ReaimPlaybackResolver.WindowDecision d)
                     || !d.Reaimed || d.OrbitArrivalTurnDeg == 0.0)

@@ -944,12 +944,12 @@ namespace Parsek.Tests
         public void DiscardIntent_ConsumeAndClear_DropTheTarget()
         {
             DiscardReFlyLoadIntent.Arm(RevertTarget.Prelaunch, "sess-a");
-            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.EDITOR, "test", out RevertTarget consumed));
+            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.EDITOR, "test", out RevertTarget consumed, out _));
             Assert.Equal(RevertTarget.Prelaunch, consumed);
             Assert.Equal(RevertTarget.Launch, DiscardReFlyLoadIntent.ArmedTarget);
 
             DiscardReFlyLoadIntent.Arm(RevertTarget.Prelaunch, "sess-b");
-            Assert.False(DiscardReFlyLoadIntent.TryConsume(GameScenes.FLIGHT, "test", out _));
+            Assert.False(DiscardReFlyLoadIntent.TryConsume(GameScenes.FLIGHT, "test", out _, out _));
             Assert.Equal(RevertTarget.Launch, DiscardReFlyLoadIntent.ArmedTarget);
 
             DiscardReFlyLoadIntent.Arm(RevertTarget.Prelaunch, "sess-c");

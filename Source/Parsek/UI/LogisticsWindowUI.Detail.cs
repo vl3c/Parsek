@@ -660,7 +660,7 @@ namespace Parsek
             else
             {
                 ParsekLog.Verbose("UI",
-                    $"Logistics: rename no-op route={ShortId(route.Id)} typed='{renamingRouteText}' (empty/whitespace/unchanged)");
+                    $"Logistics: rename no-op route={ShortId(route.Id)} typed='{renamingRouteText}' (empty/whitespace/unchanged, or holds \"//\" which the save would cut)");
             }
             ClearRouteRename();
         }
