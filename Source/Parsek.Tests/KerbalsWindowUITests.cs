@@ -1204,11 +1204,11 @@ namespace Parsek.Tests
                 RecordingId = "rec-42",
                 RecordingName = "Mun Hopper",
             };
-            Assert.Equal("Recorded flight 'Mun Hopper' (id rec-42).",
+            Assert.Equal("Recorded flight 'Mun Hopper'.",
                 KerbalsWindowUI.DescribeFlightRow(row));
 
             var unnamed = new KerbalsPresentation.FlightRow { RecordingId = "rec-9" };
-            Assert.Equal("Recorded flight '(unnamed)' (id rec-9).",
+            Assert.Equal("Recorded flight '(unnamed)'.",
                 KerbalsWindowUI.DescribeFlightRow(unnamed));
         }
 

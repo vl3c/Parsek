@@ -509,7 +509,7 @@ namespace Parsek.Tests
                 rp, 0, out string reason);
 
             Assert.False(canInvoke);
-            Assert.Contains("no-live-vessel", reason);
+            Assert.Equal("This craft was not found when the separation was saved.", reason);
         }
 
         // ── PruneStaleWatchEntries (bug #279 follow-up) ──
@@ -857,13 +857,32 @@ namespace Parsek.Tests
             Assert.Empty(cache);
         }
 
+        [Theory]
+        // catches: the rewind confirm going back to "1 recording(s)".
+        [InlineData(1, "1 recording after this launch will replay as ghosts.")]
+        [InlineData(12, "12 recordings after this launch will replay as ghosts.")]
+        public void FormatFutureReplaysSentence_UsesARealPlural(int count, string expected)
+        {
+            Assert.Equal(expected, RecordingsTableUI.FormatFutureReplaysSentence(count));
+        }
+
+        [Fact]
+        // catches: the plain out-of-range text naming 200 km as a limit again (a far watch goes past it).
+        public void GetWatchButtonTooltip_OutOfRangeWithNoReason_NamesNoFixedDistance()
+        {
+            string tooltip = RecordingsTableUI.GetWatchButtonTooltip(
+                isWatching: false, hasGhost: true, sameBody: true, inRange: false, isDebris: false);
+
+            Assert.Equal("Too far to watch right now.", tooltip);
+        }
+
         [Fact]
         public void GetWatchButtonTooltip_ExplainsNoGhost()
         {
             string tooltip = RecordingsTableUI.GetWatchButtonTooltip(
                 isWatching: false, hasGhost: false, sameBody: true, inRange: true, isDebris: false);
 
-            Assert.Contains("No active ghost", tooltip);
+            Assert.Contains("no ghost flying right now", tooltip);
         }
 
         [Fact]

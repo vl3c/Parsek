@@ -3233,7 +3233,7 @@ namespace Parsek
             bool resolvable, bool canInvoke, string unavailableReason, bool rewatching = false)
         {
             string unavailable = string.IsNullOrEmpty(unavailableReason)
-                ? "Action unavailable."
+                ? RecordingsTableUI.ReFlyUnavailableText
                 : unavailableReason;
             // A running rewatch greys Seal first: its save is put back when the rewatch ends,
             // so a seal made now would be lost.
@@ -3246,7 +3246,7 @@ namespace Parsek
                 sealTooltip: rewatching
                     ? RewatchHooks.NotWhileRewatchingText
                     : resolvable
-                        ? "Close this slot without changing the recording."
+                        ? RecordingsTableUI.SealFlightTooltip
                         : unavailable);
         }
 

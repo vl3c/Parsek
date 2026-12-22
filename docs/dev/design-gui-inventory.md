@@ -3,6 +3,27 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-22, player words (todo PLAYER-TEXTS-DEVELOPER-WORDS): wording only. No
+button label changes: `Stash`, `Seal`, `Fly`, `FF`, `Forward`, `Rewind` and the `STASH` row keep
+their names, and the act of putting a row away is called archive everywhere.
+- Refused archive: `Cannot archive '<name>': it is an Unfinished Flight. Fly it again or press Seal
+  first.`; a folder's refusal says `Fly or Seal them first, ...`.
+- Every `Seal` hover is one text (`RecordingsTableUI.SealFlightTooltip`): `Close this flight for
+  good: it can no longer be flown again. The recording stays.` The `Stash` hover: `Keep this flight
+  in STASH so you can fly it again later.`
+- A greyed `Fly`: `This separation can no longer be flown again.` (point or slot gone), `This craft
+  was not found when the separation was saved.`, `Another Re-Fly is starting.`, `Another Re-Fly is
+  running. Merge or discard it first.`, `The save for this separation is damaged.`, `There is no save
+  for this separation.`, else `This flight cannot be flown again right now.` The recorded slot token
+  stays in the log (`CanInvokeSlot: ... disabledReason=`).
+- Watch: `This recording has no ghost flying right now.`, `Debris cannot be watched`, `Too far to
+  watch right now.`; a folder's `W`: `Watch <vessel>`, `Watch <vessel> instead`, `Exit watch mode`,
+  `Nothing in this folder can be watched right now`.
+- `The craft stood still in this part, so there is nothing to watch.` for both `still` rows,
+  `Sub-orbital` for the end position, and plain words for the Watch header, the name hover, the
+  Kerbals Mission hover, `Run Diagnostics Report`, the rewind confirm's replay count and the two
+  `Next launch` words (`not aligned`, `continuous`).
+
 SURFACE CHANGE 2026-12-22, window fixes of the project review (todo EDIT-FIELD-CLICK-AWAY,
 TIMELINE-ROWS-NOT-FOUND, TS-MARKER-CLICK-DOES-NOT-FOCUS): behaviour and two hover texts, no new
 window, dialog, overlay, message or control.
@@ -1221,8 +1242,8 @@ most W + one of FF / R + Go to. The first row after now shows its time as the ho
 
 The rewind gate is five preconditions evaluated in this order, and the failing one's string
 becomes both the hover and the disabled-hover echo: `Rewind already in progress`,
-`No rewind save available`, `Stop recording before rewinding`, `Merge or discard pending tree
-first`, `Rewind save file missing` (`RewindLauncher.CanRewind`). Precondition 2 also removes
+`No rewind save available`, `Stop recording before rewinding`, `Merge or discard your last
+flight first`, `Rewind save file missing` (`RewindLauncher.CanRewind`). Precondition 2 also removes
 the button, so only 1, 3, 4 and 5 are reachable as greyed states. The FF gate is a
 six-condition near-mirror (`RewindLauncher.CanFastForward`).
 

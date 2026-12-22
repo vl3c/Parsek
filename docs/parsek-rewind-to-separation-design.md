@@ -1719,7 +1719,7 @@ One RP with N ChildSlots + N entries in each PID map. Player iterates through th
 One slot's lookup fails at split time; RP still created with partial maps. The affected slot is marked `Disabled = true` with reason `no-live-vessel`; other slots usable. Log `[Rewind] Warn: Slot <i> disabled: no live vessel`. **Shipped (test)**: `RewindPointAuthorTests`.
 
 ### 7.5 Invoking RP while a re-fly is active
-UI + CanInvoke gate rejects with `"Another re-fly session is already active"`. No nested sessions in v1. **Shipped (test)**: `RewindTests` (precondition matrix).
+UI + CanInvoke gate rejects with `"Another Re-Fly is running. Merge or discard it first."`. No nested sessions in v1. **Shipped (test)**: `RewindTests` (precondition matrix).
 
 ### 7.6 Re-fly target with BG-recorded descendants
 SessionSuppressedSubtree includes descendants (forward-only closure). Merge step 2 adds supersede relations for each descendant. **Shipped (test)**: `SessionSuppressionWiringTests` + `SupersedeCommitTests`.

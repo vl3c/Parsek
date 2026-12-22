@@ -228,7 +228,7 @@ unknown.
 | Column | Width | Source |
 |---|---|---|
 | Date | 130 px | `KerbalsWindowUI.FormatRowDate` = `KSPUtil.PrintDateCompact(ut, true)` with the Timeline's own F0 fallback, so both windows date the same flight identically. The UT is the kerbal's FIRST segment start in this mission - the mission's LAUNCH (ruling 17), the one date the whole window uses for a mission |
-| Mission | expands | `MissionStore.FindOriginalMission(rec.TreeId).Name`, falling back to `Recording.VesselName`, then `(unnamed)`, plus ` (flown by <stand-in>)` when someone else flew the seat (`FormatMissionCell`). The raw recording name and id are in the cell's hover text (`DescribeFlightRow`), naming the LAST segment - the one a click jumps to |
+| Mission | expands | `MissionStore.FindOriginalMission(rec.TreeId).Name`, falling back to `Recording.VesselName`, then `(unnamed)`, plus ` (flown by <stand-in>)` when someone else flew the seat (`FormatMissionCell`). The raw recording name is in the cell's hover text (`DescribeFlightRow`: `Recorded flight '<name>'.`), naming the LAST segment - the one a click jumps to |
 | Outcome | 110 px | `FormatOutcome` of the FINAL end state: `Recovered` / `Lost` / `Still aboard` / `Outcome unknown`. Its hover (`DescribeFlightRowOutcome`) is the outcome sentence plus the segment list, e.g. "... `3 segments: Still aboard, Still aboard, Recovered`." - dropped on a single-segment mission, where it would add nothing |
 
 Sort: the Date column ascending within a kerbal (mission start, ties broken on the end), kerbals

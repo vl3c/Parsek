@@ -1001,10 +1001,14 @@ namespace Parsek
         private static float cachedConnectorWidth = -1f;
 
         private const string StashUnfinishedFlightTooltip =
-            "Stash this stable Rewind Point slot in STASH so it can be re-flown later";
+            "Keep this flight in STASH so you can fly it again later.";
 
-        private const string SealStableSlotTooltip =
-            "Close this Rewind Point slot permanently without changing the recording";
+        // One text for every Seal button (Recordings rows, STASH rows, the Timeline).
+        internal const string SealFlightTooltip =
+            "Close this flight for good: it can no longer be flown again. The recording stays.";
+
+        internal const string ReFlyUnavailableText =
+            "This flight cannot be flown again right now.";
 
         // Per-slot last-emitted decision stateKey. Mirrors the `lastCanInvoke`
         // pattern at line ~2587 above so the on-change gate works reliably from

@@ -677,13 +677,13 @@ namespace Parsek
             IReadOnlyList<Recording> committed)
         {
             if (rotation.TotalEligible == 0)
-                return "no watchable vessels in this group";
+                return "Nothing in this folder can be watched right now";
             else if (isWatching && nextTargetIdx >= 0 && rotation.NextRecordingId != watchedDescendantRecId)
-                return $"switch to {committed[nextTargetIdx].VesselName}";
+                return $"Watch {committed[nextTargetIdx].VesselName} instead";
             else if (isWatching && rotation.IsToggleOff)
-                return "exit watch (no other watchable vessels)";
+                return "Exit watch mode";
             else if (nextTargetIdx >= 0)
-                return $"enter watch on {committed[nextTargetIdx].VesselName}";
+                return $"Watch {committed[nextTargetIdx].VesselName}";
             else
                 return GetWatchButtonTooltip(isWatching, false, false, false, false);
         }

@@ -270,6 +270,8 @@ Not released yet.
   as Available.
 - **Recordings tab folders now sort by # and Launch Site too,** and windows open no taller than the
   screen at a large UI Scale.
+- **Refusals and help texts use plain words:** why a flight cannot be watched, archived, rewound or
+  flown again, and that Seal is for good. (PLAYER-TEXTS-DEVELOPER-WORDS)
 - **The greyed "Warp to Next Spawn" button now says why,** and a second Diagnostics Report shows
   the storage sizes of that moment.
 - **Hovering a long help text no longer widens a Parsek window,** and a window closed under the

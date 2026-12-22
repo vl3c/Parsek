@@ -899,7 +899,7 @@ namespace Parsek
         internal static string DescribeFlightRow(KerbalsPresentation.FlightRow row)
         {
             string rec = string.IsNullOrEmpty(row.RecordingName) ? "(unnamed)" : row.RecordingName;
-            return "Recorded flight '" + rec + "' (id " + row.RecordingId + ").";
+            return "Recorded flight '" + rec + "'.";
         }
 
         /// <summary>

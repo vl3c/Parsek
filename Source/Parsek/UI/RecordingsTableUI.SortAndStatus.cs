@@ -211,9 +211,8 @@ namespace Parsek
             switch (visualKind)
             {
                 case RecordingVisualKind.StaticPlaceholder:
-                    return "Static placeholder: landed background continuation with a surface position and time range, but no playable trail. Kept visible for row controls.";
                 case RecordingVisualKind.StationaryTail:
-                    return "Stationary tail: terminal leaf with only stationary/coasting sections and no visual events. Kept visible because it may carry end-of-recording spawn state.";
+                    return "The craft stood still in this part, so there is nothing to watch.";
                 default:
                     return null;
             }

@@ -112,7 +112,7 @@ namespace Parsek.Tests
             // Timeline: DefaultWindowWidth = 940 since the Funds / Science columns
             // (2026-12-12; it was 820).
             // Single-line strip: longest literal is 93 chars; watch-button tooltips cap
-            // at 77 ("No active ghost - recording is in the past/future ...").
+            // at 130 (the body Parsek cannot read, which fits the strip).
             // Margin 0 as of 2026-08-29: the file carries exactly 14 literal tooltips
             // against this floor, after RESOURCE-BUDGET-READOUTS-ARE-DEAD removed the
             // "Resources" section header and its per-line tooltip. ANY removal here reds

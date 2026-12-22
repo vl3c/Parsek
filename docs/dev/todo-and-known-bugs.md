@@ -367,10 +367,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## PLAYER-TEXTS-DEVELOPER-WORDS: many refusals and hovers name internal things or give advice that no longer exists [FILED 2026-12-22 from the project review, findings GUI-8 and GUI-9; texts, medium, read once]
+## ~~PLAYER-TEXTS-DEVELOPER-WORDS: many refusals and hovers name internal things or give advice that no longer exists~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, findings GUI-8 and GUI-9; texts, medium, read once]
 
-- Examples: "merge as Immutable", "Rewind Point slot", raw reason tokens, "fixed 200 km watch range". The user guide has eight stale statements. The tables of current and proposed texts are in `findings/GUI.md`.
-- Fix (M, one PR, texts only): check against `TooltipEchoBudgetTests`, tests that pin old texts and harness log contracts.
+- Built: every row of the table was checked against the live text and reworded where a player can meet it (list in `docs/dev/design-gui-inventory.md`, "SURFACE CHANGE 2026-12-22, player words"). The raw reason tokens stay in the log. The user guide's stale statements are corrected.
+- No button is renamed: `STASH` is a deliberate name for the shelf, an `Unfinished Flight` is what lies on it, and `FF` / `Forward` stay. Only "hide" became "archive".
+- Left: the Tracking Station's generic `Action unavailable.` (no path to it found) and `Quicksave file missing on disk: <name>`, which already says what is wrong. Texts only: the next census pass photographs them, no flight owed.
 
 ---
 

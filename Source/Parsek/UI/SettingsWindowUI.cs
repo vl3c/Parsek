@@ -761,7 +761,7 @@ namespace Parsek
             }
 
             if (GUILayout.Button(new GUIContent("Run Diagnostics Report",
-                "Compute full diagnostics snapshot and dump report to KSP.log")))
+                "Write a full report to KSP.log, for a bug report.")))
             {
                 ParsekLog.Info("UI", "Run Diagnostics Report button clicked");
                 DiagnosticsComputation.RunDiagnosticsReport();

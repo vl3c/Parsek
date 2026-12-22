@@ -238,7 +238,7 @@ namespace Parsek
             if (parentUI.InFlightMode)
             {
                 GUILayout.Label(new GUIContent("Watch",
-                    "Follow a ghost with the camera. Only available in flight, for ghosts on the same body and within 200 km."),
+                    "Follow a ghost with the camera, in flight. Beyond 200 km or at another body, your own craft must be safe to leave."),
                     colHdr, GUILayout.Width(ColW_Watch), GUILayout.Height(ColHeaderHeight));
                 if (alignmentDebugArmed && !alignmentDebugHeaderCaptured) AlignDebugLogLastRect(alignmentDebugHeaderLog, "hdrWatch");
             }
@@ -751,8 +751,8 @@ namespace Parsek
                     $"Hide refused for Unfinished Flight rec={rec.RecordingId ?? "<no-id>"} " +
                     $"vessel='{rec.VesselName}': rewind access must remain visible (design §7.33)");
                 ParsekLog.ScreenMessage(
-                    $"Cannot hide '{rec.VesselName}' — it is an Unfinished Flight. " +
-                    "Re-fly the rewind point or merge as Immutable to clear it from the list.",
+                    $"Cannot archive '{rec.VesselName}': it is an Unfinished Flight. " +
+                    "Fly it again or press Seal first.",
                     4f);
             }
             else
@@ -814,9 +814,9 @@ namespace Parsek
                 bool renameLocked = RewatchEditLock.IsLocked;
                 bool nameClicked = GUILayout.Button(
                         new GUIContent(nameLabel,
-                            "Click to select; double-click to rename this recording."),
+                            "Double-click to rename this recording."),
                         rowNameLabel, GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
-                // The name stays live (it selects); while a rewatch runs its hover says the
+                // The name stays live; while a rewatch runs its hover says the
                 // rename is refused, published over the button's own.
                 DisabledHoverEcho.CarryLastControl(!renameLocked, RewatchEditLock.RenameLockedHover);
                 if (nameClicked)

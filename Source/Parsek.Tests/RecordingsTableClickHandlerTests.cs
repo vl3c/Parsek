@@ -101,7 +101,7 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[WARN][UnfinishedFlights]")
                 && l.Contains("Hide refused for Unfinished Flight rec=u1"));
             Assert.Single(screenMessages);
-            Assert.Contains("Cannot hide 'Booster'", screenMessages[0]);
+            Assert.Contains("Cannot archive 'Booster'", screenMessages[0]);
             Assert.DoesNotContain(logLines, l => l.Contains("Cache invalidated"));
         }
 
