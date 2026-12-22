@@ -323,16 +323,24 @@ namespace Parsek
                         // Override UT for positioning — use parent's loop clock
                         var syncCtx = ctx;
                         syncCtx.currentUT = parentLoopUT;
+                        // A parent whose launch retimed a coast is drawn derotated by the phasing
+                        // knob (UpdateUnitMemberPlayback 5c), and debris recorded beside it takes
+                        // the same shift. A re-aimed parent's is its launch cut's: a stage dropped
+                        // after the cut parking orbit moves with the ship. 0 for every other parent.
+                        double parentKnobShift = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
+                            parentIdx, ctx.currentUT, parentLoopUT, currentLoopUnits);
+                        if (state != null)
+                            state.bodyFixedShiftSeconds = parentKnobShift;
                         // A turned rider is stamped before anything places it or measures its
                         // distance, the state created inside the render included (review C3).
                         SetLandingRiderScope(state, landingRiderBody, ctx.currentUT);
-                        // Dropped after a re-aimed loop's cut parking orbit, it moves with the ship.
-                        double launchCutShift = launchCutUnit.HasValue
-                            ? LaunchCutShift(i, traj, launchCutUnit.Value, parentLoopUT, parentCycle) : 0.0;
-                        if (state != null && launchCutUnit.HasValue)
+                        // The cut's scope: a state created inside the render is placed right on its
+                        // first frame, and a read at another UT asks the clock.
+                        if (launchCutUnit.HasValue)
                         {
-                            state.bodyFixedShiftSeconds = launchCutShift;
-                            state.launchCut = launchCutUnit.Value.LaunchCut;
+                            LaunchCutShift(i, traj, launchCutUnit.Value, parentLoopUT, parentCycle);
+                            if (state != null)
+                                state.launchCut = launchCutUnit.Value.LaunchCut;
                         }
                         try
                         {
@@ -342,7 +350,10 @@ namespace Parsek
                                     ref state, ref ghostActive))
                             {
                                 if (state != null)
+                                {
                                     state.loopCycleIndex = parentCycle;
+                                    state.bodyFixedShiftSeconds = parentKnobShift;
+                                }
                             }
                         }
                         finally

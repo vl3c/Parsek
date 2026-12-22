@@ -133,6 +133,43 @@ namespace Parsek.Tests
             Assert.True(read > 40, "read " + read);
         }
 
+        // A stretch the ship coasted through under physics leaves the orbit unchanged, and the window's
+        // assembly joins the two pieces of that orbit (CoalesceSameOrbitFragments): the ghost stays on
+        // the joined orbit there, as far from the samples as the recorded seam. Only a burn leaves a
+        // hole for the recording. Lane LH-2 reads its log lines by these spans.
+        [Theory]
+        [InlineData(1087.176, 1242.296, false)]        // coast under physics, no engine
+        [InlineData(1684.154, 1716.054, true)]         // the burn that raises the orbit
+        [InlineData(8446976.387, 8446995.407, false)]  // coast after the cut
+        [InlineData(8447573.467, 8447964.0, true)]     // the transfer burn
+        public void ASampledCoastOnOneOrbit_StaysOnTheWindowsOrbit_AndABurnIsDrawnFromTheRecording(
+            double startUT, double endUT, bool fromRecording)
+        {
+            OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit("dres-orbit-recorded");
+            Recording rec = u.Committed[u.TransferMemberIndex];
+            OrbitSegment sunLeg = rec.OrbitSegments.First(s => s.bodyName == u.Plan.CommonAncestor);
+            List<OrbitSegment> segments = ReaimSegmentAssembler.ReplaceHeliocentricLeg(
+                rec.OrbitSegments, sunLeg, u.Plan.CommonAncestor, u.Plan.RecordedDepartureUT,
+                u.Plan.RecordedArrivalUT, double.NaN, double.NaN);
+            var window = new ReaimedTrajectory(rec, segments, null, 0.0, null, null,
+                u.Plan.RecordedArrivalUT, u.Plan.RecordedSoiExitUT);
+
+            List<TrajectoryPoint> samples = ReaimLaunchPieceTests.BodyFixedSamples(rec)
+                .Where(p => p.ut >= startUT - 0.001 && p.ut <= endUT - 0.001).ToList();
+            Assert.True(samples.Count > 60, "samples " + samples.Count);
+            foreach (TrajectoryPoint p in samples)
+            {
+                Assert.Same(fromRecording ? (IPlaybackTrajectory)rec : window,
+                    ReaimedTrajectory.DrawnSourceAt(window, p.ut));
+                if (fromRecording)
+                    continue;
+                OrbitSegment conic = segments.Single(s => p.ut >= s.startUT && p.ut < s.endUT);
+                Vector3d sample = GhostCoastAttitudePlan.BodyLocalPosition(
+                    p.latitude, p.longitude, p.altitude, ReaimLaunchPieceTests.Kerbin.Radius);
+                Assert.InRange((ReaimLaunchPieceTests.Over(conic, p.ut, p.ut) - sample).magnitude, 0.0, 13.0);
+            }
+        }
+
         // Past the SOI exit nothing is borrowed: the recorded Sun leg is aimed at where the target was.
         [Theory]
         [InlineData("dres-orbit-recorded")]

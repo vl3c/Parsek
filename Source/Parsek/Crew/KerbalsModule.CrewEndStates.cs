@@ -134,7 +134,8 @@ namespace Parsek
         /// in it. The crew inventory captured with the seat follows its name.
         /// <para>The record names no seat. When the owner was aboard as well, his name is there once
         /// more than he has stand-ins recorded: each stand-in takes one seat, in order, and the
-        /// owner keeps the last, so nobody is seated twice.</para>
+        /// owner keeps the last, so nobody is seated twice. The record leaves the copy with the
+        /// seats, so a second pass over the same copy changes nothing.</para>
         /// Returns the number of seats given back.
         /// </summary>
         internal static int SeatStandInsWhoFlew(ConfigNode snapshot, string contextForLog)
@@ -172,6 +173,7 @@ namespace Parsek
                 }
             }
             CrewInventorySnapshot.RenameKerbals(snapshot, name => TakeStandInOf(inventoriesToGive, name));
+            snapshot.RemoveNodes(SeatedStandInNodeName);
             return seated;
         }
 

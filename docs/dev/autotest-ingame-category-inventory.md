@@ -192,6 +192,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `Pipeline-Outlier` | 1 | 1 | 0 | 0 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 1 - the whole category at FLIGHT with zero skips) | A |
 | `Pipeline-Smoothing` | 4 | 4 | 0 | 0 | 0 | 1 | H18 | A |
 | `Pipeline-Terrain` | 1 | 1 | 0 | 0 | 0 | 1 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 1 - the whole category at FLIGHT with zero skips) | A |
+| `PlanetaryBaseParts` | 6 | 6 | 0 | 0 | 0 | 6 | PP-29-part-parity-kpbs-states (LIVE-PROVEN `2026-12-22_2150`, 6 / 0, pinned whole; todo KPBS-BASE-MODULES). Six FLIGHT cells over the loaded Kerbal Planetary Base Systems parts: each folding module and its light on their own events; a real spawned module pressed, read by the recorder's poll and compared with a ghost of its snapshot; each garage model; a corridor's arms with a neighbour and after it is decoupled; the garage side wall's two doors; the crossing's corner walls. Each skips without the mod | A |
 | `PlaybackControl` | 1 | 0 | 0 | 0 | 1 | 1 | H66-playback-control-isolated (ISOLATED, LIVE-PROVEN 2026-09-06, run `2026-09-06_2015`: PASS attempt 1, 74 s wall - the most expensive per cell in the wave - every verifier PASS or SKIPPED, `BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=PlaybackControl scene=FLIGHT` pinned whole. EXECUTED 1 of 1. Commits a synthetic keep-vessel tree over `gloops-airshow`, fast-forwards the timeline into playback past the 15 s `RewindToLaunchLeadTimeSeconds` lead, and asserts the spawn happens EXACTLY ONCE and is not replaced by a second pid - checked immediately and again after a duplicate-prevention wait. Claims D9 `fast-forward` and D6 `spawn-at-end-pid-dedup`; the unsettled guard - whether `TryBuildSyntheticKeepVesselTree` succeeds unattended, which nothing had ever run - did NOT fire) | A |
 | `PlaybackFidelity` | 12 | 12 | 0 | 0 | 0 | 12 | H36 (cell twelve, the part colours a loop cycle puts back, added 2026-12-22, flight owed; cells nine to eleven, ghost removal leaks, added 2026-12-16, flown green `2026-12-16_2106`) | A |
 | `PreParsekBackup` | 4 | 4 | 4 | 4 | 0 | 4 | PPB-1 | A |
@@ -234,7 +235,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `SnapshotSidecars` | 2 | 2 | 2 | 2 | 0 | 2 | ST-3-snapshot-sidecars-bdock (single-category, authored 2026-09-26 by coverage wave 5 on `bdock-recorded`, the one committed Storage-shaped host with a committed AliasVessel recording: every snapshot sidecar probed as DeflateV1 and decoded, a live vessel snapshot round-tripped through the product writer and reader, and an AliasVessel copy run through the product save (no `_ghost.craft`) and load (ghost restored from the vessel). LIVE-PROVEN: reading `2026-09-25_2158` and armed `2026-09-25_2203`, both PASS attempt 1, executes 2 of 2 - the whole category at FLIGHT with zero skips, `total=2 passed=2 failed=0 skipped=0` pinned whole. Its own category so `Storage`'s whole-pinned tally on ST-1 / ST-2 does not move) | A |
 | `SoiCrossingPlayback` | 3 | 3 | 0 | 0 | 0 | 3 | S1.8 | A |
 | `SpawnActiveVesselBlocker` | 1 | 1 | 0 | 0 | 0 | 1 | SB-1-spawn-active-vessel-blocker (authored 2026-10-24 with the fix for GC9-SPAWN-IGNORES-ACTIVE-VESSEL and LIVE-PROVEN the same day: first flight `2026-10-24_1043` PASS attempt 1 measured `total=1 passed=1 failed=0 skipped=0`, pinned whole, over `miner-rover-landed`'s parked rover outside the KSC zones). One FLIGHT cell: a non-EVA Landed recording whose endpoint sits under the active vessel is blocked by it and walks back instead of spawning inside it. Self-skips off solid ground, inside a KSC exclusion zone, or when the endpoint is clear. Its own category so no pinned `BATCH_COMPLETE` tally moves | A |
-| `SpawnBehindPlane` | 1 | 1 | 0 | 0 | 0 | 1 | SB-2-spawn-behind-parked-plane (authored 2026-12-22, todo SPAWN-BOX-IGNORES-ROTATION, NEVER FLOWN, expected red until the fix). One FLIGHT cell on a landed or splashed plane (`mallard-splashed`): a parked and a recorded copy of it, both put into the world by the production end-of-recording spawn, the parked cockpit 16 m behind the recorded one; no part pair may overlap and no part may be destroyed. Self-skips without a plane. Its own category so no pinned `BATCH_COMPLETE` tally moves | A |
+| `SpawnBehindPlane` | 1 | 1 | 0 | 0 | 0 | 1 | SB-2-spawn-behind-parked-plane (todo SPAWN-BOX-IGNORES-ROTATION; flown 2026-12-22, red on the old code, the flight on the fix owed). One FLIGHT cell on a landed or splashed plane (`mallard-splashed`): a parked and a recorded copy of it, both put into the world by the production end-of-recording spawn, the parked cockpit 16 m behind the recorded one; the end-point check must see it, no part pair may overlap and no part may be destroyed. Self-skips without a plane. Its own category so no pinned `BATCH_COMPLETE` tally moves | A |
 | `SpawnCollision` | 2 | 2 | 0 | 0 | 0 | 2 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips) | A |
 | `SpawnHealth` | 3 | 3 | 3 | 3 | 0 | 0 | H16 | A |
 | `SpawnRotation` | 10 | 10 | 0 | 0 | 0 | 0 | H8 | A |
@@ -270,11 +271,13 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-22: **176 categories / 840 declarations**.
-Buckets **A 137 categories (505 declarations)**, **B 32 categories (315 declarations)**,
+Totals, re-derived from the table on 2026-12-22: **177 categories / 846 declarations**.
+Buckets **A 138 categories (511 declarations)**, **B 32 categories (315 declarations)**,
 **C 7 categories (20 declarations)**: on 2026-12-22 todo REAIM-SOI-EDGE-DEPARTURE-JUMP added
-`Periodicity`'s eighteenth cell, SPACECENTER (lane M2; B 314 -> 315 declarations), 839 -> 840
-declarations. Before it, the same day, todo LOOP-RESET-KEEPS-OLD-COLOURS added
+`Periodicity`'s eighteenth cell, SPACECENTER (lane M2; B 314 -> 315 declarations), 845 -> 846
+declarations. Before it, the same day, todo KPBS-BASE-MODULES added the FLIGHT
+category `PlanetaryBaseParts` 6 (lane PP-29) in **A** (A 137 -> 138 categories, 505 -> 511
+declarations), 176 -> 177 categories, 839 -> 845 declarations. Before it, the same day, todo LOOP-RESET-KEEPS-OLD-COLOURS added
 `PlaybackFidelity`'s twelfth cell, FLIGHT (lane H36; A 504 -> 505 declarations), 838 -> 839 declarations.
 Before it, the same day, todo SPAWN-BOX-IGNORES-ROTATION added the FLIGHT
 category `SpawnBehindPlane` 1 (lane SB-2) in **A** (A 136 -> 137 categories, 503 -> 504 declarations),

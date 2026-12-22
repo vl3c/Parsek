@@ -1,0 +1,114 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Parsek.Logistics;
+using Xunit;
+
+namespace Parsek.Tests.Logistics
+{
+    /// <summary>
+    /// The harness fixture <c>rover-relay-c-trimmed-only</c> (lane RVR-26): the rover C relay
+    /// with an unfinished dock edited into its drive from the runway to B
+    /// (<c>harness/tools/build_rover_relay_c_trimmed_only.py</c>). These cells hold what the
+    /// lane's header predicts.
+    /// </summary>
+    [Collection("Sequential")]
+    public class RoverRelayCTrimmedOnlyFixtureTests : IDisposable
+    {
+        private const string Fixture = "rover-relay-c-trimmed-only";
+        private const string TreeId = "88c012a6eed94bf09ff73397a4a31410";
+        private const string WindowB = "dock-155.8200000000059-target-90564594";
+        private const string WindowA = "dock-274.18000000004059-target-2123618197";
+
+        private readonly List<string> logLines = new List<string>();
+
+        public RoverRelayCTrimmedOnlyFixtureTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = false;
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ResourceTransferability.ResetForTesting();
+            RouteStore.ResetForTesting();
+        }
+
+        public void Dispose()
+        {
+            RouteStore.ResetForTesting();
+            ResourceTransferability.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        private static RecordingTree Load()
+            => StructureListBdockFixtureTests.LoadFixtureTrees(Fixture, -1).Single(t => t.Id == TreeId);
+
+        // catches: the edited dock no longer refusing the whole flight (the lane would then
+        // test an ordinary candidate), or the offered part or its amounts moving.
+        [Fact]
+        public void WholeFlightRefused_OnlyTheRunFromBIsOffered()
+        {
+            RecordingTree tree = Load();
+            RouteAnalysisResult whole = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
+            Assert.Equal(RouteAnalysisStatus.UntrackedCargoGain, whole.Status);
+            foreach (string end in new[] { WindowB, WindowA })
+                Assert.False(RouteAnalysisEngine.AnalyzeTree(
+                    tree, RouteAnalysisLogMode.Quiet, RouteTrimTests.EndAt(end)).IsEligible, end);
+
+            var cache = new RouteTrimService.TrimOfferCache(RouteTrimService.SearchOffer);
+            cache.BeginSweep(1);
+            RouteCandidateFinder.DeriveCandidatesAndNearMisses(new[] { tree }, new List<Route>(), null,
+                out List<RouteCandidate> candidates, out List<RouteNearMiss> nearMisses, cache.Offer);
+            cache.EndSweep();
+            Assert.Empty(nearMisses);
+            RouteCandidate offer = Assert.Single(candidates);
+            Assert.Equal("start=Stop:" + WindowB, RouteTrimChoice.Describe(offer.OfferedTrim));
+            Assert.Equal(154.4, offer.Analysis.OriginDrawManifest["LiquidFuel"], 3);
+            RouteAnalysisStop stop = Assert.Single(offer.Analysis.Stops);
+            Assert.Equal(154.4, stop.ResourceDeliveryManifest["LiquidFuel"], 3);
+            Assert.Equal(3, stop.InventoryDeliveryManifest.Count);
+        }
+
+        // catches: the Create Route window opening with other legs ticked than the lane reads.
+        [Fact]
+        public void CreateRouteWindow_OpensWithTheLegFromBTicked()
+        {
+            RecordingTree tree = Load();
+            RouteTrimSectionSet set = RouteTrimService.BuildSections(tree,
+                RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet),
+                RouteTrimTests.EndAt(null, startWindowId: WindowB));
+            Assert.Null(set.Refusal);
+            Assert.Equal("0010", RouteTrimPresentation.TicksToken(RouteTrimService.TicksOf(set.Rows)));
+            Assert.Contains(logLines, l => l.Contains("Trim sections: tree=88c012a6 rows=4 cargoWindows=2")
+                && l.Contains("whole=UntrackedCargoGain"));
+        }
+
+        // catches: the create press building another route than the lane's log lines and tank
+        // reads expect.
+        [Fact]
+        public void CreatePaused_BuildsTheRunFromBToA()
+        {
+            RecordingTree tree = Load();
+            var search = RouteTrimService.SearchOffer(
+                tree, RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet));
+            int choices = 60, builds = 4;
+            search.Step(ref choices, ref builds);
+            RouteCandidate offer = search.Offer;
+            Assert.Contains(logLines, l => l.Contains("Trim offer: tree=88c012a6 default=UntrackedCargoGain "
+                + "offered=[start=Stop:" + WindowB + "] tried=") && l.Contains(" builds=1 "));
+
+            Route route = RouteCreationService.CreatePausedFromCandidate(offer, null,
+                LogisticsWindowUI.ResolveWindowCreateInterval(offer), Game.Modes.SANDBOX, 410.4, offer.OfferedTrim).Route;
+
+            Assert.NotNull(route);
+            Assert.Equal("C", route.Name);
+            Assert.Equal(61.64, route.TransitDuration, 3);
+            Assert.Equal(154.4, route.CostManifest["LiquidFuel"], 3);
+            Assert.Equal(3, route.InventoryCostManifest.Count);
+            Assert.Single(route.Stops);
+            Assert.Contains(logLines, l => l.Contains("RouteAnalysis trim eligible") && l.Contains("originDocks=1 ")
+                && l.Contains("stops=1 droppedStops=0 clampReduced=2 clampDropped=0 "));
+            Assert.Contains(logLines, l => l.Contains("Built route id=") && l.Contains(
+                "stops=1 stop-resources=1 stop-inventory=3 stop-pickup=0 stop-inventory-pickup=0 mode=SANDBOX"));
+        }
+    }
+}

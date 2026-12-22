@@ -313,8 +313,9 @@ Notes on what is built:
   (ruling R4b). A coast hole: refused by the unit decision. The pieces' link to the transfer member: set
   whenever either set is switched on. A recording named for a turn at both ends: the unit declines,
   `piece-not-turnable`.
-- P4's live lanes, not flown yet: LH-2 (dres-orbit, the parking burns and the burn after the cut) and
-  the second loop added to LH-1 (duna-park, the climb above the air).
+- P4's live lanes, flown 2026-12-22 on 84fed2a33e: the second loop added to LH-1 (duna-park, the climb
+  above the air) is green; LH-2 (dres-orbit, the burn between the parking orbits and the burn after the
+  cut) is red on one pattern that took a coast flown under physics for a burn, corrected, re-flight owed.
 - P4's cut shift is a function of recorded time (`LaunchCutClock`, one a loop unit): the draw stamps it on
   the ghost state, and every position read (far watch, zone distance and LOD, near-ghost rule) asks it for
   the time it reads. A new reader without a ghost state gets it from

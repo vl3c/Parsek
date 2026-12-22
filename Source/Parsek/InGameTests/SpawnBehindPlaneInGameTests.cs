@@ -10,14 +10,13 @@ namespace Parsek.InGameTests
     /// Todo SPAWN-BOX-IGNORES-ROTATION, live: a recorded plane comes to rest and a second plane
     /// is parked in line behind it, its nose inside the recorded one's rear fuselage. Both are
     /// uncrewed copies of the plane the player sits in, put into the world by the production
-    /// end-of-recording spawn, afloat or on the ground as the host is. The recorded one must not
-    /// appear inside the parked one.
+    /// end-of-recording spawn, afloat or on the ground as the host is. The recorded one must be
+    /// blocked at its end point and appear whole at the first clear spot back along its track.
     ///
     /// <para>Why behind: a plane's root part is its cockpit and its nose is the root's local +Y.
-    /// A plane therefore reaches about 24 m BEHIND the spot the spawn check starts from, while
-    /// the check's box, turned so that local Y points up, reaches 8 m (its thin side) or 19 m
-    /// (its wing side) around that spot. The heading is chosen along the box's thin side; a
-    /// player may land and park on any compass heading.</para>
+    /// A plane therefore reaches about 24 m BEHIND the spot the spawn check starts from. Before the
+    /// fix the check's box stood on the plane's tail and reached 8 m (its thin side) or 19 m (its
+    /// wing side) around that spot. The heading is the one where that box missed the most.</para>
     /// </summary>
     public sealed class SpawnBehindPlaneInGameTests
     {
@@ -66,7 +65,7 @@ namespace Parsek.InGameTests
             bool dieHooked = false;
             try
             {
-                // ----- The parked plane: beside the player's own, heading along the box's thin side -----
+                // ----- The parked plane: beside the player's own, heading along the old box's thin side -----
                 Quaternion box = Quaternion.FromToRotation(Vector3.up, hostUp);
                 Vector3 heading = Vector3.ProjectOnPlane(box * Vector3.forward, hostUp).normalized;
                 Vector3 side = Vector3.Cross(hostUp, heading).normalized;
@@ -101,9 +100,12 @@ namespace Parsek.InGameTests
                 rec = BuildRecording("recorded", donor, parked, body, endPos,
                     (Vector3d)nose, parked.transform.rotation, 912641012u);
 
-                Bounds bounds = SpawnCollisionDetector.ComputeVesselBounds(rec.VesselSnapshot);
+                SpawnBox spawnBox = VesselSpawner.ResolveSpawnBox(
+                    rec, rec.VesselSnapshot, rec.Points[rec.Points.Count - 1], body, placedByOrbit: false);
+                Bounds bounds = spawnBox.Local;
                 var (blocked, blockedDist, blockerName, _) =
-                    SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(endPos, bounds, 5f);
+                    SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
+                        endPos, spawnBox, VesselGhoster.SpawnCollisionPadding);
                 Vector3 thin = Quaternion.FromToRotation(Vector3.up, up) * Vector3.forward;
                 ParsekLog.Info("TestRunner", string.Format(IC,
                     "SpawnBehindPlane fixture: plane='{0}' parts={1} situation={2} cockpitSpacing={3:F1}m " +
@@ -112,6 +114,9 @@ namespace Parsek.InGameTests
                     Mathf.Min(Vector3.Angle(thin, nose), 180f - Vector3.Angle(thin, nose)),
                     bounds.size.x, bounds.size.y, bounds.size.z, blocked, blockerName ?? "none",
                     blocked ? blockedDist : -1f));
+
+                InGameAssert.IsTrue(blocked,
+                    "the spawn check at the recorded end point should see the plane parked behind it");
 
                 GameEvents.onPartDie.Add(onDie);
                 dieHooked = true;
@@ -146,6 +151,10 @@ namespace Parsek.InGameTests
                     $"pairs overlap, the deepest by {deepest.ToString("F2", IC)} m ({deepestPair}); " +
                     $"{partsDied.ToString(IC)} parts were destroyed in the next {WatchSeconds.ToString("F0", IC)} s");
                 InGameAssert.AreEqual(0, partsDied, "no part of either plane may be destroyed by the spawn");
+                InGameAssert.IsTrue(parked != null && parked.parts.Count == parkedParts
+                    && spawned != null && spawned.parts.Count == parkedParts, "both planes stay whole");
+                InGameAssert.IsGreaterThan(moved, CockpitSpacingMeters,
+                    "the blocked plane should be put behind the parked one, back along its own track");
             }
             finally
             {

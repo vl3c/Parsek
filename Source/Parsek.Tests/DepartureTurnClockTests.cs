@@ -658,7 +658,8 @@ namespace Parsek.Tests
                     }
                 }
             }
-            Assert.Equal("130 units, 10 pad-snapped (uniform 2), 10 held",
+            // The count moves with the committed fixture saves; the property above holds for each.
+            Assert.Equal("134 units, 10 pad-snapped (uniform 2), 10 held",
                 string.Format(IC, "{0} units, {1} pad-snapped (uniform {3}), {2} held", units, snapped, held, uniform));
             Assert.True(worstRemainder > Day - 0.01, "no unit reads as nearly a whole day; the rule is untested");
         }

@@ -274,8 +274,8 @@ members = [
 "Parsek.RewindInvoker::StripDisabledSlotVessels(Parsek.RewindPoint,int32,uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "C Rewind/RewindInvoker.SlotStrip.cs:29" }
 "Parsek.RewindInvoker::StripPreExistingDebrisForInPlaceContinuation(Parsek.PostLoadStripResult)" = { count = 1, codes = ["DRONE-NA"], audit = "C Rewind/RewindInvoker.InPlaceDebris.cs:584" }
 "Parsek.RewindInvoker::WarnOnLeftAloneNameCollisions(Parsek.PostLoadStripResult)" = { count = 1, codes = ["DRONE-NA"], audit = "C Rewind/RewindInvoker.SlotStrip.cs:244" }
-"Parsek.SpawnCollisionDetector::TryFindLoadedRockBlocker(Vector3d,UnityEngine.Bounds,float32,CelestialBody,Parsek.SpawnRockBlocker&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/SpawnCollisionDetector.OrbitClearance.cs:292" }
-"Parsek.SpawnCollisionDetector::TryFindUnloadedRockBlocker(Vector3d,UnityEngine.Bounds,float32,float64,CelestialBody,Parsek.SpawnRockBlocker&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/SpawnCollisionDetector.OrbitClearance.cs:326" }
+"Parsek.SpawnCollisionDetector::TryFindLoadedRockBlocker(Vector3d,Parsek.SpawnBox,float32,CelestialBody,Parsek.SpawnRockBlocker&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/SpawnCollisionDetector.OrbitClearance.cs:292" }
+"Parsek.SpawnCollisionDetector::TryFindUnloadedRockBlocker(Vector3d,Parsek.SpawnBox,float32,float64,CelestialBody,Parsek.SpawnRockBlocker&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/SpawnCollisionDetector.OrbitClearance.cs:326" }
 "Parsek.TestCommands.ParsekTestCommandAddon::EvaSeatBoardImpl(Parsek.TestCommands.ParsedCommand)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.EvaSeat.cs:48" }
 "Parsek.TestCommands.ParsekTestCommandAddon::FindEvaMoveReference(Vessel,float64&)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.EvaMove.cs:241" }
 "Parsek.TestCommands.ParsekTestCommandAddon::FindRealVesselByPid(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "C TestCommands/ParsekTestCommandAddon.TrackingStationRecover.cs:397" }

@@ -5216,6 +5216,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # PP-27-part-parity-dmagic-states ENTERED on 2026-12-22 (todo DMAGIC-SCIENCE-REPLAY: the
     # DMagicPartModules category, `total=5` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. LEFT on 2026-12-22 (`_0423`), pinned whole.
+    # PP-29-part-parity-kpbs-states ENTERED on 2026-12-22 (todo KPBS-BASE-MODULES: the
+    # PlanetaryBaseParts category, `total=6` literal with the split regexed; every cell skips
+    # without the mod). Not an H-series id. LEFT the same day (`_2150`), pinned whole.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "PP-16-part-parity-realchute-air",
@@ -11391,6 +11394,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "OPM-1-outer-planets-replays.toml": "tier=operator by PURPOSE, NOT debt: the planet pack lane (todo PLANET-MOD-SUPPORT-PRIORITY, owner approval 2026-12-21) on modded-planets (modded-compat plus Outer Planets Mod): three injected recordings in orbit of Sarnus, Urlum and Eeloo replayed on the flight map, under a far watch, in the Tracking Station and in a Mission Rewatch. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0139)",
         "PP-26-part-parity-dmagic-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0358)",
         "PP-27-part-parity-dmagic-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the DMagicPartModules in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0423)",
+        "PP-28-part-parity-kpbs-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo KPBS-BASE-MODULES): the parts of Kerbal Planetary Base Systems stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_2154)",
+        "PP-29-part-parity-kpbs-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo KPBS-BASE-MODULES): the parts of Kerbal Planetary Base Systems in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the PlanetaryBaseParts in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_2150)",
         "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst and dust reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air and every ModuleSurfaceFX engine's launch dust on the ground and over the sea, real against ghost from the b1-pad-craft pad host over two labels, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); owed: its first flight, nothing else",
         "PP-14-part-parity-motion-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's orbit MOTION reading run on stock-minimal (design-part-ghost-parity.md Appendix H, H.4, H.7 row M6): every transforming stock part pressed for real in LKO and photographed live through its motion beside its event-route ghost posed at each real frame's UT and progress, over two `motion=all` PartParitySweep steps on PP-3's host, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-27 (`2026-11-27_2359`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
         "PP-15-part-parity-motion-modded.toml": "tier=operator by PURPOSE, NOT debt: PP-14's orbit motion reading run on modded-compat (ReStock, ReStock+, Waterfall, B9PartSwitch; design-part-ghost-parity.md Appendix H, H.4, H.7 row M6) over two `motion=all` PartParitySweep steps on PP-4's host; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-28 (`2026-11-28_0007`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
@@ -12076,7 +12081,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         # Priority register C4 (2026-09-23, `d5-debris`): the two D5 debris lanes on
         # the kx machine's close-cut opt-in.
         "GS-10-kerbalx-debris-ttl.toml": "calibration-discipline - AUTHORED 2026-09-23 (D5 staging-debris-ttl: GS-7's crash lane with round 1's close cut, the kx machine's impactCutAtLastBoosterDrop opt-in); operator tier is GS-7's cadence (a 12-minute crash + rewind + watch flight), and the discipline is recorded in its status row, not a debt",
-        "SB-2-spawn-behind-parked-plane.toml": "tier=operator by the calibration discipline (expected red until the spawn box follows the craft's rotation), NOT debt; todo SPAWN-BOX-IGNORES-ROTATION: category SpawnBehindPlane on `mallard-splashed`, two Mallards in line with cockpits 16 m apart, the front one put there by the end-of-recording spawn; no parts may overlap or be destroyed; AUTHORED 2026-12-22, NEVER FLOWN; owed: the first flight",
+        "SB-2-spawn-behind-parked-plane.toml": "tier=operator by the calibration discipline, NOT debt; todo SPAWN-BOX-IGNORES-ROTATION: category SpawnBehindPlane on `mallard-splashed`, two Mallards in line with cockpits 16 m apart, the front one put there by the end-of-recording spawn; no parts may overlap or be destroyed; live-proven 2026-12-22: red on the old upright spawn box (6889e9293e), green on 6dd640401; owed: a measured p50 for the tier",
         "FLY-7-ts-fly-slow-load.toml": "tier=operator by the calibration discipline, NOT debt; todo FLY-INTENT-EXPIRES-ON-SLOW-LOAD: FLY-3's Tracking Station Fly on an orbiting ship in no tree with the FLIGHT load held for 15 s of real time (`loadStallSeconds`); the click must still open a segment; LIVE-PROVEN 2026-12-22 on cf155c340, red on 6889e9293e (the click dropped at 16.2 s)",
         "SOI-5-clock-jump-crew-loss-career.toml": "tier=operator by the calibration discipline (stock's rails warp is the lane's own truth and nobody has measured it), NOT debt; todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI: on `fresh-career` at the Space Center, a pod with one kerbal hits the Mun under a rails warp and then in a forward clock jump, the death reports and the reputation taken compared; flown 2026-12-22 (build 1130ec69b), the jump cost what the warp cost (2 reports, 20 reputation each), and green on its re-flight that day (build d18f8d5a9)",
         "SOI-4-clock-jump-other-ships.toml": "tier=operator by the calibration discipline (what stock's rails warp makes of the same ship is the lane's own truth and nobody has measured it), NOT debt; todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI: at the Space Center on `mun-escape-probe-stack`, the real forward and epoch-shift clock jumps past an unloaded ship's Mun exit, over a Mun fly-by and into one, over an impact on the Mun and through thick air over Kerbin, each compared with a rails warp over the same time by the ClockJumpOtherShips batch; LIVE-PROVEN 2026-12-22 (build d18f8d5a9); owed: the ordinary promotion call",
@@ -16520,7 +16525,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:584"),
              ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
-             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2977")],
+             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2979")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
             "decision (defect signal vs instrument), not a bookkeeping edit")
@@ -22179,7 +22184,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
 
 
 class PartParityPartModLanesShapeTests(unittest.TestCase):
-    """PP-20 to PP-27 (todo PART-MOD-SUPPORT-PRIORITY): four groups of the pinned part mods on
+    """PP-20 to PP-29 (todo PART-MOD-SUPPORT-PRIORITY): five groups of the pinned part mods on
     modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
     narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
 
@@ -22189,9 +22194,11 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         "nf-power": "NearFutureSolar,NearFutureElectrical,NearFuturePropulsion,"
                     "NearFutureAeronautics,NearFutureExploration,SystemHeat",
         "dmagic": "DMagicOrbitalScience",
+        "kpbs": "PlanetaryBaseInc",
     }
     # Group -> (stowed lane number, states lane number).
-    NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27)}
+    NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
+               "kpbs": (28, 29)}
 
     def _lanes(self):
         for group, source in self.GROUPS.items():
@@ -22235,7 +22242,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         # Bundled resources and plugins, and TweakScale: no parts of their own to sweep.
         no_parts = {"TweakScale", "TSSafetyNet", "999_Scale_Redist.dll", "CommunityResourcePack",
                     "DynamicBatteryStorage", "DeployableEngines", "NearFutureProps",
-                    "WildBlueIndustries"}
+                    "WildBlueIndustries", "CommunityCategoryKit"}
         swept = {s for source in self.GROUPS.values() for s in source.split(",")}
         self.assertEqual(added - no_parts, swept)
 

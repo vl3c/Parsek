@@ -1604,19 +1604,29 @@ namespace Parsek
         /// the Space Center driver. Re-applies only when the part-event cursor moved, the ghost
         /// was re-primed (cursor reset to -1) or the unit set changed (<paramref name="generation"/>),
         /// so an unmasked ghost costs one dictionary lookup on those frames and nothing otherwise.
+        /// Parts an earlier mask hid that this one does not are shown again.
         /// </summary>
         internal static void ApplyLoopUnitPartMask(
             LoopUnitSet units, int generation, int index, GhostPlaybackState state)
         {
-            if (state?.ghost == null || units == null || units.Count == 0)
+            if (state?.ghost == null || units == null
+                || (units.Count == 0 && state.loopPartMaskHiddenPids == null))
                 return;
             if (state.loopPartMaskCursor == state.partEventIndex
                 && state.loopPartMaskGeneration == generation)
                 return;
             state.loopPartMaskCursor = state.partEventIndex;
             state.loopPartMaskGeneration = generation;
-            if (!units.TryGetUnitForMember(index, out LoopUnit unit)
-                || !unit.TryGetMemberHiddenPartPids(index, out HashSet<uint> pids))
+            HashSet<uint> pids = null;
+            if (units.TryGetUnitForMember(index, out LoopUnit unit))
+                unit.TryGetMemberHiddenPartPids(index, out pids);
+            int shown = ShowGhostPartsNoLongerMasked(state, pids);
+            if (shown > 0)
+                ParsekLog.VerboseRateLimited("Engine", "loop-part-unmask-" + index.ToString(CultureInfo.InvariantCulture),
+                    $"Ghost #{index} \"{state.vesselName}\" loop part mask changed: shows " +
+                    $"{shown.ToString(CultureInfo.InvariantCulture)} part(s) again",
+                    5.0);
+            if (pids == null)
                 return;
             int hidden = HideGhostParts(state, pids);
             if (hidden > 0)
@@ -1628,7 +1638,8 @@ namespace Parsek
 
         /// <summary>
         /// Hides each listed part of the ghost (and silences its audio) that is still active.
-        /// Returns how many were hidden this call. Used for a loop unit's member part mask.
+        /// Returns how many were hidden this call. Used for a loop unit's member part mask, whose
+        /// parts it remembers in <see cref="GhostPlaybackState.loopPartMaskHiddenPids"/>.
         /// </summary>
         internal static int HideGhostParts(GhostPlaybackState state, HashSet<uint> persistentIds)
         {
@@ -1641,9 +1652,56 @@ namespace Parsek
                 if (t == null || !t.gameObject.activeSelf)
                     continue;
                 SetGhostPartActive(state, pid, false);
+                if (state.loopPartMaskHiddenPids == null)
+                    state.loopPartMaskHiddenPids = new HashSet<uint>();
+                state.loopPartMaskHiddenPids.Add(pid);
                 hidden++;
             }
             return hidden;
+        }
+
+        /// <summary>
+        /// Shows the parts an earlier loop part mask hid that <paramref name="mask"/> (null: none)
+        /// does not name. Returns how many were shown.
+        /// </summary>
+        internal static int ShowGhostPartsNoLongerMasked(GhostPlaybackState state, HashSet<uint> mask)
+        {
+            List<uint> show = TakePartsNoLongerMasked(state, mask);
+            if (show == null)
+                return 0;
+            for (int i = 0; i < show.Count; i++)
+                SetGhostPartActive(state, show[i], true);
+            return show.Count;
+        }
+
+        /// <summary>
+        /// Takes the parts <paramref name="mask"/> no longer names out of the state's mask-hidden
+        /// set and returns those to show; null when there are none. A part that a decouple,
+        /// destroy or removal event took off the ghost while it was masked is no longer in
+        /// <see cref="GhostPlaybackState.logicalPartIds"/> and stays hidden. No Unity call.
+        /// </summary>
+        internal static List<uint> TakePartsNoLongerMasked(GhostPlaybackState state, HashSet<uint> mask)
+        {
+            HashSet<uint> hidden = state?.loopPartMaskHiddenPids;
+            if (hidden == null)
+                return null;
+            List<uint> released = null;
+            foreach (uint pid in hidden)
+            {
+                if (mask != null && mask.Contains(pid))
+                    continue;
+                if (released == null)
+                    released = new List<uint>();
+                released.Add(pid);
+            }
+            if (released == null)
+                return null;
+            hidden.ExceptWith(released);
+            if (hidden.Count == 0)
+                state.loopPartMaskHiddenPids = null;
+            HashSet<uint> present = state.logicalPartIds;
+            released.RemoveAll(pid => present == null || !present.Contains(pid));
+            return released.Count > 0 ? released : null;
         }
 
         internal static void SetGhostPartActive(GameObject ghost, uint persistentId, bool active)

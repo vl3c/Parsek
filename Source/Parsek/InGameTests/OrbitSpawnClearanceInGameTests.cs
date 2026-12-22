@@ -43,16 +43,16 @@ namespace Parsek.InGameTests
             Orbit src = active.orbit;
             var spawnOrbit = new Orbit(src.inclination, src.eccentricity, src.semiMajorAxis, src.LAN,
                 src.argumentOfPeriapsis, src.meanAnomalyAtEpoch, src.epoch, src.referenceBody);
-            Bounds bounds = SpawnCollisionDetector.ComputeVesselBounds(null);
+            var box = new SpawnBox(SpawnCollisionDetector.ComputeVesselBounds(null), Quaternion.identity);
 
             var (blockedBefore, _, blockerName, _) = SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                spawnOrbit.getPositionAtUT(ut), bounds, VesselGhoster.SpawnCollisionPadding);
+                spawnOrbit.getPositionAtUT(ut), box, VesselGhoster.SpawnCollisionPadding);
             if (!blockedBefore)
                 InGameAssert.Skip("the active vessel's own orbit point did not read blocked by the live OverlapBox " +
                     "(no part collider there); the test needs a loaded, unpacked vessel with colliders");
 
             OrbitSpawnClearanceResult result = SpawnCollisionDetector.ResolveOrbitSpawnClearance(
-                spawnOrbit, body, ut, bounds, VesselGhoster.SpawnCollisionPadding, 0u, null,
+                spawnOrbit, body, ut, box, VesselGhoster.SpawnCollisionPadding, 0u, null,
                 "ingame-test", "active-vessel-orbit");
 
             InGameAssert.AreEqual(OrbitSpawnClearanceOutcome.PhaseShifted, result.Outcome,
@@ -68,7 +68,7 @@ namespace Parsek.InGameTests
                 $"the moved spot is the base orbit's point {result.ShiftSeconds.ToString("F3", IC)}s away " +
                 $"(off by {alongOrbit.ToString("F3", IC)}m)");
             var (blockedAfter, _, stillBlocker, _) = SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                result.WorldPos, bounds, VesselGhoster.SpawnCollisionPadding);
+                result.WorldPos, box, VesselGhoster.SpawnCollisionPadding);
             InGameAssert.IsFalse(blockedAfter, $"the moved spot must read clear (blocker '{stillBlocker}')");
             ParsekLog.Info("TestRunner", string.Format(IC,
                 "OrbitSpawnClearance phase test: shift={0:F1}m shiftSeconds={1:F3} attempts={2}",
@@ -114,30 +114,30 @@ namespace Parsek.InGameTests
                 Orbit src = rock.orbit;
                 var insideRock = new Orbit(src.inclination, src.eccentricity, src.semiMajorAxis, src.LAN,
                     src.argumentOfPeriapsis, src.meanAnomalyAtEpoch, src.epoch, src.referenceBody);
-                Bounds bounds = SpawnCollisionDetector.ComputeVesselBounds(null);
+                var box = new SpawnBox(SpawnCollisionDetector.ComputeVesselBounds(null), Quaternion.identity);
                 Vector3d rockCentre = rock.rootPart.transform.position;
 
                 InGameAssert.IsTrue(SpawnCollisionDetector.TryFindRockBlocker(
-                        insideRock.getPositionAtUT(ut), bounds, VesselGhoster.SpawnCollisionPadding, ut, body,
+                        insideRock.getPositionAtUT(ut), box, VesselGhoster.SpawnCollisionPadding, ut, body,
                         out SpawnRockBlocker found),
                     "a spawn at the rock's own orbit point must find the rock as its blocker");
                 InGameAssert.AreEqual(rock, found.Vessel, "the blocker must be the spawned PotatoRoid");
 
                 OrbitSpawnClearanceResult result = SpawnCollisionDetector.ResolveOrbitSpawnClearance(
-                    insideRock, body, ut, bounds, VesselGhoster.SpawnCollisionPadding, 0u, null,
+                    insideRock, body, ut, box, VesselGhoster.SpawnCollisionPadding, 0u, null,
                     "ingame-test", "inside-rock");
 
                 InGameAssert.AreEqual(OrbitSpawnClearanceOutcome.RockPushedOut, result.Outcome,
                     "a spawn inside a rock must be pushed out, not moved along its orbit");
                 InGameAssert.IsFalse(SpawnCollisionDetector.TryFindRockBlocker(
-                        result.WorldPos, bounds, 0f, ut, body, out _),
+                        result.WorldPos, box, 0f, ut, body, out _),
                     "the pushed spot must clear the rock's colliders");
                 Vector3d rockVelocity = rock.orbit.getOrbitalVelocityAtUT(ut);
                 InGameAssert.IsTrue((result.VelocityZup - rockVelocity).magnitude < 1e-3,
                     "the pushed spawn takes the rock's orbital velocity");
                 double pushedDistance = (result.WorldPos - rockCentre).magnitude;
                 InGameAssert.IsTrue(pushedDistance <= found.Radius
-                        + OrbitSpawnClearance.ResolveBoundsRadius(bounds) + OrbitSpawnClearance.RockPushOutMarginMeters + 1.0,
+                        + OrbitSpawnClearance.ResolveBoundsRadius(box.Local) + OrbitSpawnClearance.RockPushOutMarginMeters + 1.0,
                     $"the push-out stops near the rock (distance {pushedDistance.ToString("F1", IC)}m, rock radius " +
                     $"{found.Radius.ToString("F1", IC)}m)");
 
@@ -230,9 +230,9 @@ namespace Parsek.InGameTests
             if (VesselSpawner.EvaluateKscEndOfFlightRetirement(rec).Retire)
                 InGameAssert.Skip("the active vessel sits in a KSC exclusion zone, where an ended flight is retired");
 
-            Bounds bounds = SpawnCollisionDetector.ComputeVesselBounds(donor);
+            SpawnBox box = VesselSpawner.ResolveSpawnBox(rec, donor, rec.Points[0], body, placedByOrbit: false);
             var (blocked, _, blockerName, _) = SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                body.GetWorldSurfacePosition(lat, lon, alt), bounds, VesselGhoster.SpawnCollisionPadding);
+                body.GetWorldSurfacePosition(lat, lon, alt), box, VesselGhoster.SpawnCollisionPadding);
             if (!blocked)
                 InGameAssert.Skip($"the point under '{active.vesselName}' reads clear (no part collider there); " +
                     "spawning would place a copy inside it");

@@ -266,23 +266,28 @@ namespace Parsek.Tests
             public Func<List<PartEvent>> Events;
         }
 
-        internal static Side ActiveSide(Vessel v)
+        /// <summary>A recorder's own checks by name; the mod part modules' when none is named.</summary>
+        private static List<MethodInfo> Checks(Type recorder, string[] names)
+            => (names.Length == 0 ? new[] { "CheckModPartModuleState" } : names)
+                .Select(n => recorder.GetMethod(n, BindingFlags.Instance | BindingFlags.NonPublic)).ToList();
+
+        internal static Side ActiveSide(Vessel v, params string[] checks)
         {
             var rec = new FlightRecorder();
             SetField(rec, typeof(FlightRecorder), "cachedModPartModules", ModPartModulePoll.Cache(v, "Recorder"));
-            MethodInfo mi = typeof(FlightRecorder).GetMethod("CheckModPartModuleState", BindingFlags.Instance | BindingFlags.NonPublic);
+            List<MethodInfo> polls = Checks(typeof(FlightRecorder), checks);
             return new Side
             {
                 Poll = ut =>
                 {
                     SetPlanetariumUT(ut);
-                    mi.Invoke(rec, new object[] { v });
+                    polls.ForEach(mi => mi.Invoke(rec, new object[] { v }));
                 },
                 Events = () => rec.PartEvents,
             };
         }
 
-        internal static Side BackgroundSide(Vessel v)
+        internal static Side BackgroundSide(Vessel v, params string[] checks)
         {
             Type stateType = typeof(BackgroundRecorder).GetNestedType("BackgroundVesselState", BindingFlags.NonPublic);
             object state = Activator.CreateInstance(stateType, nonPublic: true);
@@ -291,10 +296,10 @@ namespace Parsek.Tests
             SetField(state, stateType, "cachedModPartModules", ModPartModulePoll.Cache(v, "BgRecorder"));
             var rec = new Recording { RecordingId = "rec_bg" };
             var bg = new BackgroundRecorder(new RecordingTree { Id = "t", TreeName = "T", RootRecordingId = "r", ActiveRecordingId = "r" });
-            MethodInfo mi = typeof(BackgroundRecorder).GetMethod("CheckModPartModuleState", BindingFlags.Instance | BindingFlags.NonPublic);
+            List<MethodInfo> polls = Checks(typeof(BackgroundRecorder), checks);
             return new Side
             {
-                Poll = ut => mi.Invoke(bg, new object[] { v, state, rec, ut }),
+                Poll = ut => polls.ForEach(mi => mi.Invoke(bg, new object[] { v, state, rec, ut })),
                 Events = () => rec.PartEvents,
             };
         }

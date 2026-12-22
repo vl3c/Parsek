@@ -992,13 +992,17 @@ namespace Parsek.Tests
         // The gate measures each coast as the analyzer does: clear of the engine and RCS events
         // and outside every firing span (MeasuredOrbit.BuildFiringSpans), so the middle of a
         // steady RCS burn is never read as coast (todo MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN, the
-        // tug's two transfer burns in station-phasing-recorded, lane PHC-0). Every pair is
+        // tug's two transfer burns in station-phasing-recorded, lane PHC-0, and in
+        // station-direct-recorded, lane PHC-1). Every pair is
         // compared. A pair may read outside only when a firing span lies between it and its
         // checkpoint: across a burn the two describe different orbits. Those rows are pinned
-        // exactly, both the todo's: the 7788 "before" row still reads the orbit after the burns as
-        // the coast's start orbit (todo MEASURED-COAST-HOLDS-A-FIRING).
+        // exactly, one before each tug's first burn and one after its second: the 7788 and 2023
+        // "before" rows still read the orbit after the burn as the coast's start orbit (todo
+        // MEASURED-COAST-HOLDS-A-FIRING).
         private static readonly string[] KnownBurnBetweenRows =
         {
+            "station-direct-recorded 7cf9ba6a4a054634b29fddbb67cf2490 Kerbin 1045.0-1152.5 after",
+            "station-direct-recorded 7cf9ba6a4a054634b29fddbb67cf2490 Kerbin 2023.0-2674.8 before",
             "station-phasing-recorded bb1348c6f8c54dc48471d47b4fe550af Kerbin 2952.6-3067.1 after",
             "station-phasing-recorded bb1348c6f8c54dc48471d47b4fe550af Kerbin 7788.4-8394.9 before",
         };
