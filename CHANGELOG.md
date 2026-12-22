@@ -74,6 +74,8 @@ Not released yet.
   below leaves, instead of missing from the start. (B9-SHROUD-RECORDED-AS-THROWN)
 - **DMagic Orbital Science parts unfold, turn and glow on replays;** drills, lasers and sample bays
   play, and Universal Storage bays open and close with their instrument. (DMAGIC-SCIENCE-REPLAY)
+- **Kerbal Planetary Base Systems bases replay as you built them:** modules fold out and light up,
+  garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
 - **A ship you undocked next to yours no longer jumps about near sea level in the replay** after
@@ -246,8 +248,8 @@ Not released yet.
 
 - **Kerbals still out on a mission when you rewind keep the experience they had earned on it** once
   their ship is back and you recover it. (REWIND-LOSES-OPEN-CREW-XP)
-- **A ship that comes back while you are at the Space Center now has its own crew aboard,**
-  not their stand-ins or an empty seat. (REWIND-CREW-XP-LOST-TO-STAND-IN)
+- **A ship that comes back at its flight's end now has the kerbals who flew it aboard,** also when
+  a stand-in flew it. (STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL)
 - **The crew of a ship that just came back are no longer offered for your next launch,** and a
   stand-in aboard a ship is no longer deleted when the kerbal he stands in for returns.
 - **Experience a kerbal banked in a lab is no longer lost by a later rewind** once he is recovered.
