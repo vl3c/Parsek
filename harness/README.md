@@ -2907,7 +2907,8 @@ python tools/run_index.py trend <LANE> [--last 10]    # verdict, wall, warnings,
 python tools/run_index.py health-regressions          # report-only, see below
 python tools/run_index.py health-build                # lane-health.json from an existing index
 python tools/run_index.py lanes-for (--module M | --subsystem TAG) [--min-lines 5]
-python tools/run_index.py race-leaks                  # exit 1 when a single-player lane logs a race line
+python tools/run_index.py race-leaks                  # exit 1 when a single-player lane logs a race line,
+                                                      # or when no such lane was read
 python tools/run_index.py publish --index F [--health F] --repo DIR --remote R --branch metrics [--dir flights]
 python tools/run_index.py fetch --repo DIR --remote R --branch metrics [--dir flights] --out F [--health-out F]
 ```
@@ -2929,7 +2930,8 @@ them all. The default is a guess, not yet calibrated on the real archive.
 (`design-competitive-multiplayer.md` 15.8): a lane without the tag `race` logs no
 race line but the gate's `Gate: not a race save reason=no-mark ...`, which every
 save with no race mark writes once per scene. It reads `lane-health.json` (each
-lane's latest PASS) and exits 1 naming each lane that logged another. The race
+lane's latest PASS), prints how many single-player lanes it read, and exits 1 naming
+each lane that logged another, or when it read none. The race
 tags are the ones a race folder (`RaceCore`, `RaceExport`, `RaceWorld`) writes and
 the `Race...` ones other mod code writes, from `scripts/arch/log_tags.json`; the
 in-game tests' own tags do not count. A single-player lane therefore hosts no race

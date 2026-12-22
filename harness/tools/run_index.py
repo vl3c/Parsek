@@ -1025,12 +1025,17 @@ def cmd_race_leaks(args) -> int:
     if tag_map is None:
         print("run_index: %s" % note, file=sys.stderr)
         return 1
+    read = len(runindex.single_player_lanes(data))
+    if not read:
+        # No lane read is no answer: an empty or foreign file would pass for a clean one.
+        print("run_index: lane health %s holds no single-player lane" % _health_path(args), file=sys.stderr)
+        return 1
     found = runindex.race_leaks(data, tag_map)
     if args.json:
         _print_json(found)
         return 1 if found else 0
-    print("%d single-player lane(s) log a race line (latest PASS of each; race tags: %s)"
-          % (len(found), ", ".join(runindex.race_log_tags(tag_map))))
+    print("%d single-player lane(s) read, %d log a race line (latest PASS of each; race tags: %s)"
+          % (read, len(found), ", ".join(runindex.race_log_tags(tag_map))))
     for f in found:
         print("  %-48s %7d lines %s %s" % (f["lane"], f["lines"], f["runId"],
                                            " ".join("%s=%d" % kv for kv in f["tags"].items())))
@@ -1173,7 +1178,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_lanes_for)
 
     p = sub.add_parser("race-leaks", help="single-player lanes whose latest PASS logs a multiplayer race line "
-                                          "(exit 1 when any does)")
+                                          "(exit 1 when any does, or when no lane was read)")
     archive_arg(p)
     p.add_argument("--health", default=None, help="lane-health file (default <archive>/lane-health.json)")
     p.add_argument("--tag-map", default=None)

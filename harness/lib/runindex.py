@@ -1719,6 +1719,11 @@ def race_log_tags(tag_map: Optional[Dict]) -> List[str]:
     return sorted(out)
 
 
+def single_player_lanes(doc: Dict) -> List[str]:
+    """The lanes of a health document that ``race_leaks`` reads."""
+    return [lane for lane in (doc.get("lanes") or {}) if not hlib.is_race_lane_id(lane)]
+
+
 def race_leaks(doc: Dict, tag_map: Optional[Dict]) -> List[Dict[str, Any]]:
     """The single-player negative contract (multiplayer design 15.8, plan T-44):
     lanes without the tag ``race`` whose latest PASS logged a race line other
@@ -1726,9 +1731,8 @@ def race_leaks(doc: Dict, tag_map: Optional[Dict]) -> List[Dict[str, Any]]:
     ``hlib.race_tag_problem`` keeps the tag and the id families the same set."""
     tags = race_log_tags(tag_map)
     out = []
-    for lane, entry in (doc.get("lanes") or {}).items():
-        if hlib.is_race_lane_id(lane):
-            continue
+    for lane in single_player_lanes(doc):
+        entry = doc["lanes"][lane]
         counts = {t: triple(c)[0] for t, c in (entry.get("subsystems") or {}).items() if t in tags}
         if RACE_GATE_TAG in counts:
             counts[RACE_GATE_TAG] -= int(entry.get("raceIdle") or 0)

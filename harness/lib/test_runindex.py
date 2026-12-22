@@ -1080,10 +1080,25 @@ class ToolTests(unittest.TestCase):
             return self._main("race-leaks", "--health", health, "--tag-map", tag_map)
 
         rc, out = race_leaks([idle])
-        self.assertEqual((0, True), (rc, out.startswith("0 single-player lane(s) log a race line")), out)
+        self.assertEqual((0, True), (rc, out.startswith("1 single-player lane(s) read, 0 log a race line")), out)
         rc, out = race_leaks([idle, _pline("INFO", "RivalLane", "x")])
         self.assertEqual(1, rc)
+        self.assertIn("1 single-player lane(s) read, 1 log a race line", out)
         self.assertIn("RivalLane=1", out)
+
+    def test_race_leaks_that_read_no_single_player_lane_fails(self):
+        health = os.path.join(self.tmp, "lane-health.json")
+        tag_map = os.path.join(self.tmp, "tags.json")
+        with open(tag_map, "w", encoding="utf-8") as fh:
+            json.dump(RaceLeakTests.TAGS, fh)
+        for lanes in ({}, {"RACE-9-in-game-ksc": {"runId": "r", "subsystems": {"RivalLane": 3}}}):
+            with open(health, "w", encoding="utf-8") as fh:
+                json.dump(runindex.build_lane_health(lanes, RaceLeakTests.TAGS), fh)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc, _ = self._main("race-leaks", "--health", health, "--tag-map", tag_map)
+            self.assertEqual(1, rc, lanes)
+            self.assertIn("holds no single-player lane", err.getvalue())
 
     def test_rebuild_reads_every_run_and_reports_skips_and_gaps(self):
         rc, out = self._main("rebuild", "--archive", self.archive, "--health-out",

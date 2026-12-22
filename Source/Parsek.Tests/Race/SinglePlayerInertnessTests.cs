@@ -284,11 +284,20 @@ namespace Parsek.Tests.Race
         private static readonly Regex TypeDecl = new Regex(@"\b(?:class|struct)\s+(\w+)([^{};]*)\{", RegexOptions.CultureInvariant);
         private static readonly Regex MethodDecl = new Regex(
             @"(?<mods>(?:\b(?:public|private|internal|protected|static|override|virtual|sealed|async|unsafe)\s+)*)"
-            + @"[\w<>\[\],.?]+\s+(?<name>\w+)\s*\((?<args>[^()]*)\)\s*(?:\{|=>)", RegexOptions.CultureInvariant);
+            + @"[\w<>\[\],.?]+\s+(?<name>\w+)\s*\((?<args>(?>[^()]+|\([^()]*\))*)\)\s*(?:\{|=>)", RegexOptions.CultureInvariant);
         private static readonly Regex GameEventAdd = new Regex(
             @"\bGameEvents(?:\s*\.\s*\w+)+?\s*\.\s*Add\s*\(\s*(?:this\s*\.\s*)?(?<handler>[^)]*)\)", RegexOptions.CultureInvariant);
         private static readonly Regex GateRead = new Regex(
             @"\bRaceGate\s*\.\s*(?:HasRaceMark|IsRaceActive)\b", RegexOptions.CultureInvariant);
+
+        private static readonly Regex PatchMethodAttribute = new Regex(
+            @"\bHarmony(?:Prefix|Postfix|Finalizer|Transpiler)\b", RegexOptions.CultureInvariant);
+
+        private static readonly HashSet<string> Modifiers = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "public", "private", "internal", "protected", "static", "sealed", "abstract", "partial", "readonly",
+            "override", "virtual", "async", "unsafe", "extern", "new",
+        };
 
         private static readonly HashSet<string> UnityMessages = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -299,8 +308,8 @@ namespace Parsek.Tests.Race
         /// <summary>
         /// The entry points of masked race sources: the callbacks of a Unity or KSP host type, the
         /// handlers a file adds to <c>GameEvents</c> (one that is not a method group is listed as
-        /// <c>(unreadable handler)</c>), the methods of a Harmony patch class, and the bodies of
-        /// the seam verbs.
+        /// <c>(unreadable handler)</c>), the methods Harmony runs, named by convention in a patch
+        /// class or by <c>[HarmonyPrefix]</c> and its siblings, and the bodies of the seam verbs.
         /// </summary>
         private static List<SourceEntry> DeriveEntries(IEnumerable<KeyValuePair<string, string>> files)
         {
@@ -312,8 +321,7 @@ namespace Parsek.Tests.Race
                 {
                     Name = m.Groups[1].Value,
                     Bases = m.Groups[2].Value,
-                    Attributes = text.Substring(text.LastIndexOfAny(new[] { '{', '}', ';' }, m.Index) + 1,
-                        m.Index - text.LastIndexOfAny(new[] { '{', '}', ';' }, m.Index) - 1),
+                    Attributes = AttributesBefore(text, m.Index),
                     Start = m.Index + m.Length,
                     End = MatchingBrace(text, m.Index + m.Length - 1),
                 }).ToList();
@@ -330,8 +338,9 @@ namespace Parsek.Tests.Race
                     bool host = Regex.IsMatch(type.Bases, @"\b(?:MonoBehaviour|ScenarioModule|VesselModule|PartModule)\b")
                         || Regex.IsMatch(type.Attributes, @"\bKSP(?:Addon|Scenario)\b");
                     bool isOverride = m.Groups["mods"].Value.Contains("override");
-                    bool patch = Regex.IsMatch(type.Attributes, @"\bHarmonyPatch\b")
-                        && Regex.IsMatch(name, @"^(?:Prefix|Postfix|Finalizer|Transpiler)$");
+                    bool patch = PatchMethodAttribute.IsMatch(AttributesBefore(text, m.Index))
+                        || (Regex.IsMatch(type.Attributes, @"\bHarmonyPatch\b")
+                            && Regex.IsMatch(name, @"^(?:Prefix|Postfix|Finalizer|Transpiler)$"));
                     bool verb = type.Name == "ParsekTestCommandAddon" && Regex.IsMatch(m.Groups["args"].Value, @"^\s*ParsedCommand\s");
                     if (!(host && (UnityMessages.Contains(name) || isOverride)) && !handlers.Contains(name) && !patch && !verb)
                         continue;
@@ -344,6 +353,44 @@ namespace Parsek.Tests.Race
                 }
             }
             return found;
+        }
+
+        /// <summary>
+        /// The attribute lists in front of the declaration at <paramref name="declaration"/>, read
+        /// backwards over its modifiers, each list to its own opening bracket: a list may hold
+        /// brackets and braces (<c>new[] { typeof(bool) }</c>), so neither ends it.
+        /// </summary>
+        private static string AttributesBefore(string text, int declaration)
+        {
+            int start = declaration;
+            while (true)
+            {
+                int i = start - 1;
+                while (i >= 0 && char.IsWhiteSpace(text[i])) i--;
+                if (i < 0)
+                    break;
+                int at = i;
+                if (text[i] == ']')
+                {
+                    int depth = 0;
+                    for (; at >= 0; at--)
+                    {
+                        if (text[at] == ']') depth++;
+                        else if (text[at] == '[' && --depth == 0) break;
+                    }
+                    if (at < 0)
+                        break;
+                }
+                else
+                {
+                    while (at >= 0 && char.IsLetter(text[at])) at--;
+                    at++;
+                    if (!Modifiers.Contains(text.Substring(at, i + 1 - at)))
+                        break;
+                }
+                start = at;
+            }
+            return text.Substring(start, declaration - start);
         }
 
         private static int MatchingBrace(string text, int open)
@@ -432,6 +479,57 @@ namespace Parsek
                 { "ParsekTestCommandAddon.RaceSetupImpl", "runs at the main menu" },
                 { "Gone.Update", "gone" },
             }).ToArray());
+        }
+
+        [Theory]
+        // The argument-type array puts braces and brackets inside the class's attribute.
+        [InlineData("[HarmonyPatch(typeof(X), \"Y\", new[] { typeof(bool) })] internal static class P",
+            "static bool Prefix(bool a)", "Prefix")]
+        [InlineData("[HarmonyPatch(typeof(X), \"Y\", new Type[]\n{ typeof(bool), typeof(int[]) })]\n[HarmonyPriority(1)]\ninternal static class P",
+            "static void Postfix()", "Postfix")]
+        [InlineData("[KSPAddon(KSPAddon.Startup.Flight, false), Row(new[] { 1 })] public sealed class P", "void Update()", "Update")]
+        // Harmony takes the method by its attribute, whatever its name.
+        [InlineData("[HarmonyPatch(typeof(X), \"Y\")] static class P", "[HarmonyPrefix] private static bool Block()", "Block")]
+        [InlineData("static class P", "[HarmonyPatch(typeof(X), \"Y\", new[] { typeof(bool) })]\n[HarmonyPostfix]\ninternal static void After()", "After")]
+        // A parameter may carry an attribute of its own.
+        [InlineData("[HarmonyPatch(typeof(X), \"Y\")] static class P", "static bool Prefix(X __instance, [HarmonyArgument(1)] int b)", "Prefix")]
+        [InlineData("[HarmonyPatch(typeof(X), \"Y\", new[] { typeof(bool) })] static class P", "static bool Decide()", null)]
+        // An attribute belongs to the declaration behind it, not to the next one.
+        [InlineData("[HarmonyPatch(typeof(X), \"Y\")] static class Q { [HarmonyPrefix] static bool Q1() { return true; } } static class P",
+            "static bool Prefix()", null)]
+        public void PatchesAndHosts_AreDerivedThroughTheirAttributes(string type, string method, string expected)
+        {
+            string source = "namespace Parsek\n{\n" + type + "\n{\nprivate int before;\n" + method + " { return; }\n}\n}";
+            IEnumerable<string> names = DeriveEntries(new[] { new KeyValuePair<string, string>("P.cs", Mask(source)) })
+                .Select(e => e.Name).Where(n => n.StartsWith("P.", StringComparison.Ordinal));
+            Assert.Equal(expected == null ? new string[0] : new[] { "P." + expected }, names.ToArray());
+        }
+
+        [Fact]
+        public void EveryPatchClassOfTheMod_GivesAnEntry()
+        {
+            // The mod's own patches are the corpus of the forms a race patch may take.
+            string dir = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Patches"));
+            int withTypeArray = 0;
+            var missed = new List<string>();
+            foreach (string path in Directory.GetFiles(dir, "*.cs"))
+            {
+                string text = Mask(SourceTextCache.ReadAllText(path));
+                List<SourceEntry> derived = DeriveEntries(new[] { new KeyValuePair<string, string>(path, text) });
+                foreach (Match m in TypeDecl.Matches(text))
+                {
+                    string attributes = AttributesBefore(text, m.Index);
+                    if (!Regex.IsMatch(attributes, @"\bHarmonyPatch\b"))
+                        continue;
+                    if (attributes.Contains("{"))
+                        withTypeArray++;
+                    if (!derived.Any(e => e.Name.StartsWith(m.Groups[1].Value + ".", StringComparison.Ordinal)))
+                        missed.Add(Path.GetFileName(path) + ": " + m.Groups[1].Value);
+                }
+            }
+            Assert.True(missed.Count == 0, "no entry derived from:\n" + string.Join("\n", missed));
+            Assert.True(withTypeArray >= 5, "only " + withTypeArray + " patch classes name their argument types");
         }
 
         // ------------------------------------------------------------------ the log, and the lane that reads it
