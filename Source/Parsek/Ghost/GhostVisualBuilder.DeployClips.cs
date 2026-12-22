@@ -154,7 +154,6 @@ namespace Parsek
                         : SampleStandaloneAnimateGenericStates(prefab, module.animationName),
                     modelNode, persistentId, partName, label, logUnresolved: true);
                 bool moves = clip != null;
-                float baySeconds = module.cargoBay && moves ? clip.clipLengthSeconds : float.NaN;
                 if (clip == null)
                     clip = new DeployableGhostInfo
                     {
@@ -166,12 +165,7 @@ namespace Parsek
                     StampStartMarkedDeploy(clip, module.row, prefab.Modules[module.moduleIndex]);
                 if (!moves) continue;
                 built++;
-                if (module.cargoBay)
-                {
-                    clip.clipLengthSeconds = baySeconds;
-                    continue;
-                }
-                if (!clip.startSeedSnaps)
+                if (!clip.startSeedSnaps && !module.cargoBay)
                     StampEndMarkedDeployMotion(clip, partName, persistentId, label, 1f, 1f, 1f);
             }
             if (built == 0) return null;

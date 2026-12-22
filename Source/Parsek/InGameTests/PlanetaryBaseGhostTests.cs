@@ -285,6 +285,12 @@ namespace Parsek.InGameTests
             });
         }
 
+        private static float ClipSeconds(Part prefab, int moduleIndex)
+        {
+            string clip = ((ModuleAnimateGeneric)prefab.Modules[moduleIndex]).animationName;
+            return prefab.GetComponentsInChildren<Animation>(true).First(a => a[clip] != null)[clip].length;
+        }
+
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "The garage side wall's two doors move on their own events: the bay's events open the door the bay names, the deploy events the other")]
         public void TheGarageSideWallMovesBothDoors()
@@ -300,12 +306,19 @@ namespace Parsek.InGameTests
             ModPartModuleGhostTests.AddEvent(rec, t0 + 100.0, PartEventType.CargoBayOpened);
             ModPartModuleGhostTests.AddEvent(rec, t0 + 200.0, PartEventType.DeployableExtended, 0f, otherIndex);
             ModPartModuleGhostTests.AddEvent(rec, t0 + 300.0, PartEventType.CargoBayClosed);
-            ModPartModuleGhostTests.WithGhost(rec, state =>
+            float[] firstBuild = null;
+            for (int build = 0; build < 2; build++) ModPartModuleGhostTests.WithGhost(rec, state =>
             {
                 DeployableGhostInfo bay = GhostPlaybackLogic.FindDeployableClip(state, PartPid, bayIndex);
                 DeployableGhostInfo other = GhostPlaybackLogic.FindDeployableClip(state, PartPid, otherIndex);
                 InGameAssert.IsTrue(bay != null && other != null && bay != other, wall + ": the ghost has both doors");
                 InGameAssert.IsTrue(bay.transforms.Count > 0 && other.transforms.Count > 0, wall + ": both doors move something");
+                // Each door's clip length: the second build reads the sampled clips from the caches.
+                float[] seconds = { bay.clipLengthSeconds, (float)bay.extendMotionSeconds, other.clipLengthSeconds };
+                firstBuild = firstBuild ?? seconds;
+                InGameAssert.IsTrue(seconds.SequenceEqual(firstBuild), wall + ": a later ghost's doors keep their speed");
+                InGameAssert.IsTrue(Math.Abs(seconds[0] - ClipSeconds(prefab, bayIndex)) < 0.01f
+                    && Math.Abs(seconds[2] - ClipSeconds(prefab, otherIndex)) < 0.01f, wall + ": each door has its own clip's length");
                 void At(double after, float bayAt, float otherAt)
                 {
                     ModPartModuleGhostTests.Play(rec, state, t0 + after);
