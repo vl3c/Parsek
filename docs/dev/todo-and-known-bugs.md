@@ -115,30 +115,41 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED: grabbing a heavier ship with the claw is not recorded as a docking [FILED 2026-12-22 from the project review, finding GAP1-1; docking, high]
+## ~~CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED: grabbing a heavier ship with the claw is not recorded as a docking~~ DONE 2026-12-22 (branch `claude/review-docking`) [FILED 2026-12-22 from the project review, finding GAP1-1; docking, high]
 
-- What: the tug's recording breaks off at the grab with no Docked ending. Leaving the scene can later place a second tug; committing in flight marks its living crew Dead.
+- What: the tug's recording breaks off at the grab with no Docked ending, and the joined ship gets a new recording of its own that is not linked to the tug's. Leaving the scene can later place a second tug; committing in flight marks its living crew Dead.
 - Cause: when the other ship is dominant, stock `ModuleGrappleNode.Grapple` switches focus before it couples (a port does the opposite). `ParsekFlight.OnVesselSwitchComplete` moves the recorder to the background, so `OnPartCouple` finds none ("no dock merge armed").
-- Proof: by reading; the second tug needs a flight: a claw tug that has dropped a stage grabs a heavier derelict, then Space Center.
-- Fix (M): a scope around `Grapple` that makes the switch handler return early; the kerbal grab switches earlier and needs it too. First step: close an absorbed background ship in `OnPartCouple` whatever the recorder state (shared with TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING).
+- Proof: `DKN-1-claw-grabs-heavier-ship`, 2026-12-22: red on the old code 7efd68940 (`onPartCouple: no dock merge armed`, the tug's recording ended still orbiting), PASS attempt 1 on the fix d9665771b (`claw grab in progress`, `Tree merge created: type=Dock`). The later placing of a second tug stays by reading: the flight report does not mention it.
+- Built: `ClawGrabScope`, open for the length of stock's `Grapple` call (from `KerbalEVA.OnGrapple` for a grabbed kerbal), names who is about to absorb whom; `OnVesselSwitchComplete` keeps the recorder when the focus moves from the recorded ship to that absorber, and `OnPartCouple`, in the same call, arms the usual merge. Both directions covered: your claw grabs a bigger ship, a bigger claw ship grabs yours. Tests `CoupleEventRecordedVesselTests`.
+- Not flown: a claw grabbing the recorded kerbal. It is by reading of stock code and unit tests, and no lane covers it.
 
 ---
 
-## TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING: when two other ships dock near you, your own recording ends [FILED 2026-12-22 from the project review, finding REC2-2; docking, high, rare]
+## ~~TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING: when two other ships dock near you, your own recording ends~~ DONE 2026-12-22 (branch `claude/review-docking`) [FILED 2026-12-22 from the project review, finding REC2-2; docking, high, rare]
 
 - What: a kerbal is outside while the tug drifts into a port. His recording ends Docked and the rest is stored as the station's.
 - Cause: `ParsekFlightSplitBrancher.OnPartCouple` (about 2688) treats "not the target" as "I am the one absorbed".
-- Proof: test `REC2-2`.
-- Fix (S): return with a log line when neither vessel is the recorded one, in both branches. Untested: `V3-fixes-UNTESTED.patch`. Left: the absorbed background ship gets no Docked ending.
+- Proof: test `REC2-2`; `DKN-2-two-other-ships-dock`, 2026-12-22: red on the old code 7efd68940 (the watching ship's recording ended Docked), PASS attempt 1 on the fix d9665771b (`neither ship is the recorded vessel`).
+- Built: `OnPartCouple` returns with a log line when both ships are known and neither is the recorded one (`ParsekFlight.IsCoupleBetweenOtherVessels`), for a running and an already stopped recorder; a second couple while a merge is pending still moves that merge. Tests `CoupleEventRecordedVesselTests`.
+- The absorbed ship's own missing ending is BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING.
 
 ---
 
-## BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE: a ship recorded beside another one jumps around near sea level on replay [FILED 2026-12-22 from the project review, finding REC2-1; background recorder, high for the recording it hits]
+## ~~BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE: a ship recorded beside another one jumps around near sea level on replay~~ DONE 2026-12-22 (branch `claude/review-docking`) [FILED 2026-12-22 from the project review, finding REC2-1; background recorder, high for the recording it hits]
 
 - What: it happens to an undocked half, or a ship a kerbal left, whose engine starts or stops within about 2.3 km of an earlier member of the flight. Staged parts are safe. Player saves may already hold such rows.
 - Cause: `BackgroundRecorder.HandleBackgroundEnvironmentTransition` (`TrackSections.cs`) always opens the new section Absolute while metres are still written into latitude and longitude.
-- Proof: test `REC2-1`.
-- Fix (S): keep the frame while `isRelativeMode` is true, apply the current anchor and seed both frame lists (`V3-fixes-UNTESTED.patch`). New flights only: saved rows are never rewritten (ruling 2026-12-03). If a scan of real saves finds a bad row, correct it at playback only, recognised by its exactly equal first point.
+- Proof: test `REC2-1`; `DKN-3-undocked-half-enters-atmosphere`, 2026-12-22: red on the old code 7efd68940 (`env=Atmospheric ref=Absolute source=Background`, saved rows with metres as latitude and longitude), PASS attempt 1 on the fix d9665771b (`env=Atmospheric ref=Relative source=Background`).
+- Built: `HandleBackgroundEnvironmentTransition` opens the next section in the same frame, sets its anchor, seeds the metres and their body-fixed copy, and forces a sample. Tests `BackgroundEnvironmentFrameTests`. New flights only: saved rows are never rewritten (ruling 2026-12-03).
+- Why no committed recording shows it: of 735 `.prec` files, 35 background Relative sections have no parent anchor; 27 are orbit coasts with no environment change, 8 are rover undocks that change to a surface environment, where the landing rule leaves Relative mode in the same tick.
+
+---
+
+## BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING: when two background ships of your flight dock with each other, the one that is absorbed gets no Docked ending [FILED 2026-12-22 while fixing TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING; docking, medium, rare, by reading]
+
+- What: its recording stays open though the ship is gone. A commit later can end it as orbiting, so a second copy can be placed, or as Destroyed, which marks living crew Dead. Older than that fix, not made worse by it.
+- Cause: `ParsekFlightSplitBrancher.OnPartCouple` closes only a merge the recorded ship is part of, and stock removes the absorbed ship without `onVesselWillDestroy`.
+- Fix (M): close the absorbed member with a Docked ending at the couple and carry its crew to the ship that took it. Open case: a member absorbed by a ship of no recording needs a claim on that ship. First step: read the endings in the produced save of a DKN-2 variant whose tug and station are both in the tree.
 
 ---
 
