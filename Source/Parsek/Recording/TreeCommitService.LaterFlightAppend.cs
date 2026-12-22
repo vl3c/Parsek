@@ -168,6 +168,17 @@ namespace Parsek
                     refused++;
                     continue;
                 }
+                if (RecordingSidecarStore.TrajectoryIsOnlyInItsFiles(live))
+                {
+                    // The live copy still waits for its files and holds only the new flight, so there
+                    // is no committed part to cut off: a cut would drop the start of the new flight.
+                    refused++;
+                    ParsekLog.Warn("RecordingStore",
+                        $"CommitTree: split rules v4 append for '{id}' (tree={committed.Id}): the live copy still waits " +
+                        "for its files and holds only what was flown since - it replaces the committed row, whose data " +
+                        "goes back under it once its files are read or found damaged");
+                    continue;
+                }
                 string mismatch = SplitRuleV4.LiveHeadMismatch(oldTip, live, commitEnd);
                 if (mismatch != null)
                 {
