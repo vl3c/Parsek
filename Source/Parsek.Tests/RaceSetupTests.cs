@@ -419,7 +419,7 @@ namespace Parsek.Tests
         [Fact]
         public void DateRuleAndMakingHistory()
         {
-            var race = new RaceManifest { DateUnit = "SECOND", Calendar = "KERBIN" };
+            var race = new RaceManifest { DateUnit = "SECOND", Calendar = "KERBIN", LadderId = "standard-1" };
             Assert.Null(RaceInstallCheck.Check(race, false));
             race.AlternateSites = true;
             Assert.Equal("making-history-missing", RaceInstallCheck.Check(race, false));
@@ -429,6 +429,9 @@ namespace Parsek.Tests
             race.DateUnit = "SECOND";
             race.Calendar = "MARS";
             Assert.Equal("calendar-unknown", RaceInstallCheck.Check(race, true));
+            race.Calendar = "KERBIN";
+            race.LadderId = "standard-2";
+            Assert.Equal("ladder-unknown", RaceInstallCheck.Check(race, true));
         }
     }
 }

@@ -4982,6 +4982,29 @@ Decided in it:
 
 Gates: `RaceCalendarTests`, `RaceInstallCheckTests`, harness `RaceSetupSourceSyncTests`.
 
+## MP-RACE-LADDER: the milestones a race is scored by, as data [BUILT 2026-12-22, branch `mp/r4-01-calendar-ladder`; multiplayer R4-02, design 7.9; no player-visible change until the board (R4-04)]
+
+What: `RaceCore/LadderStandard1.cs`, 89 rows and 488 whole points, each row the stock milestone ids that
+reach it. The install check refuses a race with another ladder (`ladder-unknown`).
+
+Every row can be judged from the ledger. Read in the decompiled stock code and in
+`GameStateRecorder.OnProgressComplete`, and every step has been booked in a flown lane or fixture
+(Landing, SurfaceEVA, FlagPlant and ReturnFromSurface on the Mun by lane CS-7; a splashdown on Kerbin
+only). In the committed fixtures all 145 ladder rows that name a flight fall inside the trajectory of a
+flight of its tree. What a player may not expect, and what R3E-11 has to handle:
+
+- **A crew that changes ships in orbit does not earn "return from the surface".** Stock reads the log of
+  the parts that touch down on Kerbin, and the lander that holds the landing stayed behind.
+- **A flyby can happen with no flight running**: a ship coasting into a sphere of influence while the
+  player is in the Tracking Station. The row then names no flight, and R3E-11 has to find one that covers
+  the date, or it stays unverified at 0 points. Its own test case there; the other steps need a flight.
+- **Another ship's flyby during a flight names the flight being flown**, not the ship that did it.
+- R3E-11 reads a flight's range from `Recording.StartUT` / `EndUT`. The save's `explicitEndUT` alone ends
+  before the moon rows of the seven Jool, Duna and Eve moon-hop fixtures.
+
+Gates: `LadderStandard1Tests`, `RaceInstallCheckTests`, harness `RaceSetupSourceSyncTests`. Owed: the
+in-game cell `SpaceRace.LadderMembersExistInStock` (Space Center, any save), hosted by RACE-9 (T-29).
+
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 
 `tools/campaign_runner.py` stages each CS lane from the previous lane's fresh save instead of its

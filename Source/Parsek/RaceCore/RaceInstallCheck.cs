@@ -13,6 +13,8 @@ namespace Parsek
             string reason;
             if (!RaceCalendar.TryAcceptDateRule(race.DateUnit, race.Calendar, out reason))
                 return reason;
+            if (!Ladder.IsKnown(race.LadderId))
+                return RaceSetupReasons.LadderUnknown;
             return race.AlternateSites && !hasMakingHistory ? RaceSetupReasons.MakingHistoryMissing : null;
         }
     }

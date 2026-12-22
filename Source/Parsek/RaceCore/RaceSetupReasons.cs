@@ -17,6 +17,7 @@ namespace Parsek
         internal const string MakingHistoryMissing = "making-history-missing";
         internal const string DateUnitNotSecond = "date-unit-not-second";
         internal const string CalendarUnknown = "calendar-unknown";
+        internal const string LadderUnknown = "ladder-unknown";
         /// <summary>A race file would not read back as it was written.</summary>
         internal const string FileNotReadable = "file-not-readable";
 
@@ -58,7 +59,7 @@ namespace Parsek
             "race-name-empty", "race-name-too-long", "race-name-characters",
             "display-name-empty", "display-name-too-long", "display-name-characters",
             LookInvalid, ModeUnsupported, EndDatePast, PartSetUnknown, MakingHistoryMissing,
-            DateUnitNotSecond, CalendarUnknown, FileNotReadable,
+            DateUnitNotSecond, CalendarUnknown, LadderUnknown, FileNotReadable,
             FolderPathUnsafe, FolderCharacters, FolderPathTooLong, FolderMissing, FolderNotWritable, FolderUnreadable,
             FolderHasRace, FolderHasPlayers, InstallUnreadable,
             SavePathTooLong, SaveNameUnusable, SaveExists, Frozen,
