@@ -262,6 +262,9 @@ namespace Parsek.Tests
             Reads("ParsekFlightPlaybackHost.cs", 1, "orbit.getPositionAtUT(e.OrbitDrawUT)");
             Reads("ParsekFlightPlaybackHost.cs", 0, "orbit.getPositionAtUT(e.orbitUT)");
             Reads("GhostMapPlacementResolver.cs", 1, "turnBack.OrbitUT(ut)");
+            // Neither samples the map's stepped approach clock, so each names the clock it does.
+            Reads("ParsekKSC.cs", 1, "CoastLeadClock.Plain)");
+            Reads("ParsekFlightGhostPositioner.WorldPosition.cs", 1, "CoastLeadClock.Flight)");
         }
 
         // ---------------- the station approach ----------------
@@ -326,6 +329,105 @@ namespace Parsek.Tests
             LoopStationApproachPlan plan = Approach(2100.0);
             Assert.Equal(0.0, ApproachAt(plan, launch + (2099.0 - D.UndockUT) + Lap, 2.0).SkewSeconds);
             Assert.True(ApproachAt(plan, launch + (2150.0 - D.UndockUT) + Lap, 2.0).SkewSeconds > 0.0);
+        }
+
+        /// <summary>Where the flight ghost stands, as a distance along the flown hop: a lap is added
+        /// once the recording runs on past the hold.</summary>
+        private static double Place(double sampleUT, double leadSeconds)
+            => sampleUT + leadSeconds + (leadSeconds == 0.0 && sampleUT > HoldUT ? Lap : 0.0);
+
+        private void ForEverySecondOfTheHold(GhostPlaybackLogic.LoopUnit unit,
+            Action<double, LoopStationApproachFrame> check)
+        {
+            var times = new List<double>();
+            for (double live = Before; live <= 11700.0; live += 1.0)
+                times.Add(live);
+            // Both edges in steps finer than the map's.
+            double holdStart = launch + HoldUT - D.UndockUT;
+            foreach (double edge in new[] { holdStart, holdStart + Lap })
+                for (double d = -3.0; d <= 3.0; d += 0.05)
+                    times.Add(edge + d);
+            times.Sort();
+            foreach (double live in times)
+                check(live, GhostPlaybackEngine.ResolveStationApproachFrame(unit, 1, live, LoopUT(live)));
+        }
+
+        // The approach's correction starts inside the hold (1200, 200), before it (-600, -2000),
+        // after it (2100), or the unit has no approach at all. The ramp keeps its length and ends
+        // at the meeting one lap later, so a start before the hold needs one this early.
+        [Theory]
+        [InlineData(1200.0)]
+        [InlineData(200.0)]
+        [InlineData(-600.0)]
+        [InlineData(-2000.0)]
+        [InlineData(2100.0)]
+        [InlineData(double.NaN)]
+        public void EverySurfaceDrawsTheShipWhereTheFlightGhostIs_ThroughTheWholeHold(double rampStartUT)
+        {
+            GhostPlaybackLogic.LoopUnit unit = Unit(plan: double.IsNaN(rampStartUT) ? null : Approach(rampStartUT));
+            GhostPlaybackLogic.LoopUnitSet units = Set(unit);
+            var trajectories = new List<IPlaybackTrajectory> { Tug("station"), Tug() };
+            const double half = 0.5 * GhostPlaybackLogic.StationApproachMapStepSeconds + 1e-6;
+            var cache = new LoopTurnBackBodiesCache();
+            double lastShift = double.NaN, lastPlain = double.NaN, lastLive = double.NaN, maxSkew = 0.0;
+            int shifts = 0, frames = 0;
+            ForEverySecondOfTheHold(unit, (live, f) =>
+            {
+                frames++;
+                double loopUT = LoopUT(live);
+                double flightLead = f.IsActive ? f.CoastLeadSeconds
+                    : GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(unit, live, loopUT, trajectories[1]);
+                double flight = Place(f.PositionUT, flightLead);
+                maxSkew = Math.Max(maxSkew, Math.Abs(f.SkewSeconds));
+                string at = $"ramp {rampStartUT} live {live:F2} flight {f.PositionUT:F3}+{flightLead:F3}";
+
+                // The clock the map vessel, the Tracking Station, the markers and the lines sample.
+                double effUT = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                    1, D.UndockUT, D.DockUT, live, units, out bool hidden);
+                Assert.False(hidden, at);
+
+                // Plain markers, icon poses and the polyline.
+                LoopTurnBack marker = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                    1, live, effUT, trajectories, units, cache);
+                double drawn = Place(effUT, marker.CoastLeadSeconds);
+                Assert.True(Math.Abs(drawn - flight) <= half, $"{at} marker {effUT:F3}+{marker.CoastLeadSeconds:F3}");
+
+                // The flight map's and the Tracking Station's vessel, whose icon runs on by itself:
+                // its shift is one value from step to step, so nothing is seeded again each frame.
+                double shift = GhostMapPresence.ResolveMapLoopEpochShift(
+                    1, trajectories[1], GhostMapPresence.TrackingStationGhostSource.Segment, live, effUT, units);
+                Assert.Equal(effUT + marker.CoastLeadSeconds, live - shift, 6);
+                if (!double.IsNaN(lastShift) && Math.Abs(shift - lastShift) > 1e-6)
+                    shifts++;
+                lastShift = shift;
+
+                // Its line and icon stay up for the coast the ship flies.
+                OrbitSegment seg = D.Seg(1171.0, 2043.0);
+                double start = seg.startUT + shift, end = seg.endUT + shift;
+                Assert.True(GhostPlaybackLogic.TryWidenCoastHoldBounds(1, seg, live, effUT, units, ref start, ref end), at);
+                Assert.InRange(start - (launch + 1171.0 - D.UndockUT), -maxSkew - half, maxSkew + half);
+                Assert.InRange(end - (launch + 2043.0 - D.UndockUT + Lap), -maxSkew - half, maxSkew + half);
+
+                // The Space Center draws the plain clock (no approach correction), so its ship is
+                // within the correction of the flight ghost and moves with the live clock.
+                LoopTurnBack plain = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                    1, live, loopUT, trajectories, units, cache, CoastLeadClock.Plain);
+                double plainPlace = Place(loopUT, plain.CoastLeadSeconds);
+                Assert.True(Math.Abs(plainPlace - flight) <= Math.Abs(f.SkewSeconds) + 1e-3, $"{at} plain {plainPlace:F3}");
+                if (!double.IsNaN(lastPlain))
+                    Assert.Equal(live - lastLive, plainPlace - lastPlain, 3);
+                lastPlain = plainPlace;
+                lastLive = live;
+
+                // The flight scene's position query, at the instant the ghost is drawn at.
+                Assert.Equal(flight, Place(f.PositionUT, GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
+                    1, live, f.PositionUT, units, trajectories[1], CoastLeadClock.Flight)), 2);
+            });
+            // The correction's steps, and the whole laps once at the hold's end.
+            Assert.True(shifts <= maxSkew / GhostPlaybackLogic.StationApproachMapStepSeconds + 2.0,
+                $"{shifts} shifts in {frames} frames for a correction of {maxSkew:F2} s");
+            if (rampStartUT < 2000.0)
+                Assert.True(maxSkew > 0.5, "the approach never corrected the ship inside the hold: " + maxSkew);
         }
 
         // ---------------- the attitude seams ----------------

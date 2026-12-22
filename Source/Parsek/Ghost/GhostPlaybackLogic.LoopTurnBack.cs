@@ -472,15 +472,16 @@ namespace Parsek
         /// (<see cref="ResolveSampleReplayTurnBack"/>) with the phasing knob's shift of the
         /// sample's loop unit in <see cref="LoopTurnBack.KnobShiftSeconds"/>, the value the flight
         /// engine stamps on the ghost at the same loop time. Debris on a unit member's clock takes
-        /// the member's. Pure apart from the cache.
+        /// the member's. <paramref name="clock"/> is the one <paramref name="sampleUT"/> was read on
+        /// (the coast lead of a station approach's carrier). Pure apart from the cache.
         /// </summary>
         internal static LoopTurnBack ResolveSampleLoopTurnBack(
             int index, double liveUT, double sampleUT,
             IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units,
-            LoopTurnBackBodiesCache cache)
+            LoopTurnBackBodiesCache cache, CoastLeadClock clock = CoastLeadClock.Map)
         {
             LoopTurnBack turnBack = ResolveSampleReplayTurnBack(
-                index, liveUT, sampleUT, trajectories, units, cache);
+                index, liveUT, sampleUT, trajectories, units, cache, clock);
             // No bodies: the sample is not on a loop clock, so its unit's launch says nothing of it.
             if (turnBack.Bodies != null)
                 turnBack.KnobShiftSeconds = ComputeUnitMemberBodyFixedShiftSeconds(
@@ -513,7 +514,7 @@ namespace Parsek
         private static LoopTurnBack ResolveSampleReplayTurnBack(
             int index, double liveUT, double sampleUT,
             IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units,
-            LoopTurnBackBodiesCache cache)
+            LoopTurnBackBodiesCache cache, CoastLeadClock clock)
         {
             double offset = liveUT - sampleUT;
             LoopTurnBackBodies bodies = cache == null || !IsUsableTurnBackOffset(offset)
@@ -522,7 +523,7 @@ namespace Parsek
                 ? default(LoopTurnBack) : new LoopTurnBack(offset, bodies);
             if (trajectories != null && index >= 0 && index < trajectories.Count)
                 turnBack.CoastLeadSeconds = ComputeUnitMemberCoastLeadSeconds(
-                    index, liveUT, sampleUT, units, trajectories[index]);
+                    index, liveUT, sampleUT, units, trajectories[index], clock);
             return turnBack;
         }
 

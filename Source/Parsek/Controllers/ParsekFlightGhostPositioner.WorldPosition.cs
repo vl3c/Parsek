@@ -276,7 +276,7 @@ namespace Parsek
             if (units == null || units.OwnerByIndex.Count == 0 || Planetarium.fetch == null)
                 return 0.0;
             return GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
-                index, Planetarium.GetUniversalTime(), playbackUT, units, traj);
+                index, Planetarium.GetUniversalTime(), playbackUT, units, traj, CoastLeadClock.Flight);
         }
 
         /// <summary>

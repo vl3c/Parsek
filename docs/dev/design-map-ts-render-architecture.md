@@ -1842,5 +1842,11 @@ icon glides at the live rate with no re-seed. The stored bounds take the whole h
 more draws the stock full ellipse. Every segment refresh goes through `DriveGhostOrbitForLoopSample`
 (source gate `CoastLeadDrawingTests`). The plain markers, the icon placement pass and the Space
 Center take the lead with the loop turn-back (`ResolveSampleLoopTurnBack`, `LoopTurnBack.OrbitUT`).
+A station approach's carrier is drawn ahead of or behind the loop clock (its skew), inside the hold
+too, where every instant reads the same recorded UT. So its lead is the corrected instant's: the
+sample is exactly the held UT and the lead carries the skew. The caller names the clock it sampled
+(`CoastLeadClock`): `Map` (default, the skew in 0.25 s steps, `ResolveStationApproachMapUT`), `Flight`
+(the flight ghost's own instant) or `Plain` (the Space Center, no skew). The epoch shift then moves
+only by those steps. A caller that moves a loop UT itself before it asks gets no lead.
 The probe's recorded-segment parity check finds no segment at `live - shift` during a hold and stands
 down there; its other checks run.
