@@ -5202,7 +5202,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # RealChuteGhostVisual category, `total=5` literal with the split regexed; every cell
     # skips without RealChute, and modded-realchute installs it; `total=7` from 2026-12-20,
     # todo REALCHUTE-VAB-LOOKS). Not an H-series id;
-    # CommittedBatchTallySourceSyncTests gates its `total=`. It leaves on its first green flight.
+    # CommittedBatchTallySourceSyncTests gates its `total=`. LEFT on 2026-12-22, pinned
+    # whole off its green flight `2026-12-21_0057` (7 / 6 / 0 / 1).
     # SOI-5-clock-jump-crew-loss-career ENTERED on 2026-12-22 (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI:
     # ClockJumpCrewLoss in a career, `total=1` literal with the split regexed) and LEFT the
     # same day on its green flight (build d18f8d5a9, 1 / 0), pinned whole.
@@ -5221,7 +5222,6 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # without the mod). Not an H-series id. LEFT the same day (`_2150`), pinned whole.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
-        "PP-16-part-parity-realchute-air",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 
@@ -11382,8 +11382,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-9-part-parity-fx-restock.toml": "tier=operator by PURPOSE, NOT debt: PP-7's orbit visual effects reading run on modded-restock (ReStock and ReStock+ without Waterfall, owner ruling R6; design-part-ghost-parity.md Appendix E.6, E.9 row F6) over five `fx=all` PartParitySweep steps, every case judged; parity verdicts are report-only. AUTHORED and LIVE-PROVEN 2026-11-23 (branch `part-parity-p8-f6`, `2026-11-23_1050`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
         "PP-10-part-parity-fx-air-restock.toml": "tier=operator by PURPOSE, NOT debt: the air half of PP-9 (design-part-ghost-parity.md Appendix E.2 F7 as built, E.6 / E.8, E.9 row F7): every modded-restock air-breathing engine held 1600 m over the KSC showcase band from a pad host (`b1-pad-craft`) beside its event-route and start-route ghosts over two `contexts=air fx=all` PartParitySweep steps, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; parity verdicts are report-only. LIVE-PROVEN 2026-11-23 (`2026-11-23_1712`, PASS attempt 1, first flight, authored on branch `fx-air-lanes`)",
         "PP-11-part-parity-mod-parts.toml": "tier=operator by PURPOSE, NOT debt: PP-2's shape on modded-compat narrowed with `source=UtilityWeight,SHED` to the two pinned part mods the owner asked for (Utility Weight 2.0.0, PicoPort 0.1.6.4; design-part-ghost-parity.md section 10): their parts in every skin beside their Parsek ghosts, the live proof of the B9 subtype TRANSFORM offsets on ghosts (todo GHOST-B9-SUBTYPE-TRANSFORMS), judged by the partParity verifier row; parity verdicts are report-only. AUTHORED 2026-11-26 (branch `mod-parts`), LIVE-PROVEN 2026-11-27 (`2026-11-27_1808` / `_1810`, tag `flown`), `pp11` baseline pinned from those two runs",
-        "PP-16-part-parity-realchute-air.toml": "tier=operator by PURPOSE, NOT debt: PP-6's air chute label on modded-realchute (todo REALCHUTE-SUPPORT, owner request 2026-12-20): every RealChute canopy of the install (RealChute's four parts and the five stock chutes its patch converts) opened for real to semi and full over the KSC showcase band from a pad host beside its Parsek ghosts, plus the RealChuteGhostVisual in-game category; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-20, never flown",
-        "PP-17-part-parity-realchute-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-realchute (todo REALCHUTE-SUPPORT, owner request 2026-12-20): the RealChute parts and the patched stock chutes stowed in every skin beside their Parsek ghosts in LKO over three filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-20, never flown",
+        "PP-16-part-parity-realchute-air.toml": "tier=operator by PURPOSE, NOT debt: PP-6's air chute label on modded-realchute (todo REALCHUTE-SUPPORT, owner request 2026-12-20): every RealChute canopy of the install (RealChute's four parts and the five stock chutes its patch converts) opened for real to semi and full over the KSC showcase band from a pad host beside its Parsek ghosts, plus the RealChuteGhostVisual in-game category; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-21 (run 2026-12-21_0057)",
+        "PP-17-part-parity-realchute-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-realchute (todo REALCHUTE-SUPPORT, owner request 2026-12-20): the RealChute parts and the patched stock chutes stowed in every skin beside their Parsek ghosts in LKO over three filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-21 (PASS at 9920ae7)",
         "PP-18-part-parity-tweakscale.toml": "tier=operator by PURPOSE, NOT debt: PP-17's shape on modded-parts (todo TWEAKSCALE-SUPPORT): tanks, a radial tank, lights, a solar panel, rover wheels and one engine's plume resized with TweakScale to half and double size beside their Parsek ghosts in LKO over nine filtered skins=scaled PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0403)",
         "PP-20-part-parity-sspx-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Station Parts Expansion Redux stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0311)",
         "PP-21-part-parity-nf-structure-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Construction, Launch Vehicles and Spacecraft stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0237)",
@@ -13201,13 +13201,14 @@ class SaveStructureVerifierWiringTests(unittest.TestCase):
                        # `2026-09-22_2350` (trees / committedTrees / recordings 1,
                        # Landed 1, and the new vessel census: spawnedVessels 1,
                        # vesselNames {Logi Cargo Rig: 1}); the subject moved to the
-                       # runway rover 2026-09-23 (census rover 1 + pad Rig 1, unflown).
+                       # runway rover 2026-09-23, and to `miner-rover-landed`'s rover
+                       # 2026-12-22 (a ship on the runway start spot is retired; unflown).
                        "LF-1-loop-first-run-real.toml",
                        # LF-2: `structure` armed 2026-09-23 off its reading run
                        # `2026-09-23_1551` (trees / committedTrees / recordings 1,
                        # Landed 1, spawnedVessels 1, vesselNames {Logi Cargo Rig: 1});
                        # the pre-fix measurement `_1536` read spawnedVessels 0. Subject
-                       # moved to the runway rover 2026-09-23, like LF-1 (unflown).
+                       # moved like LF-1's, last on 2026-12-22 (unflown there).
                        "LF-2-loop-armed-rewind-first-run-real.toml",
                        # RF-1: `rewind` armed 2026-09-09 off TWO flights whose facets
                        # agreed across a DLL change - `2026-09-08_2146` (pre-#1658) and
