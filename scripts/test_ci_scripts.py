@@ -53,6 +53,13 @@ class PickRunnerTests(unittest.TestCase):
     def test_no_runner_online_picks_the_cloud(self):
         self.assertEqual(pick.decide("", "%d 0 0" % NOW, False, NOW)[0], pick.CLOUD)
 
+    def test_a_pc_with_every_runner_busy_picks_the_cloud(self):
+        runs_on, reason = pick.decide("", "%d 3 3" % (NOW - 23), False, NOW)
+        self.assertEqual(runs_on, pick.CLOUD)
+        self.assertIn("all 3 PC runner(s) busy", reason)
+        self.assertEqual(pick.decide("", "%d 3 2" % (NOW - 23), False, NOW)[0], pick.PC_LABELS)
+        self.assertEqual(pick.decide("force", "%d 3 3" % NOW, False, NOW)[0], pick.PC_LABELS)
+
     def test_a_bare_timestamp_counts_one_runner(self):
         self.assertEqual(pick.parse_heartbeat("%d" % NOW), (NOW, 1, 0))
         self.assertEqual(pick.decide("", "%d" % NOW, False, NOW)[0], pick.PC_LABELS)

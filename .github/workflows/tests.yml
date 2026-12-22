@@ -38,8 +38,9 @@ concurrency:
 # publishes a heartbeat about once a minute while GitHub sees one of them
 # online (scripts/ci-runner-heartbeat.sh writes the repository variable
 # PC_RUNNER_HEARTBEAT). A heartbeat under three minutes old sends both C# jobs
-# to the PC; a stale or missing one sends them to GitHub's ubuntu-latest, so a
-# PC that is off or asleep needs no action. The repository variable
+# to the PC; a stale or missing one, or one with every runner busy, sends them
+# to GitHub's ubuntu-latest, so a PC that is off, asleep or full needs no
+# action. The repository variable
 # CI_LOCAL_RUNNER overrides it: `off` always uses the cloud, `force` always
 # the PC.
 #
