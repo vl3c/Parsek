@@ -163,7 +163,7 @@ namespace Parsek.Tests
             var takeSites = new List<string>();
             var captureSites = new List<string>();
             var wrapperSites = new List<string>();
-            foreach (var (rel, prepared) in ParsekSources())
+            foreach (var (rel, prepared) in ParsekSourcesNaming("InSessionStagedStateHandoff"))
             {
                 for (int i = 0; i < Occurrences(prepared, "InSessionStagedStateHandoff.Take("); i++)
                     takeSites.Add(rel);
@@ -209,7 +209,7 @@ namespace Parsek.Tests
 
         // ---- helpers ----
 
-        private static IEnumerable<(string rel, string prepared)> ParsekSources()
+        private static IEnumerable<(string rel, string prepared)> ParsekSourcesNaming(string literal)
         {
             string root = ParsekSourceRoot();
             foreach (string path in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories))
@@ -220,7 +220,9 @@ namespace Parsek.Tests
                 if (rel.StartsWith("bin/", StringComparison.OrdinalIgnoreCase)
                     || rel.StartsWith("obj/", StringComparison.OrdinalIgnoreCase))
                     continue;
-                yield return (rel, SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path)));
+                string raw = SourceTextCache.ReadAllText(path);
+                if (!SourceScanText.HoldsAny(raw, literal)) continue;
+                yield return (rel, SourceScanText.StripCommentsAndMaskLiterals(raw));
             }
         }
 

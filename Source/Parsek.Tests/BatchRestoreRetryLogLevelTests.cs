@@ -83,7 +83,7 @@ namespace Parsek.Tests
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string path = Path.Combine(projectRoot, "Source", "Parsek", "InGameTests", "InGameTestRunner.cs");
             Assert.True(File.Exists(path), $"source not found at {path}");
-            string prepared = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            string prepared = SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
             const string signature = "IEnumerator RestoreBatchBaselineWithRecovery(";
             int start = prepared.IndexOf(signature, StringComparison.Ordinal);
             Assert.True(start >= 0, "RestoreBatchBaselineWithRecovery not found");

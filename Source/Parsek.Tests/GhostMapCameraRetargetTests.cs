@@ -116,8 +116,8 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 System.AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string src = File.ReadAllText(Path.Combine(
-                root, "Source", "Parsek", "Ghost", "GhostMapPresence.ProtoVesselLifecycle.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(
+                root, "Source", "Parsek", "Ghost", "GhostMapPresence.ProtoVesselLifecycle.cs")));
             int start = src.IndexOf(signature, System.StringComparison.Ordinal);
             Assert.True(start >= 0, "signature not found: " + signature);
             int retarget = src.IndexOf("RetargetPlanetariumCameraOffDyingGhost(vessel, reason);", start,

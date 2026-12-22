@@ -53,6 +53,13 @@ class PickRunnerTests(unittest.TestCase):
     def test_no_runner_online_picks_the_cloud(self):
         self.assertEqual(pick.decide("", "%d 0 0" % NOW, False, NOW)[0], pick.CLOUD)
 
+    def test_a_pc_with_every_runner_busy_picks_the_cloud(self):
+        runs_on, reason = pick.decide("", "%d 3 3" % (NOW - 23), False, NOW)
+        self.assertEqual(runs_on, pick.CLOUD)
+        self.assertIn("all 3 PC runner(s) busy", reason)
+        self.assertEqual(pick.decide("", "%d 3 2" % (NOW - 23), False, NOW)[0], pick.PC_LABELS)
+        self.assertEqual(pick.decide("force", "%d 3 3" % NOW, False, NOW)[0], pick.PC_LABELS)
+
     def test_a_bare_timestamp_counts_one_runner(self):
         self.assertEqual(pick.parse_heartbeat("%d" % NOW), (NOW, 1, 0))
         self.assertEqual(pick.decide("", "%d" % NOW, False, NOW)[0], pick.PC_LABELS)
@@ -93,6 +100,52 @@ class ShardTests(unittest.TestCase):
             flat = [n for p in parts for n in p]
             self.assertEqual(sorted(flat), sorted(set(names)), count)
             self.assertEqual(len(flat), len(set(flat)), count)
+
+    def test_weighted_shards_are_disjoint_cover_every_class_and_are_even(self):
+        names = ["m%d.C%d" % (i % 7, i) for i in range(50)]
+        weights = {"m0.C0": 20.0, "m1.C1": 20.0, "m2.C2": 11.0, "gone.Class": 99.0}
+        for count in (1, 2, 3, 5):
+            parts = [shard.shard_classes(names, i, count, weights, 0.5, {count: 4.0}) for i in range(1, count + 1)]
+            self.assertEqual(sorted(n for p in parts for n in p), sorted(names), count)
+        loads = [sum(weights.get(n, 0.5) for n in p) + (4.0 if i == 2 else 0.0)
+                 for i, p in enumerate(shard.shard_classes(names, i, 3, weights, 0.5, {3: 4.0}) for i in (1, 2, 3))]
+        self.assertLessEqual(max(loads) - min(loads), 0.5, loads)
+
+    def test_the_committed_weights_split_the_real_suite_completely(self):
+        root = os.path.dirname(os.path.dirname(SHARD_SCRIPT))
+        with open(os.path.join(root, "scripts", "harness-shard-weights.txt"), encoding="utf-8") as f:
+            weights, default, extra = shard.parse_weights(f.read())
+        self.assertGreater(len(weights), 50)
+        self.assertLessEqual(set(extra), {1, 2, 3})
+        names = list(weights) + ["new_module.Class%d" % i for i in range(20)]
+        parts = [shard.shard_classes(names, i, 3, weights, default, extra) for i in (1, 2, 3)]
+        self.assertEqual(sorted(n for p in parts for n in p), sorted(names))
+
+    def test_weights_files_parse_and_round_trip(self):
+        text = "# a comment\n\ndefault 0.25\nshard 3 12.5\nm.A 3.0  # trailing\n"
+        self.assertEqual(shard.parse_weights(text), ({"m.A": 3.0}, 0.25, {3: 12.5}))
+        written = shard.render_weights({"m.A": 3.0, "m.B": 0.1, "m.C": 0.3}, {3: 12.5})
+        self.assertEqual(shard.parse_weights(written), ({"m.A": 3.0}, 0.2, {3: 12.5}))
+        with self.assertRaises(ValueError):
+            shard.parse_weights("m.A three seconds\n")
+
+    def test_a_run_writes_the_weights_it_measured_and_reads_them_back(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._suite_dir(tmp)
+            path = os.path.join(tmp, "weights.txt")
+            with open(path, "w") as f:
+                f.write("shard 2 7\n")
+            code, _out, err = self._run(["-s", tmp, "--shard", "1/1", "-q", "--write-weights", path])
+            self.assertEqual(code, 0, err)
+            with open(path) as f:
+                self.assertEqual(shard.parse_weights(f.read())[2], {2: 7.0})
+            listed = []
+            for i in (1, 2):
+                code, out, err = self._run(["-s", tmp, "--shard", "%d/2" % i, "--list", "--weights", path])
+                self.assertEqual(code, 0 if out else 2, err)
+                listed += out.split()
+            self.assertEqual(len(listed), 8)
+            self.assertEqual(len(set(listed)), 8)
 
     def test_bad_shard_arguments_are_refused(self):
         for text in ("0/3", "4/3", "1/0", "x/3", "3"):
@@ -145,10 +198,23 @@ class ShardTests(unittest.TestCase):
         self.assertIn("selected no tests", err)
 
 
+def assert_runner_in_output_without_app_domain(case, root, runs):
+    """-noappdomain needs the runner beside the tests: AppDomain.BaseDirectory,
+    from which the tests climb to the repo root, is then the runner's folder."""
+    out = os.path.join(root, "repo", "Source", "Parsek.Tests", "bin", "Debug", "net472")
+    with open(os.path.join(root, "args.txt"), encoding="utf-8") as fh:
+        lines = fh.read().splitlines()
+    case.assertEqual(len(lines), runs)
+    for line in lines:
+        case.assertTrue(line.startswith(os.path.join(out, "xunit.console.exe") + " Parsek.Tests.dll "), line)
+        case.assertIn(" -noappdomain ", line + " ")
+    case.assertTrue(os.path.isfile(os.path.join(out, "xunit.console.exe")))
+
+
 @unittest.skipIf(os.name == "nt", "runs the bash script with stub dotnet / mono programs")
 class CloudTestTempFolderTests(unittest.TestCase):
-    """xunit leaves a shadow copy of the test output in the temp folder on every
-    run; on the PC's CI runners /tmp is memory (todo CI-RUNNER-TMP-FILLS-MEMORY)."""
+    """The tests leave files in the temp folder; on the PC's CI runners /tmp is
+    memory (todo CI-RUNNER-TMP-FILLS-MEMORY)."""
 
     def _run(self, root, mono_exit):
         def put(rel, text="", mode=0o644):
@@ -165,8 +231,8 @@ class CloudTestTempFolderTests(unittest.TestCase):
         put("ksp/KSP_x64_Data/Managed/Assembly-CSharp.dll")
         put("home/.nuget/packages/xunit.runner.console/2.4.2/tools/net472/xunit.console.exe")
         put("bin/dotnet", "#!/bin/sh\nexit 0\n", 0o755)
-        put("bin/mono", "#!/bin/sh\nmkdir \"$TMPDIR/shadow\" && echo \"$TMPDIR\" > \"%s/tmpdir.txt\"\nexit %d\n"
-            % (root, mono_exit), 0o755)
+        put("bin/mono", "#!/bin/sh\nmkdir \"$TMPDIR/shadow\" && echo \"$TMPDIR\" > \"%s/tmpdir.txt\"\necho \"$*\" >> \"%s/args.txt\"\nexit %d\n"
+            % (root, root, mono_exit), 0o755)
         job_temp = os.path.join(root, "job-temp")
         os.makedirs(job_temp)
         env = dict(os.environ, KSPDIR=os.path.join(root, "ksp"), HOME=os.path.join(root, "home"),
@@ -185,6 +251,7 @@ class CloudTestTempFolderTests(unittest.TestCase):
                 self.assertEqual(code, mono_exit)
                 self.assertEqual(os.path.dirname(used), job_temp)
                 self.assertEqual(os.listdir(job_temp), [])
+                assert_runner_in_output_without_app_domain(self, root, 1)
 
 
 # A stand-in for `mono xunit.console.exe`: one result and one discovery report
@@ -193,6 +260,7 @@ class CloudTestTempFolderTests(unittest.TestCase):
 # class C<i>, and exits with STUB_EXIT_<i> (default 0).
 STUB_MONO = """#!/bin/bash
 xml=""
+echo "$*" >> "%(root)s/args.txt"
 while [ $# -gt 0 ]; do [ "$1" = "-xml" ] && xml="$2"; shift; done
 i="${PARSEK_TEST_SHARD%%/*}"
 mkdir "$TMPDIR/shadow" && echo "$TMPDIR" >> "%(root)s/tmpdirs.txt"
@@ -251,6 +319,7 @@ class CloudTestShardTests(unittest.TestCase):
             with open(os.path.join(root, "tmpdirs.txt"), encoding="utf-8") as fh:
                 used = fh.read().split()
             self.assertEqual(len(set(used)), 2)
+            assert_runner_in_output_without_app_domain(self, root, 2)
             self.assertEqual(os.listdir(job_temp), [])
             with open(os.path.join(root, "weights.txt"), encoding="utf-8") as fh:
                 self.assertTrue(fh.read().strip().endswith("scripts/test-shard-weights.txt"))

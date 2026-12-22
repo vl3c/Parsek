@@ -146,15 +146,8 @@ namespace Parsek.Tests
             parts.AddRange(rel);
             string path = Path.Combine(parts.ToArray());
             Assert.True(File.Exists(path), path);
-            // Line comments stripped, so a comment can never satisfy an order cell.
-            var sb = new System.Text.StringBuilder();
-            foreach (string line in File.ReadAllLines(path))
-            {
-                string t = line.TrimStart();
-                if (t.StartsWith("//", StringComparison.Ordinal)) continue;
-                sb.Append(line).Append('\n');
-            }
-            return sb.ToString();
+            // Comments stripped, so a comment can never satisfy an order cell.
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         private static string RunnerSource() => Source("TestCommands", "PartParitySweepRunner.cs");

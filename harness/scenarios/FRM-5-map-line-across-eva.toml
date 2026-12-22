@@ -1,0 +1,127 @@
+schema = 1
+id = "FRM-5-map-line-across-eva"
+# =====================================================================================
+# FRM-5: THE SHIP'S MAP LINE RUNS ON ACROSS AN EVA IN THE MIDDLE OF A COAST.
+#
+# THE DESIGN: docs/dev/design-map-lines-by-section.md 2.6 (the line runs across branch points
+# to its group's end) and 3.8 (a coast flown under physics lies on its orbit), todo
+# MAP-LINE-ENDS-AT-EVA. A kerbal who goes out and boards again cuts the ship into three
+# recordings, each on a chain of its own. Before the fix the forward pass of each drew its own
+# recording only: the line ahead stopped at the EVA, and during it the ship had the few
+# kilometres of its own short recording, too small to see on the map.
+#
+# WHY A NEW LANE: no committed lane has an EVA inside a coast stored on both sides of it. The
+# FRM-2 / FRM-3 / FRM-4 trees are one recording each; the fixture with an EVA in Mun orbit
+# (cs-career-mun4) has it right after the capture burn, with no orbit before it.
+#
+# THE HOST: `gloops-airshow` (sandbox, UT 21.16, no recordings of its own; FRM-1..4's host)
+# plus the synthetic preset `eva-coast-map` (SyntheticRecordingTests.EvaCoastMapPreset, fact
+# InjectEvaCoastMap): ONE committed, NON-looped tree of four recordings, FRM-3's Mun flight
+# (opening at save + 60 s = 81.16) with an EVA in its Kerbin transfer. UTs:
+#   frm-eva-before  81.2-8101.2    the ascent to the transfer burn, the transfer on rails to
+#                                  8081.2, then physics points (1 s apart) on the same conic
+#   frm-eva-during  8101.2-8131.2  the ship during the EVA: physics points only
+#   frm-eva-kerbal  8101.2-8131.2  the kerbal: the same points, Boarded, parent = during
+#   frm-eva-after   8131.2-27801.6 physics points to 8137.2, the transfer on rails to the Mun's
+#                                  sphere of influence at 16778.3, FRM-3's Mun half, Orbiting
+# with an EVA and a Board branch point. The transfer group is [3811.2,16778.3).
+#
+# THE STEPS (Tracking Station: the same polyline Driver as the flight map, no vessel, no
+# focus): boot into the Tracking Station; the ladder to UT 8081, 1x to 8096 (the 5 s
+# rate-limited `Render run:` line prints at least twice), a mark; 1x to 8124 (inside the EVA
+# since 8101.2), a mark; 1x to 8152 (after the boarding at 8131.2), a mark; quit.
+#
+# WHAT IT PROVES (every clause PRE-REGISTERED from xUnit
+# MissionProfileSectionsMapTests.Line_Frm5Preset_MarkReadings, which reads the preset with the
+# forward pass's own line, window, arc and in-space decisions at the marks):
+#   frm5-before-eva: the run of frm-eva-before took both pieces ahead (`added=2`), draws the
+#     transfer ahead (`runArcs+=1`) and stops at the group's end, 16778.3.
+#   frm5-during-eva: the run of frm-eva-during took the piece after it (`added=1`), the
+#     transfer ahead is drawn and the stop is the same; the ship's and the kerbal's own short
+#     legs are drawn on the transfer (`inSpace=1`), so the two icons share one line.
+#   frm5-after-eva: the run of frm-eva-after stops at the same place.
+# Forbidden: a run of the EVA piece stopping anywhere else inside the EVA (the old build
+# stops it at the piece's end, 8131.2), `[ERROR]` and a failed group build.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse - FRM-1..4's host, one injected tree, no flight.
+#   2 no idle waits - explicit-UT WarpToUT waits only; the 1x ones are the rate limit.
+#   3 minimal dwells - 71 s of 1x in all, three marks inside a 30 s EVA and its two sides.
+#   4/5 not applicable (no burn flown, no coast mission). 6 fail fast - retry "once".
+#   7 tight windows - count pinned to the preset's 4.
+#   8 tier - operator, as FRM-3 (the same ladder to its fourth mark); expected under its 437 s.
+#   9 flight_efficiency.py owed on the PC after the first green flight.
+#
+# STATUS: AUTHORED 2026-12-21. First flight `2026-12-22_0113` PARSEK-FAIL(expectations): before
+# and after the EVA as pinned, during it the ship was hidden from the Tracking Station (todo
+# TS-EVA-HIDES-SHIP, a real defect, fixed on PR 3399). LIVE-PROVEN
+# `2026-12-22_0222` PASS attempt 1. FRM-6 is its flight-map twin.
+# =====================================================================================
+tier = "operator"
+description = "Map line across an EVA (design-map-lines-by-section.md 2.6 / 3.8, todo MAP-LINE-ENDS-AT-EVA): on gloops-airshow plus the eva-coast-map preset (one non-looped Mun flight with a kerbal out and back in during the Kerbin transfer, so the ship is three recordings), booted into the Tracking Station, at a mark before, during and after the EVA the ship's forward line runs on to the Mun's sphere of influence, and the ship's and the kerbal's short legs are drawn on that same transfer."
+instanceProfile = "stock-minimal"
+tags = ["FRM-5", "map-render", "tracking-station", "injected-recordings", "regression", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "eva-coast-map"
+# gloops-airshow is a new sandbox: stock intro_TS locks any Tracking Station warp above 1x.
+trackingStationIntroDone = true
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "8081", maxRate = "100" },                 expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",    args = { ut = "8096", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm5-before-eva" },                    expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "8124", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm5-during-eva" },                    expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "8152", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm5-after-eva" },                     expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 4, max = 4 }
+
+[expectations.logContracts]
+required = [
+  "Map groups built: tree=\\S+ lines=[0-9]+ recordings=[0-9]+ groups=[0-9]+ fallbackLines=[0-9]+ ms=[0-9]+\\.[0-9]{2}",
+  # frm5-before-eva: the line holds the two pieces ahead and runs to the sphere of influence.
+  "Line runs past its branch points: rec=frm-eva-before headPiece=frm-eva-before \\(1/3\\) headUT=\\S+ ownMembers=1 added=2 groupEnd=16778\\.3[\\s\\S]*MISSIONMARK label=frm5-before-eva ut=",
+  "Render run: rec=frm-eva-before pid=[0-9]+ [^\\n]*runArcs\\+=1 drawFrom=80[89][0-9]\\.[0-9] members=3 [^\\n]*drawStop=16778\\.3 group=Transfer groupStart=3811\\.2 groupEnd=16778\\.3 piece=\\S+ groupSrc=profile[\\s\\S]*MISSIONMARK label=frm5-before-eva ut=",
+  # frm5-during-eva: the ship's own 30 s recording, and still the whole transfer ahead.
+  "MISSIONMARK label=frm5-before-eva ut=[\\s\\S]*Line runs past its branch points: rec=frm-eva-during headPiece=frm-eva-during \\(2/3\\) headUT=\\S+ ownMembers=1 added=1 groupEnd=16778\\.3[\\s\\S]*MISSIONMARK label=frm5-during-eva ut=",
+  "MISSIONMARK label=frm5-before-eva ut=[\\s\\S]*Render run: rec=frm-eva-during pid=[0-9]+ [^\\n]*runArcs\\+=1 drawFrom=81[0-2][0-9]\\.[0-9] members=2 [^\\n]*drawStop=16778\\.3 group=Transfer groupStart=3811\\.2 groupEnd=16778\\.3 piece=\\S+ groupSrc=profile[\\s\\S]*MISSIONMARK label=frm5-during-eva ut=",
+  # ... both short legs on the transfer, not turned with the planet: one line for two icons.
+  "MISSIONMARK label=frm5-before-eva ut=[\\s\\S]*Leg clipped: rec=frm-eva-during leg=[0-9]+ kind=head [^\\n]* inSpace=1[\\s\\S]*MISSIONMARK label=frm5-during-eva ut=",
+  "MISSIONMARK label=frm5-before-eva ut=[\\s\\S]*Leg clipped: rec=frm-eva-kerbal leg=[0-9]+ kind=head [^\\n]* inSpace=1[\\s\\S]*MISSIONMARK label=frm5-during-eva ut=",
+  # frm5-after-eva: the last piece, the same stop.
+  "MISSIONMARK label=frm5-during-eva ut=[\\s\\S]*Render run: rec=frm-eva-after pid=[0-9]+ [^\\n]*drawFrom=81[3-5][0-9]\\.[0-9] members=1 [^\\n]*drawStop=16778\\.3 group=Transfer groupStart=3811\\.2 groupEnd=16778\\.3 piece=\\S+ groupSrc=profile[\\s\\S]*MISSIONMARK label=frm5-after-eva ut=",
+]
+forbidden = [
+  "Map groups: build failed",
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Well inside the EVA (heads 8103-8129) the ship's line stopping short of the group's end:
+  # the build before the fix prints drawStop=8131.2 here.
+  "Render run: rec=frm-eva-during [^\\n]*drawFrom=81(?:0[3-9]|1[0-9]|2[0-9])\\.[0-9] [^\\n]*drawStop=(?!16778\\.3 )",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

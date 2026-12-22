@@ -310,7 +310,7 @@ namespace Parsek.Tests
             {
                 string candidate = System.IO.Path.Combine(dir, "Source", "Parsek", relative);
                 if (System.IO.File.Exists(candidate))
-                    return System.IO.File.ReadAllText(candidate);
+                    return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(candidate));
                 dir = System.IO.Path.GetDirectoryName(dir);
             }
             throw new System.IO.FileNotFoundException(relative);

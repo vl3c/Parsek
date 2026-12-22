@@ -3,7 +3,6 @@
 import os
 import re
 import sys
-import tomllib
 import unittest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -13,6 +12,7 @@ sys.path.insert(0, os.path.join(_HARNESS, "tools"))
 import ghost_near_vessel as gnv  # noqa: E402
 import ghostbow  # noqa: E402
 import hlib  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 
 def _line(ut, radial, ghost="bce6"):
@@ -58,8 +58,7 @@ class GhostPairBowTests(unittest.TestCase):
 
     def setUp(self):
         path = os.path.join(_HARNESS, "scenarios", "MRW-17-rewatch-undock-no-bob-mun.toml")
-        with open(path, "rb") as fh:
-            self.spec = tomllib.load(fh)
+        self.spec = load_toml(path)
         self.item = dict(self.spec["expectations"]["logContracts"][ghostbow.KEY][0], fromUT=self.START)
 
     def _log(self, dip, push=0.0, pairs=11, ghost="bce61cff83dd494ab21f6b6cb130b41d"):

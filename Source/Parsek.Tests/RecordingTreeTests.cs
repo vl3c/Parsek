@@ -1695,7 +1695,7 @@ namespace Parsek.Tests
             string source = "";
             foreach (string scenarioFile in Directory.GetFiles(
                 Path.Combine(parsekDir, ParsekScenarioSourceFiles.ModuleFolder), "ParsekScenario*.cs"))
-                source += File.ReadAllText(scenarioFile);
+                source += SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(scenarioFile));
 
             // Both refresh functions must snapshot the field (declare a local)
             // and write it back. The two patterns below appear once per

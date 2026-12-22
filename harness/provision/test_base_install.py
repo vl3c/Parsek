@@ -266,9 +266,10 @@ class SteamMirrorProfileTests(unittest.TestCase):
         self.assertEqual(slots.krpc_ports("steam-mirror", 1), (50100, 50101))
 
     def test_no_other_profile_carries_a_base_key(self):
-        for name in sorted(f for f in os.listdir(PROFILES_DIR) if f.endswith(".toml")):
-            if name == "steam-mirror.toml":
-                continue
+        others = sorted(f for f in os.listdir(PROFILES_DIR)
+                        if f.endswith(".toml") and f != "steam-mirror.toml")
+        self.assertTrue(others)
+        for name in others:
             p = _load(name)
             self.assertFalse(provlib.is_absolute_install_path(p.get("baseInstall", "")), name)
             for key in BASE_KEYS:

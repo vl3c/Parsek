@@ -225,17 +225,17 @@ namespace Parsek.Tests
 
         private static string ReadKscSource()
         {
-            return File.ReadAllText(Path.Combine(
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
-                "Source", "Parsek", "Controllers", "ParsekKSC.cs"));
+                "Source", "Parsek", "Controllers", "ParsekKSC.cs")));
         }
 
         [Fact]
         public void KscHost_RoutesAUniformFall_ThroughThePerLaunchSchedule_BeforeTheSingleCopy()
         {
-            string src = File.ReadAllText(Path.Combine(
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
-                "Source", "Parsek", "Controllers", "ParsekKSC.cs"));
+                "Source", "Parsek", "Controllers", "ParsekKSC.cs")));
             int body = src.IndexOf("void UpdateUnitMemberKsc(", StringComparison.Ordinal);
             Assert.True(body > 0);
             int route = src.IndexOf("GhostPlaybackLogic.MemberFallUsesOverlapSchedule(unit, memberEndUT)", body, StringComparison.Ordinal);
@@ -411,7 +411,7 @@ namespace Parsek.Tests
         public void KscHost_NonUniformFall_KeepsEachLaunchsCopy_OnFlightsDecisions()
         {
             string src = ReadKscSource();
-            string body = Body(src, "bool UpdateNonUniformFallKsc(", "/// <summary>");
+            string body = Body(src, "bool UpdateNonUniformFallKsc(", "void DestroyUnitMemberKscGhostIfActive(");
             AssertInOrder(body,
                 "GhostPlaybackLogic.IsDescentDrivenMember(unit, i)",
                 "GhostPlaybackLogic.TryExtendRenderIntoFall(",
@@ -430,7 +430,7 @@ namespace Parsek.Tests
             Assert.Equal(3, CountOf(member, "DestroyUnitMemberKscGhostIfActive(i, rec, keepFallCopies)"));
             Assert.Contains("if (!keepFallCopies)\n                DestroyAllKscOverlapGhosts(i);",
                 member.Replace("\r\n", "\n"));
-            string hide = Body(src, "void DestroyUnitMemberKscGhostIfActive(", "/// <summary>");
+            string hide = Body(src, "void DestroyUnitMemberKscGhostIfActive(", "void LogUnitTransitionKscIfChanged(");
             Assert.Contains("if (!keepFallCopies)", hide);
 
             // Every KSC overlap copy reads the flight engine's copy clock (fall clock included).
@@ -458,7 +458,7 @@ namespace Parsek.Tests
             string sched = Body(src, "void UpdateUnitMemberFallScheduleKsc(", "void TryEndSingleFallCopyKsc(");
             AssertInOrder(sched, "HandOverFirstRunKsc(i, rec, unit, currentUT, keepFall: true)", "UpdateOverlapKsc(");
 
-            string handover = Body(src, "bool HandOverFirstRunKsc(", "/// <summary>");
+            string handover = Body(src, "bool HandOverFirstRunKsc(", "bool UpdateNonUniformFallKsc(");
             AssertInOrder(handover,
                 "GhostPlaybackEngine.ShouldRetireOrdinaryStateAtUnitHandover(state)",
                 "GhostPlaybackEngine.ShouldKeepFirstRunFall(state, currentUT, rec.EndUT)",
