@@ -1240,6 +1240,7 @@ namespace Parsek.MapRender
             sample.Coverage = TokenOf(coverageTokens, (int)coverage);
             sample.FrameBody = intent.FrameBodyName;
             sample.CurrentUT = currentUT;
+            sample.TimeJumpFrame = MapRenderTrace.LastTimeJumpFrame();
             sample.HeadUT = intent.DriveUT;
             sample.WarpRate = UnityWarpRate();
             sample.PhysicsWarp = UnityPhysicsWarp();
