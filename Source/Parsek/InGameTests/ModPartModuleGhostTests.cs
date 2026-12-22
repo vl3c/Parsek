@@ -241,6 +241,17 @@ namespace Parsek.InGameTests
                 Play(rec, state, t0 + 25.0);
                 InGameAssert.IsTrue(spins[0].blurredBlades[0].gameObject.activeSelf, "fast: the blurred disc shows");
             });
+
+            float plain = PropRate(Fixture(prefab, t0, (ModPartModuleTable.PropSpinnerModuleName, "mirrorRotation", "False")));
+            float mirrored = PropRate(Fixture(prefab, t0, (ModPartModuleTable.PropSpinnerModuleName, "mirrorRotation", "True")));
+            InGameAssert.IsTrue(plain != 0f && mirrored == -plain, "a mirrored propeller turns the other way");
+        }
+
+        private static float PropRate(Recording rec)
+        {
+            float rate = 0f;
+            WithGhost(rec, state => rate = state.synthesizedMotionInfos.modSpins[0].bodies[0].degreesPerSecond);
+            return rate;
         }
     }
 }

@@ -21,7 +21,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~MOD-PART-MODULE-REPLAY~~: parts that move on their mod's own module stood still on replays [FILED 2026-12-21 from the owner's request (rank 5 of PART-MOD-SUPPORT-PRIORITY); FIXED 2026-12-22 on branch `mods-partmodules`; xUnit `ModPartModuleTests`; in-game category `ModPartModules` (6 tests, skip without the mods); NOT FLOWN; mods, ghosts, recording, medium]
+## MOD-PART-MODULE-REPLAY: parts that move on their mod's own module stood still on replays [FILED 2026-12-21 from the owner's request (rank 5 of PART-MOD-SUPPORT-PRIORITY); BUILT 2026-12-22, PR 3394; xUnit `ModPartModuleTests`; in-game category `ModPartModules` (6 tests, skip without the mods), lane PP-23; NOT FLOWN; mods, ghosts, recording, medium; OPEN until flown]
 
 Station Parts Expansion Redux habitats and centrifuges, Near Future's curved solar panels, engine shrouds, mode clips, propellers, reactor panels and cabin light, and the glow SystemHeat gives radiators all run on PartModules of the mods, which no poller matched and no ghost builder read.
 
@@ -162,17 +162,17 @@ The same class passes alone on that head (78 of 78, mono). PR 3386 touches no ro
 
 ---
 
-## TWEAKSCALE-SUPPORT: replays drew every part resized with TweakScale at its default size [FILED and BUILT 2026-12-22, rank 1 of PART-MOD-SUPPORT-PRIORITY, branch `mods-tweakscale`; xUnit `GhostPartScaleTests`, `PartParitySkinRulesTests`; part parity lane PP-18 AUTHORED 2026-12-22, NOT FLOWN (needs the `modded-parts` install, built on its own branch); mods, ghosts, medium; OPEN until flown]
+## TWEAKSCALE-SUPPORT: replays drew every part resized with TweakScale at its default size [FILED and BUILT 2026-12-22, rank 1 of PART-MOD-SUPPORT-PRIORITY, branch `mods-tweakscale`; xUnit `GhostPartScaleTests`, `PartParitySkinRulesTests`; part parity lane PP-18 AUTHORED 2026-12-22, NOT FLOWN; mods, ghosts, medium; OPEN until flown]
 
 What: both TweakScale mods (Lisias' TweakScale and TweakScale Rescaled) resize a part by scaling its `model` transform at runtime. The ghost is built from the part's prefab, so a resized part replayed at its default size.
 
 Fix: `GhostPartScaleFields.ReadSaved` reads the size from the first saved `TweakScale` module: `currentScaleFactor` when it is above 0, else `currentScale / defaultScale` when both are, else no resize. `GhostVisualBuilder.ApplyPartScale` multiplies the ghost's model node by it (never sets it, so a mirrored part keeps its negative axis); variants, B9 subtypes, bones, effect mounts and moving parts hang under that node and follow. The spawn overlap box and the splash size use the same number. Plume rules differ per fork and are applied per fork; a node either fork could have written gets its size and leaves its plumes alone. No recording or save format change: the size is in the snapshot already, so old recordings show it too. Facts, rules and assumptions: `docs/dev/mod-compatibility-notes.md`, "TweakScale - resized parts".
 
-Tests: the sweep's `skins=scaled` cases are live and also cover `states=`, `fx=` and `motion=` at sizes 0.5 and 2. PP-18-part-parity-tweakscale: seven labels on `modded-parts` (tanks, a radial tank, a strut end, lights, a solar panel, rover wheels, one engine's plume). One flight covers the one fork that install carries.
+Tests: the sweep's `skins=scaled` cases are live and also cover `states=`, `fx=` and `motion=` at sizes 0.5 and 2. PP-18-part-parity-tweakscale: ten labels on `modded-parts` (tanks, a radial tank, a strut end, lights off and lit, a solar panel folded and open, rover wheels as placed and deployed, one engine's plume). One flight covers the one fork that install carries.
 
 Owed: PP-18's first flight; then the other fork on its own install.
 
-Open items, none answered from code yet: whether either mod changes `Part.scaleFactor` or a live strut or fuel line (the ghost assumes not, and draws the line as stock's formula then would); the real wheel radius and piston travel (the ghost follows stock's code); a RealChute part resized by both mods; parts held by a kerbal or stored in an inventory; the slower animations of Lisias' version on large parts; its scaling of procedural fairings; SmokeScreen plumes under Rescaled.
+Open items, none answered from code yet: whether either mod changes `Part.scaleFactor` or a live strut or fuel line (the ghost assumes not, and draws the line as stock's formula then would); the real wheel radius and piston travel (the ghost follows stock's code); a RealChute part resized by both mods; parts held by a kerbal or stored in an inventory; the decouple burst of a resized decoupler, whose emitter still takes the unscaled place and size (`GhostVisualBuilder.TransientFx.cs`); the slower animations of Lisias' version on large parts; its scaling of procedural fairings; SmokeScreen plumes under Rescaled.
 
 ## ~~REALCHUTE-SUPPORT~~: RealChute canopies never opened on replays [FILED and FIXED 2026-12-20 from the owner's request ("lets make sure we support it", card "Core plus VAB looks", step 1 of 2; rank 3 of PART-MOD-SUPPORT-PRIORITY); xUnit `RealChuteSupportTests`; in-game category `RealChuteGhostVisual` (5 tests, 7 with REALCHUTE-VAB-LOOKS, skip without RealChute); harness install `modded-realchute` and part parity lanes PP-16 (air, plus the in-game category) / PP-17 (stowed) AUTHORED 2026-12-20, NOT FLOWN; mods, ghosts, recording, medium]
 

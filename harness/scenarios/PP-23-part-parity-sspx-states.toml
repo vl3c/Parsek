@@ -107,6 +107,13 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
   # The in-game category (never flown: total pinned, the split regexed).
   "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ModPartModules scene=FLIGHT",
+  # A cell skips when no part carries its module; this install carries all six, so each must pass.
+  "PASSED: ModPartModuleGhostTests\\.HabitatInflatesOnItsEvent ",
+  "PASSED: ModPartModuleGhostTests\\.CurvedPanelUnfoldsOnItsEvent ",
+  "PASSED: ModPartModuleGhostTests\\.CentrifugeTurnsBetweenItsEvents ",
+  "PASSED: ModPartModuleGhostTests\\.SystemHeatRadiatorGlows ",
+  "PASSED: ModPartModuleGhostTests\\.EngineShroudFollowsTheEngine ",
+  "PASSED: ModPartModuleGhostTests\\.PropellerTurnsAndBlurs ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
