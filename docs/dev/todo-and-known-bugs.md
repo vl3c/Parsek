@@ -831,6 +831,20 @@ Seen: 15 Near Future engines and mounts photographed on a stack drew no shroud o
 
 The picture was a fault of the test, but the recorder reads the same object: the hidden-shroud fallback of `PartStatePoller.PollJettisons` found the original switched off and would write `ShroudJettisoned` on its first poll (read from the code; no recorded flight of it was looked at). Fix: a switched-off shroud whose copy is drawn on the bottom-node part is not thrown (`FindShroudCopyOnBottomPart`). When that part leaves, its node reads empty, no copy is found and the event is written then. The parity rig reads the copy as the shroud, and a stowed stacked case now runs the recorder's poll once, so a wrong event shows as a missing shroud. PP-24 again (run `2026-12-22_0352`): all 18 stacked shroud cases match.
 
+## ~~KPBS-BASE-MODULES~~: Kerbal Planetary Base Systems bases replayed folded, dark and with every model at once [FILED and BUILT 2026-12-22 from the owner's request (rank 7 of PART-MOD-SUPPORT-PRIORITY); xUnit `PlanetaryBasePartTests`; in-game category `PlanetaryBaseParts` (5 tests, skip without the mod), lanes PP-28 / PP-29 written, never flown; mods, ghosts, medium]
+
+Confirmed in the mod's code (1.6.16): its folding modules, their lights, its garage model switches and its corridors run on the mod's own modules, which no poll reads. So a science, greenhouse or MK2 habitat module stayed folded and dark on a replay, and a garage cover, a garage adapter, a corridor or the crossing drew all its models or arms at once, because the loaded part carries them all.
+
+Built, no format change: two rows in `ModPartModuleTable` (deploy events per module, `ownClip`), the saved model choice added to the names a ghost leaves out (`GhostAttachedMeshes.ResolveUnchosenModelNames`), and the corridor rule from the snapshot's attach nodes, asked again when a part leaves the ghost. Old recordings gain the garage models and the corridors, which come from their snapshots; a module they saw opening stays as it was at the start. What each module does and the gaps: `docs/dev/mod-compatibility-notes.md`, "Kerbal Planetary Base Systems".
+
+Owed: the first flights of PP-28 and PP-29.
+
+## CARGO-BAY-SECOND-DOOR: a cargo bay part with two door animations replays only one of them [FILED 2026-12-22 from KPBS-BASE-MODULES, read from the code and the part config, not seen in game; recording, ghosts, mods, low]
+
+The garage side wall of Kerbal Planetary Base Systems (`KKAOSS_garage_side_g_2`) has two `ModuleAnimateGeneric` doors, left and right, and one `ModuleCargoBay` whose `DeployModuleIndex` names the left one. `FlightRecorder.HasDedicatedAnimateHandler` hands every animation of a cargo bay part to the bay's own poll, which reads that one module, so the right door never moves on a replay. No stock part is known to have this shape.
+
+Fix: on a cargo bay part, treat each `ModuleAnimateGeneric` the bay does not name as a standalone deploy, in the poll, the seeds, the snapshot baseline, the ghost builder and the parity planner's mirror of the rule.
+
 ## ~~DMAGIC-SCIENCE-REPLAY~~: DMagic Orbital Science parts stayed folded on replays [FILED and BUILT 2026-12-22 from the owner's request ("support and meshes, animations and effects"), rank 4 of PART-MOD-SUPPORT-PRIORITY, branch `mods-dmagic-pc`; xUnit `DMagicPartModuleTests`; in-game category `DMagicPartModules` (5 tests, skip without the mod), lanes PP-26 / PP-27 LIVE-PROVEN 2026-12-22, runs `2026-12-22_0358` / `2026-12-22_0423`; mods, ghosts, recording, medium]
 
 What: the mod's science parts unfold, turn, blink and drill on its own PartModules, which no poller matched and no ghost builder read.
@@ -2437,7 +2451,7 @@ All six questions this entry opened with are answered. Nothing here waits on the
 
 Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checked in the game, C3 is built, every item of B has a green lane, the two C5 items have landed, section D is done, and the owner has flown routes at stations, between moons and to another planet in his career without filing a new route bug.
 
-## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, the rest not built here; mods, ghosts, medium]
+## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, the rest not built here; mods, ghosts, medium]
 
 What: the ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. Order: 1 TweakScale, 2 KAS check, 3 RealChute canopies on replays, 4 DMagic Orbital Science and Station Science, 5 the Near Future family with Nertea's other packs, 6 part packs (measure only), 7 Kerbal Planetary Base Systems, 8 Waterfall-style engine plumes on replays, 9 SCANsat, 10 Infernal Robotics Next, 11 skin and recolour switchers, 12 procedural parts (only if players ask). KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 

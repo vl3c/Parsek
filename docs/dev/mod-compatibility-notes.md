@@ -274,6 +274,27 @@ Science: ordinary DMagic results pay through stock and reach the timeline as sto
 
 **Status:** xUnit-proven (`DMagicPartModuleTests`, both recorders over stand-in modules). In-game cells `DMagicPartModules` (5, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-27, run `2026-12-22_0423`), and PP-26 (run `2026-12-22_0358`) finds no difference on the stowed parts. The mod runs there beside KSPCommunityFixes 1.41.1.
 
+## Kerbal Planetary Base Systems - base modules, garages and corridors
+Todo KPBS-BASE-MODULES, version 1.6.16 (2022-05-12, the latest), read 2026-12-22 from the decompiled DLL, the part configs and the models. Licence CC-BY-NC-4.0: nothing of it is committed here. It bundles CommunityCategoryKit and CommunityResourcePack.
+
+| Module (parts) | What decides it | On the ghost |
+| --- | --- | --- |
+| `PlanetaryModule` (the science, greenhouse and MK2 habitat modules) | `nextIsReverse`, saved: where the clip was last sent, so it flips at the press. A `startMarked` row of `ModPartModuleTable`: DeployableExtended / DeployableRetracted at the clip's start | the `animationName` clip at speed 1 |
+| `ModuleKPBSDependentLight` (the same three) | its own `nextIsReverse`; folding the module clears it | its clip moves nothing and fades the alpha of `_EmissiveColor` |
+| `ModuleKPBSModelSwitch` (garage cover, garage adapter) | `numModel`, saved, picked in the editor | every other name of `transformNames` is left off the ghost |
+| `ModuleKPBSMeshToggle` (garage decoupler) | `transformsVisible`, saved, picked in the editor | the cover is left off when it is off |
+| `ModuleKPBSCorridorNodes` (corridors, crossing, drill) | nothing is saved: which of its nodes hold a part (the snapshot's `attN` rows) | `GhostAttachedMeshes`: an arm at each neighbour, a wall piece at each unused corner of the crossing |
+
+Two start-marked modules on one part. DMagic's play one clip between them (`SharesDeployClip`), these two each play their own (`ModPartModuleRow.ownClip`), so each keeps its row, its events under its own `moduleIndex`, and its own ghost clip on the layer its config names.
+
+The corridor rule, as the mod has it. An arm shows at a node that holds a part. A part with no neighbour at all shows every arm (the drill, with `showAllWithNoAttachment = false`, shows none). A corner wall shows while none of its two nodes holds a part and the part does not stand alone; with every node in use the mod leaves the walls as modelled, so they show. The mod looks again when the vessel changes in flight: when a neighbour is decoupled or destroyed the arm goes. On the ghost a neighbour counts while its part is still on the ghost, asked again wherever struts and fuel lines are. An undocking changes nothing, because stock leaves the attach nodes alone there.
+
+No outside look, so nothing to record: `ModuleKPBSNuclearStorage`, `ModuleKPBSConverter`, `PlanetaryGreenhouse`, `ModuleKPBSTransparendPodHelper`. The other doors, ramps, legs and lamps use stock modules and replay as those do.
+
+Known gaps. The garage side wall has two door clips and a stock cargo bay module; only the first door is recorded (todo CARGO-BAY-SECOND-DOOR). A neighbour attached with EVA construction during a recording grows no arm on that recording's ghost. With Kerbalism the greenhouse has no `PlanetaryModule`; its light alone is covered by code and was not tested.
+
+**Status:** xUnit-proven (`PlanetaryBasePartTests`, both recorders over stand-in modules). In-game cells `PlanetaryBaseParts` (5, FLIGHT, each skips without the mod) and the lanes PP-28 and PP-29 on `modded-parts` are written, not flown.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 
