@@ -295,7 +295,7 @@ The garage side wall has two stock door animations and a stock cargo bay module 
 
 Known gaps. A neighbour attached with EVA construction during a recording grows no arm on that recording's ghost. With Kerbalism the greenhouse has no `PlanetaryModule`; its light alone is covered by code and was not tested.
 
-**Status:** xUnit-proven (`PlanetaryBasePartTests`, both recorders over stand-in modules). In-game cells `PlanetaryBaseParts` (6, FLIGHT, each skips without the mod) and the lanes PP-28 and PP-29 on `modded-parts` are written, not flown.
+**Status:** xUnit-proven (`PlanetaryBasePartTests`, both recorders over stand-in modules). In-game cells `PlanetaryBaseParts` (6, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-29, run `2026-12-22_2150`), and PP-28 (run `2026-12-22_2154`) finds no difference on the 68 stowed parts. The flexible corridor, which loads only with KAS, was not tested.
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.

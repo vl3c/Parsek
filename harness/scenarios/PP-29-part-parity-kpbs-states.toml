@@ -47,12 +47,12 @@ tier = "operator"
 # (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the
 # measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
-# (8) Tier: operator, wall not measured. (9) flight_efficiency.py check owed.
+# (8) Tier: operator, 218 s. (9) flight_efficiency.py check owed.
 #
-# NEVER FLOWN (authored 2026-12-22).
-description = "AUTHORED 2026-12-22, never flown (todo KPBS-BASE-MODULES): part ghost parity of Kerbal Planetary Base Systems 1.6.16 on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# LIVE-PROVEN 2026-12-22 (run 2026-12-22_2150, PASS attempt 1, 218 s).
+description = "LIVE-PROVEN 2026-12-22 (todo KPBS-BASE-MODULES): part ghost parity of Kerbal Planetary Base Systems 1.6.16 on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-parts"
-tags = ["part-parity", "ghost-visual", "modded-parts", "PP-29"]
+tags = ["part-parity", "ghost-visual", "modded-parts", "flown", "PP-29"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -104,8 +104,8 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp29 elapsed=[0-9.]+s label=pp29 done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
-  # INTERIM until the first green flight: `total=` exact, the split open.
-  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=PlanetaryBaseParts scene=FLIGHT",
+  # Pinned whole on the first green flight.
+  "BATCH_COMPLETE v1 total=6 passed=6 failed=0 skipped=0 category=PlanetaryBaseParts scene=FLIGHT",
   # A cell skips when no part carries its module; this install carries the mod, so each must pass.
   "PASSED: PlanetaryBaseGhostTests\\.EveryModuleFoldsOutAndItsLightFollows ",
   "PASSED: PlanetaryBaseGhostTests\\.ARealModuleIsReadAndItsGhostMatches ",

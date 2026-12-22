@@ -38,8 +38,8 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-25 | modded-parts | `pp25` (Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat, deployed states) | no |
 | PP-26 | modded-parts | `pp26` (DMagic Orbital Science, stowed, every skin) | no |
 | PP-27 | modded-parts | `pp27` (DMagic Orbital Science, deployed states) | no |
-| PP-28 | modded-parts | `pp28` (Kerbal Planetary Base Systems, stowed, every skin) | no, never flown |
-| PP-29 | modded-parts | `pp29` (Kerbal Planetary Base Systems, deployed states) | no, never flown |
+| PP-28 | modded-parts | `pp28` (Kerbal Planetary Base Systems, stowed, every skin) | no |
+| PP-29 | modded-parts | `pp29` (Kerbal Planetary Base Systems, deployed states) | no |
 | FXC-1 | stock-minimal | screenshots only (reentry, splash) | no |
 | SPL-1 | stock-minimal | screenshots only (splash) | no |
 
