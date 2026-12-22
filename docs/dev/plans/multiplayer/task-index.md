@@ -244,11 +244,11 @@ went.
 | R1-26 | The Continue page | M | R1-14 | - | - | - | in-game | - | 4 |
 | R1-27 | The later of two same-moment joiners moves | S | R1-09, R2-04, R3E-18, T-18 | - | - | r1 Q4 (answered 2026-12-22: a) | in-game | - | 6 |
 
-### A.6 `r2-sites.md` (16 tasks, 0 dropped, 0 merged, 16 pull requests left)
+### A.6 `r2-sites.md` (16 tasks, 0 dropped, 1 merged, 15 pull requests left)
 
 | id | title (short) | size | hard dependencies | spikes | soft (not counted) | owner gate | PC | lands in PR of | wave |
 |---|---|---|---|---|---|---|---|---|---|
-| R2-01 | Site table and the reconcile decision, wire... | M | R1-03, R1-04, P1-02, R3W-02 | - | S1b (the final spots; R2-12 needs them) | r2 Q1 (answered: refuse the load, R2-02) | in-game | - | 0 (in review) |
+| R2-01 | Site table and the reconcile decision, wire... | M | R1-03, R1-04, P1-02, R3W-02 | - | S1b (the final spots; R2-12 needs them) | r2 Q1 (answered: refuse the load, R2-02) | in-game | - | merged #3466 |
 | R2-02 | Kerbin fingerprint and the modified-Kerbin... | M | R2-01, R1-10 | - | - | - | in-game | - | 1 |
 | R2-03 | The three terrain patches in every race save | M | R2-01 | - | - | - | in-game | - | 1 |
 | R2-04 | Move the working space center to the home site | M | R2-03 | - | - | - | in-game | - | 2 |
