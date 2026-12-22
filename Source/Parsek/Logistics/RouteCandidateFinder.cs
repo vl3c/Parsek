@@ -13,7 +13,14 @@ namespace Parsek.Logistics
     internal sealed class RouteCandidate
     {
         internal RecordingTree Tree;
+
+        /// <summary>The eligible analysis: of the whole flight, or of
+        /// <see cref="OfferedTrim"/>'s part when that is set.</summary>
         internal RouteAnalysisResult Analysis;
+
+        /// <summary>Set when the whole flight cannot be a route but this part of it can: the
+        /// legs the Create Route window opens with ticked. Null for a whole flight.</summary>
+        internal RouteTrimChoice OfferedTrim;
     }
 
     /// <summary>
@@ -135,11 +142,12 @@ namespace Parsek.Logistics
         /// candidates (<see cref="RouteStore.DismissedCandidateTreeIds"/>) from both lists.
         /// </summary>
         internal static void DeriveCandidatesAndNearMisses(
-            out List<RouteCandidate> candidates, out List<RouteNearMiss> nearMisses)
+            out List<RouteCandidate> candidates, out List<RouteNearMiss> nearMisses,
+            Func<RecordingTree, RouteAnalysisResult, RouteCandidate> trimOffer = null)
         {
             DeriveCandidatesAndNearMisses(
                 RecordingStore.CommittedTrees, RouteStore.CommittedRoutes,
-                RouteStore.DismissedCandidateTreeIds, out candidates, out nearMisses);
+                RouteStore.DismissedCandidateTreeIds, out candidates, out nearMisses, trimOffer);
         }
 
         /// <summary>
@@ -153,16 +161,21 @@ namespace Parsek.Logistics
         /// through <see cref="EffectiveState.ResolveMemberSealState"/> (which owns its own
         /// store lookup) and the <see cref="RouteAnalysisEngine"/>, never a raw ledger /
         /// committed read here.
+        /// <para><paramref name="trimOffer"/> is asked about each sealed flight that is refused
+        /// whole and backs no route: a candidate it returns (a part of the flight that can be a
+        /// route) replaces the near miss. Null, as the "This flight qualifies" prompt leaves it,
+        /// offers whole flights only.</para>
         /// </summary>
         internal static void DeriveCandidatesAndNearMisses(
             IReadOnlyList<RecordingTree> committedTrees,
             IReadOnlyList<Route> existingRoutes,
             ICollection<string> dismissedTreeIds,
-            out List<RouteCandidate> candidates, out List<RouteNearMiss> nearMisses)
+            out List<RouteCandidate> candidates, out List<RouteNearMiss> nearMisses,
+            Func<RecordingTree, RouteAnalysisResult, RouteCandidate> trimOffer = null)
         {
             candidates = new List<RouteCandidate>();
             nearMisses = new List<RouteNearMiss>();
-            Sweep(committedTrees, existingRoutes, dismissedTreeIds, candidates, nearMisses);
+            Sweep(committedTrees, existingRoutes, dismissedTreeIds, candidates, nearMisses, trimOffer);
         }
 
         /// <summary>
@@ -192,7 +205,8 @@ namespace Parsek.Logistics
             IReadOnlyList<Route> existingRoutes,
             ICollection<string> dismissedTreeIds,
             List<RouteCandidate> candidates,
-            List<RouteNearMiss> nearMisses)
+            List<RouteNearMiss> nearMisses,
+            Func<RecordingTree, RouteAnalysisResult, RouteCandidate> trimOffer = null)
         {
             if (committedTrees == null || committedTrees.Count == 0)
             {
@@ -212,6 +226,7 @@ namespace Parsek.Logistics
             int ineligible = 0;
             int alreadyPromoted = 0;
             int dismissed = 0;
+            int trimmedOnly = 0;
             // M4a (plan D1): MultipleConnectionWindows is re-purposed to the
             // genuinely-UNORDERABLE case (duplicate / NaN DockUT), not "multi-stop
             // not yet supported" - multi-stop windows are now accepted + ordered.
@@ -260,6 +275,22 @@ namespace Parsek.Logistics
                     RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
                 if (analysis == null || !analysis.IsEligible)
                 {
+                    if (trimOffer != null && analysis != null)
+                    {
+                        // One flight backs one route, whatever part of it that route repeats.
+                        if (TreeBacksRoute(tree.Id, existingRoutes))
+                        {
+                            alreadyPromoted++;
+                            continue;
+                        }
+                        RouteCandidate offered = trimOffer(tree, analysis);
+                        if (offered != null)
+                        {
+                            trimmedOnly++;
+                            candidates?.Add(offered);
+                            continue;
+                        }
+                    }
                     ineligible++;
                     RouteAnalysisStatus status =
                         analysis?.Status ?? RouteAnalysisStatus.MissingRouteProof;
@@ -313,7 +344,7 @@ namespace Parsek.Logistics
                 string summary =
                     $"DeriveCandidates: trees={committedTrees.Count} candidates={candidates.Count} " +
                     $"notSealed={notSealed + empty} ineligible={ineligible} alreadyPromoted={alreadyPromoted} " +
-                    $"dismissed={dismissed} {reasons}";
+                    $"dismissed={dismissed} trimmedOnly={trimmedOnly} {reasons}";
                 ParsekLog.VerboseRateLimited(Tag, "DeriveCandidates|" + summary, summary);
             }
             if (nearMisses != null)
@@ -359,6 +390,26 @@ namespace Parsek.Logistics
                 openFlights.Add(decidingId);
             }
             return (openFlights?.Count ?? 0) + unnamed;
+        }
+
+        /// <summary>True when a stored route repeats the flight <paramref name="treeId"/> or a
+        /// part of it. Pure.</summary>
+        internal static bool TreeBacksRoute(string treeId, IReadOnlyList<Route> existingRoutes)
+        {
+            if (string.IsNullOrEmpty(treeId) || existingRoutes == null)
+                return false;
+            for (int i = 0; i < existingRoutes.Count; i++)
+            {
+                Route route = existingRoutes[i];
+                if (route == null)
+                    continue;
+                if (string.Equals(route.BackingMissionTreeId, treeId, StringComparison.Ordinal))
+                    return true;
+                for (int s = 0; route.SourceRefs != null && s < route.SourceRefs.Count; s++)
+                    if (string.Equals(route.SourceRefs[s]?.TreeId, treeId, StringComparison.Ordinal))
+                        return true;
+            }
+            return false;
         }
 
         // Set of recording ids already referenced by a stored route's SourceRefs,

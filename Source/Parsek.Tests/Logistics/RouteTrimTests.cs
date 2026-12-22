@@ -146,6 +146,22 @@ namespace Parsek.Tests.Logistics
             };
         }
 
+        // The same dock as recorded when the player flew the station onto the ship: the station
+        // is the transport and the ship the endpoint. Changes the window in place.
+        internal static RouteConnectionWindow FlownFromTheStation(
+            RouteConnectionWindow w, uint shipPid, uint shipRootPartUId)
+        {
+            (w.TransportPartPersistentIds, w.EndpointPartPersistentIds) =
+                (w.EndpointPartPersistentIds, w.TransportPartPersistentIds);
+            (w.DockTransportResources, w.DockEndpointResources) = (w.DockEndpointResources, w.DockTransportResources);
+            (w.UndockTransportResources, w.UndockEndpointResources) =
+                (w.UndockEndpointResources, w.UndockTransportResources);
+            w.TransferTargetVesselPid = shipPid;
+            w.EndpointRootPartUId = shipRootPartUId;
+            w.EndpointAtDock = Depot(shipPid);
+            return w;
+        }
+
         internal const double ThirdDockUT = 3500.0;
         internal const uint DepotCPid = 9100;
 
