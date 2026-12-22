@@ -77,6 +77,8 @@ namespace Parsek
             {
                 case CatalogTreeOrder.CommittedFirstContainsKey:
                     return TryFindTreeCommittedFirstContainsKey(id, out tree);
+                case CatalogTreeOrder.PendingFirstNonNull:
+                    return TryFindTreePendingFirstNonNull(id, out tree);
                 default:
                     return false;
             }
@@ -108,6 +110,39 @@ namespace Parsek
             }
 
             return false;
+        }
+
+        private bool TryFindTreePendingFirstNonNull(string recordingId, out RecordingTree tree)
+        {
+            RecordingTree pending = PendingTree;
+            if (HoldsNonNull(pending, recordingId))
+            {
+                tree = pending;
+                return true;
+            }
+
+            List<RecordingTree> committedTrees = RecordingStore.CommittedTrees;
+            if (committedTrees != null)
+            {
+                for (int i = 0; i < committedTrees.Count; i++)
+                {
+                    if (HoldsNonNull(committedTrees[i], recordingId))
+                    {
+                        tree = committedTrees[i];
+                        return true;
+                    }
+                }
+            }
+
+            tree = null;
+            return false;
+        }
+
+        private static bool HoldsNonNull(RecordingTree tree, string recordingId)
+        {
+            return tree?.Recordings != null
+                && tree.Recordings.TryGetValue(recordingId, out Recording recording)
+                && recording != null;
         }
 
         public bool TryFindRecording(string id, CatalogRecordingScope scope, out Recording rec)

@@ -228,6 +228,7 @@ namespace Parsek.Tests
         private static readonly string[] GatedEntryPointNames =
         {
             "Parsek.ParsekScenario.OnLoad", "Parsek.ParsekScenario.OnSave", "Parsek.ParsekScenario.OnAwake",
+            "Parsek.ParsekRaceScenario.OnLoad", "Parsek.ParsekRaceScenario.OnSave",
             "Parsek.ParsekFlight.Start", "Parsek.ParsekKSC.Start", "Parsek.ParsekTrackingStation.Start",
             "Parsek.StockUiOverlayController.Awake", "Parsek.CurrencyReservationOverlay.Start",
             "Parsek.WarpToTimeConsumer.HandleLevelWasLoaded",

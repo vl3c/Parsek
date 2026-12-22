@@ -92,7 +92,6 @@ namespace Parsek
                 return GhostVisualLoadStatus.CompletedThisCall;
             }
 
-            Color ghostColor = new Color(0.2f, 1f, 0.4f, 0.8f); // bright green-cyan
             GhostBuildResult buildResult = null;
             GameObject ghost = null;
             bool builtFromSnapshot = false;
@@ -148,7 +147,8 @@ namespace Parsek
                     ? HeaviestSpawnBuildType.RecordingStartSnapshot
                     : HeaviestSpawnBuildType.VesselSnapshot;
                 pendingBuild = GhostVisualBuilder.TryBeginTimelineGhostBuild(
-                    traj, snapshot, $"Parsek_Timeline_{index}", snapshotBuildType);
+                    traj, snapshot, $"Parsek_Timeline_{index}", snapshotBuildType,
+                    buildOptionsSource?.OptionsFor(index, traj));
                 if (pendingBuild != null)
                 {
                     state.pendingVisualBuild = pendingBuild;
@@ -175,7 +175,8 @@ namespace Parsek
 
             if (ghost == null)
             {
-                ghost = GhostVisualBuilder.CreateGhostSphere($"Parsek_Timeline_{index}", ghostColor);
+                ghost = GhostVisualBuilder.CreateGhostSphere(
+                    $"Parsek_Timeline_{index}", ResolveSphereColor(styleSource?.StyleFor(index, traj)));
                 buildType = HeaviestSpawnBuildType.SphereFallback;
             }
             buildTimelineStopwatch.Stop();
@@ -265,6 +266,10 @@ namespace Parsek
             }
             return GhostVisualLoadStatus.CompletedThisCall;
         }
+
+        /// <summary>The color of the fallback sphere: the style's, or bright green-cyan with none.</summary>
+        internal static Color ResolveSphereColor(PlaybackTrajectoryStyle style)
+            => style != null ? style.Color : new Color(0.2f, 1f, 0.4f, 0.8f);
 
         private bool HandleHiddenGhostVisualState(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
@@ -551,7 +556,7 @@ namespace Parsek
                 return;
 
             bool authoredGapHasShadow =
-                AuthoredFrameGapHasShadowCoverage(traj, playbackUT);
+                AuthoredFrameGapHasShadowCoverage(traj, playbackUT, catalog);
             if (authoredGapHasShadow
                 && TryPositionBodyFixedPrimary(
                     index,

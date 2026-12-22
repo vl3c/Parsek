@@ -322,7 +322,7 @@ namespace Parsek
                         "; not drawn", 60.0);
                     continue;
                 }
-                AttachLentShroud(rec, parentParts[lend.ownerIndex], prefab, lend, carrierPart);
+                AttachLentShroud(rec, parentParts[lend.ownerIndex], prefab, lend, carrierPart, build.dressing);
             }
         }
 
@@ -349,7 +349,7 @@ namespace Parsek
         }
 
         private static void AttachLentShroud(IPlaybackTrajectory rec, ConfigNode ownerNode, Part prefab,
-            InheritedShroudLend lend, Transform carrierPart)
+            InheritedShroudLend lend, Transform carrierPart, GhostPartDressing dressing)
         {
             // The owner's model is built once, meshes and jettison transforms only, in an
             // inactive holder under the carrier; the carried shroud moves to the carrier part
@@ -370,7 +370,7 @@ namespace Parsek
                 SynthesizedMotionGhostInfos synthesizedMotionInfos;
                 List<ColorChangerGhostInfo> colorChangerInfos; CompoundPartGhostInfo compoundPartInfo;
                 GhostAppliedSkin appliedSkin;
-                AddPartVisuals(holder.transform, ownerNode, prefab, lend.ownerPid, lend.partName, out meshCount,
+                AddPartVisuals(holder.transform, ownerNode, prefab, lend.ownerPid, lend.partName, dressing, out meshCount,
                     out parachuteInfos, out jettisonInfo, out engineInfos, out deployableInfo,
                     out wheelDamageInfo, out heatInfo, out lightInfo, out fairingInfo, out rcsInfos,
                     out roboticInfos, out synthesizedMotionInfos, out colorChangerInfos,

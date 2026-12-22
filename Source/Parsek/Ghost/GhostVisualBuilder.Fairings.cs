@@ -381,7 +381,7 @@ namespace Parsek
 
         private static FairingGhostInfo BuildFairingVisual(
             ConfigNode partNode, Part prefab, Transform modelNode,
-            uint persistentId, string partName)
+            uint persistentId, string partName, GhostPartDressing dressing)
         {
             ConfigNode fairingModule = FindModuleNode(partNode, "ModuleProceduralFairing");
             if (fairingModule == null) return null;
@@ -392,7 +392,7 @@ namespace Parsek
 
             // The base ring stays on after the shell goes, so its variant colour applies to
             // deployed fairings as well.
-            ApplyFairingVariantToBase(fairingPrefab, prefab, partNode, modelNode, persistentId, partName);
+            ApplyFairingVariantToBase(fairingPrefab, prefab, partNode, modelNode, persistentId, partName, dressing);
 
             // The interstage truss and cap plates follow stock's own rule whether or not the
             // shell is still on: a ghost recorded after jettison still shows the truss of an
@@ -628,7 +628,7 @@ namespace Parsek
         /// </summary>
         private static void ApplyFairingVariantToBase(
             ModuleProceduralFairing host, Part prefab, ConfigNode partNode, Transform modelNode,
-            uint persistentId, string partName)
+            uint persistentId, string partName, GhostPartDressing dressing)
         {
             if (host == null || modelNode == null || string.IsNullOrEmpty(host.BaseModelTransformName))
                 return;
@@ -649,8 +649,11 @@ namespace Parsek
             }
 
             string key = partName + "|" + variantName;
-            Material mat;
-            if (!fairingBaseMaterialCache.TryGetValue(key, out mat) || mat == null)
+            Material mat = null;
+            // The cache is shared by every ghost of this part and variant, so a ring built from a
+            // dressed material stays with the ghost that wears it.
+            bool shared = dressing == null;
+            if (!shared || !fairingBaseMaterialCache.TryGetValue(key, out mat) || mat == null)
             {
                 mat = BuildFairingBaseMaterial(variant, baseMaterialName, baseRenderer.sharedMaterial);
                 if (mat == null)
@@ -660,7 +663,8 @@ namespace Parsek
                         $"no material named '{baseMaterialName}', base keeps its prefab look", 60.0);
                     return;
                 }
-                fairingBaseMaterialCache[key] = mat;
+                if (shared) fairingBaseMaterialCache[key] = mat;
+                else GhostAssetOwner.Own(mat, baseRenderer);
             }
             baseRenderer.sharedMaterial = mat;
             ParsekLog.VerboseRateLimited("GhostVisual", $"fairing_base_{partName}_{variantName}",

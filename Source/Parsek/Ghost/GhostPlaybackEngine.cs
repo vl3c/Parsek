@@ -28,11 +28,16 @@ namespace Parsek
     /// zone transitions, and soft caps.
     ///
     /// Concrete recording/tree policy stays outside this class; trajectory knowledge crosses
-    /// this boundary only through the interface surface.
+    /// this boundary only through the interface surface, and a recording or tree looked up by
+    /// id only through the <see cref="IPlaybackCatalog"/> the engine was built with.
     /// </summary>
     internal partial class GhostPlaybackEngine
     {
         private readonly IGhostPositioner positioner;
+        // The recordings this engine may resolve by id. The static coverage helpers take a
+        // catalog too and read the player's own timeline when none is passed, so an instance
+        // method always hands this one on (PlaybackCatalogEngineTests gates it over the IL).
+        private readonly IPlaybackCatalog catalog;
         // Where the ghost health counts and the frame budget go; never DiagnosticsState directly.
         private readonly IGhostPlaybackDiagnosticsSink diagnostics;
         // The per-frame spawn cap this engine draws on. An owned budget is reset with the
@@ -40,6 +45,10 @@ namespace Parsek
         // and reset once per frame by whoever passed it in, never by an engine.
         private readonly GhostSpawnFrameBudget spawnBudget;
         private readonly bool ownsSpawnBudget;
+        // How this engine's ghosts are built and coloured, each asked only while a ghost's visuals
+        // are being built, never per frame. Null (the player's own engine): the plain look.
+        private readonly IGhostBuildOptionsSource buildOptionsSource;
+        private readonly IPlaybackStyleSource styleSource;
         private bool ghostAudioPaused;
 
         #region Ghost state
@@ -128,6 +137,7 @@ namespace Parsek
         // Chain-loop unit follower: per-frame count of unit members hidden because the shared span
         // clock selected a different member (or a gap, or the clock failed). See UpdateUnitMemberPlayback.
         private int frameSkipMissionLoopUnitInactive;
+        private int frameSkipHostFiltered;
         // Bug #460: per-frame counter of overlap-ghost iterations. Incremented once per
         // iteration of the inner `for` loop in `UpdateExpireAndPositionOverlaps` (before any
         // continue / remove), so it reflects total overlap dispatch work regardless of whether
@@ -436,11 +446,33 @@ namespace Parsek
             IGhostPositioner positioner,
             IGhostPlaybackDiagnosticsSink diagnostics,
             GhostSpawnFrameBudget sharedSpawnBudget)
+            : this(positioner, diagnostics, sharedSpawnBudget, RecordingPlaybackCatalog.Own)
+        {
+        }
+
+        /// <summary>
+        /// <paramref name="catalog"/>: the timeline whose recordings the engine may resolve by
+        /// id; the other constructors pass the player's own.
+        /// <paramref name="buildOptionsSource"/> and <paramref name="styleSource"/> null: every
+        /// ghost is built as its snapshot says and carries no style.
+        /// </summary>
+        internal GhostPlaybackEngine(
+            IGhostPositioner positioner,
+            IGhostPlaybackDiagnosticsSink diagnostics,
+            GhostSpawnFrameBudget sharedSpawnBudget,
+            IPlaybackCatalog catalog,
+            IGhostBuildOptionsSource buildOptionsSource = null,
+            IPlaybackStyleSource styleSource = null)
         {
             if (diagnostics == null)
                 throw new ArgumentNullException(nameof(diagnostics));
+            if (catalog == null)
+                throw new ArgumentNullException(nameof(catalog));
             this.positioner = positioner;
             this.diagnostics = diagnostics;
+            this.catalog = catalog;
+            this.buildOptionsSource = buildOptionsSource;
+            this.styleSource = styleSource;
             ownsSpawnBudget = sharedSpawnBudget == null;
             spawnBudget = sharedSpawnBudget ?? new GhostSpawnFrameBudget();
             ParsekLog.Info("Engine", "GhostPlaybackEngine created");
@@ -448,6 +480,10 @@ namespace Parsek
                 ParsekLog.Info("Engine",
                     $"GhostPlaybackEngine draws on a shared spawn budget " +
                     $"(used {spawnBudget.Used}/{spawnBudget.MaxPerFrame}); the caller resets it each frame");
+            if (buildOptionsSource != null || styleSource != null)
+                ParsekLog.Info("Engine",
+                    $"GhostPlaybackEngine asks per ghost: buildOptions={buildOptionsSource != null} " +
+                    $"style={styleSource != null}");
         }
 
         internal static bool HasLoadedGhostVisuals(GhostPlaybackState state)
@@ -1363,6 +1399,7 @@ namespace Parsek
             frameSkipChainShadowed = 0;
             frameSkipChainBridgeHeld = 0;
             frameSkipMissionLoopUnitInactive = 0;
+            frameSkipHostFiltered = 0;
             frameMaxSpawnTicks = 0;
             // Bug #460: reset overlap-iteration counter so the mainLoop breakdown's
             // `meanPerDispatch` denominator reflects only this frame's overlap dispatch work.
@@ -1650,6 +1687,7 @@ namespace Parsek
             frameSkipChainShadowed = 0;
             frameSkipChainBridgeHeld = 0;
             frameSkipMissionLoopUnitInactive = 0;
+            frameSkipHostFiltered = 0;
             frameMaxSpawnTicks = 0;
             // Bug #450: mirror the production per-frame reset at UpdatePlayback's head so
             // test seams see a clean heaviest-spawn latch.

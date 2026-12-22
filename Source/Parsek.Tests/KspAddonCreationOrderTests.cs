@@ -30,6 +30,11 @@ namespace Parsek.Tests
             "Flight Parsek.ParsekFlight",
             "Instantly once Parsek.ParsekHarmony",
             "SpaceCentre Parsek.ParsekKSC",
+            // The race gate's host (multiplayer R1-04) is created once, before any game is loaded.
+            // Its scene-request handler reads stock's game and the inert state, which no other
+            // handler of that event changes except at the main menu, where it reads neither; its
+            // level-loaded handler acts a frame later. So its place cannot matter.
+            "Instantly once Parsek.ParsekRaceBoot",
             "TrackingStation Parsek.ParsekTrackingStation",
             // The predicted-crash reconciler host subscribes to no GameEvents and acts only
             // seconds after FlightGlobals is ready, so its place after the scene controllers

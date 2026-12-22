@@ -146,7 +146,8 @@ namespace Parsek
             if (GhostPlaybackEngine.ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
                     traj,
                     targetUT,
-                    out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic))
+                    out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic,
+                    catalog))
             {
                 RetireUnresolvedRecordedRelative(
                     ghost,
@@ -165,7 +166,8 @@ namespace Parsek
             if (GhostPlaybackEngine.ShouldSkipRecordedRelativeResolverForAuthoredFrameGap(
                     traj,
                     targetUT,
-                    out diagnostic))
+                    out diagnostic,
+                    catalog))
             {
                 RetireUnresolvedRecordedRelative(
                     ghost,
