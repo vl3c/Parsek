@@ -1224,7 +1224,8 @@ for a rival. A rival landed on Duna would have no icon at all.
   situation is FLYING or SUB_ORBITAL, never LANDED.
 - **Proof:** xUnit on `ResolvePose`'s foreign branch through a fake provider (before start, on the
   pad, in the air, in orbit, landed, ended; a foreign pid without a provider keeps today's
-  answer; an own pid never asks the provider). In-game `RaceRivalLane.ForeignPoseIsDrawn`: a map
+  answer; an own pid never asks the provider). In-game `ForeignPoseIsDrawn`, category
+  `GhostMap` (FLIGHT, on S1.6: it needs no race save, README rule 7): a map
   vessel under a foreign owner with a fixed pose on the ground of the active body shows its icon
   there (`drawIcons` OBJ, position within the grid tolerance of `InGameFixtureMath`), and none
   after the provider answers "ended"; `LandedMapVesselIsInert` with the new assertion.

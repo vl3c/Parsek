@@ -827,7 +827,8 @@ proven alone:
   (:2367) passes `host.Lane.Catalog`. The positioner constructor no longer takes a catalog.
 - **Proof:** full xUnit; the P2a fake-catalog cells now set the catalog on a lane.
 - **Registers:** none.
-- **Size:** S. **Depends on:** P2b-06, P2a-03, P2a-04. **PC:** no.
+- **Size:** S. **Depends on:** P2b-06, P2a-03, P2a-04; and P2b-07 (an order: the same files, one
+  pull request at a time). **PC:** no.
 - **Risk:** low.
 
 **P2b-10 The lane owns its resets**
