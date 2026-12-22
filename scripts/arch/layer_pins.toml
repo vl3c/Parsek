@@ -9,8 +9,8 @@
 # reds nothing. A count may fall without a re-pin; the slack is not enforced until
 # someone re-pins, so re-pin in the PR that lowers a count, and raise one only for a
 # deliberate change the PR explains.
-# 52 backward module pairs, 441 type pairs.
-# Pinned from Parsek.dll 2026-12-05
+# 52 backward module pairs, 440 type pairs.
+# Pinned from Parsek.dll 2026-12-22
 
 [[backward]]
 edge = "Rewind -> Controllers"
@@ -122,6 +122,54 @@ pairs = [
 ]
 
 [[backward]]
+edge = "Recording -> Controllers"
+layers = "model -> entry"
+count = 41
+pairs = [
+    "BackgroundRecorder -> ParsekFlight",
+    "BackgroundRecorder -> ParsekFlightPlaybackHost",
+    "BackgroundRecorder -> ParsekScenario",
+    "BackgroundRecorder -> PostPhysicsPoseCache",
+    "BackgroundRecorder -> VesselSpawner",
+    "ChainTipStaleVessel -> ClaimedVesselRemoval",
+    "ChainTipStaleVessel -> KscRetirementDecision",
+    "ChainTipStaleVessel -> LiveClaimedVesselRemovalTarget",
+    "ChainTipStaleVessel -> ParsekFlight",
+    "ChainTipStaleVessel -> TerminalOrbitSpawnSafety",
+    "ChainTipStaleVessel -> VesselSpawner",
+    "CommittedListOptimizer -> InFlightRecoveryRequest",
+    "CommittedListOptimizer -> ParsekScenario",
+    "CommittedTreeRestoreAttempt -> ParsekFlight",
+    "CommittedTreeRestoreAttempt -> ParsekScenario",
+    "FlightRecorder -> LaunchSiteExclusionZones",
+    "FlightRecorder -> LoadKind",
+    "FlightRecorder -> ParsekFlight",
+    "FlightRecorder -> ParsekFlightPlaybackHost",
+    "FlightRecorder -> ParsekScenario",
+    "FlightRecorder -> PhysicsSampleSource",
+    "FlightRecorder -> PostPhysicsPose",
+    "FlightRecorder -> PostPhysicsPoseCache",
+    "FlightRecorder -> QuickloadTrimScope",
+    "FlightRecorder -> QuicksaveTreeFacts",
+    "FlightRecorder -> TimeJumpPlacement",
+    "FlightRecorder -> VesselSpawner",
+    "IdentityLossClassifier -> ParsekFlight",
+    "ParsekFileCollector -> EarlyLoadKind",
+    "ParsekFileCollector -> ParsekFlight",
+    "ParsekFileCollector -> ParsekScenario",
+    "RecordingOptimizer -> ParsekScenario",
+    "RecordingSidecarStore -> ParsekFlight",
+    "RecordingSidecarStore -> ParsekScenario",
+    "RecordingStore -> InSessionStagedStateHandoff",
+    "RecordingStore -> ParsekFlight",
+    "RecordingTreeRecordCodec -> TerminalOrbitSpawnSafety",
+    "SegmentBoundaryLogic -> ParsekFlight",
+    "TreeCommitService -> ParsekScenario",
+    "TreeDiscardPurge -> ParsekScenario",
+    "TreeDiscardService -> ParsekScenario",
+]
+
+[[backward]]
 edge = "Ghost -> Controllers"
 layers = "features -> entry"
 count = 40
@@ -166,53 +214,6 @@ pairs = [
     "VesselGhoster -> TerminalOrbitSpawnSafety",
     "VesselGhoster -> TerminalOrbitSpawnSafetyDecision",
     "VesselGhoster -> VesselSpawner",
-]
-
-[[backward]]
-edge = "Recording -> Controllers"
-layers = "model -> entry"
-count = 40
-pairs = [
-    "BackgroundRecorder -> ParsekFlight",
-    "BackgroundRecorder -> ParsekFlightPlaybackHost",
-    "BackgroundRecorder -> ParsekScenario",
-    "BackgroundRecorder -> PostPhysicsPoseCache",
-    "BackgroundRecorder -> VesselSpawner",
-    "ChainTipStaleVessel -> ClaimedVesselRemoval",
-    "ChainTipStaleVessel -> KscRetirementDecision",
-    "ChainTipStaleVessel -> LiveClaimedVesselRemovalTarget",
-    "ChainTipStaleVessel -> ParsekFlight",
-    "ChainTipStaleVessel -> TerminalOrbitSpawnSafety",
-    "ChainTipStaleVessel -> VesselSpawner",
-    "CommittedListOptimizer -> InFlightRecoveryRequest",
-    "CommittedListOptimizer -> ParsekScenario",
-    "CommittedTreeRestoreAttempt -> ParsekFlight",
-    "CommittedTreeRestoreAttempt -> ParsekScenario",
-    "FlightRecorder -> LaunchSiteExclusionZones",
-    "FlightRecorder -> LoadKind",
-    "FlightRecorder -> ParsekFlight",
-    "FlightRecorder -> ParsekFlightPlaybackHost",
-    "FlightRecorder -> ParsekScenario",
-    "FlightRecorder -> PhysicsSampleSource",
-    "FlightRecorder -> PostPhysicsPose",
-    "FlightRecorder -> PostPhysicsPoseCache",
-    "FlightRecorder -> QuickloadTrimScope",
-    "FlightRecorder -> QuicksaveTreeFacts",
-    "FlightRecorder -> TimeJumpPlacement",
-    "FlightRecorder -> VesselSpawner",
-    "IdentityLossClassifier -> ParsekFlight",
-    "ParsekFileCollector -> EarlyLoadKind",
-    "ParsekFileCollector -> ParsekFlight",
-    "ParsekFileCollector -> ParsekScenario",
-    "RecordingOptimizer -> ParsekScenario",
-    "RecordingSidecarStore -> ParsekFlight",
-    "RecordingStore -> InSessionStagedStateHandoff",
-    "RecordingStore -> ParsekFlight",
-    "RecordingTreeRecordCodec -> TerminalOrbitSpawnSafety",
-    "SegmentBoundaryLogic -> ParsekFlight",
-    "TreeCommitService -> ParsekScenario",
-    "TreeDiscardPurge -> ParsekScenario",
-    "TreeDiscardService -> ParsekScenario",
 ]
 
 [[backward]]
@@ -390,25 +391,6 @@ pairs = [
 ]
 
 [[backward]]
-edge = "GameActions -> UI"
-layers = "model -> presentation"
-count = 12
-pairs = [
-    "ClickReservationGate -> CommittedActionDialog",
-    "ClickReservationGate -> ReservationExplanation",
-    "ClickReservationGate -> ReservationText",
-    "ClickReservationGate -> StockUiDecoration",
-    "ClickReservationGate -> StockUiReservationPredicates",
-    "ContractSlotReservation -> ReservationExplanation",
-    "ContractSlotReservation -> ReservationText",
-    "ContractSlotReservation -> StockUiReservationPredicates",
-    "GameActionDisplay -> FacilityDisplayNames",
-    "StrategyReservationPredicates -> ReservationExplanation",
-    "StrategyReservationPredicates -> ReservationText",
-    "StrategyReservationPredicates -> StockUiText",
-]
-
-[[backward]]
 edge = "UI -> Patches"
 layers = "presentation -> entry"
 count = 12
@@ -428,6 +410,24 @@ pairs = [
 ]
 
 [[backward]]
+edge = "GameActions -> UI"
+layers = "model -> presentation"
+count = 11
+pairs = [
+    "ClickReservationGate -> CommittedActionDialog",
+    "ClickReservationGate -> ReservationExplanation",
+    "ClickReservationGate -> ReservationText",
+    "ClickReservationGate -> StockUiDecoration",
+    "ContractSlotReservation -> ReservationExplanation",
+    "ContractSlotReservation -> ReservationText",
+    "ContractSlotReservation -> StockUiReservationPredicates",
+    "GameActionDisplay -> FacilityDisplayNames",
+    "StrategyReservationPredicates -> ReservationExplanation",
+    "StrategyReservationPredicates -> ReservationText",
+    "StrategyReservationPredicates -> StockUiText",
+]
+
+[[backward]]
 edge = "Core -> Recording"
 layers = "floor -> model"
 count = 10
@@ -442,20 +442,6 @@ pairs = [
     "MilestoneStore -> SaveFormat",
     "MilestoneStore -> SaveFormatClass",
     "VesselLaunchIdentity -> Recording",
-]
-
-[[backward]]
-edge = "Logistics -> UI"
-layers = "features -> presentation"
-count = 7
-pairs = [
-    "LogisticsIntervalPresentation -> RouteWindowBasisPresentation",
-    "RouteCadence -> ParsekTimeFormat",
-    "RouteCreationFormatters -> ParsekTimeFormat",
-    "RouteCreationFormatters -> RouteCreationDialog",
-    "RouteSendOncePresentation -> LogisticsDormantPresentation",
-    "RouteSendOncePresentation -> LogisticsHoldPresentation",
-    "RouteStore -> StockFontText",
 ]
 
 [[backward]]
@@ -509,6 +495,19 @@ pairs = [
     "RouteLoadReconcile -> LoadKind",
     "RouteRunPrompt -> ParsekFlight",
     "RouteRunPrompt -> ParsekScenario",
+]
+
+[[backward]]
+edge = "Logistics -> UI"
+layers = "features -> presentation"
+count = 6
+pairs = [
+    "LogisticsIntervalPresentation -> RouteWindowBasisPresentation",
+    "RouteCadence -> ParsekTimeFormat",
+    "RouteCreationFormatters -> ParsekTimeFormat",
+    "RouteSendOncePresentation -> LogisticsDormantPresentation",
+    "RouteSendOncePresentation -> LogisticsHoldPresentation",
+    "RouteStore -> StockFontText",
 ]
 
 [[backward]]

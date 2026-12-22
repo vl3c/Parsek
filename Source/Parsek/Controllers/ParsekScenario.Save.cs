@@ -72,14 +72,22 @@ namespace Parsek
         {
             // Every sidecar write of this save shares one wait budget for a file another
             // program holds for a moment (SidecarLockRetry).
-            using (SidecarLockRetry.BeginScope("save", LogSidecarLockSummary))
+            SidecarLockRetry.BeginScope("save");
+            try
+            {
                 SaveTreeRecordingsInLockScope(node);
+            }
+            finally
+            {
+                LogSidecarLockSummary(SidecarLockRetry.EndScope());
+            }
         }
 
         /// <summary>The one summary line of a save's or a load's lock waits (SidecarLockRetry).</summary>
         internal static void LogSidecarLockSummary(string summary)
         {
-            ParsekLog.Info("RecordingStore", summary);
+            if (summary != null)
+                ParsekLog.Info("RecordingStore", summary);
         }
 
         private static void SaveTreeRecordingsInLockScope(ConfigNode node)

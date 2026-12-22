@@ -181,6 +181,8 @@ call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -288,6 +290,8 @@ phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
 call DiagnosticsComputation.EmitSceneLoadSnapshot
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -461,6 +465,8 @@ phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
 call ParsekScenario.RememberFlightEntryLedgerRows
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -639,6 +645,8 @@ call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -829,6 +837,8 @@ call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -1003,6 +1013,8 @@ phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
 call ParsekScenario.RememberFlightEntryLedgerRows
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -1175,6 +1187,8 @@ call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount

@@ -1229,7 +1229,7 @@ namespace Parsek
             ClearFlightSceneReadyForVesselSwitchFlag();
             // Every sidecar read and write of this load shares one wait budget for a file
             // another program holds for a moment (SidecarLockRetry); closed in finally.
-            IDisposable sidecarLockScope = SidecarLockRetry.BeginScope("load", LogSidecarLockSummary);
+            SidecarLockRetry.BeginScope("load");
             try
             {
                 OnLoadFlowPrologue(ctx);
@@ -1265,7 +1265,7 @@ namespace Parsek
             finally
             {
                 onLoadInProgress = false;
-                sidecarLockScope.Dispose();
+                LogSidecarLockSummary(SidecarLockRetry.EndScope());
                 SidecarVersionResolution.End("cold-onload");
                 KerbalLoadRepairDiagnostics.Reset();
                 // Always capture timing exactly once, even on exception.

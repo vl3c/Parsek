@@ -51,6 +51,13 @@ namespace Parsek.Tests
 
         private static bool IsWindows => Environment.OSVersion.Platform == PlatformID.Win32NT;
 
+        /// <summary>A save's or a load's scope, closed and logged as the game does in its finally.</summary>
+        private sealed class TestScope : IDisposable
+        {
+            internal TestScope(string name) { SidecarLockRetry.BeginScope(name); }
+            public void Dispose() { ParsekScenario.LogSidecarLockSummary(SidecarLockRetry.EndScope()); }
+        }
+
         private string Head(string name, string content)
         {
             string path = Path.Combine(dir, name);
@@ -124,7 +131,7 @@ namespace Parsek.Tests
         {
             HoldFor(int.MaxValue);
             int failures = 0;
-            using (SidecarLockRetry.BeginScope("save", ParsekScenario.LogSidecarLockSummary))
+            using (new TestScope("save"))
             {
                 for (int i = 0; i < 3; i++)
                 {
@@ -322,7 +329,7 @@ namespace Parsek.Tests
             File.WriteAllBytes(UnwritableFlightMemberTests.TrajectoryPath("rec_b"), new byte[] { 1, 2, 3 });
             SidecarLockRetry.HeldByAnotherProgramForTesting = p => true;
 
-            using (SidecarLockRetry.BeginScope("load", ParsekScenario.LogSidecarLockSummary))
+            using (new TestScope("load"))
             {
                 Assert.False(RecordingSidecarStore.LoadRecordingFiles(a));
                 Assert.False(RecordingSidecarStore.LoadRecordingFiles(b));

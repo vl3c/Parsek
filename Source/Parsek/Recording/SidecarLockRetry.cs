@@ -33,34 +33,11 @@ namespace Parsek
         private static int scopeWaits;
         private static bool scopeCapReached;
 
-        private sealed class ScopeHandle : IDisposable
-        {
-            private readonly Action<string> onSummary;
-            private bool open = true;
-
-            internal ScopeHandle(Action<string> onSummary)
-            {
-                this.onSummary = onSummary;
-            }
-
-            public void Dispose()
-            {
-                if (!open)
-                    return;
-                open = false;
-                string summary = EndScope();
-                if (summary != null)
-                    onSummary?.Invoke(summary);
-            }
-        }
-
         /// <summary>
-        /// Opens the shared wait budget of one save or one load. A scope opened inside another
-        /// joins the outer one. Dispose closes it and, when anything waited, hands one summary
-        /// line to <paramref name="onSummary"/> (the caller logs it; this type stays free of the
-        /// logger so it adds no edge back into the kernel's dependency knot).
+        /// Opens the shared wait budget of one save or one load; every call is matched by one
+        /// <see cref="EndScope"/> in a finally. A scope opened inside another joins the outer one.
         /// </summary>
-        internal static IDisposable BeginScope(string name, Action<string> onSummary)
+        internal static void BeginScope(string name)
         {
             if (scopeDepth == 0)
             {
@@ -70,10 +47,14 @@ namespace Parsek
                 scopeCapReached = false;
             }
             scopeDepth++;
-            return new ScopeHandle(scopeDepth == 1 ? onSummary : null);
         }
 
-        private static string EndScope()
+        /// <summary>
+        /// Closes one <see cref="BeginScope"/>. When the outermost scope closes after anything
+        /// waited, returns the one summary line for the caller to log (this type stays free of
+        /// the logger so it adds no edge back into the kernel's dependency knot); else null.
+        /// </summary>
+        internal static string EndScope()
         {
             if (scopeDepth <= 0)
                 return null;
@@ -95,12 +76,6 @@ namespace Parsek
             scopeCapReached = false;
             return summary;
         }
-
-        /// <summary>True while a save or load scope is open.</summary>
-        internal static bool InScope => scopeDepth > 0;
-
-        /// <summary>Milliseconds the open scope has waited so far (0 outside a scope).</summary>
-        internal static int ScopeWaitedMs => scopeDepth > 0 ? scopeWaitedMs : 0;
 
         /// <summary>
         /// Waits <see cref="RetryWaitMs"/> when the budget allows another wait and returns true;
