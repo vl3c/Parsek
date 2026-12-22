@@ -192,7 +192,7 @@ class PinnedModArtifactTests(unittest.TestCase):
         self.assertEqual("2.2.12", pin["version"])
         self.assertEqual("092805fb869c9984e7c469b7a3fc432fff4e07f2e6d44615e49c4523afac561e",
                          pin["sha256"])
-        self.assertEqual(["OPM", "CTTP", "Nereid"], pin["gamedataFolders"])
+        self.assertEqual(["OPM", "CTTP"], pin["gamedataFolders"])
         self.assertNotIn("communityterraintexturepack", self.pins)
 
     def test_the_part_mod_pins_carry_the_owners_downloads(self):

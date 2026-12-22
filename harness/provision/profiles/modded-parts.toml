@@ -30,7 +30,7 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 #
 # DISK. The pinned zips are about 0.9 GB in the shared artifact cache and unpack to more in
 # the instance; `provision.py --profile modded-parts --dry-run` prints the unpacked size
-# once the zips are cached. NEVER PROVISIONED yet.
+# once the zips are cached. First provisioned 2026-12-22.
 #
 # Squad + SquadExpansion are junctioned stock payloads (see stock-minimal note),
 # not listed here. PersistentRotation + SpaceTuxLibrary are PINNED optional mods

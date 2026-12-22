@@ -1,11 +1,11 @@
 # Plan: planet pack, star system and interstellar mod support (todo PLANET-MOD-SUPPORT-PRIORITY)
 
-Status: RESUMED 2026-12-21: rank 2 (calendar mods) is built, unit tested and not flown. Before that,
+Status: RESUMED 2026-12-21. Ranks 1 (Outer Planets Mod) and 2 (calendar mods) were flown green on
+2026-12-22 in lane OPM-1 (run `2026-12-22_0139`; details in the todo entry). Before that,
 SAVED FOR LATER ANALYSIS (owner, 2026-12-16) with nothing built: on the scope question the owner chose "Nothing now" (2026-12-16 13:38Z), then asked for this ranked list to be kept in the
 repo for later analysis (14:18Z). The ranking is Claude's proposal; the owner has not reordered
-it yet. Gaps are read from Parsek's code and notes plus the mods' public pages and source; nothing
-has been flown on a planet pack. RANK 1 (Outer Planets Mod) was approved on 2026-12-21: its install
-profile and lane OPM-1 are authored, not provisioned and not flown (progress in the todo entry).
+it yet. Gaps are read from Parsek's code and notes plus the mods' public pages and source; of the
+planet packs only Outer Planets Mod has been flown.
 Working copies of the same material:
 
 - ranked list: https://claude.ai/artifact/XvZ9jsV7BswTHTXroYrRz3
@@ -61,8 +61,8 @@ Downloads are CKAN lifetime totals (section 5).
 
 | Rank | Mod or family | CKAN downloads | What a player sees wrong today | Work |
 | --- | --- | --- | --- | --- |
-| 1 | Packs that add planets to the stock system: Outer Planets Mod, Promised Worlds, Cosmic Serenity, Minor Planets Expansion | 0.57M / 0.33M / 0.23M / 0.10M | Nothing known; never flown. With Outer Planets Mod, Eeloo becomes a moon of Sarnus, so Eeloo replays made before the install follow the old Eeloo | Small, measure only |
-| 2 | Calendar mods: Kronometer (used by GPP and JNSQ), RSS DateTimeFormatter | 0.08M / 0.44M | BUILT 2026-12-21, not flown: Parsek's dates, durations, route intervals and Warp to time follow the game's formatter | Small, one flight left |
+| 1 | Packs that add planets to the stock system: Outer Planets Mod, Promised Worlds, Cosmic Serenity, Minor Planets Expansion | 0.57M / 0.33M / 0.23M / 0.10M | Outer Planets Mod: replays around its planets flown green 2026-12-22; the other packs never flown. With Outer Planets Mod, Eeloo becomes a moon of Sarnus, so Eeloo replays made before the install follow the old Eeloo | Small, measure only |
+| 2 | Calendar mods: Kronometer (used by GPP and JNSQ), RSS DateTimeFormatter | 0.08M / 0.44M | DONE, flown with Kronometer 2026-12-22: Parsek's dates, durations, route intervals and Warp to time follow the game's formatter | Done |
 | 3 | Real Solar System on its own, with KSC Switcher | 1.33M / 0.56M | Earth as home already works; to measure: 10x distances, the moved launch site | Medium, measure first |
 | 4 | Galileo's Planet Pack | 0.26M | Gael as home already works; own calendar (rank 2); to measure: launch to orbit and replays in a new system | Medium, measure first |
 | 5 | Rescaled stock systems: Sigma Dimensions, JNSQ, Rescale | 0.19M / 0.09M / 0.03M | Stock names on bigger planets; fewer row cuts at transfer burns (safe); to measure: ascent and landing replays | Medium, measure first |

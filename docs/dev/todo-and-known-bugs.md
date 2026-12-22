@@ -3563,15 +3563,18 @@ a stock table or a comment:
   policy forbids new repair paths for pre-1.0 data).
 - Comments (7) and the `ParsekKSC.Decisions` log text "off Kerbin".
 
-## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request (analyse which body mods, other star systems and interstellar play Parsek could support); SAVED FOR LATER ANALYSIS by the owner 2026-12-16 ("Nothing now" on the scope card, then a PR to keep the list for later analysis); RESUMED 2026-12-21, calendar mods BUILT (rank 2, not flown); mods, medium]
+## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request (analyse which body mods, other star systems and interstellar play Parsek could support); SAVED FOR LATER ANALYSIS by the owner 2026-12-16 ("Nothing now" on the scope card, then a PR to keep the list for later analysis); RESUMED 2026-12-21, calendar mods BUILT (rank 2) and Outer Planets Mod (rank 1) both flown green 2026-12-22; mods, medium]
 
 What: the ranked list is `docs/dev/plans/planet-mod-support-priority.md` (code reading only, nothing
 flown). Top of the list: add-on planet packs (Outer Planets Mod and the like, measure only), ~~calendar
-mods (Kronometer, RSS DateTimeFormatter)~~ (built, below), RSS alone with KSC Switcher, then GPP and rescales. Bottom: interstellar engines that change
+mods (Kronometer, RSS DateTimeFormatter)~~ (done, below), RSS alone with KSC Switcher, then GPP and rescales. Bottom: interstellar engines that change
 an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model.
 Ghost solar panels and smoke lighting read `Planetarium.fetch.Sun`, wrong in another star system.
 
-~~Calendar mods~~ BUILT 2026-12-21 (owner go the same day), unit tests only (`ModdedCalendarTests`):
+~~Calendar mods~~ DONE 2026-12-22 (owner go 2026-12-21): `ModdedCalendarTests`, and in game with Kronometer
+1.12.0.2 in OPM-1 (category `ModdedCalendar`, run `2026-12-22_0139`): dates, durations and Warp to
+time agree with the text the game itself prints, on the lengths Kronometer ships (stock's), on ten-hour
+days and on fractional lengths:
 - `ParsekTimeFormat.Calendar` (`Core/GameCalendar.cs`) reads `KSPUtil.dateTimeFormatter`'s Minute, Hour,
   Day and Year on every call. Stock's own formatter reads as the two fixed stock calendars; a mod's
   that throws, or whose lengths are not positive and ordered, reads as the stock calendar the player's
@@ -3589,16 +3592,18 @@ Ghost solar panels and smoke lighting read `Planetarium.fetch.Sun`, wrong in ano
   `CareerStartSnapshot`'s "first day" follows the calendar, as it did for Kerbin and Earth.
 - OPEN, needs the owner: on stock's Earth setting the Profile still counts 6-hour days (its design
   2.3, kept because this change moves no stock reading), unlike every other Parsek duration.
-- OPEN: fly it once with Kronometer or GPP, and read what RSS DateTimeFormatter prints.
+- OPEN: read what RSS DateTimeFormatter prints.
 
 Next step: the owner reviews and reorders the list; then the small fixes (the Sun reads, the
-remaining "Kerbin" fallbacks) and an Outer Planets Mod test install.
+remaining "Kerbin" fallbacks).
 
-RANK 1 STARTED 2026-12-21 (owner approval 2026-12-21, branch `mods-planets`; harness and tests only, no
-product change, NOTHING FLOWN). Authored: install profile `modded-planets`, preset `outer-planets`,
+RANK 1 FLOWN GREEN 2026-12-22 (owner approval 2026-12-21; harness and tests only, no product change).
+OPM-1 `2026-12-22_0139` PASS attempt 1: replays in orbit of Sarnus, Urlum and Eeloo stand on their recorded
+orbits on the map, in the Tracking Station, under a far watch and (Sarnus) in a Mission Rewatch, and the
+preset's radii and orbits match the mod's bodies. FW-5, a stock Mun far watch, is green on the same
+install (`2026-12-22_0149`). Not flown: a recording made around a body of the pack. Built: install profile `modded-planets`, preset `outer-planets`,
 in-game category `OuterPlanetsReplay`, lane `OPM-1-outer-planets-replays`. The Outer Planets Mod 2.2.12
-pin is filled (2026-12-21, one zip: `OPM`, `CTTP`, `Nereid`). Owed: the preset's radii and orbit sizes from the mod's config, the
-provision, the first flight. Code audit for Outer Planets Mod, found and NOT fixed (rows and stored
+pin installs `OPM` and `CTTP`; the zip's `Nereid` folder is an optional extra and stays out. Code audit for Outer Planets Mod, found and NOT fixed (rows and stored
 points only, no wrong placement of a replay found):
 - `SplitRuleV4.BodyOf` / `IsParentOf` (`Recording/SplitRuleV4.Facts.cs` 134, 256) read a frozen stock table, so a
   burn around a body of the pack reads `unknown-side` and is never cut: a capture, an aerobraking and a

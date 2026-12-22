@@ -5,10 +5,9 @@ id = "OPM-1-outer-planets-replays"
 # (todo PLANET-MOD-SUPPORT-PRIORITY, docs/dev/plans/planet-mod-support-priority.md rank 1;
 # owner approval 2026-12-21).
 #
-# NEVER FLOWN. AUTHORED 2026-12-21. The install it needs (`modded-planets`: modded-compat
-# plus Outer Planets Mod 2.2.12, pinned 2026-12-21) has not been provisioned yet. No Parsek
-# flight has ever run on a planet pack; this lane is the first measurement and expects
-# nothing to need a fix.
+# LIVE-PROVEN 2026-12-22 (run 2026-12-22_0139, PASS attempt 1, 339 s) on `modded-planets`:
+# modded-compat plus Outer Planets Mod 2.2.12 and Kronometer 1.12.0.2. The first Parsek lane
+# on a planet pack.
 #
 # THE SUBJECT. Outer Planets Mod adds Sarnus and Urlum (and more) through Kopernicus and
 # makes Eeloo, a planet in stock, a moon of Sarnus. Parsek stores a body by NAME and asks
@@ -18,7 +17,7 @@ id = "OPM-1-outer-planets-replays"
 # each opening at UT 36.16: an orbiter of Sarnus (ends UT 3636.16; the one with a launch
 # save), of Urlum and of Eeloo (both end about UT 100036). Ghost-only: nothing spawns.
 #
-# OFFLINE NUMBERS THAT NEED THE MOD'S CONFIG: the three body radii and the three orbit
+# NUMBERS TAKEN FROM THE MOD'S CONFIG, matched live on 2026-12-22: the three body radii and the three orbit
 # sizes, all in OuterPlanetsReplayPreset
 # (Source/Parsek/InGameTests/OuterPlanetsInGameTests.cs), and this spec's MapCamera
 # distances, which are sized off them. The first in-game cell compares the radii and orbits
@@ -53,10 +52,10 @@ id = "OPM-1-outer-planets-replays"
 #   7 tight windows - 3 recordings exactly. The batch lines pin `total=2` and `failed=0` with
 #     the split regexed until the first flight; the cells' own PASS lines are required in both
 #     scenes, so a batch that skipped them cannot read green.
-#   8 tier by measured cost / 9 flight_efficiency.py - owed after the first green flight.
+#   8 tier by measured cost - operator, 339 s / 9 flight_efficiency.py - owed.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-21, NEVER FLOWN (todo PLANET-MOD-SUPPORT-PRIORITY): Parsek on a planet pack. Three injected recordings in orbit of Sarnus, Urlum and Eeloo (a moon of Sarnus with Outer Planets Mod) replay on the flight map, under a far watch, in the Tracking Station and, the Sarnus one, in a Mission Rewatch, each on its recorded orbit around its own body, with no Parsek error and no recording skipped for a missing body. Flies on modded-planets only."
+description = "LIVE-PROVEN 2026-12-22 (todo PLANET-MOD-SUPPORT-PRIORITY): Parsek on a planet pack. Three injected recordings in orbit of Sarnus, Urlum and Eeloo (a moon of Sarnus with Outer Planets Mod) replay on the flight map, under a far watch, in the Tracking Station and, the Sarnus one, in a Mission Rewatch, each on its recorded orbit around its own body, with no Parsek error and no recording skipped for a missing body. Flies on modded-planets only."
 instanceProfile = "modded-planets"
 tags = ["OPM-1", "planet-pack", "outer-planets", "modded-planets", "ghost-map-presence",
         "far-watch", "tracking-station", "rewatch", "calendar", "synthetic", "ingame-batch", "never-flown"]
@@ -78,6 +77,8 @@ steps = [
   # ---- the flight map ----
   { cmd = "EnterMapView",                                                                 expect = "OK", budget = 60 },
   { cmd = "RunTests",          args = { category = "OuterPlanetsReplay" },                expect = "OK", budget = 300 },
+  # The batch reloads the scene when it ends, which closes the map.
+  { cmd = "EnterMapView",                                                                 expect = "OK" },
   { cmd = "MapCamera",         args = { focus = "Sarnus", pitch = "20", heading = "0", distance = "22000000" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "opm1-map-sarnus" },                      expect = "OK" },
   { cmd = "MapCamera",         args = { focus = "Urlum", pitch = "20", heading = "0", distance = "14000000" }, expect = "OK" },
@@ -133,8 +134,9 @@ required = [
   # The replays on the flight map and in the Tracking Station, each on its recorded orbit.
   "OuterPlanetsReplay \\(FLIGHT\\) ghosts PASS: checked=3 ",
   "OuterPlanetsReplay \\(TRACKSTATION\\) ghosts PASS: checked=3 ",
-  # One pattern for both batches, in flight order (never flown: total pinned, the split regexed).
-  "(?s)BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=OuterPlanetsReplay scene=FLIGHT.*?BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=OuterPlanetsReplay scene=TRACKSTATION",
+  # One pattern for the three batches, in flight order. A boot's tally keeps every cell it has run:
+  # 2, then 4 with the calendar's two, then the same four in the Tracking Station.
+  "(?s)BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=OuterPlanetsReplay scene=FLIGHT.*?BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=ModdedCalendar scene=FLIGHT.*?BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=OuterPlanetsReplay scene=TRACKSTATION",
   # The calendar mod: followed as installed (stock's lengths), then on other lengths, each date and
   # duration equal to what the game's own formatter prints.
   "\\[Calendar\\] Following the game's modded calendar: formatter=Kronometer\\.ClockFormatter minute=60 hour=3600 day=[0-9]+ year=[0-9]+",
@@ -143,7 +145,6 @@ required = [
   "ModdedCalendar PASS: calendar='installed' ",
   "ModdedCalendar PASS: calendar='ten-hour days' ",
   "ModdedCalendar PASS: calendar='fractional' ",
-  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=ModdedCalendar scene=FLIGHT",
   # The flight view: from the pad to each ghost and back, the drone at the ghost the engine drew.
   "(?s)\\[CameraDrone\\] drone body Kerbin -> Urlum recordingBody=\\S+ match=\\S+ pid=[0-9]+.*?\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ghostRec=opm-urlum-orbiter",
   "\\[FarWatch\\] follow body=Urlum recordingBody=Urlum match=True rec=#[0-9]+",

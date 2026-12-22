@@ -455,17 +455,19 @@ versions install the same folder and module, so the profile plays one, Rescaled.
 each other's shared folders; one pin owns each (Near Future Electrical: `CommunityResourcePack` and
 `DynamicBatteryStorage`; Near Future Launch Vehicles: `DeployableEngines`; Near Future Spacecraft:
 `NearFutureProps`; Near Future Aeronautics: `WildBlueIndustries`; the 0.9.1 pin: `SystemHeat`), and
-the bundled B9PartSwitch and ModuleManager copies stay in the zips. NEVER PROVISIONED yet. It is a
+the bundled B9PartSwitch and ModuleManager copies stay in the zips. First provisioned 2026-12-22. It is a
 profile of its own because SystemHeat patches the stock radiators and TweakScale adds a module to
 most parts, which would change what the modded-restock lanes photograph. The pinned zips are about
 0.9 GB in the artifact cache. kRPC port base 50140. The D17 registry dimension stays
 `modded-compat`'s.
 
 `modded-planets.toml` (2026-12-21, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-compat` plus
-one pinned optional mod, Outer Planets Mod 2.2.12 (pin `outerplanetsmod`, whose zip installs three
-GameData folders: `OPM`, the terrain texture pack `CTTP` and `Nereid`), and its own `instanceDir`
+two pinned optional mods, Outer Planets Mod 2.2.12 (pin `outerplanetsmod`, whose zip installs two
+GameData folders: `OPM` and the terrain texture pack `CTTP`; its `Nereid` folder is an optional extra
+and stays in the zip) and Kronometer 1.12.0.2 (pin `kronometer`, folder `Kronometer`; its default
+settings keep stock's lengths), and its own `instanceDir`
 (`automation/modded-planets`); every other key is modded-compat's, which
-`test_provlib.ModdedPlanetsProfileTests` asserts key for key. NEVER PROVISIONED yet. It is a
+`test_provlib.ModdedPlanetsProfileTests` asserts key for key. First provisioned 2026-12-22. It is a
 profile of its own because the pack moves Eeloo and adds bodies to every save flown on it. kRPC port base
 50160. The D17 registry dimension stays `modded-compat`'s.
 

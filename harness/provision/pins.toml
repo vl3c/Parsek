@@ -232,16 +232,17 @@ gamedataFolders = ["RealChute"]
 # first (2026-12-21, todo PLANET-MOD-SUPPORT-PRIORITY): Sarnus, Urlum, Neidon and Plock with
 # their moons, and Eeloo moved into orbit around Sarnus. Installed by the modded-planets
 # profile only. Downloaded and hashed on the owner's PC 2026-12-21 (121364661 bytes); the
-# digest matches CKAN's recorded hash. The one zip carries THREE GameData folders, all
-# installed: OPM (the mod), CTTP (the Community Terrain Texture Pack its terrain reads,
-# bundled, so it is not pinned on its own) and Nereid. It needs ModuleManager and Kopernicus,
+# digest matches CKAN's recorded hash. The one zip carries TWO GameData folders, both
+# installed: OPM (the mod) and CTTP (the Community Terrain Texture Pack its terrain reads,
+# bundled, so it is not pinned on its own). Its OptionalMods/ holds ribbons for Final
+# Frontier (GameData/Nereid), left out. It needs ModuleManager and Kopernicus,
 # both dev-sourced on the profile (with ModularFlightIntegrator).
 mode = "release"
 kind = "gamedata-mod"
 version = "2.2.12"
 downloadUrl = "https://github.com/Poodmund/Outer-Planets-Mod/releases/download/2.2.12/Outer-Planets-Mod-2.2.12.zip"
 sha256 = "092805fb869c9984e7c469b7a3fc432fff4e07f2e6d44615e49c4523afac561e"
-gamedataFolders = ["OPM", "CTTP", "Nereid"]
+gamedataFolders = ["OPM", "CTTP"]
 
 [kronometer]
 # Kronometer 1.12.0.2 (linuxgurugamer's build, the newest CKAN lists for 1.12), the calendar mod
