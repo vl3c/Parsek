@@ -147,9 +147,9 @@ apoapsisWindowMeters  = { min = 6000, max = 30000 }
 # apex, and is unreachable later in the fall (semi-deployed peak -236, unchuted -301).
 # A miss is the fast NAMED chute-arm-window-missed ASSERT-FAIL, not a budget burn.
 chuteArmMaxRateMps    = 30
-# 2500 m: pinned here rather than inherited from the fixture's PAW so the full-canopy
-# leg is a declared mission input, and set to EVA-4's LIVE-PROVEN value on this exact
-# craft rather than the fixture default of 1000.
+# 1400 m: pinned here rather than inherited from the fixture's PAW so the full-canopy
+# leg is a declared mission input. It was EVA-4's LIVE-PROVEN 2500 on this exact craft
+# until 2026-12-21 (the last paragraph), never the fixture default of 1000.
 #
 # 1000 was this spec's first choice, on the reasoning that B1 has no EVA band to clear
 # and a lower trigger keeps slow full-canopy descent out of the budget. EVA-4 flight 2
@@ -162,9 +162,22 @@ chuteArmMaxRateMps    = 30
 # mean, well above the 123 m/s a linear 223 -> 23 m/s brake would give.) At a 1000 m
 # trigger that brake would consume ~96% of the ~930 m of usable sky - the craft would
 # still be decelerating at touchdown, which is where "did the craft survive?" stops
-# being a question about Parsek. The saving was illusory anyway: at ~220 m/s the extra
-# 1500 m of semi-deployed fall is ~7 s.
-chuteFullDeployAltMeters = 2500
+# being a question about Parsek.
+#
+# LOWERED 2500 -> 1400 on 2026-12-21, from measurement (all 23 pad-hop lanes that write
+# this key, their last archived PASS each, 24 descents). Triggered at 2500 m, every craft
+# was under 12 m/s of sink by 1,565 to 1,739 m, so the brake costs at most 935 m and 7 to
+# 8 s, and then the craft spent 222 to 250 s under a settled canopy at about 6.7 m/s, all
+# of it at 1x. (The "saving was illusory" argument that stood here counted only the
+# semi-deployed fall; the canopy leg is 30 times slower.) From 1400 m the worst brake ends
+# near 465 m, about 400 m above the pad, with 55 to 70 s of settled canopy left: both
+# parachute part events, the settled descent and the soft landing are all still recorded.
+# The saving is about 155 s per descent. Do not go under
+# test_pad_hop_canopy.MIN_FULL_DEPLOY_ALT without a new measurement.
+chuteFullDeployAltMeters = 1400
+# 1x CONTROL for the 2x canopy descent every other lane of this machine flies
+# (mlib "PARACHUTE DESCENT WARP"): compare touchdown, sample gaps and part events here.
+chuteDescentPhysicsWarp = false
 landedSituations      = ["LANDED", "SPLASHED"]
 # ASCENT/COAST keep their live-proven values (measured 9.7 s and 40.8 s).
 ascentTimeoutSeconds  = 90
@@ -190,9 +203,9 @@ coastTimeoutSeconds   = 180
 # The budget did not change; the reasoning behind it was wrong, which matters because
 # a future trim anchored on "180 x 2" would eat real margin.)
 #
-# P1 - the one leg nothing has TIMED is that final full-canopy descent: EVA-4 always
-# hands off in mid-air and never follows its craft to the ground, so the 154-176 s
-# above is computed, not observed. Trim from evidence once the first B1 run times it.
+# MEASURED since: the full-canopy leg from ~1,580 m took 225 s (about 6.7 m/s), DESCENT
+# 288 s. With the 1400 m trigger DESCENT is expected near 130 s; the budget stays 360
+# (game time, a backstop).
 #
 # Like EVA-4's, this budget is a BACKSTOP, not the real guard: a canopy that fails to
 # open is caught first and fast by the craftCanopyObserved assertion plus the DOWN-

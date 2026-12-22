@@ -540,6 +540,12 @@ coastWarpFactor            = 5
 soiLeadSeconds             = 1200
 approachWindowSeconds      = 8000
 approachMaxWarpFactor      = 2
+# COAST NATIVE LEAD (armed 2026-12-21). The approach used to fly its last 1200 game s at the
+# x10 cap although the arrival had read good on the first frames. The native warp still
+# stops at soiLeadSeconds, the coast holds 1x until the arrival reads good three times (or
+# grants its extra round), then warps on to 200 s before the boundary (floor 160). Expected
+# to save about 85 wall s. Kept only while the arrival stays inside this lane's gates.
+soiNativeLeadSeconds       = 200
 # The in-SOI floor/ceiling pair, DOWN from the 3/4 every other capture lane
 # carries (header, IN-SOI PAIR). In capture mode the flyby warp is
 # periapsis-clock bounded native warp anyway, so these are the fallback stair
@@ -774,7 +780,7 @@ required  = [
   "Recording stopped",
   "SOI change boundary suppressed in tree mode: Eve to Gilly",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Gilly",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Gilly",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

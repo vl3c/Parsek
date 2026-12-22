@@ -255,6 +255,12 @@ correctionTriggerAltsMeters = [0, 6000000]
 planTimeoutSeconds         = 300
 planRetrySeconds           = 10
 transferBurnTimeoutSeconds = 4000
+# TRANSFER NODE WAIT (owner ruling 2026-11-06, rails only): the transfer hand-off is held and
+# the machine rails-warps to node UT - half burn - 120 s before engaging MechJeb's executor,
+# which otherwise idles ~600 s at 1x per burn waiting for this craft to settle (the Mun
+# transfer, 619 s in its last archived PASS).
+# ARMED 2026-12-21, kept only while the check flight's arrival stays inside this lane's gates.
+transferNodeWaitWarp       = true
 coastTimeoutSeconds        = 400000
 flybyTimeoutSeconds        = 300000
 coastWarpFactor            = 6
@@ -312,7 +318,11 @@ allowedAnomalies = []
 # RE-PINNED 5 (2026-11-22, run 2026-11-22_0223): split rule version 3 adds departure-burn and capture-burn rows
 # to this flight (burn cuts at orbit-kind changes, design section 14.1). The
 # ascent and debris population above is unchanged; this was `count = { min = 3, max = 3 }`.
-count = { min = 5, max = 5 }
+# RE-PINNED 2026-12-22 from the lane's first flight on split rules version 4,
+# `2026-12-22_0516` (6 rows, every other gate green): version 4 also cuts the coast to the Mun
+# at the course correction when it lowers the arrival to an impact (rule L2, UT 10060). A flight
+# whose correction does not cross that line keeps 5.
+count = { min = 5, max = 6 }
 
 [expectations.logContracts]
 required = [
@@ -329,7 +339,7 @@ required = [
   # ---- GROUP 2: the crossing and the commit in the Mun SOI (B11's tokens) ----
   "SOI change boundary suppressed in tree mode: Kerbin to Mun",
   "committree committed=true",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Mun",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Mun",
   # The probe slot opens (RF-20's measured line on this host), on THIS RewindPoint.
   "RewindPoint begin: rp=(rp_[0-9a-f]{32}) [\\s\\S]*?CommitTree promoted (?:chain-tip )?rec=\\S+ [^\\r\\n]*slot=1 rp=\\1 reason=stableLeafUnconcluded to CommittedProvisional",
   # One RewindPoint listed after the commit: the probe slot keeps it alive.
@@ -371,18 +381,20 @@ forbidden = [
   "outcome=unbound-refly-provisional reason=refly-restore-gave-up-on-",
 ]
 
-# REPORT-ONLY (arming is a per-scenario operator decision, not taken). Pinned to the green
+# Report-only until 2026-12-22. Pinned to the green
 # flight's reading `2026-11-14_2300`: the merge seals the re-flown probe slot and the pod stack
 # slot is closed, so the point is reaped (0); one supersede row (the probe's original
 # recording); no tombstone (the probe is uncrewed and earned nothing).
 [expectations.rewind]
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0055`; every bound inverted reds.
+gating        = true
 rewindPoints  = { min = 0, max = 0 }
 supersedeRows = { min = 1, max = 1 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0055`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 branchPoints   = { JointBreak = { min = 1, max = 1 } }

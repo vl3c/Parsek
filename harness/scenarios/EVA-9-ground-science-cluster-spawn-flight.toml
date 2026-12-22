@@ -214,9 +214,9 @@ steps = [
   { cmd = "MissionMark", args = { label = "eva9-rewound-count-${c1.count}-a-${c1.rec9}-${c1.rec9spawned}-b-${c1.rec10}-${c1.rec10spawned}-c-${c1.rec11}-${c1.rec11spawned}-d-${c1.rec12}-${c1.rec12spawned}-e-${c1.rec13}-${c1.rec13spawned}-f-${c1.rec14}-${c1.rec14spawned}" }, expect = "OK" },
   # ACT 3: 1x flight time past every member's end and the kerbal's (~190 s: 15 s of rewind
   # lead + ~30 s of walks and placements + ~65 s of idle + margin).
-  # 1x FLIGHT time to UT 1455: past every member's trimmed end (all <= the idle end 1360) with the margin `_2249` had (640 inert steps before 2026-10-07: since PR #2017 one costs a
+  # 1x FLIGHT time to UT 1370: 10 s past every member's end (none can end after the idle end 1360; the last spawn was measured 70 s into this wait, 110 s of wall before its old end) (640 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "1455", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "1370", maxRate = "1" }, expect = "OK", budget = 300 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c2",        expect = "OK" },
   { cmd = "MissionMark", args = { label = "eva9-spawned-count-${c2.count}-a-${c2.rec9}-${c2.rec9spawned}-${c2.rec9spawnedPid}-b-${c2.rec10}-${c2.rec10spawned}-${c2.rec10spawnedPid}-c-${c2.rec11}-${c2.rec11spawned}-${c2.rec11spawnedPid}-d-${c2.rec12}-${c2.rec12spawned}-${c2.rec12spawnedPid}-e-${c2.rec13}-${c2.rec13spawned}-${c2.rec13spawnedPid}-f-${c2.rec14}-${c2.rec14spawned}-${c2.rec14spawnedPid}-end" }, expect = "OK" },
   { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
@@ -310,7 +310,7 @@ forbidden = [
   "Spawn RETIRED",
   "Spawn FAILED",
   "Overlap not exempt: tree sibling (?:spawn|original)",
-  "Ground part placed: tree member created [^\\r\\n]*rec=([0-9a-f]+) [\\s\\S]*MISSIONMARK label=eva9-spawned-count-[^\\r\\n]*-\\1-false-",
+  "Ground part placed: tree member created [^\\r\\n]*rec=([0-9a-f-]+) [\\s\\S]*MISSIONMARK label=eva9-spawned-count-[^\\r\\n]*-\\1-false-",
   # Every member stands within the de-overlap range of a sibling and is exempted, so the
   # Space Center never nudges one off its spot.
   "De-overlap for #[0-9]+ \\\"[^\\\"\\r\\n]*\\\": nudged",

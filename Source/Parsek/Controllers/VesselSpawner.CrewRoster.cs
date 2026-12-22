@@ -738,6 +738,37 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Marks the Available crew of a ship that just loaded Assigned. Stock does it where a
+        /// ship is crewed (Part.AddCrewmember; RecoverAsset for a ship it creates unloaded), a
+        /// ProtoVessel load does not, and the crew dialog offers every Available kerbal for the
+        /// next launch. Stock's next save would do the same (KerbalRoster.ValidateAssignments),
+        /// so every path that empties or removes a ship already meets this status. Returns the
+        /// number changed.
+        /// </summary>
+        internal static int AssignSpawnedCrew(ConfigNode spawnNode, string context)
+        {
+            KerbalRoster roster = HighLogic.CurrentGame?.CrewRoster;
+            if (roster == null || spawnNode == null)
+                return 0;
+            var assigned = new List<string>();
+            using (SuppressionGuard.Crew())
+            {
+                foreach (string name in CrewReservationManager.ExtractCrewFromSnapshot(spawnNode))
+                {
+                    ProtoCrewMember pcm = roster[name];
+                    if (pcm == null || pcm.rosterStatus != ProtoCrewMember.RosterStatus.Available)
+                        continue;
+                    pcm.rosterStatus = ProtoCrewMember.RosterStatus.Assigned;
+                    assigned.Add(name);
+                }
+            }
+            if (assigned.Count > 0)
+                ParsekLog.Info("Spawner",
+                    $"Spawned crew Available -> Assigned ({context}): {string.Join(", ", assigned.ToArray())}");
+            return assigned.Count;
+        }
+
+        /// <summary>
         /// Checks whether a crew member is Dead or Missing in the KSP crew roster.
         /// Returns false if the crew member is not found in the roster (unknown crew
         /// are not considered dead — they may be from synthetic recordings).

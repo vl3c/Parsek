@@ -109,7 +109,6 @@ keys = [
     "Parsek.ConverterJumpPolicy::get_JumpedSpanCount()",
     "Parsek.CrewInventorySnapshot::HasCapture(ConfigNode)",
     "Parsek.CrewInventorySnapshot::RestoreForSpawn(ConfigNode,System.Func`3<string,ConfigNode,bool>,string)",
-    "Parsek.CrewReservationManager::SwapReservedCrewInSnapshot(ConfigNode,System.Collections.Generic.IReadOnlyDictionary`2<string,string>,System.Func`2<string,System.Nullable`1<ProtoCrewMember/RosterStatus>>)",
     "Parsek.CrewReservationManager::TryResolveActiveVesselPartForSeat(uint32,string,System.Collections.Generic.IList`1<Parsek.CrewReservationManager/ActivePartSeat>,Parsek.CrewReservationManager/SeatMatchKind&)",
     "Parsek.CrewReservationManager::get_RescuePlacedKerbals()",
     "Parsek.DiscardReFlyLoadIntent::get_ArmedTarget()",

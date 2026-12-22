@@ -582,6 +582,81 @@ namespace Parsek.InGameTests
             }
         }
 
+        /// <summary>
+        /// A loop cycle starts with the colours of a fresh ghost (todo LOOP-RESET-KEEPS-OLD-COLOURS):
+        /// a cabin light lit in the last cycle is out again and a charred heat shield is clean. Read
+        /// off the ghost's own live material, after the production order <c>ResetForLoopCycle</c> then
+        /// <c>ReapplySpawnTimeModuleBaselinesForLoopCycle</c>.
+        /// </summary>
+        [InGameTest(Category = "PlaybackFidelity", Scene = GameScenes.FLIGHT,
+            Description = "A loop cycle puts a lit cabin light out and takes the char off a heat shield")]
+        public void LoopCycleResetPutsPartColoursBack()
+        {
+            string cabin = CheckLoopCycleColours(cabinLight: true);
+            string heatShield = CheckLoopCycleColours(cabinLight: false);
+            if (cabin == null || heatShield == null)
+                InGameAssert.Skip("no loaded part built a ghost with a " +
+                    (cabin == null ? "cabin light" : "heat shield") + " colour changer whose two colours differ");
+        }
+
+        /// <summary>The part checked, or null when no candidate shows the change.</summary>
+        private static string CheckLoopCycleColours(bool cabinLight)
+        {
+            List<string> parts = DiscoverParts(prefab =>
+            {
+                ModuleColorChanger changer = prefab.FindModuleImplementing<ModuleColorChanger>();
+                bool ablator = prefab.FindModuleImplementing<ModuleAblator>() != null;
+                return changer != null && (cabinLight ? changer.toggleInFlight && !ablator : ablator);
+            });
+            foreach (string partName in parts)
+            {
+                GhostBuildResult build = null;
+                try
+                {
+                    build = BuildGhost(partName, "parsektest-colour-loop", out GhostPlaybackState state, out Recording rec);
+                    if (build == null || state.colorChangerInfos == null
+                        || !state.colorChangerInfos.TryGetValue(FixturePartPid, out List<ColorChangerGhostInfo> infos))
+                        continue;
+                    ColorChangerGhostInfo info = infos.Find(i => i != null
+                        && (cabinLight ? i.isCabinLight : i.isAblationChar)
+                        && i.materials != null && i.materials.Exists(HasTwoColours));
+                    if (info == null) continue;
+                    ColorChangerMaterialState shown = info.materials.Find(HasTwoColours);
+
+                    if (cabinLight)
+                        GhostPlaybackLogic.SetLightStateWithOutcomes(state, FixturePartPid, true, out _, out _);
+                    else
+                        GhostPlaybackLogic.ApplyColorChangerCharState(state, 1f);
+                    Color inCycle = shown.material.GetColor(info.shaderProperty);
+                    InGameAssert.IsTrue(ColourGap(inCycle, shown.offColor) > 0.02f,
+                        "fixture precondition: '" + partName + "' must show " + shown.onColor + ", reads " + inCycle);
+
+                    GhostPlaybackLogic.ResetForLoopCycle(state, state.loopCycleIndex + 1);
+                    GhostPlaybackLogic.ReapplySpawnTimeModuleBaselinesForLoopCycle(state, rec);
+
+                    Color next = shown.material.GetColor(info.shaderProperty);
+                    ParsekLog.Info("TestRunner", "PlaybackFidelity loop colours: part='" + partName + "' " +
+                        (cabinLight ? "cabin light" : "char") + " cycle=" + inCycle + " nextCycle=" + next +
+                        " built=" + shown.offColor);
+                    InGameAssert.IsTrue(ColourGap(next, shown.offColor) < 0.01f,
+                        "the new loop cycle keeps the last cycle's " + (cabinLight ? "lit cabin light" : "heat shield char") +
+                        " on '" + partName + "': " + next + ", a fresh ghost shows " + shown.offColor);
+                    return partName;
+                }
+                finally
+                {
+                    DestroyBuild(ref build);
+                }
+            }
+            return null;
+        }
+
+        private static bool HasTwoColours(ColorChangerMaterialState m)
+            => m.material != null && ColourGap(m.onColor, m.offColor) > 0.02f;
+
+        private static float ColourGap(Color a, Color b)
+            => Mathf.Max(Mathf.Abs(a.r - b.r), Mathf.Abs(a.g - b.g), Mathf.Abs(a.b - b.b), Mathf.Abs(a.a - b.a));
+
         // ──────────────────────────────────────────────────────────────────────
         //  S3 — synthesized motion
         // ──────────────────────────────────────────────────────────────────────

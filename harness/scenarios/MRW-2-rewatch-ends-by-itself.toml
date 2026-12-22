@@ -42,7 +42,9 @@ id = "MRW-2-rewatch-ends-by-itself"
 # THE ROOT'S END UT. B1's hop recording ends at the Space Center exit: on ten archived B1 and
 # MRW-1 flights its endUT - startUT was 340.5 to 341.7 s (e.g. 11.2 -> 351.9 on
 # `2026-12-01_1802`), so the legs below are keyed on the captured root start (`rw.startUT`,
-# the Rewatch start's own payload) and on the legs' own reached UTs (`ut`).
+# the Rewatch start's own payload) and on the legs' own reached UTs (`ut`). Since
+# 2026-12-21 the hop's canopy opens fully at 1400 m, not 2500, so the hop is about 155 s
+# shorter: the UTs quoted in this header are the older, longer flight's.
 #
 # HOW THE END COMES UNDER WARP (read off the first flight `2026-12-01_1824`). The root ends
 # Landed and needs its end spawn (`PlaybackCompleted ... needsSpawn=True watched=True`); under
@@ -161,13 +163,16 @@ steps = [
   { cmd = "SaveGame",          args = { name = "mrw2-ref" },                               expect = "OK", budget = 120 },
   { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
   { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
-  # Leg 1: the flight under warp, to about 11 s before the root's end (startUT + 340.5..341.7),
-  # 5.5 to 6.7 s before the countdown's start; the seam's ladder is never above the approach's.
-  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+330}" },                        expect = "OK", budget = 540 },
+  # Leg 1: the flight under warp, to 10 to 25 s before the root's end; the seam's ladder is
+  # never above the approach's. The end moved from startUT + 340.5..341.7 to an ESTIMATED
+  # 182..190 when the canopy trigger went 2500 -> 1400 m (2026-12-21, B1-pad-hop.toml); the
+  # target must stay more than 5 s before the end, so retune it from the first flight's
+  # `End approach: ... endUT=` line.
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+165}" },                        expect = "OK", budget = 540 },
   # Leg 2: a 1x wait through the early start, the count, the leave, the restore and the cold
   # return; it completes in the Space Center (the restored clock is the return point's, about
   # the root's end).
-  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+375}", maxRate = "1" },         expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+216}", maxRate = "1" },         expect = "OK", budget = 180 },
   { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
   # Saving works again after the return, and this save is the comparison's candidate.
   { cmd = "SaveGame",          args = { name = "mrw2-after" },                             expect = "OK", budget = 120 },
@@ -179,7 +184,7 @@ steps = [
 throttle              = 1.0
 apoapsisWindowMeters  = { min = 6000, max = 30000 }
 chuteArmMaxRateMps    = 30
-chuteFullDeployAltMeters = 2500
+chuteFullDeployAltMeters = 1400
 landedSituations      = ["LANDED", "SPLASHED"]
 ascentTimeoutSeconds  = 90
 coastTimeoutSeconds   = 180
@@ -197,8 +202,9 @@ pairs = [ { reference = "mrw2-ref", candidate = "mrw2-after" } ]
 minCompared = { kerbals = 5, vessels = 1, milestones = 6 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY: the rewatch adds, removes and splits nothing (the hop's one committed tree).
-gating         = false
+# Report-only until 2026-12-22: the rewatch adds, removes and splits nothing (the hop's one committed tree).
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-19_2233`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 
 [expectations.logContracts]

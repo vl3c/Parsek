@@ -53,8 +53,10 @@ id = "LH-1-reaim-first-launch-on-pad"
 #   offset from launch   recorded UT       altitude   ship to ghost
 #   140.0 (watch)        2547277617.431    59 km      111 km
 #   159.8 (hand-over)    2547277637.248    70.0 km    164 km
-#   165.0 (second line)  2547277642.4      73 km      174 km
+#   164.0 (second line)  2547277641.4      72 km      172 km
 #   168.0 (end)          2547277645.4      75 km      181 km
+# The line prints at most every 5 s of real time: the first flight (2026-12-22_1933) printed it at
+# 0.0 and 4.2 s, 70,064 then 72,397 m, and ended before a third. The pattern takes 1 to 8 s.
 # The end is before 190 km (T+172), where a far watch would take over from the near one.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
@@ -118,7 +120,7 @@ required = [
   "capturescreenshot ok label=lh-1-first-launch-on-pad bytes=",
   # Loop 1's climb above the air: drawn from the recording, rising, and watched across the hand-over.
   "startloopplayback initiated: mission='[^']*' tree=ced7848157674b8ea19311377c0f6fbc relaunchUt=53762429[0-9]{2}\\.",
-  "\\[Reaim\\] re-aim ghost drawn on its recorded launch: rec=[0-9a-f]{32} cycle=1 loopUT=25472776(3[7-9]|4[0-6])\\.[0-9]{2} sinceStart=[5-8]\\.[0-9]s section=[0-9]+ body=Kerbin alt=7[2-5][0-9]{3}",
+  "\\[Reaim\\] re-aim ghost drawn on its recorded launch: rec=[0-9a-f-]{32,36} cycle=1 loopUT=25472776(3[89]|4[0-6])\\.[0-9]{2} sinceStart=[1-8]\\.[0-9]s section=[0-9]+ body=Kerbin alt=7[1-5][0-9]{3}",
   "\\[CameraFollow\\] unit watch retarget owner=[0-9]+ member #[0-9]+->#[0-9]+ at loopUT=254727763[78]\\.",
 ]
 forbidden = [
