@@ -412,6 +412,18 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void TailLiftReason_StoredHeightAboveGround_IsReadAgainstTheTerminalPose()
+        {
+            // The terminal pose is stored with the terrain height, so it wins over the last point.
+            Recording landed = SurfaceEnd(TerminalState.Landed, 0.2);
+            Assert.Equal("inactive", ParsekFlightGhostPositioner.ResolveTailLiftInactiveReasonCore(
+                landed, true, 64.5));
+            landed.TerminalPosition = new SurfacePosition { altitude = 68.0, situation = SurfaceSituation.Landed };
+            Assert.Equal("stored-height-above-ground", ParsekFlightGhostPositioner.ResolveTailLiftInactiveReasonCore(
+                landed, true, 64.5));
+        }
+
+        [Fact]
         public void TailLiftTerminalBodyName_FallsBackToLastPointBody()
         {
             var empty = new Recording { RecordingId = "r" };

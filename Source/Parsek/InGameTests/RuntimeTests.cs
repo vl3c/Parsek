@@ -3731,6 +3731,9 @@ namespace Parsek.InGameTests
             public double Longitude => vessel.longitude;
             public double Altitude => vessel.altitude;
             public double HeightFromTerrain => vessel.heightFromTerrain;
+            public double GroundAltitude => vessel.mainBody != null && vessel.mainBody.pqsController != null
+                ? LiveGround.ReadAltitude(vessel.mainBody, vessel.latitude, vessel.longitude)
+                : double.NaN;
             // Forced ballistic: never read as an EVA on the ground.
             public bool IsEva => false;
             public Quaternion SurfaceRelativeRotation => vessel.srfRelRotation;
