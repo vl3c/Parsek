@@ -157,6 +157,8 @@ Not released yet.
   and a Re-Fly that saves them all gives all of it back. (ONE-DEATH-PENALTY-PER-FLIGHT)
 - **An experiment you had already cashed in before installing Parsek no longer pays a little extra**
   when you repeat it after a rewind. (PRE-PARSEK-SCIENCE-FORGOTTEN)
+- **A part lent to you for a test contract is taken back when a rewound timeline ends that
+  contract,** as in stock, instead of staying free to use. (CONTRACT-CLOSE-SKIPS-CLEANUP)
 
 ### Rewind
 

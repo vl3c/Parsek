@@ -264,11 +264,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## CONTRACT-CLOSE-SKIPS-CLEANUP: a contract the timeline completes after a rewind keeps its test part unlocked and its tourists in the roster [FILED 2026-12-22 from the project review, finding LED2-2; career, medium]
+## ~~CONTRACT-CLOSE-SKIPS-CLEANUP: a contract the timeline completes after a rewind keeps its test part unlocked and its tourists in the roster~~ DONE 2026-12-22 (FILED 2026-12-22 from the project review, finding LED2-2; career, medium; flight owed)
 
-- Cause: `KspStatePatcher` files the contract without stock's `OnFinished`, so `PartTest.RemoveExperimentalPart` and the tourist clean-up never run.
-- Proof: test `LED2-2` (part test); tourists by reading. Flight: a variant of CT-2 that reads ExpParts after the completion.
-- Fix (S-M): one end step beside `ContractAcceptEffects`: remove the experimental part once, clear idle tourists. Traps: a held tourist stays Assigned (ruling 2026-10-25); do not call `OnFinished` whole.
+- Built: right after Parsek files an ended part test silently it takes the lent part's R&D count back once, as stock's `PartTest.OnFinished` does, and only when the count is more than the other Active tests of that part hold (`KspStatePatcher.ReturnExperimentalPartOfClosedContract`, pure `ContractAcceptWorldEffects.ShouldReturnExperimentalPart`).
+- Tourists: nothing built. A held tourist stays Assigned (owner ruling 2026-10-25), and stock's own clean-up keeps an Assigned tourist too.
+- Proof: `SilentCloseExperimentalPartTests`. Touches live R&D: lane `CT-4-parttest-part-returned-on-silent-close`, authored, never flown. Log: `experimental part '...' of ended contract '...' taken back from R&D the way PartTest.OnFinished does: count 1 -> 0`. A part already left unlocked in an old save stays so.
 
 ---
 
