@@ -806,18 +806,27 @@ namespace Parsek
         /// </summary>
         internal const string GhostVesselNamePrefix = "Ghost: ";
 
-        /// <summary>The map / Tracking Station name of a ghost proto for a recording's display name.</summary>
-        internal static string BuildGhostProtoVesselName(string displayName)
-            => GhostVesselNamePrefix + (displayName ?? "Unknown");
+        /// <summary>
+        /// The map / Tracking Station name of a ghost: <see cref="GhostVesselNamePrefix"/>, then
+        /// the style's label prefix, then the flight's display name. Null style (every own ghost)
+        /// adds nothing. The ghost prefix stays first with a style too: the readers that tell a
+        /// ghost by its name (<c>UnrecordedWorldVessels</c>, the chain head repair, the harness
+        /// save check) look for it at the start.
+        /// </summary>
+        internal static string ComposeGhostVesselName(string name, PlaybackTrajectoryStyle style)
+            => style == null
+                ? GhostVesselNamePrefix + (name ?? "Unknown")
+                : GhostVesselNamePrefix + style.LabelPrefix + (name ?? "Unknown");
 
         /// <summary>
         /// The new name for a ghost proto currently named <paramref name="currentName"/>
         /// whose recording now displays <paramref name="displayName"/>, or null when nothing
-        /// changes. Pure.
+        /// changes. Own ghosts only, so without a style: a foreign lane's map vessel is in none of
+        /// the collections the refresh walks, and must stay out of them to keep its prefix. Pure.
         /// </summary>
         internal static string ResolveGhostProtoRename(string currentName, string displayName)
         {
-            string desired = BuildGhostProtoVesselName(displayName);
+            string desired = ComposeGhostVesselName(displayName, null);
             return string.Equals(currentName, desired, StringComparison.Ordinal) ? null : desired;
         }
 
