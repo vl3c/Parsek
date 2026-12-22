@@ -526,9 +526,9 @@ namespace Parsek
         internal const double UndergroundSafetyFloorMeters = 2.0;
 
         /// <summary>
-        /// How far above its standing height, less <see cref="WalkbackSurfaceClearanceMeters"/>, a
-        /// walkback spot keeps its recorded altitude; above that the ship was still coming down
-        /// and is put on the ground (<see cref="ResolveLandedWalkbackAltitude"/>).
+        /// How far above the least height the ground allows it a ship keeps its recorded altitude
+        /// at a walkback spot; above that it was still coming down and is put on the ground
+        /// (<see cref="ResolveLandedWalkbackSpot"/>).
         /// </summary>
         internal const double WalkbackSurfaceSnapThresholdMeters = 5.0;
 
@@ -550,31 +550,27 @@ namespace Parsek
         internal const double WalkbackClearanceAboveShapeMeters = 4.0;
 
         /// <summary>
-        /// Part-collider layer mask used by the walkback raycast. Matches KSP's
-        /// Vessel.GetHeightFromSurface: <c>LayerUtil.DefaultEquivalent | 0x8000 | 0x80000</c>
-        /// — default layers + terrain (layer 15) + buildings (layer 19). Hits BOTH raw PQS
-        /// terrain AND placed mesh objects (Island Airfield, launchpad, KSC facilities),
-        /// unlike body.TerrainAltitude() which is PQS-only.
+        /// The mask of KSP's Vessel.GetHeightFromSurface: ship parts and kerbals
+        /// (<c>LayerUtil.DefaultEquivalent</c>), the terrain with the buildings on it (layer 15)
+        /// and loose objects (layer 19). Unlike body.TerrainAltitude(), which is PQS-only, it
+        /// sees placed mesh objects. Read by <see cref="TryFindSurfaceAltitudeViaRaycast"/> only.
         /// </summary>
-        private static int WalkbackSurfaceLayerMask
+        private static int SurfaceRaycastLayerMask
         {
             get { return LayerUtil.DefaultEquivalent | 0x8000 | 0x80000; }
         }
 
         /// <summary>
-        /// Starting height above expected surface for the walkback raycast origin. We
+        /// Starting height above the expected surface for that raycast. We
         /// cast downward from (startAltAboveSurface + this) to ensure the ray origin is
         /// above any collider at the query point.
         /// </summary>
-        private const double WalkbackRaycastOriginOffsetMeters = 1000.0;
+        private const double SurfaceRaycastOriginOffsetMeters = 1000.0;
 
         /// <summary>
         /// Maximum raycast distance: the ray reaches 1500 m below the altitude it is started for.
-        /// A walkback starts it for the terrain height, so it reaches the ground from any recorded
-        /// altitude; it misses only where the ground is not loaded, and
-        /// <see cref="ClampAltitudeForLanded"/> then keeps the recorded altitude.
         /// </summary>
-        private const float WalkbackRaycastMaxDistanceMeters = 2500f;
+        private const float SurfaceRaycastMaxDistanceMeters = 2500f;
 
         /// <summary>
         /// NaN-fallback clearance for ghost playback of Landed/Splashed recordings.

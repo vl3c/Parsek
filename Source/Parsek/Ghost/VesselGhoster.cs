@@ -1317,8 +1317,11 @@ namespace Parsek
                         vesselSnapshot,
                         new TrajectoryPoint { bodyName = walkbackBody.name, rotation = candidateRotation },
                         walkbackBody);
-                Func<double, double, double, Quaternion?, double> altitudeAt = VesselSpawner.BuildWalkbackAltitudeRule(
-                    tipRecording, -1, walkbackBody, walkPoints, "chain-tip-walkback");
+                Func<double, double, double, Quaternion?, WalkbackSpot> spotAt =
+                    VesselSpawner.BuildWalkbackAltitudeRule(
+                        tipRecording, -1, walkbackBody, walkPoints, "chain-tip-walkback");
+                // The walk stops at the first clear spot, so the last one asked for is the one it returns.
+                WalkbackSpot spot = default(WalkbackSpot);
                 var walkResult = SpawnCollisionDetector.WalkbackAlongTrajectorySubdividedDetailed(
                     walkPoints,
                     walkbackBody.Radius,
@@ -1333,7 +1336,8 @@ namespace Parsek
                             candidateUT: candidateUT);
                         return ov;
                     },
-                    (lat, lon, alt, candidateRotation) => altitudeAt(lat, lon, alt, attitudeAt(candidateRotation)));
+                    (lat, lon, alt, candidateRotation) =>
+                        (spot = spotAt(lat, lon, alt, attitudeAt(candidateRotation))).Altitude);
 
                 if (!walkResult.found)
                 {
@@ -1347,6 +1351,8 @@ namespace Parsek
                 }
 
                 walkPt = walkResult.point;
+                spot.LogChosen(tipRecording, -1, "chain-tip-walkback",
+                    walkPt.latitude, walkPt.longitude);
                 ParsekLog.Info("SpawnCollision",
                     string.Format(ic,
                         "Trajectory walkback: vessel={0} — found clear sub-step at UT={1} lat={2} lon={3} alt={4}",

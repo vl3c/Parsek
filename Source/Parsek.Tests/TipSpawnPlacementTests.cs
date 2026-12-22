@@ -236,7 +236,8 @@ namespace Parsek.Tests
             foreach (string walk in new[] { eorWalk, chainWalk })
             {
                 Assert.Contains("BuildWalkbackAltitudeRule(", walk);
-                Assert.Matches(new Regex(@"\(lat, lon, alt, candidateRotation\) => altitudeAt\(lat, lon, alt, "), walk);
+                Assert.Contains("spot.LogChosen(", walk);
+                Assert.Matches(new Regex(@"\(lat, lon, alt, candidateRotation\) =>\s*\(spot = spotAt\(lat, lon, alt, "), walk);
             }
             // Nothing moves the ship after its spot was tested.
             Assert.Single(Regex.Matches(eorWalk, @"walkAlt = walkResult\.point\.altitude;"));
@@ -291,9 +292,9 @@ namespace Parsek.Tests
             string walk = ExtractMethodBody(eor, "internal static bool TryWalkbackForEndOfRecordingSpawn(");
             string endpoint = ExtractMethodBody(eor, "internal static void ResolveSpawnPosition(");
             string refloor = ExtractMethodBody(eor, "internal static double ReFloorNudgedSurfaceSpawnAltitude(");
-            string rule = ExtractMethodBody(eor, "double> BuildWalkbackAltitudeRule(");
-            Assert.Contains("ResolveSplashedSpawnAltitude(alt,\n                    body.TerrainAltitude(lat, lon, true)",
-                rule.Replace("\r", ""));
+            string rule = ExtractMethodBody(eor, "WalkbackSpot> BuildWalkbackAltitudeRule(");
+            Assert.Contains("double seaFloor = body.TerrainAltitude(lat, lon, true);", rule);
+            Assert.Contains("ResolveSplashedSpawnAltitude(alt, seaFloor,", rule);
             Assert.Contains("BuildWalkbackAltitudeRule(", walk);
             Assert.DoesNotContain("walkAlt > 0", walk);
             Assert.Contains("TryReadSeaFloorAltitude(endpointBodyName, lat, lon)", endpoint);

@@ -276,7 +276,8 @@ namespace Parsek.Tests
             public double Lowest => LowestBelowRoot(Craft);
             public double Surface => EndAlt - Clearance;
             public double Standing => VesselSpawner.ResolveStandingRootHeight(Clearance, Lowest, out _);
-            public double Put(double alt) => VesselSpawner.ResolveLandedWalkbackAltitude(alt, Surface, Standing);
+            public double Put(double alt)
+                => VesselSpawner.ResolveLandedWalkbackSpot(alt, Surface, Surface, false, Clearance, Lowest).Altitude;
         }
 
         private static double LowestBelowRoot(Craft c)
@@ -474,7 +475,7 @@ namespace Parsek.Tests
                 if (source != "recorded clearance") continue;
                 recorded++;
                 Assert.True(standing <= Math.Max(1.0, clearance + 0.5), where);
-                Assert.True(VesselSpawner.ResolveLandedWalkbackAltitude(clearance, 0.0, standing) == clearance, where);
+                Assert.True(VesselSpawner.ResolveLandedWalkbackSpot(clearance, 0.0, 0.0, false, clearance, low).Altitude == clearance, where);
             }
             Assert.True(recorded >= 30, "with a usable recorded clearance: " + recorded);
         }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 namespace Parsek
@@ -20,6 +21,47 @@ namespace Parsek
         {
             Local = local;
             WorldRotation = worldRotation;
+        }
+    }
+
+    /// <summary>
+    /// Where a walked-back ship is put at one spot (<c>VesselSpawner.BuildWalkbackAltitudeRule</c>)
+    /// and the heights that decided it: altitudes over the body's datum, NaN when not read.
+    /// </summary>
+    internal struct WalkbackSpot
+    {
+        internal const string PlacedRecorded = "at the recorded altitude";
+        internal const string PlacedLifted = "lifted out of the ground";
+        internal const string PlacedDown = "put down on the ground";
+        internal const string PlacedSplashed = "by the splashed rule";
+        internal const string PlacedSeated = "seated as a placed ground part";
+
+        /// <summary>The altitude of the root part, tested and spawned.</summary>
+        public double Altitude;
+        public double RecordedAltitude;
+        public double Ground;
+        public string GroundSource;
+        /// <summary>The bare PQS terrain, to tell a building or a missed ray from it.</summary>
+        public double Terrain;
+        public double LowestPartBelowRoot;
+        public string Placed;
+
+        public string Describe()
+        {
+            double lowestPart = Altitude - LowestPartBelowRoot;
+            return string.Format(CultureInfo.InvariantCulture,
+                "alt={0:F2} ground={1:F2} ({2}) rootAboveGround={3:F2} lowestPartAlt={4:F2} " +
+                "lowestPartAboveGround={5:F2} recordedAlt={6:F2} terrain={7:F2} placed={8}",
+                Altitude, Ground, GroundSource ?? "not read", Altitude - Ground, lowestPart,
+                lowestPart - Ground, RecordedAltitude, Terrain, Placed);
+        }
+
+        /// <summary>The one line per walked-back spawn, with the ground at the CHOSEN spot.</summary>
+        public void LogChosen(Recording rec, int index, string site, double lat, double lon)
+        {
+            ParsekLog.Info("Spawner", string.Format(CultureInfo.InvariantCulture,
+                "Walkback spot chosen for #{0} ({1}) site={2} lat={3:F6} lon={4:F6}: {5}",
+                index, rec != null ? rec.VesselName : "(null)", site, lat, lon, Describe()));
         }
     }
 
