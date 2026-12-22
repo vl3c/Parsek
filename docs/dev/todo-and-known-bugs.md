@@ -4119,6 +4119,18 @@ Gates: `RivalFlightTests`; `TrajectoryRecordingCastGateTests` lists every produc
 over from an earlier piece of the flight, a placed ground part before its first sample). In-game
 cell `RaceRivalLane.RivalFlightFromOwnRecording`, never flown.
 
+## MP-RIVAL-POLICY: what happens when a rival's flight is over, `RivalPlaybackPolicy` [BUILT 2026-12-22, branch `mp/r3w-06-rival-policy-and-frame`; multiplayer R3W-06, design 7.7; no player-visible change, nothing constructs it in play until R3W-09]
+
+`RaceWorld/RivalPlaybackPolicy.cs` listens to its engine's created, destroyed and completed events. A
+completion destroys the ghost; nothing is spawned, held, handed to a next piece or looped, so
+`IsGhostHeld` and `ResolveChainNextIndex` are null, which the engine reads as "nothing" and "none".
+Each of the three events writes one `[RivalLane]` Verbose line with the player and the recording.
+
+There is no watch query: rival ghosts cannot be watched in the first build. R3W-26 adds the query
+together with the exit from the watch, which has to come before the destroy.
+
+Gate: `RivalPlaybackPolicyTests`. In-game cell `RaceRivalLane.RivalPolicyOnTestEngine`, never flown.
+
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 
 `tools/campaign_runner.py` stages each CS lane from the previous lane's fresh save instead of its
