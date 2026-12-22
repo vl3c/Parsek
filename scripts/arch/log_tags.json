@@ -32,6 +32,7 @@
   "Parsek.InGameTests.GhostCoOrbitalRig::SpawnCoOrbital -> Info(arg 4)",
   "Parsek.InGameTests.GhostCoOrbitalRig::SpawnInAir -> Info(arg 7)",
   "Parsek.InGameTests.GhostCoOrbitalRig::SpawnInAir -> Info(arg 7)",
+  "Parsek.InGameTests.Helpers.ForeignGhostPoseWitness::RemoveVessel -> Warn(arg 2)",
   "Parsek.KspStatePatcher::RunPatchStep -> Warn(arg 0)",
   "Parsek.LedgerOrchestrator::FinalizeScopedPendingScienceCommit -> Verbose(arg 0)",
   "Parsek.Logistics.RouteLoadReconcile::InstallFloorAfterLoad -> Info(arg 2)",
@@ -1032,15 +1033,15 @@
   },
   "Engine": {
    "levels": {
-    "INFO": 15,
+    "INFO": 16,
     "VERBOSE": 94,
     "WARN": 6
    },
    "modules": {
     "Controllers": 3,
-    "Ghost": 112
+    "Ghost": 113
    },
-   "sites": 115
+   "sites": 116
   },
   "EngineFx": {
    "levels": {
@@ -1551,18 +1552,18 @@
   "GhostMap": {
    "helperSites": 2,
    "levels": {
-    "ERROR": 13,
-    "INFO": 90,
-    "VERBOSE": 179,
-    "WARN": 53
+    "ERROR": 11,
+    "INFO": 89,
+    "VERBOSE": 180,
+    "WARN": 50
    },
    "modules": {
     "Controllers": 18,
     "Display": 55,
-    "Ghost": 202,
+    "Ghost": 197,
     "Patches": 60
    },
-   "sites": 335
+   "sites": 330
   },
   "GhostMapSituation": {
    "levels": {
@@ -3280,13 +3281,13 @@
   },
   "RivalLane": {
    "levels": {
-    "INFO": 1,
-    "VERBOSE": 1
+    "INFO": 3,
+    "VERBOSE": 6
    },
    "modules": {
-    "RaceWorld": 2
+    "RaceWorld": 9
    },
-   "sites": 2
+   "sites": 9
   },
   "Route": {
    "helperSites": 1,
@@ -3877,19 +3878,19 @@
    "sites": 34
   },
   "TestRunner": {
-   "helperSites": 2,
+   "helperSites": 4,
    "levels": {
     "ERROR": 11,
-    "INFO": 460,
+    "INFO": 463,
     "VERBOSE": 237,
-    "WARN": 193,
+    "WARN": 194,
     "mixed": 2
    },
    "modules": {
-    "InGameTests": 902,
+    "InGameTests": 906,
     "TestCommands": 1
    },
-   "sites": 903
+   "sites": 907
   },
   "TestSub": {
    "levels": {
@@ -4193,9 +4194,9 @@
   }
  },
  "totals": {
-  "forwarders": 70,
+  "forwarders": 71,
   "nonLiteralSites": 232,
-  "sites": 12520,
+  "sites": 12527,
   "tags": 357
  }
 }
