@@ -380,6 +380,30 @@ namespace Parsek.Tests
             Assert.True(kept > 1 && held > 1, kept + " kept, " + held + " held");
         }
 
+        /// <summary>A kerbal outside is drawn in every install, whatever suit the owner had (design 7.4).</summary>
+        [Fact]
+        public void TheKerbalsOfTheFixtures_KeepTheNameTheLoaderKnowsThemBy()
+        {
+            int kerbals = 0;
+            foreach (PublicPayloadFixtures.Flight look in PublicPayloadFixtures.Ghosts())
+            {
+                // A kerbal alone is the smallest snapshot there is.
+                if (new FileInfo(look.Path).Length > 6000)
+                    continue;
+                string path = Path.Combine(temp, "look_ghost.craft");
+                File.WriteAllBytes(path, PublicPayloadFixtures.Ghost(look).Bytes);
+                ConfigNode craft;
+                SnapshotSidecarProbe probe;
+                Assert.True(SnapshotSidecarCodec.TryLoadUntrusted(path, out craft, out probe), look + ": " + probe.FailureReason);
+                string first = craft.GetNodes("PART")[0].GetValue("name");
+                if (!first.StartsWith("kerbalEVA", StringComparison.Ordinal))
+                    continue;
+                Assert.Equal(1, RivalFlightLoader.StripMissingParts(craft, name => false, new List<string>(), new RivalWorkBudget()));
+                kerbals++;
+            }
+            Assert.True(kerbals > 3, kerbals + " kerbals");
+        }
+
         [Fact]
         public void ACraftOfMorePartsThanTheLoaderLooksUp_IsNotShared()
         {

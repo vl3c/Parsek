@@ -428,6 +428,17 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ANameThatReadsLikeANumber_IsAName_AndABadShapeFallsBack()
+        {
+            string reason;
+            string shared = Project(Snapshot("lastUT = NaN\n" + Part.Replace("mk1pod",
+                "1e400\nPARTDATA\n{\npos = 0,NaN,0\n}\nMODULE\n{\nname = Infinity\n}")), out reason);
+            Assert.Null(reason);
+            Assert.Equal("SNAPSHOT_SIDECAR|VESSEL|PART|name = 1e400|PARTDATA|MODULE|name = Infinity",
+                string.Join("|", shared.Split('\n').Select(l => l.Trim()).Where(l => l != "" && l != "{" && l != "}")));
+        }
+
+        [Fact]
         public void TheFieldsOfAModModule_ComeFromItsTable()
         {
             string reason;
