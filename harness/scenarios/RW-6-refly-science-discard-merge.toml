@@ -682,10 +682,11 @@ forbidden = [
   "\\[Pipeline-Anchor\\] Anchor \\S+ exceeds bubble radius",
 ]
 
-# REPORT-ONLY until the reading run: the point survives (the stand's slot stays open), the
+# Report-only until 2026-12-22: the point survives (the stand's slot stays open), the
 # merge writes its supersede rows and one tombstone (the crew's Aboard row, 434ea07c9).
 [expectations.rewind]
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0509`; every bound inverted reds.
+gating        = true
 rewindPoints  = { min = 1, max = 1 }
 supersedeRows = { min = 1 }
 tombstones    = { min = 1, max = 1 }

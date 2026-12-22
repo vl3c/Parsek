@@ -672,6 +672,8 @@ namespace Parsek
                 // saved the game on while Parsek was uninstalled (UninstallGapDetector).
                 savePhase = "saved-at-ut";
                 SavedAtUTStamp.Write(node, ReadLoadedFlightStateUTRaw());
+                // Only a save written inside a Mission Rewatch says so (design-mission-rewatch.md 6.4).
+                RewatchVisitStamp.Write(node, RewatchHooks.CallVisitStampTicks());
                 // The save-wide format (SaveFormat.CurrentSaveFormat) and the writer's version.
                 savePhase = "save-format";
                 SaveFormat.StampScenarioNode(node);

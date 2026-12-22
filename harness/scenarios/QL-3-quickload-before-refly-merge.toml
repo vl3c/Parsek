@@ -191,7 +191,9 @@ D14 = ["kerbin", "career", "scene-flight", "scene-ksc"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 1 }
+# RE-PINNED 2026-12-22 (lane review) from {1, none}: the last archived PASS
+# `2026-12-13_0102` read 3; this window holds on its last 6 PASS runs.
+count = { min = 3, max = 4 }
 
 [expectations.logContracts]
 required  = ["Re-Fly \\(Rewind-to-Separation\\) StartInvoke", "Invocation complete",
@@ -229,7 +231,8 @@ forbidden = ["\\[Parsek\\]\\[ERROR\\]",
              "loadgame player-load: firing [\\s\\S]*\\[KSCGhost\\] Eligible breakdown: [^\\r\\n]*ineligible\\([^()\\r\\n]*Destroyed="]
 
 [expectations.rewind]
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0102`; every bound inverted reds.
+gating        = true
 # Phase 2 prediction: the end save is the named save's lists (no row, no tombstone of the
 # merge) with rp_cl_root listed again (its file kept while a save names it).
 supersedeRows = { max = 0 }
@@ -237,7 +240,8 @@ tombstones    = { max = 0 }
 rewindPoints  = { min = 1, max = 1 }
 
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0102`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 # The corpus's own recordings; the Re-Fly's are not in the save (the run before read 4+).

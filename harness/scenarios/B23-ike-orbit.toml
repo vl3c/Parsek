@@ -619,7 +619,7 @@ required  = [
   "Recording stopped",
   "SOI change boundary suppressed in tree mode: Duna to Ike",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Ike",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Ike",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -418,10 +418,14 @@ that.
    around them warps under the mission warp policy below.
 5. **b5 coasts.** Arm `soiNativeLeadSeconds` (at least
    `mlib.soi_native_lead_floor`, below `soiLeadSeconds`) when the coast has an SOI
-   crossing BEFORE the target approach (home-SOI exit, a planet entry before a moon);
-   a lane that starts in the target parent's orbit gains nothing from it. The target
-   approach itself stops at the arrival re-correction window
-   (`mlib.coast_soi_arrival_lead`, #2095), so never size a lead to skip that window.
+   crossing BEFORE the target approach (home-SOI exit, a planet entry before a moon)
+   or when it starts in the target parent's orbit. The target approach itself always
+   stops at the arrival re-correction window (`mlib.coast_soi_arrival_lead`, #2095):
+   there an armed lane holds 1x until three predicted arrivals in a row read good,
+   then warps on to the armed lead (the arrival look, `mlib.ARRIVAL_LOOK_MAX_FRAMES`;
+   it gives up after 12 frames and coasts the window as an unarmed lane does). About
+   40 s of wall per target approach, and the re-correction can fire on lanes whose
+   conic KSP loses on rails, where two readable frames used to be all it got.
    Park-orbit round-out skips (`circularizeNodeWaitWarp`) and the approach latch need
    a plain-main variance baseline and a confirm flight first; today only B21 arms the
    round-out skip.
@@ -441,6 +445,12 @@ that.
    `python tools/flight_efficiency.py --scenario <id>` on the first green flight and
    act on any 1x idle or capped-coast waste it reports, or record in the spec header
    why it stays.
+10. **Open the canopy low.** A settled canopy sinks at about 6.7 m/s, so every 100 m of
+    trigger altitude costs 15 s at 1x and 7 s under the 2x canopy warp (see "The mission
+    warp policy"). Size
+    `chuteFullDeployAltMeters` as the measured brake plus about 300 m, not as a round
+    number: the pad-hop craft brakes within 935 m, so its lanes trigger at 1,400 m
+    (`missions/lib/test_pad_hop_canopy.py` holds the band).
 
 ### Harness overhead (seam polling and the verifier build)
 
@@ -535,9 +545,18 @@ every decision closed, which is the pre-policy 1x behaviour.
   rulings 2026-10-14 and 2026-11-06, each lane kept only after a check flight
   inside its gates): `circularizeNodeWaitWarp` holds the CIRCULARIZE park
   round-out (B19, B20, B21, B22) and `transferNodeWaitWarp` holds the
-  TRANSFER-BURN hand-off (B24, B29, B30). Both decline, rails only, when the
+  TRANSFER-BURN hand-off (B24, B29, B30, B37, and since 2026-12-21 B43, B46, B48,
+  RF-21 and B47's third leg). Arm it only on a lane whose burn idles: `python
+  tools/flight_efficiency.py --scenario <id>` prints about 600 s of
+  `waiting-for-node` for it. On a craft that settles in 5 to 20 s the hold costs
+  its own 120 s lead, and the key covers the escape and the transfer burn of a
+  visit alike. Both decline, rails only, when the
   executor is not observed idle, the phase's warp budget is spent or the orbit
-  is below the body's rails limit. Nor is the
+  is below the body's rails limit. The lunar return machines (`mor_decide`,
+  `mlr_decide`, `msc_decide`) have the same hold in front of their own burns, armed
+  per phase by `returnNodeWaitWarpPhases` (CS-6c: `LOWER-BURN-PE` and
+  `LOWER-BURN-AP`; CS-7: `DEPART-BURN`); tests `missions/lib/test_return_node_hold.py`.
+  Nor is the
   ascent's circularization node: MechJeb's ascent engages the executor
   internally and the 1x there is its align-and-settle, which needs physics. The
   executor's autowarp flag is never turned off: it is MechJeb GLOBAL persistent
@@ -568,6 +587,26 @@ every decision closed, which is the pre-policy 1x behaviour.
   Physics warp keeps every physics frame, so the recorded sections stay per-frame
   physics sections; the lanes' count, structure and log expectations all passed
   on the verification flights.
+- **Parachute descents (physics warp, 2x, the only warp a mission commands inside an
+  atmosphere; 2026-12-22).** A craft hanging under a full canopy has nothing to decide
+  for 36 to 105 game-s, so the B1, GS-1 and B4 machines, and every machine that
+  delegates to one of them (56 lanes; 3 of them never open a canopy on the flown craft), fly that hang at
+  2x. It starts once the canopy has read `Deployed` for 8 s (stock reports it at the
+  start of the opening animation) and the sink rate has moved at most 1 m/s on 3
+  consecutive frames, below 15 m/s. It ends at 100 m above the ground or sea, so the
+  touchdown is a 1x touchdown, and at once on any throttle, a canopy that no longer reads
+  `Deployed`, an altitude that stops falling (the frozen-telemetry loss detector counts
+  1x frames only), an unread value, or any exit from the phase. Never 4x: nothing has
+  measured it. Measured on archived flights whose seam waits already ran a canopy
+  descent at 2x: the GS1 booster sinks at 2.428 m/s at 1x (GS-1, VN-1) and at 2.426 to
+  2.434 m/s at 2x (CA-1, MRW-9, MRW-10 in the background; L13, RF-L2 as the active
+  vessel), and the longest recorded gap is 3.02 s against 3.04 s, one frame. The key
+  `chuteDescentPhysicsWarp = false` turns it off; `B1-pad-hop` and
+  `GS-1-auto-chute-booster` set it and stay the 1x controls. The six raw-kRPC shells permit
+  2x only while such a descent has started it (`mlib.chute_descent_max_physics_warp`); any
+  other physics warp there is still a flake. Pure decision `mlib.chute_descent_warp_step`,
+  tests `missions/lib/test_chute_descent_warp.py`. Not covered: EVA-4's machine hands its
+  pod over within 6 s of the full canopy, and the MechJeb landings on Duna (B17L).
 - **B4's REENTRY exo coast** hops while still ascending after the cutoff, not only
   while descending (`ascending_coast_hops`).
 - **BDOCK rendezvous node waits (rails, operator ruling 2026-10-02).** MechJeb's
@@ -597,11 +636,24 @@ every decision closed, which is the pre-policy 1x behaviour.
   prints one `gate rvWarp` line. BDOCK-2 inherits it (its machine delegates to
   `bdock_decide`).
 
+- **Docking approaches (faster, never warped).** Warp cannot run while MechJeb's
+  docking autopilot flies, so its speed limit is the lever. `dockFarSpeedMetersPerSec`
+  (1 m/s on BDOCK-1, BDOCK-2, CI-9, VN-4 and VN-10) flies the approach faster while the
+  target port is beyond `dockFarDistanceMeters` (30), then drops once to
+  `dockSpeedMetersPerSec`, so the last 30 m and the contact are unchanged. It costs
+  monopropellant: leave it off a lane that has aborted a dock with empty tanks (AST-3,
+  LSD-5) until its craft carries more.
+
 Not warped by design: B4's retrograde slew (an attitude slew, outside the
-ruling's coasts and node waits; rails freezes rotation), the ascent's
-circularization align-and-settle (MechJeb-internal), the landed settle.
-Never warped: a commanded burn, the inside of an atmosphere, a pending stage or
-seam step, a real-time replay (GS-8's WATCH / PLAYBACK-WAIT stay 1x by design).
+ruling's coasts and node waits; rails freezes rotation). Turn it faster instead:
+kRPC's AutoPilot caps the turn rate at the available angular acceleration times
+its `stopping_time`, whose 0.5 s default turned the Kerbal X orbiter at 0.49 deg/s
+(350 s for the half turn), and `retroStoppingTimeSeconds` raises it (3 on B4 and
+MAPBR-1; the attitude gate still decides when the burn starts). Also not
+warped: the ascent's circularization align-and-settle (MechJeb-internal), the landed
+settle.
+Never warped: a commanded burn, the inside of an atmosphere outside the 2x canopy
+window above (MechJeb's own ascent warp aside), a pending stage or seam step, a real-time replay (GS-8's WATCH / PLAYBACK-WAIT stay 1x by design).
 Every warp the policy emits carries its reason in the action's text, so the
 mission log line reads `action warp_to_ut value=... text=node-wait: ...`.
 
@@ -1918,7 +1970,7 @@ and never provisions.
 | `daily` | 27 | the everyday set |
 | `nightly` | 203 | the full cadence set; hours |
 | `operator` | 148 | explicit-invocation-only specs (see below) |
-| `longhaul` | 6 | the operator-class interplanetary lanes of 30 min or more each (see below) |
+| `longhaul` | 6 | the operator-class lanes of 30 min or more each (see below) |
 | `full` | all | every lane of every tier on every install, planned by the runner (see "The full run" below) |
 
 Spec counts are as of 2026-10-14 and DRIFT as specs land; recount with
@@ -1932,7 +1984,8 @@ machine, and the second would skip rather than queue.
 **The `longhaul` tier** (owner ruling 2026-10-14) holds the operator-class lanes
 whose measured wall, `coverage/duration.json` p50, is at least 1,800 s
 (`hlib.LONGHAUL_MIN_P50_SECONDS`): `B16-eve-orbit`, `B19-dres-orbit`,
-`B20-moho-orbit`, `B21-eeloo-orbit` and `B22-jool-orbit`, about 4 h of p50 wall
+`B20-moho-orbit`, `B21-eeloo-orbit`, `B22-jool-orbit` and
+`CS-7-career-mun-landing` (added 2026-12-22), about 3.5 h of median wall
 together (V24W left again on 2026-10-14 after its dwell cut). Split out so a
 `--tier operator` request stays affordable; it is on request exactly like
 `operator` (`hlib.ON_REQUEST_TIERS`, no cadence maps to it). The set is pinned by
@@ -2964,6 +3017,10 @@ step-level key `relaunchAfter`:
   opens that file with no sharing before it launches the next boot and lets it go once the
   next boot's `LoadGame` has answered (lane MRW-19: another program uses a file of the save).
   That `LoadGame` may expect `REJECTED`. The lock is real on Windows only.
+- `relaunchAddSeconds = <seconds>` on the same step (optional): between the boots run.py adds
+  that to the clock of the run save's `persistent.sfs` (FLIGHTSTATE's own `UT`) and changes
+  nothing else: a save played on while Parsek was not installed (lane MRW-20).
+
 - `holdFile = "<path inside the save folder>"` on ANY seam step, one-boot lanes included
   (optional): run.py opens that file with no sharing before it writes the step's command and
   lets it go once the step has answered (lane QL-20: another program uses a recording's file

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Text;
 using Xunit;
 
@@ -53,7 +52,6 @@ namespace Parsek.Tests
         private static string CheckInputKey(ConfigNode recNode, string saveDir, int format)
         {
             string stem = Path.Combine(saveDir, "Parsek", "Recordings", recNode.GetValue("recordingId") ?? "");
-            using (var sha = SHA256.Create())
             using (var all = new MemoryStream())
             {
                 var text = new StringBuilder().Append(format).Append('\n');
@@ -67,7 +65,7 @@ namespace Parsek.Tests
                     all.Write(head, 0, head.Length);
                     if (file != null) all.Write(file, 0, file.Length);
                 }
-                return Convert.ToBase64String(sha.ComputeHash(all.ToArray()));
+                return FixtureCorpus.Hash(all.ToArray());
             }
         }
 
@@ -93,8 +91,13 @@ namespace Parsek.Tests
         // catches: the bump making a 1.0 recording unloadable (no registered step), the load or
         // the metadata save relabelling it to 2, or the save gate rewriting (re-encoding) a file
         // whose only difference from a new recording is its layout.
-        [Fact]
-        public void EveryCommittedFixtureRecording_LoadsAtOne_StaysOne_AndTheSaveGateKeepsItsBytes()
+        // In three parts of the fixture list: one pass took 10 to 14 s, most of it stock's parse of the
+        // snapshots production loads.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void EveryCommittedFixtureRecording_LoadsAtOne_StaysOne_AndTheSaveGateKeepsItsBytes(int part)
         {
             Assert.Equal(2, RecordingStore.CurrentRecordingFormatVersion);
             int fixtures = 0, recordings = 0, kept = 0, newLayout = 0, harvestedTwo = 0, harvestedTwoKept = 0;
@@ -121,7 +124,9 @@ namespace Parsek.Tests
                 }
                 return answer.Kept;
             }
-            foreach (string saveDir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
+            string[] all = OptimizerRepeatPassSweepTests.FixtureSaveDirs().ToArray();
+            int from = all.Length * part / 3, to = all.Length * (part + 1) / 3;
+            foreach (string saveDir in all.Skip(from).Take(to - from))
             {
                 ConfigNode scenario = FixtureCorpus.ScenarioNode(saveDir);
                 if (scenario == null)
@@ -152,7 +157,7 @@ namespace Parsek.Tests
                             }
                             // A recording a format-2 build made (the v3 format golden's new tree):
                             // not an old recording, so not this cell's subject.
-                            newLayout++;
+                            if (fixture != "v3") newLayout++;
                             continue;
                         }
                         if (stored != "1")
@@ -171,9 +176,9 @@ namespace Parsek.Tests
                 DeleteScratch(scratch);
             }
 
-            Assert.True(fixtures >= 50, "the sweep must cover the fixture inventory (covered " + fixtures + ")");
+            Assert.True(fixtures >= 17, "each part must cover its part of the fixture inventory (covered " + fixtures + ")");
             Assert.True(problems.Count == 0, problems.Count + " problem(s):\n" + string.Join("\n", problems.Take(40)));
-            Assert.True(newLayout <= 2, newLayout + " committed fixture recordings are at format 2; only the v3 "
+            Assert.True(newLayout == 0, newLayout + " committed fixture recordings are at format 2; only the v3 "
                 + "format golden's new tree may be (a harvested fixture at format 2 would need its own cell)");
             // Most fixture recordings must reach the byte check, or the cell proves little.
             Assert.True(kept * 2 > recordings,
