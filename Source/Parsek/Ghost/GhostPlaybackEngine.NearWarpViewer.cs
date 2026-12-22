@@ -131,7 +131,7 @@ namespace Parsek
             // Asked first: debris outside its recorded coverage is not drawn, and the resolver
             // writes a warning for it.
             return ResolvePlaybackPlace != null
-                && !ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(traj, playbackUT)
+                && !ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(traj, playbackUT, catalog)
                 && ResolvePlaybackPlace(index, traj, state, playbackUT, out place);
         }
 

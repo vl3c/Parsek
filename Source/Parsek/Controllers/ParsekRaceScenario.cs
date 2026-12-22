@@ -1,0 +1,123 @@
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The race mark's scenario module (design 6.2): a second, tiny scenario module whose node
+    /// holds the <see cref="RaceLink"/> and the children later tasks own. It keeps the loaded node
+    /// verbatim and writes it back verbatim, so keys and children this build does not know (a
+    /// newer build's) survive every save, and a handler only ever rewrites its own child.
+    ///
+    /// <para>No code path in single player creates the module: stock instantiates it only from a
+    /// <c>SCENARIO</c> proto already in <c>game.scenarios</c> (a race save gets its proto before
+    /// it first starts, R1-10). Instance state only: nothing here survives the instance, so the
+    /// Cold load roots do not change.</para>
+    ///
+    /// <para>While Parsek is inert (<see cref="ParsekGameModeGate"/>: a mission or scenario game,
+    /// a failed first backup, a load fault, a pre-Parsek backup folder, the teleport test mode) the
+    /// whole node goes back as loaded. All but the first of those are decided inside
+    /// <c>ParsekScenario.OnLoad</c>, and stock loads the modules in the save's node order
+    /// (decompiled <c>ScenarioRunner.LoadModules</c>), so OnSave asks the gate again: a mark that
+    /// loaded before ParsekScenario armed a hold is still written back untouched.</para>
+    /// </summary>
+    // None keeps stock from adding this module to a game on its own and from ever removing it:
+    // stock reads the option bits only to add (AddToNew* / AddToExisting*) or remove
+    // (RemoveFrom*) a proto, in GamePersistence.CreateNewGame / UpdateScenarioModules. A proto the
+    // save carries needs no option (decompiled, KSP 1.12.5): Game(ConfigNode) keeps every SCENARIO
+    // child, ScenarioRunner.LoadModules instantiates by type name and target scene, Game.Save
+    // writes every proto, and one with no live module goes back as loaded, so the mark also
+    // survives a session without Parsek. RaceModeTests.MarkSurvivesSaveLoad is the live proof.
+    [KSPScenario(ScenarioCreationOptions.None,
+        GameScenes.FLIGHT, GameScenes.SPACECENTER, GameScenes.TRACKSTATION, GameScenes.EDITOR)]
+    public sealed class ParsekRaceScenario : ScenarioModule
+    {
+        internal const string Tag = "Race";
+
+        private ConfigNode keptNode;
+        private RaceLink link;
+        private bool held;
+        private List<IRaceScenarioChild> childHandlers = new List<IRaceScenarioChild>();
+
+        /// <summary>The parsed race mark, or null when the mark is held verbatim (inert, newer, invalid).</summary>
+        internal RaceLink Link => link;
+
+        public override void OnAwake()
+        {
+            // The children of the race scenario node register here, one handler each with its own
+            // LoadReconcilePolicy row (R3E-15 adds RACE_FACTS). Empty until then.
+            childHandlers = new List<IRaceScenarioChild>();
+        }
+
+        public override void OnLoad(ConfigNode node)
+        {
+            keptNode = node != null ? node.CreateCopy() : null;
+            link = null;
+            bool inert = ParsekGameModeGate.CheckInert("ParsekRaceScenario.OnLoad");
+            DecideGateFromLoadedNode(inert);
+            if (inert)
+            {
+                held = true;
+                LogHeld("inert");
+                return;
+            }
+            string reason;
+            if (!RaceLinkCodec.TryRead(keptNode, out link, out reason))
+            {
+                held = true;
+                LogHeld(reason);
+                return;
+            }
+            held = false;
+            int handled = RaceScenarioChildren.DispatchLoad(keptNode, childHandlers);
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                "Mark loaded: raceId={0} playerId={1} slot={2} format={3} children={4} handled={5}",
+                link.RaceId, link.PlayerId, link.SiteSlot, link.RaceLinkFormat,
+                keptNode.nodes.Count, handled));
+        }
+
+        /// <summary>
+        /// The race gate's second decision, from the node the loaded game really carries. It parses
+        /// the node itself: <see cref="Link"/> stays null while Parsek is inert, and an inert race
+        /// save still has its mark. The warning names a mark that is not the one decided at the
+        /// scene request, which only a save file from another race or seat copied into this save
+        /// folder explains.
+        /// </summary>
+        private void DecideGateFromLoadedNode(bool inert)
+        {
+            RaceGateDecision loaded = RaceGate.Decide(
+                keptNode, ParsekGameModeGate.IsCurrentGameActiveMode, inert);
+            if (loaded.Link != null && RaceGate.HasRaceMark
+                && !RaceGate.SameLink(RaceGate.CurrentLink, loaded.Link))
+                ParsekLog.Warn(Tag, "Gate: the loaded race mark is not the one of the scene request, loaded="
+                    + loaded);
+            ParsekRaceBoot.ApplyAfterLoad(loaded, "ParsekRaceScenario.OnLoad");
+        }
+
+        public override void OnSave(ConfigNode node)
+        {
+            bool verbatim = ParsekGameModeGate.CheckInert("ParsekRaceScenario.OnSave") || held;
+            int handlerWritten;
+            int written = RaceScenarioChildren.WriteBack(
+                keptNode, node, verbatim ? null : childHandlers, out handlerWritten);
+            ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                "Mark saved: {0} entr{1} written back, {2} child(ren) by handler{3}",
+                written, written == 1 ? "y" : "ies", handlerWritten,
+                keptNode == null ? " (no node was loaded)" : verbatim ? " (held verbatim)" : ""));
+        }
+
+        private void LogHeld(string reason)
+        {
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                "Mark held verbatim: reason={0} values={1} nodes={2}",
+                reason,
+                keptNode != null ? keptNode.values.Count : 0,
+                keptNode != null ? keptNode.nodes.Count : 0));
+        }
+
+        internal void AddChildHandlerForTesting(IRaceScenarioChild handler)
+        {
+            childHandlers.Add(handler);
+        }
+    }
+}

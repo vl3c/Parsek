@@ -4283,8 +4283,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H13-ksp-api-smoke":         ("KSP", 6, "FLIGHT"),
         "H14-corpus-data-health":    ("DataHealth", 4, "FLIGHT"),
         # 2026-12-13: a fifth cell (ghost flag decals, GHOST-FLAG-DECAL-BLACK).
-        # A sixth on the multiplayer branch (R5-01, the EVA unknown-part substitute).
-        "H15-corpus-ghost-visuals":  ("GhostVisuals", 6, "FLIGHT"),
+        # On the multiplayer branch a sixth (R5-01, the EVA unknown-part substitute) and a seventh
+        # (R5-02, the material override).
+        "H15-corpus-ghost-visuals":  ("GhostVisuals", 7, "FLIGHT"),
         "H16-corpus-spawn-health":   ("SpawnHealth", 3, "FLIGHT"),
         # 2026-12-08: a fifth cell (the EVA construction pick-up scope), interim until flown.
         "H17-flight-integration":    ("FlightIntegration", 5, "FLIGHT"),

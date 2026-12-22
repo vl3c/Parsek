@@ -1,0 +1,207 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The race gate's host (multiplayer plan R1-04): the one process-lifetime race addon and the
+    /// one race handler of <c>onGameSceneLoadRequested</c>. It decides <see cref="RaceGate"/> twice
+    /// per scene.
+    ///
+    /// <para>At the request, before anything of the new scene exists, from the game being ENTERED
+    /// (<see cref="EntersFlightCache"/>). Two ways in still show the old game there: a Space Center
+    /// save loaded in game and a revert to the editor write <c>persistent.sfs</c> and then ask for
+    /// the scene (decompiled <c>QuickSaveLoad</c>, <c>FlightDriver.RevertToPrelaunch</c>). They load
+    /// from the same save folder, so the mark is normally the same.</para>
+    ///
+    /// <para>Again after the load, which wins: <see cref="ParsekRaceScenario"/> decides from its
+    /// loaded node, and this addon decides once the scene's Start methods have run, because a game
+    /// with no mark has no race scenario module and because a load that turns Parsek off
+    /// (<c>ParsekScenario.OnLoad</c>) may do so after the race module loaded.</para>
+    ///
+    /// <para>In a single-player game it adds nothing to the save and logs one line per scene.</para>
+    /// </summary>
+    [KSPAddon(KSPAddon.Startup.Instantly, true)]
+    public sealed class ParsekRaceBoot : MonoBehaviour
+    {
+        // Its own constant: the race scenario calls this type, so naming the scenario here would
+        // tie the two into a cycle.
+        private const string Tag = "Race";
+
+        /// <summary>What the gate needs to know of a game: read once, then decided purely.</summary>
+        internal struct GameFacts
+        {
+            /// <summary>False when no game is loaded (the main menu, its settings and credits).</summary>
+            internal bool HasGame;
+            /// <summary>The game's race scenario node; null when it has none.</summary>
+            internal ConfigNode RaceNode;
+            internal bool ActiveGameMode;
+            internal bool ParsekInert;
+            internal string SaveFolder;
+        }
+
+        // The "not a race save" lines written since the last main menu, by save, scene and reason.
+        private readonly HashSet<string> loggedNotRace = new HashSet<string>();
+
+        // Counts scene requests, so an after-load decision that a newer request overtook is dropped.
+        private int requestSerial;
+
+        public void Awake()
+        {
+            DontDestroyOnLoad(gameObject);
+            // Instance handlers: stock's event delegate throws on a static one.
+            GameEvents.onGameSceneLoadRequested.Add(OnSceneRequest);
+            GameEvents.onLevelWasLoaded.Add(HandleLevelLoaded);
+        }
+
+        public void OnDestroy()
+        {
+            GameEvents.onGameSceneLoadRequested.Remove(OnSceneRequest);
+            GameEvents.onLevelWasLoaded.Remove(HandleLevelLoaded);
+        }
+
+        private void OnSceneRequest(GameScenes scene)
+        {
+            requestSerial++;
+            DecideAtRequest(scene, scene == GameScenes.MAINMENU ? default(GameFacts) : ReadEnteredGame(scene));
+        }
+
+        // Not named OnLevelWasLoaded: Unity looks that name up as its own message and logs an error.
+        private void HandleLevelLoaded(GameScenes scene)
+        {
+            if (scene != GameScenes.MAINMENU)
+                StartCoroutine(DecideWhenLoaded(scene, requestSerial));
+        }
+
+        private IEnumerator DecideWhenLoaded(GameScenes scene, int serial)
+        {
+            // Every game scene loads its game inside its first Start step (decompiled FlightDriver,
+            // SpaceCenterMain, SpaceTracking, EditorDriver). One frame on, that has happened
+            // whichever side of the Start methods the event fired on.
+            yield return null;
+            if (serial != requestSerial)
+                yield break;
+            GameFacts game = ReadLoadedGame();
+            if (game.HasGame)
+                ApplyAfterLoad(DecideFor(game), scene.ToString());
+        }
+
+        /// <summary>The first decision: what the game about to be entered says.</summary>
+        internal void DecideAtRequest(GameScenes scene, GameFacts game)
+        {
+            RaceGateDecision previous;
+            RaceGateTransition transition;
+            if (scene == GameScenes.MAINMENU || !game.HasGame)
+            {
+                transition = RaceGate.Clear(out previous);
+                if (scene == GameScenes.MAINMENU)
+                {
+                    loggedNotRace.Clear();
+                    if (transition != RaceGateTransition.None)
+                        ParsekLog.Info(Tag, "Gate: cleared at main menu");
+                }
+                LogTransition(transition, previous, "none");
+                return;
+            }
+
+            RaceGateDecision next = DecideFor(game);
+            transition = RaceGate.Apply(next, out previous);
+            if (RaceGate.HasRaceMark)
+            {
+                ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Gate: race save raceId={0} playerId={1} slot={2} scene={3} mark=True active={4} reason={5}",
+                    next.Link.RaceId, next.Link.PlayerId, next.Link.SiteSlot, scene,
+                    RaceGate.IsRaceActive, next.Reason));
+            }
+            else if (loggedNotRace.Add(game.SaveFolder + "|" + scene + "|" + next.Reason))
+            {
+                ParsekLog.Info(Tag,
+                    "Gate: not a race save reason=" + next.Reason + " scene=" + scene + " mark=False active=False");
+            }
+            LogTransition(transition, previous, next.ToString());
+        }
+
+        /// <summary>
+        /// The second decision, from the loaded game: replaces the first, and logs only when the
+        /// answer changed.
+        /// </summary>
+        internal static void ApplyAfterLoad(RaceGateDecision loaded, string site)
+        {
+            RaceGateDecision previous;
+            RaceGateTransition transition = RaceGate.Apply(loaded, out previous);
+            if (RaceGate.SameDecision(previous, loaded))
+                return;
+            ParsekLog.Info(Tag,
+                "Gate: corrected after load from=" + previous + " to=" + loaded + " site=" + site);
+            LogTransition(transition, previous, loaded.ToString());
+        }
+
+        internal static RaceGateDecision DecideFor(GameFacts game)
+        {
+            return RaceGate.Decide(game.RaceNode, game.ActiveGameMode, game.ParsekInert);
+        }
+
+        private static void LogTransition(RaceGateTransition transition, RaceGateDecision previous, string to)
+        {
+            if (transition == RaceGateTransition.None)
+                return;
+            ParsekLog.Info(Tag, "Gate: transition "
+                + (transition == RaceGateTransition.Entered ? "entered"
+                    : transition == RaceGateTransition.Left ? "left" : "switched")
+                + " from=" + previous + " to=" + to);
+        }
+
+        /// <summary>
+        /// Pure: whether a request for <paramref name="target"/> enters
+        /// <c>FlightDriver.FlightStateCache</c> and not <c>HighLogic.CurrentGame</c>.
+        ///
+        /// <para>Decompiled KSP 1.12.5: the only four stock methods that ask for FLIGHT are
+        /// FlightDriver's, and each sets <c>StartupBehaviour</c> first. A revert to launch and
+        /// <c>StartAndFocusVessel(Game, ..)</c> (a flight quickload, a flight save loaded from the
+        /// menu or the Space Center) put the new game in the cache and set
+        /// <c>RESUME_SAVED_CACHE</c>; <c>FlightDriver.Start</c> then loads no file and
+        /// runs <c>FlightStateCache.Load()</c>, which is where <c>CurrentGame</c> changes. The other
+        /// two (a new launch, a vessel flown from the Tracking Station) read a save file in Start,
+        /// and until then the cache may hold an older flight's game. The behaviour stays set after the
+        /// flight, so it means nothing for another scene.</para>
+        /// </summary>
+        internal static bool EntersFlightCache(GameScenes target, FlightDriver.StartupBehaviours startup)
+        {
+            return target == GameScenes.FLIGHT
+                && startup == FlightDriver.StartupBehaviours.RESUME_SAVED_CACHE;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static GameFacts ReadEnteredGame(GameScenes target)
+        {
+            Game cached = EntersFlightCache(target, FlightDriver.StartupBehaviour)
+                ? FlightDriver.FlightStateCache
+                : null;
+            return ReadFacts(cached ?? HighLogic.CurrentGame);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static GameFacts ReadLoadedGame()
+        {
+            return ReadFacts(HighLogic.CurrentGame);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static GameFacts ReadFacts(Game game)
+        {
+            if (game == null)
+                return default(GameFacts);
+            return new GameFacts
+            {
+                HasGame = true,
+                RaceNode = ScenarioNodeLookup.FindInProtoList(game.scenarios, RaceFormat.ScenarioModuleName),
+                ActiveGameMode = ParsekGameModeGate.IsActiveMode(game.Mode),
+                ParsekInert = ParsekGameModeGate.IsInertInMode(game.Mode),
+                SaveFolder = HighLogic.SaveFolder,
+            };
+        }
+    }
+}

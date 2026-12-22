@@ -10,7 +10,8 @@ namespace Parsek
     internal partial class GhostPlaybackEngine
     {
         internal static bool TryResolvePendingPlaybackInterpolation(
-            IPlaybackTrajectory traj, double playbackUT, out InterpolationResult result)
+            IPlaybackTrajectory traj, double playbackUT, out InterpolationResult result,
+            IPlaybackCatalog catalog = null)
         {
             result = InterpolationResult.Zero;
             if (traj == null)
@@ -21,7 +22,7 @@ namespace Parsek
             {
                 bool surfaceSkip = TrajectoryMath.IsSurfaceAtUT(traj.TrackSections, playbackUT);
                 bool authoredGapHasShadow =
-                    AuthoredFrameGapHasShadowCoverage(traj, playbackUT);
+                    AuthoredFrameGapHasShadowCoverage(traj, playbackUT, catalog);
                 bool canUseOrbitPrecedence = TryResolvePendingOrbitSegmentInterpolation(
                     traj, playbackUT, out InterpolationResult orbitSegmentResult);
                 if (surfaceSkip && canUseOrbitPrecedence)

@@ -7,7 +7,8 @@ from that run's own snapshot (``results/<runId>_save``) and harvested at once
 into the campaign's folder ``results/campaign/<run>/`` by
 ``tools/harvest_bdock_station.py`` (the same harvest a fixture promotion runs),
 so nothing a sibling run does to an instance save can reach the chain. The
-child receives it as ``run.py --slot <s> --stage-from <stage>/in``, which
+child receives it as ``run.py --slot <s> --stage-from <stage>/in`` (or, under
+this worktree's copy lease, ``run.py --lease --stage-from <stage>/in``), which
 ``run.py`` accepts only from a runner (``stage_from_refusal``).
 
 This module owns:
@@ -25,6 +26,8 @@ This module owns:
   per-chain verdict naming the stage that broke (``chain_outcomes``) and the
   run's exit code.
 - The handover marker and the ``--stage-from`` refusal ``run.py`` applies.
+- What a run under a copy lease refuses (``lease_refusal``) and which child
+  answers mean the copy was refused before the lane flew (``copy_refused``).
 - A schedule simulation of N slots (``simulate_schedule``), what a dry run
   prints and what the two-chain pipeline proof checks.
 - Whether a stage's save may be promoted to its successor's committed fixture
@@ -37,6 +40,8 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
+import hlib
+
 LADDER_SCHEMA = 1
 LADDERS_DIRNAME = "campaigns"
 CAMPAIGN_RESULTS_DIRNAME = "campaign"
@@ -48,6 +53,10 @@ PLAN_FILE = "campaign.json"
 VERDICT_FILE = "campaign.txt"
 HANDOVER_FILE = "handover.json"
 STAGE_RECORD_FILE = "stage.json"
+# results/campaign/<this>: held by a live ``campaign_runner.py --lease`` of the
+# worktree (the machine lock's payload shape), so a second one refuses, and
+# ``run.py --lease --stage-from`` can check that its runner lives.
+LEASE_RUNNER_LOCK_FILE = ".lease-runner.lock"
 IN_DIRNAME = "in"
 OUT_DIRNAME = "out"
 
@@ -644,16 +653,18 @@ def handover_marker(campaign: str, stage: Stage, from_stage: str,
 
 
 def stage_from_refusal(stage_from: str, campaign_root: str, selected_ids: Sequence[str],
-                       slot_mode: bool, env_token: Optional[str], marker: Any,
+                       runner_child: bool, env_token: Optional[str], marker: Any,
                        has_persistent_sfs: bool) -> Optional[str]:
     """Why ``run.py --stage-from <dir>`` must refuse, or None. ``stage_from`` and
     ``campaign_root`` are resolved absolute paths (``/`` separated). Accepted
     only from a campaign runner's child: slot mode (whose runner token run.py
-    checks against the machine lock), one selected lane, a directory named
+    checks against the machine lock) or a leased run whose token run.py checked
+    against the leased runner's own lock, one selected lane, a directory named
     ``in`` inside ``results/campaign/``, whose stage folder holds the runner's
     handover marker naming that lane and the runner token, and a save in it."""
-    if not slot_mode:
-        return "--stage-from is accepted only in a campaign runner's --slot child"
+    if not runner_child:
+        return "--stage-from is accepted only in a campaign runner's --slot child or " \
+               "--lease child"
     if len(selected_ids) != 1:
         return "--stage-from takes exactly one selected lane (got %d)" % len(selected_ids)
     root = campaign_root.rstrip("/")
@@ -673,6 +684,52 @@ def stage_from_refusal(stage_from: str, campaign_root: str, selected_ids: Sequen
     if not has_persistent_sfs:
         return "--stage-from %s holds no persistent.sfs" % stage_from
     return None
+
+
+# ---------------------------------------------------------------------------
+# Flying under a copy lease
+# ---------------------------------------------------------------------------
+
+
+def lease_refusal(stages: Sequence[Stage], specs_by_id: Dict[str, Dict], lease_slot: str,
+                  lease_profile: str, slots_requested: int,
+                  exclusive_reason: Callable[[Dict], Optional[str]]) -> Optional[str]:
+    """Why these stages cannot fly under a live lease of ``lease_slot``, or None:
+    the first reason, one line. A lease is one copy, so more than one slot, a
+    paired lane and a cursor / focus lane need the whole machine."""
+    whole_machine = "release every copy lease and run it without --lease"
+    if slots_requested > 1:
+        return ("--slots %d needs the whole machine (a lease is one copy, its lanes fly one "
+                "after another): %s" % (slots_requested, whole_machine))
+    for st in stages:
+        if st.profile != lease_profile:
+            return ("lane %s flies on %s, the leased copy %s is %s; claim a copy with "
+                    "--profile %s" % (st.spec_id, st.profile, lease_slot, lease_profile,
+                                      st.profile))
+        spec = specs_by_id.get(st.spec_id, {})
+        if hlib.spec_pair(spec) is not None:
+            return ("lane %s is half of a pair, which needs two copies at once and so the "
+                    "whole machine (tools/parallel_runner.py, with no copy lease live)"
+                    % st.spec_id)
+        reason = exclusive_reason(spec)
+        if reason:
+            return "lane %s needs the whole machine (%s): %s" % (st.spec_id, reason,
+                                                                 whole_machine)
+    return None
+
+
+def copy_refused(report: Any, lane_id: str) -> str:
+    """The subkind when a leased child's report says run.py stopped at the copy (the
+    lease is gone, or its slot lock is another process's), else "". Such a lane has
+    no verdict: it stays unflown for the resume instead of breaking its chain."""
+    lanes = report.get("lanes") if isinstance(report, dict) else None
+    for entry in lanes if isinstance(lanes, list) else ():
+        if isinstance(entry, dict) and entry.get("id") == lane_id \
+                and entry.get("verdict") == hlib.VERDICT_INVALID \
+                and entry.get("subkind") in (hlib.LEASE_INVALID_SUBKIND,
+                                             hlib.SLOT_LOCKED_SUBKIND):
+            return str(entry["subkind"])
+    return ""
 
 
 # ---------------------------------------------------------------------------
