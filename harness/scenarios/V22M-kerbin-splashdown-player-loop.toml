@@ -574,6 +574,13 @@ terminalStates = { Landed = { min = 1, max = 1 }, Destroyed = { min = 1 } }
 # the mistake V14M, V8 and V6M all shipped bare through their reading runs to avoid.
 # READING PENDING - see the renderComposition arming ledger in this file's header.
 
+# The flight-scene ghost census (docs/dev/plans/flight-ghost-census.md): no recording a
+# clock puts on screen may be missing, and a drawn ghost shows every part it still has.
+# REPORT-ONLY until a reading run's facets match.
+[expectations.flightCensus]
+missing = { max = 0 }
+partsWhole = true
+
 [runtime]
 budgetSeconds = 2400
 
