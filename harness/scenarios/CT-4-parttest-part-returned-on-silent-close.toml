@@ -46,7 +46,8 @@ id = "CT-4-parttest-part-returned-on-silent-close"
 # `[retry] policy = "once"`. 7: the recordings count pinned (21 host recordings + H). 8-9 owed on
 # the first flight.
 #
-# STATUS: AUTHORED 2026-12-22 (branch `claude/review-career`), never flown.
+# STATUS: LIVE-PROVEN 2026-12-22. Red on b4815247f (`Decoupler.1p5 = 1` left in the save), green
+# on 9276f368d (count 1 -> 0).
 # =====================================================================================
 tier = "operator"
 description = "Part test closed silently after a rewind (todo CONTRACT-CLOSE-SKIPS-CLEANUP): on cs-career-mun3 the part test of the unpurchased Decoupler.1p5 (PartTest fd341164) is accepted at the Space Center, a pad Flea is committed, the test is cancelled; a Rewind-to-Launch goes back to between accept and cancel, and the Space Center warp that reaches the cancel files the contract and takes the lent part back from R&D the way stock's PartTest.OnFinished does, exactly once."

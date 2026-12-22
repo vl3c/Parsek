@@ -24,8 +24,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 182 |
 | seam-only lanes | 713 |
-| LIVE-PROVEN date in status row | 772 |
-| no LIVE-PROVEN date | 123 |
+| LIVE-PROVEN date in status row | 774 |
+| no LIVE-PROVEN date | 121 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -64,7 +64,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | CRP | 1 | - | - | 1 | - | - | 1 |
 | CS | 13 | - | - | 13 | - | 8 | 13 |
 | CSB | 1 | - | - | 1 | - | - | 1 |
-| CT | 5 | - | - | 5 | - | - | 3 |
+| CT | 5 | - | - | 5 | - | - | 5 |
 | CTW | 1 | - | - | 1 | - | - | 1 |
 | CX | 6 | - | 6 | - | - | - | 6 |
 | DBR | 1 | - | - | 1 | - | - | 1 |
@@ -446,8 +446,8 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 603 | 150 | 529 | RF 30, RW 28, FW 27, V 27, B 25, PP 25, QL 25, EVA 20 +131 |
-| Mun | 98 | 15 | 86 | RW 24, V 8, FW 7, B 5, CS 5, MRW 5, RSQ 5, CT 4, TP 4 +25 |
+| Kerbin | 603 | 150 | 531 | RF 30, RW 28, FW 27, V 27, B 25, PP 25, QL 25, EVA 20 +131 |
+| Mun | 98 | 15 | 88 | RW 24, V 8, FW 7, B 5, CS 5, MRW 5, RSQ 5, CT 4, TP 4 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 13 | 4 | 7 | V 8, B 4, FAR 1 |
@@ -1316,8 +1316,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | CT-1-contracts-discard-economy | operator | career-pad-craft | seam | - | - | Contracts | LIVE-PROVEN 2026-10-26 |
 | CT-2-parttest-rebuilt-experimental-part | operator | cs-career-mun3 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +1 | - | LIVE-PROVEN 2026-11-22 |
 | CT-3-vessel-repair-rebuilt-at-space-center | operator | cs-career-mun4-vessel-repair | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +1 | - | LIVE-PROVEN 2026-11-22 |
-| CT-4-parttest-part-returned-on-silent-close | operator | cs-career-mun3 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| CT-5-two-deadlines-in-one-warp-tick | operator | cs-career-mun3 | seam | Kerbin, Mun | save, warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| CT-4-parttest-part-returned-on-silent-close | operator | cs-career-mun3 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | - | LIVE-PROVEN 2026-12-22 |
+| CT-5-two-deadlines-in-one-warp-tick | operator | cs-career-mun3 | seam | Kerbin, Mun | save, warp | - | LIVE-PROVEN 2026-12-22 |
 
 ### CTW (1)
 

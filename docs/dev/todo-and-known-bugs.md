@@ -265,18 +265,18 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## ~~CONTRACT-CLOSE-SKIPS-CLEANUP: a contract the timeline completes after a rewind keeps its test part unlocked and its tourists in the roster~~ DONE 2026-12-22 (FILED 2026-12-22 from the project review, finding LED2-2; career, medium; flight owed)
+## ~~CONTRACT-CLOSE-SKIPS-CLEANUP: a contract the timeline completes after a rewind keeps its test part unlocked and its tourists in the roster~~ DONE 2026-12-22 (FILED 2026-12-22 from the project review, finding LED2-2; career, medium)
 
 - Built: right after Parsek files an ended part test silently it takes the lent part's R&D count back once, as stock's `PartTest.OnFinished` does, and only when the count is more than the other Active tests of that part hold (`KspStatePatcher.ReturnExperimentalPartOfClosedContract`, pure `ContractAcceptWorldEffects.ShouldReturnExperimentalPart`).
 - Tourists: nothing built. A held tourist stays Assigned (owner ruling 2026-10-25), and stock's own clean-up keeps an Assigned tourist too.
-- Proof: `SilentCloseExperimentalPartTests`. Touches live R&D: lane `CT-4-parttest-part-returned-on-silent-close`, authored, never flown. Log: `experimental part '...' of ended contract '...' taken back from R&D the way PartTest.OnFinished does: count 1 -> 0`. A part already left unlocked in an old save stays so.
+- Proof: `SilentCloseExperimentalPartTests`. Touches live R&D: lane `CT-4-parttest-part-returned-on-silent-close`, flown 2026-12-22: the lent decoupler stays in the save on the old code and is taken back on the fix. Log: `experimental part '...' of ended contract '...' taken back from R&D the way PartTest.OnFinished does: count 1 -> 0`. A part already left unlocked in an old save stays so.
 
 ---
 
-## ~~WARP-LOSES-DEADLINE-PENALTY: a contract that expires in the same warp tick as another contract or a committed row is never charged~~ DONE 2026-12-22 (FILED 2026-12-22 from the project review, finding LED2-4; career, medium; flight owed)
+## ~~WARP-LOSES-DEADLINE-PENALTY: a contract that expires in the same warp tick as another contract or a committed row is never charged~~ DONE 2026-12-22 (FILED 2026-12-22 from the project review, finding LED2-4; career, medium)
 
 - Built: a live Active contract whose only end is the deadline fail the walk injects stays in stock's list until stock's own update expires and charges it (`ContractsModule.GetUnchargedDeadlineFails`, `KspStatePatcher.AddUnchargedDeadlineKeeps`). A contract with a complete, fail or cancel on the timeline is closed as before, and nothing is rebuilt for the kept one.
-- Proof: `UnchargedDeadlineKeepTests`. Touches stock's live contract list: lane `CT-5-two-deadlines-in-one-warp-tick`, authored, never flown. Log: `PatchContracts: left 1 Active contract(s) past their deadline for stock to expire and charge`, then two `Game state: ContractFailed ... deadline expiry` lines.
+- Proof: `UnchargedDeadlineKeepTests`. Touches stock's live contract list: lane `CT-5-two-deadlines-in-one-warp-tick`, flown 2026-12-22: the old code charged one of the two contracts (5670 funds and 3 reputation never taken), the fix charges both. Log: `PatchContracts: left 1 Active contract(s) past their deadline for stock to expire and charge`, then two `Game state: ContractFailed ... deadline expiry` lines.
 
 ---
 

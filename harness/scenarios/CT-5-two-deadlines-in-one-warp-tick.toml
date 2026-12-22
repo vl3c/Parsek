@@ -14,7 +14,7 @@ id = "CT-5-two-deadlines-in-one-warp-tick"
 # injected deadline fail stays in stock's list until stock expires and charges it.
 #
 # PLAN (cs-career-mun3, UT ~119606, two Offered part tests with a 9201600 s deadline: fd341164
-# (fail 5670 funds, 2 reputation) and 5e9801f2 (fail 20418 funds, 6 reputation)):
+# (fail 5670 funds, 3 reputation) and 5e9801f2 (fail 20418 funds, 9 reputation)):
 #   boot       LoadGame persistent at the Space Center.
 #   accept     both contracts, one after the other, at the Space Center (deadlines ~9321206,
 #              well under one tick apart).
@@ -38,10 +38,11 @@ id = "CT-5-two-deadlines-in-one-warp-tick"
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 considered, not applied: no
 # other lane warps past a stock contract's deadline at a rate that puts two in one tick (L5's
 # contract is ledger-only). 2 applied: one explicit-UT warp. 3-5 n/a. 6: `[retry] policy =
-# "once"`. 7: the recordings count pinned (21 host recordings, nothing flown). 8-9 owed on the
-# first flight.
+# "once"`. 7: the recordings count pinned (21 host recordings, nothing flown). 8-9 owed.
 #
-# STATUS: AUTHORED 2026-12-22 (branch `claude/review-career`), never flown.
+# STATUS: LIVE-PROVEN 2026-12-22. Red on b4815247f (one contract charged, the other `closed
+# silently`), green on 9276f368d (both charged). The penalties and the mark's UT were re-pinned
+# from those flights (reputation 3 and 9; the warp ends at 9399999.9).
 # =====================================================================================
 tier = "operator"
 description = "Two contract deadlines inside one warp tick (todo WARP-LOSES-DEADLINE-PENALTY): on cs-career-mun3 two part tests with the same deadline length are accepted back to back at the Space Center, and one 100000x warp crosses both deadlines in one tick. Stock expires and charges both: the ledger walk the first expiry triggers leaves the second contract in stock's list instead of filing it silently without its penalty."
@@ -93,9 +94,9 @@ required = [
   # ---- the tick that crosses both deadlines: the second contract left for stock ----
   "MISSIONMARK label=ct5-accepted ut=(?:(?!MISSIONMARK label=ct5-crossed )[\\s\\S])*?PatchContracts: left 1 Active contract\\(s\\) past their deadline for stock to expire and charge: \\[(?:fd341164-e210-4de9-b72b-7a59a6bcf3fd|5e9801f2-bb7a-4577-9163-81744fddf406)\\]",
   # ---- both charged by stock itself ----
-  "MISSIONMARK label=ct5-accepted ut=(?:(?!MISSIONMARK label=ct5-crossed )[\\s\\S])*?Game state: ContractFailed '[^\\r\\n]*\\(fundsPenalty=(?:5670|5669\\.9)[0-9]*, repPenalty=2, deadline expiry, filed untagged\\)",
-  "MISSIONMARK label=ct5-accepted ut=(?:(?!MISSIONMARK label=ct5-crossed )[\\s\\S])*?Game state: ContractFailed '[^\\r\\n]*\\(fundsPenalty=20418(?:\\.[0-9]+)?, repPenalty=6, deadline expiry, filed untagged\\)",
-  "MISSIONMARK label=ct5-crossed ut=940[0-9]{4}\\.",
+  "MISSIONMARK label=ct5-accepted ut=(?:(?!MISSIONMARK label=ct5-crossed )[\\s\\S])*?Game state: ContractFailed '[^\\r\\n]*\\(fundsPenalty=(?:5670|5669\\.9)[0-9]*, repPenalty=3, deadline expiry, filed untagged\\)",
+  "MISSIONMARK label=ct5-accepted ut=(?:(?!MISSIONMARK label=ct5-crossed )[\\s\\S])*?Game state: ContractFailed '[^\\r\\n]*\\(fundsPenalty=20418(?:\\.[0-9]+)?, repPenalty=9, deadline expiry, filed untagged\\)",
+  "MISSIONMARK label=ct5-crossed ut=(?:9399999\\.9|940[0-9]{4}\\.)",
 ]
 forbidden = [
   # Neither contract is filed by Parsek: that is the lost penalty.
