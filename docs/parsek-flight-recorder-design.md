@@ -789,7 +789,10 @@ go back to the roster as Available); a merged, continuing or boarding vessel com
 through its own recording's end spawn. The Re-Fly start never touches the re-flown and stripped
 vessels or the session's own tree. The Discard Re-fly load runs the restored-world reconcile
 before its hold, so a recording under way at the landing is latched before the hold asks whether
-its use replays.
+its use replays. A kerbal a counted flight rescued at or before the landing is taken out of the pod
+the save still holds him in (`RewindSpawnScope.ResolveStaleRescues`, read from the ledger's rescue
+rows, right after the removals): only a flight the save does not know counts, and the rescuing ship
+itself is never touched. A rescue after the landing is the holds'.
 
 Three things the restored world needs beyond the vessels (todo REWIND-RESTORED-WORLD-PHASE-3 part
 A). A Breaking Ground station is stock scenario state keyed by the controller part's persistentId,
