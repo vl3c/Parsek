@@ -402,8 +402,8 @@ namespace Parsek
                     PSystemSetup.SpaceCenterFacility.SpawnPoint sp = f.spawnPoints[s];
                     if (sp == null)
                         continue;
-                    // The stored position is only the fallback: on another planet it is hundreds of
-                    // metres off (LiveHomeSpaceCenter.TryReadSpawnPoint).
+                    // The stored position is only the fallback: on another planet it is tens to
+                    // hundreds of metres off (LiveHomeSpaceCenter.TryReadSpawnPoint).
                     bool local = LiveHomeSpaceCenter.TryReadSpawnPoint(f, sp, out double lat, out double lon);
                     AddCircle(result, f.name, body, f.editorFacility,
                         local || sp.latlonaltSet, local ? lat : sp.latitude, local ? lon : sp.longitude,

@@ -3,7 +3,10 @@ id = "KKS-1-kerbal-konstructs-pads"
 # =====================================================================================
 # KKS-1: LAUNCH SITES A KERBAL KONSTRUCTS PACK ADDS WORK LIKE THE STOCK ONES, ON ANY WORLD.
 # Todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY (owner go 2026-12-22), plan
-# docs/dev/plans/launch-site-mod-support-priority.md rank 1. Never flown.
+# docs/dev/plans/launch-site-mod-support-priority.md rank 1.
+# LIVE-PROVEN 2026-12-22 (`2026-12-22_2205`, PASS attempt 1, 280 s). Red on main plus the 100 m
+# kerbal step (`2026-12-22_2157`): both ships came back as real vessels on their pads and their
+# replays stood there.
 #
 # THE GAP. Parsek knew the KSC pair and the four Making History sites only. A ship parked on a
 # Kerbal Konstructs pad came back after a rewind and blocked it, its replay stood on the pad all
@@ -23,8 +26,8 @@ id = "KKS-1-kerbal-konstructs-pads"
 #       route origin).
 #   (4) Rewind to the Mun launch and 1x past its end: the ship is put away, not brought back.
 #
-# UNPROVEN UNTIL THE FIRST FLIGHT: the committed counts (2, then 4), the crew the editor seats,
-# and that the ship stands still on the Mun terrain.
+# On the Mun the ship tips over on the slope and slides about 4 m from the pad centre at 0.5 m/s,
+# well inside the 50 m circle.
 #
 # FAST-LANE CHECKLIST (harness/README.md): one boot for every claim; explicit-UT 1x waits only;
 # no burns or coasts; seam-only; `[retry] policy = "none"`; operator tier (mod install).
@@ -33,7 +36,7 @@ tier = "operator"
 description = "Kerbal Konstructs launch sites (owner go 2026-12-22): a Jumping Flea is launched and left on a mod pad on Kerbin and on one on the Mun. Both recordings name the pad, both ships' replays stay hidden on it, after a rewind the Mun ship is put away instead of coming back, and the Mun flight counts as a free supply route origin. Flies on modded-sites only."
 instanceProfile = "modded-sites"
 tags = ["KKS-1", "kerbal-konstructs", "launch-site", "modded-sites", "mun", "editor-route", "eva",
-        "rewind-to-launch", "end-of-flight-retirement", "supply-route-origin", "ingame-batch", "never-flown"]
+        "rewind-to-launch", "end-of-flight-retirement", "supply-route-origin", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-sandbox"
@@ -107,7 +110,7 @@ required = [
   "ModdedLaunchSites site: name='Parsek Test Duna Pad' body=Duna kind=Pad ",
   "ModdedLaunchSites home: facility=LaunchPad version=0 ",
   "ModdedLaunchSites origin PASS: rec=[^ ]+ body=Mun site='Parsek Test Mun Pad' label='Parsek Test Mun Pad'",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ModdedLaunchSites scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=ModdedLaunchSites scene=SPACECENTER",
   # After the rewind the ship is put away.
   "MISSIONMARK label=kks1-rewound[\\s\\S]*\\[Spawner\\] Spawn RETIRED for #[0-9]+ \\(Jumping Flea\\): flight ended within launch-site exclusion zone \\([^)]*Parsek Test Mun Pad[^\\r\\n]* - no vessel [^\\r\\n]*body=Mun terminal=Landed ",
 ]

@@ -5213,7 +5213,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # KKS-1-kerbal-konstructs-pads and KSW-1-ksc-switcher-moved-pad ENTERED on 2026-12-22 (todo
     # LAUNCH-SITE-MOD-SUPPORT-PRIORITY: the new ModdedLaunchSites category, `total=3` literal
     # with the split regexed; 3 / 0 predicted on KKS-1, 2 / 1 on KSW-1, whose flight is not from
-    # the Mun). Not H-series ids. They leave on their first green flights.
+    # the Mun). Not H-series ids. They leave on their first green flights. KKS-1 LEFT the same
+    # day (`2026-12-22_2205`, 3 / 0, pinned whole).
     # PP-23-part-parity-sspx-states ENTERED on 2026-12-22 (todo MOD-PART-MODULE-REPLAY: the
     # ModPartModules category, `total=8` literal with the split regexed; every cell skips
     # without its mod). Not an H-series id. LEFT on 2026-12-22 (`_0426`), pinned whole.
@@ -5224,7 +5225,6 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "FGV-1-fairing-ghost-visual",
         "PP-16-part-parity-realchute-air",
         "RW-28-cheat-rows-kept-on-rewind",
-        "KKS-1-kerbal-konstructs-pads",
         "KSW-1-ksc-switcher-moved-pad",
     }
 
@@ -11394,7 +11394,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-23-part-parity-sspx-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Station Parts Expansion Redux in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0426)",
         "PP-24-part-parity-nf-structure-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Construction, Launch Vehicles and Spacecraft in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0352)",
         "PP-25-part-parity-nf-power-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0227)",
-        "KKS-1-kerbal-konstructs-pads.toml": "tier=operator by PURPOSE, NOT debt: Kerbal Konstructs launch sites (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner go 2026-12-22) on modded-sites: a ship left on a mod pad on Kerbin and on one on the Mun. Never flown",
+        "KKS-1-kerbal-konstructs-pads.toml": "tier=operator by PURPOSE, NOT debt: Kerbal Konstructs launch sites (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner go 2026-12-22) on modded-sites: a ship left on a mod pad on Kerbin and on one on the Mun. LIVE-PROVEN 2026-12-22",
         "KSW-1-ksc-switcher-moved-pad.toml": "tier=operator by PURPOSE, NOT debt: a ship left on the launch pad of a space center KSC Switcher moved (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner go 2026-12-22) on modded-sites. Never flown",
         "OPM-1-outer-planets-replays.toml": "tier=operator by PURPOSE, NOT debt: the planet pack lane (todo PLANET-MOD-SUPPORT-PRIORITY, owner approval 2026-12-21) on modded-planets (modded-compat plus Outer Planets Mod): three injected recordings in orbit of Sarnus, Urlum and Eeloo replayed on the flight map, under a far watch, in the Tracking Station and in a Mission Rewatch. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0139)",
         "PP-26-part-parity-dmagic-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0358)",
