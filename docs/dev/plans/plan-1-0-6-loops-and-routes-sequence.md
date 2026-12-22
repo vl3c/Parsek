@@ -101,7 +101,7 @@ landings (#3357).
 | S5 | W3 shapes, the moon launch first, then the fly-by set (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`'s missions) | a Minmus base to Duna and similar shapes loop aimed | S4 |
 | S6 | W4, one schedule over every wait (ruling O10), one design pass with R7 | mixed shapes stop failing closed | R7's design pass |
 | S7 | W2, overlapping copies (every window; in 1.0.6, owner 2026-12-20) | outer-planet routes deliver every window | S6 (a large map-render build in all three scenes) |
-| S8 | W6 and W7 (Lambert limits, the transfer plane) | fewer windows drawn off the planet | nothing |
+| S8 | W6 and W7 (Lambert limits, the transfer plane): W6 CLOSED 2026-12-22, the solver loses no window; W7 DESIGNED and measured the same day (`plan-reaim-transfer-plane.md`), uncalled maths in the tree, build steps T1 to T5 | loops to tilted planets leave and arrive level, with one small corner in mid-course, and no arrival keeps its jump | the owner's word on the mid-course corner; T5 waits for S3 P2 / P3 |
 | S9 | W8 moon tours | moon systems loop aimed | the moon-mission gate of S5 |
 | S10 | W11, W12 (fixed search horizons, slow drift) | long careers keep their windows | nothing |
 | S11 | W13 (what is proven only in a model) | lanes for the model-only proofs | each step it covers |

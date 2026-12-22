@@ -1646,6 +1646,17 @@ Seen and fixed (log level and volume only; every decision is unchanged):
 
 ---
 
+## REAIM-TRANSFER-PLANE-KINK: a looped flight to a tilted planet leaves and arrives steeply up or down, and some arrivals keep the SOI-edge jump because of it [FILED 2026-12-22 from weakness W7 (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`); DESIGNED and measured headless 2026-12-22 (track S step S8), not built, not flown; missions, re-aim, map, medium]
+
+- What happens: each window's Sun leg is one conic, whose plane is set by its two ends. Near a half-turn transfer that plane stands steeply, so after both turns about the spin axis an up/down kink is left: at departure up to 66 degrees for Eve, 47 for Moho, 76 for Dres. Arrivals too steep to turn keep today's jump: 17 of Eve's windows 0 to 20 and 8 of Moho's; 7 of Jool's keep it for the tilt rule.
+- Plan: `docs/dev/plans/plan-reaim-transfer-plane.md`. Draw two arcs of one conic folded in mid-course, as the recorded flights were flown. Departure, flight time and arrival stay where they are.
+- Measured (`BrokenPlaneTransferTests`, windows 0 to 20 of eight fixtures): all those arrivals turn, no departure kink over 1.3 degrees in a folded window, a mid-course corner of at most 12.8; windows with every corner at most 10 degrees go from 40 to 152 of 168, at most 30 from 100 to 168.
+- In the tree: `Reaim/BrokenPlaneTransfer.cs`, the pure solve and the choice of the fold, called by nothing in production.
+- Traps for the build: `IsLegSupersededByReaimedConic` needs one segment over a recorded burn leg, and `CoalesceSameOrbitFragments` merges arcs that differ by 0.01 degree or less (plan section 6).
+- Open: the owner's word on showing the mid-course corner (plan section 7; proposed: wherever it makes the largest corner smaller), then steps T1 to T5.
+
+---
+
 ## REAIM-SOI-EDGE-ARRIVAL-JUMP: a looped re-aimed interplanetary ghost jumps about one SOI radius where it enters the target [FILED 2026-12-19 from weakness W1 (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`); orbit arrivals BUILT 2026-12-19 on branch `claude/w1-arrival-shell-1797682913` (PR #3315), first flights 2026-12-19 (V10 red on the census, instrument fixed, re-flight owed); owner rulings 2026-12-18 / 2026-12-19; missions, re-aim, medium]
 
 - What happens: re-aim solves each window's heliocentric leg from the launch planet's centre to the target's centre and replays the recorded capture from its recorded SOI entry point, so at the target the icon and its line jump about one SOI radius (48,000 km at Duna). The owner accepted this seam on 2026-11-07 (`done/plans/reaim-interplanetary-transfers.md`) and reopened it for orbit arrivals on 2026-12-18.
