@@ -341,7 +341,7 @@ Not released yet.
   ship a later mission needs no longer turns real too early. (TS-FLY-SKIPS-SCENE-SETUP)
 - **A station, base or satellite contract no longer fails after a rewind** because its ship was
   brought back. (CONTRACT-TARGET-SHIP-LOST-AFTER-REWIND)
-- **After a rewind, a kerbal already rescued by then is no longer still in his pod.**
+- **After a rewind, a kerbal already rescued by then is no longer still in their pod.**
   (REWIND-STALE-WORLD-RESCUE-BEFORE-LANDING)
 - **A plane left where it was rolled out on the runway is retired at the end of its flight,** like a
   rocket left on the pad. (KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT)
