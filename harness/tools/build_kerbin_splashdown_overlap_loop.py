@@ -39,9 +39,9 @@ and two or three copies fly at once. The ascent (177.7 s) is shorter than the pe
 not overlap. A looping recording renders without the replay-scope latch. The save carries no MISSION node, so the tree's mission is created
 unlooped at load and no loop unit exists. The player's ship is the active vessel, the Kerbal
 X debris LANDED on the pad (pid 1013365558, the second edit). The flight is recorded
-body-fixed, so each copy is at the same distance from the pad at the same age (straight-line,
-from the recorded points): the coast's copy is 167 km out at its start, 173 km 5 s in, past
-200 km about 25 s in and about 310 km 100 s in.
+body-fixed, and since PR 3098 a loop turns those points back with Kerbin's rotation, 5 deg more
+for every copy: a copy starts further west than the one before and flies over the pad, so its
+distance from the pad depends on its number as well as its age (the table in FW-30's header).
 
 WHAT IS COPIED. Every other file of the source byte for byte: the recording sidecars under
 `Parsek/`, `AddOns/`, `persistent.loadmeta`, and every other line of `persistent.sfs`.
