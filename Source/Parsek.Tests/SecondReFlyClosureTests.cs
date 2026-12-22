@@ -87,6 +87,45 @@ namespace Parsek.Tests
             Assert.True(double.IsNaN(EffectiveState.ResolvePidPeerMinStartUT(null)));
         }
 
+        // Lane RF-23's premise, on its own fixture: with the clock 1.25 s later, only the rewind
+        // point's time reaches the merged first attempt. NaN is the code before the fix.
+        [Theory]
+        [InlineData(131.53999999999348, true)]
+        [InlineData(double.NaN, false)]
+        public void LaneFixture_FirstAttemptIsReachedByTheRewindPointsTimeOnly(double rewindPointUT, bool hidden)
+        {
+            RecordingTree tree = FixtureCorpus.HarnessScenarioNode("refly-autopilot-recorded")
+                .GetNodes("RECORDING_TREE").Select(RecordingTree.Load)
+                .Single(t => t.Recordings.ContainsKey("rec_c54a110cecb542e5b848e4e9d7fbd920"));
+            // The attempt's start is in its trajectory file, not in the save.
+            Assert.True(RecordingSidecarStore.LoadTrajectorySidecarForTesting(
+                System.IO.Path.Combine(FixtureCorpus.HarnessSavesRoot(), "refly-autopilot-recorded", "Parsek",
+                    "Recordings", "rec_c54a110cecb542e5b848e4e9d7fbd920.prec"),
+                tree.Recordings["rec_c54a110cecb542e5b848e4e9d7fbd920"]));
+            foreach (Recording r in tree.Recordings.Values)
+                RecordingStore.AddRecordingWithTreeForTesting(r, tree.Id);
+            RecordingStore.CommittedTrees.RemoveAll(x => x.Id == tree.Id);
+            RecordingStore.CommittedTrees.Add(tree);
+            var marker = new ReFlySessionMarker
+            {
+                SessionId = "s2", TreeId = tree.Id, ActiveReFlyRecordingId = "attempt2",
+                OriginChildRecordingId = "4a7739f6cc074185a82cbd10ccaeb01d",
+                SupersedeTargetId = "rec_c54a110cecb542e5b848e4e9d7fbd920",
+                RewindPointUT = rewindPointUT, InvokedUT = 131.55999999999349 + 1.25,
+                PreSessionBranchPointIds = new List<string>(),
+            };
+            ParsekScenario.SetInstanceForTesting(new ParsekScenario
+            {
+                RecordingSupersedes = new List<RecordingSupersedeRelation>(),
+                RewindPoints = new List<RewindPoint>(), ActiveReFlySessionMarker = marker,
+            });
+            EffectiveState.ResetCachesForTesting();
+
+            var closure = EffectiveState.ComputeSessionSuppressedSubtree(marker);
+            Assert.Contains("4a7739f6cc074185a82cbd10ccaeb01d", closure);
+            Assert.Equal(hidden, closure.Contains("rec_c54a110cecb542e5b848e4e9d7fbd920"));
+        }
+
         // The mirror case: the vessel's life before the separation stays on the timeline.
         [Fact]
         public void ALegFromBeforeTheRewindPoint_StaysVisible()

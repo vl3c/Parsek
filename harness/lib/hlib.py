@@ -10317,6 +10317,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # `trackingStationIntroDone = true` - sets stock's `tsComplete` so the Tracking
     # Station's first-visit intro lock (intro_TS, which holds TIMEWARP) is never set.
     errors.extend(savepatch.validate_ts_intro_done(fixture))
+    # `[fixture.rewindPointClock]` - moves a rewind point quicksave's clock later, so a
+    # Re-Fly of it starts as after a slower load.
+    errors.extend(savepatch.validate_rewind_point_clock(fixture))
 
     driver = spec.get("driver", {}) or {}
     kind = driver.get("kind")
