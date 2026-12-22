@@ -88,5 +88,30 @@ namespace Parsek
             AimCameraAtGhostTarget(camera, target, "ghost-hidden");
             camera.SetDistance(distance);
         }
+
+        /// <summary>
+        /// The end hold returns before the watch frame's own check, and an end spawn's countdown
+        /// hides the held ghost with the camera under it: the same check runs on the hold's frame.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void KeepCameraOnDuringEndHold()
+        {
+            FlightCamera camera = GetFlightCameraSafe();
+            if (camera == null || object.ReferenceEquals(host, null) || host.Engine == null
+                || !host.Engine.TryGetGhostState(watchedRecordingIndex, out GhostPlaybackState state)
+                || state == null || state.cameraPivot == null)
+                return;
+            ResolveWatchCycleBridgeAnchor(camera, state);
+            KeepCameraOnWhileGhostHidden(camera, state);
+        }
+
+        /// <summary>True when the camera is on this target, or waits on the bridge for its hidden ghost.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool IsCameraOnGhostTarget(Transform actualTarget, Transform expectedTarget)
+        {
+            return expectedTarget != null && (actualTarget == expectedTarget
+                || (actualTarget != null && IsUnityObjectAvailable(watchCycleBridgeAnchor)
+                    && actualTarget == watchCycleBridgeAnchor.transform));
+        }
     }
 }

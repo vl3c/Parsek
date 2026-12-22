@@ -680,7 +680,7 @@ namespace Parsek
             string activeBody = activeVessel?.mainBody?.name ?? "null";
             string activeName = activeVessel?.vesselName ?? "null";
             string zone = state != null ? state.currentZone.ToString() : "None";
-            bool targetMatches = expectedTarget != null && actualTarget == expectedTarget;
+            bool targetMatches = IsCameraOnGhostTarget(actualTarget, expectedTarget);
 
             return
                 $"watch=active rec=#{watchedRecordingIndex} id={watchedRecordingId ?? "null"} " +
@@ -4005,6 +4005,7 @@ namespace Parsek
         {
             if (watchedRecordingIndex < 0)
                 return;
+            KeepCameraOnDuringEndHold();
             TickNearWatchFrameCarry();
             TickNearModeEase();
         }
@@ -4894,10 +4895,7 @@ namespace Parsek
 
             Transform expectedTarget = GetWatchTarget(state.cameraPivot) ?? state.ghost?.transform;
             Transform actualTarget = FlightCamera.fetch.Target;
-            // On the bridge of a hidden ghost the camera is where it should be.
-            bool onBridge = IsUnityObjectAvailable(watchCycleBridgeAnchor)
-                && actualTarget == watchCycleBridgeAnchor.transform;
-            if (expectedTarget == null || actualTarget == expectedTarget || onBridge)
+            if (expectedTarget == null || IsCameraOnGhostTarget(actualTarget, expectedTarget))
             {
                 lastLoggedWatchTargetMismatch = null;
                 return;

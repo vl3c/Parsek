@@ -263,6 +263,22 @@ namespace Parsek.Tests
             int resolved = update.IndexOf("ResolveWatchCycleBridgeAnchor(", StringComparison.Ordinal);
             int kept = update.IndexOf("KeepCameraOnWhileGhostHidden(", StringComparison.Ordinal);
             Assert.True(resolved >= 0 && resolved < kept, "the hidden-ghost check runs after the bridge is resolved");
+
+            // The end hold returns before that check, and an end spawn's countdown hides the held ghost.
+            Assert.Contains("KeepCameraOnDuringEndHold();",
+                MethodBody(ControllerPath, "private void TickNearCameraDuringEndHold("));
+            Assert.Contains("KeepCameraOnWhileGhostHidden(",
+                MethodBody(HiddenGhostCameraPath, "private void KeepCameraOnDuringEndHold("));
+        }
+
+        [Fact]
+        public void ACameraWaitingOnTheBridge_ReadsAsOnItsTarget()
+        {
+            // Lane WRC-1 requires targetMatches=True on the hand-over's own focus line.
+            Assert.Contains("targetMatches = IsCameraOnGhostTarget(",
+                MethodBody(ControllerPath, "private string BuildWatchFocusSummary("));
+            Assert.Contains("IsCameraOnGhostTarget(actualTarget, expectedTarget)",
+                MethodBody(ControllerPath, "private void LogWatchTargetMismatch("));
         }
 
         private static string MethodBody(string relPath, string signatureFragment)
