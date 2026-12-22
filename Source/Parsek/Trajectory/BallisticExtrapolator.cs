@@ -2961,6 +2961,9 @@ namespace Parsek
 
                 double argumentOfPeriapsis = 0.0;
                 double trueAnomaly = 0.0;
+                // With no node, LAN is 0 and angles in the plane run along the motion: clockwise
+                // seen from +z when the inclination is 180.
+                double equatorialSense = angularMomentum.z < 0.0 ? -1.0 : 1.0;
 
                 if (eccentricity > OrbitEpsilon)
                 {
@@ -2977,7 +2980,7 @@ namespace Parsek
                         // Equatorial eccentric/hyperbolic orbit: the ascending node is undefined,
                         // so periapsis orientation must come directly from the eccentricity vector.
                         argumentOfPeriapsis = NormalizeAngle(
-                            Math.Atan2(eccentricityVector.y, eccentricityVector.x));
+                            equatorialSense * Math.Atan2(eccentricityVector.y, eccentricityVector.x));
                     }
 
                     trueAnomaly = AcosClamped(Vector3d.Dot(eccentricityVector, position)
@@ -2994,7 +2997,7 @@ namespace Parsek
                 }
                 else
                 {
-                    trueAnomaly = NormalizeAngle(Math.Atan2(position.y, position.x));
+                    trueAnomaly = NormalizeAngle(equatorialSense * Math.Atan2(position.y, position.x));
                 }
 
                 double meanAnomaly;
