@@ -113,7 +113,7 @@ namespace Parsek
                 Current = null;
         }
 
-        private static bool TryReadNode(IRaceFolder folder, string relativePath, out ConfigNode node, out string reason)
+        internal static bool TryReadNode(IRaceFolder folder, string relativePath, out ConfigNode node, out string reason)
         {
             node = null;
             byte[] bytes;

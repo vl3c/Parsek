@@ -4988,6 +4988,34 @@ Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `Ra
 `RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
 `RaceCommandSourceSyncTests`. The in-game proof rides on lane RACE-1 (T-13).
 
+## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, design 7.1, 7.2; in-game proof owed, lane RACE-21]
+
+What: `Controllers/ParsekRaceMenu.cs` puts `UI/RaceSetupDialog.cs` behind the main menu's Start New.
+Singleplayer calls what the button called before; Multiplayer opens the setup dialog's first page.
+Which page follows which button is pure (`RaceCore/RaceSetupFlow.cs`), and so is the list on the
+Continue page (`RaceCore/RaceSaveListing.cs`; `RaceWorld/RaceSaveScan.cs` reads one save per frame).
+
+Decided in it:
+
+- **A failure opens stock's window.** Every new single-player game now passes through this one, so a
+  page that cannot be built is logged and the kept callback runs.
+- **One input lock for all pages, given back in `Press`,** because stock's `OnDismiss` runs on Escape
+  only. A window something else closes gives it back too.
+- **A button whose page has not landed is greyed** by the flow itself: `RaceSetupFlow.Next` answers
+  the same page. R1-15 and R1-17 add their page there and nowhere else.
+- **The window logs under `StartNew`, not `Race`.** Every harness lane boots through the main menu, and
+  a race line in a single-player lane reds `run_index.py race-leaks` and RACE-20. Only the Continue
+  page logs under `Race`.
+- **Continue calls the private code behind Resume Saved** (`MainMenu.OnLoadDialogFinished`). A game
+  version without it greys `Load` and points at Resume Saved.
+- **Names other players typed are never read as text styles.**
+
+Left for R1-26: whether the shared folder is there and when it was last shared, the note for a copied
+save whose sharing is paused, and the ` - Test game` suffix.
+
+Gates: `RaceSetupFlowTests`, `RaceSetupDialogTests`, `RaceSaveListingTests`; in game the category
+`RaceSetupMenu` (RACE-21, not flown).
+
 ## MP-RACE-CREATE: Parsek creates a race and the save it is played in [BUILT 2026-12-22, branch `mp/r1-10-create-race`; multiplayer R1-10, design 6.1 to 6.5, 7.2 to 7.4; no player-visible change: only the seam verb `RaceSetup action=create` reaches it until the setup dialog (R1-15)]
 
 What: `Controllers/ParsekRaceSetup.cs` makes a race from a `RaceCreateRequest`, a game mode and the

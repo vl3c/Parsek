@@ -1,0 +1,416 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using KSP.Localization;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Parsek
+{
+    /// <summary>What the pages borrow from stock's main menu: the skin and the icons of its own new game window.</summary>
+    internal sealed class RaceSetupArt
+    {
+        internal UISkinDef Skin;
+        internal Texture Sandbox, Science, Career, Multiplayer;
+    }
+
+    /// <summary>The main menu, as the pages need it. A page's task adds what its buttons do here.</summary>
+    internal interface IRaceSetupHost
+    {
+        RaceSetupArt ReadArt();
+
+        /// <summary>What Start New did before ours: stock's own new game window, or another mod's.</summary>
+        void OpenStockNewGame();
+
+        /// <summary>False when this game version has no known way to open a save from here.</summary>
+        bool CanContinue { get; }
+
+        void Continue(RaceSaveRow save);
+    }
+
+    /// <summary>
+    /// The window Start New opens (Singleplayer or Multiplayer) and the multiplayer pages behind it
+    /// (multiplayer plan R1-14): stock <c>PopupDialog</c>s made of the parts, the sizes and the skin of
+    /// stock's own new game window, with stock's keyboard navigation. They follow KSP's UI Scale by
+    /// themselves.
+    ///
+    /// <para>One page is open at a time and every way off it goes through <see cref="Press"/>. Decompiled
+    /// KSP 1.12.5: <c>PopupDialog.OnDismiss</c> runs on Escape only, never for a button, so the one
+    /// input lock is released here for all of them; and a <c>DialogGUITextInput</c> hands its text over
+    /// only when it loses the focus, so a page with fields reads them in <see cref="Press"/> before it
+    /// closes. What a player typed or picked is kept in this object, not in the window.</para>
+    ///
+    /// <para>If a page cannot be built, stock's own new game window opens in its place.</para>
+    /// </summary>
+    internal sealed class RaceSetupDialog
+    {
+        internal const string Tag = "StartNew";
+        internal const string LockId = "ParsekRaceSetup";
+        internal const string NamePrefix = "ParsekRaceSetup";
+
+        internal const string NotAvailable = "Not available yet.";
+        internal const string Searching = "Looking for your multiplayer games...";
+        internal const string NoGames = "No multiplayer games on this PC yet.";
+        internal const string UseResumeSaved = "Open it with Resume Saved in the main menu.";
+
+        // Stock's new game window (decompiled MainMenu.NewGame and CreateNewGameDialog).
+        private const float Width = 500f, ControlWidth = 200f, ControlHeight = 30f, ButtonWidth = 80f;
+        private const int WhiteText = 6;
+        // Stock's Resume Saved list (decompiled LoadGameDialog.CreateLoadList).
+        private const int RowButton = 11, RowTitle = 0, RowDetail = 1, RowDate = 2;
+
+        private readonly IRaceSetupHost host;
+        private readonly List<DialogGUILabel> typedText = new List<DialogGUILabel>();
+        private RaceSetupArt art;
+        private MenuNavigation keys;
+        private DialogGUIButton firstKey;
+        private bool multiplayerPicked;
+        private RaceSaveScan scan;
+        private RaceSaveRow picked;
+
+        internal RaceSetupDialog(IRaceSetupHost host)
+        {
+            this.host = host;
+        }
+
+        internal RaceSetupPage Page { get; private set; } = RaceSetupPage.Closed;
+
+        /// <summary>The open page's window; null when none is open.</summary>
+        internal PopupDialog Popup { get; private set; }
+
+        /// <summary>Whether the page still waits for something it shows.</summary>
+        internal bool Busy => Page == RaceSetupPage.Continue && !scan.Done;
+
+        internal void Press(RaceSetupAct act)
+        {
+            RaceSetupPage from = Page, to = RaceSetupFlow.Next(from, act);
+            if (to == from)
+                return;
+            ParsekLog.Info(Tag, "Setup page: from=" + from + " to=" + to + " act=" + act);
+            PopupDialog old = Popup;
+            Popup = null;
+            Page = to;
+            if (to == RaceSetupPage.Closed)
+            {
+                try
+                {
+                    // Stock's window takes its own lock before ours goes, so the menu behind stays asleep.
+                    if (act == RaceSetupAct.Singleplayer)
+                        host.OpenStockNewGame();
+                    else if (act == RaceSetupAct.Load)
+                        host.Continue(picked);
+                }
+                finally
+                {
+                    // Stock dismisses the window itself after Escape.
+                    if (act != RaceSetupAct.Escape)
+                        Dismiss(old);
+                    InputLockManager.RemoveControlLock(LockId);
+                }
+                return;
+            }
+            try
+            {
+                InputLockManager.SetControlLock(ControlTypes.MAIN_MENU, LockId);
+                if (to == RaceSetupPage.Continue)
+                {
+                    scan = RaceSaveScan.OfThisGame();
+                    picked = null;
+                }
+                Show();
+            }
+            catch (Exception ex)
+            {
+                OpenStockInstead(ex);
+            }
+            Dismiss(old);
+        }
+
+        /// <summary>Closes whatever is open, for a main menu that goes away.</summary>
+        internal void Close()
+        {
+            Press(RaceSetupAct.Cancel);
+        }
+
+        private static void Dismiss(PopupDialog window)
+        {
+            if (window != null)
+                window.Dismiss();
+        }
+
+        private void OpenStockInstead(Exception ex)
+        {
+            ParsekLog.Error(Tag, "Setup page " + Page + " could not be shown, stock's new game window opens: " + ex);
+            PopupDialog broken = Popup;
+            string name = NamePrefix + Page;
+            Popup = null;
+            Page = RaceSetupPage.Closed;
+            try
+            {
+                host.OpenStockNewGame();
+            }
+            finally
+            {
+                InputLockManager.RemoveControlLock(LockId);
+                Dismiss(broken);
+                if (broken == null)
+                    PopupDialog.DismissPopup(name);
+            }
+        }
+
+        // ---- the frame of a page ----
+
+        /// <summary>Opens the current page's window; the same page again replaces its own.</summary>
+        private void Show()
+        {
+            Popup = null;
+            keys = null;
+            firstKey = null;
+            typedText.Clear();
+            art = host.ReadArt();
+
+            string title;
+            float height = 0f;
+            List<DialogGUIBase> parts;
+            switch (Page)
+            {
+                case RaceSetupPage.StartNew:
+                    title = Localizer.Format("#autoLOC_190662");
+                    parts = StartNewPage();
+                    break;
+                case RaceSetupPage.Multiplayer:
+                    title = "Multiplayer";
+                    parts = MultiplayerPage();
+                    break;
+                case RaceSetupPage.Continue:
+                    title = "Continue a Multiplayer Game";
+                    parts = ContinuePage();
+                    height = 260f;
+                    break;
+                default:
+                    throw new InvalidOperationException("no window for " + Page);
+            }
+
+            // The page's height is its content's; one with a height of its own keeps the free space
+            // above its last row, so the buttons stay on the bottom edge as in stock's window.
+            parts.Insert(parts.Count - 1, new DialogGUIFlexibleSpace());
+            var page = new DialogGUIVerticalLayout(-1f, height, 4f, new RectOffset(), TextAnchor.UpperLeft, parts.ToArray());
+            var centre = new Vector2(0.5f, 0.5f);
+            var dialog = new MultiOptionDialog(NamePrefix + Page, "", title, art.Skin, new Rect(0.5f, 0.5f, Width, 100f), page);
+            if (Busy)
+                dialog.OnUpdate = Search;
+            PopupDialog window = PopupDialog.SpawnPopupDialog(centre, centre, dialog, false, art.Skin);
+            Popup = window;
+            window.OnDismiss = () =>
+            {
+                if (ReferenceEquals(Popup, window))
+                    Press(RaceSetupAct.Escape);
+            };
+            window.onDestroy.AddListener(() => OnWindowGone(window));
+            // Names other people typed are shown as they are, never read as text styles.
+            foreach (DialogGUILabel label in typedText)
+                label.text.richText = false;
+
+            keys = MenuNavigation.SpawnMenuNavigation(window.gameObject, Navigation.Mode.Automatic, hasText: true, limitCheck: true);
+            // The first arrow key would land on the first button, also when it is greyed.
+            if (firstKey != null)
+                keys.SetLastItemSelected(keys.selectableItems.IndexOf(firstKey.uiItem.GetComponent<Selectable>()));
+        }
+
+        /// <summary>The window went without us (the scene ended, or a mod closed every popup): a lock left behind would keep the menu dead.</summary>
+        private void OnWindowGone(PopupDialog window)
+        {
+            if (!ReferenceEquals(Popup, window))
+                return;
+            ParsekLog.Info(Tag, "Setup page: from=" + Page + " to=Closed act=window-gone");
+            Popup = null;
+            Page = RaceSetupPage.Closed;
+            InputLockManager.RemoveControlLock(LockId);
+        }
+
+        // ---- the pages ----
+
+        private List<DialogGUIBase> StartNewPage()
+        {
+            return new List<DialogGUIBase>
+            {
+                new DialogGUIHorizontalLayout(new DialogGUILabel("Players:", true), new DialogGUIFlexibleSpace(),
+                    new DialogGUIVerticalLayout(false, true, 0f, new RectOffset(), TextAnchor.UpperLeft,
+                        new DialogGUIToggleGroup(
+                            new DialogGUIToggle(!multiplayerPicked, "Singleplayer", on => { if (on) multiplayerPicked = false; }, ControlWidth, ControlHeight),
+                            new DialogGUIToggle(multiplayerPicked, "Multiplayer", on => { if (on) multiplayerPicked = true; }, ControlWidth, ControlHeight)))),
+                PictureBox(() => !multiplayerPicked, art.Career,
+                    "Your own space program.\n\nNext you pick the type of game: sandbox, science or career."),
+                PictureBox(() => multiplayerPicked, art.Multiplayer,
+                    "Race your friends in the same solar system.\n\nEveryone plays in their own time and sees what the others flew."),
+                BottomRow(Button(CancelText, RaceSetupAct.Cancel),
+                    new DialogGUIButton("Next", () => Press(multiplayerPicked ? RaceSetupAct.Multiplayer : RaceSetupAct.Singleplayer),
+                        ButtonWidth, -1f, false)),
+            };
+        }
+
+        private List<DialogGUIBase> MultiplayerPage()
+        {
+            return new List<DialogGUIBase>
+            {
+                Choice("Create a game", RaceSetupAct.Create, "Start a new game and invite your friends."),
+                Choice("Join a game", RaceSetupAct.Join, "A friend shared a folder with you."),
+                Choice("Continue a game", RaceSetupAct.Continue, "Go on with a game you already play."),
+                BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel)),
+            };
+        }
+
+        private List<DialogGUIBase> ContinuePage()
+        {
+            var parts = new List<DialogGUIBase>();
+            if (Busy)
+                parts.Add(WhiteLabel(Searching));
+            else if (scan.Rows.Count == 0)
+                parts.Add(WhiteLabel(NoGames));
+            else
+            {
+                if (picked == null)
+                    picked = scan.Rows.Find(row => row.Loads);
+                var rows = new DialogGUIToggle[scan.Rows.Count];
+                for (int i = 0; i < rows.Length; i++)
+                    rows[i] = SaveRow(scan.Rows[i]);
+                parts.Add(new DialogGUIScrollList(new Vector2(480f, 210f), false, true,
+                    new DialogGUIVerticalLayout(10f, 100f, 4f, new RectOffset(6, 24, 10, 10), TextAnchor.UpperLeft,
+                        new DialogGUIContentSizer(ContentSizeFitter.FitMode.Unconstrained, ContentSizeFitter.FitMode.PreferredSize, true),
+                        new DialogGUIToggleGroup(rows))));
+                if (!host.CanContinue)
+                    parts.Add(WhiteLabel(UseResumeSaved));
+            }
+            DialogGUIButton load = Button("Load", RaceSetupAct.Load);
+            load.OptionInteractableCondition = () => picked != null && host.CanContinue;
+            parts.Add(BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), load));
+            return parts;
+        }
+
+        /// <summary>Runs in the window's own update, so it ends with the window.</summary>
+        private void Search()
+        {
+            if (!Busy)
+                return;
+            try
+            {
+                scan.ReadNext();
+                if (scan.Done)
+                    Show();
+            }
+            catch (Exception ex)
+            {
+                OpenStockInstead(ex);
+            }
+        }
+
+        private DialogGUIToggleButton SaveRow(RaceSaveRow row)
+        {
+            Texture icon = row.GameMode == nameof(Game.Modes.CAREER) ? art.Career
+                : row.GameMode == nameof(Game.Modes.SCIENCE_SANDBOX) ? art.Science
+                : row.GameMode == nameof(Game.Modes.SANDBOX) ? art.Sandbox : art.Multiplayer;
+            var button = new DialogGUIToggleButton(row == picked, string.Empty, on => OnRow(row, on), 440f, 72f)
+            {
+                guiStyle = art.Skin.customStyles[RowButton],
+                OptionInteractableCondition = () => row.Loads,
+            };
+            button.AddChild(new DialogGUIHorizontalLayout(false, false, 4f, new RectOffset(4, 8, 6, 7), TextAnchor.MiddleLeft,
+                new DialogGUIImage(new Vector2(58f, 58f), Vector2.zero, Color.white, icon),
+                new DialogGUIVerticalLayout(true, false, 0f, new RectOffset(), TextAnchor.UpperLeft,
+                    RowLine(row.Title, RowTitle), RowLine(DetailLine(row, ModeText), RowDetail), RowLine(DateLine(row), RowDate))));
+            return button;
+        }
+
+        private void OnRow(RaceSaveRow row, bool on)
+        {
+            if (!on)
+                return;
+            picked = row;
+            // As in stock's Resume Saved list: a double click, or Enter on the row that is picked, loads.
+            if (host.CanContinue && (Mouse.Left.GetDoubleClick(true) || (keys != null && keys.SumbmitOnSelectedToggle())))
+                Press(RaceSetupAct.Load);
+        }
+
+        internal static string DetailLine(RaceSaveRow row, Func<string, string> modeText)
+        {
+            if (row.Note != null)
+                return row.Note;
+            return "You play as " + row.PlayerName + ". " + modeText(row.GameMode);
+        }
+
+        internal static string DateLine(RaceSaveRow row)
+        {
+            string line = "Last played " + row.LastPlayed.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
+            return row.HasTwin ? line + ". Save: " + row.Save : line;
+        }
+
+        private static string ModeText(string gameMode)
+        {
+            return gameMode == nameof(Game.Modes.CAREER) ? Localizer.Format("#autoLOC_190722")
+                : gameMode == nameof(Game.Modes.SCIENCE_SANDBOX) ? Localizer.Format("#autoLOC_190714")
+                : gameMode == nameof(Game.Modes.SANDBOX) ? Localizer.Format("#autoLOC_190706") : "";
+        }
+
+        // ---- the parts ----
+
+        private static string CancelText => Localizer.Format("#autoLOC_190768");
+
+        private DialogGUILabel WhiteLabel(string text)
+        {
+            return new DialogGUILabel(text, art.Skin.customStyles[WhiteText], true);
+        }
+
+        private DialogGUILabel RowLine(string text, int style)
+        {
+            var label = new DialogGUILabel(text, art.Skin.customStyles[style], true)
+            {
+                textLabelOptions = new DialogGUILabel.TextLabelOptions
+                {
+                    resizeBestFit = true,
+                    resizeMinFontSize = 11,
+                    resizeMaxFontSize = 12,
+                    enableWordWrapping = false,
+                    OverflowMode = TextOverflowModes.Ellipsis,
+                },
+            };
+            typedText.Add(label);
+            return label;
+        }
+
+        private DialogGUIBase PictureBox(Func<bool> shown, Texture icon, string about)
+        {
+            return new DialogGUIBox("", -1f, 100f, shown,
+                new DialogGUIHorizontalLayout(false, false, 2f, new RectOffset(8, 8, 8, 8), TextAnchor.MiddleLeft,
+                    new DialogGUIImage(new Vector2(96f, 96f), Vector2.zero, Color.white, icon),
+                    new DialogGUILabel(about, art.Skin.customStyles[WhiteText], true, true)));
+        }
+
+        /// <summary>A button with its explanation; greyed, and saying so, while it leads nowhere.</summary>
+        private DialogGUIBase Choice(string text, RaceSetupAct act, string about)
+        {
+            bool leads = RaceSetupFlow.Leads(Page, act);
+            var button = new DialogGUIButton(text, () => Press(act), ControlWidth, ControlHeight, false)
+            {
+                OptionInteractableCondition = () => leads,
+            };
+            if (leads && firstKey == null)
+                firstKey = button;
+            return new DialogGUIHorizontalLayout(false, false, 12f, new RectOffset(), TextAnchor.MiddleLeft,
+                button, WhiteLabel(leads ? about : NotAvailable));
+        }
+
+        private DialogGUIButton Button(string text, RaceSetupAct act)
+        {
+            return new DialogGUIButton(text, () => Press(act), ButtonWidth, -1f, false);
+        }
+
+        /// <summary>The page's last row, its buttons at the right with the main one last, as stock's.</summary>
+        private static DialogGUIBase BottomRow(params DialogGUIBase[] buttons)
+        {
+            var row = new List<DialogGUIBase> { new DialogGUIFlexibleSpace() };
+            row.AddRange(buttons);
+            return new DialogGUIHorizontalLayout(false, false, 8f, new RectOffset(), TextAnchor.MiddleLeft, row.ToArray());
+        }
+    }
+}

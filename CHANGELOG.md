@@ -4,6 +4,13 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.1.0
+
+Not released yet.
+
+- **Start New now first asks Singleplayer or Multiplayer.** Singleplayer opens KSP's own window;
+  Multiplayer lists the multiplayer games on this PC. (MP-START-NEW-WINDOW)
+
 ## 1.0.6
 
 Not released yet.

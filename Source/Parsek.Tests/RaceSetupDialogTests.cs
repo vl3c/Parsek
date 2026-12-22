@@ -1,0 +1,309 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>The Start New window and the pages behind it (multiplayer R1-14): which page follows what.</summary>
+    public class RaceSetupFlowTests
+    {
+        private static readonly RaceSetupPage[] Pages = (RaceSetupPage[])Enum.GetValues(typeof(RaceSetupPage));
+        private static readonly RaceSetupAct[] Acts = (RaceSetupAct[])Enum.GetValues(typeof(RaceSetupAct));
+
+        [Theory]
+        [InlineData("Closed", "Open", "StartNew")]
+        [InlineData("StartNew", "Singleplayer", "Closed")]
+        [InlineData("StartNew", "Multiplayer", "Multiplayer")]
+        [InlineData("Multiplayer", "Continue", "Continue")]
+        [InlineData("Multiplayer", "Back", "StartNew")]
+        [InlineData("Continue", "Back", "Multiplayer")]
+        [InlineData("Continue", "Load", "Closed")]
+        // An act that is not on the page does nothing.
+        [InlineData("Closed", "Load", "Closed")]
+        [InlineData("Closed", "Back", "Closed")]
+        [InlineData("StartNew", "Load", "StartNew")]
+        [InlineData("Multiplayer", "Open", "Multiplayer")]
+        [InlineData("Continue", "Singleplayer", "Continue")]
+        public void Next(string page, string act, string expected)
+        {
+            Assert.Equal(expected, RaceSetupFlow.Next(Parse<RaceSetupPage>(page), Parse<RaceSetupAct>(act)).ToString());
+        }
+
+        [Fact]
+        public void EveryPageHasAWayOut()
+        {
+            foreach (RaceSetupPage page in Pages)
+            {
+                Assert.Equal(RaceSetupPage.Closed, RaceSetupFlow.Next(page, RaceSetupAct.Cancel));
+                Assert.Equal(RaceSetupPage.Closed, RaceSetupFlow.Next(page, RaceSetupAct.Escape));
+            }
+        }
+
+        [Fact]
+        public void EveryPageIsReached_AndAPageThatIsNotBuiltLeadsNowhere()
+        {
+            foreach (RaceSetupPage page in Pages)
+                Assert.Contains(Pages, from => from != page && Acts.Any(act => RaceSetupFlow.Next(from, act) == page));
+            Assert.True(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Continue));
+            // R1-15 and R1-17 turn these.
+            Assert.False(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Create));
+            Assert.False(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Join));
+        }
+
+        private static T Parse<T>(string name)
+        {
+            return (T)Enum.Parse(typeof(T), name);
+        }
+    }
+
+    /// <summary>The frame of the pages where no window can be built: this test host has no Unity.</summary>
+    [Collection("Sequential")]
+    public class RaceSetupDialogTests : IDisposable
+    {
+        private readonly List<string> log = new List<string>();
+
+        public RaceSetupDialogTests()
+        {
+            ParsekLog.TestSinkForTesting = log.Add;
+        }
+
+        public void Dispose()
+        {
+            ParsekLog.ResetTestOverrides();
+            InputLockManager.RemoveControlLock(RaceSetupDialog.LockId);
+        }
+
+        private sealed class Host : IRaceSetupHost
+        {
+            internal int StockOpened;
+            internal bool StockThrows;
+            internal ulong LockWhenStockOpened;
+
+            public RaceSetupArt ReadArt()
+            {
+                throw new InvalidOperationException("no skin");
+            }
+
+            public void OpenStockNewGame()
+            {
+                StockOpened++;
+                LockWhenStockOpened = InputLockManager.GetControlLock(RaceSetupDialog.LockId) == ControlTypes.None ? 0UL : 1UL;
+                if (StockThrows)
+                    throw new InvalidOperationException("stock");
+            }
+
+            public bool CanContinue => true;
+
+            public void Continue(RaceSaveRow save)
+            {
+            }
+        }
+
+        [Fact]
+        public void AWindowThatCannotBeBuiltOpensStocks()
+        {
+            var host = new Host();
+            var dialog = new RaceSetupDialog(host);
+            dialog.Press(RaceSetupAct.Open);
+            Assert.Equal(1, host.StockOpened);
+            // The menu behind never wakes between the two windows.
+            Assert.Equal(1UL, host.LockWhenStockOpened);
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+            Assert.Contains(log, l => l.Contains("[ERROR][StartNew]") && l.Contains("StartNew could not be shown"));
+
+            // And the next press tries again.
+            dialog.Press(RaceSetupAct.Open);
+            Assert.Equal(2, host.StockOpened);
+        }
+
+        [Fact]
+        public void TheLockGoesAlsoWhenStocksWindowFails()
+        {
+            var host = new Host { StockThrows = true };
+            var dialog = new RaceSetupDialog(host);
+            Assert.Throws<InvalidOperationException>(() => dialog.Press(RaceSetupAct.Open));
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+        }
+
+        [Fact]
+        public void StockStillHasTheCodeBehindResumeSaved()
+        {
+            Assert.NotNull(ParsekRaceMenu.ResumeSaved);
+            Assert.Equal(typeof(void), ParsekRaceMenu.ResumeSaved.ReturnType);
+        }
+
+        [Fact]
+        public void TheButtonIsTakenOnlyOnceStockFilledIt()
+        {
+            Assert.True(ParsekRaceMenu.IsStillEmpty(null));
+            Assert.False(ParsekRaceMenu.IsStillEmpty(Dispose));
+            // The callback of the button's constructor lives in the class the compiler nests in it.
+            Type nested = typeof(TextProButton3D).GetNestedType("<>c", System.Reflection.BindingFlags.NonPublic);
+            Assert.NotNull(nested);
+            object owner = Activator.CreateInstance(nested);
+            var empty = nested.GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Where(m => m.ReturnType == typeof(void) && m.GetParameters().Length == 0 && m.Name.Contains(".ctor"))
+                .Select(m => (Callback)Delegate.CreateDelegate(typeof(Callback), owner, m)).ToList();
+            Assert.Equal(3, empty.Count);
+            Assert.All(empty, callback => Assert.True(ParsekRaceMenu.IsStillEmpty(callback)));
+        }
+    }
+
+    /// <summary>The multiplayer saves of this PC, as Continue lists them (multiplayer R1-14, R1-26).</summary>
+    [Collection("Sequential")]
+    public class RaceSaveListingTests : IDisposable
+    {
+        private readonly string root = Path.Combine(Path.GetTempPath(), "parsek-race-saves-" + Guid.NewGuid().ToString("N"));
+        private readonly List<string> log = new List<string>();
+
+        public RaceSaveListingTests()
+        {
+            Directory.CreateDirectory(root);
+            ParsekLog.TestSinkForTesting = log.Add;
+        }
+
+        public void Dispose()
+        {
+            ParsekLog.ResetTestOverrides();
+            Directory.Delete(root, true);
+        }
+
+        private static ConfigNode MarkNode(RaceLink link)
+        {
+            var mark = new ConfigNode("SCENARIO");
+            mark.AddValue("name", RaceFormat.ScenarioModuleName);
+            mark.AddValue("scene", "7, 8, 5, 6");
+            RaceLinkCodec.Write(mark, link);
+            ConfigNode later = mark.AddNode("LATER");
+            later.AddValue("name", "Other");
+            later.AddNode("DEEPER").AddValue("a", "b");
+            return mark;
+        }
+
+        private static ConfigNode SaveWith(params ConfigNode[] scenarios)
+        {
+            var file = new ConfigNode();
+            ConfigNode game = file.AddNode("GAME");
+            game.AddValue("Title", "x (CAREER)");
+            ConfigNode parsek = game.AddNode("SCENARIO");
+            parsek.AddValue("name", "ParsekScenario");
+            // The mark's own words inside another module are not a mark.
+            ConfigNode decoy = parsek.AddNode("SCENARIO");
+            decoy.AddValue("name", RaceFormat.ScenarioModuleName);
+            foreach (ConfigNode scenario in scenarios)
+                game.AddNode(scenario);
+            game.AddNode("FLIGHTSTATE").AddValue("UT", "12");
+            return file;
+        }
+
+        private void Write(string save, ConfigNode file, RaceCreatePlan plan, DateTime played, bool race = true, bool local = true)
+        {
+            string directory = Path.Combine(root, save);
+            string files = Path.Combine(Path.Combine(directory, "Parsek"), "Race");
+            Directory.CreateDirectory(files);
+            string path = Path.Combine(directory, "persistent.sfs");
+            file.Save(path);
+            File.SetLastWriteTime(path, played);
+            if (race)
+                File.WriteAllBytes(Path.Combine(files, RaceManifestCodec.RaceFileName), plan.RaceFile);
+            if (local)
+                File.WriteAllBytes(Path.Combine(files, RaceManifestCodec.LocalFileName), plan.LocalFile);
+        }
+
+        private List<RaceSaveRow> Scan()
+        {
+            var scan = new RaceSaveScan(root);
+            for (int i = 0; !scan.Done; i++)
+            {
+                Assert.True(i < 50);
+                scan.ReadNext();
+            }
+            return scan.Rows;
+        }
+
+        [Fact]
+        public void TheMarkIsCutOutWhole()
+        {
+            ConfigNode mark = MarkNode(RaceCreatePlanTests.Plan().Link);
+            string path = Path.Combine(root, "one.sfs");
+            SaveWith(mark, new ConfigNode("SCENARIO")).Save(path);
+            string cut;
+            using (var reader = new StreamReader(path))
+                cut = RaceSaveListing.CutMark(reader);
+
+            var expected = new ConfigNode();
+            mark.CopyTo(expected);
+            Assert.Equal(expected.ToString(), ConfigNode.Parse(cut).ToString());
+        }
+
+        [Fact]
+        public void ASinglePlayerCareerHasNoMark()
+        {
+            int read = 0;
+            foreach (string save in FixtureCorpus.SaveDirs().Take(3))
+            {
+                using (var reader = new StreamReader(Path.Combine(save, "persistent.sfs")))
+                    Assert.Null(RaceSaveListing.CutMark(reader));
+                read++;
+            }
+            Assert.Equal(3, read);
+            Assert.Null(RaceSaveListing.CutMark(new StringReader("")));
+            // A file cut off inside the mark is no mark either.
+            Assert.Null(RaceSaveListing.CutMark(new StringReader(
+                "GAME\n{\n\tSCENARIO\n\t{\n\t\tname = " + RaceFormat.ScenarioModuleName + "\n")));
+        }
+
+        [Fact]
+        public void Rows_NamesDatesNotesAndOrder()
+        {
+            RaceCreatePlan plan = RaceCreatePlanTests.Plan(), other = RaceCreatePlanTests.Plan();
+            ConfigNode save = SaveWith(MarkNode(plan.Link));
+            var day = new DateTime(2026, 12, 21, 20, 14, 0, DateTimeKind.Local);
+
+            Write("good", SaveWith(MarkNode(other.Link)), other, day);
+            Write("copy-a", save, plan, day.AddDays(-1));
+            Write("copy-b", save, plan, day.AddDays(-2));
+            Write("no-files", SaveWith(MarkNode(RaceCreatePlanTests.Plan().Link)), plan, day.AddDays(-3), race: false, local: false);
+            // race.cfg of another race beside the save: its name is not this game's.
+            Write("other-race-file", SaveWith(MarkNode(RaceCreatePlanTests.Plan().Link)), plan, day.AddDays(-4));
+            ConfigNode newer = MarkNode(plan.Link), broken = MarkNode(plan.Link);
+            newer.SetValue(RaceLinkCodec.KeyRaceLinkFormat, "99");
+            broken.SetValue(RaceLinkCodec.KeySiteSlot, "many");
+            Write("newer", SaveWith(newer), plan, day.AddDays(-5));
+            Write("broken", SaveWith(broken), plan, day.AddDays(-6));
+            Write("single", SaveWith(), plan, day);
+            Write("backup", save, plan, day);
+            File.WriteAllText(Path.Combine(Path.Combine(root, "backup"), PreParsekBackup.SentinelName), "good");
+            Directory.CreateDirectory(Path.Combine(root, "scenarios"));
+
+            List<RaceSaveRow> rows = Scan();
+            Assert.Equal(new[] { "good", "copy-a", "copy-b", "no-files", "other-race-file", "newer", "broken" }, rows.Select(r => r.Save));
+            Assert.Equal(new[] { "Mun or Bust", "Mun or Bust", "Mun or Bust", "no-files", "other-race-file", "newer", "broken" },
+                rows.Select(r => r.Title));
+            Assert.Equal(new[] { true, true, true, true, true, false, false }, rows.Select(r => r.Loads));
+            Assert.Equal(new[] { null, null, null, RaceSaveListing.NoteFilesMissing, RaceSaveListing.NoteFilesMissing,
+                RaceSaveListing.NoteNewer, RaceSaveListing.NoteUnreadable }, rows.Select(r => r.Note));
+            Assert.Equal(new[] { false, true, true, false, false, false, false }, rows.Select(r => r.HasTwin));
+            Assert.Contains(log, l => l.Contains("[Race] Continue: saves=10 rows=7"));
+
+            Assert.Equal("You play as Vera. mode of CAREER", RaceSetupDialog.DetailLine(rows[0], m => "mode of " + m));
+            Assert.Equal(RaceSaveListing.NoteNewer, RaceSetupDialog.DetailLine(rows[5], m => m));
+            Assert.Equal("Last played 21 Dec 2026, 20:14", RaceSetupDialog.DateLine(rows[0]));
+            Assert.Equal("Last played 20 Dec 2026, 20:14. Save: copy-a", RaceSetupDialog.DateLine(rows[1]));
+        }
+
+        [Fact]
+        public void NoSavesFolderIsAnEmptyList()
+        {
+            var scan = new RaceSaveScan(Path.Combine(root, "missing"));
+            scan.ReadNext();
+            Assert.True(scan.Done);
+            Assert.Empty(scan.Rows);
+        }
+    }
+}
