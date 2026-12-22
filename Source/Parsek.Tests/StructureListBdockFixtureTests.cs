@@ -457,7 +457,9 @@ namespace Parsek.Tests
         {
             List<StructureStep> steps = BuildDockingMissionLog(out _);
             double launchUT = steps[0].UT;
-            foreach (StructureStep s in steps.Where(x => x.UT - launchUT > 1.0))
+            List<StructureStep> inFlight = steps.Where(x => x.UT - launchUT > 1.0).ToList();
+            Assert.NotEmpty(inFlight);
+            foreach (StructureStep s in inFlight)
             {
                 Assert.DoesNotContain("Launch Pad", s.Location);
                 Assert.DoesNotContain("Shores", s.Location);

@@ -214,7 +214,7 @@ namespace Parsek.Tests
             if (!System.IO.File.Exists(path))
                 path = System.IO.Path.Combine(root, "Parsek", relative); // alt layout (mirrors sibling gates)
             Assert.True(System.IO.File.Exists(path), "Source file not found at " + path);
-            return System.IO.File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         // GhostMapPresence is one partial class split across GhostMapPresence.cs and the
@@ -229,12 +229,12 @@ namespace Parsek.Tests
             if (!System.IO.File.Exists(path))
                 path = System.IO.Path.Combine(root, "Parsek", "Ghost", "GhostMapPresence.cs"); // alt layout
             Assert.True(System.IO.File.Exists(path), "Source file not found at " + path);
-            var sb = new System.Text.StringBuilder(System.IO.File.ReadAllText(path));
+            var sb = new System.Text.StringBuilder(SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)));
             string[] partials = System.IO.Directory.GetFiles(
                 System.IO.Path.GetDirectoryName(path), "GhostMapPresence.*.cs");
             Array.Sort(partials, StringComparer.Ordinal);
             foreach (string partial in partials)
-                sb.Append('\n').Append(System.IO.File.ReadAllText(partial));
+                sb.Append('\n').Append(SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(partial)));
             return sb.ToString();
         }
 

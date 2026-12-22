@@ -267,7 +267,8 @@ namespace Parsek.Tests
 
                 Regex regex = new Regex(check.Pattern, RegexOptions.IgnoreCase);
                 bool found = false;
-                foreach (string line in SourceTextCache.ReadAllLines(path))
+                // A required guard inside a comment guards nothing.
+                foreach (string line in SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)).Split('\n'))
                 {
                     if (regex.IsMatch(line))
                     {

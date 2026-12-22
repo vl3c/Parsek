@@ -87,7 +87,7 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(ResolveRepoRoot(), Path.Combine(parts));
             Assert.True(File.Exists(path), "source moved: " + path);
-            return File.ReadAllText(path).Replace("\r\n", "\n");
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)).Replace("\r\n", "\n");
         }
 
         private static string ResolveRepoRoot()

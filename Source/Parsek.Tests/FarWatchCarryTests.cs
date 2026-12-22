@@ -591,6 +591,7 @@ namespace Parsek.Tests
             Assert.Equal(expected, WatchModeController.ShouldRestoreZoomAfterMap(stock, before));
             string track = FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs")),
                 "private void TrackWatchMapViewCamera()");
+            Assert.Contains("RestoreZoomAfterMap(cam, live,", track);
             Assert.True(track.IndexOf("RestoreZoomAfterMap(cam, live,", System.StringComparison.Ordinal)
                 < track.IndexOf("lastFlightViewCameraState = state;", System.StringComparison.Ordinal));
         }
@@ -641,6 +642,7 @@ namespace Parsek.Tests
             Assert.DoesNotContain("TickTravelHeading", ctl);
             Assert.DoesNotContain("travelBearing", ctl);
             string sample = FarWatchSource.Body(ctl, "internal void SampleCameraCarry()");
+            Assert.Contains("SampleCameraView();", sample);
             Assert.True(sample.IndexOf("SampleCameraView();", System.StringComparison.Ordinal)
                 < sample.IndexOf("TickStillCheck();", System.StringComparison.Ordinal));
             string apply = FarWatchSource.Body(ctl, "internal bool ApplyWatchCameraModeToggle(");
@@ -656,6 +658,7 @@ namespace Parsek.Tests
             Assert.Contains("holdStartCarryPending, modeEase.Active, frame - playerCameraInputFrame <= 1, frame, cameraSetPointFrame,", still);
             Assert.Contains("cam.Target != stillRefTarget || mode != stillRefMode", still);
             string sample2 = FarWatchSource.Body(ctl, "internal void SampleCameraCarry()");
+            Assert.Contains("TickModeEase();", sample2);
             Assert.True(sample2.IndexOf("TickModeEase();", System.StringComparison.Ordinal)
                 < sample2.IndexOf("TickStillCheck();", System.StringComparison.Ordinal));
         }
