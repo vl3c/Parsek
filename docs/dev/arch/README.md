@@ -881,7 +881,7 @@ rules is headless however long its leak list.
   vocabulary. Its live parts are by name: `PatchedConicSnapshot` (reads the
   stock patched-conic solver) and `OrbitReseed`; the leak list names them.
 - **Missions**: the Missions tab model (composition trees, structure,
-  periodicity, per-vessel rows). 85% of its methods cannot reach the game; the
+  periodicity, per-vessel rows). 90% of its methods cannot reach the game; the
   rest sit mostly in four types whose job is live and that were placed here by
   file name: `MissionControlStockUi` (the stock Mission Control annotation),
   `FlightGlobalsBodyInfo` (the live `IBodyInfo`), `VesselNameLiveSync` and
