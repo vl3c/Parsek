@@ -85,6 +85,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Next saving, not applied: 94 pure batch lanes on 15 shared hosts cost about 63 s of boot and quit each (section 1.3).
 - For the owner (section 3): of the three operator lanes over 1,800 s CS-7 is now longhaul, B47 and CS-6c wait for a flight to show their time after the December wait cuts, B16 stays on request (it claims nothing a daily or nightly lane does not), and 21 cheap green operator lanes would bring 30 uncovered registry values into nightly.
 
+## ~~REPUTATION-START-OF-ZERO-NOT-STORED~~: a new career rewound to its first launch kept the reputation that flight earned [FILED and FIXED 2026-12-22 from the lane review; ledger, medium; flight of HC-2, QL-2 and QL-2b owed]
+
+- What the player saw: a new career starts at 0 reputation. The first flight sets speed and altitude records (+2 reputation), uses time warp, is recovered. Rewind to its launch: the reputation went from 0 up to 2. Found by `HC-2-hard-career-earn-spend` (`2026-12-22_1300`), which has warped under the canopy since the lane review.
+- Cause: the starting reputation was stored only when the pool read non-zero, because a pool that has not loaded also reads 0. In a career that starts at 0 the first later recalculation did it: leaving warp in the first flight, or an F9, stored the 2 the flight had earned as the start of the career. The commit then left the flight's rows out of the walk, so the total was right until a rewind cut the rows off and kept the start value.
+- Fix: a pool about zero is stored as the start once Reputation's OnLoad has provably run (`CurrencyPoolProbe.ReputationSingletonLoaded`), the rule funds and science already follow. A pool that has not loaded still waits.
+- A career that already stored a wrong start keeps it: the value is not repaired, and only a rewind to before that first flight shows it.
+- Lanes: HC-2, QL-2 and QL-2b now require `Seeded initial reputation: amount=0, total=3` and forbid any other start value. The rows-inside-the-start rule stays for careers whose first read is not zero (`ReputationSeedUncommittedRecordingTests`).
+
 ## REFLY-START-LEAVES-ABANDONED-FLIGHT-EVENTS: a Re-Fly start leaves events of the flight it abandoned in the save [FILED 2026-12-22 from the lane review; game state store, low; no effect on the player found]
 
 - Seen on `STR-2-strategy-crossed-in-refly`: the produced save keeps a `RecordsDistance` event tagged with a recording that exists nowhere else, the one the resumed flight was writing when the Re-Fly started.

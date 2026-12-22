@@ -159,7 +159,8 @@ required = [
   # Stock's recovery factor: 1 on the launch pad (4558), beside it 0.98 falling with the distance.
   # With the canopy opening at 1400 m the hop lands beside the pad (4465 on `2026-12-22_1036`).
   "VesselRecovery funds patched: vessel='Jumping Flea' amount=(?:446[0-9]|4558) ",
-  "PatchFunds: no change needed \\(current=(52366[0-9]\\.[0-9]|523758\\.0), target=\\1\\)",
+  # The landing can also earn the Kerbin/Landing milestone (+480, on `2026-12-22_1300`).
+  "PatchFunds: no change needed \\(current=(52(?:366|414)[0-9]\\.[0-9]|523758\\.0), target=\\1\\)",
   "PatchScience: balance unchanged \\(current=107\\.0, target=107\\.0\\)",
   "PatchReputation: no change needed \\(current=2\\.00, target=2\\.00\\)",
   "launchfromeditor complete scene=FLIGHT vessel=Settings Probe pid=1100000001 site=LaunchPad situation=PRELAUNCH",
@@ -167,9 +168,13 @@ required = [
   "(?s)Game state: FundsChanged -300 \\(VesselRollout\\).*launchfromeditor complete scene=FLIGHT vessel=Settings Probe ",
   "Game state: FundsChanged -300 \\(VesselRollout\\)",
   "VesselRollout spending recorded: cost=300,",
-  "PatchFunds: no change needed \\(current=(52336[0-9]\\.[0-9]|523458\\.0), target=\\1\\)",
+  "PatchFunds: no change needed \\(current=(52(?:336|384)[0-9]\\.[0-9]|523458\\.0), target=\\1\\)",
   "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
   "result: hardFailures=0 reportOnly=0 facetsCompared=11 strict=False",
+  # REPUTATION-START-OF-ZERO-NOT-STORED: the career's 0 is stored at its start. On
+  # `2026-12-22_1300` the 2x warp under the canopy stored the 2 the flight had earned instead,
+  # and the rewind raised the reputation from 0 to 2.
+  "\\[Ledger\\] Seeded initial reputation: amount=0, total=3, parsekStartUT=",
   "\\[Rewind\\] Rewind-to-Launch initiated to UT ",
   "\\[Rewind\\] Rewind: adjustedUT=0\\.0, rewindUT=",
   # The rewind lands in its own save's world (written to persistent.sfs before the Space
@@ -179,6 +184,7 @@ required = [
   "PatchReputation: (?:[0-9.]+ -> 0\\.00 \\(target=0\\.00\\)|no change needed \\(current=0\\.00, target=0\\.00\\))",
 ]
 forbidden = [
+  "Seeded initial reputation: amount=(?!0,)",
   "\\[Parsek\\]\\[ERROR\\]",
   "result: hardFailures=[1-9]",
   "GUARDED (UPLIFT|DRAWDOWN) clamped",
