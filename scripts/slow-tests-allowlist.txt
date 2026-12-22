@@ -15,25 +15,13 @@
 # in any of them is listed; none between 7 and 10 s is (they are first users
 # of a shared cache or fuzzers whose time swung with the load, and a pin would
 # hide a real slowdown).
-Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_EdgeTable_ProfileEdgesAgainstRowBoundaries	134.54
-Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_R3_TheCutSetDoesNotDependOnTheRows	74.95
-Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_R9_NoRowBoundaryInsideAPredictedTail	49.75
-Parsek.Tests.SplitRuleV4FactLayerPinTests.StoredConicKind_EqualsVersion3ClassifyOrbitKind_OnEveryFixtureSegment	49.41
-Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_R4_TruncationAtEveryFence_OnTheRealSplitterShape	46.91
-Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_Reaim_EveryTreeThatClassifiesUnderVersionTwo_StillClassifiesUnderVersionFour	38.19
-Parsek.Tests.GhostSeamHandoverTests.Fixtures_TheRefusalsOfEveryPair	28.09
-Parsek.Tests.RecordingLayoutFixtureSweepTests.EveryCommittedFixtureRecording_LoadsAtOne_StaysOne_AndTheSaveGateKeepsItsBytes	23.90
-Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_G2aSwitch_TheRowsItMoves	22.35
-Parsek.Tests.SplitRuleFrozenProofTests.RowPins_ForcedToVersionOne_EveryFixtureAfterThePass	19.13
-Parsek.Tests.SplitRuleV4FixtureAlignmentTests.R8_PassTime_ForcedVersion3AgainstVersion4AndASecondPass	19.02
-Parsek.Tests.SplitRuleV4FixtureAlignmentTests.RowCounts_ForcedVersion3AgainstVersion4_EveryFixtureWithItsSnapshots	18.87
-Parsek.Tests.SplitRuleFrozenProofTests.RowPins_ForcedToVersionThree_EveryFixtureAfterThePass	16.26
-Parsek.Tests.SplitRuleFrozenProofTests.FixedPointSave_ASecondPassLeavesEveryTreeByteEqual(version: 2)	14.98
-Parsek.Tests.MissionProfileFixtureTests.EveryCommittedFixture_BuildsWithoutThrow_TilesAndMatchesTheTabRows	14.38
-Parsek.Tests.SplitRuleV4FactLayerPinTests.MeasuredTier_FrozenCopyEqualsTheLiveMeasurementOnEveryFixtureCoast	14.17
-Parsek.Tests.SplitRuleFrozenProofTests.RowPins_ForcedToVersionFour_ASecondPassChangesNothing	13.13
-Parsek.Tests.TrajectorySidecarV2Tests.LosslessContract_EveryCommittedFixturePrec_V2ReadsAsV1Reads	11.09
-Parsek.Tests.OptimizerTransferCohesionTests.E4_FixtureInventory_NoBodySplitSurvivesAnywhere	10.53
+# 2026-12-22: the split rule and fixture sweeps, the career comparison, the
+# recalculation fuzzer and the map gate checker got cheaper (steps 7 and 8 of the
+# same todo) and lost their pins; the three left were lowered to one serial run
+# of their classes on the cloud box.
+Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_EdgeTable_ProfileEdgesAgainstRowBoundaries	11.69
+Parsek.Tests.SplitRuleV4FixtureAlignmentTests.R8_PassTime_ForcedVersion3AgainstVersion4AndASecondPass	10.39
+Parsek.Tests.SplitRuleV4FixtureAlignmentTests.RowCounts_ForcedVersion3AgainstVersion4_EveryFixtureWithItsSnapshots	10.39
 #
 # The eleven grep-audit gates that run pwsh where it is on PATH were pinned here
 # (10 to 45 s on GitHub's hosted runners) until 2026-12-22: their scripts now skip
