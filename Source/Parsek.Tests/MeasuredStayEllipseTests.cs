@@ -161,19 +161,56 @@ namespace Parsek.Tests
             Assert.False(MeasuredOrbitStoredFrame.TryToStoredFrameSegment(m, "Kerbin", 0.0, 0.0, out _, out string r3));
             Assert.Equal(MeasuredOrbit.RefuseBodyUnknown, r3);
 
-            // An exactly equatorial retrograde ellipse: the node is undefined, and the
-            // state-to-elements step takes the eccentricity vector's longitude as the argument of
-            // periapsis, which an inclination of 180 deg mirrors: refused, never drawn turned.
-            double r = 700000.0, v = Math.Sqrt(mu / r) * 1.05;
-            var retro = new MeasuredOrbit.Elements
+            // A hair above escape speed: the semi-major axis is a difference of nearly equal
+            // numbers, so the elements no longer give the state back (the miss is about 1e-4 of
+            // the radius, a hundred times the tolerance): refused, never drawn beside the ship.
+            double r = 700000.0, v = Math.Sqrt(2.0 * mu / r) * (1.0 + 3e-9);
+            var escape = new MeasuredOrbit.Elements
             {
                 HasState = true, StateUT = 4500000.0, StartUT = 4500000.0, EndUT = 4500180.0,
-                StatePosition = new Vector3d(r * 0.6, r * 0.8, 0.0),
-                StateVelocity = new Vector3d(v * 0.8 + 18.0, -v * 0.6 + 24.0, 0.0),
+                StatePosition = new Vector3d(r, 0.0, 0.0),
+                StateVelocity = new Vector3d(v * Math.Sin(0.7), v * Math.Cos(0.7), 0.0),
             };
-            Assert.False(MeasuredOrbitStoredFrame.TryToStoredFrameSegment(retro, "Kerbin", mu, InitialRotation,
+            Assert.False(MeasuredOrbitStoredFrame.TryToStoredFrameSegment(escape, "Kerbin", mu, InitialRotation,
                 out _, out string r4));
             Assert.Equal(MeasuredOrbitStoredFrame.RefuseRoundTrip, r4);
+        }
+
+        // catches: an exactly equatorial retrograde ellipse lowered mirrored (its argument of
+        // periapsis runs along the motion, stock's Orbit.UpdateFromStateVectors, not along
+        // longitude), or its initial rotation turned the wrong way. The truth is the same flight
+        // seen in a mirror: a prograde ellipse, propagated and mirrored back. Checked away from
+        // the epoch too, which the lowering's own round trip does not do.
+        [Fact]
+        public void Lowering_EquatorialRetrograde_FliesTheMirroredProgradeOrbit()
+        {
+            double mu = Mu("Kerbin");
+            double r = 700000.0, v = Math.Sqrt(mu / r) * 1.05;
+            const double ut = 4500000.0;
+            var position = new Vector3d(r * 0.6, r * 0.8, 0.0);
+            var velocity = new Vector3d(v * 0.8 + 18.0, -v * 0.6 + 24.0, 0.0);
+            var retro = new MeasuredOrbit.Elements
+            {
+                HasState = true, StateUT = ut, StartUT = ut, EndUT = ut + 180.0,
+                StatePosition = position, StateVelocity = velocity,
+            };
+            Assert.True(MeasuredOrbitStoredFrame.TryToStoredFrameSegment(retro, "Kerbin", mu, InitialRotation,
+                out OrbitSegment lowered, out string refusal), refusal);
+            Assert.Equal(180.0, lowered.inclination, 9);
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                lowered, mu, out BallisticExtrapolator.TwoBodyOrbit stored));
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(
+                new Vector3d(position.x, -position.y, 0.0), new Vector3d(velocity.x, -velocity.y, 0.0), mu, ut,
+                out BallisticExtrapolator.TwoBodyOrbit mirrored));
+
+            foreach (double after in new[] { 0.0, 180.0, 1200.0 })
+            {
+                Vector3d m = mirrored.GetPositionAtUT(ut + after);
+                Vector3d expected = MeasuredOrbitStoredFrame.RotateAboutPolarAxis(
+                    new Vector3d(m.x, -m.y, m.z), InitialRotation);
+                double miss = (stored.GetPositionAtUT(ut + after) - expected).magnitude;
+                Assert.True(miss < 1.0, "off by " + miss + " m, " + after + " s after the epoch");
+            }
         }
 
         // catches: the rotation helper turning the wrong way (longitude grows counter-clockwise
