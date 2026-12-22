@@ -332,6 +332,29 @@ namespace Parsek.Tests
             Assert.DoesNotContain("Kerman", AllNames(state));
         }
 
+        /// <summary>Stock's English texts, as RecoverAsset asks for them.</summary>
+        private static string English(string tag, string[] arguments)
+        {
+            if (tag == "#autoLOC_6100052")
+                return arguments[0].Split('^')[0] + "'s " + arguments[1];
+            return tag == "#autoLOC_6100040" ? "Shipwreck" : tag == "#autoLOC_6100045" ? "Derelict" : tag;
+        }
+
+        [Fact]
+        public void ARescuedKerbalsShip_IsSharedWithoutTheKerbal_AndAPlayersOwnNameStays()
+        {
+            Recording pod = Rec("pod", name: "Rayvan's Shipwreck"), debris = Rec("debris", name: "Rayvan's Derelict Debris"),
+                own = Rec("own", name: "Rayvan's Hope");
+            pod.GhostVisualSnapshot = Walk("Rayvan Kerman");
+            pod.GhostVisualSnapshot.SetValue("type", "Ship");
+            AddTree("t1", pod, debris, own).TreeName = "Rayvan's Shipwreck #2";
+            PublicState state = new RaceExportSource { Localize = English }.Snapshot().Shared;
+            Assert.Equal(new[] { "Kerbal's Derelict Debris", "Kerbal's Shipwreck", "Rayvan's Hope" },
+                state.Recordings.Select(r => r.VesselName).OrderBy(n => n, StringComparer.Ordinal));
+            Assert.Equal("Kerbal's Shipwreck #2", state.Trees[0].Name);
+            Assert.DoesNotContain("Rayvan's Shipwreck", Text(state.Trees[0]));
+        }
+
         [Fact]
         public void AShipsOwnName_KeepsItsNumber()
         {

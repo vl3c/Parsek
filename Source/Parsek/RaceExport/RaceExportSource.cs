@@ -23,6 +23,14 @@ namespace Parsek
         internal const string ReasonNoTrajectory = "no-trajectory";
         internal const string ReasonBadTime = "bad-time";
 
+        /// <summary>Stock's text of a tag. A field because no test has stock's texts.</summary>
+        internal Func<string, string[], string> Localize = StockText;
+
+        private static string StockText(string tag, string[] arguments)
+        {
+            return KSP.Localization.Localizer.Format(tag, arguments);
+        }
+
         public PublicStateResult Snapshot()
         {
             if (EffectiveState.HasActiveReFlySession())
@@ -30,7 +38,7 @@ namespace Parsek
 
             IReadOnlyList<Recording> visible = EffectiveState.ComputeERS();
             Dictionary<RecordingTree, List<Recording>> missions = ByTree(visible);
-            var names = new RacePublicNames(missions.Keys);
+            var names = new RacePublicNames(missions.Keys, Localize);
             var recordings = new List<PublicRecording>();
             var trees = new List<PublicTree>();
             var notReady = new List<PublicTreeNotReady>();
