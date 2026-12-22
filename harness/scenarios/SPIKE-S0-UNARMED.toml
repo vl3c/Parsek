@@ -1,0 +1,51 @@
+schema = 1
+id = "SPIKE-S0-UNARMED"
+# R0 spike lane, branch mp/spike-s6 only, never merged. Run sheet: spikes/r0/S6-RUN.md.
+# The leftover of S0: with PARSEK_SPIKE unset the spike build says and does nothing. run_s6.py
+# clears the variable for this lane.
+tier = "operator"
+description = "Spike S0: the spike build without PARSEK_SPIKE loads a career and logs not one spike line"
+instanceProfile = "stock-minimal"
+tags = ["SPIKE-S0-UNARMED", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ExitToMainMenu", expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "exittomainmenu complete scene=MAINMENU ",
+]
+forbidden = [
+  "\\[Spike",
+  "com\\.parsek\\.spike",
+]
+
+[runtime]
+budgetSeconds = 600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

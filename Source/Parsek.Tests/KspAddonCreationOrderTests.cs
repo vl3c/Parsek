@@ -64,6 +64,9 @@ namespace Parsek.Tests
             "Editor Parsek.Patches.EditorLaunchMark",
             "Instantly once Parsek.MapRender.RenderCompositionRecorder",
             "Instantly once Parsek.InGameTests.TestRunnerShortcut",
+            // The spike host (spike branch only) does nothing in Awake unless PARSEK_SPIKE is set,
+            // and it moves no other addon, so its place cannot matter.
+            "Instantly once Parsek.InGameTests.Spikes.SpikeHost",
             "Instantly once Parsek.Display.GhostTrajectoryPolylineRenderer+Driver",
         };
 

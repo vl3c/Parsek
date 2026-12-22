@@ -1,0 +1,66 @@
+schema = 1
+id = "SPIKE-S6-CREATE"
+# R0 spike lane, branch mp/spike-s6 only, never merged. Run sheet: spikes/r0/S6-RUN.md.
+# S6 steps (c), (d) and (g): a race made from the pages through R1-10's code, its difficulty
+# in the running game, the skin copy beside a stock window, then Continue. Needs
+# PARSEK_SPIKE=S6. The race save is <run save>-b, so the lane clears its own old one.
+tier = "operator"
+description = "Spike S6: creates a race from the pages with five edited difficulty values, checks them at the Space Center, photographs the skin copy, and continues the race from the main menu"
+instanceProfile = "stock-minimal"
+tags = ["SPIKE-S6-CREATE", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+snapshotSaves = ["${runSave}-b"]
+
+[fixture.race]
+sharedFolder = "empty"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ExitToMainMenu", expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "SpikeS6Create" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["scene-ksc", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[Spike\\] armed: [^\\r\\n]*S6",
+  "\\[Spike\\] patch summary: applied=1 failed=0 ",
+  "\\[Spike\\.S6\\] start new taken kept=MainMenu\\.NewGame",
+  "CHECK s6\\.race-active ",
+  "CHECK s6\\.skin-time ",
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[1-9][0-9]* failed=0 skipped=0 category=SpikeS6Create ",
+]
+# One process must see stock's window, ours and stock's again, so a lane drives its batches one
+# per step. The totals add up over the batches of a process, so only the category is exact.
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "R0 spike: one process must see every state; each category has its own BATCH_COMPLETE line"
+forbidden = [
+  "checks\\.csv write failed",
+  "start new window failed",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

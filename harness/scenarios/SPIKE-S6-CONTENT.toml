@@ -1,0 +1,67 @@
+schema = 1
+id = "SPIKE-S6-CONTENT"
+# R0 spike lane, branch mp/spike-s6 only, never merged. Run sheet: spikes/r0/S6-RUN.md.
+# S6 step (f), and the flight half of (g): the tech tree the R&D building shows against the
+# one read at the main menu, and the dump of every part, upgrade, experiment and body.
+# run_s6.py flies it twice, clean and with the two patch files of spikes/r0/S6/patches in
+# GameData. Needs PARSEK_SPIKE=S6; PARSEK_SPIKE_S6_LABEL names the dump.
+tier = "operator"
+description = "Spike S6: the R&D tree against the main menu's tech tree, the content dump, and the skin copy in flight, on the unmodded tree"
+instanceProfile = "stock-tree"
+tags = ["SPIKE-S6-CONTENT", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/saves/career-pad-craft"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "SpikeS6RnD" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "RunTests", args = { category = "SpikeS6SkinFlight" }, expect = "OK", budget = 120 },
+  { cmd = "ExitToMainMenu", expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "SpikeS6Content" }, expect = "OK", budget = 240 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[Spike\\] armed: [^\\r\\n]*S6",
+  "\\[Spike\\] patch summary: applied=1 failed=0 ",
+  "\\[Spike\\.S6\\] start new taken kept=MainMenu\\.NewGame",
+  "CHECK s6\\.tree-menu-is-rnd ",
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[1-9][0-9]* failed=0 skipped=0 category=SpikeS6RnD ",
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[1-9][0-9]* failed=0 skipped=0 category=SpikeS6SkinFlight ",
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[1-9][0-9]* failed=0 skipped=0 category=SpikeS6Content ",
+]
+# One process must see stock's window, ours and stock's again, so a lane drives its batches one
+# per step. The totals add up over the batches of a process, so only the category is exact.
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "R0 spike: one process must see every state; each category has its own BATCH_COMPLETE line"
+forbidden = [
+  "checks\\.csv write failed",
+  "start new window failed",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -1,0 +1,61 @@
+schema = 1
+id = "SPIKE-S6-WINDOW"
+# R0 spike lane, branch mp/spike-s6 only, never merged. Run sheet: spikes/r0/S6-RUN.md.
+# S6 steps (c), (d) and (e): the Start New window, the multiplayer pages, the difficulty
+# panel, every way out and the UI scale. Needs PARSEK_SPIKE=S6 (spikes/r0/S6/run_s6.py sets
+# it). Green means every question was MEASURED; the answers are the CHECK lines.
+tier = "operator"
+description = "Spike S6: the Start New window and its pages at the main menu, pressed by raycast and by key, with the stock difficulty panel, 1280x720"
+instanceProfile = "stock-minimal"
+tags = ["SPIKE-S6-WINDOW", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ExitToMainMenu", expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "SpikeS6Window" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[Spike\\] armed: [^\\r\\n]*S6",
+  "\\[Spike\\] patch summary: applied=1 failed=0 ",
+  "\\[Spike\\.S6\\] start new taken kept=MainMenu\\.NewGame",
+  "CHECK s6\\.exit-clean ",
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[1-9][0-9]* failed=0 skipped=0 category=SpikeS6Window ",
+]
+# One process must see stock's window, ours and stock's again, so a lane drives its batches one
+# per step. The totals add up over the batches of a process, so only the category is exact.
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "R0 spike: one process must see every state; each category has its own BATCH_COMPLETE line"
+forbidden = [
+  "checks\\.csv write failed",
+  "start new window failed",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
