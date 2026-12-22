@@ -225,6 +225,7 @@ namespace Parsek
                 source.Update();
 
                 IPatchedConicOrbitPatch patch = source.RootPatch;
+                bool endedAtFinalPatch = false;
                 while (patch != null && result.CapturedPatchCount < normalizedLimit)
                 {
                     string bodyName = patch.BodyName;
@@ -344,25 +345,36 @@ namespace Parsek
                         break;
                     }
 
+                    // A FINAL patch is the end of stock's chain, whatever it links to: the solver
+                    // reuses its patch objects, links the next one before it knows the outcome
+                    // and never clears it, so the link can lead to a patch of an earlier
+                    // prediction around another body (stock PatchedConics._CalculatePatch).
+                    if (patch.EndTransition == PatchedConicTransitionType.Final)
+                    {
+                        endedAtFinalPatch = true;
+                        break;
+                    }
+
                     patch = patch.NextPatch;
                 }
 
-                if (!result.EncounteredManeuverNode && patch != null && result.CapturedPatchCount >= normalizedLimit)
+                if (!result.EncounteredManeuverNode && !endedAtFinalPatch && patch != null && result.CapturedPatchCount >= normalizedLimit)
                     result.HasTruncatedTail = true;
 
                 ParsekLog.VerboseOnChange("PatchedSnapshot",
                     "snapshot-captured|" + safeVesselName,
                     string.Format(
                         CultureInfo.InvariantCulture,
-                        "captured={0}|truncated={1}|maneuver={2}|lastBody={3}|failure={4}",
+                        "captured={0}|truncated={1}|maneuver={2}|lastBody={3}|failure={4}|final={5}",
                         result.CapturedPatchCount,
                         result.HasTruncatedTail,
                         result.EncounteredManeuverNode,
                         result.LastCapturedBodyName ?? "(none)",
-                        result.FailureReason),
+                        result.FailureReason,
+                        endedAtFinalPatch),
                     $"SnapshotPatchedConicChain: vessel={safeVesselName} captured={result.CapturedPatchCount} " +
                     $"hasTruncatedTail={result.HasTruncatedTail} encounteredManeuverNode={result.EncounteredManeuverNode} " +
-                    $"lastBody={result.LastCapturedBodyName ?? "(none)"}");
+                    $"lastBody={result.LastCapturedBodyName ?? "(none)"} endedAtFinalPatch={endedAtFinalPatch}");
             }
             catch (Exception ex)
             {
