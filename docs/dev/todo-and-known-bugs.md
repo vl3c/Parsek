@@ -186,8 +186,10 @@ Design, two ways to launch on whole days without drift:
 ## AST3-DOCK-DOES-NOT-LATCH: AST-3's autopilot docking hangs at contact and the lane gives no result [FILED 2026-12-22 from the lane review; test mission, low]
 
 - `2026-12-22_1857` and its retry `_1911_a2`: the approach is normal, then the ports sit 0.4 to 0.5 m apart without latching, MechJeb keeps pushing, the pair turns at about 3 degrees per second and the monopropellant runs out: INVALID(autopilot-flake). `2026-12-22_1623` and `2026-12-12_1542` hung the same way but docked in the end, on an orbit pushed into the atmosphere. 5 of the last 12 archived flights passed.
-- Not a Parsek failure: the mission stops before the mining route is checked. Why the ports do not latch is not known.
-- To do: read the port state and the relative attitude at contact from an archived log, then fix the docking step (`KG-DOCK-TGT` / B-DOCK's DOCK in `harness/missions/lib/mlib.py`) or the fixture, and fly AST-3.
+- Not a Parsek failure: the mission stops before the mining route is checked.
+- Cause: once the ports are in the magnets' reach (state Docking) MechJeb's docking autopilot stays on and keeps thrusting. In 7 of 11 archived docks it pushed the touching ports for 60 to 120 s and spun both ships; the quick docks latched within 11 s. Stock latches only within 0.06 m and about 3.6 degrees.
+- Fix, not flown: `dockMagnetWaitSeconds = 30` on AST-3. Three frames of Docking switch the autopilot, RCS and SAS off and the magnets close the dock; not docked after 30 s, back off 5 s and try again, three tries at most. Off for every other docking lane.
+- To do: fly AST-3; if it docks, consider the key for the other docking lanes.
 
 ## REFLY-START-LEAVES-ABANDONED-FLIGHT-EVENTS: a Re-Fly start leaves events of the flight it abandoned in the save [FILED 2026-12-22 from the lane review; game state store, low; no effect on the player found]
 

@@ -18931,6 +18931,10 @@ BDOCK_SEPARATION_DEBOUNCE = DEFAULT_DEBOUNCE_K
 #   ~10 polls at 0.5 s each ~= 5 s -- MechJeb benches a NRE'd module within a
 #   second or two, so this is a fast fail without false-tripping a one-frame blip.
 BDOCK_DOCK_LIVENESS_K = 10
+# HANDS OFF AT THE MAGNETS: rounds before the dock is given up, and the frames in a row
+# off Docking that mean the ports let go rather than captured.
+BDOCK_DOCK_MAX_MAGNET_TRIES = 3
+BDOCK_DOCK_MAGNET_GONE_FRAMES = 6
 # Max port re-acquires in DOCK (flight-9 one-shot was too stingy if KSP clears the
 # port target repeatedly): the dropped-target retarget latch is now a bounded
 # count, not a single bool.
@@ -19054,6 +19058,15 @@ class BDockParams:
     dock_far_distance: float = 30.0
     transfer_amount_lf: float = 40.0           # LiquidFuel deliver (transport->station)
     transfer_amount_mp: float = 15.0           # MonoPropellant pickup (station->transport)
+    # HANDS OFF AT THE MAGNETS (0 = off). Once the port reads Docking (stock's Acquire
+    # state: the magnets pull), the docking AP and RCS go off for up to this many
+    # seconds and the magnets close the last centimetres. An AP left on there keeps
+    # pushing a pair whose ports touch off centre, and spins it: stock captures only
+    # inside captureRange 0.06 m and captureMinFwdDot 0.998 (ModuleDockingNode).
+    dock_magnet_wait: float = 0.0
+    # Not docked by then: back off this long at this translation, then the AP again.
+    dock_magnet_backoff_seconds: float = 5.0
+    dock_magnet_backoff_translation: float = 0.3
     # Give-up budgets (GAME time; section 5.4). Phasing legs advance game time
     # fast under rails warp, so rendezvous_timeout is large.
     station_commit_timeout: float = 300.0      # bounded wait for the seam commit result
@@ -19099,6 +19112,7 @@ def bdock_params_from_dict(params: Dict) -> BDockParams:
         dock_speed=float(params.get("dockSpeedMetersPerSec", 0.5)),
         dock_far_speed=float(params.get("dockFarSpeedMetersPerSec", 0)),
         dock_far_distance=float(params.get("dockFarDistanceMeters", 30)),
+        dock_magnet_wait=float(params.get("dockMagnetWaitSeconds", 0)),
         transfer_amount_lf=float(params.get("transferAmountLf", 40)),
         transfer_amount_mp=float(params.get("transferAmountMp", 15)),
         station_commit_timeout=float(params.get("stationCommitTimeoutSeconds", 300)),
@@ -19187,6 +19201,13 @@ class BDockState:
     dock_enable_pending: bool = False
     # The far-leg docking speed is the one the autopilot was last given.
     dock_far_leg: bool = False
+    # HANDS OFF AT THE MAGNETS (dock_magnet_wait): frames in a row reading Docking
+    # under the AP, the UT the hands came off / the back-off began (NaN = not in that
+    # step), and how many times the hands came off.
+    dock_magnet_streak: int = 0
+    dock_magnet_ut: float = float("nan")
+    dock_magnet_backoff_ut: float = float("nan")
+    dock_magnet_tries: int = 0
     # TRANSFER sequencing (T1 LiquidFuel deliver, T2 MonoPropellant pickup).
     current_transfer_started: bool = False
     transfers_done: int = 0
@@ -19515,6 +19536,52 @@ def _bdock_dock_progress(state: BDockState, snapshot: TelemetrySnapshot,
             "phase %s: docking AP enabled but no observable progress "
             "(dist/monoprop/angvel all flat)" % st.phase))
     return st, None
+
+
+def _bdock_dock_magnets(st: BDockState, snapshot: TelemetrySnapshot,
+                        p: BDockParams):
+    """HANDS OFF AT THE MAGNETS (dock_magnet_wait): one DOCK frame of a not-docked pair.
+    Returns (new_state, actions) while this step owns the frame, (new_state, None) when
+    the ordinary DOCK logic does. AP running and the port reading Docking for DEFAULT_DEBOUNCE_K
+    frames -> AP, RCS and SAS off, the magnets work. Not docked after dock_magnet_wait
+    seconds, or the ports let go -> SAS and RCS on, back off, then the deferred
+    AP enable of a retarget. At most BDOCK_DOCK_MAX_MAGNET_TRIES rounds."""
+    docking = snapshot.docking_state == DOCKING_STATE_DOCKING
+    if _is_finite(st.dock_magnet_backoff_ut):
+        if snapshot.ut - st.dock_magnet_backoff_ut < p.dock_magnet_backoff_seconds:
+            return st, []
+        return (replace(st, dock_magnet_backoff_ut=float("nan"), dock_magnet_streak=0,
+                        dock_enable_pending=True, dock_nan_streak=0,
+                        dock_last_progress_ut=snapshot.ut,
+                        dock_best_distance=float("inf"), dock_best_angvel=float("inf")),
+                [Action(ACTION_SET_TRANSLATION, translation=ZERO_TRANSLATION),
+                 Action(ACTION_SET_TARGET_DOCKING_PORT)])
+    if _is_finite(st.dock_magnet_ut):
+        if docking and not (snapshot.ut - st.dock_magnet_ut >= p.dock_magnet_wait):
+            return replace(st, dock_magnet_streak=0), []
+        # A frame or two off Docking is the capture itself (stock leaves Acquire before
+        # the merged vessel reads Docked).
+        gone = 0 if docking else st.dock_magnet_streak + 1
+        if not docking and gone < BDOCK_DOCK_MAGNET_GONE_FRAMES:
+            return replace(st, dock_magnet_streak=gone), []
+        if st.dock_magnet_tries >= BDOCK_DOCK_MAX_MAGNET_TRIES:
+            return replace(_bdock_flake(st), flake_reason=(
+                "phase %s: the magnets did not close the dock in %d tries of %.0f s"
+                % (st.phase, st.dock_magnet_tries, p.dock_magnet_wait))), []
+        return (replace(st, dock_magnet_ut=float("nan"),
+                        dock_magnet_backoff_ut=snapshot.ut),
+                [Action(ACTION_SET_SAS), Action(ACTION_SET_RCS, value=1.0),
+                 Action(ACTION_SET_TRANSLATION,
+                        translation=(0.0, -abs(p.dock_magnet_backoff_translation), 0.0))])
+    streak = (st.dock_magnet_streak + 1
+              if docking and snapshot.mj_docking_enabled else 0)
+    if streak < DEFAULT_DEBOUNCE_K or not _is_finite(snapshot.ut):
+        return replace(st, dock_magnet_streak=streak), None
+    return (replace(st, dock_magnet_streak=0, dock_magnet_ut=snapshot.ut,
+                    dock_magnet_tries=st.dock_magnet_tries + 1,
+                    docking_ever_enabled=True, dock_enable_pending=False),
+            [Action(ACTION_MJ_DISABLE_DOCKING), Action(ACTION_SET_RCS, value=0.0),
+             Action(ACTION_SET_SAS, value=0.0)])
 
 
 def split_bump_observed(vessel_count: int, baseline_vessel_count: int,
@@ -20163,6 +20230,11 @@ def bdock_decide(state: BDockState,
                      Action(ACTION_START_RESOURCE_TRANSFER,
                             value=p.transfer_amount_lf, text="LiquidFuel",
                             limit=TRANSFER_DIR_DELIVER)])
+
+        if p.dock_magnet_wait > 0:
+            st, magnet_actions = _bdock_dock_magnets(st, snapshot, p)
+            if magnet_actions is not None:
+                return st, magnet_actions
 
         # Deferred docking-AP enable (flight 9): the port target was set on the
         # previous batch; by this poll MechJeb's core.target has synced to it, so
@@ -21548,8 +21620,11 @@ def klaw_decide(state: KlawState,
         inner, actions = bdock_decide(state.inner, snapshot)
         if inner.phase == BDOCK_TRANSFER and inner.docked_confirmed:
             st = replace(state, inner=inner)
-            return (_klaw_enter(st, KLAW_SETTLE, snapshot.ut, docked=True),
-                    [Action(ACTION_MJ_DISABLE_DOCKING)])
+            actions = [Action(ACTION_MJ_DISABLE_DOCKING)]
+            if p.bdock.dock_magnet_wait > 0:
+                # The magnets closed it with SAS off: stop what turn is left.
+                actions.append(Action(ACTION_SET_SAS))
+            return (_klaw_enter(st, KLAW_SETTLE, snapshot.ut, docked=True), actions)
         if inner.done:
             return replace(state, inner=inner, verdict=inner.verdict,
                            flake_phase=inner.flake_phase,
