@@ -50,7 +50,7 @@ Small items, listed only here ("once" = read once, not checked again):
   - REC2-3: a piece of the flown ship is recorded twice when a background ship breaks in the same frame; `BackgroundRecorder.SplitDetection.cs`. Test.
   - REC2-5: crash fragments of a background ship skip the size filter; ruled 2026-12-12: same size limit, a dropped or crewed piece is always kept, new flights only.
   - REC2-6: the rest of an undocked background ship has no start snapshot: a plain sphere ghost; `TryBuildAndAttachParentContinuation`.
-  - REC3-4 / REC4-4: merging two old-rule rows drops the second row's end biome, situation and route windows; `RecordingOptimizer.MergeInto`. Tests.
+  - ~~REC3-4 / REC4-4: merging two old-rule rows drops the second row's end biome, situation and route windows; `RecordingOptimizer.MergeInto`. Tests.~~ DONE 2026-12-22: `RecordingOptimizer.CarryAbsorbedEndFields`, which takes the end biome, end situation, scene-exit situation, transfer target, dock mark and route windows of the later row. `MergeIntoEndFieldsTests`. A row merged before the fix stays as it is.
   - REC3-5, GAP4-5 (once): an unknown branch type (Test) or ledger enum value of a newer save is written back as a known one; `RecordingTree`, `GameAction.TryParseEnum`.
   - GAP3-1 (once): `BuildEngineIntervals` and split rule 4's `EngineFirings` use an unstable sort, so a burn across a seam can read as off. Fix the Mission Profile only: split rule 4 is frozen, so its half waits for a version 5.
   - GAP3-2 (once): discarding an unchanged switch segment also deletes other ships' separations; `SwitchSegmentAttempts.CollectSessionAuthoredBranchPointIds`.
