@@ -320,6 +320,7 @@ namespace Parsek
                 LostSwitchLinkRepair.LogSummary("LoadRecordingTrees", lostSwitchLinks, committedTrees.Count);
             }
             InertRecordingTrees.LogLoadSummary();
+            BackwardPointRepair.LogLoadSummary();
             NoteLoadDroppedRecordings(namedCommittedRecordingIds, committedTrees);
         }
 

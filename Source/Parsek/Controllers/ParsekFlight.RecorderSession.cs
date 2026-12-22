@@ -45,7 +45,8 @@ namespace Parsek
             rec.FinalizeOpenOrbitSegment();
 
             // Append trajectory data
-            treeRec.Points.AddRange(rec.Recording);
+            FlightRecorder.AppendPointsInTimeOrder(
+                treeRec.Points, rec.Recording, recId, "FlushRecorderToTreeRecording");
             treeRec.OrbitSegments.AddRange(rec.OrbitSegments);
             treeRec.PartEvents.AddRange(rec.PartEvents);
             treeRec.FlagEvents.AddRange(rec.FlagEvents);

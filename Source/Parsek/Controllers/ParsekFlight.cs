@@ -762,7 +762,8 @@ namespace Parsek
             int prevEventCount = treeRec.PartEvents.Count;
 
             // Append buffered data from the live recorder into the tree recording
-            treeRec.Points.AddRange(recorder.Recording);
+            FlightRecorder.AppendPointsInTimeOrder(
+                treeRec.Points, recorder.Recording, recId, "FlushRecorderIntoActiveTreeForSerialization");
             treeRec.OrbitSegments.AddRange(recorder.OrbitSegments);
             treeRec.PartEvents.AddRange(recorder.PartEvents);
             treeRec.FlagEvents.AddRange(recorder.FlagEvents);

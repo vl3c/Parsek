@@ -151,8 +151,8 @@ namespace Parsek
                 FlightRecorder.RemoveTerminalsFromList(parkedEvents, terminalEvents);
             SkippedTerminalEvents = beforeTerminalStrip - parkedEvents.Count;
 
-            if (parkedPoints != null)
-                target.Points.AddRange(parkedPoints);
+            AddedPoints = FlightRecorder.AppendPointsInTimeOrder(
+                target.Points, parkedPoints, target.RecordingId, "ParkedSplitSaveOverlay");
             if (parkedOrbitSegments != null)
                 target.OrbitSegments.AddRange(parkedOrbitSegments);
             if (parkedTrackSections != null)
@@ -175,7 +175,6 @@ namespace Parsek
                 target.SegmentEvents.AddRange(sortedSegmentEvents);
             }
 
-            AddedPoints = parkedPoints != null ? parkedPoints.Count : 0;
             AddedPartEvents = parkedEvents.Count;
             target.FilesDirty = true;
         }

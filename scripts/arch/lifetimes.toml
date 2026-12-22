@@ -223,6 +223,11 @@ default = "save"
 reason = "reset by ResetSaveScopedSessionState through LedgerOrchestrator (SaveScopedSessionResetTests)"
 
 [[type]]
+name = "Parsek.BackwardPointRepair"
+default = "load-transition"
+reason = "points dropped by one load's file reads, written and cleared by LoadRecordingTrees' summary"
+
+[[type]]
 name = "Parsek.RewindContext"
 default = "load-transition"
 reason = "set by BeginRewind before a rewind's LoadGame and read by the OnLoad it causes; ResetSaveScopedSessionState clears a stale one"
