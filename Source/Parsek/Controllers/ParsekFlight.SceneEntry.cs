@@ -71,7 +71,7 @@ namespace Parsek
             OnFlightReadyClaimedPlayerVesselLeave(flightReadyPlayerPid, playerGhostedByChainFeed);
 
             // Capture active vessel PID at scene entry for stateless spawn dedup bypass.
-            // After revert, the pad vessel shares the same PID as recorded vessels — at
+            // After revert, the pad vessel shares the same PID as recorded vessels; at
             // spawn time, SpawnVesselOrChainTip checks this static PID instead of relying
             // on per-recording transient flags that could be lost on Recording recreation.
             SceneEntryVesselScope.SceneEntryActiveVesselPid =

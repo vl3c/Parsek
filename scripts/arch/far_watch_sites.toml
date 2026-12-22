@@ -83,7 +83,6 @@ members = [
 "Parsek.ParsekFlight::HandleAtmosphereBoundarySplit()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1103,1130,1155" }
 "Parsek.ParsekFlight::HandleSoiChangeSplit()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1103,1130,1155" }
 "Parsek.ParsekFlight::LogFlightReadyFocusCore()" = { count = 1, codes = ["UNREACHABLE"], audit = "main after ba7cd9eb: the flight-ready focus log, once per flight scene load before any drone exists (as A ParsekFlight.cs:2104)" }
-"Parsek.ParsekFlight::OnFlightReady()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.cs:2104" }
 "Parsek.ParsekFlight::OnStageActivate(int32)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.RecorderSession.cs:576" }
 "Parsek.ParsekFlight::OnVesselSituationChange(GameEvents/HostedFromToAction`2<Vessel,Vessel/Situations>)" = { count = 2, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.RecorderSession.cs:508; A ParsekFlight.RecorderSession.cs:516" }
 "Parsek.ParsekFlight::OnVesselWillDestroy(Vessel)" = { count = 2, codes = ["UNREACHABLE"], audit = "A ParsekFlight.cs:1820; A ParsekFlight.cs:1839; kept on the active vessel (step 2 review): a far watch reaches Following only once the recorder is backgrounded or idle (UpdateHandoverOut), so the pending-split flag and the active-recorder destruction classification never concern the ship, whose loss is the far watch V2 path (FarWatchController.OnVesselWillDestroy)" }
@@ -92,6 +91,7 @@ members = [
 "Parsek.ParsekFlight::RestoreActiveTreeFromPending()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.TreeRestore.cs:609" }
 "Parsek.ParsekFlight::RestoreActiveTreeFromPendingForVesselSwitch()" = { count = 4, codes = ["UNREACHABLE"], audit = "A ParsekFlight.TreeRestore.cs:1507,1515,1517,1528,1589" }
 "Parsek.ParsekFlight::RetargetStockCamerasBeforeTimelineGhostCleanup(string,string)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A ParsekFlight.cs:2714" }
+"Parsek.ParsekFlight::RunSceneEntryTimelineSteps(string)" = { count = 1, codes = ["UNREACHABLE"], audit = "moved out of OnFlightReady, its only caller tree: once per flight scene load before any drone exists (as A ParsekFlight.cs:2104)" }
 "Parsek.ParsekFlight::StartRecording(bool,bool)" = { count = 8, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.RecorderSession.cs:1222,1249,1255,1277,1283,1285,1335" }
 "Parsek.ParsekFlight::StopRecording()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1451" }
 "Parsek.ParsekFlight::SuppressCommittedSpawnedRestoreForActiveVessel(string)" = { count = 1, codes = ["TEST-SEAM"], audit = "A ParsekFlight.TreeRestore.cs:1945" }
