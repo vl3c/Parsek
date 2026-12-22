@@ -11,8 +11,9 @@ namespace Parsek.Tests
     /// (calls, constructors, delegate targets, and every implementation of an interface or
     /// virtual method it calls), and reports each field it writes: a store to a field
     /// (<c>stfld</c>, <c>stsfld</c>) or the address of one taken (<c>ldflda</c>,
-    /// <c>ldsflda</c>, the only other way IL writes a field). Reads the built assembly, so a
-    /// comment, a string or a renamed local cannot hide a write.
+    /// <c>ldsflda</c>, the only other way IL writes a field). An address whose very next use is
+    /// <c>ldfld</c> only reads (<c>box.Struct.Field</c>) and is not reported. Reads the built
+    /// assembly, so a comment, a string or a renamed local cannot hide a write.
     /// </summary>
     internal static class IlFieldWriteWalk
     {
@@ -133,6 +134,7 @@ namespace Parsek.Tests
                 ? m.DeclaringType.GetGenericArguments() : null;
             Type[] methodArgs = m.IsGenericMethod ? m.GetGenericArguments() : null;
             int pos = 0;
+            int addresses = 0; // field addresses taken by the instructions right before this one
             while (pos < il.Length)
             {
                 short value = il[pos++];
@@ -158,6 +160,10 @@ namespace Parsek.Tests
                         pos += 4;
                         break;
                 }
+                // A chain of addresses that ends in ldfld loaded a member of a struct field.
+                if (op == OpCodes.Ldfld)
+                    writes.RemoveRange(writes.Count - addresses, addresses);
+                addresses = op == OpCodes.Ldflda || op == OpCodes.Ldsflda ? addresses + 1 : 0;
                 if (op.OperandType == OperandType.InlineField
                     && (op == OpCodes.Stfld || op == OpCodes.Stsfld || op == OpCodes.Ldflda || op == OpCodes.Ldsflda))
                 {
