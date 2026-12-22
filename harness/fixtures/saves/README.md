@@ -1933,6 +1933,31 @@ carries the retained `Parsek/Recordings/_versions` bodies of the tail `192d9252`
 and `_vessel.craft`) that the save names; the harvest keeps exactly the versions the save
 names. Payload pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
 
+## minmus-duna-recorded / minmus-kpark-duna-recorded / mun-duna-recorded (GAME Mode = SANDBOX, 1 VESSEL, 1 committed tree each)
+
+PROVENANCE: the three flights that start at a moon and end at another planet (todo
+REAIM-MOON-LAUNCH), flown 2026-12-22 on branch `claude/s5-moon-lanes-1797937159` head
+d308345606, automation DLL sha256 prefix 7ba650a3de9f4147, each PASS attempt 1 and harvested with the command in B49's header
+(`--keep-parsek --expect-situation ORBITING`) from its run's own `_save` snapshot:
+
+| Fixture | Lane and run | Tree | Recordings | Leaves the moon | Leaves Kerbin | At Duna |
+| --- | --- | --- | --- | --- | --- | --- |
+| `minmus-duna-recorded` | B49, `2026-12-22_1806` | `d06940fe` | `7ae45eb7` | 5,290,911 | 5,556,623 | 11,556,137 |
+| `minmus-kpark-duna-recorded` | B49K, `2026-12-22_1828` | `3f264913` | `49f4edd3`, `3d61fdbd` | 5,287,996 | 5,652,514 | 11,671,599 |
+| `mun-duna-recorded` | B50, `2026-12-22_1904` | `8ce4f418` | `8b69e557` | 5,298,727 | 5,402,609 | 11,090,517 |
+
+A crewed Kerbal X upper stage, already in orbit of its moon (hosts `minmus-park-kerbalx`,
+`mun-park-kerbalx`), falls to a 150 km Kerbin periapsis, burns there for Duna and is captured
+into a 300 x 1,500 km Duna orbit. There is no pad and no staging: the recording starts about
+2,700 s before the burn out of the moon's orbit. B49 and B50 are one row (moon, Kerbin, Sun,
+Duna), the shape the loop planner refuses to aim; B49K brakes into a 150 x 8,000 km Kerbin
+orbit for three revolutions, so the split rules cut it at the braking burn (5,472,370.9) and its
+second row starts at Kerbin. Every coast is on rails; only the burns and a few seconds around
+warp changes are Absolute points. Each save writes its tree a second time as the
+`isActive = True` in-flight copy, and carries the `Parsek/Recordings/_versions` files it names.
+No `Ships/` folder: nothing launches from these saves. Payload pinned in
+`harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
+
 ## eve3-landing-stock / duna3-landing-stock (GAME Mode = SANDBOX, 0 VESSELS, 1 committed tree each)
 
 PROVENANCE: stock copies of the operator's own "Eve 3 - PL" (9 recordings, tree

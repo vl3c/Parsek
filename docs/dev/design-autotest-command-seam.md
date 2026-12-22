@@ -4403,7 +4403,7 @@ cluster layouts of EVA-8 / EVA-9 / EVA-10). A kerbal off a Mun lander's ladder s
 lander, where every placement preview hits its hull (EVA-10's first flights: `placement-timeout
 ... reTurns=8`), and a cluster built from a container needs the kerbal to walk between the
 container and each part's own spot. The verb sets the EVA kerbal down on the terrain at
-`distance` metres (horizontal, `(0, 30]`, InvariantCulture) from the loaded anchor vessel's
+`distance` metres (horizontal, `(0, 100]`, InvariantCulture) from the loaded anchor vessel's
 origin. With `bearing=<degrees>` (unsigned InvariantCulture, `[0, 360)`, 0 north, 90 east) the
 spot is that compass bearing from the anchor on the body's latitude / longitude grid
 (`OffsetLatLonAlongBearing`, the local tangent-plane offset), so a lane's layout does not depend

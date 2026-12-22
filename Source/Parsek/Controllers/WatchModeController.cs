@@ -1025,6 +1025,7 @@ namespace Parsek
             string trajectoryBodyName = null;
             string cachedBodyName = hasState ? state.lastInterpolatedBodyName : null;
             RenderingZone zone = hasState ? state.currentZone : RenderingZone.Beyond;
+            bool hiddenByZone = hasState && state.hiddenByZone;
             string recordingId = null;
 
             var committed = RecordingStore.CommittedRecordings;
@@ -1032,7 +1033,7 @@ namespace Parsek
             if (rec != null)
                 recordingId = rec.RecordingId;
 
-            if (hasState && !IsWatchBodyReadingCurrent(cachedBodyName, zone))
+            if (hasState && !IsWatchBodyReadingCurrent(cachedBodyName, zone, hiddenByZone))
             {
                 var traj = rec as IPlaybackTrajectory;
                 if (traj != null)
@@ -1052,7 +1053,7 @@ namespace Parsek
 
             WatchBodyDecision decision = ResolveAndLogWatchSameBodyDecision(
                 index, recordingId, hasState, cachedBodyName, zone,
-                trajectoryResolved, trajectoryBodyName, activeBodyName);
+                trajectoryResolved, trajectoryBodyName, activeBodyName, hiddenByZone);
 
             sameBodyTermMemoByIndex[index] = new SameBodyTermMemo
             {
@@ -1110,8 +1111,9 @@ namespace Parsek
         ///
         /// <para>WATCH-ENTRY-REFUSED-INSIDE-QUOTED-RANGE: the field is seeded once at spawn
         /// (<c>CreatePendingSpawnState</c>) and refreshed only on the POSITIONING path, which
-        /// the render-zone hide skips - so a ghost in <see cref="RenderingZone.Beyond"/>
-        /// holds a spawn-time value that can be arbitrarily stale. V7M measured a ghost
+        /// the render-zone hide skips - so a ghost in <see cref="RenderingZone.Beyond"/>, or one
+        /// the distance LOD hides inside <see cref="RenderingZone.Visual"/>
+        /// (<c>GhostPlaybackState.hiddenByZone</c>), holds a spawn-time value that can be arbitrarily stale. V7M measured a ghost
         /// holding <c>Kerbin</c> across both refusals while the observer AND the ghost's own
         /// replay were at Minmus. Reporting that refusal as "different body" is a claim the
         /// product never observed; this predicate is what lets the affordance say
@@ -1130,7 +1132,8 @@ namespace Parsek
             GhostPlaybackState state;
             if (!ghostStates.TryGetValue(index, out state) || state == null)
                 return false;
-            return IsWatchBodyReadingCurrent(state.lastInterpolatedBodyName, state.currentZone);
+            return IsWatchBodyReadingCurrent(
+                state.lastInterpolatedBodyName, state.currentZone, state.hiddenByZone);
         }
 
         // The watch overlay box in scaled-root units (one title line, no far-watch clause, at

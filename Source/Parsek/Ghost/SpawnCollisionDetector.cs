@@ -310,22 +310,17 @@ namespace Parsek
         //  KSC exclusion zone (pure, unit-testable)
         // ────────────────────────────────────────────────────────────
 
-        /// <summary>KSC launch pad latitude in degrees.</summary>
-        internal const double KscPadLatitude = -0.0972;
+        /// <summary>Stock KSC launch pad latitude in degrees (<see cref="HomeSpaceCenter.StockPadLatitude"/>).</summary>
+        internal const double KscPadLatitude = HomeSpaceCenter.StockPadLatitude;
 
-        /// <summary>KSC launch pad longitude in degrees.</summary>
-        internal const double KscPadLongitude = -74.5575;
+        /// <summary>Stock KSC launch pad longitude in degrees (<see cref="HomeSpaceCenter.StockPadLongitude"/>).</summary>
+        internal const double KscPadLongitude = HomeSpaceCenter.StockPadLongitude;
 
-        /// <summary>
-        /// Latitude in degrees of the spot stock puts a Runway launch on, 60 m in from the west
-        /// threshold (measured: every vessel the committed fixtures and lane RLH-6 hold with
-        /// <c>landedAt = Runway</c> and no metre driven stands at -0.048685, -74.724506). The
-        /// circle was on the threshold itself, which left the start spot just outside it.
-        /// </summary>
-        internal const double KscRunwayLatitude = -0.048685;
+        /// <summary>Stock KSC runway start spot latitude in degrees (<see cref="HomeSpaceCenter.StockRunwayStartLatitude"/>).</summary>
+        internal const double KscRunwayLatitude = HomeSpaceCenter.StockRunwayStartLatitude;
 
-        /// <summary>Longitude in degrees of the Runway start spot (<see cref="KscRunwayLatitude"/>).</summary>
-        internal const double KscRunwayLongitude = -74.724506;
+        /// <summary>Stock KSC runway start spot longitude in degrees (<see cref="HomeSpaceCenter.StockRunwayStartLongitude"/>).</summary>
+        internal const double KscRunwayLongitude = HomeSpaceCenter.StockRunwayStartLongitude;
 
         /// <summary>
         /// Default exclusion radius in meters around KSC infrastructure points.
@@ -343,8 +338,9 @@ namespace Parsek
         internal static bool IsWithinKscExclusionZone(
             double latitude, double longitude, double bodyRadius, double exclusionRadiusMeters)
         {
-            double padDist = LaunchSiteSurfaceDistance(latitude, longitude, KscPadLatitude, KscPadLongitude, bodyRadius);
-            double runwayDist = LaunchSiteSurfaceDistance(latitude, longitude, KscRunwayLatitude, KscRunwayLongitude, bodyRadius);
+            HomeSpaceCenter home = LiveHomeSpaceCenter.Current;
+            double padDist = LaunchAreaGeometry.SurfaceDistanceMeters(latitude, longitude, home.PadLatitude, home.PadLongitude, bodyRadius);
+            double runwayDist = LaunchAreaGeometry.SurfaceDistanceMeters(latitude, longitude, home.RunwayStartLatitude, home.RunwayStartLongitude, bodyRadius);
 
             bool withinPad = padDist < exclusionRadiusMeters;
             bool withinRunway = runwayDist < exclusionRadiusMeters;
@@ -374,15 +370,13 @@ namespace Parsek
         internal static KscExclusionZone ClassifyKscExclusionZone(
             double latitude, double longitude, double bodyRadius, double exclusionRadiusMeters)
         {
-            if (double.IsNaN(latitude) || double.IsNaN(longitude)
-                || double.IsNaN(bodyRadius) || bodyRadius <= 0.0)
-                return KscExclusionZone.None;
-
-            double padDist = LaunchSiteSurfaceDistance(latitude, longitude, KscPadLatitude, KscPadLongitude, bodyRadius);
-            if (padDist < exclusionRadiusMeters)
+            HomeSpaceCenter home = LiveHomeSpaceCenter.Current;
+            LaunchArea pad = LaunchArea.Circle(home.PadLatitude, home.PadLongitude, exclusionRadiusMeters);
+            if (LaunchAreaGeometry.Contains(pad, latitude, longitude, bodyRadius))
                 return KscExclusionZone.Pad;
-            double runwayDist = LaunchSiteSurfaceDistance(latitude, longitude, KscRunwayLatitude, KscRunwayLongitude, bodyRadius);
-            if (runwayDist < exclusionRadiusMeters)
+            LaunchArea runway = LaunchArea.Circle(
+                home.RunwayStartLatitude, home.RunwayStartLongitude, exclusionRadiusMeters);
+            if (LaunchAreaGeometry.Contains(runway, latitude, longitude, bodyRadius))
                 return KscExclusionZone.Runway;
             return KscExclusionZone.None;
         }
@@ -445,12 +439,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The end-of-flight retirement predicate over EVERY stock launch site (owner ruling
-        /// 2026-09-27): the same rules as <see cref="DecideKscEndOfFlightRetirement"/> (which
-        /// is this with no non-KSC circles), with the KSC pad / runway circles checked first
-        /// and unchanged, then <paramref name="altSiteCircles"/> (the Making History sites,
-        /// <see cref="LaunchSiteExclusionZones.GetAltSiteCircles"/>). All stock sites are on
-        /// the home world. A snapshot-sourced position retires only when the known trajectory
+        /// The end-of-flight retirement predicate over EVERY launch site (owner ruling
+        /// 2026-09-27; mod sites on every body 2026-12-22): the same rules as
+        /// <see cref="DecideKscEndOfFlightRetirement"/> (which is this with no non-KSC circles),
+        /// with the KSC pad / runway circles checked first on the home world, then the
+        /// <paramref name="altSiteCircles"/> standing on <paramref name="bodyName"/> (the Making
+        /// History sites and every site a mod registered,
+        /// <see cref="LaunchSiteExclusionZones.GetAltSiteCircles"/>). A snapshot-sourced position retires only when the known trajectory
         /// endpoint also lies in a launch-site circle.
         /// </summary>
         internal static LaunchSiteZoneHit DecideLaunchSiteEndOfFlightRetirement(
@@ -463,20 +458,21 @@ namespace Parsek
             IList<LaunchSiteCircle> altSiteCircles,
             bool positionIsSnapshot = false,
             double endpointLatitude = double.NaN,
-            double endpointLongitude = double.NaN)
+            double endpointLongitude = double.NaN,
+            string bodyName = null)
         {
-            if (isEva || !bodyIsHomeWorld)
+            if (isEva)
                 return LaunchSiteZoneHit.None;
             if (!VesselSpawner.IsSurfaceTerminal(effectiveTerminal))
                 return LaunchSiteZoneHit.None;
-            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.Classify(
-                latitude, longitude, bodyRadius, DefaultKscExclusionRadiusMeters, altSiteCircles);
+            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.ClassifyOnBody(
+                bodyName, bodyIsHomeWorld, latitude, longitude, bodyRadius, DefaultKscExclusionRadiusMeters, altSiteCircles);
             if (!hit.IsHit)
                 return hit;
             if (positionIsSnapshot
                 && !double.IsNaN(endpointLatitude) && !double.IsNaN(endpointLongitude)
-                && !LaunchSiteExclusionZones.Classify(
-                    endpointLatitude, endpointLongitude, bodyRadius,
+                && !LaunchSiteExclusionZones.ClassifyOnBody(
+                    bodyName, bodyIsHomeWorld, endpointLatitude, endpointLongitude, bodyRadius,
                     DefaultKscExclusionRadiusMeters, altSiteCircles).IsHit)
                 return LaunchSiteZoneHit.None;
             return hit;
@@ -491,44 +487,6 @@ namespace Parsek
         {
             double dLat = (lat1 - lat2) * Math.PI / 180.0;
             double dLon = (lon1 - lon2) * Math.PI / 180.0;
-            double avgLat = (lat1 + lat2) * 0.5 * Math.PI / 180.0;
-            double dx = dLon * Math.Cos(avgLat) * bodyRadius;
-            double dy = dLat * bodyRadius;
-            return Math.Sqrt(dx * dx + dy * dy);
-        }
-
-        /// <summary>
-        /// A longitude difference in degrees brought into (-180, 180]. A difference already in
-        /// that range is returned unchanged, bit for bit; only a wound difference (a stored
-        /// longitude such as -434.5, which is -74.5) moves. NaN or infinity gives NaN.
-        /// </summary>
-        internal static double WrapLongitudeDeltaDegrees(double deltaDegrees)
-        {
-            if (deltaDegrees > -180.0 && deltaDegrees <= 180.0)
-                return deltaDegrees;
-            if (double.IsNaN(deltaDegrees) || double.IsInfinity(deltaDegrees))
-                return double.NaN;
-            double wrapped = deltaDegrees % 360.0;
-            if (wrapped > 180.0)
-                wrapped -= 360.0;
-            else if (wrapped <= -180.0)
-                wrapped += 360.0;
-            return wrapped;
-        }
-
-        /// <summary>
-        /// <see cref="SurfaceDistance"/> with the longitude difference wrapped
-        /// (<see cref="WrapLongitudeDeltaDegrees"/>), for the launch-site circles: recorded
-        /// longitudes are not always in [-180, 180], and a point over the pad stored wound by
-        /// a full turn must still read as over the pad. Identical to
-        /// <see cref="SurfaceDistance"/> whenever the two longitudes differ by at most 180
-        /// degrees.
-        /// </summary>
-        internal static double LaunchSiteSurfaceDistance(
-            double lat1, double lon1, double lat2, double lon2, double bodyRadius)
-        {
-            double dLat = (lat1 - lat2) * Math.PI / 180.0;
-            double dLon = WrapLongitudeDeltaDegrees(lon1 - lon2) * Math.PI / 180.0;
             double avgLat = (lat1 + lat2) * 0.5 * Math.PI / 180.0;
             double dx = dLon * Math.Cos(avgLat) * bodyRadius;
             double dy = dLat * bodyRadius;

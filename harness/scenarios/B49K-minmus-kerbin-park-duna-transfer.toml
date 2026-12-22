@@ -1,0 +1,224 @@
+# =====================================================================================
+# B49K: B49 with a loose Kerbin orbit held for 3 revolutions before the escape burn.
+# LIVE-PROVEN 2026-12-22 on its first flight (2026-12-22_1828, PASS attempt 1, 2,030 s, head
+# d308345606, DLL sha256 prefix 7ba650a3de9f4147). Harvested as `minmus-kpark-duna-recorded`.
+# Step 1 of docs/dev/plans/plan-reaim-moon-launch.md
+# (todo REAIM-MOON-LAUNCH). READ B49's HEADER FIRST: ship, method, Ike, coasts, checklist
+# and the reasons for each gate are there. Only what differs is here.
+#
+# WHAT IT IS FOR. With a Kerbin parking orbit the loop planner takes the flight for a
+# Kerbin launch and aims it HALF: the planet leg is aimed, the moon part is not. The
+# harvest `minmus-kpark-duna-recorded` is that shape (loop lane V49K, not built yet).
+#
+# THE PARK is 150 x 8,000 km, period 33,796 s. A low circular one costs 907 m/s more and
+# does not fit the tank. Its top is 0.97 Mm under the inner edge of the Mun's SOI.
+#
+# WARP TARGETS AND BURNS (same calculation as B49):
+#   wait          TimeJump to UT 5,275,600
+#   depart        node UT 5,278,281, 157.5 m/s; Minmus SOI exit 5,287,999
+#   brake         Kerbin periapsis 5,472,432: 101 m/s retrograde to the 8,000 km ellipse
+#   park          3 revolutions (escapeExtraParkOrbits = 2 past the next periapsis)
+#   escape        5,573,820: 264 m/s for 976 m/s at the SOI edge; exit 5,652,634
+#   corrections   about 3 m/s at UT 7,362,000 (the escape already passes inside Duna's SOI),
+#                 then 500,000 s and 20,000 s before Duna, as B49
+#   capture       Duna SOI UT 11,679,000, v_inf 972 m/s: 533 m/s into 300 x 1,500 km
+#   Ike           met at 972.3 to 973.3 and 977.9 to 978.5 m/s at the SOI edge; 976 is clear
+#   total         1,063 m/s of 2,110. The Mun stays 3.4 SOI radii off on the way in, 4.5
+#                 on the way out. A park orbit of Minmus either side costs 5 m/s more.
+#                 Dates to avoid: near 5,247,900 (way out) and 5,261,750 (way in).
+#
+# PINNED from the first flight: `Organized: rows=2` (the Kerbin park is an orbit of its own,
+# so the version-4 rules cut once, at UT 5,472,370.9 where the braking burn starts) and two
+# recording files. As flown: Minmus SOI exit 5,287,996, Kerbin SOI exit 5,652,514, Duna SOI
+# 11,671,599, end 11,719,814 in Duna orbit. WALL TIME: 2,030 s.
+#
+# HARVEST: B49's command with --target-name minmus-kpark-duna-recorded.
+# =====================================================================================
+schema = 1
+id = "B49K-minmus-kerbin-park-duna-transfer"
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-22 (2026-12-22_1828, PASS attempt 1). B49 with a loose 150 x 8,000 km Kerbin orbit held for three revolutions between the return from Minmus and the burn for Duna. Produces `minmus-kpark-duna-recorded`, the moon launch the planner aims by half today (REAIM-MOON-LAUNCH step 1)."
+instanceProfile = "stock-minimal"
+tags = ["B49K", "minmus", "kerbin", "duna", "moon-launch", "parking-orbit", "interplanetary", "kerbin-moon", "orbit", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "orbit-start", "crewed", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/minmus-park-kerbalx"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b49_moon_kerbin_planet"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },   expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                     expect = "OK" },
+  { cmd = "DiscardTree",                                                       expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  # The wait for the Duna window, BEFORE the recording starts (WARP TARGETS above).
+  { cmd = "TimeJump",   args = { ut = "5275600" },                             expect = "OK", budget = 300 },
+  { cmd = "StartRecording",                                                    expect = "OK" },
+  { phase = "mission",  expect = "MISSION-OK", budget = 4200 },
+  { cmd = "FlushAndQuit",                                                      expect = "OK" },
+]
+
+[driver.missionParams]
+departBodyName               = "Minmus"
+parentBodyName               = "Kerbin"
+departParkMinPeriapsisMeters = 20000
+departParkMaxApoapsisMeters  = 100000
+departParkMaxEccentricity    = 0.05
+departPeriapsisMeters        = 150000
+departPeriapsisMinMeters     = 90000
+departPeriapsisMaxMeters     = 350000
+departNodeUtMin              = 5276000
+departNodeUtMax              = 5280600
+departMaxDvMps               = 220
+departPlanTimeoutSeconds     = 300
+departPlanRetrySeconds       = 10
+departBurnTimeoutSeconds     = 8000
+departCoastTimeoutSeconds    = 40000
+departSoiLeadSeconds         = 30
+
+# The loose Kerbin park: a 150 x 8,000 km ellipse, its top 0.97 Mm under the Mun's SOI.
+# correctionTriggerAltsMeters stays empty: the departure aimed the periapsis already.
+[[driver.missionParams.legs]]
+homeBodyName                      = "Minmus"
+targetBodyName                    = "Kerbin"
+interplanetaryTransfer            = false
+transferMinApoapsisMeters         = 0
+courseCorrectPeriapsisMeters      = 150000
+correctionTriggerAltsMeters       = []
+planTimeoutSeconds                = 300
+planRetrySeconds                  = 10
+planWarpFactor                    = 2
+coastTimeoutSeconds               = 260000
+flybyTimeoutSeconds               = 260000
+nodeArrivalMarginSeconds          = 15
+targetPeriapsisFloorMeters        = 80000
+captureEnabled                    = true
+captureEllipticalApoapsisMeters   = 8000000
+capturePlanTimeoutSeconds         = 300
+captureBurnTimeoutSeconds         = 260000
+parkMinPeriapsisMeters            = 85000
+parkMaxApoapsisMeters             = 8400000
+parkMaxEccentricity               = 0.88
+parkMaxAngularVelocityRadPerSec   = 0.05
+parkSituations                    = ["ORBITING"]
+parkDwellSeconds                  = 60
+parkDebounceFrames                = 3
+parkTimeoutSeconds                = 600
+burnStagnantSeconds               = 120
+burnNoStartSeconds                = 600
+frozenTelemetrySamples            = 10
+
+[[driver.missionParams.legs]]
+startInOrbit                      = true
+startInOrbitMinPeriapsisMeters    = 80000
+startInOrbitMaxApoapsisMeters     = 8400000
+startInOrbitMaxEccentricity       = 0.88
+startInOrbitSituations            = ["ORBITING", "ESCAPING"]
+startInOrbitDebounceFrames        = 3
+startInOrbitSettleSeconds         = 120
+homeBodyName                      = "Kerbin"
+targetBodyName                    = "Duna"
+interplanetaryTransfer            = true
+parentRelayTransfer               = true
+relayParkAtParent                 = true
+escapeSoiSpeedMps                 = 976
+escapeMaxDeltaVMps                = 340
+escapeNodeMinLeadSeconds          = 300
+escapeTimeoutSeconds              = 8000
+escapeExtraParkOrbits             = 2
+returnBodyName                    = "Sun"
+viaBodyNames                      = ["Sun"]
+ejectionEccFloor                  = 0
+transferMinApoapsisMeters         = 0
+transferBurnTimeoutSeconds        = 160000
+courseCorrectPeriapsisMeters      = 300000
+maxCorrectionDvMps                = 450
+correctionTriggerAltsMeters       = []
+correctionTriggerTimeToSoiSeconds = [20000000, 500000, 20000]
+planTimeoutSeconds                = 300
+planRetrySeconds                  = 10
+planWarpFactor                    = 2
+coastTimeoutSeconds               = 9500000
+flybyTimeoutSeconds               = 600000
+coastWarpFactor                   = 7
+flybyWarpFactor                   = 5
+flybyMaxWarpFactor                = 6
+nodeArrivalMarginSeconds          = 15
+soiLeadSeconds                    = 30
+flipPhysicsWarpFactor             = 1
+targetPeriapsisFloorMeters        = 55000
+captureEnabled                    = true
+captureEllipticalApoapsisMeters   = 1500000
+capturePlanTimeoutSeconds         = 300
+captureBurnTimeoutSeconds         = 400000
+parkMinPeriapsisMeters            = 120000
+parkMaxApoapsisMeters             = 1700000
+parkMaxEccentricity               = 0.65
+parkMaxAngularVelocityRadPerSec   = 0.05
+parkSituations                    = ["ORBITING"]
+parkDwellSeconds                  = 60
+parkDebounceFrames                = 3
+parkTimeoutSeconds                = 600
+commitTimeoutSeconds              = 300
+burnStagnantSeconds               = 120
+burnNoStartSeconds                = 600
+correctionThrottle                = 0.25
+correctionCutDvMps                = 2.0
+correctionSettleSeconds           = 10
+maxAttitudeErrorDeg               = 30
+frozenTelemetrySamples            = 10
+
+[dimensionsCovered]
+D1  = ["commit-in-foreign-soi"]
+D14 = ["minmus", "kerbin", "duna", "warp-rails", "warp-high", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required  = [
+  "Recording started",
+  "Recording stopped",
+  "SOI change boundary suppressed in tree mode: Minmus to Kerbin",
+  "SOI change boundary suppressed in tree mode: Kerbin to Sun",
+  "SOI change boundary suppressed in tree mode: Sun to Duna",
+  "CommitTreeFlight: starting tree commit at UT=",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Duna",
+  "Split rules v4: judged lines=[1-9]",
+  "Organized: rows=2 \\(judged=2 eva-or-debris=0\\) still-pending=0 cuts placed=1",
+]
+# A second visit to a moon, or a pass through Ike, makes the recording another shape than
+# the one this lane is for.
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "SOI change boundary suppressed in tree mode: \\w+ to Minmus",
+  "SOI change boundary suppressed in tree mode: \\w+ to Mun",
+  "SOI change boundary suppressed in tree mode: Mun to \\w+",
+  "SOI change boundary suppressed in tree mode: \\w+ to Ike",
+  "SOI change boundary suppressed in tree mode: Ike to \\w+",
+  "SOI change boundary suppressed in tree mode: Duna to \\w+",
+]
+
+[expectations.rewind]
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 1, max = 1 }
+
+[runtime]
+budgetSeconds = 4900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

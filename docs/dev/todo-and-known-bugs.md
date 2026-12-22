@@ -86,23 +86,41 @@ Design, two ways to launch on whole days without drift:
 
 ## LANE-REVIEW-CONFIRM-FLIGHTS: confirm the merges and tightened gates of the 2026-12-22 lane review by flight [FILED 2026-12-22, FLOWN 2026-12-22 but for the lanes named below; PR 3417]
 
-- Flown 2026-12-22: 184 lanes, 183 green on their last flight (AST-3 has no result, AST3-DOCK-DOES-NOT-LATCH).
+- Flown 2026-12-22: 184 stock-minimal lanes, all green on their last flight (AST-3 after its save was corrected). Of the changed stock-tree lanes RFN-1, RSQ-5, CS-1, CS-2, CS-3, CS-6, RW-25, SCI-1, CPR-1, RW-7 and WR-1 are green, and MC-5 on modded-compat. CS-5 landed but red on its row count alone (18 against 17); the window is corrected.
 - Done: 12 lanes merged into hosts, 135 count windows re-pinned, 230 report-only save blocks armed on 169 lanes, seven expectations corrected. Full tables and the list of what was not checked: `docs/dev/research/lane-review-2026-12-22.md`.
 - Wrong expectations found: EVA-15, KSS-2, SPW-7, SPW-9 and SPW-10 expected the pad debris of the host save after a Rewind to Launch. Stock deletes it at the Space Center load, so the reload focuses the orbiting Kerbal X Probe, not a landed debris. SPW-7 therefore does not cover a LANDED recorder during an orbital end spawn, and no other lane does.
 - B48's count floor was 7 while its fixture now gives 6: the next flight would have failed on a sound build.
-- Left to do: fly the changed stock-tree and modded lanes and MC-5; settle the lanes whose spec changed after their last green run (section 2.5: CS-5, CS-6, MRW-6 and 20 GUI lanes pinning `windows=13`); arm the 15 blocks with a single green reading after a second one.
+- Left to do: fly CS-6c, CS-7, RW-11, RW-16 and CS-5 on their corrected specs (stock-tree); settle the lanes whose spec changed after their last green run (section 2.5: MRW-6 and 20 GUI lanes pinning `windows=13`); arm the 15 blocks with a single green reading after a second one.
 - Next saving, not applied: 94 pure batch lanes on 15 shared hosts cost about 63 s of boot and quit each (section 1.3).
 - For the owner (section 3): of the three operator lanes over 1,800 s CS-7 is now longhaul, B47 now takes 1,694 s (`2026-12-22_1649`), CS-6c waits for a flight to show its time after the December wait cuts, B16 stays on request (it claims nothing a daily or nightly lane does not), and 19 cheap green operator lanes moved to nightly on 2026-12-22 (28 registry values no daily or nightly lane claimed); DBR-1 and LFH-1 (two more values) wait for a second green flight.
 
 ---
 
-## AST3-DOCK-DOES-NOT-LATCH: AST-3's autopilot docking hangs at contact and the lane gives no result [FILED 2026-12-22 from the lane review; test fixture, low]
+## ~~WATCH-REFUSED-ON-STALE-BODY-50-120-KM~~: a ghost 50 to 120 km away was taken to be at the planet or moon it came from [FILED and FIXED 2026-12-22 from the lane review; watch, medium; green in V17M `2026-12-22_2314`]
+
+- Found by `V17M-laythe-vall-player-loop` (`2026-12-22_2111`, `_2112_a2` INVALID(driver-verdict-mismatch): Watch refused). The ghost was at Vall, 110 km from the ship there; the log reads `Watch same-body term: sameBody=F evidence=cache-current ghostBody=Jool activeBody=Vall cached=Jool zone=Visual`.
+- Cause: an unwatched ghost is hidden from 50 km on (`GhostPlaybackLogic.ApplyDistanceLodPolicy`) and a hidden ghost is not positioned, so its cached body stays what it was. The Watch check trusted that cache everywhere inside the Visual zone, which reaches 120 km. Past 120 km the ghost's own path already answered (WATCH-ENTRY-REFUSED-INSIDE-QUOTED-RANGE).
+- Fix: the zone pass stores whether it hid the ghost (`GhostPlaybackState.hiddenByZone`), and `WatchModeController.IsWatchBodyReadingCurrent` reads the cache only for a ghost that is not hidden. The same-body log line ends in `hidden=T|F`.
+
+---
+
+## WATCH-HOLD-END-MISSES-RELAUNCHED-COPY: when a watched mission loop starts again during the 3 s hold at its end, the watch never takes the new copy [FILED 2026-12-22 from the lane review; watch, loops, medium; not fixed]
+
+- Read off `V17M` `2026-12-22_2143` (PC log `logs\test-review-2026-12-21\V17M-2026-12-22_2143-KSP.log.gz`), confirmed in the code. The loop's line ended, the camera held; a clock jump put the next copy in the slot inside the hold; then `hold ended, mission through-line root #0 not spawned yet - waiting for next spawn`, and for the rest of the run `watch=active cycle=-1 targetMatches=False` with the ghost up to 2,514 km away.
+- Cause: the new copy's `RetargetToNewGhost` arrives while the watch holds (cycle -2) and is ignored. At the hold's end `WatchModeController.TryResolveOverlapRetarget` asks `GhostPlaybackEngine.IsUnitLineEndHeld`, which is true while the hold record exists, although the slot already holds the next copy: the record is only removed when the member is hidden again. So the watch waits for a spawn that already happened.
+- What the player gets: the camera is carried to the ghost each frame but its target stays the player's ship, and the ghost does not count as the watched one (cycle -1 against its own), so neither the 205 km cutoff nor the far watch takes over. It needs a loop of ONE recorded ship that starts again within 3 s of its end, or a warp or jump over the start.
+- Fix proposal: `IsUnitLineEndHeld` answers false once the slot's ghost has another cycle than the hold (`TryGetCoastingLineEndGhost` already compares them); the hold end then takes its existing `hold ended, now following cycle=N` branch, and `FarWatchController.Gaps` gets the right answer too. Unit test: hold asked for cycle N, slot at N+1, hold over -> follows N+1.
+- Mind the lanes: V-lanes that watch in cycle 1 and then `TimeJump` rely on the stuck watch. With the fix the far watch can take over between the jumps, and `TimeJump` is refused while it runs (`far-watch-active`); V15M's second watch (`already-watching`) and V17M's need a look first.
+
+---
+
+## ~~AST3-DOCK-DOES-NOT-LATCH~~: AST-3's autopilot docking hung at contact and the lane gave no result [FILED and FIXED 2026-12-22 from the lane review; test fixture, low]
 
 - `2026-12-22_1857` and `_1911_a2`: the approach is normal, then the ports sit 0.3 to 0.5 m apart without latching, MechJeb keeps pushing, the pair turns at about 3 degrees per second and the monopropellant runs out: INVALID(autopilot-flake). `2026-12-22_1623` and `2026-12-12_1542` hung the same way but docked in the end, on an orbit pushed into the atmosphere. 7 of 11 archived docks hung 60 s or longer; 5 of the last 12 flights passed.
 - Not a Parsek failure: the mission stops before the mining route is checked.
 - Letting go does not help: with the autopilot, RCS and SAS off for 3 x 30 s the ports stayed 0.38 and 0.34 m apart (`2026-12-22_1946`, `_1958_a2`; the mission step built for it is taken back).
-- Likely cause, from the fixture `ast-miner-lko` and not proven by a flight: the ore tank of each ship reaches past its own port face (the depot's by 0.25 m, the miner's by 0.13 m), so at most roll angles the side tanks touch before the ports close.
-- To do: move both ore tanks behind the port faces in `harness/tools/build_ast_klaw_fixtures.py`, rebuild the fixture, fly AST-3.
+- Cause, in the fixture `ast-miner-lko`: the ore tank of each ship reaches past its own port face (the depot's by 0.25 m, the miner's by 0.13 m), so at most roll angles the side tanks touch before the ports close.
+- Fix: `harness/tools/build_ast_klaw_fixtures.py` puts both ore tanks 0.1 m behind their port faces, the fixture is rebuilt. AST-3 `2026-12-22_2020`, `_2034` and `_2045` PASS attempt 1, docked within 1.6 s of contact each time.
 
 ---
 
@@ -616,6 +634,17 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
+## REAIM-MOON-LAUNCH: a looped mission from the Mun or Minmus to another planet is not aimed, or is aimed with its start out of place [FILED 2026-12-22 from weakness W3a (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), step S5 of track S; DESIGNED and measured 2026-12-22, not built; missions, re-aim, medium]
+
+- What happens, straight from the moon (from the pad or from orbit, also with a burn at a low Kerbin periapsis): the classifier refuses the flight (`target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)`), so a copy starts every 14 days, up to 20 at once, and each flies to where Duna was (719 to 864 of Duna's SOI radii off).
+- What happens with a Kerbin parking orbit on the way: the commit cuts the flight at the braking burn, the second row starts at Kerbin, and the loop is aimed as a Kerbin launch. It meets Duna, but the launch is snapped to Kerbin's day: the ghost leaves Minmus up to 41 of its SOI radii from where Minmus is (Mun: 9.8), and the pad has turned up to 168 degrees. No line says so.
+- Fix: design and build steps in `docs/dev/plans/plan-reaim-moon-launch.md`. In short: classify in the frame of the two planets, give each window its own launch time (whole moon orbits), wait whole revolutions round Minmus for its pad and round Kerbin for the window. Step 1 is DONE 2026-12-22: the lanes B49, B49K and B50 (mission `b49_moon_kerbin_planet`) flew green and their saves are the fixtures `minmus-duna-recorded`, `minmus-kpark-duna-recorded` and `mun-duna-recorded`; their loop lanes V49M, V49K and V50M are not built.
+- Not built on purpose: the Mun alone would line up with today's fixed cadence, but it drifts 2.3 days off the window per loop, would change the clock of a supply route built on such a flight, and would keep a loiter cut that breaks the place.
+- Also found (W3g): a looped aerocapture is aimed and keeps its ground, but neither turn takes it (`landing`, then `not-landing`), so its one-SOI jump at the target's edge stays. Plan section 9.
+- Tests: `ReaimMoonLaunchTests` (synthetic flights, `Generators/MoonLaunchFixture`) pins the refusal, the half-aimed case, the planner table and the W3g answers.
+
+---
+
 ## REAIM-SOI-EDGE-DEPARTURE-JUMP: a looped re-aimed interplanetary ghost jumps about one SOI radius where it leaves the launch planet, and its escape points the wrong way [FILED 2026-12-22 from weakness W1 (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), the launch side of REAIM-SOI-EDGE-ARRIVAL-JUMP; DESIGNED and measured headless 2026-12-22 (track S step S3), not built, not flown; missions, re-aim, map, medium]
 
 - What happens: each window's Sun leg starts at the launch planet's centre while the escape replays as recorded, so the icon and its line jump 84,000 km at Kerbin's SOI edge and the escape leaves 2 to 179 degrees off the new leg.
@@ -768,11 +797,21 @@ Progress 2026-12-22: the test install is written as the harness profile `modded-
 
 ---
 
-## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request ("launch sites and bases anywhere, colonies, launch-site mods"); list settled 2026-12-16 ("we will see later what we build"); nothing built; mods, launch sites, logistics, medium]
+## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request ("launch sites and bases anywhere, colonies, launch-site mods"); list settled 2026-12-16 ("we will see later what we build"); ranks 1 and 2 BUILT 2026-12-22 on the owner's word ("ok, start work on them"), branch `claude/project-thread-cmumzh` (1.0.6); mods, launch sites, logistics, medium]
 
 What: the ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/launch-site-mod-support-priority.md`. Order: 1 Kerbal Konstructs launch sites and site packs, 2 KSC Switcher, 3 Extraplanetary Launchpads and Simple Construction, 4 colony mods (MKS / Konstruction, Pathfinder, Kerbal Colonies), 5 Kerbal Konstructs facilities, 6 Ground Construction, 7 3D printing. Rulings: a launch site on another world is a free cargo source for supply routes like the KSC; a ship built at a base is its own new flight with the base as a claimed member; Kerbal Konstructs hangars only if players ask (README line until then); VesselMover not supported (later maybe detect it); in multiplayer the KSC may not be moved, only extended or replaced for all players.
 
-Next step when started (plan section 7): the two small fixes (every registered site for the put-away and pad rules, the KSC position read from the game), then one test install with Kerbal Konstructs, KerbinSide Remastered and Simple Construction and three lanes: a launch from a mod pad parked back on it, a route from a mod site, and a build at a base followed by a rewind.
+Ranks 1 and 2, built 2026-12-22 (plan section 9; `docs/parsek-flight-recorder-design.md` 13.1 "Which launch sites", `docs/parsek-logistics-supply-routes-design.md` "Launch sites"). Gaps as confirmed in the code: a ship parked on a Kerbal Konstructs pad came back as a real vessel on it after a rewind and its replay stood on the pad; the pad and runway circles were constants, so a moved KSC had none; a run launched from a pad on another world had no free cargo source; a ship that started from the ground of another world could carry the last launch's site name. Fix: `LaunchSiteRegistry` (the game's own list, `PSystemSetup.LaunchSites` and `SpaceCenterFacilities`), `LiveHomeSpaceCenter` (the live pad and runway spawn points), circles per body in `LaunchSiteExclusionZones` and `LaunchSiteOnlyGhost`, `IsLaunchSiteStart` for the route origin, `Route.OriginSiteName` for its label. xUnit `ModdedLaunchSiteTests`, `HomeSpaceCenterTests`, `LaunchAreaTests`; in-game `ModdedLaunchSites`; lanes KKS-1 and KSW-1 on the new install `modded-sites`, both red on main and green on the fix (2026-12-22, `_2205` and `_2303`).
+
+Not measured: a Kerbal Konstructs site that is a runway, a site pack with many sites (KerbinSide Remastered), and Real Solar System with KSC Switcher.
+
+Next step when it resumes: rank 3, one test install with Simple Construction and a lane for a build at a base followed by a rewind.
+
+## KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND: opening a Kerbal Konstructs launch site is paid again after a rewind to before the purchase [FILED 2026-12-22 from the code reading for LAUNCH-SITE-MOD-SUPPORT-PRIORITY, not flown; career, mods, small]
+
+Kerbal Konstructs charges a site's opening cost with `Funding.AddFunds(-OpenCost, TransactionReasons.Cheating)` (`src/UI/BaseManager.cs`, `BaseBossFlight.cs`). Parsek files every change under that reason as a Cheat row (`LiveOnlyIncome`, owner ruling 2026-12-07) and keeps it across a rewind, while the mod's own record of the open site is in its scenario node and rolls back. So after a rewind to before the purchase the money leaves again when the clock reaches it, the site is closed, and opening it again is a second payment. It also shows on the Timeline as a cheat. Only careers, and only sites with a cost.
+
+What a fix would need: telling that charge apart from a debug-menu cheat (both carry the same stock reason) and then booking it like a building upgrade, with the site opened again when the clock reaches it, or dropping the row on a rewind like the mod's own record. Until then it is a stated limit (user guide "Other Mods and Rewinds", `docs/dev/mod-compatibility-notes.md`).
 
 ---
 
@@ -1539,3 +1578,5 @@ Seen while proving step 2: three optimizer rules no fixture sweep catches when b
 10. ~~Read the fixture texts without stock's `ConfigNode` reader.~~ Done 2026-12-22, after main's new fixtures took two sweeps past 10 s on a GitHub runner. Two thirds of the first sweep of a process was stock's culture-aware line search. `FixtureCorpus.LoadNode` reads a plain file by the same rules several times faster, leaves out the vessels of a save, and hands any other form to stock; `FixtureCorpusReaderTests` compares the two on one file in 12, and every file was compared once. The profile sweep went from 14 to 8 s; `RecordingLayoutFixtureSweepTests`, whose time is production's own snapshot parse, runs in three parts of at most 5 s. `TrajectorySidecarV2Tests` writes 960 files through the safe write, each flushed to the device, and took 12 to 19 s on the PC runner while KSP flew; it now writes them to the memory disk.
 
 Steps 7 to 9 together, whole suite, three shards on the same 4-core cloud box: 860 s of test time to 303 s, 321 s of wall to 116 s, 7.1 GB of peak memory to 3.8 GB. Two shards take 178 s and 3.1 GB, so the PC now runs two (it ran one because two took 6.7 GB against its 6 GB throttle).
+
+2026-12-22, one more: `GhostSeamHandoverTests.Fixtures_TheRefusalsOfEveryPair` ran 13.8 s and then 27.8 s on a busy PC runner and failed PR #3464. It read every fixture's snapshots with their parts to compare 79 pairs; it now reads the snapshots of those pairs only (9.3 s to 4.4 s alone on the 4-core cloud box, same counts asserted).
