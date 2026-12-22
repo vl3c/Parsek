@@ -355,6 +355,7 @@ namespace Parsek.Tests
             new HashSet<PartEventType>
             {
                 PartEventType.RCSNozzles, PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped,
+                PartEventType.ModuleClipPlayed,
             };
 
         /// <summary>
@@ -387,14 +388,18 @@ namespace Parsek.Tests
             AssertTranscript(expected.ToArray());
         }
 
-        /// <summary>The mod spin pair (49, 50), on a ghost with nothing to turn, reports
-        /// no-family-state on its own surface.</summary>
+        /// <summary>The mod spin pair (49, 50) and the mod clip (51), on a ghost with nothing to
+        /// move, report no-family-state on their own surfaces.</summary>
         [UnityEntryFact]
-        public void ModuleSpin_OneEventOnAnEmptyLiveGhost_TalliesTheModuleSpinArm()
+        public void ModuleMotion_OneEventOnAnEmptyLiveGhost_TalliesItsOwnArm()
         {
             var expected = new List<string>();
-            foreach (PartEventType type in new[] { PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped })
+            foreach (PartEventType type in new[]
             {
+                PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped, PartEventType.ModuleClipPlayed,
+            })
+            {
+                string surface = type == PartEventType.ModuleClipPlayed ? "module-clip" : "module-spin";
                 var state = new GhostPlaybackState
                 {
                     ghost = FakeLiveGhost(),
@@ -404,7 +409,7 @@ namespace Parsek.Tests
                 expected.Add("CALL " + type + " #9 ut=100 transient=True cursor=0 transitions=null logical=2");
                 expected.Add("LOG [Parsek][VERBOSE][Flight] Applied 1 part events for ghost #9 (evtIdx now 1)");
                 expected.Add("LOG [Parsek][VERBOSE][GhostPartEvents] apply family=" + type
-                    + " surface=module-spin rec=9 pid=100000 applied=0 skipped=1 reason=no-family-state");
+                    + " surface=" + surface + " rec=9 pid=100000 applied=0 skipped=1 reason=no-family-state");
                 expected.Add("RET cursor=1 transitions=null logical=2");
                 expected.Add("KEYS Flight|part-events-9");
             }

@@ -8,7 +8,8 @@ namespace Parsek
     /// event family records it.</summary>
     internal enum ModPartStateFamily
     {
-        /// <summary>A deploy clip: DeployableExtended / DeployableRetracted, written when the clip has ended.</summary>
+        /// <summary>A deploy clip: DeployableExtended / DeployableRetracted, written when the module's
+        /// state flips: at the clip's end, or at its start for a <see cref="ModPartModuleRow.startMarked"/> row.</summary>
         Deploy,
         /// <summary>A shroud: ShroudJettisoned once.</summary>
         Shroud,
@@ -63,6 +64,37 @@ namespace Parsek
         /// <summary>Deploy rows: a bool field that is true while the part's spin parts turn
         /// (<see cref="ModPartModuleTable.TryGetSpinPart"/>). Null for none.</summary>
         internal string spinField;
+        /// <summary>The saved field standing for <see cref="spinField"/>, which the module does not save
+        /// itself. Null when it saves it.</summary>
+        internal string savedSpinField;
+        /// <summary>What <see cref="spinField"/> turns, by the module; null when it goes by part name
+        /// (<see cref="ModPartModuleTable.TryGetSpinPart"/>).</summary>
+        internal ModSpinBodyRow[] spinBodies;
+
+        /// <summary>Deploy rows: the state flips when the motion STARTS (a button press), so the ghost
+        /// plays the clip from the event on. False: the flip is the motion's end.</summary>
+        internal bool startMarked;
+        /// <summary>Deploy rows: the config field with the clip's playing speed. Null for 1.</summary>
+        internal string speedField;
+        /// <summary>Deploy rows: a config bool; True means the module only ever plays its clip once and
+        /// never deploys, so the clip is no deploy pose.</summary>
+        internal string oneWayField;
+
+        /// <summary>Deploy rows: a config field naming a second clip the deploy plays with the first (the
+        /// door of a bay). A ghost part has one deploy pose, so a module that names one is not
+        /// covered yet (todo SECOND-ANIMATION-OF-A-PART). Null for none.</summary>
+        internal string secondClipField;
+
+        /// <summary>Deploy rows: a saved bool that is True while the part is broken: DeployableBroken,
+        /// and no deploy opinion. Null for none.</summary>
+        internal string brokenField;
+        /// <summary>The objects not shown while broken, and not until the first deploy or shroud
+        /// jettison (<see cref="DeployableGhostInfo.stowedObjects"/>).</summary>
+        internal string[] hiddenObjects;
+
+        /// <summary>The module's other clips. The index is the recorded slot
+        /// (<see cref="PartEventType.ModuleClipPlayed"/>), so a new one goes last.</summary>
+        internal ModClipRow[] clips;
 
         /// <summary>The row applies only to a part that also carries this module. Null for any part.</summary>
         internal string requiresModule;
@@ -70,6 +102,8 @@ namespace Parsek
         /// <summary>Light rows: the shader property lit and the transform whose renderers carry it.</summary>
         internal string shaderProperty;
         internal string transformName;
+        /// <summary>Light rows with lamps of their own instead of one lit transform.</summary>
+        internal ModLampRow[] lamps;
 
         internal float StowedTime => deployedTime >= 0.5f ? 0f : 1f;
 
@@ -118,6 +152,53 @@ namespace Parsek
         internal bool secondMode;
     }
 
+    /// <summary>What moves a <see cref="ModClipRow"/>'s clip.</summary>
+    internal enum ModClipKind
+    {
+        /// <summary>Played through once per use, nothing saved: one event when it starts.</summary>
+        PlayOnce,
+        /// <summary>Holds a saved or readable level: an event when the level changes.</summary>
+        Held,
+        /// <summary>Loops while the part is deployed: follows the deploy events, nothing recorded.</summary>
+        DeployLoop,
+    }
+
+    /// <summary>One clip of a mod module beside its deploy clip.</summary>
+    internal sealed class ModClipRow
+    {
+        internal ModClipKind kind;
+        /// <summary>The config field naming the clip. A part that leaves it empty has no such clip.</summary>
+        internal string clipField;
+        internal float speed = 1f;
+        /// <summary>The config field multiplying <see cref="speed"/>. Null for none.</summary>
+        internal string speedField;
+        /// <summary>Held: the speed back towards 0. Loops: the speed of the unfinished turn after a
+        /// retract, and 0 leaves the clip at rest at once. 0 on a Held clip means <see cref="speed"/>.</summary>
+        internal float returnSpeed;
+
+        /// <summary>Held: the level is <see cref="levelField"/> over <see cref="limitField"/>.</summary>
+        internal string levelField;
+        internal string limitField;
+        /// <summary>Held: a bool instead of a level (0 or 1); not saved by the module.</summary>
+        internal string flagField;
+        /// <summary>Held: shown only while deployed: out after the deploy clip, back with the retract.</summary>
+        internal bool onlyWhileDeployed;
+
+        /// <summary>PlayOnce: only on a module whose <see cref="ModPartModuleRow.oneWayField"/> is True
+        /// (the same clip is a deploy clip on the others).</summary>
+        internal bool oneWayOnly;
+        /// <summary>DeployLoop: starts with the deploy clip instead of after it.</summary>
+        internal bool startsWithDeploy;
+    }
+
+    /// <summary>One lamp of a Light row: a glowing object and a Unity light, by model name.</summary>
+    internal sealed class ModLampRow
+    {
+        internal string glowTransform;
+        internal float glowR, glowG, glowB;
+        internal string lightTransform;
+    }
+
     /// <summary>One turning transform of a part: degrees per second about its own Z, and its ramp.</summary>
     internal sealed class ModSpinBodyRow
     {
@@ -125,6 +206,13 @@ namespace Parsek
         internal float degreesPerSecond;
         /// <summary>Degrees per second gained or lost each second.</summary>
         internal float acceleration;
+        /// <summary>Turns about its own Y instead of Z.</summary>
+        internal bool aboutY;
+        /// <summary>When the turning stops it goes on the SAME way at this rate to its rest angle.
+        /// 0: it stops by <see cref="acceleration"/> where it is.</summary>
+        internal float unwindRate;
+        /// <summary>Above 0: turns to this angle and stands; the stop brings it back the way it came.</summary>
+        internal float limitDegrees;
     }
 
     /// <summary>
@@ -143,6 +231,8 @@ namespace Parsek
         internal const string AdvancedColorChangerModuleName = "ModuleAdvancedColorChanger";
         internal const string SystemHeatColorAnimatorModuleName = "ModuleSystemHeatColorAnimator";
         internal const string SystemHeatRadiatorModuleName = "ModuleSystemHeatRadiator";
+        internal const string BathymetryModuleName = "DMBathymetry";
+        internal const string SigintModuleName = "DMSIGINT";
 
         internal static readonly ModPartModuleRow[] Rows =
         {
@@ -179,6 +269,83 @@ namespace Parsek
                 moduleName = AdvancedColorChangerModuleName, family = ModPartStateFamily.Light,
                 stateField = "animState", shaderProperty = "_EmissiveColor", transformName = "25mPodAdvanced",
             },
+            // DMagic Orbital Science. IsDeployed flips at the press, before the clip plays.
+            DMagicRow("DMModuleScienceAnimate", ScienceClips()),
+            DMagicRow("DMXRayDiffract", ScienceClips()),
+            DMagicRow("DMUniversalStorageScience", ScienceClips()),
+            DMagicRow("DMBioDrill", ScienceClips(new ModClipRow
+            {
+                kind = ModClipKind.PlayOnce, clipField = "verticalDrill", speedField = "animSpeed",
+            })),
+            // The scope turns once its doors are open and ends its turn before they close.
+            DMagicRow("DMReconScope", ScienceClips(new ModClipRow
+            {
+                kind = ModClipKind.DeployLoop, clipField = "loopingAnimName", returnSpeed = 4f,
+            })),
+            DMagicRow("DMSolarCollector", ScienceClips(CollectorLoop())),
+            DMagicRow("DMUniversalStorageSolarCollector", ScienceClips(CollectorLoop())),
+            DMagicRow("DMRoverGooMat", GooMatClips()),
+            DMagicRow("DMSoilMoisture", ScienceClips(), SoilMoistureArm()),
+            DMagicRow("DMUniversalStorageSoilMoisture", ScienceClips(), SoilMoistureArm()),
+            DMagicRow("DMAnomalyScanner", ScienceClips(new ModClipRow
+            {
+                kind = ModClipKind.Held, clipField = "camAnimate", flagField = "camDeployed",
+            }), new ModSpinBodyRow
+            {
+                transformName = "radarBaseArmNode0", degreesPerSecond = 40f, unwindRate = 60f, aboutY = true,
+            }),
+            DMagicSigintRow(),
+            // One module, two states: the clip and the lamps.
+            DMagicRow(BathymetryModuleName, ScienceClips()),
+            new ModPartModuleRow
+            {
+                moduleName = BathymetryModuleName, family = ModPartStateFamily.Light,
+                stateField = "lightsOn", shaderProperty = "_EmissiveColor", lamps = new[]
+                {
+                    // The glow is the colour the mod's 30-frame fade reaches, about 0.4 of its target.
+                    new ModLampRow
+                    {
+                        glowTransform = "redLightMaterial", glowR = 0.32f, glowG = 0.033f, glowB = 0.033f,
+                        lightTransform = "redLight",
+                    },
+                    new ModLampRow
+                    {
+                        glowTransform = "blueLightMaterial", glowR = 0.238f, glowG = 0.356f, glowB = 0.373f,
+                        lightTransform = "blueLight",
+                    },
+                },
+            },
+            new ModPartModuleRow
+            {
+                moduleName = "DMAsteroidScanner", family = ModPartStateFamily.Deploy,
+                stateField = "IsDeployed", clipField = "animationName", startMarked = true,
+                secondClipField = "USBayAnimation",
+                spinField = "fullyDeployed", savedSpinField = "IsDeployed", spinBodies = new[]
+                {
+                    new ModSpinBodyRow { transformName = "DishArmTransform", degreesPerSecond = 20f, unwindRate = 20f },
+                    new ModSpinBodyRow
+                    {
+                        transformName = "DishTransform", degreesPerSecond = 20f, limitDegrees = 45f, aboutY = true,
+                    },
+                },
+                clips = new[]
+                {
+                    new ModClipRow
+                    {
+                        kind = ModClipKind.DeployLoop, clipField = "yellowLight", startsWithDeploy = true,
+                        returnSpeed = 1f,
+                    },
+                },
+            },
+            new ModPartModuleRow
+            {
+                moduleName = "DMSeismicHammer", family = ModPartStateFamily.Deploy,
+                stateField = "IsDeployed", clipField = "animationName", startMarked = true, speedField = "animSpeed",
+                clips = new[]
+                {
+                    new ModClipRow { kind = ModClipKind.PlayOnce, clipField = "hammerAnimation", speed = 0.9f },
+                },
+            },
             // SystemHeat's radiator glow. The same animator paints fuel lights on other parts,
             // hence the required module.
             new ModPartModuleRow
@@ -188,7 +355,8 @@ namespace Parsek
             },
         };
 
-        private static readonly Dictionary<string, ModPartModuleRow> ByName = IndexRows();
+        private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];
+        private static readonly Dictionary<string, ModPartModuleRow[]> ByName = IndexRows();
 
         // Station Parts Expansion Redux's centrifuges: the turning ring and its counterweight, by
         // part name (runtime form). The ring ramps at 1, the counterweight at 2.
@@ -244,22 +412,109 @@ namespace Parsek
             };
         }
 
-        private static Dictionary<string, ModPartModuleRow> IndexRows()
+        // Every DMModuleScienceAnimate class: the one-way clip in slot 0, the two sample clips after it.
+        private static ModClipRow[] ScienceClips(params ModClipRow[] more)
         {
-            var index = new Dictionary<string, ModPartModuleRow>(StringComparer.Ordinal);
-            for (int i = 0; i < Rows.Length; i++) index[Rows[i].moduleName] = Rows[i];
+            var clips = new List<ModClipRow>
+            {
+                new ModClipRow
+                {
+                    kind = ModClipKind.PlayOnce, clipField = "animationName", speedField = "animSpeed",
+                    oneWayOnly = true,
+                },
+                SampleClip("sampleAnim"),
+                SampleClip("indicatorAnim"),
+            };
+            clips.AddRange(more);
+            return clips.ToArray();
+        }
+
+        private static ModClipRow SampleClip(string field) => new ModClipRow
+        {
+            kind = ModClipKind.Held, clipField = field, speedField = "animSpeed",
+            levelField = "experimentNumber", limitField = "experimentLimit",
+        };
+
+        // The rover Goo and Materials bays bring their samples out behind the doors.
+        private static ModClipRow[] GooMatClips()
+        {
+            ModClipRow[] clips = ScienceClips();
+            clips[1] = new ModClipRow
+            {
+                kind = ModClipKind.Held, clipField = "sampleAnim", speed = 1.5f, returnSpeed = 2f,
+                levelField = "experimentNumber", limitField = "experimentLimit", onlyWhileDeployed = true,
+            };
+            return clips;
+        }
+
+        private static ModClipRow CollectorLoop() => new ModClipRow
+        {
+            kind = ModClipKind.DeployLoop, clipField = "loopingAnim", startsWithDeploy = true, returnSpeed = 1f,
+        };
+
+        private static ModSpinBodyRow SoilMoistureArm() => new ModSpinBodyRow
+        {
+            transformName = "armBase", degreesPerSecond = 20f, unwindRate = 50f,
+        };
+
+        private static ModPartModuleRow DMagicRow(
+            string moduleName, ModClipRow[] clips, params ModSpinBodyRow[] spinBodies)
+            => new ModPartModuleRow
+            {
+                moduleName = moduleName, family = ModPartStateFamily.Deploy,
+                stateField = "IsDeployed", clipField = "animationName", startMarked = true,
+                speedField = "animSpeed", oneWayField = "oneWayAnimation", clips = clips,
+                secondClipField = "bayAnimation",
+                spinField = spinBodies.Length > 0 ? "fullyDeployed" : null,
+                savedSpinField = spinBodies.Length > 0 ? "IsDeployed" : null,
+                spinBodies = spinBodies.Length > 0 ? spinBodies : null,
+            };
+
+        private static ModPartModuleRow DMagicSigintRow()
+        {
+            ModPartModuleRow row = DMagicRow(SigintModuleName, ScienceClips());
+            row.brokenField = "broken";
+            row.hiddenObjects = new[]
+            {
+                "dish_Mesh.000", "dish_Mesh.001", "dish_Mesh.002", "dish_Mesh.003",
+                "focalColumn", "dishCenter", "focalHead",
+            };
+            return row;
+        }
+
+        private static Dictionary<string, ModPartModuleRow[]> IndexRows()
+        {
+            var index = new Dictionary<string, ModPartModuleRow[]>(StringComparer.Ordinal);
+            for (int i = 0; i < Rows.Length; i++)
+            {
+                string name = Rows[i].moduleName;
+                if (index.ContainsKey(name)) continue;
+                index[name] = Array.FindAll(Rows, r => r.moduleName == name);
+            }
             return index;
         }
 
-        /// <summary>The row of a module name; false for every stock module.</summary>
-        internal static bool TryGetRow(string moduleName, out ModPartModuleRow row)
-        {
-            row = null;
-            return !string.IsNullOrEmpty(moduleName) && ByName.TryGetValue(moduleName, out row);
-        }
+        /// <summary>Whether the table covers the module; false for every stock module.</summary>
+        internal static bool Covers(string moduleName)
+            => !string.IsNullOrEmpty(moduleName) && ByName.ContainsKey(moduleName);
+
+        /// <summary>The rows of a module name, one per family; empty for every stock module.</summary>
+        internal static ModPartModuleRow[] RowsOf(string moduleName)
+            => !string.IsNullOrEmpty(moduleName) && ByName.TryGetValue(moduleName, out ModPartModuleRow[] rows)
+                ? rows : NoRows;
 
         internal static bool TryGetRow(string moduleName, ModPartStateFamily family, out ModPartModuleRow row)
-            => TryGetRow(moduleName, out row) && row.family == family;
+        {
+            ModPartModuleRow[] rows = RowsOf(moduleName);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                if (rows[i].family != family) continue;
+                row = rows[i];
+                return true;
+            }
+            row = null;
+            return false;
+        }
 
         /// <summary>The turning transforms of a part, by its runtime name.</summary>
         internal static bool TryGetSpinPart(string partName, out ModSpinBodyRow[] bodies)
@@ -269,24 +524,30 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The row that applies to module <paramref name="moduleIndex"/> of a part, given the
-        /// part's module names. Pure half of the one-owner rules the recorders, the snapshot
+        /// The row of <paramref name="family"/> that applies to module <paramref name="moduleIndex"/> of
+        /// a part, given the part's module names. Pure half of the one-owner rules the recorders, the snapshot
         /// reader and the ghost builder share: the first module of a family owns it, and only where
         /// no stock module of the family does. A part's ghost has one deploy pose, one shroud
-        /// state, one lamp and one glow, so a second module of a family has nothing to drive.
+        /// state, one lamp and one glow, so a second module of a family has nothing to drive. Two
+        /// DMagic modules (<see cref="ModPartModuleRow.startMarked"/>) on one part share its clip, each
+        /// with a state of its own, so neither owns it (todo SECOND-ANIMATION-OF-A-PART).
         /// </summary>
         internal static bool TryGetOwningRow(
-            IList<string> moduleNames, int moduleIndex, bool stockDeployFamily, out ModPartModuleRow row)
+            IList<string> moduleNames, int moduleIndex, ModPartStateFamily family, bool stockDeployFamily,
+            out ModPartModuleRow row)
         {
             row = null;
             if (moduleNames == null || moduleIndex < 0 || moduleIndex >= moduleNames.Count
-                || !TryGetRow(moduleNames[moduleIndex], out ModPartModuleRow found))
+                || !TryGetRow(moduleNames[moduleIndex], family, out ModPartModuleRow found))
                 return false;
             if (found.requiresModule != null && !moduleNames.Contains(found.requiresModule)) return false;
-            switch (found.family)
+            switch (family)
             {
                 case ModPartStateFamily.Deploy:
                     if (stockDeployFamily) return false;
+                    for (int i = 0; found.startMarked && i < moduleNames.Count; i++)
+                        if (i != moduleIndex && TryGetRow(moduleNames[i], family, out ModPartModuleRow other)
+                            && other.startMarked) return false;
                     break;
                 case ModPartStateFamily.Shroud:
                     if (moduleNames.Contains("ModuleJettison")) return false;
@@ -299,7 +560,7 @@ namespace Parsek
                     break;
             }
             for (int i = 0; i < moduleIndex; i++)
-                if (TryGetRow(moduleNames[i], found.family, out _)) return false;
+                if (TryGetRow(moduleNames[i], family, out _)) return false;
             row = found;
             return true;
         }
@@ -326,7 +587,7 @@ namespace Parsek
         /// <summary>The member of that name on the instance's type or a base type; null when there is none.</summary>
         internal static ModPartMember Resolve(object instance, string name)
         {
-            if (instance == null || string.IsNullOrEmpty(name)) return null;
+            if (instance == null || string.IsNullOrEmpty(name) || IsForbidden(name)) return null;
             for (Type t = instance.GetType(); t != null && t != typeof(object); t = t.BaseType)
             {
                 FieldInfo f = t.GetField(name, InstanceMembers);
@@ -336,6 +597,15 @@ namespace Parsek
             }
             return null;
         }
+
+        /// <summary>
+        /// Never read: DMagic's DMSoilMoisture implements IScalarModule.OnStop with a getter that
+        /// returns itself, and a stack overflow ends KSP (no catch sees it). Covers the explicit
+        /// interface form too ("IScalarModule.OnStop").
+        /// </summary>
+        internal static bool IsForbidden(string name)
+            => string.Equals(name, "OnStop", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith(".OnStop", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>The value as invariant text; null when it is null or cannot be read.</summary>
         internal string ReadText(object instance)

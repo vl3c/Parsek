@@ -85,6 +85,9 @@ namespace Parsek
         /// <summary>A covered mod module's spin flag (<see cref="ModPartModuleRow.spinField"/>): the
         /// centrifuge was turning when the snapshot was taken.</summary>
         public bool? modSpinning;
+        /// <summary>A covered mod module's saved clip levels (<see cref="ModClipRow.levelField"/>), as
+        /// (slot, saved number): the number that means the clip's end is the part prefab's. Null for none.</summary>
+        public List<KeyValuePair<int, float>> modClipNumbers;
         /// <summary>Per-servo poses in robotic-ordinal order. Null when the part carries no readable robotic pose.</summary>
         public List<SnapshotRoboticPose> roboticPoses;
 
@@ -105,6 +108,7 @@ namespace Parsek
             || lightBlinkRate.HasValue
             || colorChangerOn.HasValue
             || modSpinning.HasValue
+            || (modClipNumbers != null && modClipNumbers.Count > 0)
             || (roboticPoses != null && roboticPoses.Count > 0);
     }
 
@@ -403,20 +407,37 @@ namespace Parsek
             List<string> names = SnapshotModuleNames(modules);
             for (int i = 0; i < modules.Length; i++)
             {
-                if (!ModPartModuleTable.TryGetOwningRow(names, i, stockDeployFamily, out ModPartModuleRow row))
-                    continue;
-                ModPartStateRead read = row.ReadSaved(modules[i]);
-                bool? state = read == ModPartStateRead.On ? true
-                    : read == ModPartStateRead.Off ? false : (bool?)null;
-                if (row.family == ModPartStateFamily.Light)
-                    baseline.colorChangerOn = state;
-                else if (row.family == ModPartStateFamily.Deploy)
-                {
-                    baseline.animateGenericDeployed = state;
-                    if (row.spinField != null
-                        && TryParseSnapshotBool(modules[i].GetValue(row.spinField), out bool spinning))
-                        baseline.modSpinning = spinning;
-                }
+                ModPartModuleRow[] rows = ModPartModuleTable.RowsOf(names[i]);
+                for (int r = 0; r < rows.Length; r++)
+                    if (ModPartModuleTable.TryGetOwningRow(
+                        names, i, rows[r].family, stockDeployFamily, out ModPartModuleRow row))
+                        ReadSnapshotModPartModule(modules[i], row, baseline);
+            }
+        }
+
+        private static void ReadSnapshotModPartModule(
+            ConfigNode module, ModPartModuleRow row, SnapshotPartBaseline baseline)
+        {
+            ModPartStateRead read = row.ReadSaved(module);
+            bool? state = read == ModPartStateRead.On ? true
+                : read == ModPartStateRead.Off ? false : (bool?)null;
+            if (row.family == ModPartStateFamily.Light)
+                baseline.colorChangerOn = state;
+            if (row.family != ModPartStateFamily.Deploy) return;
+
+            baseline.animateGenericDeployed = state;
+            if (row.brokenField != null
+                && TryParseSnapshotBool(module.GetValue(row.brokenField), out bool broken) && broken)
+                baseline.deployableBroken = true;
+            string spinField = row.savedSpinField ?? row.spinField;
+            if (spinField != null && TryParseSnapshotBool(module.GetValue(spinField), out bool spinning))
+                baseline.modSpinning = spinning;
+            for (int c = 0; row.clips != null && c < row.clips.Length; c++)
+            {
+                if (row.clips[c].levelField == null
+                    || !TryParseSnapshotFloat(module.GetValue(row.clips[c].levelField), out float number)) continue;
+                if (baseline.modClipNumbers == null) baseline.modClipNumbers = new List<KeyValuePair<int, float>>();
+                baseline.modClipNumbers.Add(new KeyValuePair<int, float>(c, number));
             }
         }
 
@@ -441,7 +462,7 @@ namespace Parsek
         private static bool HasTableModule(ConfigNode[] modules)
         {
             for (int i = 0; i < modules.Length; i++)
-                if (ModPartModuleTable.TryGetRow(modules[i]?.GetValue("name"), out _)) return true;
+                if (ModPartModuleTable.Covers(modules[i]?.GetValue("name"))) return true;
             return false;
         }
 
@@ -464,8 +485,7 @@ namespace Parsek
             if (modules == null || !HasTableModule(modules)) return ModPartStateRead.Unreadable;
             List<string> names = SnapshotModuleNames(modules);
             for (int i = 0; i < modules.Length; i++)
-                if (ModPartModuleTable.TryGetOwningRow(names, i, stockDeployFamily, out ModPartModuleRow row)
-                    && row.family == family)
+                if (ModPartModuleTable.TryGetOwningRow(names, i, family, stockDeployFamily, out ModPartModuleRow row))
                     return row.ReadSaved(modules[i]);
             return ModPartStateRead.Unreadable;
         }

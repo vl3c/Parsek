@@ -1481,6 +1481,8 @@ namespace Parsek
                 lightsOn = lightsOn,
                 spinningParts = spinningParts,
                 heatLevels = animateHeatLevels,
+                brokenDeployables = brokenDeployables,
+                clipLevels = modClipLevels,
             }, Planetarium.GetUniversalTime(), ActivePollSink);
         }
 

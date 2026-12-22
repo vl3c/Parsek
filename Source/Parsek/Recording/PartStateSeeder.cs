@@ -89,6 +89,7 @@ namespace Parsek
                 $"animGeneric={sets.deployedAnimateGenericModules.Count} heat={sets.animateHeatLevels.Count} " +
                 $"engines={sets.activeEngineKeys.Count} rcs={sets.activeRcsKeys.Count} " +
                 $"converters={sets.activeConverterParts.Count} damagedWheels={sets.damagedWheelParts.Count} spinning={(sets.spinningParts != null ? sets.spinningParts.Count : 0)} " +
+                $"modClips={(sets.modClipLevels != null ? sets.modClipLevels.Count : 0)} " +
                 $"evaJetpack={sets.jetpackDeployedParts.Count} evaRagdoll={sets.ragdollParts.Count}");
         }
 
@@ -761,6 +762,25 @@ namespace Parsek
                 }
             }
 
+            // modClipLevels: the clip slot as moduleIndex, the level held as value.
+            if (sets.modClipLevels != null && sets.modClipLevels.Count > 0)
+            {
+                var clipKeys = new List<ulong>(sets.modClipLevels.Keys);
+                clipKeys.Sort();
+                for (int k = 0; k < clipKeys.Count; k++)
+                {
+                    FlightRecorder.DecodeEngineKey(clipKeys[k], out uint pid, out int slot);
+                    float level = sets.modClipLevels[clipKeys[k]];
+                    events.Add(new PartEvent
+                    {
+                        ut = startUT, partPersistentId = pid, eventType = PartEventType.ModuleClipPlayed,
+                        partName = NameFor(pid), value = level, moduleIndex = slot,
+                    });
+                    ParsekLog.Verbose(logTag, $"Seed event: ModuleClipPlayed pid={pid} slot={slot} " +
+                        $"part='{NameFor(pid)}' level={level.ToString("F2", CultureInfo.InvariantCulture)}");
+                }
+            }
+
             // realChuteCanopyStates: the same rule per canopy, the canopy index as moduleIndex.
             if (sets.realChuteCanopyStates != null && sets.realChuteCanopyStates.Count > 0)
             {
@@ -1203,6 +1223,9 @@ namespace Parsek
         public HashSet<ulong> deployedRobotArmScannerModules = new HashSet<ulong>();
         /// <summary>Pids whose own spin module turns (<see cref="PartEventType.ModuleSpinStarted"/>).</summary>
         public HashSet<uint> spinningParts = new HashSet<uint>();
+        /// <summary>The held level of each mod clip not at rest (<see cref="PartEventType.ModuleClipPlayed"/>),
+        /// keyed <see cref="FlightRecorder.EncodeEngineKey"/>(pid, clip slot).</summary>
+        public Dictionary<ulong, float> modClipLevels = new Dictionary<ulong, float>();
         public Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
         public HashSet<ulong> activeEngineKeys = new HashSet<ulong>();
         public Dictionary<ulong, float> lastThrottle = new Dictionary<ulong, float>();

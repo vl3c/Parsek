@@ -327,6 +327,11 @@ namespace Parsek
                 if (sink.modSpins == null) sink.modSpins = new List<ModSpinGhostInfo>();
                 sink.modSpins.AddRange(part.modSpins);
             }
+            if (part.modClips != null)
+            {
+                if (sink.modClips == null) sink.modClips = new List<ModClipGhostInfo>();
+                sink.modClips.AddRange(part.modClips);
+            }
         }
 
         internal static GhostBuildResult CompleteTimelineGhostBuild(
@@ -1556,8 +1561,12 @@ namespace Parsek
                 partNode, prefab.partInfo?.partConfig, modelNode.transform, persistentId, partName,
                 ThrottleDrivenModuleIds(throttleGlowDrivers));
             if (hasModPartModules)
+            {
                 AppendModPartLight(prefab, modelRoot, modelNode.transform, cloneMap,
                     persistentId, partName, ref colorChangerInfos);
+                AppendModPartLamps(prefab, modelRoot, modelNode.transform, cloneMap,
+                    persistentId, partName, ref colorChangerInfos, ref lightInfo);
+            }
 
             // Material / active-state clips the live part holds at rest (the ion engine's glow,
             // ReStock's scanner screen): written after the heat, light and colour-changer infos
@@ -1574,6 +1583,12 @@ namespace Parsek
             // power. After the rest-state write, whose material clones it reuses.
             BuildNozzleGlows(prefab, partNode, modelRoot, modelNode.transform, cloneMap,
                 ref heatInfo, lightInfo, colorChangerInfos, throttleGlowDrivers, persistentId, partName);
+
+            // A mod module's other clips and hidden objects, after everything whose material clones
+            // they reuse.
+            if (hasModPartModules)
+                BuildModPartClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
+                    partName, deployableInfo, heatInfo, lightInfo, colorChangerInfos, ref synthesizedMotionInfos);
 
             // Procedural fairings: stock-built panel shell + stock truss / cap visibility rule
             fairingInfo = BuildFairingVisual(partNode, prefab, modelNode.transform, persistentId, partName);

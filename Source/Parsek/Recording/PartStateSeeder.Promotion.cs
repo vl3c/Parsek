@@ -109,6 +109,7 @@ namespace Parsek
                 case PartEventType.WheelRepaired:
                 case PartEventType.ModuleSpinStarted:
                 case PartEventType.ModuleSpinStopped:
+                case PartEventType.ModuleClipPlayed:
                 case PartEventType.LightOn:
                 case PartEventType.LightOff:
                 case PartEventType.LightBlinkEnabled:
@@ -178,6 +179,8 @@ namespace Parsek
             if (fact.hasWheelDamage) SetOn(shown.damagedWheelParts, pid, spawn.wheelDamaged);
             if (fact.hasModSpin && spawn.modSpinning.HasValue)
                 SetOn(shown.spinningParts, pid, spawn.modSpinning.Value);
+            if (fact.hasModBreak) SetOn(shown.brokenDeployables, pid, spawn.deployableBroken);
+            ApplySpawnModClips(shown, fact, spawn);
             if (fact.hasGear && spawn.gearDeployed.HasValue)
                 SetOn(shown.deployedGear, pid, spawn.gearDeployed.Value);
             if (fact.hasTrackedCargoBay && spawn.cargoBayOpen.HasValue)
@@ -209,6 +212,13 @@ namespace Parsek
                 FlightRecorder.DecodeEngineKey(heatKeys[i], out uint heatPid, out _);
                 if (heatPid == pid) shown.animateHeatLevels.Remove(heatKeys[i]);
             }
+            // A mod clip's level the snapshot does save is put back by ApplySpawnModClips.
+            var clipKeys = new List<ulong>(shown.modClipLevels.Keys);
+            for (int i = 0; i < clipKeys.Count; i++)
+            {
+                FlightRecorder.DecodeEngineKey(clipKeys[i], out uint clipPid, out _);
+                if (clipPid == pid) shown.modClipLevels.Remove(clipKeys[i]);
+            }
             if (fact.chuteOutsideSnapshotReader)
                 shown.parachuteStates.Remove(pid);
             if (!fact.deployableOutsideSnapshotReader) return;
@@ -219,6 +229,22 @@ namespace Parsek
                 if (module.Value == PromotionModuleFamily.RobotArmScanner)
                     shown.deployedRobotArmScannerModules.Remove(
                         FlightRecorder.EncodeEngineKey(pid, module.Key));
+            }
+        }
+
+        /// <summary>The mod clip levels the start snapshot saves, over the live part's own limits.</summary>
+        private static void ApplySpawnModClips(
+            PartTrackingSets shown, PromotionPartFacts fact, SnapshotPartBaseline spawn)
+        {
+            if (fact.savedModClips == null || spawn.modClipNumbers == null) return;
+            for (int i = 0; i < fact.savedModClips.Count; i++)
+            {
+                int slot = fact.savedModClips[i].Key;
+                int saved = spawn.modClipNumbers.FindIndex(n => n.Key == slot);
+                if (saved >= 0)
+                    ModClipEvents.SetLevel(shown.modClipLevels, FlightRecorder.EncodeEngineKey(fact.pid, slot),
+                        System.Math.Min(System.Math.Max(
+                            spawn.modClipNumbers[saved].Value / fact.savedModClips[i].Value, 0f), 1f));
             }
         }
 
@@ -363,6 +389,9 @@ namespace Parsek
                 case PartEventType.DeployableBroken:
                     shown.brokenDeployables.Add(pid);
                     shown.extendedDeployables.Remove(pid);
+                    if (fact.hasModBreak)
+                        foreach (int index in fact.moduleFamilies.Keys)
+                            shown.deployedAnimateGenericModules.Remove(FlightRecorder.EncodeEngineKey(pid, index));
                     break;
                 case PartEventType.GearDeployed:
                 case PartEventType.GearRetracted:
@@ -379,6 +408,11 @@ namespace Parsek
                 case PartEventType.ModuleSpinStarted:
                 case PartEventType.ModuleSpinStopped:
                     SetOn(shown.spinningParts, pid, evt.eventType == PartEventType.ModuleSpinStarted);
+                    break;
+                case PartEventType.ModuleClipPlayed:
+                    if (ModClipEvents.IsHeldLevel(evt.value))
+                        ModClipEvents.SetLevel(shown.modClipLevels,
+                            FlightRecorder.EncodeEngineKey(pid, evt.moduleIndex), evt.value);
                     break;
                 case PartEventType.LightOn:
                 case PartEventType.LightOff:
@@ -417,6 +451,8 @@ namespace Parsek
         private static void ApplyRecordedDeploy(
             PartTrackingSets shown, PromotionPartFacts fact, int moduleIndex, bool extended)
         {
+            // Any deploy opinion on a broken mod part is its repair.
+            if (fact.hasModBreak) shown.brokenDeployables.Remove(fact.pid);
             if (moduleIndex == 0 && fact.hasDeployable)
             {
                 shown.brokenDeployables.Remove(fact.pid);
@@ -532,6 +568,8 @@ namespace Parsek
                 hasShroud = p.FindModuleImplementing<ModuleJettison>() != null
                     || ModPartModulePoll.OwnsFamily(p, ModPartStateFamily.Shroud),
                 hasModSpin = ModPartModulePoll.HasSpinModule(p),
+                hasModBreak = ModPartModulePoll.HasBreakModule(p),
+                savedModClips = ModPartModulePoll.SavedClipLimits(p),
                 hasFairing = p.FindModuleImplementing<ModuleProceduralFairing>() != null,
                 hasSnapshotReadableLight = HasSnapshotReadableLight(p),
             };

@@ -25,7 +25,7 @@ namespace Parsek
         }
 
         internal static bool IsModPartVisualModuleName(string name)
-            => ModPartModuleTable.TryGetRow(name, out _)
+            => ModPartModuleTable.Covers(name)
                 || ModPartModuleTable.TryGetEngineClipRow(name, out _)
                 || string.Equals(name, ModPartModuleTable.PropSpinnerModuleName, StringComparison.Ordinal);
 
@@ -39,7 +39,8 @@ namespace Parsek
             bool stockDeploy = family == ModPartStateFamily.Deploy && FlightRecorder.HasDedicatedAnimateHandler(prefab);
             for (int m = 0; m < names.Count; m++)
             {
-                if (!ModPartModuleTable.TryGetOwningRow(names, m, stockDeploy, out row) || row.family != family) continue;
+                if (!ModPartModuleTable.TryGetOwningRow(names, m, family, stockDeploy, out row)
+                    || ModPartModulePoll.WaitsForSecondClip(row, prefab.Modules[m])) continue;
                 module = prefab.Modules[m];
                 return true;
             }
@@ -50,18 +51,22 @@ namespace Parsek
         /// <summary>
         /// A deploy row's clip, sampled at the row's own two ends (a Station Parts habitat is
         /// DEPLOYED at time 0). The recorder writes the event when the module says the motion is
-        /// over, so the event marks the end of it.
+        /// over, so the event marks the end of it, but a <see cref="ModPartModuleRow.startMarked"/>
+        /// row's marks its start.
         /// </summary>
         private static DeployableGhostInfo TryBuildModPartDeploy(
             Part prefab, Transform modelNode, uint persistentId, string partName)
         {
-            if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row))
+            if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row)
+                || ModPartModulePoll.IsOneWay(row, module))
                 return null;
             string clip = ResolveModPartClipName(row, module);
             DeployableGhostInfo info = ResolveSampledStatesToDeployableInfo(
                 SampleModPartClipStates(prefab, clip, row.StowedTime, row.deployedTime),
                 modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
-            if (info != null)
+            if (info != null && row.startMarked)
+                info.clipLengthSeconds = ResolveModPartClipSeconds(info.clipLengthSeconds, row.speedField, 1f, module);
+            else if (info != null)
                 StampEndMarkedDeployMotion(info, partName, persistentId, row.moduleName, 1f, 1f, 1f);
             else
                 LogModPartMiss(partName, persistentId, row.moduleName, $"clip '{clip ?? "<none>"}' moves nothing");
@@ -180,7 +185,8 @@ namespace Parsek
             Part prefab, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap,
             uint persistentId, string partName, ref List<ColorChangerGhostInfo> infos)
         {
-            if (!TryFindModPartModule(prefab, ModPartStateFamily.Light, out _, out ModPartModuleRow row)) return;
+            if (!TryFindModPartModule(prefab, ModPartStateFamily.Light, out _, out ModPartModuleRow row)
+                || row.lamps != null) return;
             var materials = new List<ColorChangerMaterialState>();
             Transform ghost = ResolveModPartTransform(row.transformName, modelRoot, modelNode, cloneMap, out _);
             Renderer[] renderers = ghost != null ? ghost.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
@@ -249,7 +255,8 @@ namespace Parsek
             Dictionary<Transform, Transform> cloneMap, DeployableGhostInfo deployable, ModPartModuleRow row)
         {
             string name = prefab.partInfo != null ? prefab.partInfo.name : partName;
-            if (!ModPartModuleTable.TryGetSpinPart(name, out ModSpinBodyRow[] bodies))
+            ModSpinBodyRow[] bodies = row.spinBodies;
+            if (bodies == null && !ModPartModuleTable.TryGetSpinPart(name, out bodies))
             {
                 LogModPartMiss(partName, persistentId, row.moduleName, "no spin transforms are known for this part");
                 return null;
@@ -266,8 +273,9 @@ namespace Parsek
                 }
                 var body = new ModSpinBody
                 {
-                    t = t, restRotation = t.localRotation, axisLocal = Vector3.forward,
+                    t = t, restRotation = t.localRotation, axisLocal = bodies[b].aboutY ? Vector3.up : Vector3.forward,
                     degreesPerSecond = bodies[b].degreesPerSecond, acceleration = bodies[b].acceleration,
+                    unwindRate = bodies[b].unwindRate, limitDegrees = bodies[b].limitDegrees,
                 };
                 // A transform the deploy clip also turns spins from its deployed pose.
                 for (int i = 0; deployable != null && deployable.transforms != null && i < deployable.transforms.Count; i++)

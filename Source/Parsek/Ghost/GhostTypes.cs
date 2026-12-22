@@ -419,6 +419,16 @@ namespace Parsek
         public bool breakSubtreeHidden;
 
         /// <summary>
+        /// A mod dish's objects its module hides while the part is broken, and from launch until the
+        /// first deploy or shroud jettison (<see cref="ModPartModuleRow.hiddenObjects"/>). Null for
+        /// every other part.
+        /// </summary>
+        public List<Transform> stowedObjects;
+        public bool stowedObjectsHidden;
+        /// <summary>What the start snapshot shows.</summary>
+        public bool spawnStowedObjectsHidden;
+
+        /// <summary>
         /// Stock's full stowed -&gt; deployed motion time in seconds, set only for a family whose
         /// recorder poller emits its event when stock's motion ENDS (ModuleDeployablePart, gear,
         /// RetractableLadder, cargo bay, standalone ModuleAnimateGeneric): the clip at the
@@ -696,13 +706,16 @@ namespace Parsek
         public List<ConverterLoopGhostInfo> converterLoops;
         /// <summary>Parts a mod's own module turns: centrifuges and propellers.</summary>
         public List<ModSpinGhostInfo> modSpins;
+        /// <summary>The mod modules' clips beside their deploy clip.</summary>
+        public List<ModClipGhostInfo> modClips;
 
         internal bool IsEmpty =>
             (gimbals == null || gimbals.Count == 0)
             && (controlSurfaces == null || controlSurfaces.Count == 0)
             && (sunTrackers == null || sunTrackers.Count == 0)
             && (converterLoops == null || converterLoops.Count == 0)
-            && (modSpins == null || modSpins.Count == 0);
+            && (modSpins == null || modSpins.Count == 0)
+            && (modClips == null || modClips.Count == 0);
     }
 
     /// <summary>One transform's pose at one sampled phase of a looping animation clip.</summary>
