@@ -173,13 +173,14 @@ namespace Parsek.Tests
 
         /// <summary>Loads a fixture fresh, with snapshots but without their parts (the version 4
         /// judgment reads a snapshot's ORBIT; stored rows and versions 1 to 3 read none of it, and
-        /// reading the snapshots is most of a load), optionally forced to a version and
+        /// reading the snapshots is most of a load; a caller that compares whole snapshots asks for the
+        /// parts), optionally forced to a version and
         /// optimized.</summary>
-        internal static bool Load(string saveDir, int forceVersion, bool snapshots = true)
+        internal static bool Load(string saveDir, int forceVersion, bool snapshots = true, bool withoutParts = true)
         {
             OptimizerRepeatPassSweepTests.Reset();
             if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0) return false;
-            if (snapshots) LoadSnapshots(saveDir, withoutParts: true);
+            if (snapshots) LoadSnapshots(saveDir, withoutParts);
             if (forceVersion > 0)
             {
                 RecordingOptimizer.ForceSplitRuleVersionForTesting(RecordingStore.CommittedRecordings.ToList(), forceVersion);

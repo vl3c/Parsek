@@ -15,7 +15,7 @@ namespace Parsek.Tests
 
         // catches: a precomputed term that rounds differently from the expression it replaced.
         [Fact]
-        public void PositionAt_IsTheReferencePosition_BitForBit()
+        public void ConicMotion_IsTheReferencePosition_BitForBit()
         {
             var random = new Random(20261222);
             for (int i = 0; i < 20000; i++)
@@ -24,7 +24,7 @@ namespace Parsek.Tests
                 double mu = SplitRuleV4.BodyOf(c.Body).GravParameter;
                 double ut = c.Epoch + (random.NextDouble() - 0.3) * 1e7;
                 bool expected = ReferencePositionAt(c, ut, mu, out double rx, out double ry, out double rz);
-                bool actual = SplitRuleV4.PositionAt(c, ut, mu, out double x, out double y, out double z);
+                bool actual = new SplitRuleV4.ConicMotion(c, mu).At(ut, out double x, out double y, out double z);
                 Assert.True(expected == actual && Same(rx, x) && Same(ry, y) && Same(rz, z), "case " + i);
             }
         }
@@ -49,6 +49,24 @@ namespace Parsek.Tests
                 if (!expected) refused++; else if (refMet == null) none++; else met++;
             }
             Assert.True(met >= 10 && none >= 10, $"met={met} none={none} refused={refused}");
+        }
+
+        // catches: an odd element (a boundary eccentricity, zero, NaN, infinity) taking another way out.
+        [Fact]
+        public void TryEncounter_OddElements_AreTheReferenceAnswer()
+        {
+            var odd = new[] { 0, 0.8, 0.8000000000000002, 0.9999999999999999, 1, double.NaN, double.PositiveInfinity };
+            foreach (string parent in new[] { "Kerbin", "Mun", "Sun" })
+                foreach (double ecc in odd)
+                    foreach (double sma in new[] { 0, 7e5, 1.2e7, -7e5, double.NaN, double.PositiveInfinity })
+                        foreach (double mean in new[] { 0, double.NaN, double.NegativeInfinity })
+                        {
+                            var c = new SplitRuleV4.Conic { Sma = sma, Ecc = ecc, MeanAnomalyAtEpoch = mean, Epoch = 5000, Body = parent };
+                            bool expected = ReferenceTryEncounter(c, 6000, null, out string refMet, out double refUT);
+                            bool actual = SplitRuleV4.TryEncounter(c, 6000, null, out string gotMet, out double gotUT);
+                            Assert.True(expected == actual && refMet == gotMet && Same(refUT, gotUT),
+                                $"{parent} ecc={ecc:R} sma={sma:R} mean={mean:R}: {expected}/{refMet} became {actual}/{gotMet}");
+                        }
         }
 
         // catches: a reach band drawn too tight, which would lose a coast that only just meets the child.

@@ -621,17 +621,13 @@ namespace Parsek
 
         // ------------------------------------------------------------------ Kepler
 
-        /// <summary>The position of a conic around a body of gravitational parameter
-        /// <paramref name="mu"/> at <paramref name="ut"/>, in the conic's own inertial frame
-        /// (the same frame for every conic in the recorder's convention).</summary>
-        internal static bool PositionAt(Conic c, double ut, double mu, out double x, out double y, out double z)
-            => new ConicMotion(c, mu).At(ut, out x, out y, out z);
-
-        /// <summary>A conic with every term that does not depend on time already computed, for the
+        /// <summary>The motion of a conic around a body: its positions in the conic's own inertial
+        /// frame (the same frame for every conic in the recorder's convention). Every term that does
+        /// not depend on time is already computed, for the
         /// encounter test's thousands of steps. Each stored term is a whole left-to-right prefix or
         /// parenthesis of the original expression, so a position is the same to the last bit: the
         /// split rule version 4 reads it, and committed rows were cut by it.</summary>
-        private struct ConicMotion
+        internal struct ConicMotion
         {
             private readonly bool valid;
             private readonly double a, e, absA, n, m0, epoch, minor;
