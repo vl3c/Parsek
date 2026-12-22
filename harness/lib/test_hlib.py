@@ -11989,8 +11989,15 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
             "2026-11-30 (2026-11-30_2243, after a first flight red on a spec typo; "
             "todo WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH): WL-1's liftoff drive on "
             "duna-park-recorded, the launch-held loop's first copy on the pad at relaunchUt "
-            "+ 5 s and EnterWatchMode on the tree OK. Owes the tier call by measured "
-            "p50, not a human call",
+            "+ 5 s and EnterWatchMode on the tree OK. EXTENDED 2026-12-22 (todo "
+            "REAIM-LOOP-CLIMB-NOT-IN-WINDOW) with loop 1 watched across the top of the air; "
+            "owes that re-flight and the tier call by measured p50, not a human call",
+        "LH-2-reaim-later-loop-launch-burns.toml":
+            "operator by the reading-run discipline; AUTHORED 2026-12-22, NEVER FLOWN (tag "
+            "`pending-flight`; todos REAIM-CUT-PARKING-BURN-OFF-ORBIT, "
+            "REAIM-LOOP-CLIMB-NOT-IN-WINDOW): loop 1 of dres-orbit-recorded far-watched "
+            "through its parking burns, the parking orbit cut and the transfer burn. Red until "
+            "the position read is shifted like the draw; owes its first flight, not a human call",
         "RF-23-second-refly-hides-first-attempt.toml":
             "operator by the reading-run discipline; LIVE-PROVEN 2026-12-22 on its first flight "
             "(todo SECOND-REFLY-SHOWS-FIRST-ATTEMPT): a second Re-Fly of slot 0 of "

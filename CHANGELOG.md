@@ -10,8 +10,8 @@ Not released yet.
 
 ### Ghosts
 
-- **A looped flight to another planet now shows its climb from the pad and its launch burns** on
-  every run, not only the first. (REAIM-LOOP-CLIMB-NOT-IN-WINDOW)
+- **A looped flight to another planet now keeps its ship in view above the air and in the burns**
+  that follow, on every run. (REAIM-LOOP-CLIMB-NOT-IN-WINDOW)
 - **A looped flight to another planet burns on its parking orbit,** not hundreds of km off it, when
   the loop skips part of a long wait there. (REAIM-CUT-PARKING-BURN-OFF-ORBIT)
 - **The Tracking Station no longer shows ghosts of ships that docked, undocked or flew on later,**

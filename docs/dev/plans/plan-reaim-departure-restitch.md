@@ -283,6 +283,9 @@ Notes on what is built:
   (ruling R4b). A coast hole: refused by the unit decision. The pieces' link to the transfer member: set
   whenever either set is switched on. A recording named for a turn at both ends: the unit declines,
   `piece-not-turnable`.
+- P4's live lanes, not flown yet: LH-2 (dres-orbit, the parking burns and the burn after the cut) and
+  the second loop added to LH-1 (duna-park, the climb above the air). LH-2 is red until the position
+  read carries the cut's shift (todo REAIM-CUT-PARKING-BURN-OFF-ORBIT).
 - P5 must turn the launch orbits of the transfer member itself, and of any other member with its own Sun
   leg, in `BuildWindowSegments` / `ReplaceHeliocentricLeg`: pieces cover only recordings without one.
 - P5 must hand the window's segments to the map vessel of the early second ghost, still seeded from the
