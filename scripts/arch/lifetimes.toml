@@ -448,6 +448,11 @@ default = "process"
 reason = "the spawn carry's path cache, keyed on the seed's elements, the start UT, the boundary suppressions and every body's constants and position at the start UT; a path depends on nothing else, so no load makes an entry wrong"
 
 [[type]]
+name = "Parsek.LoopTurnBack"
+default = "process"
+reason = "the composed drawn-with key of a live anchor vessel, keyed by its pid; a key's text depends on nothing else, so no load makes an entry wrong"
+
+[[type]]
 name = "Parsek.OrbitClearance"
 default = "process"
 reason = "per-body deletion altitude bisected once from the body's pressure curve; celestial bodies do not change inside a KSP process"
