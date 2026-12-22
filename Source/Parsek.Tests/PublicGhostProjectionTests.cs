@@ -257,6 +257,7 @@ namespace Parsek.Tests
         /// <summary>Keys the ghost's sources name although the look does not need them from a snapshot.</summary>
         private static readonly Dictionary<string, string> NamedButCut = new Dictionary<string, string>
         {
+            { "MODULE/position", "a landing leg's own; the literal is the part's place" },
             { "PART/crew", "a kerbal's name; the relay of an own ghost counts its pilots, a rival's has no relay" },
             { "PART/state", "the literal is a module's key" },
             { "MODULE/deployAltitude", "the recorder's, for a chute it watches" },

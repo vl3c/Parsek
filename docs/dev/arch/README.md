@@ -916,7 +916,8 @@ rules is headless however long its leak list.
   format constants, the seat rules, the folder ports, the exchange's file
   names, hashes, standings and public state, the scan of the player's own standings, the
   checks and the plan of a new race, the child handler contract, the race gate's decision, the
-  race freeze and the look table. It names no game type and has no leaks. Only the floor, the UI and the entry layer may name it, and it names nothing above the
+  race freeze and the look table. It names no game type and has no leaks. Only
+  the floor, the UI and the entry layer may name it, and it names nothing above the
   floor (the `[forbidden]` edges in `modules.toml`, design 15.4).
 
 Left out, with the reason: **Rendering** (its share of methods is close to

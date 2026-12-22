@@ -332,8 +332,10 @@ namespace Parsek.Tests
             Assert.Equal("trajectory-no-body missing-body", string.Join(" ", Verdicts(rec)));
 
             rec = Flight();
+            rec.TrackSections.Clear();
             for (int i = 0; i <= RacePayloadLimits.MaxSpans; i++)
-                rec.OrbitSegments.Add(rec.OrbitSegments[0]);
+                rec.OrbitSegments.Add(new OrbitSegment
+                    { startUT = 40 + i, endUT = 41 + i, semiMajorAxis = 700000, bodyName = "Kerbin" });
             Assert.Equal("too-large too-large", string.Join(" ", Verdicts(rec)));
         }
 

@@ -1,11 +1,21 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
+    /// <summary>What lies under a name where a file was to be written.</summary>
+    internal enum RaceFileState
+    {
+        Absent,
+        /// <summary>A file with exactly the bytes of the write.</summary>
+        Same,
+        Other,
+        /// <summary>It cannot be read now.</summary>
+        Unknown,
+    }
+
     /// <summary>
     /// The local race directory of one save, <c>saves/&lt;save&gt;/Parsek/Race/</c>. The path is
     /// built here and not taken from <c>RecordingPaths</c>, because RaceWorld names the Recording
@@ -157,9 +167,10 @@ namespace Parsek
         /// <summary>
         /// Writes a file that must not exist yet, for both race folders: a temporary file beside it,
         /// flushed to the disk, then a rename, which the file system refuses when the name is taken
-        /// meanwhile. The folders it makes go to <paramref name="madeDirectories"/>, outermost first.
+        /// meanwhile. In a shared folder <paramref name="trail"/> does the rename and notes what was made;
+        /// null: the save's own folder.
         /// </summary>
-        internal static bool TryWriteNewFile(string path, byte[] bytes, List<string> madeDirectories, out string reason)
+        internal static bool TryWriteNewFile(string path, byte[] bytes, RaceWriteTrail trail, out string reason)
         {
             if (!MayWrite(out reason))
                 return false;
@@ -172,41 +183,52 @@ namespace Parsek
                     reason = RaceReadReasons.AlreadyExists;
                     return false;
                 }
-                MakeDirectories(Path.GetDirectoryName(path), madeDirectories);
+                MakeDirectories(Path.GetDirectoryName(path), trail?.Directories);
                 using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     stream.Write(bytes, 0, bytes.Length);
                     stream.Flush(true);
                 }
-                File.Move(temporary, path);
+                if (trail != null)
+                    trail.Rename(temporary, path, bytes);
+                else
+                    File.Move(temporary, path);
                 reason = null;
                 return true;
             }
             catch (Exception ex)
             {
+                trail?.AddTemporary(temporary);
                 TryDeleteFile(temporary);
                 // A network folder can report a failure for a rename that happened. The bytes hold
                 // this race's or player's own id, so the same bytes are this very write.
-                byte[] there = ReadIfAny(path);
-                if (there != null && there.SequenceEqual(bytes))
-                {
-                    reason = null;
-                    return true;
-                }
-                reason = there != null ? RaceReadReasons.AlreadyExists : ReasonOf(ex);
-                return false;
+                RaceFileState there = Compare(path, bytes);
+                reason = there == RaceFileState.Same ? null
+                    : there == RaceFileState.Other ? RaceReadReasons.AlreadyExists : ReasonOf(ex);
+                return reason == null;
             }
         }
 
-        private static byte[] ReadIfAny(string path)
+        internal static RaceFileState Compare(string path, byte[] bytes)
         {
             try
             {
-                return File.Exists(path) ? File.ReadAllBytes(path) : null;
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete))
+                {
+                    if (stream.Length != bytes.Length)
+                        return RaceFileState.Other;
+                    foreach (byte b in bytes)
+                    {
+                        if (stream.ReadByte() != b)
+                            return RaceFileState.Other;
+                    }
+                    return RaceFileState.Same;
+                }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                return new byte[0];
+                return ReasonOf(ex) == RaceReadReasons.NotFound ? RaceFileState.Absent : RaceFileState.Unknown;
             }
         }
 
@@ -215,11 +237,15 @@ namespace Parsek
             if (Directory.Exists(directory))
                 return;
             MakeDirectories(Path.GetDirectoryName(directory), made);
-            Directory.CreateDirectory(directory);
+            // Noted first: a folder can report a failure for a step that happened.
             made?.Add(directory);
+            Directory.CreateDirectory(directory);
         }
 
-        /// <summary>True when the file is not there afterwards.</summary>
+        /// <summary>
+        /// True when the file is not there afterwards. That its whole folder is out of reach reads the
+        /// same: in a shared folder the caller asks for the root too (<see cref="RaceWriteTrail"/>).
+        /// </summary>
         internal static bool TryDeleteFile(string path)
         {
             try

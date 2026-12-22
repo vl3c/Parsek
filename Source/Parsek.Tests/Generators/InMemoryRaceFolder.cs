@@ -180,10 +180,12 @@ namespace Parsek.Tests.Generators
         }
 
         internal static ConfigNode PlayerCfg(string playerId = LocalPlayerId, string name = "Vera", int look = 1,
-            int slot = 2, string joined = "2026-12-22T18:31:00Z")
+            int slot = 2, string joined = "2026-12-22T18:31:00Z", string raceId = null)
         {
             var node = new ConfigNode();
             node.AddValue("raceFormat", "1");
+            if (raceId != null)
+                node.AddValue("raceId", raceId);
             node.AddValue("playerId", playerId);
             node.AddValue("displayName", name);
             node.AddValue("look", look);

@@ -30,6 +30,15 @@ namespace Parsek
         internal const int SeatCount = RaceLinkCodec.MaxSiteSlot + 1;
         internal const int LookCount = 4;
 
+        /// <summary>
+        /// Whether a record in the race's folder is of this race. One that names another race has no
+        /// seat here; one that names none is this race's.
+        /// </summary>
+        internal static bool IsOfRace(PlayerManifest player, string raceId)
+        {
+            return player.RaceId == null || player.RaceId == raceId;
+        }
+
         /// <summary>By join time, ties by player id. The one order every seat rule uses.</summary>
         internal static List<PlayerManifest> OrderPlayers(IEnumerable<PlayerManifest> players)
         {
@@ -95,7 +104,7 @@ namespace Parsek
                     {
                         look = free;
                         settled[i] = new PlayerManifest(player.PlayerId, player.DisplayName, look,
-                            player.SiteSlot, player.JoinedRealTime);
+                            player.SiteSlot, player.JoinedRealTime, player.RaceId);
                     }
                 }
                 if (player.PlayerId != localPlayerId)

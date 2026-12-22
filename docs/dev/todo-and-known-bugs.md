@@ -5070,11 +5070,26 @@ Decided in it:
 - **All or nothing.** The new save first (stock's `GamePersistence.CreateNewGame`, the three local
   files, the race mark, `persistent.sfs` read back), then the shared folder, `race.cfg` last because
   it is what makes the folder a race. A step that fails removes the save and this create's own shared
-  files; `left-behind` is added to the reason when it could not. Only a crash of the game between
-  stock's first write of `persistent.sfs` and ours leaves something: an ordinary save with no race.
+  files; `left-behind` is added to the reason when it could not, a drive or share that dropped
+  included. A lock a sync program holds for a moment is waited out on the main thread, which stands
+  still for at most 150 ms per rename and per undo (the main menu, never a flight).
+- **What a crash of the game leaves**, because nothing undoes it. Before our write of
+  `persistent.sfs`: an ordinary save with no race. After it: a race save whose race is not in the
+  folder (`no-race:not-found`); the player deletes it, or creates again under another name. After the
+  shared `player.cfg` too: this player's record in `players/` as well, and Create then refuses that
+  folder (`folder-has-players`) until he empties it or names another one.
+- **Two players create in one synced folder at the same moment: both creates succeed,** because
+  neither PC sees the other's files yet. The sync program keeps one `race.cfg`. The player whose file
+  stays plays on and sees nothing of the other: `player.cfg` carries the `raceId`, so the other
+  record takes no seat, site, look or name in his race. The other player has a save whose folder
+  holds another race (`other-race`): nobody can join his race; he deletes that save and joins the
+  one in the folder. A record with no `raceId` counts as this race's.
 - **Nothing existing is touched.** A save folder or a race that is there is refused, shared files are
   created and never replaced, and an undo removes only what the same call wrote.
 - **Every write asks `RaceFreeze`.**
+- **A name reads back exactly as typed**, or the create is refused. One with an invisible character
+  (zero-width, direction mark, joiner, so a family emoji too) is refused as `race-name-invisible` or
+  `display-name-invisible`.
 - **Forty-three stock settings are the race's difficulty** (`RaceDifficulty`), quickload, revert to
   launch and revert to editor among them; a test compares the list with the stock classes.
 - **The part sets offered are the creator's installed ones** (owner, 2026-12-22): a request that

@@ -66,7 +66,8 @@ namespace Parsek
 
         /// <summary>
         /// Removes the files this object wrote and the folders it made for them, if they are empty.
-        /// Nothing else is ever removed. False when something of its own is still there.
+        /// Nothing else is ever removed. False when something of its own is still there, or the folder
+        /// is out of reach so that nobody can tell; asked again, it goes on from there.
         /// </summary>
         bool UndoWrites();
     }

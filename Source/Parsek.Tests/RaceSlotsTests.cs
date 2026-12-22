@@ -101,6 +101,30 @@ namespace Parsek.Tests
             Assert.Empty(none);
         }
 
+        // Two created a race in one synced folder at the same moment; this race.cfg is the one that stayed.
+        [Fact]
+        public void ACreatorWhoseRaceLost_TakesNoSeatInTheOneThatStayed()
+        {
+            const string lost = "race_ffffffffffffffffffffffffffffffff";
+            InMemoryRaceFolder shared = new InMemoryRaceFolder()
+                .WithPlayer(InMemoryRaceFolder.PlayerCfg(InMemoryRaceFolder.PlayerId('a'), "Ana", 0, 0, "2026-12-22T18:00:00Z", lost))
+                .WithPlayer(InMemoryRaceFolder.PlayerCfg(InMemoryRaceFolder.PlayerId('b'), "Ana", 0, 0, "2026-12-22T18:00:01Z", InMemoryRaceFolder.RaceId))
+                .WithPlayer(InMemoryRaceFolder.PlayerCfg(InMemoryRaceFolder.PlayerId('c'), "Cleo", 1, 1, "2026-12-22T18:05:00Z"));
+            RacePlayerFolders folders = RacePlayerFolders.Read(shared, InMemoryRaceFolder.RaceId);
+            Assert.Equal(new[] { InMemoryRaceFolder.PlayerId('a') }, folders.OtherRace);
+            Assert.Empty(folders.Refused);
+            List<PlayerManifest> ignored, seats = RaceSlots.RacePlayers(folders.Players, out ignored);
+            Assert.Equal("bc", Ids(seats));
+            Assert.Empty(ignored);
+            Assert.Equal(2, RaceSlots.FirstFreeSlot(seats));
+            RaceClash own = RaceSlots.ResolveClashes(seats, InMemoryRaceFolder.PlayerId('b'));
+            Assert.Null(own.SameSiteAs);
+            Assert.False(own.LookChanged);
+            Assert.False(RaceSlots.IsNameTaken(seats, "Ana", InMemoryRaceFolder.PlayerId('b')));
+            // Seen from the race that lost, the same records the other way round.
+            Assert.Equal("ac", Ids(RaceSlots.OrderPlayers(RacePlayerFolders.Read(shared, lost).Players)));
+        }
+
         [Fact]
         public void TwoOnOneSite_AreReportedToBoth_AndTheLaterOneIsNamed()
         {

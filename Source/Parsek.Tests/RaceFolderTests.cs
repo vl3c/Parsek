@@ -271,5 +271,128 @@ namespace Parsek.Tests
             Assert.StartsWith("frozen:", reason);
             Assert.Equal(new[] { "held", "held/x", "own", "own/b" }, Entries());
         }
+
+        [Fact]
+        public void Undo_WhileTheFolderIsOutOfReach_IsNotClean_AndCanBeFinished()
+        {
+            RaceSharedFolder shared = RaceSharedFolder.Open(root);
+            string reason;
+            Assert.True(shared.SafeWriteNew("players/p_1/player.cfg", Bytes, out reason), reason);
+            string away = root + "-away";
+            Directory.Move(root, away);
+            try
+            {
+                Assert.False(shared.UndoWrites());
+            }
+            finally
+            {
+                Directory.Move(away, root);
+            }
+            Assert.Equal(new[] { "players", "players/p_1", "players/p_1/player.cfg" }, Entries());
+            Assert.True(shared.UndoWrites());
+            Assert.Empty(Entries());
+        }
+
+        [Fact]
+        public void Undo_WhenAFolderInItIsGone_IsClean()
+        {
+            RaceSharedFolder shared = RaceSharedFolder.Open(root);
+            string reason;
+            Assert.True(shared.SafeWriteNew("players/p_1/player.cfg", Bytes, out reason), reason);
+            Directory.Delete(Path.Combine(root, "players"), true);
+            Assert.True(shared.UndoWrites());
+        }
+
+        private bool Write(RaceWriteTrail trail, out string reason)
+        {
+            return RaceFolder.TryWriteNewFile(Path.Combine(root, "race.cfg"), Bytes, trail, out reason);
+        }
+
+        [Fact]
+        public void ARenameThatHappened_AndReportsAFailure_IsTakenBack()
+        {
+            string reason;
+            var trail = new RaceWriteTrail(root, (from, to) => { File.Move(from, to); throw new IOException(); }, ms => { });
+            Assert.True(Write(trail, out reason), reason);
+            Assert.True(trail.Undo());
+            Assert.Empty(Entries());
+
+            // The file cannot even be read at that moment, so the write counts as failed.
+            FileStream held = null;
+            trail = new RaceWriteTrail(root, (from, to) =>
+            {
+                File.Move(from, to);
+                held = new FileStream(to, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                throw new IOException();
+            }, ms => { });
+            Assert.False(Write(trail, out reason));
+            Assert.Equal("io:IOException", reason);
+            Assert.False(trail.Undo());
+            Assert.Equal(new[] { "race.cfg" }, Entries());
+            held.Dispose();
+            Assert.True(trail.Undo());
+            Assert.Empty(Entries());
+        }
+
+        [Fact]
+        public void AnotherPlayersFileUnderTheName_IsKept()
+        {
+            string reason;
+            var trail = new RaceWriteTrail(root, (from, to) => { File.WriteAllText(to, "theirs"); File.Move(from, to); }, ms => { });
+            Assert.False(Write(trail, out reason));
+            Assert.Equal("already-exists", reason);
+            Assert.True(trail.Undo());
+            Assert.Equal("theirs", File.ReadAllText(Path.Combine(root, "race.cfg")));
+            Assert.Equal(new[] { "race.cfg" }, Entries());
+        }
+
+        [Fact]
+        public void ABriefLock_IsWaitedOut_AndALongOneIsNot()
+        {
+            string reason;
+            int locked = 2, waited = 0;
+            var trail = new RaceWriteTrail(root, (from, to) =>
+            {
+                if (locked-- > 0)
+                    throw new IOException();
+                File.Move(from, to);
+            }, ms => waited += ms);
+            Assert.True(Write(trail, out reason), reason);
+            Assert.Equal(30, waited);
+            Assert.True(trail.Undo());
+            Assert.Equal(30, waited);
+
+            waited = 0;
+            trail = new RaceWriteTrail(root, (from, to) => { throw new UnauthorizedAccessException(); }, ms => waited += ms);
+            Assert.False(Write(trail, out reason));
+            Assert.Equal("io:UnauthorizedAccessException", reason);
+            Assert.InRange(waited, 100, RaceWriteTrail.MaxWaitMs);
+            Assert.True(trail.Undo());
+            Assert.Empty(Entries());
+        }
+
+        [Fact]
+        public void AnUndo_ThatALongLockStops_CanBeFinished_FoldersToo()
+        {
+            var trail = new RaceWriteTrail(root, null, ms => { });
+            string path = Path.Combine(root, "players", "p_1", "player.cfg"), reason;
+            Assert.True(RaceFolder.TryWriteNewFile(path, Bytes, trail, out reason), reason);
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Assert.False(trail.Undo());
+            Assert.True(trail.Undo());
+            Assert.Empty(Entries());
+        }
+
+        [Fact]
+        public void AnUndo_WaitsForABriefLock()
+        {
+            FileStream held = null;
+            var trail = new RaceWriteTrail(root, null, ms => held.Dispose());
+            string reason;
+            Assert.True(Write(trail, out reason), reason);
+            held = new FileStream(Path.Combine(root, "race.cfg"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            Assert.True(trail.Undo());
+            Assert.Empty(Entries());
+        }
     }
 }
