@@ -33,7 +33,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 - Seam verbs (of 76 implemented): `CleanVessel`
 - Dimension values (2 of 254 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
-- In-game test categories (7 of 171 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `ModPartModules`, `PartParity`
+- In-game test categories (6 of 171 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`
 
 ## Lanes per family
 
@@ -767,7 +767,7 @@ Lanes per family (rows) per timeline operation (columns).
 | RecordingState | 327 | RF 28, V 22, FW 20, QL 19, LAB 14, EVA 13, MINE 13, VN 12, CS 11 +76 |
 | MissionMark | 308 | RW 28, EVA 17, LAB 17, MINE 13, SPW 11, CS 10, QL 9, RLH 9, IR 7 +96 |
 | StartRecording | 279 | RW 26, B 23, EVA 18, LAB 14, MINE 13, RLH 9, SPW 9, QL 8, VN 8 +76 |
-| RunTests | 259 | H 71, RW 27, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +64 |
+| RunTests | 260 | H 71, RW 27, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +64 |
 | CommitTree | 252 | RW 27, EVA 17, QL 12, MINE 10, L 9, SPW 9, VN 9, CS 8, LAB 8, B 7 +75 |
 | ListHandles | 230 | RF 23, QL 19, EVA 15, MINE 13, CI 12, SPW 11, VN 11, LAB 9, IR 7 +61 |
 | TimeJump | 156 | V 44, RVR 16, FW 11, RF 9, TP 8, QL 6, S 6, GUI 5, H 5, MINE 5 +28 |
@@ -836,7 +836,7 @@ Lanes per family (rows) per timeline operation (columns).
 
 ## Lanes per in-game test category
 
-Categories named by `RunTests` steps (`(all)`: a step with no category). 259 lanes run at least one batch.
+Categories named by `RunTests` steps (`(all)`: a step with no category). 260 lanes run at least one batch.
 
 | category | lanes | lane ids |
 |---|---|---|
@@ -928,6 +928,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 259 lan
 | MapView | 1 | H47-map-view |
 | MergeDialog | 1 | H63-merge-dialog-isolated |
 | MiningHarvest | 1 | MINE-5a-rover-live-drill-harvest-cap |
+| ModPartModules | 1 | PP-23-part-parity-sspx-states |
 | Optimizer | 1 | LT-2-long-tail-spacecenter |
 | OrbitSpawnClearance | 1 | OSC-1-orbit-spawn-clearance-lko |
 | OuterPlanetsReplay | 1 | OPM-1-outer-planets-replays |
@@ -2048,7 +2049,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | PP-20-part-parity-sspx-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
 | PP-21-part-parity-nf-structure-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
 | PP-22-part-parity-nf-power-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-23-part-parity-sspx-states | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| PP-23-part-parity-sspx-states | operator | eva2-lko-crewed | seam | Kerbin | warp | ModPartModules | AUTHORED 2026-12-22, NEVER FLOWN |
 | PP-24-part-parity-nf-structure-states | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
 | PP-25-part-parity-nf-power-states | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
 | PP-3-part-parity-states-stock | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-22 |

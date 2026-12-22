@@ -18,8 +18,8 @@ tier = "operator"
 # centrifuges (ModuleDeployableHabitat, ModuleDeployableCentrifuge) and the 32 adjustable
 # legs on the ten sspx-adjusting-base-* parts (ModuleAdjustableLeg) are plain PartModules,
 # and PartParityStateRules plans stock families and their subclasses only. A green run
-# therefore says nothing about them deployed: support for those modules brings its own
-# state family.
+# therefore says nothing about their look deployed; the closing ModPartModules batch checks
+# the ghost's clips and spin on them.
 #
 # `states=all` with no `contexts=` plans every orbit state case and no stowed one, so
 # nothing of PP-20 is repeated. Each case photographs the part beside three ghosts: the one
@@ -78,6 +78,8 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp23", op = "run", source = "StationPartsExpansionRedux", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp23", op = "run", source = "StationPartsExpansionRedux", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp23", op = "run", source = "StationPartsExpansionRedux", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The in-game cells of the mods' own moving modules (todo MOD-PART-MODULE-REPLAY).
+  { cmd = "RunTests",   args = { category = "ModPartModules" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -103,6 +105,8 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp23 elapsed=[0-9.]+s label=pp23 done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  # The in-game category (never flown: total pinned, the split regexed).
+  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ModPartModules scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -110,8 +114,8 @@ forbidden = [
 
 [runtime]
 # The step budgets: LoadGame 300, the warp 120, the reset 120, three 540 s run steps
-# (2160 s), plus the slower boot of the modded install.
-budgetSeconds = 2400
+# (2160 s), the in-game batch 300, plus the slower boot of the modded install.
+budgetSeconds = 2700
 
 [retry]
 policy = "none"

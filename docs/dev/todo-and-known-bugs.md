@@ -29,7 +29,7 @@ Fix: one table, `ModPartModuleTable` (`Source/Parsek/Recording/`), names each mo
 
 What a replayed stock radiator lost with SystemHeat: nothing in its motion. SystemHeat renames `ModuleActiveRadiator`, which Parsek never read; the panels fold through stock's `ModuleDeployableRadiator`, which it leaves alone. Only the glow its own colour animator paints was missing.
 
-Owed: one flight on an install with Station Parts Expansion Redux, the Near Future packs and SystemHeat (no harness install carries them): the `ModPartModules` category, then a station with a centrifuge deployed, started and stopped, and a hot radiator. Known gaps and the facts still missing: `docs/dev/mod-compatibility-notes.md`, "Part modules of Station Parts Expansion Redux, Near Future and SystemHeat".
+Owed: one flight on an install with Station Parts Expansion Redux, the Near Future packs and SystemHeat (`modded-parts`, lane PP-23): the `ModPartModules` category, then a station with a centrifuge deployed, started and stopped, and a hot radiator. Known gaps and the facts still missing: `docs/dev/mod-compatibility-notes.md`, "Part modules of Station Parts Expansion Redux, Near Future and SystemHeat".
 
 ## B17L-PARK-ON-RAILS: the Duna landing lane waits its parking orbit out at 4x physics warp instead of on rails [FILED 2026-12-21 from the owner watching run `2026-12-21_2208` ("i think it wanted to go in on-rails warp"); low; harness; OPEN]
 

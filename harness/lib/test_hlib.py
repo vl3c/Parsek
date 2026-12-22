@@ -5203,10 +5203,14 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # new OuterPlanetsReplay category, `total=2` literal with the split regexed, batched in
     # FLIGHT and again in TRACKSTATION; 2 / 0 predicted in both on modded-planets, every cell
     # skips without Outer Planets Mod). Not an H-series id. It leaves on its first green flight.
+    # PP-23-part-parity-sspx-states ENTERED on 2026-12-22 (todo MOD-PART-MODULE-REPLAY: the
+    # ModPartModules category, `total=6` literal with the split regexed; every cell skips
+    # without its mod). Not an H-series id. It leaves on its first green flight.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "OPM-1-outer-planets-replays",
         "PP-16-part-parity-realchute-air",
+        "PP-23-part-parity-sspx-states",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 
