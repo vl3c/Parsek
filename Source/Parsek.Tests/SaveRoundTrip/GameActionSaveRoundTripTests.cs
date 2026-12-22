@@ -45,6 +45,9 @@ namespace Parsek.Tests.SaveRoundTrip
             "HasScienceCaptureIdentity", "HasEventCaptureIdentity",
             "EffectiveScience", "Affordable", "UnaffordableRunningScience", "EffectiveRep",
             "TransformedFundsReward", "TransformedScienceReward", "TransformedRepReward", "LiveOnlyAbsorbed",
+            // Written as the enum key's own value; set only for a number this build does not
+            // define (GameActionSerializationTests.UnknownEnumNumberOfANewerSave_IsWrittenBackUnchanged).
+            "unknownEnumNumbers",
         };
 
         private static readonly string[] ContractOutcome = { "ContractId", "ContractTitle" };

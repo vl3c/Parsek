@@ -665,6 +665,7 @@ namespace Parsek
                 parked.OrbitSegments,
                 parked.PartEvents,
                 parked.FlagEvents,
+                parked.SegmentEvents,
                 parked.TrackSections,
                 parked.lastEmittedTerminalEvents);
             ParsekLog.Info("Flight",
@@ -769,6 +770,7 @@ namespace Parsek
             treeRec.OrbitSegments.AddRange(recorder.OrbitSegments);
             treeRec.PartEvents.AddRange(recorder.PartEvents);
             treeRec.FlagEvents.AddRange(recorder.FlagEvents);
+            treeRec.SegmentEvents.AddRange(recorder.SegmentEvents);
             treeRec.TrackSections.AddRange(recorder.TrackSections);
 
             // Sort events chronologically — mixed sources can produce out-of-order data.
@@ -782,6 +784,9 @@ namespace Parsek
             var sortedFlagEvents = FlightRecorder.StableSortByUT(treeRec.FlagEvents, e => e.ut);
             treeRec.FlagEvents.Clear();
             treeRec.FlagEvents.AddRange(sortedFlagEvents);
+            var sortedSegmentEvents = FlightRecorder.StableSortByUT(treeRec.SegmentEvents, e => e.ut);
+            treeRec.SegmentEvents.Clear();
+            treeRec.SegmentEvents.AddRange(sortedSegmentEvents);
 
             // Populate VesselPersistentId if not already set
             if (treeRec.VesselPersistentId == 0 && recorder.RecordingVesselId != 0)
@@ -808,15 +813,17 @@ namespace Parsek
             // The recorder stays IsRecording=true and will append new frames as they come in.
             int flushedPoints = recorder.Recording.Count;
             int flushedEvents = recorder.PartEvents.Count;
+            int flushedSegmentEvents = recorder.SegmentEvents.Count;
             recorder.Recording.Clear();
             recorder.OrbitSegments.Clear();
             recorder.PartEvents.Clear();
             recorder.FlagEvents.Clear();
+            recorder.SegmentEvents.Clear();
             recorder.TrackSections.Clear();
 
             ParsekLog.Verbose("Flight",
                 $"Flushed recorder→active-tree '{recId}' for serialization: " +
-                $"{flushedPoints} points, {flushedEvents} part events " +
+                $"{flushedPoints} points, {flushedEvents} part events, {flushedSegmentEvents} segment events " +
                 $"(tree recording now has {treeRec.Points.Count} points " +
                 $"(+{treeRec.Points.Count - prevPointCount}), " +
                 $"{treeRec.PartEvents.Count} part events " +

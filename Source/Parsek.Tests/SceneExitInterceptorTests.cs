@@ -462,7 +462,7 @@ namespace Parsek.Tests
             // The save step clears the tables itself, so a failed one keeps the player in a
             // flight whose tables are empty.
             var refills = new List<string>();
-            SceneExitInterceptor.RefillVesselIdTablesForTesting = refills.Add;
+            VesselIdTables.RefillForTesting = refills.Add;
 
             SceneExitInterceptor.SafeWritePersistentForTesting = _ => true;
             SceneExitInterceptor.RunPostChoice(GameScenes.MAINMENU, _ => { });
@@ -480,7 +480,7 @@ namespace Parsek.Tests
         public void RunPostChoice_SaveFailed_ClosesThePauseMenuStockLeftOpen(bool saved, bool keyReleased, int closes)
         {
             int closed = 0;
-            SceneExitInterceptor.RefillVesselIdTablesForTesting = _ => { };
+            VesselIdTables.RefillForTesting = _ => { };
             SceneExitInterceptor.SafeWritePersistentForTesting = _ => saved;
             RevertInterceptor.PauseMenuOpenForTesting = () => true;
             RevertInterceptor.PauseKeyReleasedForTesting = () => keyReleased;
@@ -500,7 +500,7 @@ namespace Parsek.Tests
         public void LoadScenePostfix_RefillsAfterARefusedLoadAndNotAfterOneThatRan()
         {
             var refills = new List<string>();
-            SceneExitInterceptor.RefillVesselIdTablesForTesting = refills.Add;
+            VesselIdTables.RefillForTesting = refills.Add;
             GameScenes priorScene = HighLogic.LoadedScene;
             HighLogic.LoadedScene = GameScenes.FLIGHT;
             try
@@ -517,13 +517,42 @@ namespace Parsek.Tests
             }
         }
 
+        // A save that was parsed and not loaded leaves rows with a null vessel, which the refill
+        // keeps: the clear has to come first, and a failed clear must not lose the refill.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RebuildVesselIdTables_EmptiesThenRefills(bool clearThrows)
+        {
+            var table = new DictionaryValueList<uint, string>();
+            table.Add(7u, null);
+            Assert.False(VesselIdTables.AddIfMissing(table, 7u, "live"));
+            var steps = new List<string>();
+            VesselIdTables.ClearForTesting = () =>
+            {
+                steps.Add("clear");
+                if (clearThrows) throw new InvalidOperationException("injected");
+                table.Clear();
+            };
+            VesselIdTables.RefillForTesting = why =>
+            {
+                steps.Add("refill " + why);
+                VesselIdTables.AddIfMissing(table, 7u, "live");
+            };
+
+            VesselIdTables.Rebuild("probe");
+
+            Assert.Equal(new[] { "clear", "refill probe" }, steps);
+            Assert.Equal(clearThrows ? null : "live", table[7u]);
+        }
+
         [Fact]
         public void AddIfMissing_KeepsARowThatIsThereAndSkipsIdZero()
         {
             var table = new DictionaryValueList<uint, string>();
-            Assert.True(SceneExitInterceptor.AddIfMissing(table, 7u, "first"));
-            Assert.False(SceneExitInterceptor.AddIfMissing(table, 7u, "second"));
-            Assert.False(SceneExitInterceptor.AddIfMissing(table, 0u, "none"));
+            Assert.True(VesselIdTables.AddIfMissing(table, 7u, "first"));
+            Assert.False(VesselIdTables.AddIfMissing(table, 7u, "second"));
+            Assert.False(VesselIdTables.AddIfMissing(table, 0u, "none"));
             Assert.Equal(1, table.Count);
             Assert.Equal("first", table[7u]);
         }

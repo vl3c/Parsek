@@ -577,13 +577,13 @@ namespace Parsek
             ParsekLog.Info(Tag, string.Format(ic, "Rewinding mission={0} root={1} save={2}",
                 treeId, root.RecordingId, owner != null ? owner.RewindSaveFileName ?? "(none)" : "(none)"));
             bool loaded = false;
-            bool damagedSaveAnnounced = false;
+            bool refusalAnnounced = false;
             // The rewind's own Space Center load (synchronous inside InitiateRewind) passes the
             // scene-load gate once; any other load during the rewind wait aborts the rewatch.
             ownSceneLoadExpected = GameScenes.SPACECENTER.ToString();
             try
             {
-                loaded = RewindLauncher.InitiateRewind(root, out damagedSaveAnnounced, allowBeforeReinstall: true);
+                loaded = RewindLauncher.InitiateRewind(root, out refusalAnnounced, allowBeforeReinstall: true);
             }
             catch (Exception ex)
             {
@@ -604,11 +604,11 @@ namespace Parsek
                 SetState(RewatchState.Idle, "rewind-refused");
                 ClearVisitMessage();
                 ClearVisit();
-                // A damaged compressed save already posted its own message: one per click (R9).
-                if (ShouldPostRewindRefusedMessage(damagedSaveAnnounced))
+                // A damaged or held save file already posted its own message: one per click (R9).
+                if (ShouldPostRewindRefusedMessage(refusalAnnounced))
                     ParsekLog.ScreenMessage(RewindRefusedMessage, 5f);
                 else
-                    ParsekLog.Info(Tag, "Rewind-refused message skipped: the damaged-save message was shown");
+                    ParsekLog.Info(Tag, "Rewind-refused message skipped: the rewind already showed why it stopped");
                 return false;
             }
             return true;
@@ -619,11 +619,11 @@ namespace Parsek
 
         /// <summary>
         /// Pure: whether a refused rewind posts <see cref="RewindRefusedMessage"/>; not when the
-        /// launcher already posted its damaged-save message for the same click (ruling R9).
+        /// launcher already posted its own message for the same click (ruling R9).
         /// </summary>
-        internal static bool ShouldPostRewindRefusedMessage(bool damagedSaveAnnounced)
+        internal static bool ShouldPostRewindRefusedMessage(bool refusalAnnounced)
         {
-            return !damagedSaveAnnounced;
+            return !refusalAnnounced;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

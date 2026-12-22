@@ -486,7 +486,7 @@ namespace Parsek
             TrajectoryPoint sampled = before;
             sampled.ut = ut;
             sampled.latitude = before.latitude + (after.latitude - before.latitude) * t;
-            sampled.longitude = before.longitude + (after.longitude - before.longitude) * t;
+            sampled.longitude = TrajectoryMath.LerpLongitudeDegrees(before.longitude, after.longitude, t);
             sampled.altitude = TrajectoryMath.InterpolateAltitude(before.altitude, after.altitude, t);
 
             return new PlacementPlan
