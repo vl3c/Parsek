@@ -154,8 +154,9 @@ namespace Parsek.Tests
             RegisterGhosts(900);
             FlightState fs = MakeFlightState(1, 10, 20, 900);
 
-            GhostMapPresence.StripFromSave(fs);
+            Assert.Equal(1, GhostMapPresence.StripFromSave(fs));
 
+            Assert.Equal(2, fs.protoVessels.Count);
             Assert.Equal(1, fs.activeVesselIdx);
             Assert.Equal(20u, ActivePid(fs));
             Assert.DoesNotContain(logLines, l => l.Contains("Save activeVesselIdx"));
@@ -270,7 +271,7 @@ namespace Parsek.Tests
         [Fact]
         public void ParsekFlight_SubscribesTheFarSwitchStrip()
         {
-            string flight = ReadSource("Controllers/ParsekFlight.cs");
+            string flight = SourceScanText.StripCSharpComments(ReadSource("Controllers/ParsekFlight.cs"));
             Assert.Contains("GameEvents.onVesselSwitchingToUnloaded.Add(OnVesselSwitchingToUnloaded);", flight);
             Assert.Contains("GameEvents.onVesselSwitchingToUnloaded.Remove(OnVesselSwitchingToUnloaded);", flight);
 

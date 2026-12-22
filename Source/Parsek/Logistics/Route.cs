@@ -709,6 +709,14 @@ namespace Parsek.Logistics
             return rung == 1 || rung == 2 || rung == 4 || (allowVirtual && rung == 0);
         }
 
+        /// <summary>True for the extra laps of a stored ladder point: only rung 2 flies any
+        /// (negative = fewer than recorded). Whether the coast can fly them is the schedule's
+        /// check. Pure.</summary>
+        internal static bool IsValidLadderLaps(byte rung, long laps)
+        {
+            return rung == 2 || laps == 0;
+        }
+
         /// <summary>Copies the ladder base and the announced launch from <paramref name="from"/>
         /// (they travel with the cursors they count).</summary>
         internal void CopyLadderBaseFrom(Route from)

@@ -32,8 +32,10 @@ from __future__ import annotations
 
 import importlib.util
 import os
-import tomllib
 import unittest
+
+import _fixture_corpus as corpus
+from _fixture_corpus import load_toml
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _HARNESS = os.path.dirname(_HERE)
@@ -142,11 +144,8 @@ class InterbodyRouteSpecFixtureSyncTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.specs = {}
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                cls.specs[name] = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            cls.specs[name] = load_toml(os.path.join(SCENARIOS_DIR, name))
         cls.consumers = {
             name: spec for name, spec in cls.specs.items()
             if ((spec.get("fixture") or {}).get("saveTemplate")

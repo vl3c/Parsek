@@ -572,9 +572,10 @@ namespace Parsek
             // the descent would be double-shifted off the recorded site. Gate it off for descent members (the
             // resolver path applies no such shift either, so this keeps engine/map parity).
             double bodyFixedShift = 0.0;
-            if (!descentMember && unit.RelaunchSchedule != null && unit.RelaunchSchedule.HasPhasingKnob
+            if (!descentMember && unit.RelaunchSchedule != null
                 && unit.RelaunchSchedule.TryResolveActiveLaunch(
-                    ctx.currentUT, out double knobLaunchUT, out _))
+                    ctx.currentUT, out double knobLaunchUT, out long knobLaunchCycle)
+                && unit.RelaunchSchedule.LaunchRetimesCoast(knobLaunchCycle))
             {
                 bodyFixedShift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
                     ctx.currentUT, knobLaunchUT, spanLoopUT, unit.SpanStartUT);

@@ -111,8 +111,8 @@ namespace Parsek.Tests
         public void TheWatcherAppliesThePassiveRulesBeforeMeasuring()
         {
             string root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-            string src = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers",
-                "ParsekFlightPostSwitchAutoRecord.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers",
+                "ParsekFlightPostSwitchAutoRecord.cs")));
 
             string att = Body(src, "private static bool EvaluatePostSwitchAttitudeChange(",
                 "private static bool FollowPassiveOutsiderAttitude(");

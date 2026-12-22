@@ -288,16 +288,16 @@ namespace Parsek.Tests
             // cached under an earlier cycle's body rotation.
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string loop = System.IO.File.ReadAllText(System.IO.Path.Combine(
-                root, "Source", "Parsek", "Ghost", "GhostPlaybackEngine.LoopPlayback.cs"));
+            string loop = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "Ghost", "GhostPlaybackEngine.LoopPlayback.cs")));
             int gate = loop.IndexOf("else if (ShouldPositionLoopFromOrbitTail(traj, loopUT))", StringComparison.Ordinal);
             Assert.True(gate >= 0, "loop dispatcher lost the orbit-tail branch");
             int call = loop.IndexOf("positioner.PositionFromOrbit(index, traj, state, loopUT);", gate, StringComparison.Ordinal);
             int loopCall = loop.IndexOf("positioner.PositionLoop(index, traj, state, loopUT, suppressFx);", gate, StringComparison.Ordinal);
             Assert.True(call > gate && call < loopCall, "the tail branch must call PositionFromOrbit before the PositionLoop fallback");
 
-            string orbit = System.IO.File.ReadAllText(System.IO.Path.Combine(
-                root, "Source", "Parsek", "Controllers", "ParsekFlightGhostPositioner.Orbit.cs"));
+            string orbit = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "Controllers", "ParsekFlightGhostPositioner.Orbit.cs")));
             Assert.Contains("cacheContinuityOffset: state.loopCycleIndex < 0", orbit);
         }
 

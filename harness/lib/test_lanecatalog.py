@@ -9,6 +9,7 @@ import importlib.util
 import os
 import unittest
 
+import _fixture_corpus as corpus
 import hlib
 import lanecatalog as lc
 
@@ -218,6 +219,7 @@ class CommittedDocSyncTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("lane_catalog_tool", TOOL_PATH)
         tool = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(tool)
+        corpus.share_toml(tool)
         expected = tool.build_document(REPO_ROOT)
         path = os.path.join(REPO_ROOT, *lc.DOC_RELPATH.split("/"))
         with open(path, "rb") as fh:

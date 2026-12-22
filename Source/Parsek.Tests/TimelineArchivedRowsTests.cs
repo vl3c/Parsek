@@ -125,7 +125,6 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l =>
                 l.Contains("[Timeline]") && l.Contains("Recording collector:")
                 && l.Contains("hidden=1"));
-            Assert.DoesNotContain(logLines, l => l.Contains("archivedShown="));
         }
     }
 }

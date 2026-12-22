@@ -885,7 +885,7 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             var all = new List<string> { root, "Source", "Parsek" };
             all.AddRange(parts);
-            return File.ReadAllText(Path.Combine(all.ToArray()));
+            return SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(all.ToArray())));
         }
 
         private static string MethodBodyOf(string source, string signature)

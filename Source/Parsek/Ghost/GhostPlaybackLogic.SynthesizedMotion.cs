@@ -307,6 +307,9 @@ namespace Parsek
                 }
             }
 
+            restored += RestoreModSpins(synth);
+            restored += RestoreModClips(synth);
+
             if (restored > 0)
                 ParsekLog.VerboseRateLimited("GhostVisual", "loop-synth-restore",
                     $"Loop cycle: restored {restored} synthesized transform(s) to neutral " +
@@ -333,6 +336,9 @@ namespace Parsek
             // the re-seed guard would freeze every drill in the scene for the whole of a sustained
             // time warp — precisely the situation a mining base is usually watched in.
             DriveConverterLoops(state, synth, currentUT);
+            // The same shape: a pure function of the UT.
+            DriveModSpins(state, synth, currentUT);
+            DriveModClips(state, synth, currentUT);
 
             // The APPLIED world rotation — post-positioning, post-frame-resolution, correct on
             // Absolute and RELATIVE sections alike because it is the transform, not stored data.

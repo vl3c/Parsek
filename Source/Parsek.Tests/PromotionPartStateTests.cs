@@ -882,7 +882,7 @@ namespace Parsek.Tests
         {
             string dir = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Recording"));
-            string text = File.ReadAllText(Path.Combine(dir, "FlightRecorder.PartEvents.cs")).Replace("\r\n", "\n");
+            string text = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(dir, "FlightRecorder.PartEvents.cs")));
             int branch = text.IndexOf("if (!emitSeedEvents)\n", StringComparison.Ordinal);
             int call = text.IndexOf(
                 "EmitPartStateEventsForPromotion(v, activeRec, activeRecId);\n                return;",
@@ -891,7 +891,7 @@ namespace Parsek.Tests
             Assert.True(branch >= 0 && call > branch && full > call,
                 "the part state reconcile must be the last step of the promotion branch");
 
-            string start = File.ReadAllText(Path.Combine(dir, "FlightRecorder.StartRecording.cs"));
+            string start = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(dir, "FlightRecorder.StartRecording.cs")));
             int reset = start.IndexOf("ResetPartEventTrackingState(v, emitSeedEvents: !isPromotion);", StringComparison.Ordinal);
             int prepare = start.IndexOf("PrepareQuickloadResumeStateIfNeeded();", StringComparison.Ordinal);
             int capture = start.IndexOf("CaptureStartSnapshots(v);", StringComparison.Ordinal);

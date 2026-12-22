@@ -226,12 +226,15 @@ namespace Parsek
             float[] segmentKeys = null;
             int segment = 0;
             float segmentU = 0f;
+            bool[] shared = info.sharedTransforms;
+            bool retracting = info.transitionTargetFraction < 0.5f;
 
             for (int i = 0; i < info.transforms.Count; i++)
             {
                 var ts = info.transforms[i];
                 if (ts.t == null) continue;
                 applied = true;
+                if (shared != null && shared[i]) continue;
 
                 if (atStowed)
                 {
@@ -251,7 +254,8 @@ namespace Parsek
                     if (!ReferenceEquals(ts.curveFractions, segmentKeys))
                     {
                         segmentKeys = ts.curveFractions;
-                        segment = FindDeployCurveSegment(segmentKeys, fraction, out segmentU);
+                        segment = FindDeployCurveSegment(
+                            segmentKeys, ClipFraction(ts.span, fraction, retracting), out segmentU);
                     }
                     EvaluateDeployCurveSegment(ts, segment, segmentU,
                         out Vector3 pos, out Quaternion rot, out Vector3 scale);
@@ -261,21 +265,24 @@ namespace Parsek
                 }
                 else
                 {
-                    ts.t.localPosition = Vector3.Lerp(ts.stowedPos, ts.deployedPos, fraction);
-                    ts.t.localRotation = Quaternion.Slerp(ts.stowedRot, ts.deployedRot, fraction);
-                    ts.t.localScale = Vector3.Lerp(ts.stowedScale, ts.deployedScale, fraction);
+                    float share = ClipFraction(ts.span, fraction, retracting);
+                    ts.t.localPosition = Vector3.Lerp(ts.stowedPos, ts.deployedPos, share);
+                    ts.t.localRotation = Quaternion.Slerp(ts.stowedRot, ts.deployedRot, share);
+                    ts.t.localScale = Vector3.Lerp(ts.stowedScale, ts.deployedScale, share);
                 }
             }
 
             if (info.colors != null && info.colors.Count > 0)
             {
-                WriteDeployableColors(info.colors, fraction, atStowed, atDeployed);
+                WriteDeployableColors(info.colors, fraction, atStowed, atDeployed, retracting);
                 applied = true;
             }
 
             if (applied)
             {
                 info.deployFraction = fraction;
+                if (shared != null)
+                    WriteSharedDeployTransforms(info);
                 ApplyLookAtConstraints(info.lookAtConstraints);
             }
             return applied;
@@ -303,14 +310,15 @@ namespace Parsek
         [System.Runtime.CompilerServices.MethodImpl(
             System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static void WriteDeployableColors(
-            List<DeployableColorState> colors, float fraction, bool atStowed, bool atDeployed)
+            List<DeployableColorState> colors, float fraction, bool atStowed, bool atDeployed, bool retracting)
         {
             float t = atStowed ? 0f : (atDeployed ? 1f : fraction);
             for (int i = 0; i < colors.Count; i++)
             {
                 DeployableColorState c = colors[i];
                 if (c.material == null || string.IsNullOrEmpty(c.property)) continue;
-                c.material.SetColor(c.property, ResolveDeployableColor(c.stowed, c.deployed, t));
+                c.material.SetColor(c.property,
+                    ResolveDeployableColor(c.stowed, c.deployed, ClipFraction(c.span, t, retracting)));
             }
         }
 
@@ -350,11 +358,18 @@ namespace Parsek
 
                 if (complete)
                 {
+                    EndDeployClipMotion(state, info);
                     info.transitionActive = false;
                     info.transitionDurationSeconds = double.NaN;
                     info.deployFraction = info.transitionTargetFraction;
                     info.currentDeployed = info.transitionTargetFraction >= 0.5f;
                     active.RemoveAt(i);
+                    // The clip that ended no longer covers a sibling's on a transform both carry.
+                    if (info.sharedTransforms != null)
+                    {
+                        WriteSharedDeployTransforms(info);
+                        ApplyLookAtConstraints(info.lookAtConstraints);
+                    }
                 }
             }
         }
@@ -367,12 +382,22 @@ namespace Parsek
                 foreach (var kvp in state.deployableInfos)
                 {
                     if (kvp.Value == null) continue;
-                    kvp.Value.transitionActive = false;
-                    kvp.Value.transitionDurationSeconds = double.NaN;
-                    kvp.Value.transitionEventUT = double.NaN;
+                    ClearDeployableTransition(kvp.Value);
+                    if (kvp.Value.clips == null) continue;
+                    List<DeployableGhostInfo> clips = kvp.Value.clips;
+                    for (int c = 0; c < clips.Count; c++)
+                        ClearDeployableTransition(clips[c]);
                 }
             }
             state?.activeDeployableTransitions?.Clear();
+        }
+
+        private static void ClearDeployableTransition(DeployableGhostInfo info)
+        {
+            info.transitionActive = false;
+            info.transitionDurationSeconds = double.NaN;
+            info.transitionEventUT = double.NaN;
+            info.poseReleasedUT = double.NaN;
         }
 
         #endregion
@@ -441,6 +466,7 @@ namespace Parsek
             info.breakSubtreeHidden = broken;
 
             SetBreakSubtreeActive(info.breakSubtreeRoot, !broken);
+            WriteStowedObjects(info);
 
             return GhostPartEventOutcome.Applied;
         }
@@ -555,9 +581,11 @@ namespace Parsek
             DeployableGhostInfo info;
             if (!state.deployableInfos.TryGetValue(partPersistentId, out info))
                 return GhostPartEventOutcome.NoInfoForPart;
-            if (info?.transforms == null) return GhostPartEventOutcome.NoResolvedVisual;
-            return GhostPartEventOutcome.Applied;
+            return ClassifyDeployableApply(info);
         }
+
+        private static GhostPartEventOutcome ClassifyDeployableApply(DeployableGhostInfo info)
+            => info?.transforms == null ? GhostPartEventOutcome.NoResolvedVisual : GhostPartEventOutcome.Applied;
 
         internal static GhostPartEventOutcome ApplyDeployableStateWithOutcome(
             GhostPlaybackState state, PartEvent evt, bool deployed, bool immediate)
@@ -567,6 +595,14 @@ namespace Parsek
             if (precondition != GhostPartEventOutcome.Applied) return precondition;
 
             DeployableGhostInfo info = state.deployableInfos[evt.partPersistentId];
+            if (info.clips != null)
+            {
+                // Several deploy modules on the part: the event moves its own module's clip only.
+                info = SelectDeployableClip(info, evt.moduleIndex);
+                if (info == null) return GhostPartEventOutcome.NoInfoForPart;
+                precondition = ClassifyDeployableApply(info);
+                if (precondition != GhostPartEventOutcome.Applied) return precondition;
+            }
 
             // S6: ANY extend/retract opinion on a panel currently rendered broken un-hides it
             // first. The recorder emits DeployableRetracted on a repair precisely so this fires,
@@ -1220,6 +1256,14 @@ namespace Parsek
                         owned[m] = glow.colors[i].property;
                 }
             }
+            List<ModClipGhostInfo> modClips = ModClipsOf(state);
+            for (int c = 0; modClips != null && c < modClips.Count; c++)
+                for (int i = 0; i < modClips[c].colors.Count; i++)
+                {
+                    Material m = modClips[c].colors[i].material;
+                    if (m != null && !owned.ContainsKey(m))
+                        owned[m] = modClips[c].colors[i].property;
+                }
             return owned;
         }
 
