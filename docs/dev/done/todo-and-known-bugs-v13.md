@@ -32,7 +32,7 @@ Entries moved out of `docs/dev/todo-and-known-bugs.md` on 2026-12-22, in the tod
 
 - Moved 2026-12-22 (todo close-out): history only. What is left is open under the same id in `docs/dev/todo-and-known-bugs.md`.
 - Fixed 2026-12-22 (branch `closeout/all`, 1.0.6); the flight is owed and stays open in the live file.
-- The root recording, option B (the recommended one); the owner's word on B is still pending. Wrong: when a cold load could not read the root recording of the flight in progress (or of a finished flight waiting for its merge), the whole flight was dropped and the next save forgot it.
+- The root recording, option B (owner ruling 2026-12-22: set the old part aside). Wrong: when a cold load could not read the root recording of the flight in progress (or of a finished flight waiting for its merge), the whole flight was dropped and the next save forgot it.
 - Cause: `DropFailedSidecarHydrationRecordings` clears the whole tree when its root fails, and the active / pending restores had no other place to keep it.
 - Fix: the tree node is held in `InertRecordingTrees` (`heldFlight = active|pending`, additive) and written back on every save; the ship flies on with a fresh recording; what the flight earned is filed once. A later cold load outside flight that can read the root commits it as its own mission (`ParsekScenario.HeldFlights.cs`, OnLoad phase `held-flight-return`). Rules: `design-load-restores-the-save.md` 4.4.
 - Also: a committed mission being flown on is set aside, not dropped, when neither copy's root can be read. Accepted, very rare: the live copy's new flying is still lost in that case (one id never means two trees).
@@ -43,7 +43,7 @@ Entries moved out of `docs/dev/todo-and-known-bugs.md` on 2026-12-22, in the tod
 - Fixed after the PR review (12-22), each with a test that failed before: (a) an F9 while the file was still unreadable took the live flight's copy over the kept one with its mark cleared, so the next save wrote almost nothing over the good file; the salvage and the splice now carry `SidecarUnreadableKept`, and an already marked recording keeps its data and its size at the keep. (b) A flight committed while a file was unreadable overwrote healthy loaded data on the next in-session load; a marked committed copy now gives only links and the open / closed state, and the splice reads its files again first. (c) A file torn for good made the merged mission inert on every start; `CommitTree` now settles kept recordings (`SettleUnreadableKeptRecordings`: `read`, `still-unreadable`, `from-committed-copy`, `kept-new-data-only`, `dropped:<reason>`), and an unreadable snapshot is retired to a retained version and no longer named. (d) A torn snapshot whose committed copy was whole in memory no longer healed from it; it does again. (e) A save inside a deferred split joined the files and the overlay then took the joined data out of memory; the overlay marks the recording again. (f) A committed flight resumed in place, its file torn by a crash and flown on, was merged with only the new flying over the committed row; the committed copy's trajectory now goes under it, at the merge and at a save before it (`GiveUpLostTrajectoryOfUnreadableKeep`, `FindWholeCommittedCopy`; test `ResumedCommittedFlight_TornFileFlownOnAndMerged_KeepsTheCommittedData`). (g) The same flight with its file held at the merge and found torn only by the next save, when the committed row was already replaced: the commit now sets a copy of the committed recording aside for that save (`SidecarUnreadableKeptCommittedCopy`; held over two merges, the second keeps what the first set aside). (h) A damaged file given up and then held when the new data was written left the save naming the lost bytes, so every later start set the mission aside; the names now go to the committed copy's files with its data. (i) Under split rules 4 a flight merged while its file was held lost the start of the new flying (the append cut it off as the committed part, which that copy does not hold); such a copy now replaces the row and takes the committed data back when its file answers.
 - In game: lane `QL-20-locked-recording-file-keeps-flight` (a recording's file held during a save, and during the first load of a new start), PASS `2026-12-22_1200`.
 - OPEN, very rare: a committed flight flown on again whose file is held from the merge until KSP closes. Its new flying waits in memory for the file (a write before that could cost what only the file holds), so it is not in the save when the game ends; the committed data is. A fix would write the new flying as a piece of its own and still take the file's data back later.
-- OPEN, the root recording: when the root's file cannot be read, the whole flight is still dropped (`dropped entire tree`). Proposal for the owner: hold the active or pending node verbatim beside the session (as `InertRecordingTrees` does for a committed tree) and write it back on every save until a load reads the root, while the vessel flies on with a fresh recording; the player would see nothing new until that load restores the flight. The open question is what happens to the fresh recording when the held one comes back.
+- ANSWERED AND BUILT 2026-12-22 (see the note at the top), was OPEN, the root recording: when the root's file cannot be read, the whole flight is still dropped (`dropped entire tree`). Proposal for the owner: hold the active or pending node verbatim beside the session (as `InertRecordingTrees` does for a committed tree) and write it back on every save until a load reads the root, while the vessel flies on with a fresh recording; the player would see nothing new until that load restores the flight. The open question is what happens to the fresh recording when the held one comes back.
 
 ---
 
@@ -949,6 +949,7 @@ Not test order: the tick flies 13 owed windows under the catch-up's wall-clock b
 ## ~~REALCHUTE-SUPPORT~~: RealChute canopies never opened on replays [FILED and FIXED 2026-12-20 from the owner's request ("lets make sure we support it", card "Core plus VAB looks", step 1 of 2; rank 3 of PART-MOD-SUPPORT-PRIORITY); xUnit `RealChuteSupportTests`; in-game category `RealChuteGhostVisual` (5 tests, 7 with REALCHUTE-VAB-LOOKS, skip without RealChute); harness install `modded-realchute` and part parity lanes PP-16 (air, plus the in-game category) / PP-17 (stowed) AUTHORED 2026-12-20, NOT FLOWN; mods, ghosts, recording, medium]
 
 - Moved 2026-12-22 (todo close-out): history only. What is left is open under the same id in `docs/dev/todo-and-known-bugs.md`.
+- 2026-12-22: PP-16's batch count is pinned whole off its green flight `2026-12-21_0057` (7 / 6 / 0 / 1) and PP-17's registry text says it flew.
 
 What: a RealChute part (`RealChuteModule`, no `ModuleParachute`) recorded no parachute event, so its ghost flew with the canopy packed (or the prefab's open canopy) all the way down; a two-canopy part could not show its canopies apart, and the case kept the default size whatever the player picked in the VAB (`ProceduralChute`).
 
@@ -11056,7 +11057,8 @@ parked until after P2b-10, as above; the multiplayer plan re-anchors its own fil
 - Moved 2026-12-22 (todo close-out): history only. What is left is open under the same id in `docs/dev/todo-and-known-bugs.md`.
 - Fixed 2026-12-22 (branch `closeout/all`, 1.0.6); the flight is owed and stays open in the live file.
 - Wrong: the 50 m runway circle sat on the west threshold; stock puts a runway launch 60 m further in (measured in the committed fixtures: -0.048685, -74.724506), so a vehicle that never moved came back as a real ship on the start spot.
-- Fix, the recommended answer (a): the circle's centre is the start spot, radius unchanged. A ship parked on the threshold itself, 60 m behind the start spot, is now outside it. The owner's answer is still pending; the fix is one commit of its own, so it can be taken back alone.
+- Fix, answer (a): the circle's centre is the start spot, radius unchanged. A ship parked on the threshold itself, 60 m behind the start spot, is now outside it. Owner ruling 2026-12-22: the same as the launch pad.
+- Lanes: LF-1, LF-2 and RLH-9 needed a ship on that spot to come back and now record `miner-rover-landed`'s rover, 820 m away; RLH-6 now requires the retirement.
 - Tests: `KscPadRetirementTests.Predicate_NeverLeftTheRunwayStartSpot_RetiresAsRunway`.
 
 Owner ruling 2026-09-23 retires a flight that ended parked in the KSC exclusion zone. The runway circle is centred on the runway's west threshold (`SpawnCollisionDetector.KscRunwayLatitude` / `KscRunwayLongitude`, -0.0502 / -74.7300, radius `DefaultKscExclusionRadiusMeters` 50 m), but the stock Runway spawn point is at about -0.0486 / -74.7245, 60 m away (RLH-6's spawned Jumping Flea, and the `landedAt = Runway` vessels of `k2-held-kerbal-pad`, `pad-runway-pair` and `rover-route-recorded`, 59.7 m). The runtime launch-site read (`LaunchSiteExclusionZones.ReadRuntimeAltSiteCirclesCore`) does not cover it: it walks `PSystemSetup.LaunchSites`, and the KSC pad and runway are `SpaceCenterFacility` launch sites (`PSystemSetup.SpaceCenterFacilityLaunchSites`, decompiled), not in that list. So a Runway flight that never left the spawn point end-spawns a vessel on the runway (RLH-6: Jumping Flea #10 `sit=PRELAUNCH landedAt=Runway` at each pass) where a pad flight retires. No flight in the results archive (about 2,300 KSP logs) ever logged `exclusion zone (runway)`. The pad circle is centred on the pad spawn point and works (RLH-1). The LAUNCH-SITE-PARTIAL-READ-CACHED entry's "the runtime read keeps the KSC LaunchPad / Runway too" holds for the name filter only. Fix options for the owner: centre the runway circle on the spawn point, or add the KSC facility sites' spawn points to the runtime read; either retires every Runway-parked ending, so the lanes that end a flight on the Runway (RLH-6, BAY-1, AIR-2, LS-1, LS-2, RW-4 and the CI chain-tip lanes) must be re-read before it ships.
@@ -11162,7 +11164,7 @@ two UTs side by side). Flight behaviour is unaffected; only the trace row is mis
 - Fixed 2026-12-22 (branch `closeout/all`, 1.0.6); the flight is owed and stays open in the live file.
 - Real and wider than filed: in the committed launches the climb seen from the pad ends 39 to 70 km from the orbit after it (depot route 69.6, Eve 3 63.5, Jool-Bop 39.2 km); MAPBR-1 read 70 to 124 km on its burn.
 - Cause: the recorded line is glued to the turning planet at the ghost's moment, while the orbit after it is fixed in space, so its end is off by the planet's turn over the time left to fly.
-- Fix, the recommended answer: `MapLineGroups.LeadsIntoOrbit`, read by `DecideLegInSpace`: a leg of the group with an orbit of the group after it is drawn sample by sample where the ship was (the existing `LegPointSpinSeconds` draw). It passes through the icon and ends on the orbit, whatever comes before the leg. The owner's answer is still pending; the fix is one commit of its own.
+- Fix: `MapLineGroups.LeadsIntoOrbit`, read by `DecideLegInSpace`: a leg of the group with an orbit of the group after it is drawn sample by sample where the ship was (the existing `LegPointSpinSeconds` draw). It passes through the icon and ends on the orbit, whatever comes before the leg. Owner ruling 2026-12-22: make it smooth.
 - The cost, by design: that line no longer lies over the ground the ship will pass.
 - Unchanged: a landing or reentry (nothing after it), a climb whose group ends with it, and looped replays (no group), which keep the bend.
 - Tests: `MissionProfileSectionsMapTests.Climb_SeenFromThePad_EndsOnTheOrbitAfterIt` (3 fixtures) and `MapLinePiecesTests.DecideLegInSpace_AStretchThatLeadsIntoAnOrbit`, red with the rule switched off. Design: design-map-lines-by-section.md 3.6 and 3.8.
@@ -11247,3 +11249,62 @@ Fix: when the bay is the part's only dedicated handler and names a `ModuleAnimat
 - Fix: a lease or slot lock file with an unknown profile counts like any other until its time runs out, and `status` marks it. The cap now bounds the copies in use: live leases plus every copy under `automation/` a KSP is running from, by the exe's install folder, so a game no lease accounts for takes its place too. A KSP outside `automation/` (the owner's Steam game, the dev install) is never counted (owner ruling 2026-12-23), nor is one whose path cannot be read.
 - Limit: a worktree runs the claim code of its own commit, so one that has not merged this still under-counts. The standing rule (merge `origin/main` before claiming) covers it.
 - Tests: `test_ksp_lease.RunningKspTests`, `test_a_lease_on_a_profile_this_checkout_does_not_know_counts`, `test_leases`, `test_slots`, `test_provision_slots`.
+
+---
+
+## SHIP-LOST-IN-WARP-OUTSIDE-FLIGHT-NOT-NOTED: a ship no recording covers that stock deletes under time warp at the Space Center or in the Tracking Station comes back after a rewind
+
+- Moved 2026-12-22 (todo close-out): history only. What is left is open under the same id in `docs/dev/todo-and-known-bugs.md`.
+- Fixed 2026-12-22 (branch `closeout/all`, 1.0.6); the flight is owed and stays open in the live file.
+- Wrong: a ship stock deletes on rails at the Space Center or in the Tracking Station left no departure, so a rewind brought it back and it was not removed again at that moment.
+- Cause: only the flight scene listened to `onVesselWillDestroy`; `Vessel.CheckKill` runs in every scene (decompiled) and ends in `Die`, which fires it.
+- Fix: `ParsekScenario.OnVesselWillDestroyOutsideFlight` notes it. An untracked asteroid or comet that stock expires (`ExpireDiscoveredObjects`) is skipped, in every scene.
+- Tests: `UnrecordedLossOutsideFlightTests` (3 of 6 red before), fired through stock's real event and the real subscription.
+
+- By reading, 2026-12-22 (while building CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI). `NoteUnrecordedVesselDestroyed` is called by `ParsekFlight.OnVesselWillDestroy` and, for clock jumps, by `TimeJumpManager.ApplyShipLoss`. Nothing listens to `onVesselWillDestroy` at the Space Center or in the Tracking Station, where the ground half of `Vessel.CheckKill` runs too, so that loss leaves no departure: a rewind to after the loss, onto an older save, can keep the ship.
+- Stock does delete there: SOI-4's `cell=impact`, flown 2026-12-22 (`crashed through terrain on Mun`, at the Space Center). Fix: the same note from a handler in those two scenes; mind that `CheckKill`'s removal and Parsek's own despawns share the event (`ParsekRemovalContractGuard`).
+
+---
+
+## ~~STOCK-CHARGES-A-RAILS-DEATH-TWICE~~: stock takes 20 reputation, not 10, for one kerbal on a ship it removes under time warp [OBSERVATION 2026-12-22, stock behaviour, not a Parsek bug]
+
+- Closed 2026-12-22 (todo close-out): the one gap is fixed (branch `closeout/all`, 1.0.6), no flight owed. The double charge is stock's own and the ledger keeps it on purpose.
+- Wrong: when one kerbal died, then stock reported another one twice, the ledger charged one of the two new reports short.
+- Cause: the count took reports, not kerbals, and one report was already used up by the earlier loss.
+- Fix: `KerbalDeathRepPenalty.CountNewlyAccounted` counts distinct named kerbals; a loss that names nobody still counts reports.
+- Tests: `KerbalDeathPenaltyPerLossTests.OneDeathThenAKerbalReportedTwice_TheReportsAreCountedByTheirNames` (red before: 1 for 2), mirror `OneDeadKerbalReportedTwice_AnEarlierLossIsStillNotHis`.
+
+- Seen in SOI-4 / SOI-5 (build 1130ec69b): two death reports and -20.0 reputation for one kerbal, under stock's warp and in Parsek's jump alike. Cause (decompiled): `Vessel.CheckKill` calls `MurderCrew` and then `Die`, which calls `MurderCrew` again; `Reputation.OnCrewKilled` charges every report. Parsek's jump runs the same two calls on purpose, so it costs what warp costs.
+- The ledger's row for such a death on a recorded flight holds what stock charged, 20: the store merges the two reports of one tick into one event (`hits=2`) and `KerbalDeathRepPenalty.Decide` files its whole loss (`KerbalDeathPenaltyPerLossTests.OneKerbalReportedTwiceInOneTick_TheRowHoldsWhatStockCharged`). A death no recording covers, as in the two lanes, files no row; nothing was given back there (`repChangeJump=-20.0` after the ledger patch).
+- One gap, by reading, rare: `Decide` stops once the counted reports reach the number of dead kerbals. If one kerbal of a flight dies by himself (one report) and another later with a ship stock removes this way (two reports), the second event alone counts for two, and the first loss gets no row. Fix (S): count dead kerbals by the names the reports carry, not by reports.
+
+---
+
+## SPAWN-AT-SPACE-CENTER-FIXED-GAP: two long planes that come back at the Space Center or in the Tracking Station can still stand inside each other [FILED 2026-12-22, by reading, from SPAWN-BOX-IGNORES-ROTATION and finding CRW-2; vessel spawn, low]
+
+- Moved 2026-12-22 (todo close-out): history only. What is left is open under the same id in `docs/dev/todo-and-known-bugs.md`.
+- Fixed 2026-12-22 (branch `closeout/all`, 1.0.6); the flight is owed and stays open in the live file.
+- Wrong: outside flight two landed ships were kept a fixed distance apart, root to root, so two planes could come back inside each other.
+- Cause: with nothing loaded there are no colliders, and the de-overlap knew no size.
+- Fix: `SpawnCollisionDetector.LandedFootprint`: each ship's part layout on the ground, tested as oriented boxes with 5 m between them (the flight scene's own padding); the ship that comes back moves along its heading until clear, at most 200 m.
+- Tests: `LandedFootprintDeOverlapTests` on a real Mallard (red before), ahead and behind; side by side at 45 m stays.
+- Rule: `docs/parsek-flight-recorder-design.md` 13.4.
+
+- With nothing loaded there is no collision box: `VesselSpawner.ComputeDeOverlappedLandedSpawn` keeps 15 m from root part to root part (`DefaultLandedSpawnSeparationMeters`), whatever the ships' size. A Mallard is 30 m long and 27 m wide.
+- Fix (S-M): take the distance from the two snapshots' spawn boxes. Not flown.
+
+---
+
+## END-HEIGHT-COUNTS-THE-SPACE-CENTER-GROUNDS: a craft that lands at the Space Center is drawn up to 4 m too low as its replay ends [FILED 2026-12-22 by the review of TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND, read and computed, not flown; playback, low]
+
+- Moved 2026-12-22 (todo close-out): history only. What is left is open under the same id in `docs/dev/todo-and-known-bugs.md`.
+- Fixed 2026-12-22 (branch `closeout/all`, 1.0.6); the flight is owed and stays open in the live file.
+- Wrong: in its last 30 s such a ghost was drawn 2.4 to 3.7 m low, then jumped up as it came to rest.
+- Cause: the stored end height counts the built grounds, about 3 m over the bare terrain; the tail lift compared it with the bare terrain and read sunken ground.
+- Fix: a lift that would lower the ghost is settled in the ramp by a ray onto the scenery under the end spot (`TerrainCorrector.LiftOverBuiltGround`). Ground that really sank still lowers it. With no scenery loaded the ray is asked again on the next draw.
+- Tests: `FlightRecorderTerrainTests.TailLift_ALandingOnTheSpaceCenterGrounds_IsDrawnWhereItLanded` on two fixture landings (red before: -3.72 m, -2.40 m), mirror `TailLift_GroundThatReallySank_StillLowersTheGhost`.
+- Rule: `docs/parsek-flight-recorder-design.md` 13.6.
+
+- Cause: `ParsekFlight.CaptureTerminalPosition` stores the surface under the ship, which at the Space Center is the built grounds, about 3 m above the bare terrain. The tail lift (`ParsekFlightGhostPositioner.TailLift.cs`) compares it with the bare terrain and takes the difference for ground that sank.
+- Computed with the real reader over ground at 64.78 m: `cs-science-flea` 08a7d6e7 (stored 68.50) comes down 3.72 m too low, `cs-career-ts1` 71288de7 (stored 67.31) 2.40 m, until its first point with a ground clearance.
+- Fix (S-M): compare like with like, i.e. read the ground now with the same ray when scenery is loaded there, and never lift by less than the height of the built grounds. The spawn code needs the stored value as it is. Look at a landing beside the pad first: the floor under a landed ghost may already hide it.

@@ -42,6 +42,8 @@ Not released yet.
   where it landed and comes back after a rewind. (REMNANT-AFTER-UNDOCK-SEALED-DESTROYED)
 - **Ghost orbits in the map view and the Tracking Station no longer show Ap, Pe, AN and DN
   markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
+- **A ghost landing on the Space Center grounds no longer sinks a few metres** just before it
+  stops. (END-HEIGHT-COUNTS-THE-SPACE-CENTER-GROUNDS)
 - **The map line ahead of a landing ghost now meets the end of its incoming orbit,** with no bend
   or break between them. (MAP-FORWARD-ONESIDED-LEG-ROTATED)
 - **The map line ahead of a ghost no longer disappears while a kerbal is outside,** and no longer
@@ -305,6 +307,8 @@ Not released yet.
 
 ### Rewind
 
+- **A ship lost under time warp at the Space Center stays lost** after a later rewind.
+  (SHIP-LOST-IN-WARP-OUTSIDE-FLIGHT-NOT-NOTED)
 - **Rewinding to a career's first launch no longer keeps the reputation that flight earned.**
   (REPUTATION-START-OF-ZERO-NOT-STORED)
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
@@ -339,6 +343,8 @@ Not released yet.
   (REWIND-STALE-WORLD-RESCUE-BEFORE-LANDING)
 - **A plane left where it was rolled out on the runway is retired at the end of its flight,** like a
   rocket left on the pad. (KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT)
+- **Long ships that come back near each other at the Space Center no longer overlap.**
+  (SPAWN-AT-SPACE-CENTER-FIXED-GAP)
 - **With a mod that changes how many levels buildings have, such as CustomBarnKit,** a rewind no
   longer undoes a paid building upgrade.
 

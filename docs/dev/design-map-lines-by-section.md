@@ -1148,7 +1148,8 @@ Fixed in step 8: it now names all four.
 
 The rule in player words: a stretch of a coast that was recorded point by point (a kerbal outside, a
 moment out of time warp) is the same path as the coast around it, so it is drawn on that orbit, and
-the kerbal's icon and the ship's icon share the one line.
+the kerbal's icon and the ship's icon share the one line. And (owner ruling 2026-12-22): the line of a
+ghost that climbs or burns into an orbit runs smoothly from its icon into that orbit.
 
 A traced leg is body-fixed: drawn at the live rotation of the planet, only the point at the head is
 where the ship is, and the rest is off its orbit by the planet's spin over the time to it (at Duna
@@ -1165,8 +1166,8 @@ whose own recording has a conic on both sides; a ship cut into short recordings 
 - What the second rule covers: the climb from the pad to the first orbit of the launch group (its end
   was 39 to 70 km from that orbit seen from the pad on the committed launches), a deorbit or injection
   burn whose orbit before it lies in another recording or group, and every stretch of a climb split
-  over several recordings, so the pieces still meet. In player words: the line runs from the icon into
-  the orbit ahead, and no longer lies over the ground the ship will pass.
+  over several recordings, so the pieces still meet. The cost, accepted with the
+  ruling of 2026-12-22: that line no longer lies over the ground the ship will pass.
 - What it leaves: a landing or a reentry (no orbit after it: seam-turned, 3.6), a climb whose group
   ends with it (the orbit after it is not drawn yet), a surface stay, and a run with no group.
 - How: each sample is turned by `its own UT - head` seconds of the body's spin

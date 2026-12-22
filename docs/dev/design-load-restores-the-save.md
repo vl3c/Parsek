@@ -505,8 +505,8 @@ recording, a never-committed Re-Fly provisional, and a schema or format mismatch
 tree as before), and the tree's root, without which no flight can resume: the whole flight is then
 held (below).
 
-**A flight whose root recording cannot be read is held, not dropped** (todo
-LOAD-UNREADABLE-FILE-DROPS-RECORDING; `ParsekScenario.HeldFlights.cs`). The rules, as the player
+**A flight whose root recording cannot be read is held, not dropped** (owner ruling 2026-12-22, "set
+the old part aside"; todo LOAD-UNREADABLE-FILE-DROPS-RECORDING; `ParsekScenario.HeldFlights.cs`). The rules, as the player
 meets them:
 
 1. *Nothing is lost.* When a cold load cannot read the first recording of the flight in progress

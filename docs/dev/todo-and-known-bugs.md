@@ -22,17 +22,19 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## END-HEIGHT-COUNTS-THE-SPACE-CENTER-GROUNDS: a craft that lands at the Space Center is drawn up to 4 m too low as its replay ends [FILED 2026-12-22 by the review of TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND, read and computed, not flown; playback, low]
+## ~~END-HEIGHT-COUNTS-THE-SPACE-CENTER-GROUNDS: a craft that lands at the Space Center is drawn up to 4 m too low as its replay ends~~ DONE 2026-12-22, flight owed
 
-- Cause: `ParsekFlight.CaptureTerminalPosition` stores the surface under the ship, which at the Space Center is the built grounds, about 3 m above the bare terrain. The tail lift (`ParsekFlightGhostPositioner.TailLift.cs`) compares it with the bare terrain and takes the difference for ground that sank.
-- Computed with the real reader over ground at 64.78 m: `cs-science-flea` 08a7d6e7 (stored 68.50) comes down 3.72 m too low, `cs-career-ts1` 71288de7 (stored 67.31) 2.40 m, until its first point with a ground clearance.
-- Fix (S-M): compare like with like, i.e. read the ground now with the same ray when scenery is loaded there, and never lift by less than the height of the built grounds. The spawn code needs the stored value as it is. Look at a landing beside the pad first: the floor under a landed ghost may already hide it.
+- The last seconds of such a landing are now drawn on the grounds it landed on (`FlightRecorderTerrainTests.TailLift_*`).
+- Owed: the replay of a landing on the Space Center grounds, watched to its end. No lane does that.
+- Proof: `TailLift ground read: rec=... built=True`.
+
+Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ~~LOAD-UNREADABLE-FILE-DROPS-RECORDING: a file that cannot be read for a moment during a load drops the flight in progress for good~~ DONE 2026-12-22, flight owed, owner's answer pending
+## ~~LOAD-UNREADABLE-FILE-DROPS-RECORDING: a file that cannot be read for a moment during a load drops the flight in progress for good~~ DONE 2026-12-22, flight owed
 
-- Built to the recommended answer B: the flight whose first recording cannot be read is held in the save, the ship flies on with a new recording, and a later start that can read the file brings the old flight back as its own mission (`ParsekScenarioOnLoadStepOrderTests.HeldFlight_*`, `HeldFlightTests`). The owner has not answered yet.
+- Owner ruling 2026-12-22 (option B, set the old part aside): the flight whose first recording cannot be read is held in the save, the ship flies on with a new recording, and a later start that can read the file brings the old flight back as its own mission (`ParsekScenarioOnLoadStepOrderTests.HeldFlight_*`, `HeldFlightTests`).
 - Owed: an addition to `QL-20` (nightly, stock-minimal), which holds only the background probe's file: a second kill and load holding the active recording's `.prec`, then a relaunch to the Space Center with the file free. It must be a cold load; a scene change never returns a held flight.
 - Proof, tag `HeldFlight`: `Flight held: its root recording could not be read` with `freshRecording=armed`, `Fresh recording after held flight started`, then `Flight returned as its own mission` with `shipsInWorld=1`.
 
@@ -161,18 +163,13 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## STOCK-CHARGES-A-RAILS-DEATH-TWICE: stock takes 20 reputation, not 10, for one kerbal on a ship it removes under time warp [OBSERVATION 2026-12-22, stock behaviour, not a Parsek bug]
+## ~~SHIP-LOST-IN-WARP-OUTSIDE-FLIGHT-NOT-NOTED: a ship stock deletes under time warp at the Space Center or in the Tracking Station comes back after a rewind~~ DONE 2026-12-22, flight owed
 
-- Seen in SOI-4 / SOI-5 (build 1130ec69b): two death reports and -20.0 reputation for one kerbal, under stock's warp and in Parsek's jump alike. Cause (decompiled): `Vessel.CheckKill` calls `MurderCrew` and then `Die`, which calls `MurderCrew` again; `Reputation.OnCrewKilled` charges every report. Parsek's jump runs the same two calls on purpose, so it costs what warp costs.
-- The ledger's row for such a death on a recorded flight holds what stock charged, 20: the store merges the two reports of one tick into one event (`hits=2`) and `KerbalDeathRepPenalty.Decide` files its whole loss (`KerbalDeathPenaltyPerLossTests.OneKerbalReportedTwiceInOneTick_TheRowHoldsWhatStockCharged`). A death no recording covers, as in the two lanes, files no row; nothing was given back there (`repChangeJump=-20.0` after the ledger patch).
-- One gap, by reading, rare: `Decide` stops once the counted reports reach the number of dead kerbals. If one kerbal of a flight dies by himself (one report) and another later with a ship stock removes this way (two reports), the second event alone counts for two, and the first loss gets no row. Fix (S): count dead kerbals by the names the reports carry, not by reports.
+- The loss is now noted in every scene, as in flight (`UnrecordedLossOutsideFlightTests`).
+- Owed: `SOI-4` (exists, operator, stock-minimal; one required line added).
+- Proof: `Unrecorded vessel left the world: pid=... ('ClockJump impact warp') destroyed at ut=`.
 
----
-
-## SHIP-LOST-IN-WARP-OUTSIDE-FLIGHT-NOT-NOTED: a ship no recording covers that stock deletes under time warp at the Space Center or in the Tracking Station comes back after a rewind
-
-- By reading, 2026-12-22 (while building CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI). `NoteUnrecordedVesselDestroyed` is called by `ParsekFlight.OnVesselWillDestroy` and, for clock jumps, by `TimeJumpManager.ApplyShipLoss`. Nothing listens to `onVesselWillDestroy` at the Space Center or in the Tracking Station, where the ground half of `Vessel.CheckKill` runs too, so that loss leaves no departure: a rewind to after the loss, onto an older save, can keep the ship.
-- Stock does delete there: SOI-4's `cell=impact`, flown 2026-12-22 (`crashed through terrain on Mun`, at the Space Center). Fix: the same note from a handler in those two scenes; mind that `CheckKill`'s removal and Parsek's own despawns share the event (`ParsekRemovalContractGuard`).
+Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
@@ -185,13 +182,15 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING: when two background ships of your flight dock with each other, the one that is absorbed gets no Docked ending [FILED 2026-12-22 while fixing TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING; docking, medium harm, very rare, by reading; checked again 2026-12-22 and left open: too rare for its cost]
+## BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING: when two background ships of your flight dock with each other, the one that is absorbed gets no Docked ending [FILED 2026-12-22 while fixing TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING; docking, medium harm, very rare, by reading; checked again 2026-12-22 and left open: too rare for its cost; lane DKN-4 written, flight owed]
 
 - What: its recording stays open though the ship is gone, and the commit guesses the ending. At a scene exit the last cached prediction ends it Orbiting with its last snapshot, so after a rewind a second copy with the same crew can be placed beside the station. A commit in flight without a usable cache ends it Destroyed (`ParsekFlight.MarkMissingVesselDestroyed`), which marks living crew Dead. Which one a real flight gets is not measured.
 - Cause: stock's `Part.Couple` removes the absorbed ship with `DestroyImmediate`, so only `onVesselDestroy` fires, and `ParsekFlightSplitBrancher.OnPartCouple` closes only a merge the recorded ship is part of.
 - When: both ships must be members of the live flight, neither flown, and their ports must meet with nobody steering. That takes an undock or a `]` switch with a change on each ship, then an EVA or a third ship. A map Switch-To chain does not get there: from an armed segment, the switch to another ship commits or drops the running recording first (Case A of the pre-switch check). Two halves just undocked do not take each other back either: stock keeps their ports off until they are `minDistanceToReEngage` (1 m) apart, and the undock pushes them on. DKN-2's ships are outside the flight, so it does not show this.
 - Fix (M, about 100 lines on a live path): at the couple, when both ships are in `BackgroundMap`, no merge is pending and neither is the recorded one (also with no recorder running), wait one frame as an undock does, then end both Docked at the couple and add a Dock branch point with one merged child kept in the background (`BuildMergeBranchData` takes two parents); the dock crew hand-offs then carry the crew. A Docked ending alone would stop the second copy but keep the crew reserved on the ended piece. A member absorbed by a ship outside the flight needs a claim on that ship.
-- Proof owed first: a new lane. No seam verb gives a plain `]` switch (`CycleVessel` leaves it to stock), so it needs a kRPC mission on `dkn-drift-dock-lko` that records the station, nudges the tug, goes back to the watcher and waits for the dock, or a fixture saved with all three ships in one live tree. Do it if a player reports it or that host gets built for another reason.
+- Lane written 2026-12-22, not flown: `DKN-4-two-background-ships-dock` (operator, stock-minimal, mission `dkn4_background_dock` on DKN-2's host). It takes the station and the drifting tug into the watcher's flight by a switch and a small roll each, goes back to the watcher, checks both are background members and waits for the dock.
+- It expects today's build to miss one line (`[expectedFail]`), the proof: `CommitTreeFlight terminal: rec=... terminalState=Docked` for the tug. EXPECTED-FAIL: the defect is real, build the fix. PASS: close this entry and drop the block. "docked too early": the setup was too slow, nothing about Parsek.
+- It commits in flight; the same case at a scene exit is not covered. No unit test: the couple needs two live ships and a frame between them.
 
 ---
 
@@ -226,10 +225,13 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## SPAWN-AT-SPACE-CENTER-FIXED-GAP: two long planes that come back at the Space Center or in the Tracking Station can still stand inside each other [FILED 2026-12-22, by reading, from SPAWN-BOX-IGNORES-ROTATION and finding CRW-2; vessel spawn, low]
+## ~~SPAWN-AT-SPACE-CENTER-FIXED-GAP: two long planes that come back at the Space Center or in the Tracking Station can still stand inside each other~~ DONE 2026-12-22, flight owed
 
-- With nothing loaded there is no collision box: `VesselSpawner.ComputeDeOverlappedLandedSpawn` keeps 15 m from root part to root part (`DefaultLandedSpawnSeparationMeters`), whatever the ships' size. A Mallard is 30 m long and 27 m wide.
-- Fix (S-M): take the distance from the two snapshots' spawn boxes. Not flown.
+- Ships that come back with nothing loaded are now kept apart by the ground each covers, plus 5 m (`LandedFootprintDeOverlapTests`).
+- Owed: no lane shows it (`TSS-3` has small probes, `SB-2` is in flight). It needs two long planes that ended close to each other, coming back at the Space Center.
+- Proof: `De-overlap for #N ...: nudged ... ships' size`.
+
+Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
@@ -254,6 +256,9 @@ Small items, listed only here ("once" = read once, not checked again):
 - Story: a stand-in flies B, committed. After a rewind to before B the player launches C; `CrewAutoAssignPatch` seats the same stand-in in it. If C is still out when B's end arrives, he cannot be in two ships: B comes back with his seat empty, or not at all when it is his EVA.
 - Cause: only the kerbal who owns the seat is held for a recorded flight; the stand-in named in the seat record is not. At the Space Center this was so before the fix above; in a flight and the Tracking Station B used to bring the owner back instead.
 - Same family, by reading: a live ship put back after its replacement failed (`ChainTipStaleVessel`, `VesselGhoster` around lines 103 to 153) is rebuilt from a snapshot that names the owner in a stand-in's seat, then respawned without the seat record.
+- Not built, because two recorded texts disagree: the game actions design (9.6 example) holds the stand-in until his flight ends; the note of 2026-11-07 (KERBALS-WINDOW-RESIDUE item 5, archived v11) holds only the seat's owner, to avoid a chain of replacements, and that is how the code works.
+- WAITS FOR THE OWNER: Hanley stands in for Jeb and flies B; after a rewind to before B, may he be picked for another ship C? (a, recommended) No: he is held until B ends and another stand-in is offered, at one more free kerbal per such rewind. (b, as now) Yes: if C is still out when B ends, B comes back with his seat empty, and an EVA of his own does not come back.
+- If (a), medium: the hold comes from each flight's seat record (`PARSEK_SEATED_STANDINS`); a recovery, a termination, a Dock and an EVA hand-over must release the stand-in as they release the owner, and those rows name only the owner today. Flights from before 2026-11-03 have no seat record and stay as they are.
 - Proof: lane EVA-24 plus one launch after the second rewind.
 
 ---
@@ -353,6 +358,7 @@ MAP2-4 was measured again after PR #3399 (its two passes repeated in a benchmark
 - What Parsek does: `GameStateRecorder.OnScienceChanged` (`GameStateRecorder.cs:1149`) sees the change but forwards only `StrategyInput` to the ledger (`:1253`), and `ConvertStrategyExchangeScience` (`GameStateEventConverter.cs:1655`) returns null for `ScienceTransmission`, so there is no named row. The next `KspStatePatcher.PatchScience` (`KspStatePatcher.Science.cs:74`) measures the difference as a leak and `FileStockPoolAdjustment` (`KspStatePatcher.PoolGuards.cs:467`) files one untagged `StockPoolAdjustment`. The pool is right, in both handler orders: `StockPoolReferenceTests.AModsScienceCorrectionInsideTheAward_IsFiledOnce_InEitherHandlerOrder`.
 - The gap: that row is fixed and belongs to no recording. When a Re-Fly supersedes the flight that earned the science, or `ScienceModule.ProcessEarning` (`ScienceModule.cs:525`) caps the earning after a rewind, the earning shrinks and the correction does not, so science is lost (a positive correction leaves science behind).
 - Not fixed because a right fix ties the correction to its earning row so that both shrink together. It has to hold in both handler orders, for earnings written straight to the ledger and for those waiting in `PendingScienceSubjects`, and for the reconcile that pairs the rows with the pool; that is a ledger design step, not a patch for one mod.
+- Confirmed 2026-12-22 on the mod's own source (DMagic1/Orbital-Science, master, `Source/Scenario/DMRecoveryWatcher.cs`): it divides the award by the science gain and calls `AddScience(-(sci - DMScience), ScienceTransmission)`, so both signs happen. Not built.
 - To do: decide whether a mod's correction inside stock's award belongs in the earning row's science gain multiplier, then a unit test for supersede and for the cap. Reachable only with the mod, asteroid science and a later Re-Fly or early re-earn.
 
 ---
@@ -400,10 +406,9 @@ Open items, none answered from code yet: whether either mod changes `Part.scaleF
 
 ---
 
-## REALCHUTE-SUPPORT: RealChute canopies on replays [OPEN: a recorded flight with a real canopy, and one count pin]
+## REALCHUTE-SUPPORT: RealChute canopies on replays [OPEN: a recorded flight with a real canopy]
 
 - FLIGHT: `RealChuteLiveRead` has never read a real canopy in a recorded flight; PP-16, PP-17 and `RealChuteGhostVisual` only build ghosts. Left: a craft and a lane on `modded-realchute` (no C#): a two-canopy cone plus a stack chute, drop, deploy, cut, repack; require the per-canopy parachute events in the save and `RealChute canopy deploy:` on the replay. It also gives ABANDONED-STAGE-REALCHUTE-LOADED its owed in-game check.
-- Count pin: PP-16 passed (`2026-12-21_0057`, `total=7 passed=6 failed=0 skipped=1`). Left: pin that count in its spec and take it off `INTERIM_PIN_IDS` (`harness/lib/test_hlib.py`), where PP-17's reason text also still says never flown.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
@@ -426,9 +431,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ~~MAP-HEAD-LEG-END-BEFORE-ORBIT: the map line the ghost is on ends a planet turn away from the orbit after it~~ DONE 2026-12-22, flight owed, owner's answer pending
+## ~~MAP-HEAD-LEG-END-BEFORE-ORBIT: the map line the ghost is on ends a planet turn away from the orbit after it~~ DONE 2026-12-22, flight owed
 
-- Built to the recommended answer: a climb or a burn is drawn in space, so its line passes through the icon and ends on the orbit after it; the cost is that it no longer lies over the ground ahead. The owner has not answered yet; on a no, take back the one commit "Map: the line ahead of a climb or a burn ends on the orbit after it", which brings MAPBR-1's old tokens back, and its CHANGELOG line.
+- Owner ruling 2026-12-22 (make it smooth): the line of a climb or a burn passes through the icon and runs smoothly into the orbit after it; the cost is that it no longer lies over the ground ahead.
 - Owed: `MAPBR-1` (exists, operator, stock-minimal, about 22 min; new tokens already in the spec). `FRM-5` and `FRM-6` pin the same draw for the EVA coast and must stay green.
 - Proof: `Leg clipped: rec=<member> ... kind=head ... inSpace=1`, then `Seam bridge skipped (leg already meets conic)` for its end side, or a bridge under 10 km.
 
@@ -853,12 +858,12 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ~~KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT: a flight parked at the stock Runway start spot comes back instead of retiring~~ DONE 2026-12-22, flight owed, owner's answer pending
+## ~~KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT: a flight parked at the stock Runway start spot comes back instead of retiring~~ DONE 2026-12-22, flight owed
 
-- Built to the recommended answer: a plane or rover that never left its runway start spot is put away at the end of its flight, as on the pad (`KscPadRetirementTests`). The owner has not answered yet; on a no, take back the one commit "The runway circle covers the spot a runway launch starts on" and its CHANGELOG line.
-- Four nightly lanes will read red with it, by reading their specs: each needs a ship parked on that start spot to come back. `LF-1` and `LF-2` forbid `Spawn RETIRED` (`rover fuel 0` of `pad-runway-pair` stands 0.0 m from the new centre); `RLH-6` and `RLH-9` require the runway Jumping Flea's end spawn. Move their subjects off the start spot, or re-pin them, before the next nightly run. This cost belongs in the owner's answer.
-- Owed: `RLH-6` after that change, then `BAY-1` (its spec allows a retirement) and `AIR-2` (ends in the sea, a guard); all stock-minimal.
-- Proof: `Spawn RETIRED for #N (<ship>): flight ended within KSC exclusion zone (runway)`.
+- Owner ruling 2026-12-22 (the same as the launch pad): a plane or rover that never left its runway start spot is put away at the end of its flight (`KscPadRetirementTests`).
+- Four green nightly lanes needed a ship on that spot to come back, and are changed: `LF-1`, `LF-2` and `RLH-9` now record `miner-rover-landed`'s rover, 820 m away; `RLH-6` now requires the retirement.
+- Owed (all stock-minimal): `LF-1`, `LF-2`, `RLH-6`, `RLH-9`, then `BAY-1` (its spec allows a retirement) and `AIR-2` (ends in the sea, a guard).
+- Proof: `Spawn RETIRED for #N (Jumping Flea): flight ended within KSC exclusion zone (runway)` in `RLH-6`; no `Spawn RETIRED` in the other three.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
@@ -1461,6 +1466,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 - Built from the inventory in the snapshot, for old recordings too (`GhostEvaPackModelsTests`). It was the last open row of the coverage list.
 - Owed: `EVA-17` (exists, operator, stock-minimal; already extended). Proof: `EVA packs shown=[Jetpack, ...] meshes=N missing=0 ... crew='Valentina Kerman'`.
 - Look at the kerbal once in that flight: where the packs sit on the ghost's body is not checked by any test.
+- Unconfirmed, low: on a kerbal the parachute cap a ghost hides is the first one by name in the prefab, while stock uses the worn pack's (`GhostVisualBuilder`).
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
