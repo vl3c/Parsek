@@ -333,6 +333,7 @@ namespace Parsek.Tests
             "row[0] \t\txpGained = 0",
             "row[0] \t}",
             "row[0] }",
+            "log [Parsek][VERBOSE][ELS] Rebuilt: 1 entries from 1 actions (skippedTombstoned=0 tombstonesTotal=0)",
             "log [Parsek][INFO][LedgerOrchestrator] CreateKerbalAssignmentActions: 1 crew members from 'rec-standin'",
             "log [Parsek][VERBOSE][LedgerOrchestrator] InheritKerbalAssignmentActionIds: row 'Jebediah Kerman' in recording 'rec-standin' inherits the id of stored row 'Leia Kerman' (same slot owner 'Jebediah Kerman')",
             "log [Parsek][VERBOSE][LedgerOrchestrator] MigrateKerbalAssignments: re-derived recording 'rec-standin' rows=1 inheritedActionIds=1 freshActionIds=0",

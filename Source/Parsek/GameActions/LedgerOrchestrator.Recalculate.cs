@@ -1560,6 +1560,19 @@ namespace Parsek
             return latest;
         }
 
+        /// <summary>The kerbal's latest roster row of the effective ledger at or before
+        /// <paramref name="byUT"/> (<see cref="CollectLatestReachedRosterRows"/>), or null. Reads
+        /// the ledger as loaded, so it answers before any walk has run.</summary>
+        internal static GameAction FindLatestCommittedRosterRow(string kerbalName, double byUT)
+        {
+            GameAction row;
+            return !string.IsNullOrEmpty(kerbalName)
+                && CollectLatestReachedRosterRows(EffectiveState.ComputeELS(), IsCommittedRowRecording, byUT)
+                    .TryGetValue(kerbalName, out row)
+                ? row
+                : null;
+        }
+
         private static List<string> NamesWhoseLatestRowIs(
             Dictionary<string, GameAction> latest, GameActionType type)
         {

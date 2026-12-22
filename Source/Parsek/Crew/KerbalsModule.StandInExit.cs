@@ -27,8 +27,14 @@ namespace Parsek
         /// <summary>The leavers the player hired (or rescued) after they stood in.</summary>
         private readonly HashSet<string> playersOwnChainMembers = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>Stand-in -> the effective flights of his that ended with crew aboard (or
+        /// unknown).</summary>
+        private readonly Dictionary<string, List<string>> flightsLeftAboardBySeatedStandIn =
+            new Dictionary<string, List<string>>(StringComparer.Ordinal);
+
         private void ClearStandInExitState()
         {
+            flightsLeftAboardBySeatedStandIn.Clear();
             seatedStandInsByRecording.Clear();
             seatedFlightEndUT.Clear();
             latestReachedRosterRow.Clear();
@@ -64,8 +70,9 @@ namespace Parsek
             }
         }
 
-        /// <summary>Counts the stand-ins of one effective flight as having flown it.</summary>
-        private void NoteSeatedStandIns(string recordingId, double endUT)
+        /// <summary>Counts the stand-ins of one effective flight as having flown it.
+        /// Called per crew row: a flight one of whose rows ends aboard left its ship behind.</summary>
+        private void NoteSeatedStandIns(string recordingId, double endUT, KerbalEndState endState)
         {
             List<string> seated;
             if (!seatedStandInsByRecording.TryGetValue(recordingId, out seated)) return;
@@ -75,7 +82,31 @@ namespace Parsek
                 double known;
                 if (!seatedFlightEndUT.TryGetValue(seated[i], out known) || endUT > known)
                     seatedFlightEndUT[seated[i]] = endUT;
+                if (endState != KerbalEndState.Aboard && endState != KerbalEndState.Unknown) continue;
+                List<string> flights;
+                if (!flightsLeftAboardBySeatedStandIn.TryGetValue(seated[i], out flights))
+                    flightsLeftAboardBySeatedStandIn[seated[i]] = flights = new List<string>();
+                if (!flights.Contains(recordingId)) flights.Add(recordingId);
             }
+        }
+
+        /// <summary>
+        /// Whether a kerbal was the player's own at <paramref name="asOfUT"/> although a chain
+        /// lists him: his latest hire, rescue or dismissal by then is no dismissal. Read from the
+        /// ledger, not from the last walk: a load files the crew rows before its first walk, and
+        /// a flight's date, not the clock, says whose seat he sat in. A rewind winds the clock
+        /// back behind the world it loads, so a hire that many seconds later is in that world.
+        /// </summary>
+        internal static bool FliesForHimself(string kerbalName, double asOfUT)
+        {
+            GameAction row = LedgerOrchestrator.FindLatestCommittedRosterRow(
+                kerbalName, asOfUT + RecordingStore.RewindToLaunchLeadTimeSeconds);
+            if (row == null || DecideStandInExit(row.Type, true, true) != StandInExit.PlayersOwn)
+                return false;
+            ParsekLog.VerboseRateLimited(Tag, "flies-for-himself|" + kerbalName,
+                $"'{kerbalName}' is in a stand-in chain but flies for himself: {row.Type} " +
+                $"ut={FormatClockUT(row.UT)} asOfUT={FormatClockUT(asOfUT)}");
+            return true;
         }
 
         /// <summary>
@@ -108,7 +139,7 @@ namespace Parsek
         /// The chain-exit rule (design 9.4). A stand-in the player hired or rescued since is the
         /// player's own. A dismissed one is gone, but not while a committed flight still has him
         /// aboard: a rewind can put a flight across the dismissal's date, and he leaves when it
-        /// is over. Pure.
+        /// is over and the ship it left him in has appeared or never will. Pure.
         /// </summary>
         internal static StandInExit DecideStandInExit(
             GameActionType? latestReachedRow, bool reservedNow, bool flightAhead)
@@ -130,7 +161,8 @@ namespace Parsek
                     string name = slot.Chain[i];
                     GameAction row;
                     if (string.IsNullOrEmpty(name) || !latestReachedRosterRow.TryGetValue(name, out row)) continue;
-                    StandInExit exit = DecideStandInExit(row.Type, IsReservedNow(name), HasSeatedFlightAhead(name));
+                    StandInExit exit = DecideStandInExit(row.Type, IsReservedNow(name),
+                        HasSeatedFlightAhead(name) || HasShipStillToAppear(name));
                     if (exit != StandInExit.None) leftChain.Add(name);
                     if (exit == StandInExit.PlayersOwn) playersOwnChainMembers.Add(name);
                     ParsekLog.Verbose(Tag,
@@ -146,6 +178,23 @@ namespace Parsek
         {
             double endUT;
             return seatedFlightEndUT.TryGetValue(kerbalName, out endUT) && walkClockUT < endUT;
+        }
+
+        /// <summary>
+        /// True while a ship one of his flights left him aboard has still to appear: the
+        /// recalculation that crosses the flight's end runs before the spawn, and a ship in orbit
+        /// waits for the next flight. An unknown clock answers false, as above.
+        /// </summary>
+        private bool HasShipStillToAppear(string kerbalName)
+        {
+            List<string> flights;
+            if (!flightsLeftAboardBySeatedStandIn.TryGetValue(kerbalName, out flights)) return false;
+            Recording rec = VesselSpawner.FindFlightWhoseShipIsStillDue(flights, walkClockUT);
+            if (rec == null) return false;
+            ParsekLog.VerboseRateLimited(Tag, "ship-due|" + kerbalName,
+                $"Stand-in '{kerbalName}' stays: the ship of recording '{rec.RecordingId}' " +
+                $"(\"{rec.VesselName}\") he was left aboard has still to appear");
+            return true;
         }
 
         /// <summary>True for a chain member who is no stand-in any more at this walk's clock:
@@ -184,12 +233,13 @@ namespace Parsek
 
         /// <summary>
         /// Whether a retired stand-in's part is over, so the player may dismiss him: no committed
-        /// flight he is recorded in still lies ahead. A flight filed under his own name holds him
+        /// flight he is recorded in still lies ahead, and no ship he is aboard has still to appear. A flight filed under his own name holds him
         /// (<see cref="IsReservedNow"/>), and a held kerbal is not retired.
         /// </summary>
         private bool IsRetiredAndDone(string kerbalName)
         {
-            return retiredKerbals.Contains(kerbalName) && !HasSeatedFlightAhead(kerbalName);
+            return retiredKerbals.Contains(kerbalName) && !HasSeatedFlightAhead(kerbalName)
+                && !HasShipStillToAppear(kerbalName);
         }
 
         /// <summary>Why the end of a stand-in's cover must leave him on the roster, or null: he

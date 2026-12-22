@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Runtime.Serialization;
 using Parsek.Patches;
 using Xunit;
 
@@ -22,6 +24,7 @@ namespace Parsek.Tests
 
         private readonly List<string> logLines = new List<string>();
         private readonly KerbalsModule module = new KerbalsModule();
+        private readonly HighLogic priorHighLogic = HighLogic.fetch;
 
         public RetiredStandInTests()
         {
@@ -37,6 +40,7 @@ namespace Parsek.Tests
             CrewReservationManager.ResetReplacementsForTesting();
             LedgerOrchestrator.ResetForTesting();
             CommittedFutureIndexCache.ResetForTesting();
+            PlaybackScopeTracker.ResetForTesting();
             LedgerOrchestrator.SetKerbalsForTesting(module);
         }
 
@@ -46,6 +50,8 @@ namespace Parsek.Tests
             LedgerOrchestrator.ResetForTesting();
             CrewReservationManager.ResetReplacementsForTesting();
             KspStatePatcher.ResetForTesting();
+            HighLogic.fetch = priorHighLogic;
+            PlaybackScopeTracker.ResetForTesting();
             RecordingStore.ResetForTesting();
             RecordingStore.SuppressLogging = false;
             GameStateStore.ResetForTesting();
@@ -55,7 +61,9 @@ namespace Parsek.Tests
 
         // ---------------- the career ----------------
 
-        private void Slot(string owner, params string[] chain)
+        private void Slot(string owner, params string[] chain) => LoadSlot(module, owner, chain);
+
+        private static void LoadSlot(KerbalsModule into, string owner, params string[] chain)
         {
             var parent = new ConfigNode("TEST");
             ConfigNode slot = parent.AddNode("KERBAL_SLOTS").AddNode("SLOT");
@@ -63,7 +71,7 @@ namespace Parsek.Tests
             slot.AddValue("trait", "Pilot");
             foreach (string name in chain)
                 slot.AddNode("CHAIN_ENTRY").AddValue("name", name);
-            module.LoadSlots(parent);
+            into.LoadSlots(parent);
         }
 
         /// <summary>A committed flight of <paramref name="seatName"/>'s seat, flown by
@@ -481,9 +489,27 @@ namespace Parsek.Tests
             Assert.False(module.ShouldFilterFromCrewDialog(Debwig));
 
             // His own flights are filed under him, not under the owner he once stood in for.
+            foreach (GameAction row in rows)
+                Ledger.AddAction(row);
             var crew = new List<string> { Debwig };
-            KerbalsModule.ReverseMapCrewNames(crew, new Dictionary<string, string>(), null);
+            KerbalsModule.ReverseMapCrewNames(crew, new Dictionary<string, string>(), null, 560);
             Assert.Equal(new[] { Debwig }, crew);
+        }
+
+        [Fact]
+        public void TheRecordersSnapshot_NamesHimHimself_OnlyOnceHeIsHiredBack()
+        {
+            Slot(Jeb, Debwig);
+            Ledger.AddAction(Fired);
+            Ledger.AddAction(HiredBack);
+            foreach (double ut in new[] { 430.0, 560.0 })
+            {
+                var ship = new ConfigNode("VESSEL");
+                ship.AddNode("PART").AddValue("crew", Debwig);
+                KerbalsModule.ReverseMapCrewNamesInSnapshot(ship, new Dictionary<string, string>(), "test", ut);
+                Assert.Equal(new[] { ut < 550 ? Jeb : Debwig }, CrewReservationManager.ExtractCrewFromSnapshot(ship));
+                Assert.Equal(ut < 550, ship.HasNode(KerbalsModule.SeatedStandInNodeName));
+            }
         }
 
         [Fact]
@@ -497,6 +523,295 @@ namespace Parsek.Tests
             module.ApplyToRoster(roster);
 
             Assert.True(roster.IsCrew(Debwig));
+        }
+
+        // ---------------- whose flight it is ----------------
+
+        private static readonly GameAction Fired = Row(GameActionType.KerbalDismissal, 500, Debwig);
+        private static readonly GameAction HiredBack = Row(GameActionType.KerbalHire, 550, Debwig);
+
+        /// <summary>A flight whose snapshots name the kerbal himself, with no seat record, and
+        /// whose crew end states no build has filled yet.</summary>
+        private static Recording RawFlight(string id, double startUT, double endUT, string name,
+            TerminalState terminal)
+        {
+            Recording rec = Flight(id, startUT, endUT, name);
+            rec.CrewEndStates = null;
+            rec.TerminalStateValue = terminal;
+            return rec;
+        }
+
+        /// <summary>A KSP start: a module that has never walked gets its slots, then the ledger loads.</summary>
+        private static KerbalsModule ColdLoad(double nowUT)
+        {
+            var rows = new List<GameAction>(Ledger.Actions);
+            LedgerOrchestrator.ResetForTesting();
+            LedgerOrchestrator.Initialize();
+            Ledger.ResetForTesting();
+            foreach (GameAction row in rows)
+                Ledger.AddAction(row);
+            LoadSlot(LedgerOrchestrator.Kerbals, Jeb, Debwig);
+            Load(nowUT);
+            return LedgerOrchestrator.Kerbals;
+        }
+
+        private static void Load(double nowUT)
+        {
+            KerbalsModule.LiveClockUTProviderForTesting = () => nowUT;
+            LedgerOrchestrator.OnKspLoad(
+                new HashSet<string>(RecordingStore.CommittedRecordings.Select(r => r.RecordingId)),
+                nowUT, useCurrentUtCutoffForFutureActions: true);
+        }
+
+        private static GameAction CrewRowOf(string recordingId)
+        {
+            return Ledger.Actions.Single(a =>
+                a.Type == GameActionType.KerbalAssignment && a.RecordingId == recordingId);
+        }
+
+        [Theory]
+        [InlineData(600)]
+        // Launched in the seconds a rewind wound the clock back behind the world that holds the hire.
+        [InlineData(540)]
+        public void AfterAKspRestart_AStandInHiredBack_KeepsHisOwnFlight(double startUT)
+        {
+            JebHeldTo480_DebwigFlewTo425();
+            RawFlight("OWN", startUT, 650, Debwig, TerminalState.Landed);
+            Ledger.AddAction(Fired);
+            Ledger.AddAction(HiredBack);
+
+            KerbalsModule loaded = ColdLoad(655);
+
+            Assert.Equal(Debwig, CrewRowOf("OWN").KerbalName);
+            Assert.Equal(KerbalEndState.Aboard, CrewRowOf("OWN").KerbalEndStateField);
+            Assert.True(loaded.IsReservedNow(Debwig));
+            Assert.False(loaded.IsReservedNow(Jeb));
+
+            // Recovered: he is free again, and the owner was never held for his flight.
+            Ledger.AddAction(new GameAction
+            {
+                UT = 660, Type = GameActionType.KerbalRecovered, KerbalName = Debwig, RecordingId = "OWN"
+            });
+            loaded = ColdLoad(661);
+            Assert.False(loaded.IsReservedNow(Debwig));
+            Assert.False(loaded.IsReservedNow(Jeb));
+        }
+
+        [Fact]
+        public void ALoadAfterARewindToBeforeTheHire_StillLeavesHimHisOwnLaterFlight()
+        {
+            // The rewound save maps the held owner to him: he stood in then.
+            JebHeldTo480_DebwigFlewTo425();
+            RawFlight("OWN", 600, 650, Debwig, TerminalState.Landed);
+            Ledger.AddAction(Fired);
+            Ledger.AddAction(HiredBack);
+            CrewReservationManager.SetReplacement(Jeb, Debwig);
+
+            KerbalsModule loaded = ColdLoad(430);
+
+            Assert.Equal(Debwig, CrewRowOf("OWN").KerbalName);
+            Assert.True(loaded.IsReservedNow(Debwig));
+            Assert.Equal(480, loaded.Reservations[Jeb].ReservedUntilUT);
+        }
+
+        [Fact]
+        public void AFlightHeStoodInFor_StaysTheOwners_AfterHeIsHiredBack()
+        {
+            // An old recording names him in the seat itself.
+            Flight("A", 410, 480, Jeb);
+            RawFlight("OLD", 411, 425, Debwig, TerminalState.Recovered);
+            Ledger.AddAction(Fired);
+            Ledger.AddAction(HiredBack);
+
+            ColdLoad(700);
+            Assert.Equal(Jeb, CrewRowOf("OLD").KerbalName);
+            // The walk has seen the hire by now.
+            Load(701);
+            Assert.Equal(Jeb, CrewRowOf("OLD").KerbalName);
+        }
+
+        [Fact]
+        public void AShipHeStoodInOn_RecoveredAfterHeIsHiredBack_FreesTheOwner()
+        {
+            // Back before the dismissal, he flew across both dates; the ship is recovered after them.
+            JebHeldTo480_DebwigFlewTo425();
+            Recording rec = Flight("C", 490, 600, Jeb, flownBy: Debwig, end: KerbalEndState.Aboard);
+            rec.VesselPersistentId = 7001;
+            rec.SpawnedVesselPersistentId = 7002;
+            rec.VesselSpawned = true;
+            Ledger.AddAction(Fired);
+            Ledger.AddAction(HiredBack);
+            KerbalsModule loaded = ColdLoad(605);
+            Assert.True(loaded.IsReservedNow(Jeb));
+
+            KerbalsModule.LiveClockUTProviderForTesting = () => 610;
+            Assert.Equal(1, LedgerOrchestrator.OnRealVesselCrewRecovered(
+                610, 7002, null, "C", new List<string> { Debwig }));
+            Assert.Equal(610, LedgerOrchestrator.Kerbals.Reservations[Jeb].ReservedUntilUT);
+        }
+
+        [Fact]
+        public void TheRecorder_AsksAsOfItsOwnClock()
+        {
+            // The backup needs a live vessel; without the clock a rewind to before the hire
+            // would record him as himself while he stands in.
+            var backup = typeof(FlightRecorder).GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
+                .Single(m => m.Name == "TryBackupSnapshot");
+            Assert.True(ILCallSet.Calls(backup, typeof(KerbalsModule), "ReverseMapCrewNamesInSnapshot"));
+            Assert.True(ILCallSet.Calls(backup, typeof(KerbalsModule), "ReadLiveClockUT"));
+        }
+
+        // ---------------- a ship that is still to appear ----------------
+
+        /// <summary>Debwig, standing in, flew C across the dismissal's date and stayed aboard. The
+        /// player watched it come (a replay), and the clock has passed its end.</summary>
+        private Recording ShipDueWithHimAboard()
+        {
+            JebHeldTo480_DebwigFlewTo425();
+            Recording rec = Flight("C", 490, 520, Jeb, flownBy: Debwig, end: KerbalEndState.Aboard);
+            rec.TerminalStateValue = TerminalState.Landed;
+            PlaybackScopeTracker.NotePlayhead("C", 480, 490);
+            return rec;
+        }
+
+        [Fact]
+        public void ADismissal_WaitsForTheShipThatStillHasToAppear()
+        {
+            // One warp step crossed the flight's end and the date; the recalculation runs first.
+            Recording rec = ShipDueWithHimAboard();
+
+            Walk(530, Fired);
+            Assert.False(module.HasLeftChain(Debwig));
+            Assert.True(module.MustDismissalWait(Debwig, _ => false));
+
+            // The ship is there: he waits for it to come home, as before.
+            rec.VesselSpawned = true;
+            rec.SpawnedVesselPersistentId = 7002;
+            Walk(531, Fired);
+            Assert.True(module.MustDismissalWait(Debwig, _ => true));
+            Assert.False(module.MustDismissalWait(Debwig, _ => false));
+        }
+
+        [Theory]
+        [InlineData("abandoned")]
+        [InlineData("out of attempts")]
+        [InlineData("unsafe orbit")]
+        [InlineData("carried on by a later flight")]
+        [InlineData("never replayed")]
+        [InlineData("recovered by row")]
+        public void AShipThatWillNotAppear_HoldsNoDismissal(string why)
+        {
+            Recording rec = ShipDueWithHimAboard();
+            switch (why)
+            {
+                case "abandoned": rec.VesselSpawned = true; rec.SpawnAbandoned = true; break;
+                case "out of attempts": rec.SpawnAttempts = VesselSpawner.MaxSpawnAttempts; break;
+                case "unsafe orbit": rec.TerminalSpawnCannotSpawnSafely = true; break;
+                case "carried on by a later flight": rec.TerminalSpawnSupersededByRecordingId = "D"; break;
+                case "never replayed": PlaybackScopeTracker.ResetForTesting(); break;
+                case "recovered by row":
+                    Ledger.AddAction(new GameAction
+                    {
+                        UT = 525, Type = GameActionType.VesselRecovered, RecordingId = "C", ActionId = "rec-C"
+                    });
+                    break;
+            }
+
+            Walk(530, Fired);
+            Assert.True(module.HasLeftChain(Debwig));
+            Assert.False(module.MustDismissalWait(Debwig, _ => false));
+        }
+
+        [Fact]
+        public void ARetiredStandIn_CannotBeDismissed_WhileHisShipIsStillToAppear()
+        {
+            // The owner is lost, so the seat is closed and the stand-in who flew is retired.
+            Slot(Jeb, Debwig);
+            Flight("A", 410, 480, Jeb, end: KerbalEndState.Dead);
+            Recording rec = Flight("C", 490, 520, Jeb, flownBy: Debwig, end: KerbalEndState.Aboard);
+            rec.TerminalStateValue = TerminalState.Landed;
+            PlaybackScopeTracker.NotePlayhead("C", 480, 490);
+
+            Walk(530);
+            Assert.Contains(Debwig, module.RetiredKerbals);
+            Assert.True(module.ShouldBlockDismissal(Debwig));
+
+            rec.VesselSpawned = true;
+            Assert.False(module.ShouldBlockDismissal(Debwig));
+        }
+
+        // ---------------- the live connections ----------------
+
+        private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
+
+        /// <summary>A loaded game whose stock roster holds these kerbals: crew, at the complex.</summary>
+        private static KerbalRoster StockRoster(params string[] names)
+        {
+            const BindingFlags field = BindingFlags.Instance | BindingFlags.NonPublic;
+            var roster = Blank<KerbalRoster>();
+            var kerbals = new DictionaryValueList<string, ProtoCrewMember>();
+            typeof(KerbalRoster).GetField("kerbals", field).SetValue(roster, kerbals);
+            foreach (string name in names)
+            {
+                var pcm = Blank<ProtoCrewMember>();
+                typeof(ProtoCrewMember).GetField("_name", field).SetValue(pcm, name);
+                kerbals.Add(name, pcm);
+            }
+            var game = Blank<Game>();
+            game.CrewRoster = roster;
+            game.flightState = Blank<FlightState>();
+            game.flightState.protoVessels = new List<ProtoVessel>();
+            HighLogic.fetch = BackgroundRecorderCharacterizationSupport.Alive<HighLogic>();
+            HighLogic.CurrentGame = game;
+            return roster;
+        }
+
+        [Fact]
+        public void TheOwnersShipSpawning_KeepsTheStandInWhoFlew_AndRemovesOneWhoDidNot()
+        {
+            KerbalRoster roster = StockRoster(Jeb, Debwig, Zed);
+            JebHeldTo480_DebwigFlewTo425();
+            Walk(430);
+            var ship = new ConfigNode("VESSEL");
+            ship.AddNode("PART").AddValue("crew", Jeb);
+
+            CrewReservationManager.SetReplacement(Jeb, Debwig);
+            CrewReservationManager.UnreserveCrewInSnapshot(ship);
+            Assert.NotNull(roster[Debwig]);
+
+            CrewReservationManager.SetReplacement(Jeb, Zed);
+            CrewReservationManager.UnreserveCrewInSnapshot(ship);
+            Assert.Null(roster[Zed]);
+        }
+
+        [Fact]
+        public void TheLiveDismissalPass_AsksWhetherHeMustWait()
+        {
+            KerbalRoster roster = StockRoster(Jeb, Debwig);
+            Recording rec = ShipDueWithHimAboard();
+            var pass = typeof(LedgerOrchestrator).GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
+                .Single(m => m.Name == "ApplyReachedCommittedDismissals");
+            Action run = () => pass.Invoke(null, new object[] { new List<GameAction> { Fired }, module });
+
+            Walk(530, Fired);
+            run();
+            Assert.Equal(ProtoCrewMember.KerbalType.Crew, roster[Debwig].type);
+
+            rec.VesselSpawned = true;
+            rec.SpawnAbandoned = true;
+            Walk(531, Fired);
+            run();
+            Assert.Equal(ProtoCrewMember.KerbalType.Applicant, roster[Debwig].type);
+        }
+
+        [Fact]
+        public void TheLiveCrewCount_LeavesTheRetiredStandInOut()
+        {
+            KerbalRoster roster = StockRoster(Jeb, Debwig, Zed);
+            JebHeldTo480_DebwigFlewTo425();
+            Walk(480);
+            Assert.Equal(2, StandInSeatCount.AdjustLiveCount(roster, 3));
+            Assert.Contains(logLines, l => l.Contains("Active crew count: raw=3 seatSharingPairs=0 result=2 retired=1"));
         }
 
         // ---------------- the Kerbals window ----------------

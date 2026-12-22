@@ -287,7 +287,8 @@ namespace Parsek
 
                 int freshIds;
                 int inheritedIds = InheritKerbalAssignmentActionIds(
-                    existing, kerbalActions, out freshIds, CrewSlotOwnerName);
+                    existing, kerbalActions, out freshIds,
+                    name => CrewSlotOwnerName(name, rec.StartUT));
                 inheritedRows += inheritedIds;
                 freshIdRows += freshIds;
                 ParsekLog.Verbose(Tag,
@@ -486,15 +487,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The slot owner a crew name stands in for, or the name itself when it is
-        /// nobody's stand-in (the same reverse map crew rows use, #337).
+        /// The slot owner a crew name stood in for at <paramref name="asOfUT"/> (the start of the
+        /// recording), or the name itself when it is nobody's stand-in (the same reverse map
+        /// crew rows use, #337).
         /// </summary>
-        internal static string CrewSlotOwnerName(string name)
+        internal static string CrewSlotOwnerName(string name, double asOfUT)
         {
             if (string.IsNullOrEmpty(name))
                 return name;
             var one = new List<string> { name };
-            KerbalsModule.ReverseMapCrewNames(one, CrewReservationManager.CrewReplacements, null);
+            KerbalsModule.ReverseMapCrewNames(one, CrewReservationManager.CrewReplacements, null, asOfUT);
             return one[0];
         }
 

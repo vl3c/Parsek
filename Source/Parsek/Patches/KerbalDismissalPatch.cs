@@ -273,8 +273,8 @@ namespace Parsek.Patches
         /// the participle-first wording, naming the flight and its date when known.
         /// <c>ShouldBlockDismissal</c> refuses four kinds: a RESERVED kerbal (a committed
         /// flight holds him; normally <see cref="DescribeHeldKerbal"/> answers first), a
-        /// RETIRED stand-in one of whose committed flights still lies ahead (his owner is
-        /// lost, so his seat is closed),
+        /// RETIRED stand-in one of whose committed flights still lies ahead, or whose ship has
+        /// still to appear (his owner is lost, so his seat is closed),
         /// a chain STAND-IN (active, or displaced by an earlier one), and a returned owner a
         /// committed flight still names.
         /// </summary>

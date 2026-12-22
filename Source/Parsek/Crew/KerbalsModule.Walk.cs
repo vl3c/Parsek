@@ -289,9 +289,8 @@ namespace Parsek
                 foreach (var rawName in rawCrew)
                     allRecordingCrew.Add(rawName);
             }
-            NoteSeatedStandIns(recordingId, meta.EndUT);
-
             KerbalEndState endState = action.KerbalEndStateField;
+            NoteSeatedStandIns(recordingId, meta.EndUT, endState);
 
             // Map end states to reservation parameters:
             //   Dead      -> stock respawn on at the death (stamped on the recording):
