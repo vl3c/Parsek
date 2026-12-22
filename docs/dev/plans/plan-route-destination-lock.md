@@ -318,6 +318,10 @@ All in `Missions/MissionPeriodicity.cs` unless named; every other schedule build
    with several runs owed keeps the announced cycle (the ones between are derived from the base).
    Two more sparse keys, `ladderBaseCoastLap` and `ladderNextCoastLap` (seconds, only with changed
    laps), name the coast those laps are counted in, so a run under way keeps it across a load.
+   A cadence change (`RouteCadence.ApplyMultiplier`) is no reset on a ladder: the cursors count the
+   chain's launches, which the interval only spaces, so cursors and base stay and only the announced
+   launch is forgotten (kept while the route waits for its first run). Clearing them kept the old
+   loop anchor, so the new chain started in the past: a ship in mid-flight and one delivery at once.
 5. **No ceiling stops a route** (review 5). `MaxScheduleSteps` (:824, 8192) counts launches since
    the chain's base, not since activation. The signature token `LB:<floor(ladderBaseCycle / 4096)>`
    rebuilds the unit every 4096 launches, re-based at the route's newest passed launch, so a chain

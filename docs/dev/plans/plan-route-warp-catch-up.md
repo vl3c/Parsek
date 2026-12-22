@@ -516,6 +516,7 @@ site above that moves the cursors names it too:
 |---|---|
 | `RouteOrchestrator.cs:320` `RestartLoopObservation` (Activate, Send once from Paused, endpoint rescan) | cleared with the cursors |
 | `RouteCadence.cs:353` `ApplyMultiplier`, unwindowed | cleared |
+| `RouteCadence.cs` `ApplyMultiplierToLadder`, station ladder unit | kept with the cursors (no seed); only the announced launch is cleared |
 | `RouteCadence.cs:321` `ApplyMultiplier`, windowed | cleared (the windowed unit is no ladder) |
 | `RouteRewindClassifier.cs:160` `ResetCycleStateForRewind` | cleared |
 | `RouteLoadReconcile.cs:442` `RestoreLoopPositionFromSave` | the save's, with its cursors |
