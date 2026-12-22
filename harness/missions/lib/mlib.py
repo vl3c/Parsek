@@ -19064,7 +19064,10 @@ class BDockParams:
     # pushing a pair whose ports touch off centre, and spins it: stock captures only
     # inside captureRange 0.06 m and captureMinFwdDot 0.998 (ModuleDockingNode).
     dock_magnet_wait: float = 0.0
-    # Not docked by then: back off this long at this translation, then the AP again.
+    # Not docked by then: SAS holds for this long to stop the turn, then hands off
+    # again (inside 1 m the magnets out-pull the RCS, so no translation frees the
+    # ports). Ports that let go by themselves: back off this long at this
+    # translation, then the AP again.
     dock_magnet_backoff_seconds: float = 5.0
     dock_magnet_backoff_translation: float = 0.3
     # Give-up budgets (GAME time; section 5.4). Phasing legs advance game time
@@ -19202,11 +19205,12 @@ class BDockState:
     # The far-leg docking speed is the one the autopilot was last given.
     dock_far_leg: bool = False
     # HANDS OFF AT THE MAGNETS (dock_magnet_wait): frames in a row reading Docking
-    # under the AP, the UT the hands came off / the back-off began (NaN = not in that
-    # step), and how many times the hands came off.
+    # under the AP, the UT the hands came off / the back-off or the SAS hold began
+    # (NaN = not in that step), and how many times the hands came off.
     dock_magnet_streak: int = 0
     dock_magnet_ut: float = float("nan")
     dock_magnet_backoff_ut: float = float("nan")
+    dock_magnet_hold_ut: float = float("nan")
     dock_magnet_tries: int = 0
     # TRANSFER sequencing (T1 LiquidFuel deliver, T2 MonoPropellant pickup).
     current_transfer_started: bool = False
@@ -19544,9 +19548,17 @@ def _bdock_dock_magnets(st: BDockState, snapshot: TelemetrySnapshot,
     Returns (new_state, actions) while this step owns the frame, (new_state, None) when
     the ordinary DOCK logic does. AP running and the port reading Docking for DEFAULT_DEBOUNCE_K
     frames -> AP, RCS and SAS off, the magnets work. Not docked after dock_magnet_wait
-    seconds, or the ports let go -> SAS and RCS on, back off, then the deferred
-    AP enable of a retarget. At most BDOCK_DOCK_MAX_MAGNET_TRIES rounds."""
+    seconds -> SAS on for a short hold, then hands off again. The ports let go -> SAS
+    and RCS on, back off, then the deferred AP enable of a retarget. At most
+    BDOCK_DOCK_MAX_MAGNET_TRIES rounds."""
     docking = snapshot.docking_state == DOCKING_STATE_DOCKING
+    if _is_finite(st.dock_magnet_hold_ut):
+        if snapshot.ut - st.dock_magnet_hold_ut < p.dock_magnet_backoff_seconds:
+            return st, []
+        return (replace(st, dock_magnet_hold_ut=float("nan"), dock_magnet_streak=0,
+                        dock_magnet_ut=snapshot.ut,
+                        dock_magnet_tries=st.dock_magnet_tries + 1),
+                [Action(ACTION_SET_SAS, value=0.0)])
     if _is_finite(st.dock_magnet_backoff_ut):
         if snapshot.ut - st.dock_magnet_backoff_ut < p.dock_magnet_backoff_seconds:
             return st, []
@@ -19568,6 +19580,10 @@ def _bdock_dock_magnets(st: BDockState, snapshot: TelemetrySnapshot,
             return replace(_bdock_flake(st), flake_reason=(
                 "phase %s: the magnets did not close the dock in %d tries of %.0f s"
                 % (st.phase, st.dock_magnet_tries, p.dock_magnet_wait))), []
+        if docking:
+            return (replace(st, dock_magnet_ut=float("nan"),
+                            dock_magnet_hold_ut=snapshot.ut),
+                    [Action(ACTION_SET_SAS)])
         return (replace(st, dock_magnet_ut=float("nan"),
                         dock_magnet_backoff_ut=snapshot.ut),
                 [Action(ACTION_SET_SAS), Action(ACTION_SET_RCS, value=1.0),
@@ -21622,8 +21638,9 @@ def klaw_decide(state: KlawState,
             st = replace(state, inner=inner)
             actions = [Action(ACTION_MJ_DISABLE_DOCKING)]
             if p.bdock.dock_magnet_wait > 0:
-                # The magnets closed it with SAS off: stop what turn is left.
-                actions.append(Action(ACTION_SET_SAS))
+                # The magnets closed it with SAS off, or in a back-off: stop what
+                # turn is left and the back-off's thrust.
+                actions += [Action(ACTION_SET_SAS), _klaw_stop_translation()]
             return (_klaw_enter(st, KLAW_SETTLE, snapshot.ut, docked=True), actions)
         if inner.done:
             return replace(state, inner=inner, verdict=inner.verdict,

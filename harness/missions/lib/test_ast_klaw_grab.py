@@ -607,7 +607,9 @@ class KlawDockTests(unittest.TestCase):
         st, a = mlib.klaw_decide(st, self._contact(326.0, state="Docked", ap=False))
         self.assertEqual(st.phase, mlib.KLAW_SETTLE)
         self.assertEqual([(x.kind, x.value) for x in a], [
-            (mlib.ACTION_MJ_DISABLE_DOCKING, None), (mlib.ACTION_SET_SAS, None)])
+            (mlib.ACTION_MJ_DISABLE_DOCKING, None), (mlib.ACTION_SET_SAS, None),
+            (mlib.ACTION_SET_TRANSLATION, None)])
+        self.assertEqual(a[2].translation, mlib.ZERO_TRANSLATION)
 
     def _back_off(self, st, frame):
         st, a = mlib.klaw_decide(st, frame)
@@ -616,37 +618,51 @@ class KlawDockTests(unittest.TestCase):
         self.assertLess(a[2].translation[1], 0.0)
         return st
 
-    def test_a_pair_the_magnets_do_not_close_backs_off_and_tries_again_then_gives_up(self):
-        st = self._at_the_ports()
+    def test_a_pair_the_magnets_do_not_close_is_held_and_let_go_again_then_given_up(self):
+        st = self._hands_off(self._at_the_ports(), 300.0)
         ut = 300.0
         for n in range(1, mlib.BDOCK_DOCK_MAX_MAGNET_TRIES + 1):
-            st = self._hands_off(st, ut)
             self.assertEqual(st.inner.dock_magnet_tries, n)
             st, a = mlib.klaw_decide(st, self._contact(ut + 29.0, ap=False))
             self.assertEqual(a, [])
+            st, a = mlib.klaw_decide(st, self._contact(ut + 30.0, ap=False))
             if n == mlib.BDOCK_DOCK_MAX_MAGNET_TRIES:
                 break
-            st = self._back_off(st, self._contact(ut + 30.0, ap=False))
-            st, a = mlib.klaw_decide(st, self._contact(ut + 34.0, state="Ready", ap=False))
+            self.assertEqual([(x.kind, x.value) for x in a], [(mlib.ACTION_SET_SAS, None)])
+            st, a = mlib.klaw_decide(st, self._contact(ut + 34.0, ap=False))
             self.assertEqual(a, [])
-            st, a = mlib.klaw_decide(st, self._contact(ut + 35.0, state="Ready", ap=False))
-            self.assertEqual([x.kind for x in a], [
-                mlib.ACTION_SET_TRANSLATION, mlib.ACTION_SET_TARGET_DOCKING_PORT])
-            self.assertEqual(a[0].translation, mlib.ZERO_TRANSLATION)
-            st, a = mlib.klaw_decide(st, self._contact(ut + 36.0, state="Ready", ap=False))
-            self.assertEqual([x.kind for x in a], [mlib.ACTION_MJ_ENABLE_DOCKING])
-            ut += 60.0
-        st, _a = mlib.klaw_decide(st, self._contact(ut + 30.0, ap=False))
+            st, a = mlib.klaw_decide(st, self._contact(ut + 35.0, ap=False))
+            self.assertEqual([(x.kind, x.value) for x in a], [(mlib.ACTION_SET_SAS, 0.0)])
+            ut += 35.0
         self.assertTrue(st.done)
         self.assertEqual(st.verdict, mlib.MISSION_FLAKE)
         self.assertIn("magnets did not close", st.flake_reason)
 
-    def test_ports_that_let_go_hand_back_to_the_autopilot(self):
+    def _let_go(self):
         st = self._hands_off(self._at_the_ports(), 300.0)
         for i in range(1, mlib.BDOCK_DOCK_MAGNET_GONE_FRAMES):
             st, a = mlib.klaw_decide(st, self._contact(300.0 + i, state="Ready", ap=False))
             self.assertEqual(a, [])
-        self._back_off(st, self._contact(306.0, state="Ready", ap=False))
+        return self._back_off(st, self._contact(306.0, state="Ready", ap=False))
+
+    def test_ports_that_let_go_back_off_and_hand_back_to_the_autopilot(self):
+        st = self._let_go()
+        st, a = mlib.klaw_decide(st, self._contact(310.0, state="Ready", ap=False))
+        self.assertEqual(a, [])
+        st, a = mlib.klaw_decide(st, self._contact(311.0, state="Ready", ap=False))
+        self.assertEqual([x.kind for x in a], [
+            mlib.ACTION_SET_TRANSLATION, mlib.ACTION_SET_TARGET_DOCKING_PORT])
+        self.assertEqual(a[0].translation, mlib.ZERO_TRANSLATION)
+        st, a = mlib.klaw_decide(st, self._contact(312.0, state="Ready", ap=False))
+        self.assertEqual([x.kind for x in a], [mlib.ACTION_MJ_ENABLE_DOCKING])
+        st = self._hands_off(st, 330.0)
+        self.assertEqual(st.inner.dock_magnet_tries, 2)
+
+    def test_a_dock_during_the_back_off_stops_its_thrust(self):
+        st, a = mlib.klaw_decide(self._let_go(),
+                                 self._contact(307.0, state="Docked", ap=False))
+        self.assertEqual(st.phase, mlib.KLAW_SETTLE)
+        self.assertEqual(a[-1].translation, mlib.ZERO_TRANSLATION)
 
     def test_a_blink_of_docking_leaves_the_autopilot_on(self):
         st = self._at_the_ports()
