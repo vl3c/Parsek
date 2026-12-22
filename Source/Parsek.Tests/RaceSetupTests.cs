@@ -315,7 +315,7 @@ namespace Parsek.Tests
             Assert.Equal(save.Folder.Files["own/player.cfg"], shared.Files[shared.Writes[0]]);
             Assert.False(shared.Files.ContainsKey("local.cfg"));
             Assert.Contains(log, l => l.Contains("[Race]") && l.Contains("Create: raceId=race_") && l.Contains(" slot=0 look=2")
-                && l.EndsWith(" testGame=false"));
+                && l.EndsWith(" wrote=save," + shared.Writes[0] + ",race.cfg testGame=false"));
             // The folder's path can hold the player's PC user name.
             Assert.DoesNotContain(log, l => l.Contains("Sync"));
         }

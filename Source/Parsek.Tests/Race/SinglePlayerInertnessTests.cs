@@ -672,7 +672,7 @@ namespace Parsek
         }
 
         /// <summary>The strings of one <c>[expectations.logContracts]</c> list.</summary>
-        private static string[] Patterns(string spec, string key)
+        internal static string[] Patterns(string spec, string key)
         {
             Match list = Regex.Match(spec, @"^" + key + @" = \[\r?\n(.*?)^\]", RegexOptions.Multiline | RegexOptions.Singleline);
             Assert.True(list.Success, "no " + key + " list in the lane");

@@ -614,10 +614,17 @@ Dropped: replaced by R1-10 and R1-11 (OV-01).
   R1-11): same slot and look, a fresh save. Every create and join is pinned in the order a crash
   leaves nothing half made: the save, then `player.cfg`, then (create only) `race.cfg` as the last
   file (R1-10, R1-11). Added 2026-11-15: `RaceCommand status` reports
-  `testGame=True` for the created race and every join (R1-23), and, from R2-01 on (soft: added in
+  `testGame=true` for the created race and every join (R1-23), and, from R2-01 on (soft: added in
   the later pull request of the two), the `[RaceSites] Reconcile:` line on each scene request of a
   race save and at the main menu (each negative assertion of the lane, such as "no `Sites apply
   failed`", gets a source-sync cell for its literal, as `WarpRunTokenSourceSyncTests` does).
+- **As built (2026-12-22, not flown).** Three refusals more than planned: a join in an empty
+  folder, a taken look, and `set-folder` on the race's own folder answered `changed=false` (T-12).
+  The order of the writes is read off a new token `wrote=save,players/<id>/player.cfg[,race.cfg]` on
+  the `[Race] Create:` / `Join:` / `StartOver:` line, which names each file after it is written.
+  Before a flight xUnit `Race1LaneLogTests` plays the lane's steps through the code that writes the
+  lines and matches every required and forbidden pattern of the spec, and shows for seventeen kinds
+  of defect that the lane goes red.
 - **Proof:** the lane; T-38's `raceParse` leak scan gated from the first flight; structure
   report-only until T-21 arms it.
 - **Registers:** lane catalog; `registry.toml` D19 values `create`, `join`, `refusal`;
