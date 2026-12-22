@@ -30,8 +30,8 @@ Built by this plan:
   self-heal of the own subfolder, the keep rule and pruning, the "flights left the race"
   message, and the just-joined exception.
 - **`RaceExport`**: `RaceExportSource` over ERS and ELS through `EffectiveState`, the tree
-  projection, the public ghost snapshot, the derived public trajectory, the own payload reader, the milestone, leftover,
-  tool and disclosure blocks.
+  projection, the public ghost snapshot, the derived public trajectory, the own payload reader, the
+  milestone, leftover, tool and disclosure blocks.
 - **`RaceWorld` adapters and driver**: move and exists on R1-08's `RaceFolder`, the system
   clock, the main-thread transport (which absorbs R1-10's `IRaceSharedFolder`), the copy
   worker (only with the owner's yes), and `RaceSyncDriver`, which runs the pipeline at the
@@ -251,11 +251,12 @@ load is set aside for that load (`ParsekScenario.TreeLoad.cs`, the `unreadableRe
   and `All` (`:93-126`), `Classify` (`:139-151`). `SaveFormat.cs` is in the Recording
   module, which may not name `RaceCore` (15.4), so `raceFormat` needs its own literal there.
 - `SaveFormatGoldenGateTests.FindCoverageProblems` (`Source/Parsek.Tests/
-  SaveFormatGoldenGateTests.cs:42-71`) reds until some `vN/formats.txt` carries every version
-  of every `All` row; every `vN` needs `formats.txt` and `persistent.sfs`
+  SaveFormatGoldenGateTests.cs:42-71`) reds until some `vN/formats.txt` carries every version of
+  every `All` row; every `vN` needs `formats.txt` and `persistent.sfs`
   (`SaveFormatGoldenGateTests.cs:133-145`); every file is pinned in `checksums.txt`
-  (`SaveFormatGoldenGateTests.cs:149-157`). `v1` to `v3` exist (2026-12-22); a manifest lists
-  every row (`Fixtures/FormatGolden/v1/formats.txt`). Folders are frozen (`Fixtures/FormatGolden/README.md`).
+  (`SaveFormatGoldenGateTests.cs:149-157`). `v1` to `v3` exist (2026-12-22); a manifest lists every
+  row (`Fixtures/FormatGolden/v1/formats.txt`). Folders are frozen
+  (`Fixtures/FormatGolden/README.md`).
 
 ### 3.8 Gates the plan touches
 
@@ -338,13 +339,13 @@ task adds it to the earlier task's file. Fields and enum members are not methods
     is filled from the rows of the tree files the standing names. Format and generation are per
     recording (one save can hold both layouts), so a reader hides only the flight it cannot
     read.
-  - `RaceCore/StandingCodec.cs`: `TryRead(byte[], out Standing, out string reason)` only.
-    Root node `STANDING`. The self-proof line of R3E-28 is checked first (that task lands in
-    R3E-04's pull request, with the writer). Refuses whole: unsafe id, unparseable stamp, missing `seq` or
+  - `RaceCore/StandingCodec.cs`: `TryRead(byte[], out Standing, out string reason)` only. Root node
+    `STANDING`. The self-proof line of R3E-28 is checked first (that task lands in R3E-04's pull
+    request, with the writer). Refuses whole: unsafe id, unparseable stamp, missing `seq` or
     `playerId`, duplicate `REC` id, malformed hash or proof, truncated text. Unknown keys and
     blocks are ignored (additive rule). The stored `raceFormat` is classified by R1-03's
-    `RaceFormat.Classify` (the five classes of `SaveFormat.Classify`) against
-    `RaceFormat.Current` (OV-16); this plan adds no format constant.
+    `RaceFormat.Classify` (the five classes of `SaveFormat.Classify`) against `RaceFormat.Current`
+    (OV-16); this plan adds no format constant.
   - R1-08's `IRaceFolder` (`RaceCore/RacePorts.cs`: `TryRead` from R1-08, `SafeWrite` from
     R1-10; paths relative to the local race root) and its adapter `RaceWorld/RaceFolder.cs`
     (over `FileIOUtils`, rooted where R1-08 computes the local race directory, refusing any
@@ -466,25 +467,25 @@ Lands in R3E-01's pull request.
 ### R3E-03 The public ghost snapshot
 
 - **Change:**
-  - `RaceExport/PublicGhostProjection.cs`: source = the ghost visual snapshot in memory, or
-    the vessel snapshot in alias mode; when not hydrated, loads the file whose hash equals
-    the recorded `GhostSnapshotHash` / `VesselSnapshotHash` with
-    `SnapshotSidecarCodec.TryLoad` (`SnapshotSidecarCodec.cs:123`); hash mismatch -> notReady.
-    Builds the public node from a list of what is KEPT, never from a list of what is stripped
-    (2026-12-22): the vessel keys, `PART` nodes, their modules and resources the ghost builder
-    reads (`GhostVisualBuilder` and the walk of R3E-25), and nothing else. A strip list already
-    missed one place: `PARSEK_CREW_INVENTORY { KERBAL { name } }`
-    (`Crew/CrewInventorySnapshot.cs`) names every kerbal aboard, beside the `crew` values of the
-    parts, and stored science data sits in module nodes. Encodes with a new bytes-returning `SnapshotSidecarCodec.Encode(ConfigNode)`
-    that `Write` (`:183`) then calls, so the file format stays one code path.
+  - `RaceExport/PublicGhostProjection.cs`: source = the ghost visual snapshot in memory, or the
+    vessel snapshot in alias mode; when not hydrated, loads the file whose hash equals the recorded
+    `GhostSnapshotHash` / `VesselSnapshotHash` with `SnapshotSidecarCodec.TryLoad`
+    (`SnapshotSidecarCodec.cs:123`); hash mismatch -> notReady. Builds the public node from a list
+    of what is KEPT, never from a list of what is stripped (2026-12-22): the vessel keys, `PART`
+    nodes, their modules and resources the ghost builder reads (`GhostVisualBuilder` and the walk
+    of R3E-25), and nothing else. A strip list already missed one place: `PARSEK_CREW_INVENTORY {
+    KERBAL { name } }` (`Crew/CrewInventorySnapshot.cs`) names every kerbal aboard, beside the
+    `crew` values of the parts, and stored science data sits in module nodes. Encodes with a new
+    bytes-returning `SnapshotSidecarCodec.Encode(ConfigNode)` that `Write` (`:183`) then calls, so
+    the file format stays one code path.
   - `PublicRecording.GhostName` = `Name64` of the derived bytes. The source instance caches
     `(recordingId, kind, sourceHash) -> (name, bytes)` so the projection runs once per source
     version; bounded by the ERS size.
-- **Proof:** `PublicGhostProjectionTests` (`VesselSnapshotBuilder` snapshot with crew,
-  a crew inventory node and stored science -> none of the three; over the committed career
-  fixtures, read through `FixtureCorpus`, no output holds a name of the save's roster; alias and separate give equal bytes for equal snapshots; two runs give equal
-  bytes; a cache hit logs no re-encode); `SnapshotSidecarCodecTests` gains `Encode` equals
-  the bytes `Write` puts on disk.
+- **Proof:** `PublicGhostProjectionTests` (`VesselSnapshotBuilder` snapshot with crew, a crew
+  inventory node and stored science -> none of the three; over the committed career fixtures, read
+  through `FixtureCorpus`, no output holds a name of the save's roster; alias and separate give
+  equal bytes for equal snapshots; two runs give equal bytes; a cache hit logs no re-encode);
+  `SnapshotSidecarCodecTests` gains `Encode` equals the bytes `Write` puts on disk.
 - **Registers:** none beyond log tags.
 - **Size:** M. **Depends on:** R3E-02. **PC:** no.
 - **Risk:** medium; a key missing from the kept list would draw a ghost without a part's look.
@@ -506,27 +507,27 @@ Lands in R3E-01's pull request.
     R3E-16, their first caller and implementation (A1 over E.1.10: the early declaration
     served R3E-05's fake, which is dropped, and T-18 already depends on R3E-16). T-18 builds
     a `SyncPorts` from its simulated machine.
-  - `RaceCore/RivalStandingVerdict.cs`: the value type of the import output (OV-37; A4:
-    declared by this task), so R3W-05 and R3W-09 can build on it before the import lands:
-    `{ playerId, cacheDir, appliedSeq, standing (its `Recordings` filled from the cached tree
-    files), manifest (the rival's `PlayerManifest`
-    from the cached `player.cfg`, null when missing; the standing's `Look` wins over it), status (Applied, KeptPrevious,
-    NewerFormat, Refused), marks, disagreements }`, a struct of public fields with no constructor or
-    method, so it costs the ratchet nothing until R3E-18 builds the first value.
-    `SyncResult.Verdicts` (a field, empty here) carries one per rival; R3E-18 fills it.
-  - `RaceSync.cs` and `RaceSync.Export.cs`: `Run(SyncPorts, SyncInputs) -> SyncResult`.
-    Export step: snapshot; notReady -> status only; digest equal to `lastStandingDigest` ->
-    nothing, unless the newest own standing is stamped more than 5 minutes ahead of the clock:
-    then a standing is written with nothing new to say, so one start of the game with a right
-    clock dates the player's race correctly again; otherwise seq = max(own mirror) + 1 (R3E-16
-    adds the shared listing), stamp = `IRaceClock.UtcNow` as it is, `prevSeq` and `prevHash` = the latest own
+  - `RaceCore/RivalStandingVerdict.cs`: the value type of the import output (OV-37; A4: declared by
+    this task), so R3W-05 and R3W-09 can build on it before the import lands: `{ playerId,
+    cacheDir, appliedSeq, standing (its `Recordings` filled from the cached tree files), manifest
+    (the rival's `PlayerManifest` from the cached `player.cfg`, null when missing; the standing's
+    `Look` wins over it), status (Applied, KeptPrevious, NewerFormat, Refused), marks,
+    disagreements }`, a struct of public fields with no constructor or method, so it costs the
+    ratchet nothing until R3E-18 builds the first value. `SyncResult.Verdicts` (a field, empty
+    here) carries one per rival; R3E-18 fills it.
+  - `RaceSync.cs` and `RaceSync.Export.cs`: `Run(SyncPorts, SyncInputs) -> SyncResult`. Export
+    step: snapshot; notReady -> status only; digest equal to `lastStandingDigest` -> nothing,
+    unless the newest own standing is stamped more than 5 minutes ahead of the clock: then a
+    standing is written with nothing new to say, so one start of the game with a right clock dates
+    the player's race correctly again; otherwise seq = max(own mirror) + 1 (R3E-16 adds the shared
+    listing), stamp = `IRaceClock.UtcNow` as it is, `prevSeq` and `prevHash` = the latest own
     standing; copy each newly named payload file into `own/payload/` (skipped when R3E-01's
     `IRaceFolder.Exists` and an equal proof say it is present; its first production caller),
-    hashing the COPY with `Proof256`; write the standing last; return the new digest.
-    `SyncResult` carries the status, the verdicts and `Messages`, the one list of race
-    screen messages. `RaceSync.Run` hosts the board call (R4-04 adds it after the import
-    step) and appends every message to the list, R4-07's holder changes included. Here the
-    list is a field only: the driver's posting of it lands with R3E-22 (OV-38).
+    hashing the COPY with `Proof256`; write the standing last; return the new digest. `SyncResult`
+    carries the status, the verdicts and `Messages`, the one list of race screen messages.
+    `RaceSync.Run` hosts the board call (R4-04 adds it after the import step) and appends every
+    message to the list, R4-07's holder changes included. Here the list is a field only: the
+    driver's posting of it lands with R3E-22 (OV-38).
   - `RaceCore/OwnMirrorIndex.cs` (`own/index.cfg`): per payload file its proof, `copiedOut`
     (R3E-16) and `unkeptSince` (R3E-21); and per (recording id, `PrecHash`) the public name of
     its derived trajectory (R3E-26), so one version is derived once.
@@ -647,17 +648,17 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     (kind, detail) on the active recording (the board's rule reads the whole tree, so the
     active recording is enough); one Info line per first use. Pure core
     `ToolUseDecision.ShouldRecord(armed, isRecording, kind, cause)`.
-  - Sites: hack gravity where main's guard lets a changed gravity through (the refused stock
-    switch marks nothing; `GravityHackDetector.CheckBodyGravity`'s changed-body line is the
-    site left); `FlightRecorder.OnCheatTeleport` with `TeleportCause.CheatMenu` only (never
-    `TimeJump`), which since the teleport test mode only another mod's direct call reaches;
-    the `Cheating` rows of `GameActions/LiveOnlyIncome.cs` (a currency change while a recording
-    runs marks that recording; the save-level mark is R3E-09's); test tooling at `InGameTestRunner.RunAll` / `RunBatchSelector`, the command
-    seam's arming and the autorun hook, each calling `FactCapture.NoteTestTooling` and,
-    when recording, `NoteToolUse(TestTooling)`. This task owns the test-tooling mark
-    (OV-33, second-pass A3): the seam marks the save once, at its arming, which covers every
-    verb; no seam verb (T-11's `RaceSetup` included) marks on its own; the in-game test
-    runner and the autorun hook mark too.
+  - Sites: hack gravity where main's guard lets a changed gravity through (the refused stock switch
+    marks nothing; `GravityHackDetector.CheckBodyGravity`'s changed-body line is the site left);
+    `FlightRecorder.OnCheatTeleport` with `TeleportCause.CheatMenu` only (never `TimeJump`), which
+    since the teleport test mode only another mod's direct call reaches; the `Cheating` rows of
+    `GameActions/LiveOnlyIncome.cs` (a currency change while a recording runs marks that recording;
+    the save-level mark is R3E-09's); test tooling at `InGameTestRunner.RunAll` /
+    `RunBatchSelector`, the command seam's arming and the autorun hook, each calling
+    `FactCapture.NoteTestTooling` and, when recording, `NoteToolUse(TestTooling)`. This task owns
+    the test-tooling mark (OV-33, second-pass A3): the seam marks the save once, at its arming,
+    which covers every verb; no seam verb (T-11's `RaceSetup` included) marks on its own; the
+    in-game test runner and the autorun hook mark too.
   - `FactCapture` gains `TestToolingUsed` (private setter; the member the standing's key
     `testTooling` maps to, OV-28) and `NoteTestTooling(string what)`, which sets it while
     armed and logs `[FactCapture]` only for the first mark, reading `TestToolingUsed` (R3E-06
@@ -741,13 +742,12 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     that recording (R3E-08's sites).
 - **Proof:** a pure `CheatOptionsWatch.Diff(previous, current)` test; codec round trip of
   `DEBUG_COMPLETION` and `SAVE_MARK` rows into `Standing.DebugCompletions` and
-  `Standing.SaveMarks`; a debug action outside a recording writes a save mark and one inside
-  writes a tool use; the list survives a save and a
-  load through the race facts child; a cheat row before and after a rewind gives the mark with
-  the row's UT, and a save loaded from before the cheat has neither; the switch values of
-  before the test mode are back after the return; a disarmed save records none; in-game test in `RaceFacts` that
-  switches one option on during a recording, and one that completes a milestone through an
-  observable debug action and reads the fact.
+  `Standing.SaveMarks`; a debug action outside a recording writes a save mark and one inside writes
+  a tool use; the list survives a save and a load through the race facts child; a cheat row before
+  and after a rewind gives the mark with the row's UT, and a save loaded from before the cheat has
+  neither; the switch values of before the test mode are back after the return; a disarmed save
+  records none; in-game test in `RaceFacts` that switches one option on during a recording, and one
+  that completes a milestone through an observable debug action and reads the fact.
 - **Registers:** design doc 7.12 wording (the out-of-reach list); log tags.
 - **Size:** S-M. **Depends on:** R3E-08, R3E-15, S9. **PC:** yes. **Risk:** low.
 

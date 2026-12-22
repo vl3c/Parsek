@@ -1,10 +1,10 @@
 # The four sites (R2) - implementation plan
 
-Status: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main), not started. Design sections covered:
-`docs/dev/design-competitive-multiplayer.md` 7.3 in full, the site rows of section 12, 7.14
-(science parity), 15.6 and 15.7 where they name the sites, section 8 cases 16, 16a, 22, 23,
-24, 25, 26 and 31, prerefactor P1 (consumer side). Phase R2 ("the world of the race, still
-without rivals").
+Status: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main), not started. Design
+sections covered: `docs/dev/design-competitive-multiplayer.md` 7.3 in full, the site rows of
+section 12, 7.14 (science parity), 15.6 and 15.7 where they name the sites, section 8 cases 16,
+16a, 22, 23, 24, 25, 26 and 31, prerefactor P1 (consumer side). Phase R2 ("the world of the race,
+still without rivals").
 
 ## 1. Goal and scope
 
@@ -362,14 +362,13 @@ Logging (tag `RaceSites`, design section 10):
   itself to the launch pad fixes work on main, so `LaunchArea` and `LaunchAreaGeometry`
   always exist before this task); `SiteRow.LaunchAreas` is a readonly field (no method);
   `HomePointsFor` lands with R2-05 and `LongitudeShift` with R2-04, their first callers.
-- **Proof:** xUnit `SiteTableTests` (four rows, slots 0-3, site 0 equal to the stock
-  constants, derived points of site k at the same latitude and shifted longitude, longitude
-  wrap at 162.3 W, unknown id null, every launch area contains its own pad and runway
-  through `LaunchAreaGeometry.Contains`); `RaceSitesPlanTests` (truth table over Stock /
-  race(slot) pairs, including same save, other slot, unknown table -> `Refuse`, and a marked save with Parsek
-  inert -> Nothing);
-  log-capture test of the `Reconcile:` line. Live: one `Reconcile:` line per scene change
-  in a race save, none in a single-player save.
+- **Proof:** xUnit `SiteTableTests` (four rows, slots 0-3, site 0 equal to the stock constants,
+  derived points of site k at the same latitude and shifted longitude, longitude wrap at 162.3 W,
+  unknown id null, every launch area contains its own pad and runway through
+  `LaunchAreaGeometry.Contains`); `RaceSitesPlanTests` (truth table over Stock / race(slot) pairs,
+  including same save, other slot, unknown table -> `Refuse`, and a marked save with Parsek inert
+  -> Nothing); log-capture test of the `Reconcile:` line. Live: one `Reconcile:` line per scene
+  change in a race save, none in a single-player save.
 - **Registers:** nothing new in `scripts/arch/modules.toml` (the RaceCore rule is R1-03's, the
   RaceWorld rule R3W-02's; `ParsekRaceBoot.cs` sits in `Controllers/`); headless pins for
   the RaceCore files; `scripts/arch/log_tags.json` (`RaceSites` -> RaceWorld) via

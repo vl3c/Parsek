@@ -1,8 +1,8 @@
 # Playback prerefactors P2c, P2a, P2b (phase R0b) - implementation plan
 
 Status line: PLAN (2026-11-14, reviewed 2026-12-22). All of P2c, P2a-03 to P2a-07 and P2b-01 are
-merged (`task-index.md` section A); left are P2a-02 and P2b-02 to P2b-10. Design sections 15.5, 15.6, 15.11 (rows P2a, P2b,
-P2c). Phase R0b.
+merged (`task-index.md` section A); left are P2a-02 and P2b-02 to P2b-10. Design sections 15.5,
+15.6, 15.11 (rows P2a, P2b, P2c). Phase R0b.
 
 ## 1. Goal and scope
 
@@ -110,7 +110,7 @@ ghost-map-vessel primitive (P3), the trajectory codec change (P6), the ghost-cou
 |---|---|---|---|
 | L1 | `GhostPlaybackEngine.SectionPositioning.cs:354-382` `TryFindPlaybackRecordingTree` (match helper :386-396) | pending tree first (:365-367), then `RecordingStore.CommittedTrees` in list order; match is `tree.Recordings.TryGetValue(id, out rec) && rec != null` | false, null tree |
 | L2 | `ParsekFlightGhostPositioner.RelativeAnchor.cs:200-233` `TryFindRelativeAnchorFocusTree` (caller :88) | committed trees in order, match `tree.Recordings.ContainsKey(id)`; then pending tree (:224), same match | false |
-| L3 | `RecordedRelativeAnchorPoseResolver.cs:165-200` `TryFindFocusTree` | committed trees in order, match `(TreeId nonempty && tree.Id == TreeId) || Recordings.ContainsKey(id)` (a null `Recordings` is skipped); then pending (:189), same match | false |
+| L3 | `RecordedRelativeAnchorPoseResolver.cs:165-200` `TryFindFocusTree` | committed trees in order, match `(TreeId nonempty && tree.Id == TreeId) \|\| Recordings.ContainsKey(id)` (a null `Recordings` is skipped); then pending (:189), same match | false |
 | L4 | `Rendering/ProductionAnchorWorldFrameResolver.cs:411-445` `TryFindFocusTree(Recording)` | identical to L3 (pending at :433) | false |
 | L5 | `RecordedRelativeAnchorPoseResolver.cs:203-258` `TryFindRecordingById` | committed trees (`TryGetValue`, non-null), then pending (:227, same), then the flat `RecordingStore.CommittedRecordings` list | false |
 | L6 | `GhostMapPresence.StateVectors.cs:735-785` `TryFindRecordingByIdForBodyFixedAnchorPid` | as L5 (pending at :765), except its guard rejects a whitespace-only id (`IsNullOrWhiteSpace`, :745) where L5 rejects only null or empty | false |
@@ -496,9 +496,9 @@ The port as specified:
   recording gets "no tree" and the plain answer; they keep their reads, and a cell pins that
   answer for a recording whose tree the store does not hold.
 - **Proof:** `GhostPlaybackEngineTests` 1165-1269 unchanged and green; a new cell passes a fake
-  catalog and proves the engine consults it, not `RecordingStore`; one cell per helper above
-  (a foreign tree id: no split parent, no dismount tree or parent, not the active recording). In-game `GhostPlayback`,
-  `Pipeline-Anchor`; lanes S1.4, H11.
+  catalog and proves the engine consults it, not `RecordingStore`; one cell per helper above (a
+  foreign tree id: no split parent, no dismount tree or parent, not the active recording). In-game
+  `GhostPlayback`, `Pipeline-Anchor`; lanes S1.4, H11.
 - **Registers:** CLAUDE.md "Key source files" bullet for `GhostPlaybackEngine.cs`: replace "Zero
   `Recording` references" with "reads recordings only through `IPlaybackTrajectory` and the
   `IPlaybackCatalog` port" (Corrections 5); then `cp .claude/CLAUDE.md AGENTS.md`. This task

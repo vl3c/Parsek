@@ -1,10 +1,10 @@
 # Looks: suits, ghost kerbals and player colors - implementation plan
 
 Status line: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). Done: R5-01 (#2712).
-R5-02 lands before R5-03 (both edit the build options' path). Design sections covered: 7.4 in full; 7.2 and
-7.3 where a look is picked, changed or moved by the clash rule; edge cases 4, 6, 7a and 29
-of section 8; the look rows of section 12; additions A4 and the style half of A5 (15.11);
-spike S3. Phase R5 (with the A4 and A5 seams landing earlier, see section 5).
+R5-02 lands before R5-03 (both edit the build options' path). Design sections covered: 7.4 in full;
+7.2 and 7.3 where a look is picked, changed or moved by the clash rule; edge cases 4, 6, 7a and 29
+of section 8; the look rows of section 12; additions A4 and the style half of A5 (15.11); spike S3.
+Phase R5 (with the A4 and A5 seams landing earlier, see section 5).
 
 ## 1. Goal and scope
 
@@ -49,14 +49,14 @@ Not built here:
 
 ## 2. Starts after
 
-- **Day one (base Parsek, no race code):** R5-01, R5-02. R5-03 after P2c-04 and P2a-02 (it
-  changes the engine constructor they also change; order P2c-02, P2c-04, P2a-02, R5-03,
-  R3W-09, R3W-14, ruling A3), before R3W-15 (OV-43) and before P2b-02 opens its window
-  (task index C.1). R5-04 after P3-04 (the extracted `GhostMapVessels` service); its
-  orbit-color helper lands in R3W-18's pull request, its first production caller, before
-  R3W-19 (OV-44, OV-48, ruling A1). R5-05 only if a rival lane
-  draws Parsek overlays (not in the first build). R5-06 after P3b-03 and only if watching a rival (R3W-26) is built; P3b is
-  deferred out of R0b, so R5-06 waits with P3b and R3W-26.
+- **Day one (base Parsek, no race code):** R5-01, R5-02. R5-03 after P2c-04 and P2a-02 (it changes
+  the engine constructor they also change; order P2c-02, P2c-04, P2a-02, R5-03, R3W-09, R3W-14,
+  ruling A3), before R3W-15 (OV-43) and before P2b-02 opens its window (task index C.1). R5-04
+  after P3-04 (the extracted `GhostMapVessels` service); its orbit-color helper lands in R3W-18's
+  pull request, its first production caller, before R3W-19 (OV-44, OV-48, ruling A1). R5-05 only if
+  a rival lane draws Parsek overlays (not in the first build). R5-06 after P3b-03 and only if
+  watching a rival (R3W-26) is built; P3b is deferred out of R0b, so R5-06 waits with P3b and
+  R3W-26.
 - **After R1:** R1-03 (the RaceCore module rule, layer and headless entry, registered with its first
   file; R1-01 is dropped) for R5-07 and every later task, and R3W-02 (the RaceWorld module rule,
   registered with `RivalFlight.cs`) for R5-12, R5-08 and R5-11; R1-06 (the `race-no-writer` gate
@@ -277,18 +277,16 @@ change it.
 ### R5-02 Ghost build: a material override at the clone sites (A4, second half)
 
 - **Change:** `AddPartVisuals` (`GhostVisualBuilder.cs:968`) and `CloneSkinnedMeshRenderers`
-  (`GhostVisualBuilder.PartInfoBuilders.cs:685`) take the build's options, and
-  `IGhostPartDresser` gains `Material[] DressMaterials(string partName, Part prefab,
-  Renderer source, Material[] materials)`. Right after each
-  clone assigns `sharedMaterials` (`GhostVisualBuilder.cs:1170`,
-  `GhostVisualBuilder.PartInfoBuilders.cs:766`), when a dresser is set:
-  `var dressed = dresser.DressMaterials(partName, prefab, sourceRenderer,
-  clone.sharedMaterials); if (dressed != null) clone.sharedMaterials = dressed;`. The
-  later variant and color-changer stages then work on the dressed materials (they clone
-  what they touch, as today). The dresser owns the materials it returns; they never enter
-  `state.materials`, and they are never registered with main's `GhostAssetOwner`, which destroys
-  a ghost's own cloned materials with the ghost. One VerboseRateLimited `[GhostVisual]` count line per build
-  (`dressedRenderers=N`).
+  (`GhostVisualBuilder.PartInfoBuilders.cs:685`) take the build's options, and `IGhostPartDresser`
+  gains `Material[] DressMaterials(string partName, Part prefab, Renderer source, Material[]
+  materials)`. Right after each clone assigns `sharedMaterials` (`GhostVisualBuilder.cs:1170`,
+  `GhostVisualBuilder.PartInfoBuilders.cs:766`), when a dresser is set: `var dressed =
+  dresser.DressMaterials(partName, prefab, sourceRenderer, clone.sharedMaterials); if (dressed !=
+  null) clone.sharedMaterials = dressed;`. The later variant and color-changer stages then work on
+  the dressed materials (they clone what they touch, as today). The dresser owns the materials it
+  returns; they never enter `state.materials`, and they are never registered with main's
+  `GhostAssetOwner`, which destroys a ghost's own cloned materials with the ghost. One
+  VerboseRateLimited `[GhostVisual]` count line per build (`dressedRenderers=N`).
 - **Proof:** xUnit: none possible beyond a source gate (Unity types).
   `GhostBuildDresserSourceGateTests` pins that the override sits after both
   `sharedMaterials` assignments and nowhere adds to `state.materials`. In-game
@@ -352,24 +350,23 @@ change it.
 ### R5-04 Ghost map vessels carry the style (A5)
 
 - **Change:** P3-04's service takes the finished `vesselName` from its caller, so the name is
-  composed by the caller (OV-44). Name: `internal static string
-  ComposeGhostVesselName(string name, PlaybackTrajectoryStyle style)` in `GhostMapPresence.cs`
-  beside `GhostVesselNamePrefix` (the harness `test_saveparse` reads the prefix there), giving
-  `GhostVesselNamePrefix + style.LabelPrefix + name` (the `Ghost: ` prefix stays first;
-  saveparse and the save strip key on it). The own composition sites
-  (`GhostMapPresence.cs:756`, `GhostMapPresence.ProtoVesselLifecycle.cs:1922`, wherever P3-04
-  leaves them; and main's `GhostMapPresence.RefreshGhostProtoNamesAndTypes`, which rewrites the
-  names after a rename and must not strip a rival's prefix) call it with a null style, byte-equal to today, so it has a production caller
-  in this change; the rival caller (`RivalMapPresence`, R3W-18) passes its style. Color:
-  `GhostMapVessels` has no per-tick pass and this task adds none; it specifies a helper the
-  caller's tick calls, `GhostMapVessels.ApplyOrbitStyle(Vessel vessel,
-  PlaybackTrajectoryStyle style)`, which lands in R3W-18's pull request (A1):
-  it sets `orbitRenderer.SetColor(style.Color)` once `OrbitRenderer.Start` has run and re-sets
-  it when `nodeColor` differs (pure decision `internal static NeedsOrbitColor(Color current,
-  PlaybackTrajectoryStyle style)`), logging one `[GhostMap]` VerboseRateLimited line per pid
-  when it sets the color. Null style: nothing set, today's behavior. The orbit color of a
-  rival map vessel is set by `RivalMapPresence`'s tick (R3W-18) through this helper (OV-44);
-  the orbit-line patch is not touched.
+  composed by the caller (OV-44). Name: `internal static string ComposeGhostVesselName(string name,
+  PlaybackTrajectoryStyle style)` in `GhostMapPresence.cs` beside `GhostVesselNamePrefix` (the
+  harness `test_saveparse` reads the prefix there), giving `GhostVesselNamePrefix +
+  style.LabelPrefix + name` (the `Ghost: ` prefix stays first; saveparse and the save strip key on
+  it). The own composition sites (`GhostMapPresence.cs:756`,
+  `GhostMapPresence.ProtoVesselLifecycle.cs:1922`, wherever P3-04 leaves them; and main's
+  `GhostMapPresence.RefreshGhostProtoNamesAndTypes`, which rewrites the names after a rename and
+  must not strip a rival's prefix) call it with a null style, byte-equal to today, so it has a
+  production caller in this change; the rival caller (`RivalMapPresence`, R3W-18) passes its style.
+  Color: `GhostMapVessels` has no per-tick pass and this task adds none; it specifies a helper the
+  caller's tick calls, `GhostMapVessels.ApplyOrbitStyle(Vessel vessel, PlaybackTrajectoryStyle
+  style)`, which lands in R3W-18's pull request (A1): it sets `orbitRenderer.SetColor(style.Color)`
+  once `OrbitRenderer.Start` has run and re-sets it when `nodeColor` differs (pure decision
+  `internal static NeedsOrbitColor(Color current, PlaybackTrajectoryStyle style)`), logging one
+  `[GhostMap]` VerboseRateLimited line per pid when it sets the color. Null style: nothing set,
+  today's behavior. The orbit color of a rival map vessel is set by `RivalMapPresence`'s tick
+  (R3W-18) through this helper (OV-44); the orbit-line patch is not touched.
 - **Proof:** xUnit on `ComposeGhostVesselName` (null style byte-equal to today; a style gives
   `Ghost: Ana - Kerbal X`) and on `NeedsOrbitColor`. In-game `GhostMap`
   `StyledGhostMapVesselKeepsColor` (FLIGHT, map view; the existing category, hosted by S1.6
@@ -648,18 +645,17 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
   task re-reads these on the task's own decompile and names the suit buttons' own stock
   tooltip or label, if they carry one.
 - **Change:** `Source/Parsek/Patches/RaceSuitPickerPatch.cs`: in a race save, a postfix on
-  `HelmetSuitPickerWindow.SetupSuitTypeButtons` sets the suit and combo buttons not
-  interactable, with the reason "Race suits are locked to your race look" on those same
-  controls through stock's own mechanism (their disabled state, and the text appended to
-  their own stock tooltip; if they carry none, the window's own suit label,
-  `UpdateDisplayName`, :1622); and a prefix on `OnComboSelected` is the click-block: it
-  refuses the combo change, so a click that reaches it anyway changes nothing. The window
-  itself still opens, and the helmet, neck ring and suit light controls are untouched. The
-  mark and the block read one predicate, `RaceLooks.SuitChoiceBlocked` (true in a race save,
-  from `RaceGate.HasRaceMark`, so it holds while Parsek is inert too). This is the stock-control annotation exception of
-  `.claude/CLAUDE.md`; nothing is drawn by Parsek. No change outside a race save. Log:
-  Verbose `[RaceLooks] Suit choice blocked: kerbal=..`. If a suit button cannot be shown
-  disabled, its click-block stays and the plan names it as block-only.
+  `HelmetSuitPickerWindow.SetupSuitTypeButtons` sets the suit and combo buttons not interactable,
+  with the reason "Race suits are locked to your race look" on those same controls through stock's
+  own mechanism (their disabled state, and the text appended to their own stock tooltip; if they
+  carry none, the window's own suit label, `UpdateDisplayName`, :1622); and a prefix on
+  `OnComboSelected` is the click-block: it refuses the combo change, so a click that reaches it
+  anyway changes nothing. The window itself still opens, and the helmet, neck ring and suit light
+  controls are untouched. The mark and the block read one predicate, `RaceLooks.SuitChoiceBlocked`
+  (true in a race save, from `RaceGate.HasRaceMark`, so it holds while Parsek is inert too). This
+  is the stock-control annotation exception of `.claude/CLAUDE.md`; nothing is drawn by Parsek. No
+  change outside a race save. Log: Verbose `[RaceLooks] Suit choice blocked: kerbal=..`. If a suit
+  button cannot be shown disabled, its click-block stays and the plan names it as block-only.
 - **Proof:** xUnit: the predicate (race save, single-player save) and a source gate that
   the mark and the block call the same predicate. In-game `RaceLooks` (SPACECENTER, the
   Astronaut Complex's window; hosted by RACE-9): `SuitChoiceBlockedInRaceSave` (the suit

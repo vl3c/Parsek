@@ -360,26 +360,25 @@ cells and stay their own pull requests; the one member that waits for a later ta
 
 ### R3W-02 `RivalFlight` value type
 
-- **Change:** new `Source/Parsek/RaceWorld/RivalFlight.cs` (module RaceWorld). `internal
-  sealed class RivalFlight : IPlaybackTrajectory` with two parts: a `RivalFlightHeader`
-  (player id, recording id, tree id, start and end UT, vessel name, terminal state, endpoint
-  body, terminal orbit, terminal and surface position, terrain height, `IsDebris`, leftover
-  window, a `Playable` verdict with reason) set at construction, and a payload slot
-  (points, orbit segments, sections, part events, ghost snapshot, not-drawn windows) filled
-  once by the loader through an internal `AttachPayload` and never changed after. Fixed
-  answers: `FlagEvents` an empty shared read-only list; `LoopPlayback` false, loop interval
-  0, `LoopAnchorVesselId` 0, loop start and end 0; `ParentAnchorRecordingId` null;
-  `VesselSnapshot` null; `PlaybackEnabled` true; `RecordedVesselGuid` null.
-  `QuietDestroyedEnd` (on the interface since main's staged-parachute work) is a header field,
-  read from the tree file's `quietEnd` key: without it a rival's quietly landed stage explodes. Before the
-  payload is attached every list getter returns an empty list, never null and never a file
-  read. Not a `Recording` subclass. Its `IPlaybackTrajectory` members are typed with
-  `Recording`-module value types (`PartEvent`, `FlagEvent`, `SurfacePosition`,
+- **Change:** new `Source/Parsek/RaceWorld/RivalFlight.cs` (module RaceWorld). `internal sealed
+  class RivalFlight : IPlaybackTrajectory` with two parts: a `RivalFlightHeader` (player id,
+  recording id, tree id, start and end UT, vessel name, terminal state, endpoint body, terminal
+  orbit, terminal and surface position, terrain height, `IsDebris`, leftover window, a `Playable`
+  verdict with reason) set at construction, and a payload slot (points, orbit segments, sections,
+  part events, ghost snapshot, not-drawn windows) filled once by the loader through an internal
+  `AttachPayload` and never changed after. Fixed answers: `FlagEvents` an empty shared read-only
+  list; `LoopPlayback` false, loop interval 0, `LoopAnchorVesselId` 0, loop start and end 0;
+  `ParentAnchorRecordingId` null; `VesselSnapshot` null; `PlaybackEnabled` true;
+  `RecordedVesselGuid` null. `QuietDestroyedEnd` (on the interface since main's staged-parachute
+  work) is a header field, read from the tree file's `quietEnd` key: without it a rival's quietly
+  landed stage explodes. Before the payload is attached every list getter returns an empty list,
+  never null and never a file read. Not a `Recording` subclass. Its `IPlaybackTrajectory` members
+  are typed with `Recording`-module value types (`PartEvent`, `FlagEvent`, `SurfacePosition`,
   `LoopTimeUnit`), so this task adds `RaceWorld/RivalFlight.cs` to
-  `scripts/race-loader-files-allowlist.txt` with that reason (R1-06's "`Recording` types
-  only in the loader" cell reads the list). This task (wave 1) usually lands before R1-06
-  (wave 3), so it creates the file with this one line if it does not exist yet: a data
-  file that no cell reads breaks no rule, and R1-06 adds the reader.
+  `scripts/race-loader-files-allowlist.txt` with that reason (R1-06's "`Recording` types only in
+  the loader" cell reads the list). This task (wave 1) usually lands before R1-06 (wave 3), so it
+  creates the file with this one line if it does not exist yet: a data file that no cell reads
+  breaks no rule, and R1-06 adds the reader.
 - **Proof:** xUnit `RivalFlightTests`: each fixed answer, empty lists before attach, attach
   twice refused (logged), `StartUT` / `EndUT` an outer envelope of the payload, and a
   reflection check that `RivalFlight` does not derive from `Recording`. A source gate lists every
@@ -408,27 +407,25 @@ cells and stay their own pull requests; the one member that waits for a later ta
 
 ### R3W-03 Header loader from the tree file
 
-- **Change:** new `Source/Parsek/RaceWorld/RivalFlightLoader.cs`, the first of the two
-  loader files allowed to name `Recording` module types. `TryReadHeaders(treeNode,
-  Standing, treeRow, out List<RivalFlightHeader>, out reason)`, where `treeRow` is a
-  `Standing.Trees` row (`TREE { id hash proof }`): calls `RecordingTree.Load` on the rival's
-  tree file, copies the header fields of each recording that has a `Standing.Recordings` row
-  (from the `ROWS` of the same tree file, R3E-01) with that `treeId`, and drops the `Recording` objects before
-  returning. The tree file is the one R3E-02 exports: a
-  filtered tree in the production `RecordingTree` node shape, written by the production
-  writer with the terminal and endpoint keys included, so this production reader loads it
-  (OV-35). The key list is one list, agreed with R3E-02 in R3E-02's pull request; the header
+- **Change:** new `Source/Parsek/RaceWorld/RivalFlightLoader.cs`, the first of the two loader files
+  allowed to name `Recording` module types. `TryReadHeaders(treeNode, Standing, treeRow, out
+  List<RivalFlightHeader>, out reason)`, where `treeRow` is a `Standing.Trees` row (`TREE { id hash
+  proof }`): calls `RecordingTree.Load` on the rival's tree file, copies the header fields of each
+  recording that has a `Standing.Recordings` row (from the `ROWS` of the same tree file, R3E-01)
+  with that `treeId`, and drops the `Recording` objects before returning. The tree file is the one
+  R3E-02 exports: a filtered tree in the production `RecordingTree` node shape, written by the
+  production writer with the terminal and endpoint keys included, so this production reader loads
+  it (OV-35). The key list is one list, agreed with R3E-02 in R3E-02's pull request; the header
   fields above are this task's side of it. The vessel name shown is the one in the standing's
   `NAMES` block when it has one (the tree node holds the recorded name, so a renamed vessel would
-  show its old one). Classifies `Playable`, per recording: body unknown to
-  this install (a body-name lookup port, live in game, a fake in tests), format newer than
-  this build (through `SaveFormat.Classify` on the row's
-  `recordingFormatVersion` and `recordingSchemaGeneration`; one save can hold both layouts), or a
-  tree that fails to load. `RecordingTree.Load` drops a whole tree whose ROOT recording it cannot
-  read, so the rows are judged first and the unreadable recordings are cut from the node before
-  the load, with a readable one put in as root when the root itself is cut: only the flights
-  this build cannot read are missing (design edge case 14). One Verbose line per tree and
-  one summary line per rival.
+  show its old one). Classifies `Playable`, per recording: body unknown to this install (a
+  body-name lookup port, live in game, a fake in tests), format newer than this build (through
+  `SaveFormat.Classify` on the row's `recordingFormatVersion` and `recordingSchemaGeneration`; one
+  save can hold both layouts), or a tree that fails to load. `RecordingTree.Load` drops a whole
+  tree whose ROOT recording it cannot read, so the rows are judged first and the unreadable
+  recordings are cut from the node before the load, with a readable one put in as root when the
+  root itself is cut: only the flights this build cannot read are missing (design edge case 14).
+  One Verbose line per tree and one summary line per rival.
 - **Proof:** xUnit `RivalFlightLoaderHeaderTests` over trees built with `RecordingBuilder`:
   fields copied, a `NAMES` entry wins over the recorded name, a tree whose root is of a newer
   format loads the rest, a missing body gives `unplayable:missing-body`, a newer generation gives
@@ -609,32 +606,29 @@ cells and stay their own pull requests; the one member that waits for a later ta
 
 ### R3W-09 Flight composition (milestone MS-1d)
 
-- **Change:** new `Source/Parsek/Controllers/ParsekFlightRivalLane.cs` (module Controllers, by
-  its folder), `internal sealed class ParsekFlightRivalLane`, constructed with the
-  `ParsekFlight` host and the `RaceRuntime`. It owns: a P2b lane-state object, `new
-  ParsekFlightGhostPositioner(host, laneState)`, `new GhostPlaybackEngine(positioner, ...)`
-  in the constructor form that the earlier constructor changes leave (P2c-02, P2c-04,
-  P2a-02, R5-03; OV-48) with the empty catalog `RecordingPlaybackCatalog.None` (P2a-02's
-  catalog argument), the shared spawn budget below (P2c-04's external-budget overload) and
-  its own diagnostics sink (P2c-03), `race.CreatePlaybackPolicy(...)`, the flight list
-  (`race.Rivals` flights of shown rivals, fixed for the scene), and the reused flags array.
-  Empty catalog: this task adds `RecordingPlaybackCatalog.None` to P2a-05's
-  `RecordingPlaybackCatalog.cs` (module `Recording`), a stateless instance that answers
-  "none" to every lookup (no pending tree, no tree, no recording), together with this first
-  caller, so the uncalled-method ratchet does not move (OV-47). The lane sets it on its own
-  lane object (`lane.Catalog`, P2b-09's lane member), so the positioner and the context
-  builder read it from there. Rival flights carry no
-  parent anchor, so the one engine caller, `ShouldUseLoopAnchoredDebrisChain`, returns
-  before it asks.
-  Shared spawn budget (OV-46): in a race save `ParsekFlight.Start` builds one
-  `GhostSpawnFrameBudget` before the own engine (:1406) and hands it to both engines
-  through P2c-04's external-budget
-  overload; neither engine owns it, so `ParsekFlight.Update` calls `ResetForFrame()` once per
-  frame before the first `UpdateTimelinePlaybackViaEngine()` (P2c-04 has no frame number to
-  reset itself, playback 9.9). Outside a race save the own engine keeps the one-argument
-  constructor and its owned budget, so single player is unchanged. This budget counts
-  spawns per frame; R3W-14's `PlaybackGhostBudget` counts live ghosts and is a different budget. Methods and their Unity callbacks in `ParsekFlight.cs` (lines of the merged
-  main, 2026-12-22):
+- **Change:** new `Source/Parsek/Controllers/ParsekFlightRivalLane.cs` (module Controllers, by its
+  folder), `internal sealed class ParsekFlightRivalLane`, constructed with the `ParsekFlight` host
+  and the `RaceRuntime`. It owns: a P2b lane-state object, `new ParsekFlightGhostPositioner(host,
+  laneState)`, `new GhostPlaybackEngine(positioner, ...)` in the constructor form that the earlier
+  constructor changes leave (P2c-02, P2c-04, P2a-02, R5-03; OV-48) with the empty catalog
+  `RecordingPlaybackCatalog.None` (P2a-02's catalog argument), the shared spawn budget below
+  (P2c-04's external-budget overload) and its own diagnostics sink (P2c-03),
+  `race.CreatePlaybackPolicy(...)`, the flight list (`race.Rivals` flights of shown rivals, fixed
+  for the scene), and the reused flags array. Empty catalog: this task adds
+  `RecordingPlaybackCatalog.None` to P2a-05's `RecordingPlaybackCatalog.cs` (module `Recording`), a
+  stateless instance that answers "none" to every lookup (no pending tree, no tree, no recording),
+  together with this first caller, so the uncalled-method ratchet does not move (OV-47). The lane
+  sets it on its own lane object (`lane.Catalog`, P2b-09's lane member), so the positioner and the
+  context builder read it from there. Rival flights carry no parent anchor, so the one engine
+  caller, `ShouldUseLoopAnchoredDebrisChain`, returns before it asks. Shared spawn budget (OV-46):
+  in a race save `ParsekFlight.Start` builds one `GhostSpawnFrameBudget` before the own engine
+  (:1406) and hands it to both engines through P2c-04's external-budget overload; neither engine
+  owns it, so `ParsekFlight.Update` calls `ResetForFrame()` once per frame before the first
+  `UpdateTimelinePlaybackViaEngine()` (P2c-04 has no frame number to reset itself, playback 9.9).
+  Outside a race save the own engine keeps the one-argument constructor and its owned budget, so
+  single player is unchanged. This budget counts spawns per frame; R3W-14's `PlaybackGhostBudget`
+  counts live ghosts and is a different budget. Methods and their Unity callbacks in
+  `ParsekFlight.cs` (lines of the merged main, 2026-12-22):
   - `Start` (:1337), after the own `policy` is built (:1427): `rivalLane =
     RaceRuntime.Current == null ? null : new ParsekFlightRivalLane(this,
     RaceRuntime.Current, spawnBudget)`, which calls `race.SceneReady(FLIGHT)` and logs one
@@ -813,9 +807,9 @@ cells and stay their own pull requests; the one member that waits for a later ta
 
 - **Change:** `ParsekFlightRivalLane.DrawLabels()` called from `ParsekFlight.OnGUI` beside
   `SpawnHost.DrawGhostLabels` (`ParsekFlight.cs:1746`): the existing label drawing of
-  `ParsekFlightSpawnHost.DrawGhostLabels` (:1449) lifted into a shared helper that takes a position, text and
-  color; rival text is `<style.LabelPrefix><vessel name>`, for example `Ana - Kerbal X`
-  (OV-45). Drawn only for live rival ghosts inside the label range, in the rival's color.
+  `ParsekFlightSpawnHost.DrawGhostLabels` (:1449) lifted into a shared helper that takes a
+  position, text and color; rival text is `<style.LabelPrefix><vessel name>`, for example `Ana -
+  Kerbal X` (OV-45). Drawn only for live rival ghosts inside the label range, in the rival's color.
   Question 10.3 is answered yes (owner, 2026-11-15; see section 10).
 - **Proof:** xUnit on the helper's text and culling decision; on RACE-10 the GUI-tree dump
   (`.gui.json`) holds a label entry with the rival's prefix (a key assertion, not a
@@ -878,38 +872,34 @@ cells and stay their own pull requests; the one member that waits for a later ta
 
 ### R3W-18 `RivalMapPresence`
 
-- **Change:** new `RaceWorld/RivalMapPresence.cs`: instance state keyed by (player id,
-  recording id). Pure `Decide(flight, ut, shown)` returns `None`, `Orbit(segment)` (a live
-  flight inside an orbit segment, or an orbit leftover from its terminal orbit) or
-  `Placed(pose)` (everywhere else from the pad to the landing, and a landed leftover: the pose
-  R3W-33 hands to main's icon pass); a hidden rival or a filtered leftover is `None`. `Tick(ut)` diffs the
-  decisions against what exists and creates or removes through the P3 service
-  `GhostMapVessels` (the orbit build, or for a placed pose the build R3W-33 settles on). The style comes from R3W-15's source:
-  the name is composed by `GhostMapPresence.ComposeGhostVesselName` (R5-04, beside
-  `GhostVesselNamePrefix`; live through the own path), giving `Ghost: Ana - Kerbal X`, and
-  passed to the service finished (P3-04's reading, OV-44); the orbit color is set by this
-  tick through `GhostMapVessels.ApplyOrbitStyle(Vessel, PlaybackTrajectoryStyle)` and its
-  pure `NeedsOrbitColor`. This task's pull request adds `GhostMapVessels.ApplyOrbitStyle`
-  and `NeedsOrbitColor` (specified by R5-04), with their xUnit cells and R5-04's in-game
-  cell, because this tick is their first production caller (the service has no per-tick
-  pass). Never touches `GhostMapPresence`'s own
-  collections, never constructs `GhostCommNetManager`. Vessel type: for a leftover the
-  header's `LeftoverVesselType` (the `vtype` key R3W-11 reads, R3E-14, OV-36), else from
-  the ghost snapshot once the
-  payload is open, else `Ship`. Map spawn throttle (OV-46): P2c-04's spawn budget does not
-  cover map presence and P3 plans none, so this type owns its own per-tick create budget (a
-  fixed small count of map vessel creates per tick, the rest wait for the next tick, one
-  rate-limited line when it cuts). `RemoveAll(reason)` at scene exit.
-  Flight wiring: `ParsekFlightRivalLane` calls `Tick` every 0.25 s and `RemoveAll` in its
-  `Dispose`. A rival has
-  one icon from its pad to its landing, in the owner's name and color, like an own ghost
-  (question 10.2, settled 2026-12-22); it draws no path line inside an atmosphere in the first
-  build. The pose needs the trajectory, so there is no icon until R3W-10 has opened the file.
-- **Proof:** xUnit `RivalMapPresenceDecideTests` (truth table: pad, ascent, orbit, descent, landed leftover, filtered) and a throttle case (more
-  creates than the per-tick budget spread over ticks). In-game
-  `RaceRivalLane.RivalMapVesselIsGuarded`: `IsGhostMapVessel` true; not in the saved
-  `FLIGHTSTATE` after a quicksave; not a CommNet node; targetable (both owner,
-  2026-11-15).
+- **Change:** new `RaceWorld/RivalMapPresence.cs`: instance state keyed by (player id, recording
+  id). Pure `Decide(flight, ut, shown)` returns `None`, `Orbit(segment)` (a live flight inside an
+  orbit segment, or an orbit leftover from its terminal orbit) or `Placed(pose)` (everywhere else
+  from the pad to the landing, and a landed leftover: the pose R3W-33 hands to main's icon pass); a
+  hidden rival or a filtered leftover is `None`. `Tick(ut)` diffs the decisions against what exists
+  and creates or removes through the P3 service `GhostMapVessels` (the orbit build, or for a placed
+  pose the build R3W-33 settles on). The style comes from R3W-15's source: the name is composed by
+  `GhostMapPresence.ComposeGhostVesselName` (R5-04, beside `GhostVesselNamePrefix`; live through
+  the own path), giving `Ghost: Ana - Kerbal X`, and passed to the service finished (P3-04's
+  reading, OV-44); the orbit color is set by this tick through
+  `GhostMapVessels.ApplyOrbitStyle(Vessel, PlaybackTrajectoryStyle)` and its pure
+  `NeedsOrbitColor`. This task's pull request adds `GhostMapVessels.ApplyOrbitStyle` and
+  `NeedsOrbitColor` (specified by R5-04), with their xUnit cells and R5-04's in-game cell, because
+  this tick is their first production caller (the service has no per-tick pass). Never touches
+  `GhostMapPresence`'s own collections, never constructs `GhostCommNetManager`. Vessel type: for a
+  leftover the header's `LeftoverVesselType` (the `vtype` key R3W-11 reads, R3E-14, OV-36), else
+  from the ghost snapshot once the payload is open, else `Ship`. Map spawn throttle (OV-46):
+  P2c-04's spawn budget does not cover map presence and P3 plans none, so this type owns its own
+  per-tick create budget (a fixed small count of map vessel creates per tick, the rest wait for the
+  next tick, one rate-limited line when it cuts). `RemoveAll(reason)` at scene exit. Flight wiring:
+  `ParsekFlightRivalLane` calls `Tick` every 0.25 s and `RemoveAll` in its `Dispose`. A rival has
+  one icon from its pad to its landing, in the owner's name and color, like an own ghost (question
+  10.2, settled 2026-12-22); it draws no path line inside an atmosphere in the first build. The
+  pose needs the trajectory, so there is no icon until R3W-10 has opened the file.
+- **Proof:** xUnit `RivalMapPresenceDecideTests` (truth table: pad, ascent, orbit, descent, landed
+  leftover, filtered) and a throttle case (more creates than the per-tick budget spread over
+  ticks). In-game `RaceRivalLane.RivalMapVesselIsGuarded`: `IsGhostMapVessel` true; not in the
+  saved `FLIGHTSTATE` after a quicksave; not a CommNet node; targetable (both owner, 2026-11-15).
 - **Registers:** todo entry; CHANGELOG entry updated.
 - **Size:** M. **Depends on:** R3W-09, R3W-11, R3W-15, R3W-17, R3W-33, P3-04, P3-05, R5-04.
   **PC:** yes.
@@ -948,14 +938,14 @@ cells and stay their own pull requests; the one member that waits for a later ta
 ### R3W-20 Tracking Station composition
 
 - **Change:** new `Source/Parsek/Controllers/ParsekTrackingStationRivalLane.cs` (Controllers). In
-  `ParsekTrackingStation.Start` (`ParsekTrackingStation.cs:299`) after the own creation:
-  `rivalLane = RaceRuntime.Current == null ? null : new ...(race)`, which calls
-  `SceneReady(TRACKSTATION)` and builds a `RivalMapPresence`. In `Update` (:337) at the existing
-  0.25 s tick (`LifecycleCheckIntervalSec`): `rivalLane?.Tick(ut)`. In `OnDestroy` (:1369) before the own removal:
-  `rivalLane?.Dispose()`. No engine and no CommNet
-  drive. Nothing opens a rival's trajectory in this scene today, and an icon from pad to landing
-  needs it, so this task queues the opens here with R3W-10's budget (at most one per frame, the
-  flights running at the clock first, then landed leftovers); until one is open it has no icon.
+  `ParsekTrackingStation.Start` (`ParsekTrackingStation.cs:299`) after the own creation: `rivalLane
+  = RaceRuntime.Current == null ? null : new ...(race)`, which calls `SceneReady(TRACKSTATION)` and
+  builds a `RivalMapPresence`. In `Update` (:337) at the existing 0.25 s tick
+  (`LifecycleCheckIntervalSec`): `rivalLane?.Tick(ut)`. In `OnDestroy` (:1369) before the own
+  removal: `rivalLane?.Dispose()`. No engine and no CommNet drive. Nothing opens a rival's
+  trajectory in this scene today, and an icon from pad to landing needs it, so this task queues the
+  opens here with R3W-10's budget (at most one per frame, the flights running at the clock first,
+  then landed leftovers); until one is open it has no icon.
 - **Proof:** in-game `RaceRivalLaneTrackingStation.TrackingStationListsRivalOrbit` (a
   TRACKSTATION-only category, OV-09, hosted by T-36's RACE-11): the rival orbit leftover is
   in the vessel list under the ghost filter; removed at scene exit.
@@ -1047,18 +1037,18 @@ cells and stay their own pull requests; the one member that waits for a later ta
 
 ### R3W-25 Reading a rival plaque
 
-- **Change:** a click on the replica's trigger (within the click range S7 decides) opens
-  the stock plaque dialog with the rival's site name, placer and text, through the entry
-  point S7 finds. Expected from the decompile: `FlagPlaqueDialog.Spawn(siteName, plaqueText,
-  onDismiss)` shows exactly the strings it is given, and stock's own caller sets a control lock
-  before it and clears it on dismiss, so the rival's click does the same. The popup below is then
-  not needed; S7 confirms by eye. Logged once per open. If S7 shows the stock plaque window cannot show a
-  rival's text, the same click opens one small stock-styled `PopupDialog` with the plaque
-  text instead (question 10.1, owner, 2026-11-15). That popup is a new-window
-  exception of its own (README rule 8), so this task then also adds it to the list "The other
-  owner-ruled exceptions" in `.claude/CLAUDE.md` (then `cp .claude/CLAUDE.md AGENTS.md`), with the
-  full ruling in `docs/dev/design-gui-inventory.md` section 8; when S7 passes, no popup is
-  built and nothing is added.
+- **Change:** a click on the replica's trigger (within the click range S7 decides) opens the stock
+  plaque dialog with the rival's site name, placer and text, through the entry point S7 finds.
+  Expected from the decompile: `FlagPlaqueDialog.Spawn(siteName, plaqueText, onDismiss)` shows
+  exactly the strings it is given, and stock's own caller sets a control lock before it and clears
+  it on dismiss, so the rival's click does the same. The popup below is then not needed; S7
+  confirms by eye. Logged once per open. If S7 shows the stock plaque window cannot show a rival's
+  text, the same click opens one small stock-styled `PopupDialog` with the plaque text instead
+  (question 10.1, owner, 2026-11-15). That popup is a new-window exception of its own (README rule
+  8), so this task then also adds it to the list "The other owner-ruled exceptions" in
+  `.claude/CLAUDE.md` (then `cp .claude/CLAUDE.md AGENTS.md`), with the full ruling in
+  `docs/dev/design-gui-inventory.md` section 8; when S7 passes, no popup is built and nothing is
+  added.
 - **Proof:** in-game `RaceRivalLane.RivalPlaqueOpensStockDialog` (the dialog's GameObject
   exists with the supplied text), plus the owner's look.
 - **Registers:** `design-gui-inventory.md` (a stock dialog reused, no new surface; or, if
@@ -1247,8 +1237,8 @@ for a rival. A rival landed on Duna would have no icon at all.
   R3W-08 waits for R3W-05 (track A) and R3W-06.
 - Track C (composition): R3W-09, R3W-10, R3W-13, R3W-16 in that order, one agent; R3W-26
   last, deferred with P3b.
-- Track D (map): R3W-33 now (no dependency left); R3W-18, R3W-19, R3W-20 after R3W-09; parallel to track C except
-  for `ParsekFlightRivalLane.cs` (R3W-18 adds one tick call).
+- Track D (map): R3W-33 now (no dependency left); R3W-18, R3W-19, R3W-20 after R3W-09; parallel to
+  track C except for `ParsekFlightRivalLane.cs` (R3W-18 adds one tick call).
 - Track E (A5): R3W-14 and R3W-15 in parallel to each other after R3W-09; R3W-15 after
   R5-03.
 - Track F (flags): R3W-23 to R3W-25 after S7.
@@ -1265,8 +1255,8 @@ Hot files that force an order:
   R3W-09, which builds the rival engine on their form; R3W-14 then adds its budget argument
   and updates both construction sites.
 - `RecordingPlaybackCatalog.cs`: P2a-05 (creates it), then R3W-09 (adds `None`).
-- `GhostMapVessels.cs` (OV-48): P3-02 to P3-05, then R3W-17, then R3W-33, then `ApplyOrbitStyle` (R5-04's
-  specification, in R3W-18's pull request), then R3W-19.
+- `GhostMapVessels.cs` (OV-48): P3-02 to P3-05, then R3W-17, then R3W-33, then `ApplyOrbitStyle`
+  (R5-04's specification, in R3W-18's pull request), then R3W-19.
 - `ParsekTrackingStation.cs`: R3W-20 only.
 - `GhostPlaybackEvents.cs`: R3W-01 only, after P2c-03.
 - `scripts/arch/modules.toml`: R3W-02 (the `RaceWorld` registration) only. `test_archview.py`
@@ -1399,9 +1389,9 @@ with and without rivals), which this slice's acceptance names (OV-05).
 4. **The P3 primitive is orbit-only** (`BuildGhostProtoVesselNode`, :1903). Landed
    leftovers in map view and the TS need a landed variant; the design is silent. R3W-17.
 5. (Withdrawn 2026-12-22, see item 18.) **The flag part has no mesh file** (comment in
-   `GhostVisualBuilder.cs` near `SpawnFlagVessel`, :1803), so "the stock flag model" is not a prefab clone. S7 must
-   also say how to build the replica's model. Settled: the replica is built through
-   `FlagDecalBackground` at runtime, as the code builds flag meshes
+   `GhostVisualBuilder.cs` near `SpawnFlagVessel`, :1803), so "the stock flag model" is not a
+   prefab clone. S7 must also say how to build the replica's model. Settled: the replica is built
+   through `FlagDecalBackground` at runtime, as the code builds flag meshes
    (`GhostVisualBuilder.cs:1800-1801`), and S7 tests that build (OV-55).
 6. **The catalog interface shape.** If P2a's `IPlaybackCatalog` returns `RecordingTree`,
    `RivalCatalog.cs` must name a `Recording` type outside the loader. The plan asks P2a for

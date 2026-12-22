@@ -1,10 +1,10 @@
 # Race test and harness machinery - implementation plan
 
-Status: PLAN (2026-11-14, reviewed 2026-12-22). Merged: T-01 to T-07, T-38, T-45, T-49, T-54,
-T-59 (pull requests in `task-index.md` section A). New: T-60. Design sections covered: 11 (in full), the gates of
-6.4, 10 (log tags as test anchors), 15.8, 15.10 (harness-made opponents, the seed only),
-15.14. Phases: R0b (the day-one tasks), then alongside R1 to R6; one optional task (T-34)
-on the parallel runner, which is on main.
+Status: PLAN (2026-11-14, reviewed 2026-12-22). Merged: T-01 to T-07, T-38, T-45, T-49, T-54, T-59
+(pull requests in `task-index.md` section A). New: T-60. Design sections covered: 11 (in full), the
+gates of 6.4, 10 (log tags as test anchors), 15.8, 15.10 (harness-made opponents, the seed only),
+15.14. Phases: R0b (the day-one tasks), then alongside R1 to R6; one optional task (T-34) on the
+parallel runner, which is on main.
 
 Reworked 2026-11-15 for the ground-up milestones (README section "Milestones", task-index
 section F): the owner asked to build from the ground up and test in parallel, to reuse the
@@ -272,14 +272,14 @@ off `stock-tree` on purpose: RACE-15 (T-41, `stock-minimal`, the launch warning)
 with play without scoring off). RACE-0 (T-07, a stock baseline) and RACE-20 (T-44, a
 single-player save) load no race save and stay on `stock-minimal`.
 
-Tier and tag (2026-11-15): every race lane (RACE, SITES, RCA, RCB, RCI) is `tier =
-"operator"`, as every `stock-tree` lane is today (40 of 40 specs), whatever its profile, and
-carries the tag `race`; nothing joins the nightly tier. The race lanes are flown on request
-on a leased copy when a milestone's exit proof is due (README rule 11):
-`ksp_lease.py claim --owner <task> --profile stock-tree`, `provision.py --profile stock-tree
---lease`, then `run.py --lease --tag race` (or `--ids-file`); a lane of another profile is
-refused, so the few off `stock-tree` fly on a lease of theirs. `parallel_runner.py run --tag
-race` (T-45) is for a window in which one session has the whole machine. A lane other than RACE-1 may start in a race save through the race overlay (T-48)
+Tier and tag (2026-11-15): every race lane (RACE, SITES, RCA, RCB, RCI) is `tier = "operator"`, as
+every `stock-tree` lane is today (40 of 40 specs), whatever its profile, and carries the tag
+`race`; nothing joins the nightly tier. The race lanes are flown on request on a leased copy when a
+milestone's exit proof is due (README rule 11): `ksp_lease.py claim --owner <task> --profile
+stock-tree`, `provision.py --profile stock-tree --lease`, then `run.py --lease --tag race` (or
+`--ids-file`); a lane of another profile is refused, so the few off `stock-tree` fly on a lease of
+theirs. `parallel_runner.py run --tag race` (T-45) is for a window in which one session has the
+whole machine. A lane other than RACE-1 may start in a race save through the race overlay (T-48)
 instead of a join round trip across the main menu; RACE-1 keeps the real create and join.
 
 Test games (design 7.12, owner ruling 2026-11-15): only the test tools make a test game
@@ -628,27 +628,26 @@ Dropped: replaced by R1-06 (OV-11).
 
 ### T-16 Generator `RaceFolderBuilder`
 
-- **Change:** `Source/Parsek.Tests/Generators/RaceFolderBuilder.cs`: fluent builder of a
-  whole shared folder: `race.cfg` (manifest), N players with `player.cfg`, a standing
-  history per player (seq, chain, dates, tool marks, `since`, receipts), the manifest's
-  `noRetakes`, end date and `testGame` (R1-23; default `False`, so a generator rival in a
-  test of the tool mark is a normal game's), payload made with
-  `RecordingBuilder` / `VesselSnapshotBuilder` and written through `ScenarioWriter`'s
-  sidecar writer (format 2, the column layout new recordings are stamped with), then through
-  R3E-26's derived export, the way a real share is made, and named `<recordingId>.<hash><suffix>`
-  by `SidecarContentHash.Compute`. Writers are the production codecs (R1-10's manifest
-  writers, R3E-04's `StandingCodec.Write`), never a copy.
-  Faults on request: incomplete newest standing (half-synced), seq gap, broken chain,
-  pruned middle, deleted latest, renumbered or edited standing (edited after seen), newer
-  `raceFormat`, one recording in a newer format beside readable ones, conflict copy,
-  placeholder, missing payload, unsafe id, a hash with a capital letter, a standing whose own hash
-  line does not match (R3E-28), a stamp in the future, two machines with one seq. This is the one shared-folder builder of the race work: R3E-05's
-  `SharedFolderBuilder` is dropped and its shapes are listed here, R3E's tests use this
-  builder with R1-08's in-memory `IRaceFolder`, and R3W-05's `RivalCacheBuilder` builds
-  its content through it (OV-17). The R6-11 folders (no retakes, end date) are built with
-  it too (OV-08). It adds no production member: it calls R1-10's manifest writers (first
-  production caller `ParsekRaceSetup.Create`) and R3E-04's `StandingCodec.Write` (first
-  production caller the export), so the uncalled-method ratchet does not move (A1).
+- **Change:** `Source/Parsek.Tests/Generators/RaceFolderBuilder.cs`: fluent builder of a whole
+  shared folder: `race.cfg` (manifest), N players with `player.cfg`, a standing history per player
+  (seq, chain, dates, tool marks, `since`, receipts), the manifest's `noRetakes`, end date and
+  `testGame` (R1-23; default `False`, so a generator rival in a test of the tool mark is a normal
+  game's), payload made with `RecordingBuilder` / `VesselSnapshotBuilder` and written through
+  `ScenarioWriter`'s sidecar writer (format 2, the column layout new recordings are stamped with),
+  then through R3E-26's derived export, the way a real share is made, and named
+  `<recordingId>.<hash><suffix>` by `SidecarContentHash.Compute`. Writers are the production codecs
+  (R1-10's manifest writers, R3E-04's `StandingCodec.Write`), never a copy. Faults on request:
+  incomplete newest standing (half-synced), seq gap, broken chain, pruned middle, deleted latest,
+  renumbered or edited standing (edited after seen), newer `raceFormat`, one recording in a newer
+  format beside readable ones, conflict copy, placeholder, missing payload, unsafe id, a hash with
+  a capital letter, a standing whose own hash line does not match (R3E-28), a stamp in the future,
+  two machines with one seq. This is the one shared-folder builder of the race work: R3E-05's
+  `SharedFolderBuilder` is dropped and its shapes are listed here, R3E's tests use this builder
+  with R1-08's in-memory `IRaceFolder`, and R3W-05's `RivalCacheBuilder` builds its content through
+  it (OV-17). The R6-11 folders (no retakes, end date) are built with it too (OV-08). It adds no
+  production member: it calls R1-10's manifest writers (first production caller
+  `ParsekRaceSetup.Create`) and R3E-04's `StandingCodec.Write` (first production caller the
+  export), so the uncalled-method ratchet does not move (A1).
 - **Proof:** `RaceFolderBuilderTests`: every built folder reads back through the production
   reader; each fault is refused or flagged with the reason 7.15 names; a fault-kind
   completeness cell lists every refusal reason the import declares (the reason enum or table
@@ -836,21 +835,20 @@ Split on 2026-11-15: T-39 lands the same spec's first form (exchange through the
 no ghost, no board line) three waves earlier; this task completes it.
 
 - **Change:** operator, tag `race`. A creates (a test game, R1-23), quicksaves, flies the
-  campaign's first flight shape: the stock Jumping Flea launched from the VAB with
-  `GoToEditor` / `LaunchFromEditor` and the `science_bench_recover` mission (CS-1 / CS-3; the
-  Flea resolves from the KSP root `Ships/`, `TestCommandEditorRoute.cs:214-238`, so a save
-  created by `RaceSetup` needs no pad craft, which the B1 pad hop would); commits, exports. B
-  joins (`as=`), syncs: A's ghost launches from site 0 (`ListHandles kind=rivals`), A's
-  board row is present and A holds it (a test game, so A's flight scores; `ListHandles
-  kind=board`), B's ledger untouched (`RunTests LedgerGroundTruth`). Then A loads the
-  pre-flight quicksave and exports: R3E-22's message "1 shared flight left the race" is
-  logged once on A's side (`[RaceSync] Message posted:`); B syncs: the ghost and the row are
-  gone. Then A opens a Mission Rewatch of that flight and issues `RaceCommand action=sync`:
-  nothing is shared or imported while it runs and the log names the reason (R1-25); after
-  leaving it, the next sync works and the share number has not gone back. Design 11's first and
-  third lanes in one spec, per "reuse a host's flight". From R4-04 on, its `logContract` pins `[RaceBoard] Board computed`
-  after each of B's syncs (R4-04's line, OV-07). Each "logged once" or "not logged" check has
-  a source-sync cell for its literal.
+  campaign's first flight shape: the stock Jumping Flea launched from the VAB with `GoToEditor` /
+  `LaunchFromEditor` and the `science_bench_recover` mission (CS-1 / CS-3; the Flea resolves from
+  the KSP root `Ships/`, `TestCommandEditorRoute.cs:214-238`, so a save created by `RaceSetup`
+  needs no pad craft, which the B1 pad hop would); commits, exports. B joins (`as=`), syncs: A's
+  ghost launches from site 0 (`ListHandles kind=rivals`), A's board row is present and A holds it
+  (a test game, so A's flight scores; `ListHandles kind=board`), B's ledger untouched (`RunTests
+  LedgerGroundTruth`). Then A loads the pre-flight quicksave and exports: R3E-22's message "1
+  shared flight left the race" is logged once on A's side (`[RaceSync] Message posted:`); B syncs:
+  the ghost and the row are gone. Then A opens a Mission Rewatch of that flight and issues
+  `RaceCommand action=sync`: nothing is shared or imported while it runs and the log names the
+  reason (R1-25); after leaving it, the next sync works and the share number has not gone back.
+  Design 11's first and third lanes in one spec, per "reuse a host's flight". From R4-04 on, its
+  `logContract` pins `[RaceBoard] Board computed` after each of B's syncs (R4-04's line, OV-07).
+  Each "logged once" or "not logged" check has a source-sync cell for its literal.
 - **Proof:** lane; `raceParse` gated leak scan, armed structure after two reading runs.
 - **Registers:** catalog, D19 `two-saves`, `quickload-drop`, status.
 - **Size:** M. **Depends on:** R1-10, R1-11, T-19, T-20, T-21, R3E-16, T-39; soft: R4-04 (the
@@ -1467,16 +1465,16 @@ In MS-3, not MS-1d (2026-12-22): the variants say more once rivals live in the w
 
 ### T-56 Retake, no retakes, Re-Fly against a rival (stage S4)
 
-- **Change:** hand-written lanes on twin overlays of `cs-career-mun1`: `RCA-3r` / `RCB-3r` (A
-  takes Mun/Orbit on day 9; B on day 10 rewinds to a day-8 launch with
-  `InvokeRewindToLaunch` and re-flies to orbit: B holds by the earlier date); `RCA-3n` /
-  `RCB-3n` (the same moves in a `noRetakes = on` race: A holds, B's row is marked "seen
-  first"); `RCB-3f` / `RCA-3f` (B opens a Re-Fly of the return stage after A's sync, `sync`
-  during the session exports nothing (`exported=0`), merge, A sees the replacement). One more
-  step in `RCB-3r` before its rewind: a debug-menu gain of funds on day 9.5 (the way
-  `RW-28-cheat-rows-kept-on-rewind` makes one); after the rewind to day 8 the funds arrive again on day 9.5 and the save
-  mark is still in B's next standing, dated 9.5 (R3E-09). The gain comes after the date the lane
-  scores, so the holder assertions stand.
+- **Change:** hand-written lanes on twin overlays of `cs-career-mun1`: `RCA-3r` / `RCB-3r` (A takes
+  Mun/Orbit on day 9; B on day 10 rewinds to a day-8 launch with `InvokeRewindToLaunch` and
+  re-flies to orbit: B holds by the earlier date); `RCA-3n` / `RCB-3n` (the same moves in a
+  `noRetakes = on` race: A holds, B's row is marked "seen first"); `RCB-3f` / `RCA-3f` (B opens a
+  Re-Fly of the return stage after A's sync, `sync` during the session exports nothing
+  (`exported=0`), merge, A sees the replacement). One more step in `RCB-3r` before its rewind: a
+  debug-menu gain of funds on day 9.5 (the way `RW-28-cheat-rows-kept-on-rewind` makes one); after
+  the rewind to day 8 the funds arrive again on day 9.5 and the save mark is still in B's next
+  standing, dated 9.5 (R3E-09). The gain comes after the date the lane scores, so the holder
+  assertions stand.
 - **Proof:** the lanes; the board rows exact; T-51's oracle report-only once it exists (MS-10).
 - **Registers:** catalog, D19 `retake`, `no-retakes`, `refly`, status, tag `race`.
 - **Size:** M. **Depends on:** T-53, R6-02, R4-07, T-20. **PC:** yes.
@@ -1875,9 +1873,9 @@ left to release time (the prerefactor plans own those choices).
 
 How they fly: on leased copies (`harness/README.md`, "Copy leases"), one lane after another per
 copy, two sessions' copies side by side while the owner works at the PC and three when he is away.
-In a window where one session has the whole machine, the parallel runner
-(`parallel_runner.py run --tag race`, T-45) spreads them over two or three copies. The one measurement so far is the daily tier:
-12 min 35 s on three copies against about 25 minutes one lane at a time, about half; the race
+In a window where one session has the whole machine, the parallel runner (`parallel_runner.py run
+--tag race`, T-45) spreads them over two or three copies. The one measurement so far is the daily
+tier: 12 min 35 s on three copies against about 25 minutes one lane at a time, about half; the race
 lanes on it are not measured.
 
 ### What needs the owner's PC

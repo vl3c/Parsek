@@ -1,10 +1,10 @@
 # R0 spikes - implementation plan
 
-Status line: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main: S6's first question
-is answered without the game, S7 is smaller, and S4a and S6 hold back fewer tasks). Design sections covered: 12 (feasibility table
-and "still to prove"), 15.11 (S8 to S10), 7.3 (sites), 7.4 (looks), 7.7 (flag replica,
-launch areas), 7.12 (observable debug actions), 15.9 (file access on sync clients), 15.5
-(flattened relative stretches), 15.13 (costs). Phase R0.
+Status line: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main: S6's first question is
+answered without the game, S7 is smaller, and S4a and S6 hold back fewer tasks). Design sections
+covered: 12 (feasibility table and "still to prove"), 15.11 (S8 to S10), 7.3 (sites), 7.4 (looks),
+7.7 (flag replica, launch areas), 7.12 (observable debug actions), 15.9 (file access on sync
+clients), 15.5 (flattened relative stretches), 15.13 (costs). Phase R0.
 
 ## 1. Goal and scope
 
@@ -710,19 +710,19 @@ window behind Start New, so step (c) changed with it.
   follow the stock UI scale; `FlightGlobals.Bodies` is populated at the main menu; the
   tree read at the main menu equals the one the R&D building shows, both patches show as
   differences, and the dump holds every part of the four sets.
-- **Fallback:** another mod replaces the same callback, or the button is not reachable: a
-  Harmony prefix on `MainMenu.NewGame` opens the window and Singleplayer lets the original run. Difficulty panel fails (it does not open over a mod
-  dialog, or its `DifficultyParams` and `CareerParams` values do not come back): the setup
-  dialog offers the four stock presets instead (Easy, Normal, Moderate, Hard; owner,
-  2026-11-15, question Q-17), and R1-15 takes that shape. If only the two custom nodes do
-  not come back in the callback's object, the panel stays (it covers the first two parts)
-  and R1-10 reads the two nodes with `CustomParams<T>()` from the callback's
-  `GameParameters`, which the decompile shows is the object the panel edits; the spike
-  re-runs the step with that read. If they still do not come back, or do not reach the
-  created game, the presets replace the panel, because a race cannot leave part of its
-  difficulty unrecorded; the spike report says which case holds. Tree read (f) differs from
-  the R&D building's: the check of R1-20 moves to the first Space Center entry, before any
-  save is written, and reads `AssetBase.RnDTechTree.GetTreeNodes()` there.
+- **Fallback:** another mod replaces the same callback, or the button is not reachable: a Harmony
+  prefix on `MainMenu.NewGame` opens the window and Singleplayer lets the original run. Difficulty
+  panel fails (it does not open over a mod dialog, or its `DifficultyParams` and `CareerParams`
+  values do not come back): the setup dialog offers the four stock presets instead (Easy, Normal,
+  Moderate, Hard; owner, 2026-11-15, question Q-17), and R1-15 takes that shape. If only the two
+  custom nodes do not come back in the callback's object, the panel stays (it covers the first two
+  parts) and R1-10 reads the two nodes with `CustomParams<T>()` from the callback's
+  `GameParameters`, which the decompile shows is the object the panel edits; the spike re-runs the
+  step with that read. If they still do not come back, or do not reach the created game, the
+  presets replace the panel, because a race cannot leave part of its difficulty unrecorded; the
+  spike report says which case holds. Tree read (f) differs from the R&D building's: the check of
+  R1-20 moves to the first Space Center entry, before any save is written, and reads
+  `AssetBase.RnDTechTree.GetTreeNodes()` there.
 - **Artifacts:** checker diff output, lane result JSON, screenshots of the menu and dialog,
   the content dump of each run of step (f) (the input of R1-19's generator).
 - **Duration:** 1.5 days of agent work, 3.5 hours on the PC (the difficulty panel step adds
@@ -783,17 +783,17 @@ window behind Start New, so step (c) changed with it.
 
 ### S8a File access cost on sync clients (no game)
 
-- **Question:** how long a file open, read, stat, listing and rename take in a folder kept
-  by a sync client, for files that are local, cloud-only (placeholder) and being synced,
-  and on an unreachable network share. It answers the three risks R3E's main-thread guards
-  are built against before S8 runs (r3e section 8): an on-demand placeholder whose first
-  open blocks while the client downloads it (R3E-16 asks for it to be kept on the PC first
-  and opens it only when that did not help, outside flight: how long does that open stall the
-  Space Center, and does the attribute clear once the open is done?); conflict copies the client writes beside a file with a changed name;
-  and small-file throttling, where a client uploads a burst of many small files slowly or
-  in a different order. Settles 15.9: is a copy worker thread needed (the owner's yes), and
-  the poll numbers. Waits: R6-10, R3E-23 (the copy worker), which run
-  last with it. R3E-16 (the copy-out) and T-02 proceed without it.
+- **Question:** how long a file open, read, stat, listing and rename take in a folder kept by a
+  sync client, for files that are local, cloud-only (placeholder) and being synced, and on an
+  unreachable network share. It answers the three risks R3E's main-thread guards are built against
+  before S8 runs (r3e section 8): an on-demand placeholder whose first open blocks while the client
+  downloads it (R3E-16 asks for it to be kept on the PC first and opens it only when that did not
+  help, outside flight: how long does that open stall the Space Center, and does the attribute
+  clear once the open is done?); conflict copies the client writes beside a file with a changed
+  name; and small-file throttling, where a client uploads a burst of many small files slowly or in
+  a different order. Settles 15.9: is a copy worker thread needed (the owner's yes), and the poll
+  numbers. Waits: R6-10, R3E-23 (the copy worker), which run last with it. R3E-16 (the copy-out)
+  and T-02 proceed without it.
 - **Change:** `spikes/r0/S8/fileaccess.py` (stdlib, Windows): for sizes 10 KB, 1 MB,
   10 MB creates files, waits for upload, sets them cloud-only (the client's own "free up
   space"), then times `os.stat`, `os.scandir`, first `open`, first 4 KB read, full read,

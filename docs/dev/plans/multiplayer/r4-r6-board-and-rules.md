@@ -584,15 +584,15 @@ the window shows, its texts, its gate and its row model do not depend on it.
   the facade beside `CurrentBoard` (OV-40). The button is `RequestSyncNow()`'s first
   production caller, so this task adds that member (and its `SyncNow` tick) to R3E-17's
   driver file as an edit in this pull request (A1); R3E-17 specifies it.
-- **Proof:** `ParsekUIWindowSetCharacterizationTests` (window count; draw calls one more than today's 8 and 7: recount when the task starts),
-  `GuiCensusApplierSourceGateTests` row, `TestCommandUiActionTests` token cases,
-  `GuiCensusSeamVerbTests` (hlib mirror), `TooltipEchoBudgetTests` (new strip row, two
-  lines at 760 px, and the main window launcher), `ParsekUiScaleTests` (automatic),
-  a launcher-gate test (absent in a single-player save, present in a race save) with the
-  facade faked; a header test for the "Test game" words with the facade faked;
-  `TooltipEchoBudgetTests` for the `Sync now` hover; a status-text test per `SyncResult.Status`
-  value; a test that the button calls `RequestSyncNow` once. Log: `UI` Verbose `Space Race window
-  toggled: open|closed` and `Sync now requested`.
+- **Proof:** `ParsekUIWindowSetCharacterizationTests` (window count; draw calls one more than
+  today's 8 and 7: recount when the task starts), `GuiCensusApplierSourceGateTests` row,
+  `TestCommandUiActionTests` token cases, `GuiCensusSeamVerbTests` (hlib mirror),
+  `TooltipEchoBudgetTests` (new strip row, two lines at 760 px, and the main window launcher),
+  `ParsekUiScaleTests` (automatic), a launcher-gate test (absent in a single-player save, present
+  in a race save) with the facade faked; a header test for the "Test game" words with the facade
+  faked; `TooltipEchoBudgetTests` for the `Sync now` hover; a status-text test per
+  `SyncResult.Status` value; a test that the button calls `RequestSyncNow` once. Log: `UI` Verbose
+  `Space Race window toggled: open|closed` and `Sync now requested`.
 - **Registers:** design-gui-inventory 3.0 (new row), a new section for the window, 3.1
   (the launcher), the Settings section (the button and the status line), 3.12 / 3.14
   untouched; check that R1-14's `.claude/CLAUDE.md` UI exception names the Space Race
@@ -883,15 +883,15 @@ Carries R6-08 (2026-12-22).
 
 Lands in R6-07's pull request.
 
-- **Change:** after the end only final results are announced (question Q3, owner,
-  2026-11-15). `RaceMessages`: when the board becomes final, one message
-  "The race is over: Ana wins" (or joint winners), once and not once per session: this task adds
-  one optional key to `local.cfg` (`endShown`, the end date it was shown for; additive, no format
-  step), so a game started a week later says nothing
-  again, and an end date the creator moves later says it again when that one passes; when a later sync changes the final
-  board (a late standing), one message: "A late standing changed the final board: Bogdan
-  now wins" when the winners changed, else "A late standing changed the final board". After
-  the end, holder changes on the present board show in the window and send nothing.
+- **Change:** after the end only final results are announced (question Q3, owner, 2026-11-15).
+  `RaceMessages`: when the board becomes final, one message "The race is over: Ana wins" (or joint
+  winners), once and not once per session: this task adds one optional key to `local.cfg`
+  (`endShown`, the end date it was shown for; additive, no format step), so a game started a week
+  later says nothing again, and an end date the creator moves later says it again when that one
+  passes; when a later sync changes the final board (a late standing), one message: "A late
+  standing changed the final board: Bogdan now wins" when the winners changed, else "A late
+  standing changed the final board". After the end, holder changes on the present board show in the
+  window and send nothing.
 - **Proof:** `RaceMessagesTests` end rows (shown once, silent in the next session, shown again
   for a new end date).
 - **Registers:** appended to `SyncResult.Messages` like R4-07's; the driver's (R3E-22)

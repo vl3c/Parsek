@@ -319,14 +319,13 @@ The scenario name literal is repeated at `SaveReferenceScanner.cs:84` and
 - Stock's Start New button is `MainMenu.newGameBtn` (public `TextProButton3D`); `MainMenu` sets
   its public `onTap` once, to its private `NewGame`, which opens the window that picks the game
   type (decompiled 2026-12-22, MainMenu.cs:271, 875-906).
-- VERIFY in game, each on a step of spike S6: that a proto added to `game.scenarios`
-  before `Game.Start` is instantiated in its target scenes (step (c), the created save; expected
-  from the decompile);
-  `DialogGUITextInput` behavior in a `MultiOptionDialog` at the main menu (step (c), the
-  pasted path); that the stock difficulty panel opens over the setup dialog and hands back
-  all forty `RaceDifficulty.Keys` values, the Advanced and CommNet ones included, and that
-  they reach the created game (step (d)); the Start New window opened from `newGameBtn` and
-  handing over to stock's own window (step (c)); whether `FlightGlobals.Bodies` is populated at the main menu, for
+- VERIFY in game, each on a step of spike S6: that a proto added to `game.scenarios` before
+  `Game.Start` is instantiated in its target scenes (step (c), the created save; expected from the
+  decompile); `DialogGUITextInput` behavior in a `MultiOptionDialog` at the main menu (step (c),
+  the pasted path); that the stock difficulty panel opens over the setup dialog and hands back all
+  forty `RaceDifficulty.Keys` values, the Advanced and CommNet ones included, and that they reach
+  the created game (step (d)); the Start New window opened from `newGameBtn` and handing over to
+  stock's own window (step (c)); whether `FlightGlobals.Bodies` is populated at the main menu, for
   R2-02's Kerbin check (step (e)).
 
 ## 4. Tasks
@@ -457,9 +456,9 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   - `RaceCore/RaceGate.cs`: `Decide(ConfigNode raceNode, bool activeGameMode, bool parsekInert)`
     returning a `RaceGateDecision` (HasRaceMark, IsRaceActive, link, reason: `no-mark`,
     `inactive-mode`, `inert`, `link-invalid:<r>`, `link-newer`, `race`); the two answers are
-    R1-24's rule, landed in this pull request. A static current decision with `Apply(decision)` and `Clear()` as
-    the only writers (its own type; the cross-type static-write ratchet stays put); `Apply`
-    and `Clear` return the transition from the previous decision (none, entered, left,
+    R1-24's rule, landed in this pull request. A static current decision with `Apply(decision)` and
+    `Clear()` as the only writers (its own type; the cross-type static-write ratchet stays put);
+    `Apply` and `Clear` return the transition from the previous decision (none, entered, left,
     switched race). `HasRaceMark` / `IsRaceActive` / `CurrentLink` readers, first called by the
     race scenario's cross-check below (A1). A newer or invalid link is "not a race save" and the
     node is still kept verbatim by R1-03.
@@ -682,9 +681,8 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   `lifetimes.toml`: `RaceSession.Current` is `scene` ("attached by the race scenario's
   OnLoad, detached in its OnDestroy"); `headless_pins.toml`; `log_tags.json`.
 - **Size:** M. **Depends on:** R1-04, P7-01, R3W-02 (the RaceWorld module registration, with
-  `RivalFlight.cs`; R1-08's `RaceWorld/` files need the rule). Carries R1-09. **PC:** no (the session's in-game
-  proof rides on
-  T-13's lane RACE-1).
+  `RivalFlight.cs`; R1-08's `RaceWorld/` files need the rule). Carries R1-09. **PC:** no (the
+  session's in-game proof rides on T-13's lane RACE-1).
 - **Risk:** medium; reading `local.cfg` on every scene's `OnLoad` is a small file read on
   the main thread from the LOCAL directory, which design 15.9 allows.
 
@@ -968,28 +966,29 @@ Dropped: replaced by T-13 (OV-02).
   (owner, 2026-11-15): the game name (shown later in the Join page, the Space Race window and each
   player's save name, `<race name> - <display name>`); game mode (three toggles, picked once for
   everyone); the full stock difficulty panel, with the four stock presets as the fallback if S6
-  shows the panel cannot be opened (question 2); the shared folder path, typed or pasted into a text
-  field (`DialogGUITextInput`, no browse button and no folder picker) with a Validate button and its
-  result line, and under the field, always shown, the sentence "Set this folder to always stay on
-  this PC." (review 2026-12-22, design 7.2); the shared launch sites toggle, off by default (greyed with the reason when Making
-  History is missing; on means joining needs the expansion); an optional end date (a real date and
-  time, typed in the creator's local time and stored in UTC; none means the game never ends); "no retakes", off by default; display name; look (four
-  toggles); the calendar line, read-only (question 3: the day length is the creator's own game
-  setting, shown, with no field; it only formats dates, since dates compare to the exact second).
-  There is no seat-count field (always four), no password field (anyone with the folder may
-  join) and no test game field (only the test tools make a test game, R1-23). Three part set
-  checkboxes (Making History, Breaking Ground, ReStock+), none ticked by default (assumed until the
-  owner answers, stated 2026-11-15), with one line saying the base game's parts always count; and
-  "Allow play without scoring", ticked by default (owner, 2026-11-15), with its hover saying what
-  each state does (design 7.2). The page says once that mode, end date, "no retakes", shared launch
-  sites, the part sets and "allow play without scoring" never change after Create. The form state is
-  a pure `RaceCore/RaceSetupForm.cs` (field values to a `RaceCreateRequest` plus the first refusal);
+  shows the panel cannot be opened (question 2); the shared folder path, typed or pasted into a
+  text field (`DialogGUITextInput`, no browse button and no folder picker) with a Validate button
+  and its result line, and under the field, always shown, the sentence "Set this folder to always
+  stay on this PC." (review 2026-12-22, design 7.2); the shared launch sites toggle, off by default
+  (greyed with the reason when Making History is missing; on means joining needs the expansion); an
+  optional end date (a real date and time, typed in the creator's local time and stored in UTC;
+  none means the game never ends); "no retakes", off by default; display name; look (four toggles);
+  the calendar line, read-only (question 3: the day length is the creator's own game setting,
+  shown, with no field; it only formats dates, since dates compare to the exact second). There is
+  no seat-count field (always four), no password field (anyone with the folder may join) and no
+  test game field (only the test tools make a test game, R1-23). Three part set checkboxes (Making
+  History, Breaking Ground, ReStock+), none ticked by default (assumed until the owner answers,
+  stated 2026-11-15), with one line saying the base game's parts always count; and "Allow play
+  without scoring", ticked by default (owner, 2026-11-15), with its hover saying what each state
+  does (design 7.2). The page says once that mode, end date, "no retakes", shared launch sites, the
+  part sets and "allow play without scoring" never change after Create. The form state is a pure
+  `RaceCore/RaceSetupForm.cs` (field values to a `RaceCreateRequest` plus the first refusal);
   Create calls `IRaceSetupHost.Create`, which calls `ParsekRaceSetup.Create`. Confirmations use the
   stock confirmation dialog (design section 0). R1-20's check: `ParsekRaceSetup.Create` runs
   `RaceContentCheck.Decide` and takes the answer to a warning as an argument; this page passes
   `IRaceSetupHost.ConfirmUnscored(text)`, which shows the warning (what differs, and that this
-  game's flights will not score while it differs) in the stock confirmation dialog with Continue and
-  Cancel, and shows a refusal (`content-differs`, with `Describe`'s text) in the page's refusal
+  game's flights will not score while it differs) in the stock confirmation dialog with Continue
+  and Cancel, and shows a refusal (`content-differs`, with `Describe`'s text) in the page's refusal
   line.
 - **Proof:** xUnit `RaceSetupFormTests` (every field's refusal, the request built from a
   valid form, the part sets and "allow play without scoring" carried into the request with
@@ -1031,21 +1030,21 @@ Dropped: replaced by T-13 (OV-02).
 
 ### R1-17 The Join page and "start over in my seat"
 
-- **Change:** `RaceSetupDialog` Join page: folder field and Validate, with the same sentence under it
-  as the Create page ("Set this folder to always stay on this PC."); race summary (name, mode, end
-  date in this player's local time, house rules, seats with look and name); display name field; look toggles with taken looks
-  greyed; the site the player will get; the mod differences as information; the late-join "no
-  retakes" note (one fixed sentence when the race's `noRetakes` is set; no list of rows, R6-09 is
-  dropped); a "start over as" choice per existing player with the warning text of design 7.2,
-  confirmed through the stock confirmation dialog. Calls `IRaceSetupHost.Join` / `StartOver`, which
-  this task adds (their first caller, A1). The page has no password field: anyone with the folder
-  may join while a seat is free (owner, 2026-11-15). The race summary shows the game name and the
-  fixed settings, the ticked part sets among them (a set this install lacks named as information,
-  design 7.2) and whether play without scoring is allowed. R1-20's check runs in
-  `ParsekRaceSetup.Join`: its refusal shows in the page's refusal line, and its warning (play
-  without scoring on) through R1-15's `IRaceSetupHost.ConfirmUnscored`, which this page passes as
-  the answer. When the manifest says `testGame = True` (R1-23), the summary's first line reads
-  the game name followed by the words "Test game" ("<name> - Test game").
+- **Change:** `RaceSetupDialog` Join page: folder field and Validate, with the same sentence under
+  it as the Create page ("Set this folder to always stay on this PC."); race summary (name, mode,
+  end date in this player's local time, house rules, seats with look and name); display name field;
+  look toggles with taken looks greyed; the site the player will get; the mod differences as
+  information; the late-join "no retakes" note (one fixed sentence when the race's `noRetakes` is
+  set; no list of rows, R6-09 is dropped); a "start over as" choice per existing player with the
+  warning text of design 7.2, confirmed through the stock confirmation dialog. Calls
+  `IRaceSetupHost.Join` / `StartOver`, which this task adds (their first caller, A1). The page has
+  no password field: anyone with the folder may join while a seat is free (owner, 2026-11-15). The
+  race summary shows the game name and the fixed settings, the ticked part sets among them (a set
+  this install lacks named as information, design 7.2) and whether play without scoring is allowed.
+  R1-20's check runs in `ParsekRaceSetup.Join`: its refusal shows in the page's refusal line, and
+  its warning (play without scoring on) through R1-15's `IRaceSetupHost.ConfirmUnscored`, which
+  this page passes as the answer. When the manifest says `testGame = True` (R1-23), the summary's
+  first line reads the game name followed by the words "Test game" ("<name> - Test game").
 - **Proof:** xUnit `RaceJoinFormTests` (a cell pins a test game's first summary line as
   "<name> - Test game"); the page driven by T-43's RACE-19 (a join through
   the dialog into the race RACE-19 created, a second save on one install).
@@ -1057,27 +1056,25 @@ Dropped: replaced by T-13 (OV-02).
 ### R1-18 The Multiplayer section in Settings
 
 - **Change:** `UI/SettingsWindowUI.cs`: a Multiplayer section drawn only when
-  `RaceGate.IsRaceActive` (no `UiSurface` key, design 15.14); during a Mission Rewatch its
-  controls are greyed with the text "Not available while rewatching" (R1-25): the folder path shortened with
+  `RaceGate.IsRaceActive` (no `UiSurface` key, design 15.14); during a Mission Rewatch its controls
+  are greyed with the text "Not available while rewatching" (R1-25): the folder path shortened with
   the full path in the hover and a Change button that opens the dialog's folder field
-  (`RaceSetupDialog` folder-only mode, added here with its first caller, A1); display name
-  and look (any free one); a status line
-  (folder reachable or the reason). The rules live in `RaceWorld/RacePlayerSettings.cs` over
-  `RaceCore` checks: same race id accepted; empty folder accepted after the stock
-  confirmation, writing `race.cfg` and `players/<id>/player.cfg` from the local copies
-  (design 7.2 "move the race here"); another race or not writable refused. The folder is
-  typed or pasted into the same text field as the Create page and checked on Validate (no
-  browse button; owner, 2026-11-15). The Settings window opens 280 wide, too narrow for a
-  path, so Settings itself shows the folder (shortened, the whole path in the hover) and a
-  Change button, and the Change button opens that same typed field in the setup dialog's
-  folder-only mode. This is how the ruling "typed or pasted in the setup window and in
-  Settings" is met: the field is reached from Settings, and it is the same field. A name or
-  look change writes `local.cfg` and goes out with the player's next standing; `player.cfg` is a
-  write-once join record and is not touched (2026-12-22). Nothing else is offered: mode, end date, "no retakes" and shared launch
-  sites are fixed for good after Create, and the creator is a player like the others
-  (owner, 2026-11-15). R4-09 adds the Sync now button
-  (calling `RequestSyncNow`) and the sync status text to this section (OV-40); rivals'
-  times are R4.
+  (`RaceSetupDialog` folder-only mode, added here with its first caller, A1); display name and look
+  (any free one); a status line (folder reachable or the reason). The rules live in
+  `RaceWorld/RacePlayerSettings.cs` over `RaceCore` checks: same race id accepted; empty folder
+  accepted after the stock confirmation, writing `race.cfg` and `players/<id>/player.cfg` from the
+  local copies (design 7.2 "move the race here"); another race or not writable refused. The folder
+  is typed or pasted into the same text field as the Create page and checked on Validate (no browse
+  button; owner, 2026-11-15). The Settings window opens 280 wide, too narrow for a path, so
+  Settings itself shows the folder (shortened, the whole path in the hover) and a Change button,
+  and the Change button opens that same typed field in the setup dialog's folder-only mode. This is
+  how the ruling "typed or pasted in the setup window and in Settings" is met: the field is reached
+  from Settings, and it is the same field. A name or look change writes `local.cfg` and goes out
+  with the player's next standing; `player.cfg` is a write-once join record and is not touched
+  (2026-12-22). Nothing else is offered: mode, end date, "no retakes" and shared launch sites are
+  fixed for good after Create, and the creator is a player like the others (owner, 2026-11-15).
+  R4-09 adds the Sync now button (calling `RequestSyncNow`) and the sync status text to this
+  section (OV-40); rivals' times are R4.
 - **Proof:** xUnit `RacePlayerSettingsTests` (the three folder cases, name clash, look
   taken); `TooltipEchoBudgetTests` (hover text within 71 characters); the section's state
   read through `UiAction op=state` in SPACECENTER by T-43's RACE-19. Logs: `[Race] Folder changed:
@@ -1554,8 +1551,8 @@ holds), R1-22 (its two handlers on `ParsekRaceBoot`). A
   unchanged (Create refuses an existing folder); the background-thread gate unchanged (no
   worker in R1).
 - **Save format:** `race-link` and `race-exchange` rows, both at 1, with one golden race folder
-  (R1-12, expected `v4`); R3E-04 adds the next without a bump (OV-15); `local.cfg` is a machine file with no
-  row (like `settings.cfg`), additive keys only.
+  (R1-12, expected `v4`); R3E-04 adds the next without a bump (OV-15); `local.cfg` is a machine
+  file with no row (like `settings.cfg`), additive keys only.
 - **Load policy:** `LoadStateCategory.RaceLink` (R1-05); each child of the race scenario
   node gets its own row in the task that adds it (R3E-15; OV-28);
   `KnownLoadInitiators` follows R1-16 and R1-14.
@@ -1578,8 +1575,8 @@ holds), R1-22 (its two handlers on `ParsekRaceBoot`). A
   save` line in RACE-1 (T-13). Answer: the before-start step saves `persistent.sfs` after
   adding the proto (R1-10).
 - **Stock drops the `None` scenario's proto or never instantiates it.** Not so by the decompile
-  (section 3.8); seen in R1-03's in-game test if it were. Answer: another creation option, or registering for the race
-  saves' modes with an `OnLoad` that does nothing without a node.
+  (section 3.8); seen in R1-03's in-game test if it were. Answer: another creation option, or
+  registering for the race saves' modes with an `OnLoad` that does nothing without a node.
 - **A stale gate for one scene on some load path.** Known from the decompile (section 3.8): R1-04
   reads the game being entered and decides again after the load. Seen in its in-game tests.
 - **The Start New window does not open, or another mod owns the button.** Seen by T-43 and by

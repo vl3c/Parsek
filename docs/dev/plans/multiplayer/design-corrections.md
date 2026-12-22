@@ -9,6 +9,13 @@ name design 15.6 and 15.11 went into v3 with the rest. DC-133 and DC-134 are `.c
 items: they wait for the first code pull request that touches those areas (P2a-02 for DC-133;
 DC-134 has no owning task). The owner's answers of 2026-11-15 are marked in Part 2.
 
+Note of 2026-12-22: a second review, of the plan against the code of that day, was folded straight
+into the design and the plan files, so it has no DC numbers here; `task-index.md` E.3 lists what it
+changed in the plan and design 13.A and 13.B what it settled. It reverses what these corrections
+say on five points: the race gate answers two questions, not one; a share is stamped with the PC
+clock as it is; the shared trajectory is a copy made for sharing; the stock flag part has a model;
+a rival has a map icon inside an atmosphere (Q-23).
+
 Sources: the eleven plan files in this folder (sections 3, 4, 9 and 10). "Design" is
 `docs/dev/design-competitive-multiplayer.md`; "analysis" is
 `docs/dev/research/multiplayer-base-refactoring-2026-11-14.md`. A citation `plan.md:N` is a line
@@ -888,7 +895,7 @@ Ordered by class: NOW, BEFORE-PHASE, AFTER-SPIKE, DESIGNER, ANSWERED. "Waits" na
 that need the answer. A question answered or re-timed after this list was written keeps its
 place and its number; its Class line says what changed (Q-03, Q-04, Q-05, Q-07, and the
 answers of 2026-11-15: Q-08 to Q-12, Q-14 to Q-17, Q-21, Q-22, Q-24; the answers of
-2026-11-16: Q-01, Q-02, Q-13).
+2026-11-16: Q-01, Q-02, Q-13; settled 2026-12-22: Q-23).
 
 ### NOW
 
@@ -1132,7 +1139,8 @@ and says nothing about flight.
 - Options: (a) nothing, as in the Tracking Station; (b) the own-ghost marker, tinted later.
 - Recommended: (a) in R3, revisit with the looks phase.
 - Source: r3-rival-world.md:986-990. Waits: R5-05 (conditional), R3W-18. Spike first: none.
-  Class: DESIGNER; assume (a), which matches design 15.6 (line 2138).
+  Class: DESIGNER; assume (a), which matches design 15.6 (line 2138). Settled 2026-12-22, turned
+  around: one icon from the pad to the landing, like an own ghost (design 7.7, 13.B; R3W-33).
 
 **Q-24 Do the test races the automated flights play score anything?** Every race the harness
 plays is marked by the test tooling, so its own flights never score.
