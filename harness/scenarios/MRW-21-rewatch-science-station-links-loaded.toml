@@ -53,6 +53,8 @@ id = "MRW-21-rewatch-science-station-links-loaded"
 # FIRST FLIGHT `2026-12-22_2306` PARSEK-FAIL, with the station placed FIRST: stock linked both
 # later parts itself, so the restore linked nothing after the station and the three pins on its
 # lines were wrong. Reading why found the progress loss above. Re-ordered 2026-12-23.
+# SECOND FLIGHT `2026-12-22_2347` INVALID: the rewatch did not start on `stock-minimal-2`, whose
+# longer folder name took one copied file to a 260 character path (todo REWATCH-REFUSED-LONG-PATH).
 #
 # FAST-LANE CHECKLIST: (1) reuse: RLH-3's host and placement, no launch, no new fixture.
 # (2) every wait is an explicit-UT WarpToUT keyed on the last placement. (3) dwells: the 60 s

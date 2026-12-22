@@ -150,6 +150,8 @@ Not released yet.
   a rewatch under time warp. (WATCH-LOST-IN-ROW-END-HOLE)
 - **The watch camera now stays with the ship when it undocks a piece without controls,** even
   when KSP keeps that piece as the original vessel.
+- **A rewatch now also starts when the game's folder and the save have long names.**
+  (REWATCH-REFUSED-LONG-PATH)
 
 ### Missions and Re-Fly
 
