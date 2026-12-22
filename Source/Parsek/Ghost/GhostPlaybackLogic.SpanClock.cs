@@ -1521,7 +1521,8 @@ namespace Parsek
         /// <summary>
         /// Resolves the body-fixed time shift for committed member <paramref name="committedIndex"/>
         /// at the current frame: 0 unless the member belongs to a loop unit whose schedule carries
-        /// the M4b phasing knob and a launch is active at <paramref name="currentUT"/>.
+        /// the M4b phasing knob (or the member is a station approach's carrier sampled on its skewed
+        /// clock) and a launch is active at <paramref name="currentUT"/>.
         /// <paramref name="loopUT"/> must be the same span-clock loopUT the caller renders at.
         /// The surface seam for map markers / tracking-station sampling (the flight engine computes
         /// the same value inline from the unit it already holds). Pure.
@@ -1534,11 +1535,18 @@ namespace Parsek
             MissionRelaunchSchedule sched = unit.RelaunchSchedule;
             if (sched == null)
                 return 0.0;
-            if (!sched.TryResolveActiveLaunch(currentUT, out double launchUT, out long launchCycle)
-                || !sched.LaunchRetimesCoast(launchCycle))
+            if (!sched.TryResolveActiveLaunch(currentUT, out double launchUT, out long launchCycle))
                 return 0.0;
-            return ComputeScheduledBodyFixedShiftSeconds(
+            bool retimed = sched.LaunchRetimesCoast(launchCycle);
+            // A station approach's carrier is sampled on its skewed clock (ResolveStationApproachMapUT),
+            // so its body-fixed samples turn back by the skew on a launch flown as recorded too.
+            bool approachCarrier = unit.StationApproach != null
+                && unit.StationApproach.CarrierIndex == committedIndex;
+            if (!retimed && !approachCarrier)
+                return 0.0;
+            double shift = ComputeScheduledBodyFixedShiftSeconds(
                 currentUT, launchUT, loopUT, unit.SpanStartUT);
+            return retimed || LoopTurnBack.IsUsableOffset(shift) ? shift : 0.0;
         }
 
         /// <summary>
@@ -2826,6 +2834,9 @@ namespace Parsek
         ///   HiddenOutsideWindow) returns liveUT with renderHidden=true so the caller skips creation
         ///   / tears down the ghost / skips the marker for this frame.
         ///
+        /// A station approach's carrier is returned on its approach clock
+        /// (<see cref="ResolveStationApproachMapUT"/>), not the plain loopUT.
+        ///
         /// Not pure since the station approach hide: for a member of a unit with a station approach
         /// plan it reads the live station through <see cref="SceneStationApproachLiveQuery"/> and
         /// logs one rate-limited Verbose line. Otherwise no logging (per-frame callers own
@@ -2901,6 +2912,22 @@ namespace Parsek
                 LogSceneStationApproachHide(i, unit.StationApproach, unitCycle, loopUT);
                 renderHidden = true;
                 return liveUT;
+            }
+
+            // The docking ship itself is drawn on the approach clock, where the flight ghost meets the
+            // live station (ResolveStationApproachMapUT). Inert on a unit with no plan.
+            if (decision == UnitMemberRenderDecision.Render
+                && unit.StationApproach != null && unit.StationApproach.CarrierIndex == i)
+            {
+                double approachUT = ResolveStationApproachMapUT(
+                    unit, i, liveUT, loopUT, SceneStationApproachLiveQuery, out bool docked);
+                if (docked)
+                {
+                    LogSceneStationApproachHide(i, unit.StationApproach, unitCycle, loopUT);
+                    renderHidden = true;
+                    return liveUT;
+                }
+                loopUT = approachUT;
             }
 
             // Descent trigger (re-aim looped arrival, docs/dev/plans/reaim-descent-trigger.md): the post-parking

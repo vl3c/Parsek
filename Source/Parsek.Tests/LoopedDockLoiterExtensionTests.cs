@@ -153,6 +153,62 @@ namespace Parsek.Tests
             return MissionPeriodicity.SignedPhaseWrap(absUT - (passUT + (recordedUT - meetUT)), period);
         }
 
+        private sealed class LiveStation : IStationApproachLiveQuery
+        {
+            public bool IsStationLive(LoopStationApproachPlan plan, double frameUT) => true;
+        }
+
+        // catches: the map and Tracking Station icon of the docking ship passing the dock the
+        // launch's leftover away from the live station (3.34 s and 5.73 s here, about 8 and 13 km),
+        // on the real recordings with the knob's extra parking laps.
+        [Theory]
+        [InlineData("bdock-recorded", Lsd2Tree, true)]
+        [InlineData("bdock-relative-recorded", Lsd1Tree, false)]
+        public void MapClock_TheShipMeetsTheLiveStation(string leaf, string treeId, bool pinStation)
+        {
+            L.LoadedFixture f = L.Load(leaf, treeId);
+            Assert.True(f != null, "the committed fixture " + leaf + " must be found");
+            if (pinStation)
+                L.SetStation(f, StationPid, 1997.26, 0.0, f.Source.Live[StationPid]);
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, treeId);
+            double launch = unit.RelaunchSchedule.NextLaunchAfter(f.SaveUT);
+            Assert.True(unit.RelaunchSchedule.TryGetLaunchTiming(0, out LaunchTimingEntry timing));
+            LoopStationApproachPlan plan = unit.StationApproach;
+            var owner = new Dictionary<int, int>();
+            foreach (int m in unit.MemberIndices)
+                owner[m] = unit.OwnerIndex;
+            var set = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { unit.OwnerIndex, unit } }, owner);
+            Recording carrier = f.Committed[plan.CarrierIndex];
+
+            double worst = 0.0;
+            int drawn = 0;
+            double Rel(double recorded) => recorded - unit.SpanStartUT + timing.ExtensionSeconds;
+            GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = new LiveStation();
+            try
+            {
+                for (double rel = Rel(plan.MeetingUT) + 10.0 - (plan.MeetingUT >= plan.DockUT ? 60.0 : 0.0);
+                     rel < Rel(plan.DockUT); rel += 0.5)
+                {
+                    double ut = launch + rel;
+                    double effUT = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                        plan.CarrierIndex, carrier.StartUT, carrier.EndUT, ut, set, out bool hidden);
+                    if (hidden)
+                        continue;
+                    drawn++;
+                    worst = Math.Max(worst, Math.Abs(StationPhaseAgainstGhost(effUT, ut)));
+                }
+            }
+            finally
+            {
+                GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = null;
+            }
+            output.WriteLine(leaf + " worst=" + worst.ToString("F3", CultureInfo.InvariantCulture)
+                + " drawn=" + drawn.ToString(CultureInfo.InvariantCulture));
+            Assert.True(drawn > 20, "drawn " + drawn);
+            Assert.True(worst < 0.25, "station phase against the map ghost " + worst.ToString("R"));
+        }
+
         // catches: a loop clock that drops the knob's loiter extension (the ghost a parking orbit
         // or more early at the station), and a timing-only approach whose skew restarts on each
         // pass of the wrapped rev (a drawn-UT jump at every wrap).
