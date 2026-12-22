@@ -1621,6 +1621,7 @@ namespace Parsek
             farWatch?.SampleCameraCarry();
             // Last: a mode ease or an SOI turn may have written the angles above.
             watchMode.SampleMapOpenView();
+            watchMode.SampleScreenMarkers();
         }
 
         private void OnCameraPreCull(Camera camera)

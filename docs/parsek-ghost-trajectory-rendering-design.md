@@ -1393,7 +1393,7 @@ The exact spline type (Catmull-Rom vs Hermite vs B-spline), tension parameters, 
 
 ### 22.2 Surface Terrain Cache Granularity
 
-Section 13.2's lat/lon cache bucket size is driven by raycast cost vs cache memory. Empirical tuning.
+Settled 2026-12-22 (todo REWATCH-LANDER-GHOST-FLOATS): 0.00001 degree, one bucket per recorded point. A bucket keeps its first height, so the original 0.001 degree (5.6 m on Duna) drew a lander that slid downhill up to 0.8 m above the ground. The renderer asks for the recorded points either side of the head, so frames still hit; a miss costs 0.01 to 0.03 ms.
 
 ### 22.3 Long Time Warps Across Mixed-Frame Segments
 

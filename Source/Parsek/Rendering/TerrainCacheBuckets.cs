@@ -18,10 +18,11 @@ namespace Parsek.Rendering
     /// query so dozens of co-located surface ghosts do not each pay the µs
     /// per-frame.
     ///
-    /// <para>Bucket size is 0.001° lat × 0.001° lon (≈ 10.5 m on Kerbin's
-    /// surface — small enough that ground-clearance error stays sub-meter for
-    /// slow rovers, large enough that traffic across the surface still hits a
-    /// shared bucket within a few frames). Per-bucket value lifetime within a
+    /// <para>Bucket size is 0.00001 deg lat x 0.00001 deg lon (about 10 cm on
+    /// Kerbin, 5.6 cm on Duna): effectively one bucket per recorded point. The
+    /// callers ask for a recorded point's own fixed lat/lon, never for the
+    /// interpolated position, so every frame between two points still hits.
+    /// Per-bucket value lifetime within a
     /// scene is forever — terrain does not move within a scene — so no LRU
     /// eviction is needed. Cache is cleared on scene transition via
     /// <see cref="Clear"/>.</para>
@@ -39,21 +40,20 @@ namespace Parsek.Rendering
         private const string Tag = "Pipeline-Terrain";
 
         /// <summary>
-        /// Bucket size in degrees (lat / lon). 0.001° ≈ 10.5 m on Kerbin's
-        /// surface (great-circle distance, body radius 600 km). Chosen so a
-        /// rover at typical surface speeds (5-20 m/s) crosses a bucket about
-        /// every second — bucket reuse dominates within a single playback,
-        /// while the metre-scale terrain variation across a single bucket is
-        /// far below the visible-jitter threshold for a SurfaceMobile ghost.
+        /// Bucket size in degrees (lat / lon): about 10 cm on Kerbin, 5.6 cm on Duna.
+        /// A bucket answers with the first height read in it, and the caller adds the
+        /// recorded clearance of ITS OWN point to that height, so the bucket must be too
+        /// small for the ground to change across it: at 0.001 deg (5.6 m on Duna) a lander
+        /// that slid 4 m down a slope was drawn up to 0.8 m above the ground, on the
+        /// height read where it touched down (todo REWATCH-LANDER-GHOST-FLOATS). Do not
+        /// widen it to raise the hit count: a miss costs 0.01 to 0.03 ms, once per
+        /// recorded point.
         /// </summary>
-        internal const double BucketDegrees = 0.001;
+        internal const double BucketDegrees = 0.00001;
 
         /// <summary>
-        /// Default cap on the number of cached buckets. Hit-count = number
-        /// of distinct (body, latBucket, lonBucket) triples seen in this
-        /// scene. 100k buckets at 0.001° span only a tiny fraction of a
-        /// Kerbin-sized body's surface (~18M needed for full coverage), so
-        /// this cap will only trip on truly pathological inputs. When
+        /// Default cap on the number of cached buckets, about one per surface
+        /// point played in this scene, so it trips only after 100k of them. When
         /// tripped, the cache stops growing — further misses still resolve
         /// via the resolver but do not insert into the dictionary,
         /// sacrificing speed but not correctness. The active cap is
