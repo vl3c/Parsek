@@ -4153,6 +4153,15 @@ first time. `SelectOpens` picks the pending ones, flights under way first, then 
 An opened flight past its end is NOT skipped. A `HostFiltered` skip destroys the ghost with no ending and
 no completion, so a rival that crashed would vanish without its explosion and the policy would never run.
 
+A flight the rival flew on from keeps its predicted crash in the tree file. `RivalFlightHeader.EndIsLinkedOldTip`
+carries that to the engine (`endIsLinkedOldTip`), which then plays no explosion there. The reason for every
+other flag of the own lane that stays at its default is in `ComputeFlags`. Two of them are losses: at a cut
+between two pieces of one flight, and where a kerbal leaves a seat, the next rival ghost appears after a
+short blank, because the header names no previous piece.
+
+Owed: R3W-03 must fill `EndIsLinkedOldTip` from the loaded tree with `LinkedOldTip.Is(row, the tree's rows)`;
+left false, a rival blows up in mid-flight where a flight was flown on.
+
 A payload that fails to load makes its flight unplayable (`RivalFlight.MarkUnplayable`), so it leaves the
 open queue to the flights behind it.
 

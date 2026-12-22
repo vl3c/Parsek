@@ -128,6 +128,39 @@ namespace Parsek.Tests
             Assert.Equal(6, seen.Count);
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ACrashTheRivalFlewOnFrom_PlaysNoEnding(bool flownOn)
+        {
+            RivalFlight flight = RivalPlaybackPolicyTests.RivalFlightHeaderOnly("ana", "rec1", 100, 200,
+                end: TerminalState.Destroyed, endIsLinkedOldTip: flownOn);
+            Assert.True(flight.AttachPayload(new RivalFlightPayload(), name => null, out string reason), reason);
+            TrajectoryPlaybackFlags flags = FlagsAt(flight, 201, true, out RivalLaneVerdict verdict);
+
+            Assert.Equal(RivalLaneVerdict.Play, verdict);
+            Assert.Equal(TerminalState.Destroyed, ((IPlaybackTrajectory)flight).TerminalStateValue);
+            // The engine's own questions before the explosion, at the past end and in the frame.
+            Assert.Equal(!flownOn, GhostPlaybackEngine.ShouldPlayEndingEffectsAtPastEnd(flags));
+            Assert.Equal(flownOn, GhostPlaybackEngine.IsLinkedOldTipEndThisFrame(new[] { flags }, 0));
+        }
+
+        [Fact]
+        public void EveryFlagTheOwnLaneHas_IsDecidedForARival()
+        {
+            // A new flag has to be decided for a rival, not defaulted: write it, or say in
+            // ComputeFlags why the default is right.
+            var decided = new[]
+            {
+                "skipGhost", "skipReason", "chainEndUT", "endIsLinkedOldTip", "recordingId",
+                "isMidChain", "needsSpawn", "isActiveChainMember", "isChainLooping", "vesselPersistentId",
+                "sessionSuppressedRenderCarveOutEligible", "sessionSuppressed", "anchorReFlyUnstable",
+                "isChainSeamSuccessor", "isSeatDismountSuccessor",
+            };
+            Assert.Equal(decided.OrderBy(n => n, StringComparer.Ordinal),
+                typeof(TrajectoryPlaybackFlags).GetFields().Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal));
+        }
+
         [Fact]
         public void ShownIsAskedPerPlayer()
         {

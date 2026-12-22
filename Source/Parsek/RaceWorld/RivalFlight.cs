@@ -41,6 +41,11 @@ namespace Parsek
         public TerminalState? TerminalStateValue;
         /// <summary>A Destroyed ending that is drawn without the explosion.</summary>
         public bool QuietDestroyedEnd;
+        /// <summary>The rival flew the craft on in a later recording, so the ending this row keeps
+        /// (often a predicted crash) never happened and must not be played. The rows of the whole
+        /// tree decide it (<see cref="LinkedOldTip.Is(Recording, IReadOnlyList{Recording})"/>), so
+        /// only the reader of the tree file can fill it.</summary>
+        public bool EndIsLinkedOldTip;
         /// <summary>Where the flight ended, when it ended on a surface.</summary>
         public SurfacePosition? TerminalPosition;
         public SurfacePosition? SurfacePos;

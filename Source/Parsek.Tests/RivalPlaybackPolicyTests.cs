@@ -61,11 +61,12 @@ namespace Parsek.Tests
         }
 
         internal static RivalFlight RivalFlightHeaderOnly(string player, string rec, double startUT, double endUT,
-            bool playable = true)
+            bool playable = true, TerminalState? end = null, bool endIsLinkedOldTip = false)
             => new RivalFlight(new RivalFlightHeader
             {
                 PlayerId = player, RecordingId = rec, VesselName = "Kerbal X", RecordingFormatVersion = 2,
                 StartUT = startUT, EndUT = endUT, Playable = playable, TerrainHeightAtEnd = double.NaN,
+                TerminalStateValue = end, EndIsLinkedOldTip = endIsLinkedOldTip,
             });
 
         private static TrajectoryPoint At(double ut)

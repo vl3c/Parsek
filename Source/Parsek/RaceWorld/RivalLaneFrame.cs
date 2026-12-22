@@ -52,15 +52,29 @@ namespace Parsek
                     LogChange(flight, verdicts[i], verdict, ut);
                 verdicts[i] = verdict;
 
-                // Every field left at its default is an answer: no vessel to spawn, no chain, no
-                // Re-Fly session. The id is the playback id, which the engine compares with the
-                // trajectory's own.
+                // The id is the playback id, which the engine compares with the trajectory's own.
+                // The fields left at their default, each because of who reads it:
+                // - needsSpawn: a rival never becomes a vessel.
+                // - isMidChain, isChainLooping: read for a spawn, or by the own lane's policy, which
+                //   holds and loops; this lane's policy does neither. A piece ends at its own end
+                //   (chainEndUT) and the next piece is a flight of its own.
+                // - isActiveChainMember, vesselPersistentId: nothing reads them.
+                // - sessionSuppressed, sessionSuppressedRenderCarveOutEligible: the player's own
+                //   Re-Fly replaces only rows of the player's own tree.
+                // - anchorReFlyUnstable: no rival flight is placed beside a live vessel
+                //   (a Relative section is refused at attach).
+                // - isChainSeamSuccessor, isSeatDismountSuccessor: these are losses, not answers. The
+                //   header names no previous piece, so the ghost that follows one is built over some
+                //   frames and settles hidden first, as any new ghost does: a short blank at the seam,
+                //   never a wrong picture. The camera hand-over they also serve needs a watched
+                //   rival.
                 bool skip = verdict != RivalLaneVerdict.Play;
                 flags[i] = new TrajectoryPlaybackFlags
                 {
                     skipGhost = skip,
                     skipReason = skip ? GhostPlaybackSkipReason.HostFiltered : GhostPlaybackSkipReason.None,
                     chainEndUT = flight.EndUT,
+                    endIsLinkedOldTip = flight.Header.EndIsLinkedOldTip,
                     recordingId = flight.RecordingId,
                 };
             }
