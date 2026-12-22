@@ -3983,6 +3983,29 @@ remain. Proof: three cells in
 `GhostMapPresenceTests` pinning the order through `ResolveBodyFixedPrimaryAnchorPid`. Owed on
 the PC: in-game `GhostMap`, lanes H44 and S1.6.
 
+## MP-FOREIGN-MAP-POSE: a foreign lane's ghost shows its map icon where its lane says it is [DONE 2026-12-22, multiplayer R3W-33, branch `mp/r3w-33-foreign-map-pose`; no change in single player; the PC runs below are owed]
+
+The icon placement pass finds a ghost's pose through its committed recording, and a rival's ghost has
+none, so off a drawable orbit (pad, ascent, below the atmosphere top, landed) it was always refused
+and shown nowhere. `GhostMapVessels` now holds one pose provider (`IForeignGhostPose`, registered and
+unregistered by the lane, cleared by `RemoveAllGhostVessels(sceneTeardown: true)` at every scene
+exit). `GhostIconPlacementPass.ResolvePose` asks it first, for a pid with a foreign owner only: for an
+own ghost that is one lookup in the empty owner table and no allocation. The answer (before start,
+recorded, on the orbit tail, past the end; a body and a position) goes through the same mode rules,
+Placed writer and record as an own pose; an answer with no body or a position that is not finite is a
+refusal, and a foreign ghost with no provider is refused as before.
+
+`GhostMapVessels.BuildLanded` (R3W-17) is deleted with its node builder, its refusal check and
+`GhostMapVesselsLandedTests`. A LANDED vessel cannot hold a placed pose: stock `ProtoVessel.Load` puts
+its orbit driver in IDLE, so the icon drive that re-applies the pose never runs, and
+`VesselPrecalculate.SetLandedPosRot` re-positions it from its own latitude and longitude every tick
+(decompiled KSP 1.12.5). Without the landed state it needs a real orbit to propagate, which is
+`TryLoadGhostProtoVessel` on a carrier orbit, as the own whole-life ghosts are built. The unused
+builder was reachable from one in-game test only.
+
+Proof: `ForeignGhostPoseTests`. Owed on the PC: the new GhostMap cell `ForeignPoseIsDrawn` (S1.6,
+H44's scene skip) and `RaceRivalLane.LandedMapVesselIsInert`, rebuilt on the orbit build.
+
 ## MP-P3-GHOST-MAP-VESSELS, P3-04 as built: the ghost ProtoVessel mechanics live in `GhostMapVessels` [DONE 2026-11-17, branch `mp/p3-04-proto-mechanics-to-service`; refactor, no product change; part of the P3 track of `docs/dev/plans/multiplayer/r0b-prep-map-watch-codec.md`]
 
 Moved verbatim from `GhostMapPresence.ProtoVesselLifecycle.cs` / `.TargetingAndSelection.cs` into
