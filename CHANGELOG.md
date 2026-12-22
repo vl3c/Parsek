@@ -114,6 +114,8 @@ Not released yet.
 
 - **After a crash in a rewatch, your save opens only once it is really put back;** a message says
   which file another program is using. (REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START)
+- **What you played on after a crash in a rewatch is kept, and so is your save from before it:**
+  you then have two saves. (REWATCH-PUT-BACK-KEEP-BOTH)
 - **No more short beep in a rewatch each time a kerbal leaves or boards a ship.**
   (REWATCH-EVA-BLEEP)
 - **A rewatch's `>>>` warp starts at full speed, slows faster and stops 5 s before the moment**
