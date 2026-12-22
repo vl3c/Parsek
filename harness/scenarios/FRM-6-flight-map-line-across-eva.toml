@@ -1,0 +1,104 @@
+schema = 1
+id = "FRM-6-flight-map-line-across-eva"
+# =====================================================================================
+# FRM-6: FRM-5'S EVA IN A COAST, READ ON THE FLIGHT SCENE'S MAP.
+#
+# THE DESIGN: docs/dev/design-map-lines-by-section.md 2.6 and 3.8, todo MAP-LINE-ENDS-AT-EVA.
+#
+# WHY A SECOND LANE BESIDE FRM-5: the owner saw the fault on the flight map (a Mission
+# Rewatch), and the two scenes do not share the set of recordings the line skips: the flight
+# map reads `ComputeFlightMapSuppressedRecordingIds`, the Tracking Station its own finder,
+# which had a fault of its own on this preset (todo TS-EVA-HIDES-SHIP, FRM-5's first flight).
+# One flight cannot read both: the EVA is 30 s long and passes once.
+#
+# THE HOST, THE PRESET AND THE MARKS are FRM-5's (its header has the UTs). THE STEPS: load into
+# FLIGHT with the capsule on the pad, map view on, the ladder to UT 8081, then FRM-5's three
+# marks at 1x; quit. The clauses are FRM-5's, pre-registered by the same xUnit cell
+# (MissionProfileSectionsMapTests.Line_Frm5Preset_MarkReadings).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 host and preset reused;
+# 2 explicit-UT WarpToUT waits; 3 71 s of 1x; 4/5 not applicable; 6 retry "once"; 7 count
+# pinned to the preset's 4; 8 operator, as FRM-5; 9 flight_efficiency.py after the first green.
+#
+# STATUS: AUTHORED 2026-12-22, LIVE-PROVEN the same day, `2026-12-22_0228` PASS attempt 1.
+# =====================================================================================
+tier = "operator"
+description = "FRM-5 on the flight scene's map (design-map-lines-by-section.md 2.6 / 3.8, todo MAP-LINE-ENDS-AT-EVA): on gloops-airshow plus the eva-coast-map preset, with the capsule on the pad and map view on, at a mark before, during and after the EVA the ghost ship's forward line runs on to the Mun's sphere of influence, and the ship's and the kerbal's short legs are drawn on that same transfer."
+instanceProfile = "stock-minimal"
+tags = ["FRM-6", "map-render", "scene-map", "injected-recordings", "regression", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "eva-coast-map"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # Settle at 1x before the warp (a WarpToUT sent before the unpack is refused `warp-locked`).
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",    args = { ut = "8081", maxRate = "100" },                 expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",    args = { ut = "8096", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm6-before-eva" },                    expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "8124", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm6-during-eva" },                    expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "8152", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm6-after-eva" },                     expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-map"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 4, max = 4 }
+
+[expectations.logContracts]
+required = [
+  "Map groups built: tree=\\S+ lines=[0-9]+ recordings=[0-9]+ groups=[0-9]+ fallbackLines=[0-9]+ ms=[0-9]+\\.[0-9]{2}",
+  # frm6-before-eva: the line holds the two pieces ahead and runs to the sphere of influence.
+  "Line runs past its branch points: rec=frm-eva-before headPiece=frm-eva-before \\(1/3\\) headUT=\\S+ ownMembers=1 added=2 groupEnd=16778\\.3[\\s\\S]*MISSIONMARK label=frm6-before-eva ut=",
+  "Render run: rec=frm-eva-before pid=[0-9]+ [^\\n]*runArcs\\+=1 drawFrom=80[89][0-9]\\.[0-9] members=3 [^\\n]*drawStop=16778\\.3 group=Transfer groupStart=3811\\.2 groupEnd=16778\\.3 piece=\\S+ groupSrc=profile[\\s\\S]*MISSIONMARK label=frm6-before-eva ut=",
+  # frm6-during-eva: the ship's own 30 s recording, and still the whole transfer ahead.
+  "MISSIONMARK label=frm6-before-eva ut=[\\s\\S]*Line runs past its branch points: rec=frm-eva-during headPiece=frm-eva-during \\(2/3\\) headUT=\\S+ ownMembers=1 added=1 groupEnd=16778\\.3[\\s\\S]*MISSIONMARK label=frm6-during-eva ut=",
+  "MISSIONMARK label=frm6-before-eva ut=[\\s\\S]*Render run: rec=frm-eva-during pid=[0-9]+ [^\\n]*runArcs\\+=1 drawFrom=81[0-2][0-9]\\.[0-9] members=2 [^\\n]*drawStop=16778\\.3 group=Transfer groupStart=3811\\.2 groupEnd=16778\\.3 piece=\\S+ groupSrc=profile[\\s\\S]*MISSIONMARK label=frm6-during-eva ut=",
+  # ... both short legs on the transfer, not turned with the planet: one line for two icons.
+  "MISSIONMARK label=frm6-before-eva ut=[\\s\\S]*Leg clipped: rec=frm-eva-during leg=[0-9]+ kind=head [^\\n]* inSpace=1[\\s\\S]*MISSIONMARK label=frm6-during-eva ut=",
+  "MISSIONMARK label=frm6-before-eva ut=[\\s\\S]*Leg clipped: rec=frm-eva-kerbal leg=[0-9]+ kind=head [^\\n]* inSpace=1[\\s\\S]*MISSIONMARK label=frm6-during-eva ut=",
+  # frm6-after-eva: the last piece, the same stop.
+  "MISSIONMARK label=frm6-during-eva ut=[\\s\\S]*Render run: rec=frm-eva-after pid=[0-9]+ [^\\n]*drawFrom=81[3-5][0-9]\\.[0-9] members=1 [^\\n]*drawStop=16778\\.3 group=Transfer groupStart=3811\\.2 groupEnd=16778\\.3 piece=\\S+ groupSrc=profile[\\s\\S]*MISSIONMARK label=frm6-after-eva ut=",
+]
+forbidden = [
+  "Map groups: build failed",
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Well inside the EVA (heads 8103-8129) the ship's line stopping short of the group's end:
+  # the build before the fix prints drawStop=8131.2 here.
+  "Render run: rec=frm-eva-during [^\\n]*drawFrom=81(?:0[3-9]|1[0-9]|2[0-9])\\.[0-9] [^\\n]*drawStop=(?!16778\\.3 )",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

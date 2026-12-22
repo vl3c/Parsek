@@ -983,6 +983,34 @@ namespace Parsek.Tests
             Assert.False(lastMeasurement.LeakKept);
         }
 
+        // DMagic Orbital Science corrects a recovered asteroid subject from inside stock's
+        // OnScienceRecieved: AddScience(-(paid - own value), ScienceTransmission), which no
+        // converter turns into a row. The handlers' order is not fixed, so the correction is in
+        // the live pool either before the earning's row is written or after its patch.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AModsScienceCorrectionInsideTheAward_IsFiledOnce_InEitherHandlerOrder(bool modHandlerFirst)
+        {
+            ledger.Add(ScienceSeed(100));
+            PatchScience(0, 100);
+            ledger.Add(new GameAction
+            {
+                ActionId = "sci", UT = 10, Type = GameActionType.ScienceEarning,
+                SubjectId = "asteroidScience@KerbinSrfLanded", ScienceAwarded = 40f, SubjectMaxValue = 200f,
+            });
+
+            // Stock paid 40, the mod takes 25 back.
+            double afterRow = PatchScience(10, live: modHandlerFirst ? 115 : 140);
+            Assert.Equal(modHandlerFirst ? 115.0 : 140.0, afterRow, 6);
+            double write = PatchScience(12, live: 115);
+
+            Assert.Equal(115.0, write, 6);
+            Assert.Equal(-25.0, Adjusted(StockPool.Science), 6);
+            Assert.Equal(115.0, PatchScience(20, live: 115), 6);
+            Assert.Single(ledger, a => a.Type == GameActionType.StockPoolAdjustment);
+        }
+
         [Fact]
         public void R5_StockFailAndTheSyntheticFailInOneMeasuredPatch_LeaveNoLastingLeak()
         {

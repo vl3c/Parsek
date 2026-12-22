@@ -626,7 +626,7 @@ namespace Parsek.Tests
             Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, currentCameraMode, nearFreeNearGround, out held);", frame);
 
             string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
-            Assert.Contains("PlaceNearWatchViewAfterModeChange(remembered, hasViewOffset, viewOffset, previousMode, byPlayer ? \"toggle\" : \"orbit\");", watch);
+            Assert.Contains("PlaceNearWatchViewAfterModeChange(remembered, hasViewOffset, viewOffset, previousMode, byPlayer ? \"toggle\" : \"orbit\", carryView);", watch);
             Assert.Contains("UpdateHorizonProxy(state);\n            TickNearWatchFrameCarry();\n            TickNearModeEase();", watch.Replace("\r\n", "\n"));
         }
 
@@ -705,13 +705,13 @@ namespace Parsek.Tests
             Assert.Contains("ChangeWatchCameraMode(state, nextMode, byPlayer: true);", press);
             string toggle = FarWatchSource.Body(watch, "private void ChangeWatchCameraMode(");
             int restore = toggle.IndexOf("TryRestoreRememberedWatchCameraState(", System.StringComparison.Ordinal);
-            int far = toggle.IndexOf("host.ApplyFarWatchCameraModeToggle(previousMode, nextMode);", System.StringComparison.Ordinal);
+            int far = toggle.IndexOf("host.ApplyFarWatchCameraModeToggle(previousMode, nextMode, carryView);", System.StringComparison.Ordinal);
             Assert.True(restore >= 0);
             Assert.True(far > restore);
             string flight = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlight.cs"));
             string hop = FarWatchSource.Body(flight, "internal void ApplyFarWatchCameraModeToggle(");
             Assert.Contains("!farWatch.IsRunning", hop);
-            Assert.Contains("farWatch.ApplyWatchCameraModeToggle(previousMode, nextMode);", hop);
+            Assert.Contains("farWatch.ApplyWatchCameraModeToggle(previousMode, nextMode, carryView);", hop);
 
             string ctl = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
             string apply = FarWatchSource.Body(ctl, "internal bool ApplyWatchCameraModeToggle(");

@@ -6,7 +6,9 @@ id = "FW-37-watch-hold-end-orbit-and-limit"
 # THAT OVERLAPS). NEAR WATCH. Todos LOOP-WATCH-HOLD-HAS-NO-LIMIT and WATCH-HOLD-FAMILY-LEFTOVERS.
 # FLOWN ONCE, 2026-12-22_0330: ACT 1 PROVEN (startGapM=1.3, 2285 m from the end spot after 1 s,
 # 4526 m after 2 s), ACT 2 NEVER STARTED: its copy flew 425.6 km from the ship and the watch was
-# refused, because its loop place was a wrong guess (THE LOOP PLACE). Act 2 re-pinned, re-flight owed.
+# refused, because its loop place was a wrong guess (THE LOOP PLACE). Act 2 re-pinned.
+# LIVE-PROVEN on its second flight, 2026-12-22_0512 (PASS attempt 1, 529 s, 1e2c88e): the ghost
+# was 5.2 km away when the watch started and the hold ended after 45 s.
 #
 # WHY A NEW SHAPE. The limit needs an overlapping mission with a stretch longer than 48 s in
 # which none of its copies is drawn, entered from a watched end. No committed fixture has one,
@@ -67,7 +69,7 @@ tier = "operator"
 description = "On eva2-lko-crewed without the Probe, Kerbal X is recorded twice with a gap (424-470, then a Tracking Station Fly at 1190-1224) as one mission that ends in orbit. Looped every 900 s, a near watch of its end must see the ghost coast on its end orbit while the camera holds, then return to the ship. Looped every 490 s, the same end has no other copy drawn for 180 s, and the hold must end by itself after 45 s."
 instanceProfile = "stock-minimal"
 tags = ["FW-37", "watch-mode", "loop-playback", "continuation", "switch-segment",
-        "tracking-station-fly", "kerbin", "sandbox", "pending-flight"]
+        "tracking-station-fly", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"

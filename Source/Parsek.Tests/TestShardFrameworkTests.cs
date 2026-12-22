@@ -1,6 +1,12 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
 using Xunit;
+using Xunit.Abstractions;
+using Xunit.Sdk;
 
 namespace Parsek.Tests
 {
@@ -133,17 +139,17 @@ namespace Parsek.Tests
             Assert.Equal(0.25, weights.WeightOf("Parsek.Tests.Other"));
             Assert.Equal(TestShardWeights.FallbackDefault, TestShardWeights.Empty.WeightOf("X"));
 
-            Assert.Throws<System.FormatException>(() => TestShardWeights.Parse("Parsek.Tests.A 3\n", "w"));
-            Assert.Throws<System.FormatException>(() => TestShardWeights.Parse("Parsek.Tests.A\tslow\n", "w"));
-            Assert.Throws<System.FormatException>(() => TestShardWeights.Parse("Parsek.Tests.A\t-1\n", "w"));
+            Assert.Throws<FormatException>(() => TestShardWeights.Parse("Parsek.Tests.A 3\n", "w"));
+            Assert.Throws<FormatException>(() => TestShardWeights.Parse("Parsek.Tests.A\tslow\n", "w"));
+            Assert.Throws<FormatException>(() => TestShardWeights.Parse("Parsek.Tests.A\t-1\n", "w"));
         }
 
         [Fact]
         public void Weights_TheCommittedFileParses()
         {
-            string path = System.IO.Path.Combine(
-                System.AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "scripts", "test-shard-weights.txt");
-            TestShardWeights weights = TestShardWeights.Parse(System.IO.File.ReadAllText(path), path);
+            string path = Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "scripts", "test-shard-weights.txt");
+            TestShardWeights weights = TestShardWeights.Parse(File.ReadAllText(path), path);
             Assert.True(weights.Count > 0);
             Assert.True(weights.DefaultSeconds > 0);
         }
@@ -166,6 +172,104 @@ namespace Parsek.Tests
                 + "class\tParsek.Tests.A\t2\n"
                 + "class\tParsek.Tests.B\t4\n",
                 tally.Render());
+        }
+
+        // --- PARSEK_TEST_ONLY_CLASS (the single-test dev scripts) ---
+
+        private sealed class CollectingSink : LongLivedMarshalByRefObject, IMessageSink
+        {
+            public readonly List<string> Cases = new List<string>();
+            public readonly ManualResetEvent Complete = new ManualResetEvent(false);
+
+            public bool OnMessage(IMessageSinkMessage message)
+            {
+                if (message is ITestCaseDiscoveryMessage found)
+                    lock (Cases)
+                        Cases.Add(found.TestCase.TestMethod.TestClass.Class.Name + "." + found.TestCase.TestMethod.Method.Name);
+                if (message is IDiscoveryCompleteMessage)
+                    Complete.Set();
+                return true;
+            }
+        }
+
+        /// <summary>Every option at its default (the runner's own type is not referenced here).</summary>
+        private sealed class DefaultOptions : LongLivedMarshalByRefObject, ITestFrameworkDiscoveryOptions
+        {
+            public TValue GetValue<TValue>(string name) => default(TValue);
+            public void SetValue<TValue>(string name, TValue value) { }
+        }
+
+        private static readonly IAssemblyInfo ThisAssembly =
+            Reflector.Wrap(typeof(TestShardFrameworkTests).Assembly);
+
+        /// <summary>Never disposed: a framework's Dispose disconnects every remoting object of the
+        /// AppDomain, the running test framework's own included, and the run then exits 1.</summary>
+        private static TestShardFramework Undisposed(IMessageSink sink) => new TestShardFramework(sink);
+
+        private static List<string> DiscoverOnly(string className)
+        {
+            var sink = new CollectingSink();
+            ITestFrameworkDiscoverer discoverer = Undisposed(sink).CreateOnlyClassDiscoverer(ThisAssembly, className, null);
+            discoverer.Find(false, sink, new DefaultOptions());
+            Assert.True(sink.Complete.WaitOne(TimeSpan.FromMinutes(1)), "discovery did not finish");
+            return sink.Cases;
+        }
+
+        [Fact]
+        public void OnlyClass_DiscoversEveryCaseOfThatClassAndNoOther()
+        {
+            string me = typeof(TestShardFrameworkTests).FullName;
+            List<string> cases = DiscoverOnly(me);
+
+            Assert.All(cases, name => Assert.StartsWith(me + ".", name));
+            var facts = typeof(TestShardFrameworkTests).GetMethods()
+                .Where(m => m.GetCustomAttributes(typeof(FactAttribute), true).Length > 0)
+                .Select(m => me + "." + m.Name);
+            Assert.Equal(facts.OrderBy(n => n, StringComparer.Ordinal),
+                cases.Distinct().OrderBy(n => n, StringComparer.Ordinal));
+        }
+
+        [Fact]
+        public void OnlyClass_RefusesAnUnknownClassAndAShard()
+        {
+            TestShardFramework framework = Undisposed(new CollectingSink());
+            Assert.Throws<ArgumentException>(() =>
+                framework.CreateOnlyClassDiscoverer(ThisAssembly, "Parsek.Tests.NoSuchTests", null));
+            Assert.Throws<ArgumentException>(() =>
+                framework.CreateOnlyClassDiscoverer(ThisAssembly, typeof(TestShardFrameworkTests).FullName, "1/2"));
+        }
+
+        /// <summary>
+        /// Each script names the class that declares every test its filters select, so the
+        /// focused discovery finds the test; it clears the variable in a finally block, and
+        /// it asks for a failure when the filter matches nothing (`dotnet test` exits 0 then,
+        /// which would read as a pass).
+        /// </summary>
+        [Theory]
+        [InlineData("analyze-recordings.ps1", @"FullyQualifiedName~OfflineAnalyzerTests\.(\w+)", 2)]
+        [InlineData("validate-ksp-log.ps1", @"FullyQualifiedName~LiveKspLogValidationTests\.(\w+)", 1)]
+        [InlineData("inject-recordings.ps1", @"=\s*""(Inject\w+)""", 36)]
+        public void OnlyClass_TheScriptsNameTheClassOfTheTestsTheyRun(string script, string filterPattern, int filters)
+        {
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "scripts", script);
+            string text = string.Join("\n", File.ReadAllLines(path).Where(l => !l.TrimStart().StartsWith("#", StringComparison.Ordinal)));
+
+            Match set = Assert.Single(Regex.Matches(text, @"\$env:" + TestShardFramework.OnlyClassVariable + @"\s*=\s*""([^""]+)""").Cast<Match>());
+            Type type = typeof(TestShardFrameworkTests).Assembly.GetType(set.Groups[1].Value);
+            Assert.NotNull(type);
+
+            var methods = type.GetMethods()
+                .Where(m => m.GetCustomAttributes(typeof(FactAttribute), true).Length > 0)
+                .Select(m => m.Name).ToList();
+            var selected = Regex.Matches(text, filterPattern).Cast<Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
+            Assert.True(selected.Count >= filters, script + " selects " + selected.Count + " test(s), expected at least " + filters);
+            Assert.All(selected, name => Assert.Contains(methods, m => m.StartsWith(name, StringComparison.Ordinal)));
+
+            int run = text.IndexOf("dotnet @testArgs", StringComparison.Ordinal);
+            Assert.True(text.IndexOf("finally", set.Index, StringComparison.Ordinal) > run && run > set.Index);
+            Assert.True(text.LastIndexOf("Remove-Item Env:\\" + TestShardFramework.OnlyClassVariable, StringComparison.Ordinal)
+                > text.IndexOf("finally", run, StringComparison.Ordinal));
+            Assert.Contains("RunConfiguration.TreatNoTestsAsError=true", text.Substring(0, run));
         }
     }
 }

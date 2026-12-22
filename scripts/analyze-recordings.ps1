@@ -92,6 +92,8 @@ try {
     # Hand the paths to the Manual analyzer test through the environment.
     $env:PARSEK_ANALYZER_SAVE = $resolvedSaveDir
     $env:PARSEK_ANALYZER_RESULTS = $resolvedResultsDir
+    # Discover this one class instead of the whole suite (TestShardFramework.cs).
+    $env:PARSEK_TEST_ONLY_CLASS = "Parsek.Tests.Analyzer.OfflineAnalyzerTests"
 
     if ($WriteBaseline) {
         # Authoring: do NOT set BASELINE_MODE, so a caller's ambient forbid
@@ -124,6 +126,8 @@ try {
     if ($NoBuild) {
         $testArgs += "--no-build"
     }
+    # A filter that matches nothing exits 0, which would read as a finished run.
+    $testArgs += @("--", "RunConfiguration.TreatNoTestsAsError=true")
 
     dotnet @testArgs
     $testExit = $LASTEXITCODE
@@ -132,6 +136,7 @@ finally {
     # Never leak the analyzer env vars into the caller's session / a later run.
     Remove-Item Env:\PARSEK_ANALYZER_SAVE -ErrorAction SilentlyContinue
     Remove-Item Env:\PARSEK_ANALYZER_RESULTS -ErrorAction SilentlyContinue
+    Remove-Item Env:\PARSEK_TEST_ONLY_CLASS -ErrorAction SilentlyContinue
     if ($modeWasSet) { Remove-Item Env:\PARSEK_ANALYZER_BASELINE_MODE -ErrorAction SilentlyContinue }
     if ($keepStaleWasSet) { Remove-Item Env:\PARSEK_ANALYZER_KEEP_STALE -ErrorAction SilentlyContinue }
 }

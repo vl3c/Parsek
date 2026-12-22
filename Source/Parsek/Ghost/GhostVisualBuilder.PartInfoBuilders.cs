@@ -602,6 +602,18 @@ namespace Parsek
                     sampledStates, modelNodeTransform, persistentId, partName, "AnimationGroup", logUnresolved: true);
             }
 
+            // A mod's own deploy clip (ModPartModuleTable); null on a part without one.
+            if (deployableInfo == null && HasModPartVisualModule(prefab))
+                deployableInfo = TryBuildModPartDeploy(prefab, modelNodeTransform, persistentId, partName);
+
+            // Several standalone ModuleAnimateGeneric modules: each clip follows its own events.
+            if (deployableInfo == null && hasStandaloneAnimateGenericDeploy)
+            {
+                List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
+                if (several != null)
+                    deployableInfo = BuildDeployClips(prefab, several, modelNodeTransform, persistentId, partName);
+            }
+
             // Detect standalone ModuleAnimateGeneric deploy animations (e.g. science/inflatable parts).
             // Fixed stock animTime endpoints, never endpoint scoring: an inflatable's model rest
             // pose is the inflated one.
@@ -615,6 +627,10 @@ namespace Parsek
                 if (deployableInfo != null)
                     StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "AnimateGeneric", 1f, 1f, 1f);
             }
+
+            // A mod's engine shroud or mode clip, which follows the recorded engine events.
+            if (deployableInfo == null && !hasStandaloneAnimateGenericDeploy)
+                deployableInfo = TryBuildModEngineClip(prefab, modelRoot, modelNodeTransform, persistentId, partName);
 
             // Detect ModuleAeroSurface visual transforms (airbrakes/control surfaces).
             if (deployableInfo == null && hasAeroSurfaceDeploy)
@@ -871,7 +887,7 @@ namespace Parsek
             Part prefab, ConfigNode partNode, Transform modelRoot, Transform modelNodeTransform,
             Dictionary<Transform, Transform> cloneMap,
             uint persistentId, string partName,
-            bool raiseLightVisualOnly)
+            bool raiseLightVisualOnly, GhostPartScaleResult partSize)
         {
             ModuleLight lightModule = prefab.FindModuleImplementing<ModuleLight>();
             if (lightModule == null)
@@ -963,7 +979,7 @@ namespace Parsek
                 AttachLightLensAndFlare(info, lightModule, partNode, modelRoot, cloneMap,
                     persistentId, partName);
                 info.waterfallFx = TryBuildWaterfallLightFx(prefab, lightModule, modelRoot,
-                    modelNodeTransform, cloneMap, info, persistentId, partName);
+                    modelNodeTransform, cloneMap, info, persistentId, partName, partSize);
                 ParsekLog.VerboseRateLimited("GhostVisual", "light-values-" + partName,
                     $"  Light '{partName}' pid={persistentId}: {clonedLights.Count} light(s), " +
                     $"{stockDriven} driven as stock ('{lightModule.lightName}') at intensity " +
@@ -1632,6 +1648,8 @@ namespace Parsek
                 }
             }
 
+            AppendModPartShroud(prefab, cloneMap, persistentId, partName, ghostJettisonTransforms);
+
             if (ghostJettisonTransforms.Count > 0)
             {
                 return new JettisonGhostInfo
@@ -1664,7 +1682,8 @@ namespace Parsek
                 if (val != null && val.Equals("True", System.StringComparison.OrdinalIgnoreCase))
                     return true;
             }
-            return false;
+            return PartStateSeeder.ReadSavedModPartState(partNode, ModPartStateFamily.Shroud, false)
+                == ModPartStateRead.On;
         }
 
         /// <summary>

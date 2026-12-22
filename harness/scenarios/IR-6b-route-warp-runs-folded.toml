@@ -6,8 +6,8 @@ tier = "operator"
 # FOR ALL OF THEM (docs/dev/plans/plan-route-warp-catch-up.md section 6 step 5,
 # docs/dev/plans/plan-routes-1-0-6.md T1.5; owner rulings R7 and "one row for a long warp").
 #
-# NEVER FLOWN (authored 2026-12-22 on branch `claude/route-warp-lanes-local`, tag
-# `pending-flight`).
+# LIVE-PROVEN on its first flight, 2026-12-22_0502 (PASS attempt 1, 345 s, 1e2c88e): the warp's
+# runs at 4547.63, 6504.46, 8461.28 and 10418.10 are one table of 2 rows, the jump's four too.
 #
 # THE HOST is LSD-8's `bdock-redock-transfer-recorded` (RDK-1's route, Station A to Station B,
 # 45 Ore a run, no stored parts), the one committed host whose route can be given room for more
@@ -57,10 +57,10 @@ tier = "operator"
 #     plus 1600 more game s at 50x, a main-menu round trip, a second warp and the 1x stretch).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "IR-6b, NEVER FLOWN: on bdock-redock-transfer-recorded with Station A's Ore tanks full and Station B's empty, the Station A to Station B route flies four runs under one 50x warp: every run's 45 Ore lands (A 45, B 180), the four runs are one stored row and one Route History row (Runs 1 to 4: Delivered 180.0 Ore), and a save, the main menu and a cold load show the same. From the save before the runs one time jump of four laps flies the same four runs in one tick to the same row, and run 5, docking at normal speed, keeps its own two rows (A 0, B 225)."
+description = "IR-6b: on bdock-redock-transfer-recorded with Station A's Ore tanks full and Station B's empty, the Station A to Station B route flies four runs under one 50x warp: every run's 45 Ore lands (A 45, B 180), the four runs are one stored row and one Route History row (Runs 1 to 4: Delivered 180.0 Ore), and a save, the main menu and a cold load show the same. From the save before the runs one time jump of four laps flies the same four runs in one tick to the same row, and run 5, docking at normal speed, keeps its own two rows (A 0, B 225)."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "warp", "time-jump", "route-history", "live-state", "IR-6b",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
