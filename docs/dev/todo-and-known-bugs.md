@@ -4977,12 +4977,14 @@ blank the parts this install lacks, attach. `RaceWorld/RivalRelativeSections.cs`
 - **Work budget** (`RivalWorkBudget`, 20 million visits a load). The holes are sorted and joined and the
   points swept once, so that part grows with the file. Two steps still multiply: a decoupled piece's
   sections against its own times, and the flat points against the Relative sections. They and the part
-  lookups charge the budget before they run, and a file over it is refused as too-much-work.
+  lookups charge the budget before they run, and a file over it is refused as too-much-work. The
+  decoder's own repairs of a stored flat list (`TrajectoryTextSidecarCodec`) run before any limit on
+  spans, so they are linear too: they once walked every section, or the rest of the list, for each point.
 - **Orbits stock cannot solve** are refused as bad-number: `StockOrbitLimits` (module Trajectory) derives
   the range from the uncapped loops of the decompiled `Orbit` (a negative eccentricity, one within 1e-6
   above or 1e-9 below 1, an axis of the wrong sign or under 1 m, an endless mean anomaly). It covers the
-  file's segments, its checkpoints and the header's terminal orbit. R3W-03 must ask it for every orbit it
-  reads from a tree file.
+  file's segments, its checkpoints and the header's terminal orbit; the header loader (R3W-03) asks it
+  about the same terminal orbit.
 - **Numbers in the ghost file.** Only the values the ghost is placed or shaped by are looked at
   (`DropBadPlaces`), so a ship named Infinity or 1e20 plays.
 - **Text limits.** Stock's `ConfigNode` parser overflows the stack on deep nesting and takes minutes over a
@@ -4993,9 +4995,8 @@ blank the parts this install lacks, attach. `RaceWorld/RivalRelativeSections.cs`
 
 Cost (mono, cloud machine, main thread): 40 to 60 ms for the largest committed flight (92 parts, 171
 sections), 30 ms of it stock's parse of the ghost, which an own ghost pays too; 14 to 20 ms for a 14-part
-craft with 3000 points. A trajectory file inside every limit costs about a second at the
-worst. The text of a hostile ghost
-file is held by the limits above, not by the budget. The plan pins no number; S11 measures the first open
+craft with 3000 points. A trajectory file inside every limit costs about a second at the worst. The text
+of a hostile ghost file is held by the limits above, not by the budget. The plan pins no number; S11 measures the first open
 on the PC.
 
 Owed: R3W-10 calls it, one flight a frame. 42 of 737 committed recordings have no `_ghost.craft` because
