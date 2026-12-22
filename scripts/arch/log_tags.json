@@ -1646,15 +1646,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 6,
-    "VERBOSE": 219,
+    "VERBOSE": 220,
     "WARN": 22
    },
    "modules": {
-    "Ghost": 246,
+    "Ghost": 247,
     "Patches": 1,
     "Recording": 1
    },
-   "sites": 248
+   "sites": 249
   },
   "GhostWarpFx": {
    "levels": {
@@ -1810,13 +1810,13 @@
   },
   "InGameTest": {
    "levels": {
-    "INFO": 25,
+    "INFO": 26,
     "VERBOSE": 1
    },
    "modules": {
-    "InGameTests": 26
+    "InGameTests": 27
    },
-   "sites": 26
+   "sites": 27
   },
   "IncompleteBallistic": {
    "levels": {
@@ -1996,12 +1996,12 @@
   "LaunchSiteZones": {
    "levels": {
     "INFO": 2,
-    "VERBOSE": 1
+    "VERBOSE": 3
    },
    "modules": {
-    "Controllers": 3
+    "Controllers": 5
    },
-   "sites": 3
+   "sites": 5
   },
   "LeafPlacement": {
    "levels": {
@@ -4195,7 +4195,7 @@
  "totals": {
   "forwarders": 70,
   "nonLiteralSites": 232,
-  "sites": 12513,
-  "tags": 356
+  "sites": 12520,
+  "tags": 357
  }
 }
