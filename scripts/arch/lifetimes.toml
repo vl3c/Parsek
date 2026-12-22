@@ -254,7 +254,7 @@ WriteReadableSidecarMirrorsOverrideForTesting = "test-hook"
 [[type]]
 name = "Parsek.SidecarLockRetry"
 default = "scoped"
-reason = "the shared lock-wait budget of one save (SaveTreeRecordings) or one load (OnLoad): opened by BeginScope and closed by the handle's Dispose (OnLoad's finally, SaveTreeRecordings' using); 0 between them"
+reason = "the shared lock-wait budget of one save (SaveTreeRecordings) or one load (OnLoad): opened by BeginScope and closed by EndScope in the finally of OnLoad and of SaveTreeRecordings; 0 between them"
 
 [[type]]
 name = "Parsek.SidecarVerifiedStamps"
