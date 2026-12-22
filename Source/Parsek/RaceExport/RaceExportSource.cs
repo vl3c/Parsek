@@ -10,6 +10,10 @@ namespace Parsek
     /// <para>Only an open Re-Fly holds everything back. Any other flight that is not settled holds
     /// back its own mission alone, whole, because half a mission would show rivals a flight that
     /// begins nowhere.</para>
+    ///
+    /// <para>The files a flight is shared as are not derived here: that takes too long for one frame
+    /// (<see cref="PublicPayloadPass"/>). A snapshot after such a pass says their names, and holds back
+    /// a mission with a flight whose files could not be derived.</para>
     /// </summary>
     internal sealed class RaceExportSource : IPublicStateSource
     {
@@ -22,6 +26,15 @@ namespace Parsek
         /// <summary>The flight names no trajectory file by its content.</summary>
         internal const string ReasonNoTrajectory = "no-trajectory";
         internal const string ReasonBadTime = "bad-time";
+        /// <summary>The flight names no snapshot by its content, neither its ghost's nor its craft's:
+        /// a flight is never shared without its look.</summary>
+        internal const string ReasonNoGhost = "no-ghost";
+
+        /// <summary>
+        /// The names of the shared files, as far as they are derived. They live as long as this source,
+        /// so one source serves a whole session.
+        /// </summary>
+        internal readonly PublicPayloadNames Names = new PublicPayloadNames();
 
         public PublicStateResult Snapshot()
         {
@@ -49,13 +62,51 @@ namespace Parsek
                 }
                 trees.Add(new PublicTree(tree.Id, names.Of(MissionStore.DisplayNameForTree(tree)), bytes));
                 foreach (Recording rec in flights)
-                    recordings.Add(new PublicRecording(rec.RecordingId, tree.Id, rec.StartUT, rec.EndUT,
-                        names.OfVessel(rec, rec.VesselName), rec.PrecHash, RaceFormat.RecordingLayout,
-                        RecordingSchema.CurrentRecordingSchemaGeneration));
+                    recordings.Add(Public(rec, tree, names));
             }
             foreach (InertRecordingTrees.Entry held in InertRecordingTrees.Entries)
                 notReady.Add(new PublicTreeNotReady { TreeId = held.TreeId, Reason = ReasonInert });
             return new PublicStateResult { Shared = new PublicState(recordings, trees, notReady) };
+        }
+
+        /// <summary>
+        /// The work that is left before every flight has its files' names; the files that failed
+        /// before are tried again. Null while nothing may be shared.
+        /// </summary>
+        internal PublicPayloadPass Derive(Action<PublicPayloadJob> derived)
+        {
+            Names.ForgetFailures();
+            PublicState state = Snapshot().Shared;
+            return state == null ? null : new PublicPayloadPass(state, Names, derived);
+        }
+
+        private PublicRecording Public(Recording rec, RecordingTree tree, RacePublicNames names)
+        {
+            string ghostHash;
+            bool ghostFromVessel = GhostSource(rec, out ghostHash);
+            return new PublicRecording(rec.RecordingId, tree.Id, rec.StartUT, rec.EndUT,
+                names.OfVessel(rec, rec.VesselName), rec.PrecHash, ghostHash, ghostFromVessel,
+                Names.Of(GhostKind(ghostFromVessel), rec.RecordingId, ghostHash),
+                RaceFormat.RecordingLayout, RecordingSchema.CurrentRecordingSchemaGeneration);
+        }
+
+        internal static SidecarKind GhostKind(bool fromVessel)
+        {
+            return fromVessel ? SidecarKind.Vessel : SidecarKind.Ghost;
+        }
+
+        /// <summary>
+        /// The snapshot the ghost is drawn from, as the load picks it
+        /// (<c>RecordingSidecarStore</c>): true for the craft's own. A ghost that equals the craft has
+        /// no file of its own, and either file stands in for one the save does not name.
+        /// </summary>
+        private static bool GhostSource(Recording rec, out string hash)
+        {
+            bool hasGhost = SidecarContentHash.IsWellFormed(rec.GhostSnapshotHash);
+            bool hasVessel = SidecarContentHash.IsWellFormed(rec.VesselSnapshotHash);
+            bool fromVessel = hasVessel && (!hasGhost || rec.GhostSnapshotMode == GhostSnapshotMode.AliasVessel);
+            hash = fromVessel ? rec.VesselSnapshotHash : hasGhost ? rec.GhostSnapshotHash : null;
+            return fromVessel;
         }
 
         /// <summary>A recording of no committed tree is left out: a standing's row names its tree.</summary>
@@ -77,17 +128,21 @@ namespace Parsek
             return missions;
         }
 
-        private static string NotReadyReason(RecordingTree tree, List<Recording> flights)
+        private string NotReadyReason(RecordingTree tree, List<Recording> flights)
         {
             if (!RaceFileNames.IsSafeSharedId(tree.Id))
                 return ReasonUnsafeId;
             foreach (Recording rec in flights)
             {
                 double span = rec.EndUT - rec.StartUT;
+                string ghostHash;
+                SidecarKind ghostKind = GhostKind(GhostSource(rec, out ghostHash));
                 string reason = !RaceFileNames.IsSafeSharedId(rec.RecordingId) ? ReasonUnsafeId
                     : rec.FilesDirty ? ReasonFilesDirty
                     : !SidecarContentHash.IsWellFormed(rec.PrecHash) ? ReasonNoTrajectory
-                    : double.IsNaN(span) || double.IsInfinity(span) ? ReasonBadTime : null;
+                    : double.IsNaN(span) || double.IsInfinity(span) ? ReasonBadTime
+                    : ghostHash == null ? ReasonNoGhost
+                    : Names.FailureOf(ghostKind, rec.RecordingId, ghostHash);
                 if (reason != null)
                     return reason;
             }

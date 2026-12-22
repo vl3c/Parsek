@@ -57,7 +57,7 @@ namespace Parsek.Tests
             return new Recording
             {
                 RecordingId = id, VesselName = name, ExplicitStartUT = start, ExplicitEndUT = end,
-                MergeState = state, PrecHash = Hash,
+                MergeState = state, PrecHash = Hash, GhostSnapshotHash = Hash,
             };
         }
 
@@ -364,6 +364,8 @@ namespace Parsek.Tests
                     // Flights older than the content hashes; a race save has none.
                     if (rec.PrecHash == null)
                         rec.PrecHash = Hash;
+                    if (rec.GhostSnapshotHash == null && rec.VesselSnapshotHash == null)
+                        rec.GhostSnapshotHash = Hash;
                     RecordingStore.AddCommittedInternal(rec);
                 }
             }

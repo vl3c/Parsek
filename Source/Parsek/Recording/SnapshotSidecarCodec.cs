@@ -155,7 +155,8 @@ namespace Parsek
             return TryReadVerifiedPayload(path, out _, out probe);
         }
 
-        private static bool TryReadVerifiedPayload(
+        /// <summary>The file's text, checked against the header but not parsed.</summary>
+        internal static bool TryReadVerifiedPayload(
             string path, out byte[] payload, out SnapshotSidecarProbe probe)
         {
             payload = null;
@@ -213,6 +214,12 @@ namespace Parsek
 
         internal static void Write(string path, ConfigNode node)
         {
+            FileIOUtils.SafeWriteBytes(Encode(node), path, "RecordingStore");
+        }
+
+        /// <summary>The whole file for <paramref name="node"/>, as <see cref="Write"/> puts it on the disk.</summary>
+        internal static byte[] Encode(ConfigNode node)
+        {
             if (node == null)
                 throw new ArgumentNullException(nameof(node));
 
@@ -224,6 +231,15 @@ namespace Parsek
             if (compressedPayload.Length > MaxPayloadBytesLimit)
                 throw new InvalidOperationException($"Compressed snapshot sidecar payload too large ({compressedPayload.Length} bytes)");
 
+            return AssembleFile(payload, compressedPayload);
+        }
+
+        /// <summary>
+        /// The whole file for a payload (the text <see cref="TryReadVerifiedPayload"/> gives) and its
+        /// Deflate stream, whoever compressed it. The caller keeps both under <see cref="MaxPayloadBytes"/>.
+        /// </summary>
+        internal static byte[] AssembleFile(byte[] payload, byte[] compressedPayload)
+        {
             using (var stream = new MemoryStream())
             using (var writer = new BinaryWriter(stream, Encoding.UTF8))
             {
@@ -236,8 +252,7 @@ namespace Parsek
                 writer.Write(Crc32.Compute(payload));
                 writer.Write(compressedPayload);
                 writer.Flush();
-
-                FileIOUtils.SafeWriteBytes(stream.ToArray(), path, "RecordingStore");
+                return stream.ToArray();
             }
         }
 
