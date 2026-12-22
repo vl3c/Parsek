@@ -161,7 +161,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | ~~T6.4~~ | D6 | Multi-stop middle-stop part mask never un-hides on a unit-set change and is not in `BuildSignature` (#3177 review). | FIXED 2026-12-22: the ghost remembers what the mask hid and shows it again, and the signature carries the mask when there is one; sequence step R11 |
 | ~~T6.5~~ | D7 | GUIClip error on defocusing the Logistics rename field (owner logs 2026-12-12); reproduce first. | FIXED 2026-12-22 from the code (not reproduced): the commit waits for the next Layout pass and the click is tested in the field's coordinates, in the Recordings and Missions windows too; sequence step R11 |
 | T6.6 | A7's D6 | A re-dock flown from the station half becomes a second stop (`RD_RoleFlippedRedock_StaysASecondStop`): an owner decision whether that is right. | RULED 2026-12-20 "Same station stop": map the flipped window to its station by part set and fold it like any re-dock there; to build; sequence step R11 |
-| T6.7 | ~~`ROUTE-CREATION-TREE-IDS-UNREAD`~~ (fixed 2026-12-22), `LOOPED-DOCK-LIVE-STATION` leftovers, `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`, ~~`WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE`~~ (closed 2026-12-22) | Re-read against F2; close what F2 makes moot, keep the rest. | re-read owed; sequence step R11 |
+| T6.7 | ~~`ROUTE-CREATION-TREE-IDS-UNREAD`~~ (fixed 2026-12-22), `LOOPED-DOCK-LIVE-STATION` leftovers, ~~`LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`~~ (built 2026-12-22, step L2), ~~`WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE`~~ (closed 2026-12-22) | Re-read against F2; close what F2 makes moot, keep the rest. | re-read owed; sequence step R11 |
 
 ## 7. F5 Proving lanes (section B; owner card C6: every item gets a lane)
 

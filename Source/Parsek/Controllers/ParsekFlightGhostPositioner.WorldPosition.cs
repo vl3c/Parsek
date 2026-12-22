@@ -188,7 +188,7 @@ namespace Parsek
                         {
                             LogCheckpointPointPlayback(traj, sectionIdx, section, playbackUT, worldPos);
                             worldPos = TurnLoopWorldPositionBack(state, playbackUT, section.frames[0].bodyName,
-                                worldPos);
+                                worldPos, 0.0);
                             return true;
                         }
                     }
@@ -212,7 +212,7 @@ namespace Parsek
                             return false;
                         if (bodyFixedFrames.Count > 0)
                             worldPos = TurnLoopWorldPositionBack(state, playbackUT, bodyFixedFrames[0].bodyName,
-                                worldPos);
+                                worldPos, state != null ? state.bodyFixedShiftSeconds : 0.0);
                         return true;
                     }
                 }
@@ -245,7 +245,7 @@ namespace Parsek
                     TrajectoryMath.InterpolatePoints(traj.Points, ref flatCachedIndex, playbackUT,
                         out TrajectoryPoint flatBefore, out _, out _);
                     worldPos = TurnLoopWorldPositionBack(state, playbackUT, flatBefore.bodyName,
-                        worldPos);
+                        worldPos, state.bodyFixedShiftSeconds);
                 }
                 return true;
             }
@@ -259,33 +259,32 @@ namespace Parsek
         /// <summary>
         /// The world position of a body-fixed sample on an orbit-only body of a looping ghost,
         /// turned back about the body's spin axis by the replay offset, as the positioner draws
-        /// it (the loop turn-back). Identity for a null state, a state the engine did not stamp
-        /// as looping, and every other body (this resolver never applied the phasing knob).
+        /// it (the loop turn-back); on any other body by <paramref name="knobShiftSeconds"/>, the
+        /// phasing knob's shift the sample is drawn with (0 for checkpoint frames, which are drawn
+        /// without it). Identity for a null state and a state the engine did not stamp as looping.
         /// </summary>
         private static Vector3d TurnLoopWorldPositionBack(GhostPlaybackState state, double playbackUT,
-            string bodyName, Vector3d worldPos)
+            string bodyName, Vector3d worldPos, double knobShiftSeconds)
         {
             if (state == null || state.loopTurnBackBodies == null)
                 return worldPos;
             double offset = state.loopTurnBackLiveUT - playbackUT;
             double shift = GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds(
-                bodyName, 0.0, offset, state.loopTurnBackBodies);
+                bodyName, knobShiftSeconds, offset, state.loopTurnBackBodies);
             return TurnWorldPositionAboutBody(bodyName, shift, worldPos);
         }
 
         /// <summary>
         /// The world position of a Relative section's body-fixed sample turned back as the
         /// positioner draws it: by the replay offset when the section's anchor
-        /// <paramref name="anchorRecordingId"/> is drawn turned on <paramref name="bodyName"/>
-        /// (LoopTurnBack.AnchoredTurnBackFor), identity otherwise.
+        /// <paramref name="anchorRecordingId"/> is drawn turned on <paramref name="bodyName"/>,
+        /// else by the phasing knob's shift (LoopTurnBack.AnchoredBodyFixedShiftFor).
         /// </summary>
         private static Vector3d TurnLoopWorldPositionBack(LoopTurnBack turnBack, string bodyName,
             Vector3d worldPos, string anchorRecordingId)
         {
-            if (!turnBack.IsActive)
-                return worldPos;
             return TurnWorldPositionAboutBody(
-                bodyName, turnBack.AnchoredTurnBackFor(anchorRecordingId, bodyName), worldPos);
+                bodyName, turnBack.AnchoredBodyFixedShiftFor(anchorRecordingId, bodyName), worldPos);
         }
 
         /// <summary>The loop turn-back a world-position read of <paramref name="state"/> at
@@ -302,6 +301,7 @@ namespace Parsek
                 || double.IsNaN(playbackUT) || double.IsInfinity(playbackUT)
                 ? default(LoopTurnBack)
                 : new LoopTurnBack(state.loopTurnBackLiveUT - playbackUT, state.loopTurnBackBodies);
+            turnBack.KnobShiftSeconds = state.bodyFixedShiftSeconds;
             turnBack.StartStation = state.startStationPhase;
             return turnBack;
         }

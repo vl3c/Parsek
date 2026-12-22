@@ -755,6 +755,7 @@ flightPlacedMapVessels = "scene: map icons step 8, the flight map vessels in Pla
 flightLoopKeptMapVessels = "scene: map icons step 10, the committed indices whose flight map vessel was kept across a loop unit member's ghost destroy; cleared with each ghost map vessel, by ClearFlightMapPresenceState, RemoveAllGhostVessels and ResetForTesting, shifted with the committed list"
 trackingStationPlacedTrajectories = "scene: map icons step 8, the Tracking Station map vessels in Placed mode by committed index; cleared with each ghost map vessel, by RemoveAllGhostVessels and by ResetForTesting, shifted with the committed list"
 keptHiddenRateKeys = "process: map icons step 10, the composed rate key of each committed index's kept-hidden log line, built once per index; each entry is a pure function of its index, so no load or list shift makes it wrong"
+mapLoopUnits = "scene: the loop units of the latest map lifecycle pass, read by the conic seeds for a member's phasing knob; every lifecycle pass overwrites it before it seeds a conic, cleared by RemoveAllGhostVessels and by ResetForTesting"
 placedModePassKeys = "scoped: the key list RunFlightMapPlacedModePass reuses each frame; taken out of the field for the pass and handed back empty in its finally"
 
 [[type]]

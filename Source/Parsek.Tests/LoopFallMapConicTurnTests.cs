@@ -314,12 +314,12 @@ namespace Parsek.Tests
             // The map vessel's orbit: the per-frame reseed and the creation orbit.
             string life = ReadSource("Source", "Parsek", "Ghost", "GhostMapPresence.ProtoVesselLifecycle.cs");
             string apply = MethodBody(life, "private static void ApplyOrbitToVessel(");
-            AssertBefore(apply, "GhostPlaybackLogic.TurnMapTailSegment( traj, segment, loopEpochShiftSeconds, body, \"apply-orbit\")",
+            AssertBefore(apply, "GhostPlaybackLogic.TurnMapTailSegment( traj, segment, loopEpochShiftSeconds, body, \"apply-orbit\", turnBack)",
                 "orb.SetOrbit( drawn.inclination,", "ApplyOrbitToVessel");
             Assert.Contains("drawn.longitudeOfAscendingNode,", apply);
             Assert.DoesNotContain("segment.longitudeOfAscendingNode", apply);
-            string create = MethodBody(life, "OrbitSegment segment, string logContext, string protoSource = \"visible-segment\", double loopEpochShiftSeconds = 0.0)");
-            AssertBefore(create, "\"creation-orbit\")", "Orbit orbit = new Orbit( drawn.inclination,", "creation orbit");
+            string create = MethodBody(life, "OrbitSegment segment, string logContext, string protoSource = \"visible-segment\", double loopEpochShiftSeconds = 0.0, LoopTurnBack turnBack = default(LoopTurnBack))");
+            AssertBefore(create, "\"creation-orbit\", turnBack)", "Orbit orbit = new Orbit( drawn.inclination,", "creation orbit");
             Assert.DoesNotContain("segment.longitudeOfAscendingNode", create);
             string update = MethodBody(life, "internal static void UpdateGhostOrbitForRecording(");
             Assert.Contains("loopEpochShiftSeconds, committedForTurn != null", update);
@@ -341,7 +341,7 @@ namespace Parsek.Tests
             string lift = MethodBody(probe, "private void CheckUndrivenLift(");
             AssertBefore(lift, "\"probe-undriven-lift\")", "BuildPhaseMatchedReferenceOrbit(seed, seedBody, shift)", "undriven lift");
             string faithful = MethodBody(probe, "internal static FaithfulParitySample ComputeFaithfulOrbitParity(");
-            AssertBefore(faithful, "!AreSameConicElements(intendedSeed.Value, covering)", "\"probe-faithful\")", "faithful gate");
+            AssertBefore(faithful, "!AreSameConicElements(intendedSeed.Value, covering)", "\"probe-faithful\", GhostMapPresence.ResolveMapConicTurnBack(recordingIndex, covering, loopShift))", "faithful gate");
             Assert.Contains("BuildPhaseMatchedReferenceOrbit(drawnCovering, recordedBody, loopShift)", faithful);
             string synth = MethodBody(probe, "private void TrySampleAndEmitSynthesizedConicParity(");
             AssertBefore(synth, "\"probe-synthesized\")", "ComputeSynthesizedConicParity( renderedOrbit, renderedBody, intendedSeg,", "synthesized");

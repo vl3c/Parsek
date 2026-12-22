@@ -115,7 +115,7 @@ catch-up, R5.
 | Step | Work | What the player gets | Waits on |
 |---|---|---|---|
 | L1 | `WATCH-HOLD-FAMILY-LEFTOVERS`, `LOOP-WATCH-HOLD-HAS-NO-LIMIT`, `FAR-WATCH-OLDER-COPY-EXTRA-TICKS-FALL` | a watched loop never pins a ship to the ground or holds forever | BUILT 2026-12-21 (branch `claude/project-thread-3n1blr`), lane FW-37 (2026-12-22) proves the end-orbit coast; its 45 s limit owes a re-flight, the third fix has unit tests only (the todo entries) |
-| L2 | `LOOP-MAP-POLYLINE-PHASING-KNOB`, `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED` | with a phasing knob, the map path and an anchored section sit where the ghost flies | nothing |
+| L2 | `LOOP-MAP-POLYLINE-PHASING-KNOB`, `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED` | with a phasing knob, the map path and an anchored section sit where the ghost flies | BUILT 2026-12-22 (branch `claude/loop-map-knob-local`), unit tests only; a lane that loops a pad-launched station mission past added laps is owed. New entry `LOOP-KNOB-CHECKPOINT-CONIC-UNSHIFTED` |
 | ~~L3~~ | `NEAR-WARP-ANCHORED-WATCH-LAG` | no flicker beside a live station at 50x to 100x (prove it first: read from code only) | CLOSED 2026-12-22 without a build: only an old save's `loopAnchorPid` reaches it |
 | L4 | `LOOPED-DOCK-LIVE-STATION` leftovers | a looped dock with an outside station meets it where it is | nothing |
 | L5 | T3.5, instant docks step 5 | looped missions that are not routes leave docked time out too | R7 |

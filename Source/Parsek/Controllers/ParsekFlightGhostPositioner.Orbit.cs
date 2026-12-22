@@ -13,9 +13,11 @@ namespace Parsek
             GhostPlaybackState state, double ut)
         {
             if (state?.ghost == null || traj?.OrbitSegments == null) return;
-            // The conic itself is never turned; the turn-back ambient serves the body-fixed reads
-            // inside (the tail slide's last point, a checkpoint section's frames, the pre-turn
-            // attitude target).
+            // The conic itself is never turned; the turn-back and knob ambients serve the
+            // body-fixed reads inside (the tail slide's last point, a tail's continuity anchor, a
+            // checkpoint section's frames, the pre-turn attitude target).
+            double savedBodyFixedShiftSeconds = activeBodyFixedShiftSeconds;
+            activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
             BeginLoopTurnBack(state, ut, traj.RecordingId);
             try
             {
@@ -24,6 +26,7 @@ namespace Parsek
             finally
             {
                 EndLoopTurnBack();
+                activeBodyFixedShiftSeconds = savedBodyFixedShiftSeconds;
             }
         }
 
