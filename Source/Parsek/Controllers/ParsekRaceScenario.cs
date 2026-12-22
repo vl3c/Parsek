@@ -37,6 +37,7 @@ namespace Parsek
         private ConfigNode keptNode;
         private RaceLink link;
         private bool held;
+        private RaceSession session;
         private List<IRaceScenarioChild> childHandlers = new List<IRaceScenarioChild>();
 
         /// <summary>The parsed race mark, or null when the mark is held verbatim (inert, newer, invalid).</summary>
@@ -55,6 +56,7 @@ namespace Parsek
             link = null;
             bool inert = ParsekGameModeGate.CheckInert("ParsekRaceScenario.OnLoad");
             DecideGateFromLoadedNode(inert);
+            session = ParsekRaceBoot.ReconcileSession(true);
             if (inert)
             {
                 held = true;
@@ -74,6 +76,12 @@ namespace Parsek
                 "Mark loaded: raceId={0} playerId={1} slot={2} format={3} children={4} handled={5}",
                 link.RaceId, link.PlayerId, link.SiteSlot, link.RaceLinkFormat,
                 keptNode.nodes.Count, handled));
+        }
+
+        /// <summary>Unity's message as the scene ends: the race session goes with its scene.</summary>
+        public void OnDestroy()
+        {
+            session?.Detach();
         }
 
         /// <summary>

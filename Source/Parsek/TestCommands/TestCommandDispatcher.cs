@@ -358,6 +358,8 @@ namespace Parsek.TestCommands
         void MenusKey(ParsedCommand cmd);
         // ----- SetVesselOrbit (a non-active orbiting vessel moved off its orbit on rails, and back) -----
         void SetVesselOrbit(ParsedCommand cmd);
+        // ----- RaceCommand (the multiplayer race of the loaded save: status; read-only) -----
+        void RaceCommand(ParsedCommand cmd);
         // ----- The map-geometry pair: DumpMapGeometry (the geometry the map drew in one
         // frame, written as <label>.map.json) and MapCamera (the map camera framed by
         // value) -----
@@ -854,6 +856,9 @@ namespace Parsek.TestCommands
                 // SetVesselOrbit: RequiresFlight, it reads FlightGlobals' vessels and sets a
                 // non-active vessel's orbit on rails. Default 60 s budget (single-phase).
                 ["SetVesselOrbit"] = VerbSceneRequirement.RequiresFlight,
+                // RaceCommand: RequiresGameLoaded, so a status waits out a scene still loading
+                // the save whose race it reports. Default 60 s budget (single-phase).
+                ["RaceCommand"] = VerbSceneRequirement.RequiresGameLoaded,
                 // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); the
                 // executor refuses FLIGHT with the map closed (map-view-closed). Default
                 // budget: the dump waits one frame for its end-of-frame capture, and the

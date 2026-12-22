@@ -68,6 +68,7 @@ namespace Parsek.Tests
         [InlineData("CheatTeleport")]
         [InlineData("MenusKey")]
         [InlineData("SetVesselOrbit")]
+        [InlineData("RaceCommand")]
         [InlineData("ReFlyRevert")]
         [InlineData("RenameVessel")]
         [InlineData("PartAction")]
@@ -265,7 +266,9 @@ namespace Parsek.Tests
             // pressed as a real key, rebound and read (todo PARSEK-MENUS-KEY).
             // SetVesselOrbit is ADDITIVE (75 -> 76; reserved unchanged at 4): a non-active
             // orbiting vessel moved off its orbit on rails and back (todo LSD5-SEPRATRON-NO-PUSH).
-            Assert.Equal(76, TestCommandVerbs.ImplementedVerbNames.Count);
+            // RaceCommand is ADDITIVE (76 -> 77; reserved unchanged at 4): the multiplayer race of
+            // the loaded save, action=status (plan R1-08, R1-09).
+            Assert.Equal(77, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 

@@ -1,0 +1,85 @@
+schema = 1
+id = "RACE-20-single-player-hosts"
+tier = "operator"
+# =====================================================================================
+# THE SINGLE-PLAYER HOST OF THE RACE (multiplayer T-44, docs/dev/plans/multiplayer/
+# test-and-harness.md; design docs/dev/design-competitive-multiplayer.md 15.8).
+# AUTHORED 2026-12-22, NEVER FLOWN.
+#
+# WHAT IT PROVES. A save with no race mark, played through the three scenes a race lives in
+# (the pad, the Space Center, the Tracking Station), logs the race gate's idle line once per
+# scene and no other race line. The gate says why (`reason=no-mark`), so a gate that never
+# ran cannot pass for one that found no race.
+#
+# This lane carries the tag `race`, so the lane-health rule that holds every single-player
+# lane to the same contract (`tools/run_index.py race-leaks`) skips it: the forbidden list
+# below is its own contract. SinglePlayerInertnessTests.LaneRace20_* reads the patterns of
+# this file and matches them against the lines the gate's host writes; a reworded line reds
+# there, not on a flight.
+#
+# WHAT JOINS IT. It hosts the single-player halves of three race categories, each in its
+# scene. None exists yet, so no RunTests step does: each joins in the pull request of its
+# category's first test, `batchVacuityOptOut = true` with its reason (the cells that need a
+# race save skip here), and re-pins this lane's tally with its race host's:
+#   RaceFacts                 FLIGHT        after the LoadGame block (race host RACE-10)
+#   RaceLooks                 SPACECENTER   after ExitToSpaceCenter  (race host RACE-9)
+#   RaceFactsTrackingStation  TRACKSTATION  after GoToTrackingStation (race host RACE-11)
+# RaceFacts starts its own recording, so the recordings pin moves with that step.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no single-player lane may carry the
+# `race` tag or host a race category, so KEY-1's route (the same pad craft) is not extended;
+# (2)-(5) no waits, dwells, burns or coasts; (6) the read is deterministic, retry none;
+# (7) recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed
+# after the first flight.
+# =====================================================================================
+description = "Single-player host of the race (multiplayer T-44, AUTHORED, NEVER FLOWN): a sandbox save with no race mark goes from the pad to the Space Center to the Tracking Station, and the log holds the race gate's idle line for each scene and no other race line."
+instanceProfile = "stock-minimal"
+tags = ["race", "RACE-20", "single-player", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },       expect = "OK", budget = 300 },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" },   expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                              expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                            expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                   expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["scene-flight", "scene-ksc", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[Parsek\\]\\[INFO\\]\\[Race\\] Gate: not a race save reason=no-mark scene=FLIGHT mark=False active=False",
+  "\\[Parsek\\]\\[INFO\\]\\[Race\\] Gate: not a race save reason=no-mark scene=SPACECENTER mark=False active=False",
+  "\\[Parsek\\]\\[INFO\\]\\[Race\\] Gate: not a race save reason=no-mark scene=TRACKSTATION mark=False active=False",
+  # In the order the lane visits them.
+  "(?s)\\[Race\\] Gate: not a race save [^\\n]* scene=FLIGHT .*?\\[Race\\] Gate: not a race save [^\\n]* scene=SPACECENTER .*?\\[Race\\] Gate: not a race save [^\\n]* scene=TRACKSTATION ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Any other line of the race's own tag, and any line under another race tag.
+  "\\[Parsek\\]\\[[A-Z]+\\]\\[Race\\] (?!Gate: not a race save reason=no-mark scene=\\w+ mark=False active=False)",
+  "\\[Parsek\\]\\[[A-Z]+\\]\\[(?:Race|Rival)\\w+\\]",
+]
+
+[runtime]
+budgetSeconds = 600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

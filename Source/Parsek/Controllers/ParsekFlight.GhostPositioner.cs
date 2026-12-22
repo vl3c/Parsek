@@ -10,8 +10,48 @@ namespace Parsek
 {
     // Zone rendering shared by normal, background and looped ghosts. The IGhostPositioner the
     // playback engine calls is ParsekFlightGhostPositioner.
-    public partial class ParsekFlight
+    public partial class ParsekFlight : IGhostLaneWatch, IGhostWorldLookup
     {
+        // The own lane's queries: explicit, so the interfaces add nothing to ParsekFlight's own
+        // surface. The watch controller and the engine are read at each call, because the lane is
+        // built before the engine is and an uninitialized host has neither.
+        bool IGhostLaneWatch.TryGetWatchedGhostAnchorWorldPosition(out Vector3d anchorWorldPosition)
+        {
+            if (watchMode != null
+                && watchMode.IsWatchingGhost
+                && watchMode.TryGetWatchedGhostAnchorWorldPosition(out anchorWorldPosition))
+            {
+                return true;
+            }
+
+            anchorWorldPosition = Vector3d.zero;
+            return false;
+        }
+
+        GameObject IGhostLaneWatch.WatchedGhostObject
+        {
+            get
+            {
+                if (watchMode != null && watchMode.IsWatchingGhost && engine != null
+                    && engine.TryGetGhostState(watchMode.WatchedRecordingIndex, out GhostPlaybackState ws)
+                    && ws != null)
+                {
+                    return ws.ghost;
+                }
+                return null;
+            }
+        }
+
+        ZoneRenderingResult IGhostLaneWatch.ApplyZoneRendering(int index, GhostPlaybackState state,
+            IPlaybackTrajectory traj, double distance, double playbackUT, int protectedIndex) =>
+            ApplyZoneRenderingImpl(index, state, traj, distance, playbackUT, protectedIndex);
+
+        bool IGhostWorldLookup.TryGetGhostWorldByRecordingId(string recordingId, out Vector3d world)
+        {
+            world = Vector3d.zero;
+            return engine != null && engine.TryGetGhostWorldByRecordingId(recordingId, out world);
+        }
+
         /// <summary>
         // ZoneRenderingResult struct is now in IGhostPositioner.cs (namespace-level, shared with engine)
 

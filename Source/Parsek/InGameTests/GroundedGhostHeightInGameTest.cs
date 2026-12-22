@@ -72,7 +72,7 @@ namespace Parsek.InGameTests
                     { skipped++; continue; }
                     // Loop clocks and loop units play another UT; only live, non-loop ghosts.
                     if (rec.LoopPlayback
-                        || (flight.cachedLoopUnits != null && flight.cachedLoopUnits.TryGetUnitForMember(idx, out _)))
+                        || (flight.Lane.cachedLoopUnits != null && flight.Lane.cachedLoopUnits.TryGetUnitForMember(idx, out _)))
                     { skipped++; continue; }
                     if (!FlightGhostPosition.InsideRecording(ut, rec.StartUT, rec.EndUT)) { skipped++; continue; }
 

@@ -1836,13 +1836,13 @@
   },
   "InGameTest": {
    "levels": {
-    "INFO": 26,
+    "INFO": 27,
     "VERBOSE": 1
    },
    "modules": {
-    "InGameTests": 27
+    "InGameTests": 28
    },
-   "sites": 27
+   "sites": 28
   },
   "IncompleteBallistic": {
    "levels": {
@@ -2760,14 +2760,24 @@
   },
   "Race": {
    "levels": {
-    "INFO": 7,
-    "VERBOSE": 1,
+    "INFO": 9,
+    "VERBOSE": 2,
     "WARN": 1
    },
    "modules": {
-    "Controllers": 9
+    "Controllers": 9,
+    "RaceWorld": 3
    },
-   "sites": 9
+   "sites": 12
+  },
+  "RaceLooks": {
+   "levels": {
+    "WARN": 1
+   },
+   "modules": {
+    "RaceCore": 1
+   },
+   "sites": 1
   },
   "RaceModeInGame": {
    "levels": {
@@ -3881,14 +3891,14 @@
   "TestCommands": {
    "levels": {
     "ERROR": 179,
-    "INFO": 469,
+    "INFO": 470,
     "VERBOSE": 52,
-    "WARN": 436
+    "WARN": 437
    },
    "modules": {
-    "TestCommands": 1136
+    "TestCommands": 1138
    },
-   "sites": 1136
+   "sites": 1138
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4222,7 +4232,7 @@
  "totals": {
   "forwarders": 75,
   "nonLiteralSites": 235,
-  "sites": 12598,
-  "tags": 359
+  "sites": 12605,
+  "tags": 360
  }
 }
