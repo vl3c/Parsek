@@ -37,16 +37,25 @@ namespace Parsek
     // of an abandoned future was never paid on this timeline: the write applies its credited
     // part when the clock reaches it, and nothing is taken back for it.
     //
+    // Costs. A mod's cost (IsModCostRow, filed only inside a ModMoneyScope) is counted once by
+    // the same rule, in its own group: the walk charges the most any one timeline had paid by
+    // then, and stock's repeat of a charge is given back (a negative take-back). A refund
+    // (ModMoneyScope.IsRefundReason) is the mod undoing what its reason cost: it credits its
+    // amount, at most what the group has charged, and the group starts again at 0 on every
+    // timeline, so a cost after a refund is a new cost.
+    //
     // Pure over the rows, their capture order and the breaks, all saved with the ledger,
     // so a re-walk and a reload decide the same.
     internal static partial class LiveOnlyIncome
     {
         /// <summary>Pure: a mission or mod income gain the rule groups (a funds, science or
-        /// reputation earning under a non-cheat unconverted reason).</summary>
+        /// reputation earning under a non-cheat unconverted reason), or a mod's cost.</summary>
         internal static bool IsAbsorbRow(GameAction row)
         {
             if (!IsModIncomeRow(row))
                 return false;
+            if (IsModCostRow(row))
+                return true;
             switch (row.Type)
             {
                 case GameActionType.FundsEarning:
@@ -66,8 +75,10 @@ namespace Parsek
                 return null;
             switch (row.Type)
             {
-                case GameActionType.FundsEarning: return "funds";
-                case GameActionType.ScienceLabEarning: return "science";
+                case GameActionType.FundsEarning:
+                case GameActionType.FundsSpending: return "funds";
+                case GameActionType.ScienceLabEarning:
+                case GameActionType.ScienceSpending: return "science";
                 case GameActionType.ReputationEarning: return "reputation";
                 default: return null;
             }
@@ -84,6 +95,8 @@ namespace Parsek
                 case GameActionType.FundsEarning: return row.FundsAwarded;
                 case GameActionType.ScienceLabEarning: return row.ScienceAwarded;
                 case GameActionType.ReputationEarning: return row.NominalRep;
+                case GameActionType.FundsSpending: return row.FundsSpent;
+                case GameActionType.ScienceSpending: return row.Cost;
                 default: return 0.0;
             }
         }
@@ -143,7 +156,11 @@ namespace Parsek
                 double amount = CapturedAmount(row);
                 if (!(amount > 0.0) || double.IsInfinity(amount))
                     continue;
-                string key = row.IncomeReason + "|" + CurrencyOf(row);
+                string costReason = null;
+                bool isRefund = !IsModCostRow(row) && ModMoneyScope.IsRefundReason(row.IncomeReason, out costReason);
+                string key = isRefund || IsModCostRow(row)
+                    ? "cost|" + (costReason ?? row.IncomeReason) + "|" + CurrencyOf(row)
+                    : row.IncomeReason + "|" + CurrencyOf(row);
                 double[] sums;
                 if (!totals.TryGetValue(key, out sums))
                 {
@@ -154,12 +171,21 @@ namespace Parsek
                 double moment = LedgerHeldWindow.CaptureMomentUT(row);
                 double before = MaxTotal(sums);
                 double otherBefore = MaxTotalExcept(sums, own);
-                for (int t = own; t <= current; t++)
+                double credited;
+                if (isRefund)
                 {
-                    if (IsOnTimeline(moment, own, t, breaks))
-                        sums[t] += amount;
+                    credited = before;
+                    Array.Clear(sums, 0, sums.Length);
                 }
-                double credited = MaxTotal(sums) - before;
+                else
+                {
+                    for (int t = own; t <= current; t++)
+                    {
+                        if (IsOnTimeline(moment, own, t, breaks))
+                            sums[t] += amount;
+                    }
+                    credited = MaxTotal(sums) - before;
+                }
                 if (credited < 0.0) credited = 0.0;
                 if (credited > amount) credited = amount;
                 double absorbed = amount - credited;
@@ -222,9 +248,13 @@ namespace Parsek
                         case GameActionType.FundsEarning: row.TakeBackFunds = (float)d.TakeBack; break;
                         case GameActionType.ScienceLabEarning: row.TakeBackScience = (float)d.TakeBack; break;
                         case GameActionType.ReputationEarning: row.TakeBackRep = (float)d.TakeBack; break;
+                        // Stock charged a cost the timeline already paid: given back.
+                        case GameActionType.FundsSpending: row.TakeBackFunds = -(float)d.TakeBack; break;
+                        case GameActionType.ScienceSpending: row.TakeBackScience = -(float)d.TakeBack; break;
                     }
                     row.TakeBackWitness = "the " + row.IncomeReason + " " + CurrencyOf(row)
-                        + " income another timeline earned (" + d.OtherTimelineTotal.ToString("R", IC)
+                        + (IsLoss(row) ? " cost another timeline paid (" : " income another timeline earned (")
+                        + d.OtherTimelineTotal.ToString("R", IC)
                         + "; counted once)";
                 }
                 ParsekLog.InfoRateLimited(Tag,
