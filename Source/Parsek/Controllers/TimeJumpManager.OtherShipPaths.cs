@@ -174,6 +174,21 @@ namespace Parsek
                 && verdict != ForwardJumpPlacementVerdict.NonFinite;
         }
 
+        /// <summary>
+        /// Pure: a ship's facts as the jump finds it, unloaded. No patch solver (only the ship
+        /// selected in the map or the Tracking Station has one, so every ship is judged by its
+        /// orbit alone), and a loaded ship in the air, which the flight is left with first, is on
+        /// rails by then: in physics its driver only tracks the rigidbody
+        /// (<c>UpdateMode.TRACK_Phys</c>), which the hold gate reads as not in orbit.
+        /// </summary>
+        internal static ForwardJumpOrbitFacts AsUnloaded(ForwardJumpOrbitFacts facts, bool loaded)
+        {
+            facts.HasPatchSolver = false;
+            if (loaded)
+                facts.Mode = OrbitDriver.UpdateMode.UPDATE;
+            return facts;
+        }
+
         /// <summary>Pure: the order the search budget is spent in (lower first).</summary>
         internal static int JumpPathPriority(VesselType type)
         {
@@ -346,8 +361,11 @@ namespace Parsek
         /// <summary>
         /// The unloaded real ships in space whose sphere may change or whose path may end before
         /// <paramref name="targetUT"/>, in the order the search budget is spent.
-        /// <paramref name="includeLoaded"/> adds the loaded ones around the flown ship, for a
-        /// jump that runs once the flight is left.
+        /// <paramref name="includeLoaded"/> adds the loaded ones, the flown ship first, for a
+        /// jump that runs once the flight is left: the exit save writes them all, so the jump
+        /// finds each as an ordinary unloaded ship. The three skips in front of a deletion (a
+        /// ghost map vessel or the camera drone, a ship on the ground, and the held ship in
+        /// <see cref="PlanOtherShips"/>) are pinned by <c>TimeJumpOtherShipPathTests</c>.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static List<Vessel> CollectShipsToFollow(
@@ -360,22 +378,25 @@ namespace Parsek
             for (int i = 0; all != null && i < all.Count; i++)
             {
                 Vessel v = all[i];
-                if (v == null || (v.loaded && (!includeLoaded || v.isActiveVessel)) || v.state == Vessel.State.DEAD || v.LandedOrSplashed)
+                if (v == null || v.state == Vessel.State.DEAD)
+                    continue;
+                if (v.loaded && !includeLoaded)
+                    continue;
+                if (v.LandedOrSplashed)
                     continue;
                 if (v.orbitDriver == null || v.orbit == null || v.orbit.referenceBody == null)
                     continue;
                 if (GhostMapPresence.IsGhostOrDroneVessel(v.persistentId))
                     continue;
                 unloaded++;
-                ForwardJumpOrbitFacts facts = ReadForwardJumpOrbitFacts(
-                    v, isActive: false, rotatingFrameActive: false, targetUT: targetUT);
-                // Only the ship selected in the map or the Tracking Station has a solver; judge
-                // every ship by its orbit alone.
-                facts.HasPatchSolver = false;
-                if (NeedsPathAcrossJump(DecideForwardJumpPlacement(facts, out _)))
-                    byPriority[JumpPathPriority(v.vesselType)].Add(v);
-                else
+                ForwardJumpOrbitFacts facts = AsUnloaded(ReadForwardJumpOrbitFacts(
+                    v, isActive: false, rotatingFrameActive: false, targetUT: targetUT), v.loaded);
+                if (!NeedsPathAcrossJump(DecideForwardJumpPlacement(facts, out _)))
                     holding++;
+                else if (v.isActiveVessel)
+                    byPriority[0].Insert(0, v);
+                else
+                    byPriority[JumpPathPriority(v.vesselType)].Add(v);
             }
             var ships = byPriority[0];
             ships.AddRange(byPriority[1]);

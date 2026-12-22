@@ -577,6 +577,7 @@ LastClockSetFrame = "scene: the frame the last jump set the clock; stamped by ev
 LastClockSetPreJumpUT = "scene: the clock before the last jump; stamped and cleared with LastClockSetFrame"
 LastClockSetUT = "scene: the clock the last jump left; stamped and cleared with LastClockSetFrame"
 ShipHeldRule = "process: dependency-inversion rule installed once by ClaimedVesselJumpHoldInstaller.Install"
+ShipLostNote = "process: dependency-inversion note installed once by ClaimedVesselJumpHoldInstaller.Install"
 
 [[type]]
 name = "Parsek.GhostAudioCensus"

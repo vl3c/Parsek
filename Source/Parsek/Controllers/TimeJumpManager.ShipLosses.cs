@@ -27,6 +27,9 @@ namespace Parsek
         internal string Body;
         internal VesselType Type;
         internal int CrewCount;
+        /// <summary>The ship the player flies when the dialog opens. Its path is the one it is on
+        /// right now: an engine still running or a later burn changes it.</summary>
+        internal bool Flown;
     }
 
     /// <summary>
@@ -52,6 +55,16 @@ namespace Parsek
         internal static Func<Vessel, string, bool> ShipHeldRule;
 
         internal static void InstallShipHeldRule(Func<Vessel, string, bool> rule) => ShipHeldRule = rule;
+
+        /// <summary>
+        /// Notes a ship no recording covers that a jump lost outside flight (ship, source), so a
+        /// later rewind removes it or holds it until then, as in flight, where ParsekFlight's own
+        /// <c>onVesselWillDestroy</c> handler writes the note. Installed with
+        /// <see cref="ShipHeldRule"/>.
+        /// </summary>
+        internal static Action<Vessel, string> ShipLostNote;
+
+        internal static void InstallShipLostNote(Action<Vessel, string> note) => ShipLostNote = note;
 
         /// <summary>True when the rule says so, and when nobody installed one: a ship is never
         /// removed on an answer nobody gave.</summary>
@@ -96,11 +109,11 @@ namespace Parsek
 
         /// <summary>
         /// Pure: the lost ships the player is told about. A piece of debris with nobody aboard is
-        /// lost as silently as under warp.
+        /// lost as silently as under warp, unless the player flies it.
         /// </summary>
         internal static bool IsNamedLoss(JumpShipLoss loss)
         {
-            return loss.Type != VesselType.Debris || loss.CrewCount > 0;
+            return loss.Type != VesselType.Debris || loss.CrewCount > 0 || loss.Flown;
         }
 
         /// <summary>Pure: the confirm dialog's first paragraph, empty when nothing named is lost.</summary>
@@ -131,7 +144,13 @@ namespace Parsek
                 // An EVA kerbal is the crew.
                 if (losses[i].CrewCount > 0 && losses[i].Type != VesselType.EVA)
                     text.Append(" with its crew");
-                text.Append(" (").Append(verb).Append(' ').Append(losses[i].Body).Append(')');
+                text.Append(" (");
+                if (losses[i].Flown && losses[i].Type != VesselType.EVA)
+                    text.Append("your ship, ");
+                text.Append(verb).Append(' ').Append(losses[i].Body);
+                if (losses[i].Flown)
+                    text.Append(" on its present course");
+                text.Append(')');
             }
             if (named == 0)
                 return null;
@@ -152,7 +171,7 @@ namespace Parsek
         /// The ships a jump to <paramref name="targetUT"/> would lose, as the first paragraph of
         /// the confirm dialog that already asks about it; empty when none. Changes nothing.
         /// <paramref name="runsAtSpaceCenter"/>: the jump first leaves the flight, so the Space
-        /// Center's rules apply and the ships near the player are unloaded by then.
+        /// Center's rules apply, and the flown ship and the ones near it are unloaded by then.
         /// </summary>
         internal static string LossWarningBeforeJump(double targetUT, bool runsAtSpaceCenter)
         {
@@ -224,6 +243,7 @@ namespace Parsek
                 Body = plan.EndBody,
                 Type = v.vesselType,
                 CrewCount = v.GetVesselCrew().Count,
+                Flown = v.isActiveVessel,
             };
         }
 
@@ -244,6 +264,7 @@ namespace Parsek
             // The background recorder's destroy refresh reads both.
             v.orbit.UpdateFromUT(plan.EndUT);
             v.altitude = v.orbit.altitude;
+            bool threw = false;
             try
             {
                 if (!plan.EndsInAir)
@@ -253,13 +274,18 @@ namespace Parsek
             }
             catch (Exception ex)
             {
+                // The crew may be dead already, so the message still names the ship.
+                threw = true;
                 ParsekLog.Error(Tag, string.Format(ic,
                     "Time jump ({0}): removing ship pid={1} name={2} failed: {3}: {4}",
                     jumpKind, pid, loss.Name, ex.GetType().Name, ex.Message));
             }
             bool gone = v == null || v.state == Vessel.State.DEAD;
-            if (gone)
+            if (gone || threw)
                 lost.Add(loss);
+            // In flight ParsekFlight's onVesselWillDestroy handler has just noted it.
+            if (gone && HighLogic.LoadedScene != GameScenes.FLIGHT)
+                ShipLostNote?.Invoke(v, "lost-in-clock-jump");
             if (log)
                 ParsekLog.Info(Tag, FormatShipLost(jumpKind, pid, loss, plan, gone));
         }

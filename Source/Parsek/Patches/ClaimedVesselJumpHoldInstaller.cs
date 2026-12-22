@@ -3,9 +3,9 @@ using UnityEngine;
 namespace Parsek.Patches
 {
     /// <summary>
-    /// Gives the clock jump the held-ship answer of <see cref="ClaimedVesselDisposalGate"/>
-    /// before any scene exists. A read that fails counts as held: the jump removes the ships
-    /// this answers false for. A Database reload runs it again, which installs the same rule.
+    /// Gives the clock jump the held-ship answer of <see cref="ClaimedVesselDisposalGate"/> and
+    /// the departure note of <see cref="ParsekScenario"/> before any scene exists. A read that fails counts as held: the jump removes the ships
+    /// this answers false for. A Database reload runs it again, which installs the same two.
     /// </summary>
     [KSPAddon(KSPAddon.Startup.Instantly, true)]
     public class ClaimedVesselJumpHoldInstaller : MonoBehaviour
@@ -20,7 +20,8 @@ namespace Parsek.Patches
         {
             TimeJumpManager.InstallShipHeldRule((v, site) =>
                 ClaimedVesselDisposalGate.IsHeldLive(v, site, out _, failureMeansHeld: true));
-            ParsekLog.Verbose(ClaimedVesselDisposalGate.Tag, "Held-ship rule for clock jumps installed");
+            TimeJumpManager.InstallShipLostNote(ParsekScenario.NoteUnrecordedVesselDestroyed);
+            ParsekLog.Verbose(ClaimedVesselDisposalGate.Tag, "Held-ship rule and lost-ship note for clock jumps installed");
         }
     }
 }

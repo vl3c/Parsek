@@ -277,11 +277,13 @@ namespace Parsek.Tests
         public void TheStartupAddonInstallsTheGateAsTheRule_AndAFailedReadHolds()
         {
             var saved = TimeJumpManager.ShipHeldRule;
+            var savedNote = TimeJumpManager.ShipLostNote;
             try
             {
                 TimeJumpManager.ShipHeldRule = null;
                 Parsek.Patches.ClaimedVesselJumpHoldInstaller.Install();
                 Assert.NotNull(TimeJumpManager.ShipHeldRule);
+                Assert.Equal(nameof(ParsekScenario.NoteUnrecordedVesselDestroyed), TimeJumpManager.ShipLostNote.Method.Name);
                 string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.GetFullPath(
                     Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "Parsek",
                         "Patches", "ClaimedVesselJumpHoldInstaller.cs"))));
@@ -290,6 +292,7 @@ namespace Parsek.Tests
             }
             finally
             {
+                TimeJumpManager.ShipLostNote = savedNote;
                 TimeJumpManager.ShipHeldRule = saved;
             }
         }
@@ -335,6 +338,23 @@ namespace Parsek.Tests
                 "Bob Kerman (hits Mun).\n\n", TimeJumpManager.BuildLossWarning(losses));
             Assert.Equal("Lost on the way: Relay 3 (hit Kerbin), Tug with its crew (hit Mun), Bob Kerman (hit Mun)",
                 TimeJumpManager.BuildLossMessage(losses));
+        }
+
+        /// <summary>The flown ship may still burn: its line speaks of the course it is on.</summary>
+        [Fact]
+        public void LossTexts_SayWhichShipIsTheFlownOne()
+        {
+            JumpShipLoss ship = Loss("Tug", "Mun", VesselType.Ship, crew: 2);
+            JumpShipLoss kerbal = Loss("Bob Kerman", "Mun", VesselType.EVA, crew: 1);
+            JumpShipLoss debris = Loss("Kerbal X Debris", "Kerbin", VesselType.Debris);
+            ship.Flown = kerbal.Flown = debris.Flown = true;
+
+            Assert.Equal("Will be lost on the way: Tug with its crew (your ship, hits Mun on its present course), " +
+                "Relay 3 (hits Kerbin).\n\n", TimeJumpManager.BuildLossWarning(new[] { ship, Loss("Relay 3", "Kerbin") }));
+            Assert.Equal("Will be lost on the way: Bob Kerman (hits Mun on its present course).\n\n",
+                TimeJumpManager.BuildLossWarning(new[] { kerbal }));
+            Assert.Equal("Will be lost on the way: Kerbal X Debris (your ship, hits Kerbin on its present course).\n\n",
+                TimeJumpManager.BuildLossWarning(new[] { debris }));
         }
 
         [Fact]
@@ -405,6 +425,107 @@ namespace Parsek.Tests
         public void OnlyAnOrbitThatMayNotHoldIsFollowed(int verdict, bool followed)
         {
             Assert.Equal(followed, TimeJumpManager.NeedsPathAcrossJump((ForwardJumpPlacementVerdict)verdict));
+        }
+
+        /// <summary>
+        /// Warp to Time from flight leaves the flight first. In physics the driver of the flown
+        /// ship and of its loaded neighbours only tracks the rigidbody, which the hold gate reads
+        /// as not in orbit.
+        /// </summary>
+        [Fact]
+        public void ALoadedShipIsJudgedAsTheUnloadedShipTheJumpWillFind()
+        {
+            var intoTheGround = new ForwardJumpOrbitFacts
+            {
+                Mode = OrbitDriver.UpdateMode.TRACK_Phys, Eccentricity = 0.5, PeriapsisRadius = 300000.0,
+                ApoapsisRadius = 900000.0, BodyRadius = 600000.0, SphereOfInfluence = 84159286.0, TargetUT = T0,
+                HasPatchSolver = true,
+            };
+            Assert.False(TimeJumpManager.NeedsPathAcrossJump(
+                TimeJumpManager.DecideForwardJumpPlacement(intoTheGround, out _)));
+
+            ForwardJumpOrbitFacts loaded = TimeJumpManager.AsUnloaded(intoTheGround, loaded: true);
+            Assert.False(loaded.HasPatchSolver);
+            Assert.True(TimeJumpManager.NeedsPathAcrossJump(TimeJumpManager.DecideForwardJumpPlacement(loaded, out _)));
+
+            // An unloaded ship's mode is stock's own answer (IDLE on the ground) and stays.
+            intoTheGround.Mode = OrbitDriver.UpdateMode.IDLE;
+            Assert.Equal(OrbitDriver.UpdateMode.IDLE, TimeJumpManager.AsUnloaded(intoTheGround, loaded: false).Mode);
+        }
+
+        // ---- the live guards in front of a deletion ----
+
+        /// <summary>
+        /// The skips a ship has to pass before its path may cost it its life, each a condition of
+        /// its own that ends the ship's turn, all of them before the ship is taken up.
+        /// </summary>
+        [Fact]
+        public void NoGhostNoDroneAndNoShipOnTheGroundIsEverFollowed()
+        {
+            string body = MethodBody("OtherShipPaths", "List<Vessel> CollectShipsToFollow");
+            int firstTakenUp = body.IndexOf("byPriority[0].Insert(0, v)", StringComparison.Ordinal);
+            Assert.True(firstTakenUp > 0 && firstTakenUp < body.IndexOf("].Add(v)", StringComparison.Ordinal));
+
+            var skips = new List<string>();
+            foreach (string condition in SourceScanText.IfConditions(body.Substring(0, firstTakenUp)))
+            {
+                int at = body.IndexOf("if (" + condition + ")", StringComparison.Ordinal);
+                if (Regex.IsMatch(body.Substring(at + condition.Length + 5), @"^\s*continue\s*;"))
+                    skips.Add(condition);
+            }
+            Assert.Equal(new[]
+            {
+                "v == null || v.state == Vessel.State.DEAD",
+                "v.loaded && !includeLoaded",
+                "v.LandedOrSplashed",
+                "v.orbitDriver == null || v.orbit == null || v.orbit.referenceBody == null",
+                "GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)",
+            }, skips);
+        }
+
+        /// <summary>The fate asks the held-ship rule about this very ship, and only a ship with
+        /// the fate Lost reaches the one place that deletes.</summary>
+        [Fact]
+        public void EveryDeletionPassesTheHeldShipRule()
+        {
+            Assert.Contains(
+                "result.Fates.Add(DecideShipPathEnd(plan, v.vesselType, () => IsHeldFromLoss(v, ",
+                Regex.Replace(MethodBody("OtherShipPaths", "OtherShipPlans PlanOtherShips"), @"\s+", " "));
+            Assert.Contains("if (e.Lost) ApplyShipLoss(",
+                Regex.Replace(MethodBody("OtherShipPaths", "void CarryUnloadedShipsAcrossJump"), @"\s+", " "));
+
+            string all = PreparedSource("OtherShipPaths") + PreparedSource("ShipLosses");
+            Assert.Equal(2, Regex.Matches(all, @"\bApplyShipLoss\s*\(").Count);
+            Assert.Single(Regex.Matches(all, @"\.\s*MurderCrew\s*\("));
+            Assert.Single(Regex.Matches(all, @"\.\s*Die\s*\("));
+        }
+
+        /// <summary>
+        /// A ship whose removal threw may have lost its crew already, so the message names it
+        /// too. Outside flight no onVesselWillDestroy handler notes the departure.
+        /// </summary>
+        [Fact]
+        public void ALossIsToldEvenWhenTheRemovalThrew_AndNotedOutsideFlight()
+        {
+            string body = Regex.Replace(MethodBody("ShipLosses", "void ApplyShipLoss"), @"\s+", " ");
+            Assert.Matches(@"catch \(Exception ex\) \{ threw = true;", body);
+            Assert.Contains("if (gone || threw) lost.Add(loss);", body);
+            Assert.Contains("if (gone && HighLogic.LoadedScene != GameScenes.FLIGHT) ShipLostNote?.Invoke(v, ", body);
+        }
+
+        private static string PreparedSource(string part)
+        {
+            return SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(Path.GetFullPath(
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "Parsek",
+                    "Controllers", "TimeJumpManager." + part + ".cs"))));
+        }
+
+        private static string MethodBody(string part, string signature)
+        {
+            string source = PreparedSource(part);
+            int at = source.IndexOf(signature + "(", StringComparison.Ordinal);
+            Assert.True(at >= 0, "no method " + signature);
+            return SourceScanText.BraceMatchedBlock(source, source.IndexOf('{', at));
         }
 
         [Fact]

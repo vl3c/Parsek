@@ -9,7 +9,9 @@ CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI): one screen message joins (3.14, **108** produ
 `and N more`, one per jump that lost a ship (`TimeJumpManager.CarryUnloadedShipsAcrossJump`). The
 bodies of three existing confirm dialogs (3.12: `ParsekWarpToTimeConfirm` for a forward warp,
 `ParsekFastForwardConfirm`, `ParsekMissionWarpToWindowConfirm`) start with `Will be lost on the way:
-<ship> (hits <body>).` when the jump would lose one (`TimeJumpManager.LossWarningBeforeJump`). No new
+<ship> (hits <body>).` when the jump would lose one (`TimeJumpManager.LossWarningBeforeJump`).
+Warp to Time leaves the flight first, so from flight it counts the ship you fly too and names it first:
+`<ship> with its crew (your ship, hits <body> on its present course)`. No new
 window, dialog, overlay or control.
 
 SURFACE CHANGE 2026-12-22, player words (todo PLAYER-TEXTS-DEVELOPER-WORDS): wording only. No
