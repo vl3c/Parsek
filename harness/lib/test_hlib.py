@@ -32642,6 +32642,40 @@ class RelaunchStepTests(unittest.TestCase):
         errs = self._errors([dict(self.LOAD, relaunchHoldFile="x.txt"), self.QUIT])
         self.assertTrue(any("only a relaunchAfter step" in e for e in errs), errs)
 
+    def _hold_errors(self, steps):
+        labels = {s["label"]: i for i, s in enumerate(steps) if "label" in s}
+        return hlib.validate_hold_file_steps(steps, labels)
+
+    def test_the_step_hold_takes_a_plain_path_and_an_earlier_handle(self):
+        listing = {"cmd": "ListHandles", "args": {"kind": "active"}, "label": "a",
+                   "expect": "OK"}
+        save = {"cmd": "SaveGame", "args": {"name": "quicksave"}, "expect": "OK"}
+        held = dict(save, holdFile="Parsek/Recordings/${a.bg0rec}.prec")
+        self.assertEqual([], self._hold_errors([self.LOAD, listing, held, self.QUIT]))
+        self.assertEqual([], self._hold_errors([dict(self.LOAD, holdFile="persistent.sfs")]))
+        for bad in ("", "/abs", "../up", "a\\b", "../${a.bg0rec}", "${a.}", "${runSave}", 3,
+                    None):
+            errs = self._hold_errors([self.LOAD, listing, dict(save, holdFile=bad)])
+            self.assertTrue(any("plain relative path" in e for e in errs), (bad, errs))
+        errs = self._hold_errors([self.LOAD, held, listing, self.QUIT])
+        self.assertTrue(any("not EARLIER" in e for e in errs), errs)
+        errs = self._hold_errors([{"phase": "mission", "holdFile": "a.txt"}])
+        self.assertTrue(any("mission-phase step" in e for e in errs), errs)
+
+    def test_the_step_hold_never_overlaps_a_hold_between_the_boots(self):
+        steps = [self.LOAD, self._abandon(relaunchHoldFile="a.txt"),
+                 dict(self.LOAD, holdFile="b.txt"), self.QUIT]
+        self.assertTrue(any("one file is held at a time" in e
+                            for e in self._hold_errors(steps)))
+        steps[1] = self._abandon()
+        self.assertEqual([], self._hold_errors(steps))
+
+    def test_validate_spec_reads_the_step_hold(self):
+        spec = load_spec("MRW-4-rewatch-crash-recovery.toml")
+        spec["driver"]["steps"][0]["holdFile"] = "../persistent.sfs"
+        res = hlib.validate_spec(spec, load_registry())
+        self.assertTrue(any("holdFile" in e for e in res.errors), res.errors)
+
     def test_mission_steps_and_autorun_are_refused(self):
         mission = {"phase": "mission", "expect": "MISSION-OK", "relaunchAfter": "kill"}
         errs = self._errors([self.LOAD, mission, self.LOAD, self.QUIT])

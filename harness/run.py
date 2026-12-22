@@ -3241,16 +3241,18 @@ def _open_exclusive(path: str):
 
 
 def hold_file(result: "DriveResult", save_dir: str, rel_path: str,
-              logger: "HarnessLogger") -> bool:
-    """Take the `relaunchHoldFile` of a relaunch step (hlib.RELAUNCH_HOLD_FILE_KEY). The drive
-    lets it go once the next boot's LoadGame answered, and on every way out of the drive."""
+              logger: "HarnessLogger", tag: str = "Relaunch",
+              when: str = "between the boots") -> bool:
+    """Take the `relaunchHoldFile` of a relaunch step (hlib.RELAUNCH_HOLD_FILE_KEY) or the
+    `holdFile` of a step (hlib.HOLD_FILE_KEY). The drive lets it go once the next step it
+    drives answered, and on every way out of the drive."""
     path = os.path.join(save_dir, *rel_path.split("/"))
     try:
         result.held_file = _open_exclusive(path)
     except OSError as ex:
-        logger.warn("Relaunch", "file NOT held path=%s (%s)" % (path, ex))
+        logger.warn(tag, "file NOT held path=%s (%s)" % (path, ex))
         return False
-    logger.info("Relaunch", "holding a file between the boots path=%s" % path)
+    logger.info(tag, "holding a file %s path=%s" % (when, path))
     return True
 
 
@@ -3439,7 +3441,11 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
         # only dot-less form, so the two can never contend for the same token). A
         # substituted value is re-encoded by format_command_line below, so a captured
         # id round-trips byte-exact and a value with spaces stays one wire token.
+        # A `holdFile` path rides the same substitution, under its own key, off the wire.
+        if hlib.HOLD_FILE_KEY in step:
+            args[hlib.HOLD_FILE_KEY] = step[hlib.HOLD_FILE_KEY]
         args, substitutions, unresolved = hlib.substitute_step_args(args, capture_store)
+        held_rel = args.pop(hlib.HOLD_FILE_KEY, None)
         for sub in substitutions:
             logger.info("Drive", "substituted id=%s arg=%s ref=%s value=%s"
                         % (step_id, sub["arg"], sub["ref"], sub["value"]))
@@ -3477,6 +3483,9 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
             logger.info("Drive", "kill complete pids=%s" % result.killed_pids)
             return result
 
+        if held_rel:
+            hold_file(result, os.path.join(instance_dir, "saves", run_save_name), held_rel,
+                      logger, tag="Drive", when="for step id=%s" % step_id)
         line = format_command_line(step_id, verb, args)
         with open(commands_path, "a", encoding="utf-8") as fh:
             fh.write(line + "\n")

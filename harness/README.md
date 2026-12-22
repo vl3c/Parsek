@@ -3017,6 +3017,12 @@ step-level key `relaunchAfter`:
   opens that file with no sharing before it launches the next boot and lets it go once the
   next boot's `LoadGame` has answered (lane MRW-19: another program uses a file of the save).
   That `LoadGame` may expect `REJECTED`. The lock is real on Windows only.
+- `holdFile = "<path inside the save folder>"` on ANY seam step, one-boot lanes included
+  (optional): run.py opens that file with no sharing before it writes the step's command and
+  lets it go once the step has answered (lane QL-20: another program uses a recording's file
+  during a save, and during a load). The path may name a captured handle, for example
+  `Parsek/Recordings/${act.bg0rec}.prec`. A file that cannot be opened is a warning in the
+  harness log (`file NOT held`), so the lane must require the game's own line about it.
 
 Between the boots run.py moves `KSP.log` / `Player.log` aside (`KSP.boot1.log`), launches
 again exactly as the first time (same env, args, launch spacing, window handling) and

@@ -111,6 +111,9 @@ namespace Parsek
 
             rec.SidecarLoadFailed = false;
             rec.SidecarLoadFailureReason = null;
+            rec.SidecarUnreadableKept = false;
+            rec.SidecarUnreadableKeptPayloadSize = 0;
+            rec.SidecarUnreadableKeptCommittedCopy = null;
             rec.LoadedTrajectorySchemaGeneration = 0;
             rec.LoadedTrajectoryMagicTag = null;
             rec.LoadedTrajectorySchemaCompatible = false;
@@ -139,10 +142,528 @@ namespace Parsek
                 return false;
             }
 
+            // A file another program holds for a moment is read again within the load's shared
+            // wait budget (SidecarLockRetry). Some readers turn the refused open into an
+            // "invalid" or unresolved result, so the hold is confirmed on the files themselves.
+            int lockWaitedMs = 0;
+            for (int attempt = 1; ; attempt++)
+            {
+                bool ok = LoadRecordingFilesOnce(
+                    rec, out string precPath, out string vesselPath, out string ghostPath, out bool sawSharingViolation);
+                if (ok)
+                {
+                    if (attempt > 1 && !RecordingStore.SuppressLogging)
+                    {
+                        ParsekLog.Info("RecordingStore",
+                            $"LoadRecordingFiles: sidecar was held by another program; read on attempt " +
+                            $"{attempt.ToString(CultureInfo.InvariantCulture)} {FormatSidecarContext(rec)}");
+                    }
+                    return true;
+                }
+                if (!IsUnreadableSidecarFailureReason(rec.SidecarLoadFailureReason)
+                    || !(sawSharingViolation
+                        || SidecarLockRetry.IsHeldByAnotherProgram(precPath)
+                        || SidecarLockRetry.IsHeldByAnotherProgram(vesselPath)
+                        || SidecarLockRetry.IsHeldByAnotherProgram(ghostPath)))
+                {
+                    return false;
+                }
+                if (!SidecarLockRetry.TryWait(ref lockWaitedMs))
+                {
+                    if (!RecordingStore.SuppressLogging)
+                    {
+                        ParsekLog.Warn("RecordingStore",
+                            $"LoadRecordingFiles: sidecar still held by another program at the wait cap " +
+                            $"{FormatSidecarContext(rec)} reason={rec.SidecarLoadFailureReason} " +
+                            $"attempts={attempt.ToString(CultureInfo.InvariantCulture)} " +
+                            $"capMs={SidecarLockRetry.BudgetMs.ToString(CultureInfo.InvariantCulture)}");
+                    }
+                    return false;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Pure: a hydration failure that is a problem with the file itself (a read exception,
+        /// bytes the reader rejects, among them a file that does not even start with the
+        /// trajectory magic, which is what a zero-filled or torn head reads as; a named hash no
+        /// file on disk holds; a snapshot that does not decode), as opposed to a missing
+        /// trajectory, an id that names another recording, or a schema or format version
+        /// mismatch. A wait may cure one of these when another program held the file, and an
+        /// active or pending tree restore keeps such a recording rather than dropping it.
+        /// </summary>
+        internal static bool IsUnreadableSidecarFailureReason(string reason)
+        {
+            if (string.IsNullOrEmpty(reason))
+                return false;
+            return reason.StartsWith("exception:", StringComparison.Ordinal)
+                || string.Equals(reason, "trajectory-invalid", StringComparison.Ordinal)
+                || string.Equals(reason, "magic-mismatch", StringComparison.Ordinal)
+                || string.Equals(reason, "stale-sidecar-epoch", StringComparison.Ordinal)
+                || string.Equals(reason, "snapshot-vessel-invalid", StringComparison.Ordinal)
+                || string.Equals(reason, "snapshot-ghost-invalid", StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Pure: the size of a recording's recorded payload (points, orbit segments, track
+        /// sections and their frames and checkpoints, part, flag and segment events), compared
+        /// with the size at the keep (<see cref="Recording.SidecarUnreadableKeptPayloadSize"/>) to
+        /// tell whether flight data was recorded into a recording kept with unreadable files.
+        /// </summary>
+        internal static int PayloadSizeForUnreadableKeep(Recording rec)
+        {
+            if (rec == null)
+                return 0;
+            int size = (rec.Points?.Count ?? 0)
+                + (rec.OrbitSegments?.Count ?? 0)
+                + (rec.PartEvents?.Count ?? 0)
+                + (rec.FlagEvents?.Count ?? 0)
+                + (rec.SegmentEvents?.Count ?? 0);
+            if (rec.TrackSections != null)
+            {
+                for (int i = 0; i < rec.TrackSections.Count; i++)
+                {
+                    TrackSection section = rec.TrackSections[i];
+                    size += 1 + (section.frames?.Count ?? 0) + (section.checkpoints?.Count ?? 0)
+                        + (section.bodyFixedFrames?.Count ?? 0);
+                }
+            }
+            return size;
+        }
+
+        /// <summary>What a second read of an unreadable kept recording's files found.</summary>
+        internal enum UnreadableKeepOutcome
+        {
+            /// <summary>The trajectory read and is in memory again; the mark is cleared.</summary>
+            Read,
+            /// <summary>Another program still holds a file, or a loss was not to be settled: nothing changed.</summary>
+            Held,
+            /// <summary>No file holds the named trajectory in a readable form: nothing changed.</summary>
+            Gone,
+        }
+
+        /// <summary>
+        /// Reads the bytes a kept recording's save named once more (the head, or the retained
+        /// version holding the named hash), with the save's or the load's lock wait. Read: what the
+        /// files hold goes under what memory gathered since the keep (a trajectory keep's memory
+        /// holds only that; a snapshot keep's memory takes the snapshot it lacks) and the mark is
+        /// cleared. A snapshot that stays unreadable while the trajectory reads is a loss: with
+        /// <paramref name="settleLosses"/> its file is retired (kept as a retained version, no
+        /// longer named, so no later load fails on it) and <paramref name="snapshotLost"/> is true;
+        /// without it nothing changes. Never clears the mark on Held or Gone.
+        /// </summary>
+        internal static UnreadableKeepOutcome ReadUnreadableKeepAgain(
+            Recording rec, string precPath, string vesselPath, string ghostPath, bool settleLosses,
+            out string reasonNow, out int itemsFromFiles, out bool snapshotLost)
+        {
+            reasonNow = null;
+            itemsFromFiles = 0;
+            snapshotLost = false;
+            var scratch = new Recording
+            {
+                RecordingId = rec.RecordingId,
+                TreeId = rec.TreeId,
+                VesselName = rec.VesselName,
+                RecordingFormatVersion = rec.RecordingFormatVersion,
+                RecordingSchemaGeneration = rec.RecordingSchemaGeneration,
+                SidecarEpoch = rec.SidecarEpoch,
+                PrecHash = rec.PrecHash,
+                VesselSnapshotHash = rec.VesselSnapshotHash,
+                GhostSnapshotHash = rec.GhostSnapshotHash,
+                GhostSnapshotMode = rec.GhostSnapshotMode,
+            };
+
+            bool read;
+            bool blocked;
+            int lockWaitedMs = 0;
+            while (true)
+            {
+                // Resolved per attempt: a held head cannot be hashed, so only the attempt after the
+                // hold can tell whether the head or a retained version holds the named bytes.
+                string readPrec = NamedReadPath(precPath, rec.RecordingId, SidecarKind.Prec, rec.PrecHash);
+                string readVessel = NamedReadPath(vesselPath, rec.RecordingId, SidecarKind.Vessel, rec.VesselSnapshotHash);
+                string readGhost = NamedReadPath(ghostPath, rec.RecordingId, SidecarKind.Ghost, rec.GhostSnapshotHash);
+                ClearSidecarLoadFailure(scratch);
+                bool sawSharingViolation = false;
+                try
+                {
+                    read = LoadRecordingFilesFromPathsInternal(scratch, readPrec, readVessel, readGhost);
+                }
+                catch (Exception ex)
+                {
+                    sawSharingViolation = ex is IOException io && FileIOUtils.IsSharingViolation(io);
+                    MarkSidecarLoadFailure(scratch, "exception:" + ex.GetType().Name);
+                    read = false;
+                }
+                blocked = false;
+                if (read)
+                    break;
+                bool fileProblem = IsUnreadableSidecarFailureReason(scratch.SidecarLoadFailureReason);
+                bool held = fileProblem
+                    && (sawSharingViolation
+                        || SidecarLockRetry.IsHeldByAnotherProgram(readPrec)
+                        || SidecarLockRetry.IsHeldByAnotherProgram(readVessel)
+                        || SidecarLockRetry.IsHeldByAnotherProgram(readGhost));
+                blocked = held
+                    || (fileProblem
+                        && (SidecarLockRetry.ExistsButCannotBeOpened(readPrec)
+                            || SidecarLockRetry.ExistsButCannotBeOpened(readVessel)
+                            || SidecarLockRetry.ExistsButCannotBeOpened(readGhost)));
+                if (!held || !SidecarLockRetry.TryWait(ref lockWaitedMs))
+                    break;
+            }
+
+            reasonNow = scratch.SidecarLoadFailureReason;
+            if (blocked)
+                return UnreadableKeepOutcome.Held;
+            // The snapshots are read after the whole trajectory, so a snapshot failure means the
+            // trajectory in the scratch recording is complete.
+            bool snapshotUnreadable = !read && reasonNow != null
+                && reasonNow.StartsWith("snapshot-", StringComparison.Ordinal);
+            if (!read && !snapshotUnreadable)
+                return UnreadableKeepOutcome.Gone;
+            if (snapshotUnreadable && !settleLosses)
+                return UnreadableKeepOutcome.Held;
+
+            if (!IsSnapshotKeep(rec))
+            {
+                // Memory holds only what was recorded since the keep. Whatever the files hold
+                // from where that starts on (a predicted ending a takeover would have dropped,
+                // a tail a quickload would have cut) is cut first, as the session would have
+                // cut it had the files been in memory.
+                itemsFromFiles = PutTrajectoryUnder(rec, scratch);
+            }
+            TakeSnapshotsOrRetire(rec, scratch, vesselPath, ghostPath, retireUnreadable: snapshotUnreadable);
+            if (snapshotUnreadable)
+            {
+                snapshotLost = true;
+                rec.MarkFilesDirty();
+            }
             ClearSidecarLoadFailure(rec);
-            string precPath = null;
-            string vesselPath = null;
-            string ghostPath = null;
+            return UnreadableKeepOutcome.Read;
+        }
+
+        /// <summary>
+        /// Puts the trajectory of <paramref name="earlier"/> (cut where <paramref name="rec"/>'s own
+        /// data starts, so it is changed) in front of what <paramref name="rec"/> holds. Returns the
+        /// number of items put there.
+        /// </summary>
+        private static int PutTrajectoryUnder(Recording rec, Recording earlier)
+        {
+            double memoryStartUT = EarliestPayloadUT(rec);
+            if (!double.IsNaN(memoryStartUT))
+            {
+                ParsekScenario.TrimRecordingPastUT(earlier, memoryStartUT);
+                earlier.Points.RemoveAll(p => p.ut >= memoryStartUT);
+            }
+            rec.Points.InsertRange(0, earlier.Points);
+            rec.OrbitSegments.InsertRange(0, earlier.OrbitSegments);
+            rec.TrackSections.InsertRange(0, earlier.TrackSections);
+            rec.PartEvents.InsertRange(0, earlier.PartEvents);
+            rec.FlagEvents.InsertRange(0, earlier.FlagEvents);
+            rec.SegmentEvents.InsertRange(0, earlier.SegmentEvents);
+            return PayloadSizeForUnreadableKeep(earlier);
+        }
+
+        /// <summary>
+        /// The committed recording <paramref name="rec"/> is a copy of (a committed flight resumed
+        /// in place), when it holds its trajectory; else null. One that itself waits for its files
+        /// reads them again first. After the merge the committed row is <paramref name="rec"/>
+        /// itself, so the copy the commit set aside answers
+        /// (<see cref="Recording.SidecarUnreadableKeptCommittedCopy"/>).
+        /// </summary>
+        internal static Recording FindWholeCommittedCopy(Recording rec)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.RecordingId) || string.IsNullOrEmpty(rec.TreeId))
+                return null;
+            List<RecordingTree> trees = RecordingStore.CommittedTrees;
+            for (int i = 0; i < trees.Count; i++)
+            {
+                if (trees[i]?.Recordings == null
+                    || !string.Equals(trees[i].Id, rec.TreeId, StringComparison.Ordinal)
+                    || !trees[i].Recordings.TryGetValue(rec.RecordingId, out Recording copy)
+                    || copy == null || ReferenceEquals(copy, rec))
+                    continue;
+                Recording whole = WholeCopyOf(copy);
+                if (whole != null)
+                    return whole;
+            }
+            return rec.SidecarUnreadableKeptCommittedCopy != null
+                ? WholeCopyOf(rec.SidecarUnreadableKeptCommittedCopy)
+                : null;
+        }
+
+        /// <summary>
+        /// The commit is about to replace <paramref name="committedCopy"/> with
+        /// <paramref name="rec"/>, whose files are still held: a copy of it is set aside on
+        /// <paramref name="rec"/> for the save that finds those files damaged.
+        /// </summary>
+        internal static void SetCommittedCopyAside(Recording rec, Recording committedCopy)
+        {
+            rec.SidecarUnreadableKeptCommittedCopy =
+                Recording.DeepClone(WholeCopyOf(committedCopy) ?? committedCopy);
+        }
+
+        /// <summary>
+        /// <paramref name="copy"/> when it holds its trajectory. A row that an earlier merge
+        /// committed while its files were held holds only what was flown for that merge: then a new
+        /// copy with the data that merge set aside under it. Null when neither is whole.
+        /// </summary>
+        private static Recording WholeCopyOf(Recording copy)
+        {
+            if (HoldsItsTrajectory(copy))
+                return copy;
+            Recording earlier = copy.SidecarUnreadableKeptCommittedCopy;
+            if (earlier == null || !HoldsItsTrajectory(earlier))
+                return null;
+            Recording joined = Recording.DeepClone(copy);
+            TakeCommittedDataUnder(joined, earlier, null, null);
+            ClearSidecarLoadFailure(joined);
+            return joined;
+        }
+
+        /// <summary>
+        /// Puts the trajectory of <paramref name="committedCopy"/> under what <paramref name="rec"/>
+        /// holds, and gives it the snapshots it lacks. Each part taken brings its hash: the bytes
+        /// <paramref name="rec"/> named are gone, so until its next write lands a save has to name
+        /// the committed ones.
+        /// </summary>
+        private static void TakeCommittedDataUnder(
+            Recording rec, Recording committedCopy, string vesselPath, string ghostPath)
+        {
+            Recording data = Recording.DeepClone(committedCopy);
+            PutTrajectoryUnder(rec, data);
+            rec.PrecHash = committedCopy.PrecHash;
+            bool lacksVessel = rec.VesselSnapshot == null;
+            bool lacksGhost = rec.GhostVisualSnapshot == null;
+            TakeSnapshotsOrRetire(rec, data, vesselPath, ghostPath, retireUnreadable: false);
+            if (lacksVessel && rec.VesselSnapshot != null)
+                rec.VesselSnapshotHash = committedCopy.VesselSnapshotHash;
+            if (lacksGhost && rec.GhostVisualSnapshot != null)
+                rec.GhostSnapshotHash = committedCopy.GhostSnapshotHash;
+        }
+
+        /// <summary>
+        /// True when what <paramref name="rec"/> recorded before the keep is only in its files:
+        /// memory holds nothing but what was recorded since.
+        /// </summary>
+        internal static bool TrajectoryIsOnlyInItsFiles(Recording rec)
+        {
+            return rec != null && rec.SidecarUnreadableKept && !IsSnapshotKeep(rec);
+        }
+
+        private static bool IsSnapshotKeep(Recording rec)
+        {
+            return rec.SidecarLoadFailureReason != null
+                && rec.SidecarLoadFailureReason.StartsWith("snapshot-", StringComparison.Ordinal);
+        }
+
+        private static bool HoldsItsTrajectory(Recording copy)
+        {
+            if (copy.SidecarUnreadableKept)
+                ReadUnreadableKeepAgain(copy, settleLosses: false, out _, out _);
+            return !copy.SidecarLoadFailed && !double.IsNaN(EarliestPayloadUT(copy));
+        }
+
+        /// <summary><see cref="ReadUnreadableKeepAgain(Recording, string, string, string, bool, out string, out int, out bool)"/>
+        /// over the recording's own files in the current save.</summary>
+        internal static UnreadableKeepOutcome ReadUnreadableKeepAgain(
+            Recording rec, bool settleLosses, out string reasonNow, out bool snapshotLost)
+        {
+            return ReadUnreadableKeepAgain(rec,
+                RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildTrajectoryRelativePath(rec.RecordingId)),
+                RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildVesselSnapshotRelativePath(rec.RecordingId)),
+                RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildGhostSnapshotRelativePath(rec.RecordingId)),
+                settleLosses, out reasonNow, out _, out snapshotLost);
+        }
+
+        /// <summary>
+        /// A kept recording whose named trajectory is gone is about to be written with what memory
+        /// holds. When it continues a committed recording that is whole, that one's trajectory goes
+        /// under the new data, because the merge replaces the committed row with this one. It takes
+        /// the snapshots its files still hold (else the committed ones), and a snapshot that does
+        /// not decode is retired, so no later load fails on it. Then the mark is cleared. Returns
+        /// true when a committed copy gave its data.
+        /// </summary>
+        internal static bool GiveUpLostTrajectoryOfUnreadableKeep(Recording rec, string vesselPath, string ghostPath)
+        {
+            Recording committedCopy = FindWholeCommittedCopy(rec);
+            rec.PrecHash = null;
+            var scratch = new Recording { RecordingId = rec.RecordingId, GhostSnapshotMode = rec.GhostSnapshotMode };
+            try
+            {
+                LoadSnapshotSidecarsFromPaths(scratch,
+                    NamedReadPath(vesselPath, rec.RecordingId, SidecarKind.Vessel, rec.VesselSnapshotHash),
+                    NamedReadPath(ghostPath, rec.RecordingId, SidecarKind.Ghost, rec.GhostSnapshotHash));
+                TakeSnapshotsOrRetire(rec, scratch, vesselPath, ghostPath, retireUnreadable: true);
+            }
+            catch (Exception ex)
+            {
+                if (!RecordingStore.SuppressLogging)
+                    ParsekLog.Warn("RecordingStore",
+                        $"Snapshots of kept recording {rec.RecordingId} not read: ex={FormatExceptionForSidecarLog(ex)}");
+            }
+            if (committedCopy != null)
+                TakeCommittedDataUnder(rec, committedCopy, vesselPath, ghostPath);
+            ClearSidecarLoadFailure(rec);
+            rec.MarkFilesDirty();
+            return committedCopy != null;
+        }
+
+        private static void TakeSnapshotsOrRetire(
+            Recording rec, Recording scratch, string vesselPath, string ghostPath, bool retireUnreadable)
+        {
+            if (rec.VesselSnapshot == null && scratch.VesselSnapshot != null)
+                rec.VesselSnapshot = scratch.VesselSnapshot;
+            if (rec.GhostVisualSnapshot == null && scratch.GhostVisualSnapshot != null)
+            {
+                rec.GhostVisualSnapshot = scratch.GhostVisualSnapshot;
+                rec.GhostSnapshotMode = scratch.GhostSnapshotMode;
+            }
+            if (!retireUnreadable)
+                return;
+            if (rec.VesselSnapshot == null && RetireUnreadableSnapshot(rec, vesselPath, SidecarKind.Vessel))
+                rec.VesselSnapshotHash = null;
+            if (rec.GhostVisualSnapshot == null && RetireUnreadableSnapshot(rec, ghostPath, SidecarKind.Ghost))
+                rec.GhostSnapshotHash = null;
+        }
+
+        /// <summary><see cref="GiveUpLostTrajectoryOfUnreadableKeep(Recording, string, string)"/> over
+        /// the recording's own files in the current save.</summary>
+        internal static bool GiveUpLostTrajectoryOfUnreadableKeep(Recording rec)
+        {
+            return GiveUpLostTrajectoryOfUnreadableKeep(rec,
+                RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildVesselSnapshotRelativePath(rec.RecordingId)),
+                RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildGhostSnapshotRelativePath(rec.RecordingId)));
+        }
+
+        /// <summary>
+        /// Takes an unreadable snapshot head off its name, kept as a retained version, so the
+        /// recording's next save can stop naming it: a named snapshot that does not decode sets a
+        /// committed tree aside on every cold load. False (and still named) when the file could not
+        /// be moved.
+        /// </summary>
+        private static bool RetireUnreadableSnapshot(Recording rec, string path, SidecarKind kind)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return true;
+            try
+            {
+                SidecarFileCommitBatch.Apply(new List<SidecarFileCommitBatch.StagedChange>
+                {
+                    SidecarFileCommitBatch.RetainedDelete(path, rec.RecordingId, kind),
+                }, () => RecordingStore.SuppressLogging);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                if (!RecordingStore.SuppressLogging)
+                    ParsekLog.Warn("RecordingStore",
+                        $"Unreadable snapshot not retired: rec={rec.RecordingId} kind={SidecarVersions.Label(kind)} " +
+                        $"path='{FormatPathForSidecarLog(path)}' ex={FormatExceptionForSidecarLog(ex)}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Before the first write of a recording kept with unreadable files into which something
+        /// was recorded since (<see cref="Recording.SidecarUnreadableKept"/>), reads its files
+        /// again (<see cref="ReadUnreadableKeepAgain"/>). Returns true when the write may go
+        /// ahead: they read and are joined, or the named bytes are gone and the write saves what
+        /// memory holds (the unreadable head is kept as a retained version by the write). Returns
+        /// false to skip it while a file cannot be opened; the next write tries again.
+        /// </summary>
+        internal static bool ResolveUnreadableKeepBeforeWrite(
+            Recording rec, int payload, string precPath, string vesselPath, string ghostPath)
+        {
+            string reason = rec.SidecarLoadFailureReason;
+            int recordedSince = payload - rec.SidecarUnreadableKeptPayloadSize;
+            UnreadableKeepOutcome outcome = ReadUnreadableKeepAgain(
+                rec, precPath, vesselPath, ghostPath, settleLosses: true,
+                out string reasonNow, out int fromFiles, out bool snapshotLost);
+            if (outcome == UnreadableKeepOutcome.Read)
+            {
+                if (!RecordingStore.SuppressLogging)
+                {
+                    ParsekLog.Warn("RecordingStore",
+                        $"SaveRecordingFiles: recording {rec.RecordingId} kept although its files could not be read " +
+                        $"(reason='{reason ?? "<none>"}') was recorded into since; its files read now and their " +
+                        $"{fromFiles.ToString(CultureInfo.InvariantCulture)} item(s) go under the " +
+                        $"{recordedSince.ToString(CultureInfo.InvariantCulture)} " +
+                        $"recorded since (snapshotLost={snapshotLost})");
+                }
+                return true;
+            }
+
+            if (outcome == UnreadableKeepOutcome.Held)
+            {
+                if (!RecordingStore.SuppressLogging)
+                {
+                    ParsekLog.WarnRateLimited("RecordingStore", "unreadable-kept-held|" + rec.RecordingId,
+                        $"SaveRecordingFiles: recording {rec.RecordingId} kept although its files could not be read " +
+                        "was recorded into since, but its files are still held by another program: not written, " +
+                        "the next write tries again");
+                }
+                return false;
+            }
+
+            bool fromCommittedCopy = GiveUpLostTrajectoryOfUnreadableKeep(rec, vesselPath, ghostPath);
+            if (!RecordingStore.SuppressLogging)
+            {
+                ParsekLog.Warn("RecordingStore",
+                    $"SaveRecordingFiles: recording {rec.RecordingId} kept although its files could not be read " +
+                    $"(reason='{reason ?? "<none>"}') was recorded into since, and no file holds the bytes its save " +
+                    $"named in a readable form (now '{reasonNow ?? "<none>"}'): writing what " +
+                    $"memory holds (committedCopyUnderIt={fromCommittedCopy}); the unreadable file is kept as a retained version");
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: the earliest UT any recorded item of <paramref name="rec"/> holds (points, orbit
+        /// segment and track section starts, part, flag and segment events), or NaN when it
+        /// holds none.
+        /// </summary>
+        internal static double EarliestPayloadUT(Recording rec)
+        {
+            double earliest = double.NaN;
+            void Take(double ut)
+            {
+                if (!double.IsNaN(ut) && !double.IsInfinity(ut) && (double.IsNaN(earliest) || ut < earliest))
+                    earliest = ut;
+            }
+            if (rec == null)
+                return earliest;
+            if (rec.Points != null) for (int i = 0; i < rec.Points.Count; i++) Take(rec.Points[i].ut);
+            if (rec.OrbitSegments != null) for (int i = 0; i < rec.OrbitSegments.Count; i++) Take(rec.OrbitSegments[i].startUT);
+            if (rec.TrackSections != null) for (int i = 0; i < rec.TrackSections.Count; i++) Take(rec.TrackSections[i].startUT);
+            if (rec.PartEvents != null) for (int i = 0; i < rec.PartEvents.Count; i++) Take(rec.PartEvents[i].ut);
+            if (rec.FlagEvents != null) for (int i = 0; i < rec.FlagEvents.Count; i++) Take(rec.FlagEvents[i].ut);
+            if (rec.SegmentEvents != null) for (int i = 0; i < rec.SegmentEvents.Count; i++) Take(rec.SegmentEvents[i].ut);
+            return earliest;
+        }
+
+        /// <summary>
+        /// The path that holds the bytes <paramref name="namedHash"/> names: the head when it
+        /// holds them (or no hash is named), else the retained version, else the head.
+        /// </summary>
+        private static string NamedReadPath(string headPath, string recordingId, SidecarKind kind, string namedHash)
+        {
+            if (string.IsNullOrEmpty(headPath) || string.IsNullOrEmpty(namedHash))
+                return headPath;
+            SidecarResolution r = SidecarVersionResolution.Resolve(headPath, recordingId, kind, namedHash);
+            return r.Source == SidecarResolveSource.Unresolved ? headPath : r.ReadPath;
+        }
+
+        private static bool LoadRecordingFilesOnce(
+            Recording rec, out string precPath, out string vesselPath, out string ghostPath,
+            out bool sawSharingViolation)
+        {
+            ClearSidecarLoadFailure(rec);
+            precPath = null;
+            vesselPath = null;
+            ghostPath = null;
+            sawSharingViolation = false;
             try
             {
                 precPath = RecordingPaths.ResolveSaveScopedPath(
@@ -155,6 +676,7 @@ namespace Parsek
             }
             catch (Exception ex)
             {
+                sawSharingViolation = ex is IOException io && FileIOUtils.IsSharingViolation(io);
                 MarkSidecarLoadFailure(rec, "exception:" + ex.GetType().Name);
                 if (!RecordingStore.SuppressLogging)
                 {
@@ -1172,6 +1694,36 @@ namespace Parsek
                 rec, prec.ReadPath, vessel.ReadPath, ghost.ReadPath, out reason);
         }
 
+        /// <summary>
+        /// True when the files memory names for <paramref name="rec"/> are still on disk, as heads or
+        /// retained versions; a head that cannot be opened right now counts as there. False without
+        /// a named trajectory, and for a recording kept because the bytes it names did not read.
+        /// </summary>
+        internal static bool NamesFilesStillOnDisk(Recording rec)
+        {
+            if (rec == null || rec.SidecarUnreadableKept || string.IsNullOrEmpty(rec.PrecHash)
+                || !RecordingPaths.ValidateRecordingId(rec.RecordingId))
+                return false;
+            string id = rec.RecordingId;
+            return NamedBytesStillOnDisk(id, SidecarKind.Prec, rec.PrecHash,
+                    RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildTrajectoryRelativePath(id)))
+                && NamedBytesStillOnDisk(id, SidecarKind.Vessel, rec.VesselSnapshotHash,
+                    RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildVesselSnapshotRelativePath(id)))
+                && NamedBytesStillOnDisk(id, SidecarKind.Ghost, rec.GhostSnapshotHash,
+                    RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildGhostSnapshotRelativePath(id)));
+        }
+
+        private static bool NamedBytesStillOnDisk(string id, SidecarKind kind, string namedHash, string headPath)
+        {
+            return SidecarVersionResolution.Resolve(headPath, id, kind, namedHash).Source
+                    != SidecarResolveSource.Unresolved
+                || SidecarLockRetry.ExistsButCannotBeOpened(headPath);
+        }
+
+        /// <summary>The currency check's reason for a file still held by another program at the
+        /// wait cap: nothing is known about its bytes.</summary>
+        internal const string HeldByAnotherProgramReason = "held-by-another-program";
+
         internal static bool AreRecordingFilesCurrentAtPaths(
             Recording rec, string precPath, string vesselPath, string ghostPath, out string reason)
         {
@@ -1189,8 +1741,32 @@ namespace Parsek
                 return false;
             }
 
+            // A file another program holds cannot be checked: wait for it like the write and the
+            // load do. Read before it is free, the trajectory probe throws, which would end the
+            // whole save.
+            int lockWaitedMs = 0;
+            if (!SidecarLockRetry.WaitUntilFree(precPath, ref lockWaitedMs)
+                || !SidecarLockRetry.WaitUntilFree(vesselPath, ref lockWaitedMs)
+                || !SidecarLockRetry.WaitUntilFree(ghostPath, ref lockWaitedMs))
+            {
+                reason = HeldByAnotherProgramReason;
+                return false;
+            }
+
             TrajectorySidecarProbe trajectoryProbe;
-            if (!TryProbeTrajectorySidecar(precPath, out trajectoryProbe))
+            bool probed;
+            try
+            {
+                probed = TryProbeTrajectorySidecar(precPath, out trajectoryProbe);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                reason = ex is IOException io && SidecarLockRetry.IsSharingOrLockViolation(io)
+                    ? HeldByAnotherProgramReason
+                    : "trajectory-unreadable:" + ex.GetType().Name;
+                return false;
+            }
+            if (!probed)
             {
                 reason = "trajectory-invalid";
                 return false;
@@ -1590,6 +2166,31 @@ namespace Parsek
             // SidecarEpoch — they remain authoritative until either the recorder
             // rebinds (TryRestoreActiveTreeNode salvage path clears the flag) or
             // the user invokes a destructive recording-deletion path.
+            // A recording a restore kept although its files could not be read
+            // (Recording.SidecarUnreadableKept): while nothing new was recorded into it, its
+            // files are the only copy of its data, so no write replaces them. It stays dirty; its
+            // save node keeps naming the epoch and hashes of those files. Once something was
+            // added to it (the player flew it, the background recorder sampled it, a finalize
+            // appended a tail), its files are read again first: what they hold goes under what
+            // memory gathered, so the write loses neither (ResolveUnreadableKeepBeforeWrite).
+            if (rec.SidecarUnreadableKept)
+            {
+                int payload = PayloadSizeForUnreadableKeep(rec);
+                if (payload == rec.SidecarUnreadableKeptPayloadSize)
+                {
+                    if (!RecordingStore.SuppressLogging)
+                    {
+                        ParsekLog.WarnRateLimited("RecordingStore", "unreadable-kept-write|" + rec.RecordingId,
+                            $"SaveRecordingFiles: skipping write for {rec.RecordingId} " +
+                            $"(kept although its files could not be read, reason='{rec.SidecarLoadFailureReason ?? "<none>"}') " +
+                            "- its files stay as they are for a later load to read");
+                    }
+                    return true;
+                }
+                if (!ResolveUnreadableKeepBeforeWrite(rec, payload, precPath, vesselPath, ghostPath))
+                    return true;
+            }
+
             if (ShouldSkipSaveToPreserveStaleSidecar(rec))
             {
                 if (!RecordingStore.SuppressLogging)
