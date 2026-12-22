@@ -54,7 +54,7 @@ namespace Parsek.Tests
             Recording rec = ReaimedTrajectoryTests.LandingMember();
             var window = new ReaimedTrajectory(rec, new List<OrbitSegment>(rec.OrbitSegments), null,
                 30.0, "Eve", "Eve", 1000.0);
-            var positioner = new ParsekFlightGhostPositioner(null);
+            var positioner = new ParsekFlightGhostPositioner(null, null);
 
             // Section 4 covers [1346.5, 1685], altitude 1.5e6 to 1.4e6 m over one spot.
             foreach (double f in new[] { 0.0, 0.25, 0.5, 0.99 })
@@ -72,7 +72,7 @@ namespace Parsek.Tests
             InstallEve();
             Recording rec = ReaimedTrajectoryTests.LandingMember();
             var segments = new List<OrbitSegment>(rec.OrbitSegments);
-            var positioner = new ParsekFlightGhostPositioner(null);
+            var positioner = new ParsekFlightGhostPositioner(null, null);
             var landing = new ReaimedTrajectory(rec, segments, null, 30.0, "Eve", "Eve", 1000.0);
             // The gap before the short checkpoint: no section, no conic.
             Assert.False(positioner.TryResolveLandingTurnSectionWorldPosition(landing, 1345.4, null, out _));

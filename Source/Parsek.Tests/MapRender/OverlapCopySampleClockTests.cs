@@ -49,7 +49,7 @@ namespace Parsek.Tests.MapRender
             ShadowRenderDriver.Reset();
             GhostMapPresence.ResetForTesting();
             RecordingStore.ResetForTesting();
-            GhostMapPresence.FindBodyByNameForTesting = null;
+            GhostMapVessels.FindBodyByNameForTesting = null;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -407,7 +407,7 @@ namespace Parsek.Tests.MapRender
         [UnityEntryFact]
         public void Sweep_CopyPastItsFirstSegment_IsReseededOnTheNextOne()
         {
-            GhostMapPresence.FindBodyByNameForTesting = name =>
+            GhostMapVessels.FindBodyByNameForTesting = name =>
                 StateVectorOrbitUpdateCharacterizationTests.Alive(
                     TestBodyRegistry.CreateBody(name, 138000.0, 2.1e10));
             var rec = FlyBy();
@@ -429,7 +429,7 @@ namespace Parsek.Tests.MapRender
         [UnityEntryFact]
         public void Sweep_ASegmentTheResolverDeclines_IsAskedAboutOnce()
         {
-            GhostMapPresence.FindBodyByNameForTesting = name =>
+            GhostMapVessels.FindBodyByNameForTesting = name =>
                 StateVectorOrbitUpdateCharacterizationTests.Alive(
                     TestBodyRegistry.CreateBody(name, 138000.0, 2.1e10));
             var rec = FlyBy();

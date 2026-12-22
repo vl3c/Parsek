@@ -237,7 +237,7 @@ namespace Parsek.Tests
         private void PatchPersistentWrite(string saveGamePrefix)
         {
             Prefix(typeof(ParsekScenario).GetMethod("TryLoadCarryForwardSourceParsekNode", S), nameof(FakeNode));
-            Prefix(typeof(RevertInterceptor).GetMethod("FindParsekScenarioProtoNode", S), nameof(FakeNode));
+            Prefix(typeof(ScenarioNodeLookup).GetMethod("FindInProtoList", S), nameof(FakeNode));
             Prefix(typeof(RevertInterceptor).GetMethod("SpliceLiveParsekScenarioNode", S), nameof(NoRefusal));
             Prefix(typeof(GamePersistence).GetMethod("SaveGame",
                 new[] { typeof(Game), typeof(string), typeof(string), typeof(SaveMode) }), saveGamePrefix);
