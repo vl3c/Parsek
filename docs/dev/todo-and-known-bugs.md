@@ -630,6 +630,17 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
+## REAIM-MOON-LAUNCH: a looped mission from the Mun or Minmus to another planet is not aimed, or is aimed with its start out of place [FILED 2026-12-22 from weakness W3a (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), step S5 of track S; DESIGNED and measured 2026-12-22, not built; missions, re-aim, medium]
+
+- What happens, straight from the moon (from the pad or from orbit, also with a burn at a low Kerbin periapsis): the classifier refuses the flight (`target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)`), so a copy starts every 14 days, up to 20 at once, and each flies to where Duna was (719 to 864 of Duna's SOI radii off).
+- What happens with a Kerbin parking orbit on the way: the commit cuts the flight at the braking burn, the second row starts at Kerbin, and the loop is aimed as a Kerbin launch. It meets Duna, but the launch is snapped to Kerbin's day: the ghost leaves Minmus up to 41 of its SOI radii from where Minmus is (Mun: 9.8), and the pad has turned up to 168 degrees. No line says so.
+- Fix: design and build steps in `docs/dev/plans/plan-reaim-moon-launch.md`. In short: classify in the frame of the two planets, give each window its own launch time (whole moon orbits), wait whole revolutions round Minmus for its pad and round Kerbin for the window. Step 1 is DONE 2026-12-22: the lanes B49, B49K and B50 (mission `b49_moon_kerbin_planet`) flew green and their saves are the fixtures `minmus-duna-recorded`, `minmus-kpark-duna-recorded` and `mun-duna-recorded`; their loop lanes V49M, V49K and V50M are not built.
+- Not built on purpose: the Mun alone would line up with today's fixed cadence, but it drifts 2.3 days off the window per loop, would change the clock of a supply route built on such a flight, and would keep a loiter cut that breaks the place.
+- Also found (W3g): a looped aerocapture is aimed and keeps its ground, but neither turn takes it (`landing`, then `not-landing`), so its one-SOI jump at the target's edge stays. Plan section 9.
+- Tests: `ReaimMoonLaunchTests` (synthetic flights, `Generators/MoonLaunchFixture`) pins the refusal, the half-aimed case, the planner table and the W3g answers.
+
+---
+
 ## REAIM-SOI-EDGE-DEPARTURE-JUMP: a looped re-aimed interplanetary ghost jumps about one SOI radius where it leaves the launch planet, and its escape points the wrong way [FILED 2026-12-22 from weakness W1 (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), the launch side of REAIM-SOI-EDGE-ARRIVAL-JUMP; DESIGNED and measured headless 2026-12-22 (track S step S3), not built, not flown; missions, re-aim, map, medium]
 
 - What happens: each window's Sun leg starts at the launch planet's centre while the escape replays as recorded, so the icon and its line jump 84,000 km at Kerbin's SOI edge and the escape leaves 2 to 179 degrees off the new leg.
@@ -801,11 +812,21 @@ Progress 2026-12-22: the test install is written as the harness profile `modded-
 
 ---
 
-## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request ("launch sites and bases anywhere, colonies, launch-site mods"); list settled 2026-12-16 ("we will see later what we build"); nothing built; mods, launch sites, logistics, medium]
+## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request ("launch sites and bases anywhere, colonies, launch-site mods"); list settled 2026-12-16 ("we will see later what we build"); ranks 1 and 2 BUILT 2026-12-22 on the owner's word ("ok, start work on them"), branch `claude/project-thread-cmumzh` (1.0.6); mods, launch sites, logistics, medium]
 
 What: the ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/launch-site-mod-support-priority.md`. Order: 1 Kerbal Konstructs launch sites and site packs, 2 KSC Switcher, 3 Extraplanetary Launchpads and Simple Construction, 4 colony mods (MKS / Konstruction, Pathfinder, Kerbal Colonies), 5 Kerbal Konstructs facilities, 6 Ground Construction, 7 3D printing. Rulings: a launch site on another world is a free cargo source for supply routes like the KSC; a ship built at a base is its own new flight with the base as a claimed member; Kerbal Konstructs hangars only if players ask (README line until then); VesselMover not supported (later maybe detect it); in multiplayer the KSC may not be moved, only extended or replaced for all players.
 
-Next step when started (plan section 7): the two small fixes (every registered site for the put-away and pad rules, the KSC position read from the game), then one test install with Kerbal Konstructs, KerbinSide Remastered and Simple Construction and three lanes: a launch from a mod pad parked back on it, a route from a mod site, and a build at a base followed by a rewind.
+Ranks 1 and 2, built 2026-12-22 (plan section 9; `docs/parsek-flight-recorder-design.md` 13.1 "Which launch sites", `docs/parsek-logistics-supply-routes-design.md` "Launch sites"). Gaps as confirmed in the code: a ship parked on a Kerbal Konstructs pad came back as a real vessel on it after a rewind and its replay stood on the pad; the pad and runway circles were constants, so a moved KSC had none; a run launched from a pad on another world had no free cargo source; a ship that started from the ground of another world could carry the last launch's site name. Fix: `LaunchSiteRegistry` (the game's own list, `PSystemSetup.LaunchSites` and `SpaceCenterFacilities`), `LiveHomeSpaceCenter` (the live pad and runway spawn points), circles per body in `LaunchSiteExclusionZones` and `LaunchSiteOnlyGhost`, `IsLaunchSiteStart` for the route origin, `Route.OriginSiteName` for its label. xUnit `ModdedLaunchSiteTests`, `HomeSpaceCenterTests`, `LaunchAreaTests`; in-game `ModdedLaunchSites`; lanes KKS-1 and KSW-1 on the new install `modded-sites`, both red on main and green on the fix (2026-12-22, `_2205` and `_2303`).
+
+Not measured: a Kerbal Konstructs site that is a runway, a site pack with many sites (KerbinSide Remastered), and Real Solar System with KSC Switcher.
+
+Next step when it resumes: rank 3, one test install with Simple Construction and a lane for a build at a base followed by a rewind.
+
+## KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND: opening a Kerbal Konstructs launch site is paid again after a rewind to before the purchase [FILED 2026-12-22 from the code reading for LAUNCH-SITE-MOD-SUPPORT-PRIORITY, not flown; career, mods, small]
+
+Kerbal Konstructs charges a site's opening cost with `Funding.AddFunds(-OpenCost, TransactionReasons.Cheating)` (`src/UI/BaseManager.cs`, `BaseBossFlight.cs`). Parsek files every change under that reason as a Cheat row (`LiveOnlyIncome`, owner ruling 2026-12-07) and keeps it across a rewind, while the mod's own record of the open site is in its scenario node and rolls back. So after a rewind to before the purchase the money leaves again when the clock reaches it, the site is closed, and opening it again is a second payment. It also shows on the Timeline as a cheat. Only careers, and only sites with a cost.
+
+What a fix would need: telling that charge apart from a debug-menu cheat (both carry the same stock reason) and then booking it like a building upgrade, with the site opened again when the clock reaches it, or dropping the row on a rewind like the mod's own record. Until then it is a stated limit (user guide "Other Mods and Rewinds", `docs/dev/mod-compatibility-notes.md`).
 
 ---
 

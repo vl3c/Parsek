@@ -953,6 +953,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.Origin):
                 case nameof(Route.Stops):
                 case nameof(Route.IsKscOrigin):
+                case nameof(Route.OriginSiteName):
                 case nameof(Route.IsHarvestOrigin):
                 case nameof(Route.HarvestCaps):
                 case nameof(Route.CostManifest):

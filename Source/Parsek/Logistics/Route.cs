@@ -64,8 +64,13 @@ namespace Parsek.Logistics
         /// <summary>Ordered stops along the route (v1: exactly one).</summary>
         public List<RouteStop> Stops = new List<RouteStop>();
 
-        /// <summary>True = the cargo comes from the Space Center (free, no origin vessel to debit).</summary>
+        /// <summary>True = the cargo comes from the Space Center or another launch site, on any
+        /// body (free, no origin vessel to debit).</summary>
         public bool IsKscOrigin;
+
+        /// <summary>The launch site's name when <see cref="IsKscOrigin"/> is true and the site is
+        /// not on the home world; null otherwise, and the origin then reads "KSC".</summary>
+        public string OriginSiteName;
 
         /// <summary>
         /// True = the route's cargo was HARVESTED en route (M2, plan D7): the

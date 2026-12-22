@@ -576,6 +576,9 @@ namespace Parsek.Logistics
                 SourceRefs = sourceRefs,
                 Origin = origin,
                 IsKscOrigin = isKscOrigin,
+                OriginSiteName = isKscOrigin && !HomeWorld.IsHomeBodyName(originRec.StartBodyName)
+                    ? originRec.LaunchSiteName
+                    : null,
                 IsHarvestOrigin = isHarvestOrigin,
                 HarvestCaps = SelectRouteHarvestCaps(analysis, isHarvestOrigin, isPickupOrigin, isKscOrigin),
                 Stops = stops,
@@ -767,8 +770,7 @@ namespace Parsek.Logistics
             // the harvest branch), so both skip the KSC and start-docked branches.
             isKscOrigin =
                 !isTrimmedStart
-                && !string.IsNullOrEmpty(originRec.LaunchSiteName)
-                && HomeWorld.IsHomeBodyName(originRec.StartBodyName);
+                && RouteAnalysisEngine.IsKscOriginRecording(originRec);
 
             // M3 pickup direction (plan D8): an originless PURE-PICKUP run loads
             // its cargo FROM the dock endpoint (the reverse of delivery), so it
@@ -797,12 +799,13 @@ namespace Parsek.Logistics
                 origin = new RouteEndpoint
                 {
                     VesselPersistentId = 0,
-                    // The home world's name (the guard above proved StartBodyName is it).
+                    // The launch site's body: the home world, or the body a mod site stands on.
                     BodyName = originRec.StartBodyName,
                     // v0: launch-site coordinates resolved at dispatch time by name.
                     // TODO: item 5 scheduler must resolve KSC coords via source ref → recording →
-                    // LaunchSiteName, going through EffectiveState.ComputeERS(). The Route does NOT
-                    // persist LaunchSiteName - only Origin.BodyName (the home world) and IsKscOrigin == true.
+                    // LaunchSiteName, going through EffectiveState.ComputeERS(). The Route keeps
+                    // Origin.BodyName and IsKscOrigin == true, and the site's name only off the
+                    // home world (Route.OriginSiteName).
                     Latitude = 0.0,
                     Longitude = 0.0,
                     Altitude = 0.0,

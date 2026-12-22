@@ -267,8 +267,26 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// A launch-site origin's short name: <c>"KSC"</c> on the home world, else the site's
+        /// own name (a Kerbal Konstructs pad on the Mun is not the Space Center).
+        /// </summary>
+        internal static string FormatLaunchSiteOrigin(string offWorldSiteName)
+        {
+            return string.IsNullOrEmpty(offWorldSiteName) ? "KSC" : offWorldSiteName;
+        }
+
+        /// <summary>The site name for <see cref="FormatLaunchSiteOrigin"/>: null on the home world.</summary>
+        internal static string OffWorldSiteName(RouteOriginIdentity origin)
+        {
+            return origin.Kind == RouteOriginKind.Ksc && !HomeWorld.IsHomeBodyName(origin.BodyName)
+                ? origin.LaunchSiteName
+                : null;
+        }
+
+        /// <summary>
         /// The create dialog's and the candidate from/to line's origin: <c>"KSC"</c>
         /// (with the launch site when the dialog asks for it, <c>"KSC (Runway)"</c>), the
+        /// name of a launch site on another world, the
         /// depot's name, <c>"harvested en route"</c> for a harvest run, or
         /// <paramref name="unknown"/>. Never a bare body or coordinates.
         /// </summary>
@@ -277,6 +295,9 @@ namespace Parsek.Logistics
             switch (origin.Kind)
             {
                 case RouteOriginKind.Ksc:
+                    string offWorld = OffWorldSiteName(origin);
+                    if (offWorld != null)
+                        return FormatLaunchSiteOrigin(offWorld);
                     return withLaunchSite && !string.IsNullOrEmpty(origin.LaunchSiteName)
                         ? "KSC (" + origin.LaunchSiteName + ")"
                         : "KSC";
@@ -439,7 +460,7 @@ namespace Parsek.Logistics
             {
                 RouteOriginIdentity id = ResolveOriginIdentity(analysis, tree);
                 if (id.Kind == RouteOriginKind.Ksc)
-                    origin = "KSC";
+                    origin = FormatLaunchSiteOrigin(OffWorldSiteName(id));
                 else if (!string.IsNullOrEmpty(id.BodyName))
                     origin = id.BodyName;
                 else if (id.Kind == RouteOriginKind.Harvest)
