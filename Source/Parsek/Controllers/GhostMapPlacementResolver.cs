@@ -319,7 +319,7 @@ namespace Parsek
                     section.bodyFixedFrames, null, sampleUT, ref shadowIndex, SampleFrames.BodyFixedShadow);
                 if (sampled.FromRelativeShadow)
                     sampled.ShadowAnchorRecordingId =
-                        GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId);
+                        GhostPlaybackLogic.TurnBackAnchorKey(section);
             }
             else
             {
@@ -498,7 +498,7 @@ namespace Parsek
                 BodyName = sampled.bodyName,
                 FromRelativeShadow = frames == SampleFrames.BodyFixedShadow || substituted > 0,
                 ShadowAnchorRecordingId = shadowSection >= 0
-                    ? GhostPlaybackLogic.NormalizeTurnBackAnchorId(dispatchSections[shadowSection].anchorRecordingId)
+                    ? GhostPlaybackLogic.TurnBackAnchorKey(dispatchSections[shadowSection])
                     : null,
             };
         }
