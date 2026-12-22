@@ -16300,9 +16300,11 @@ class IngameCategoryInventoryDocTests(unittest.TestCase):
                       "(table sums to %d declarations across %d categories)"
                       % (stated_decls, len(self.rows)))
         self.assertEqual(len(self.decls), stated_decls)
-# The anomaly-token entry was struck 2026-08-04 and left the live todo in the
-# 2026-10-06 rotation; the guard follows the text it pins into the v9 volume.
-TODO_DOC = os.path.join(DOCS_DEV_DIR, "done", "todo-and-known-bugs-v9.md")
+# The table of raised anomaly reasons lives in the harness-core design, a doc that is
+# never rotated, so a new reason is never added to an archived todo volume (its first
+# home, "The harness anomaly token set has drifted", is archived in v9).
+ANOMALY_TABLE_DOC = os.path.join(DOCS_DEV_DIR, "design-autotest-harness-core.md")
+ANOMALY_TABLE_HEADING = "### The anomaly reasons the mod raises"
 
 # A reason token: lowercase words joined by hyphens. Deliberately requires a
 # hyphen so it cannot match a bare word, and forbids spaces / `=` so it cannot
@@ -16488,7 +16490,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
             gated_live | documented_ungated, set(self.raised),
             "a production EmitAnomaly reason is neither gated by ANOMALY_TOKENS nor "
             "listed in ANOMALY_REASONS_RAISED_UNGATED (or a listed one no longer "
-            "exists) - re-derive the todo-doc table in the same change")
+            "exists) - re-derive the harness-core design table in the same change")
 
     def test_the_ungated_list_is_the_settled_instrument_set(self):
         # After the 2026-08-04 calibration promotion the ungated list is no longer a
@@ -16538,7 +16540,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
                 pointer, self.raised[reason],
                 "ANOMALY_REASONS_RAISED_UNGATED pins %s at %s, but the C# scan finds "
                 "its EmitAnomaly at %s - re-derive the pointer here, in the literal "
-                "above, and in the todo-doc table" % (reason, pointer, self.raised[reason]))
+                "above, and in the harness-core design table" % (reason, pointer, self.raised[reason]))
 
     def test_the_four_wrapper_routed_raises_are_accounted_for(self):
         # The 2026-07-26 first pass listed 5 of 9 ungated reasons because these four
@@ -16613,20 +16615,19 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
                           "the status doc omits the report-only reason %s" % (reason,))
         self.assertNotIn("five further reasons are ungated", body.lower())
 
-    def test_todo_doc_table_lists_every_raised_reason(self):
-        # The todo-doc table was the DECISION INPUT for the reconciliation and is
-        # now the RECORD of it (which reasons were promoted 2026-08-04, which two
-        # stayed instruments), so an incomplete table is the defect, not a cosmetic
-        # slip. Promotion removes no row - every raised reason still needs one.
-        with open(TODO_DOC, encoding="utf-8") as fh:
+    def test_design_table_lists_every_raised_reason_with_its_gate(self):
+        # Every raised reason has exactly one row, whose Gated column is what hlib does
+        # with it; a promotion flips the column and removes no row.
+        with open(ANOMALY_TABLE_DOC, encoding="utf-8") as fh:
             body = fh.read()
-        # The entry heading was struck through when the reconciliation resolved
-        # (2026-08-04), so the anchor carries the `~~` markers.
-        start = body.index("## ~~The harness anomaly token set has drifted")
-        entry = body[start:body.index("\n## ", start + 10)]
-        for reason in sorted(self.raised):
-            self.assertIn("| `%s` |" % (reason,), entry,
-                          "the ground-truth table omits %s" % (reason,))
+        self.assertNotIn("%sdone%s" % (os.sep, os.sep), ANOMALY_TABLE_DOC,
+                         "the table must live in a doc a new reason may be added to")
+        start = body.index("\n%s\n" % ANOMALY_TABLE_HEADING)
+        section = body[start:body.index("\n### ", start + 5)]
+        rows = re.findall(r"^\| `([a-z0-9-]+)` \| (yes|no) \|", section, re.M)
+        self.assertEqual(sorted((r, "yes" if r in hlib.ANOMALY_TOKENS else "no")
+                                for r in self.raised),
+                         sorted(rows))
 
     def test_documented_producers_are_real_file_line_pairs(self):
         # The guard site (where the decision is made) is what the table names; for a
