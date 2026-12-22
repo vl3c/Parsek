@@ -4219,6 +4219,8 @@ added here in the same commit.
 
 `test_collect_logs_race.py` reads `Source/Parsek/Recording/RaceDirectoryKeep.cs` for the `Race` folder name `scripts/collect-logs.py` lists instead of copying.
 
+`test_raceparse.RaceMarkSourceSyncTests` reads `Source/Parsek/RaceCore/RaceFormat.cs` and `RaceLink.cs` (comment-stripped) so `raceparse.RACE_MARK_SCENARIO` / `RACE_MARK_PLAYER_KEY` stay `RaceFormat.ScenarioModuleName` / `RaceLinkCodec.KeyPlayerId`; rename either and it reds instead of every race row reading no mark.
+
 `test_lanecatalog.CommittedDocSyncTests` regenerates the GENERATED lane catalog `docs/dev/flight-profiles.md` from the specs, `harness/coverage/registry.toml`, the `[InGameTest]` categories under `Source/Parsek` and the lane rows of `docs/dev/autotest-status.md`, and reds while the committed copy differs: adding or removing an in-game category, or editing a lane's status row, needs `python harness/tools/lane_catalog.py` in the same commit.
 
 ## Running the tests

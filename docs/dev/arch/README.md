@@ -743,7 +743,7 @@ lower layers.
 | Layer | Modules | What it is |
 | --- | --- | --- |
 | floor | LogIO, Config, Core, Trajectory | the vocabulary every module leans on: logging and file I/O, settings, the Core kernel files, the trajectory math and data |
-| model | Recording, GameActions, Crew | the persistent model: recordings and their store, the ledger, the kerbal state the ledger books (`KerbalsModule`) |
+| model | Recording, GameActions, Crew, RaceCore | the persistent model: recordings and their store, the ledger, the kerbal state the ledger books (`KerbalsModule`), the race mark and its formats (`RaceLink`) |
 | features | Ghost, Rewind, Missions, Logistics, MapRender, SwitchIntent, Reaim, Rendering, Display, RaceWorld | what the mod does with the model |
 | presentation | UI, Timeline | the windows and the timeline rows they show |
 | entry | Controllers, Patches | what KSP calls: the scene controllers (the composition roots that build the windows) and the Harmony patches |
@@ -804,6 +804,17 @@ the declaration exists to show.
   `"From -> A | B"`, which `archview.expand_edge_specs` expands to one edge per
   element before either gate reads it; every element must name a module, and a
   malformed list (`"A -> B |"`, `"A | B -> C"`) reds as a malformed spec.
+- **Recording types only in the race loader** (multiplayer design 15.4):
+  `test_archview.RaceLoaderFilesTests` reds the DLL-free suite when a
+  `RaceWorld/` file names a type of the Recording module and is not listed in
+  `scripts/race-loader-files-allowlist.txt` (one repo-relative path and its
+  reason per line). It reads the text scan's type-to-module map, the Recording
+  type list being every type declared in that module's `modules.toml` folder,
+  so no list is typed by hand; a name declared in two modules is dropped, as in
+  the model. The folder does not exist until R3W-02, and a planted cell proves
+  the rule on the real map meanwhile. The other race rules of 15.4 are grep
+  gates in `GrepAuditTests.Race.cs` (no store in RaceCore, no writer of the own
+  model, the recorder ban).
 - **Compiler differences**: the edges come from the IL operands, locals and
   signatures of the Debug build CI makes. A Release build of the pinned tree
   reads the same 52 backward module pairs and 440 type pairs (only 3 lateral
@@ -847,6 +858,7 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| RaceCore * | 24 | 0% | 0% | 0% | 1,087 | 0% | 0% | 0 |
 | RaceWorld | 49 | 0% | 0% | 0% | 949 | 0% | 0% |  |
 | Core * | 297 | 5% | 2% | 3% | 15,137 | 6% | 2% | 14 |
 | LogIO | 293 | 9% | 6% | 3% | 10,756 | 14% | 9% |  |
@@ -865,9 +877,9 @@ for instructions, and the leaks of the headless ones (`*`):
 | Display | 356 | 24% | 20% | 4% | 31,922 | 49% | 44% |  |
 | UI | 2,396 | 35% | 23% | 12% | 134,363 | 56% | 42% |  |
 | Ghost | 4,111 | 33% | 24% | 9% | 318,035 | 56% | 45% |  |
-| Controllers | 4,939 | 41% | 28% | 13% | 369,341 | 63% | 48% |  |
+| Controllers | 4,962 | 41% | 28% | 13% | 370,174 | 63% | 48% |  |
 | Config | 122 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
-| Patches | 1,238 | 66% | 49% | 17% | 55,691 | 80% | 65% |  |
+| Patches | 1,239 | 66% | 49% | 17% | 55,686 | 80% | 65% |  |
 At the pin: 314 leaks in 140 methods, 36 seam calls.
 The live things leaked to most: `UnityEngine.Object` 52, `CelestialBody` 50, `Orbit` 43, `Vessel` 23, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
@@ -898,6 +910,11 @@ rules is headless however long its leak list.
 - **Reaim**: re-aim planning (descent triggers, loiter compression, arrival
   hold), rules over recorded data; its live reads of bodies and orbits are its
   leaks.
+- **RaceCore**: the race-mode rules (multiplayer): the race mark's value,
+  its read codec over ConfigNode, the race format constants, the child
+  handler contract and the race gate's decision. It names no game type and has no leaks. Only the floor,
+  the UI and the entry layer may name it, and it names nothing above the
+  floor (the `[forbidden]` edges in `modules.toml`, design 15.4).
 
 Left out, with the reason: **Rendering** (its share of methods is close to
 Reaim's, but its job is anchoring drawn trajectories to the live world:
