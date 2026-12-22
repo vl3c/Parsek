@@ -3058,22 +3058,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Who sits in a ship the Space Center brings back: the kerbals who flew it, as in a flight
-        /// and in the Tracking Station. A kerbal held by this flight takes his own seat, whoever
-        /// stands in for him today (being aboard is where the flight left him; the recovery ends his
-        /// hold). A seat a stand-in flew is recorded under its owner's name and goes back to that
-        /// stand-in: the owner was not aboard and his own flight may still be ahead. The spawn
-        /// primitives then check every name alike: a dead kerbal and one already aboard another
-        /// ship leave their seat empty, and one missing from the roster is made again.
+        /// Who sits in a ship the Space Center brings back: the kerbals who flew it, by the rule
+        /// every end-of-recording spawn shares
+        /// (<see cref="VesselSpawner.SeatRecordedCrew(ConfigNode, string, string)"/>).
         /// </summary>
         internal static void SeatRecordedCrew(ConfigNode spawnSnapshot, Recording rec, int recIdx)
         {
-            int standIns = KerbalsModule.SeatStandInsWhoFlew(spawnSnapshot, $"KSC spawn #{recIdx}");
-            List<string> seated = CrewInventorySnapshot.CollectSeatedCrew(spawnSnapshot);
-            if (seated.Count > 0)
-                ParsekLog.Info("KSCSpawn",
-                    $"Crew seats for #{recIdx} \"{rec.VesselName}\": the crew who flew it: " +
-                    $"{string.Join(", ", seated.ToArray())} (standIns={standIns})");
+            VesselSpawner.SeatRecordedCrew(spawnSnapshot, "KSCSpawn", $"#{recIdx} \"{rec.VesselName}\"");
         }
 
         private static void SpawnAtKscEnd(Recording rec, int recIdx, bool replacedStaleVessel)
