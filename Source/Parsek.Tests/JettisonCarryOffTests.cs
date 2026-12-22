@@ -45,6 +45,19 @@ namespace Parsek.Tests
             Assert.Equal(expected, PartStatePoller.IsShroudGone(isJettisoned, parsed));
         }
 
+        // B9PartSwitch leaves a drawn copy of a stacked shroud, named by Unity, on the part below.
+        [Theory]
+        [InlineData("Interstage(Clone)", "Interstage")]
+        [InlineData("Interstage", "Interstage")]
+        [InlineData("(Clone)", "")]
+        [InlineData(null, null)]
+        public void ShroudNameOf_DropsTheCopySuffix(string name, string expected)
+        {
+            Assert.Equal(expected, PartStatePoller.ShroudNameOf(name));
+            if (!string.IsNullOrEmpty(expected))
+                Assert.Equal(expected, PartStatePoller.ShroudNameOf(PartStatePoller.ShroudCopyName(expected)));
+        }
+
         [Fact]
         public void IsJettisonCarriedOff_EveryStateHasARow()
         {

@@ -376,6 +376,11 @@ the part config and the snapshot. Not modelled: `MODULE` rules and a `MATERIAL`'
 the harness installs uses one on a part; a subtype carrying either is flagged `skin-not-modelled:b9`
 by the parity sweep), and B9's tank / resource switching, which changes nothing visible.
 
+A stacked engine shroud: stock parents it to the part below, and a switch that recalculates drag cubes
+then leaves a copy there (`<name>(Clone)`) and switches the engine's own object off with `isJettisoned`
+still false (`PartExtensions.FixModuleJettison`, 2.21.0.4). `PartStatePoller.PollJettisons` looks for that
+copy before it reads a switched-off shroud as thrown.
+
 - **Utility Weight 2.0.0** (`UtilityWeight.OsmiumTank`): a probe-cored mass dummy with two NO_FLOW,
   non-transferable resources (`Tons`, `Kilograms`) setting its mass, and, with B9 installed, mass,
   size and cost switches; the seven size subtypes scale the model 0.25x to 4x. Without B9 the mass

@@ -200,6 +200,51 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether a switched-off jettison object is still drawn as a copy on the bottom-node
+        /// part, which the hidden-shroud fallback of <see cref="PollJettisons"/> must not read
+        /// as thrown. Asked only for an object that is off.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool HasShroudCopyOnBottomPart(Part p, ModuleJettison jettison)
+        {
+            return FindShroudCopyOnBottomPart(p, jettison) != null;
+        }
+
+        /// <summary>The name Unity gives an instantiated copy of a shroud object.</summary>
+        internal static string ShroudCopyName(string shroudName)
+        {
+            return shroudName + "(Clone)";
+        }
+
+        /// <summary>The shroud object's own name, for a copy or the original.</summary>
+        internal static string ShroudNameOf(string objectName)
+        {
+            string suffix = ShroudCopyName(string.Empty);
+            return objectName != null && objectName.EndsWith(suffix, StringComparison.Ordinal)
+                ? objectName.Substring(0, objectName.Length - suffix.Length) : objectName;
+        }
+
+        /// <summary>
+        /// The drawn copy of a stacked shroud, or null. B9PartSwitch's
+        /// <c>PartExtensions.FixModuleJettison</c> (run at the start of a part whose switch
+        /// recalculates drag cubes) instantiates the shroud stock re-parented onto the
+        /// bottom-node part as that part's direct child, then takes the original back under the
+        /// engine's model and switches it off while <c>isJettisoned</c> stays false. The copy
+        /// leaves with the bottom-node part, whose attach node then reads empty.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static Transform FindShroudCopyOnBottomPart(Part p, ModuleJettison jettison)
+        {
+            Transform own = jettison.jettisonTransform;
+            if (own == null || !jettison.isFairing || !jettison.decoupleEnabled) return null;
+            AttachNode node = p.FindAttachNode(jettison.bottomNodeName);
+            Part below = node != null ? node.attachedPart : null;
+            if (below == null) return null;
+            Transform copy = below.transform.Find(ShroudCopyName(own.name));
+            return copy != null && copy.gameObject.activeInHierarchy ? copy : null;
+        }
+
+        /// <summary>
         /// Parsed <c>jettisonName</c> list for one jettison module, re-parsed only when the raw
         /// string changes. The two caches are the caller's per-vessel ones.
         /// </summary>
@@ -287,7 +332,8 @@ namespace Parsek
                     for (int n = 0; n < names.Length; n++)
                     {
                         Transform jt = FindModelTransformNotInlined(p, names[n]);
-                        if (jt != null && !IsTransformActiveInHierarchy(jt))
+                        if (jt != null && !IsTransformActiveInHierarchy(jt)
+                            && !HasShroudCopyOnBottomPart(p, jettison))
                         {
                             isJettisoned = true;
                             break;

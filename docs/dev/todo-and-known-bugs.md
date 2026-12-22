@@ -47,6 +47,12 @@ Second flight (run `2026-12-22_0132`, the fixes above): 90 of 110 cases pass, al
 
 Owed: one flight of the fixes on an install with Station Parts Expansion Redux, the Near Future packs and SystemHeat (`modded-parts`, lane PP-23): the `ModPartModules` category, then a station with a centrifuge deployed, started and stopped, and a hot radiator. Known gaps and the facts still missing: `docs/dev/mod-compatibility-notes.md`, "Part modules of Station Parts Expansion Redux, Near Future and SystemHeat".
 
+## B9-SHROUD-RECORDED-AS-THROWN: a stacked engine with a B9 switch lost its shroud at the start of every recording [FILED and FIXED 2026-12-22 from lane PP-24 (run `2026-12-22_0218`); xUnit `JettisonCarryOffTests`; NOT RE-FLOWN; mods, recording, small; OPEN until flown]
+
+Seen: 15 Near Future engines and mounts photographed on a stack drew no shroud on the real part and a full one on the ghost. The real part's shroud was there but not looked at: when a switch recalculates drag cubes, B9PartSwitch (`PartExtensions.FixModuleJettison`, decompiled) puts a copy of the shroud on the part below, `<name>(Clone)`, takes the original back under the engine and switches it off, with `isJettisoned` still false.
+
+The picture was a fault of the test, but the recorder reads the same object: the hidden-shroud fallback of `PartStatePoller.PollJettisons` found the original switched off and would write `ShroudJettisoned` on its first poll (read from the code; no recorded flight of it was looked at). Fix: a switched-off shroud whose copy is drawn on the bottom-node part is not thrown (`FindShroudCopyOnBottomPart`). When that part leaves, its node reads empty, no copy is found and the event is written then. The parity rig reads the copy as the shroud, and a stowed stacked case now runs the recorder's poll once, so a wrong event shows as a missing shroud. Owed: PP-24 again.
+
 ## DMAGIC-SCIENCE-REPLAY: DMagic Orbital Science parts stayed folded on replays [FILED and BUILT 2026-12-22 from the owner's request ("support and meshes, animations and effects"), rank 4 of PART-MOD-SUPPORT-PRIORITY, branch `mods-dmagic-pc`; xUnit `DMagicPartModuleTests`; in-game category `DMagicPartModules` (5 tests, skip without the mod), lanes PP-26 / PP-27; NOT FLOWN; mods, ghosts, recording, medium; OPEN until flown]
 
 What: the mod's science parts unfold, turn, blink and drill on its own PartModules, which no poller matched and no ghost builder read.
