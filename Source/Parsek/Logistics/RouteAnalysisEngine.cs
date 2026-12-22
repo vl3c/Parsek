@@ -556,8 +556,12 @@ namespace Parsek.Logistics
         /// part ids. False when it is another ship (none of its parts were in that dock), and
         /// when the pair never parted: it holds the whole docked-to vessel together with the
         /// ship that docked to it (a payload picked up by docking and carried on; the ship may
-        /// have dropped stages since). A part list missing on either window reads true: it
-        /// cannot be ruled out. Pure.
+        /// have dropped stages since). A part of that ship on the other side of
+        /// <paramref name="later"/> means they did part: the ship left a module there and the
+        /// station was flown back to it, or a stage it dropped is docked to again. What went
+        /// away with it was never recorded, and the part ids do not tell which half is the
+        /// ship. A part list of <paramref name="open"/>, or the transport list of
+        /// <paramref name="later"/>, missing reads true: it cannot be ruled out. Pure.
         /// </summary>
         internal static bool CameFromOpenDock(RouteConnectionWindow open, RouteConnectionWindow later)
         {
@@ -571,7 +575,8 @@ namespace Parsek.Logistics
             bool holdsShip = parts.Overlaps(ship);
             if (!holdsShip && !parts.Overlaps(far))
                 return false;
-            return !(holdsShip && parts.IsSupersetOf(far));
+            return !(holdsShip && parts.IsSupersetOf(far))
+                || RouteVisits.PartSetsIntersect(ship, later.EndpointPartPersistentIds);
         }
 
         /// <summary>

@@ -140,7 +140,7 @@ namespace Parsek.Logistics
                     return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest, endRefusal, tree, trim,
                         ordered[ordered.Count - 1], logMode);
                 if (result.HarvestedManifest == null && droppedAfterEnd > 0
-                    && FlightGainRefuses(flight, originRec, tree, sourcePathIds))
+                    && FlightGainRefuses(flight, ordered.Count, originRec, tree, sourcePathIds))
                     return RefuseTrim(RouteAnalysisStatus.UntrackedCargoGain,
                         TrimRefusal.UntrackedGainInFlight, tree, trim,
                         ordered[ordered.Count - 1], logMode);
@@ -153,23 +153,38 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// True when the whole flight is refused and its last dock's gain check or flow closure
-        /// found cargo with no recorded source. Asked only for an early end whose own gain
-        /// check could not run (no <see cref="RouteAnalysisResult.HarvestedManifest"/>), which
-        /// would otherwise pass without anyone having looked: where on the flight the cargo
-        /// came aboard is not known, so the early end is refused too. The gain check is read
-        /// directly, because the untrimmed analysis stops at any earlier refusal (an
-        /// unidentified last dock). A flight that qualifies whole never gets here refused.
+        /// True when the whole flight is refused and the gain check or flow closure of any dock
+        /// after the early end (index <paramref name="firstDropped"/> on), read as if the flight
+        /// had ended there, found cargo with no recorded source. Asked only for an early end
+        /// whose own gain check could not run (no
+        /// <see cref="RouteAnalysisResult.HarvestedManifest"/>), which would otherwise pass
+        /// without anyone having looked: where on the flight the cargo came aboard is not known,
+        /// so the early end is refused too. Every later dock is asked, because the last one's
+        /// check may not run either. A flight that qualifies whole never gets here refused.
         /// </summary>
         private static bool FlightGainRefuses(
-            List<WindowOnRecording> flight, Recording originRec, RecordingTree tree, HashSet<string> sourcePathIds)
+            List<WindowOnRecording> flight, int firstDropped, Recording originRec, RecordingTree tree,
+            HashSet<string> sourcePathIds)
         {
-            RouteAnalysisResult whole = AnalyzeWindows(
-                flight, originRec, tree, sourcePathIds, RouteAnalysisLogMode.Quiet);
-            if (whole.IsEligible)
-                return false;
-            if (whole.Status == RouteAnalysisStatus.FlowDoesNotClose)
-                return true;
+            for (int count = flight.Count; count > firstDropped; count--)
+            {
+                List<WindowOnRecording> upTo = flight.GetRange(0, count);
+                RouteAnalysisResult read = AnalyzeWindows(
+                    upTo, originRec, tree, sourcePathIds, RouteAnalysisLogMode.Quiet);
+                if (count == flight.Count && read.IsEligible)
+                    return false;
+                if (read.Status == RouteAnalysisStatus.FlowDoesNotClose || LastDockHasUntrackedGain(upTo, tree))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The gain check of the last dock of <paramref name="flight"/>, read directly: the
+        /// analysis stops at any earlier refusal (an unidentified last dock).
+        /// </summary>
+        private static bool LastDockHasUntrackedGain(List<WindowOnRecording> flight, RecordingTree tree)
+        {
             var loads = new List<PerWindowManifests>(flight.Count);
             for (int i = 0; i < flight.Count; i++)
                 loads.Add(new PerWindowManifests

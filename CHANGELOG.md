@@ -340,8 +340,8 @@ Not released yet.
   not lost between two stops. (ROUTE-SEND-CANCELLED-MID-RUN)
 - **A route with several stops no longer skips its last stop after a long stay docked there.**
   Delete an affected route and create it again. (ROUTE-LONG-LAST-STAY-CUTS-HOP)
-- **A flight with an EVA while docked at an earlier stop no longer makes a route with free cargo;**
-  it is refused until Parsek can record such a stop whole. (ROUTE-SPLIT-STAY-FREE-CARGO)
+- **An EVA while docked at an earlier stop, or a module left there, no longer makes cargo free:**
+  the flight is refused until Parsek can record such a stop whole. (ROUTE-SPLIT-STAY-FREE-CARGO)
 - **A flight that drops cargo at two bases in turn is no longer refused as over-delivered.**
   (ROUTE-TWO-DROPS-REFUSED)
 - **The countdown of a supply route to another planet now ends when its ship really lifts off,**
