@@ -70,6 +70,7 @@ namespace Parsek
     {
         void DrawIfOpen(Rect mainWindowRect);
         void DrawMainWindowSection(UiComplexityMode complexity);
+        void ReleaseInputLock();
         bool IsLinkPickerOpen { get; }
         void CloseLinkPickerForModeChange();
     }

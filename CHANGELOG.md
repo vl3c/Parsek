@@ -193,6 +193,8 @@ Not released yet.
 - **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
   every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
 - **Flight runs faster in a big career with flights stored in many pieces.**
+- **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**
+  (LOGISTICS-LOCKS-CAMERA)
   (PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC)
 - **Recovering a ship that brings back a lot of science no longer freezes the game for seconds;**
   its results are booked in one go. (LEDGER-RECOVERY-RECALC-PER-SUBJECT)

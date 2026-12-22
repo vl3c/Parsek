@@ -351,7 +351,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## LOGISTICS-LOCKS-CAMERA: the camera stays locked after a scene change made with the mouse over the Logistics window [FILED 2026-12-22 from the project review, finding GUI-3; windows, medium]
+## ~~LOGISTICS-LOCKS-CAMERA: the camera stays locked after a scene change made with the mouse over the Logistics window~~ DONE 2026-12-22 (branch claude/review-stuck-controls) [FILED 2026-12-22 from the project review, finding GUI-3; windows, medium]
 
 - What: it stays locked until Logistics is opened again and the mouse leaves it.
 - Cause: `ParsekUI.Cleanup` (about 2033) releases every window's lock except those of Logistics and the Test Runner.
@@ -361,6 +361,8 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ## TIMELINE-ROWS-NOT-FOUND: Timeline range presets hide Space Center actions, and the jump from Kerbals does not find flights with several legs [FILED 2026-12-22 from the project review, findings GUI-4 and GUI-5; Timeline, medium]
 
+- Built: `ParsekUI.Cleanup` releases the Logistics and Test Runner locks too; `ParsekUIWindowSetCharacterizationTests` holds it to every window of `ParsekWindowSet` that has a lock (red on main for these two).
+- Real trigger: a window lying over Logistics (Recordings, Timeline) with the pointer inside both, then Rewind. Leaving with Esc does not do it (Esc closes the windows first), nor F9 (blocked while the mouse is over a window).
 - Cause: `TimelineWindowUI.ApplyTimeRangePreset` clamps to bounds taken from recordings only. Kerbals rows pass the last leg's id, but the Timeline has a row for the first leg only; filters and ranges hide it too.
 - Proof: tests `GUI-4`, `GUI-5`. Fix (S-M): do not clamp presets; for the jump resolve the mission's launch row, go to Overview with Recordings on and no range, scroll by measured rows.
 
