@@ -195,7 +195,7 @@ namespace Parsek
                         splineLatLonAlt.x, splineLatLonAlt.y, splineLatLonAlt.z,
                         bodyBefore, targetUT,
                         recordingId, sectionIndex,
-                        host.unknownFrameTagWarned);
+                        host.Lane.unknownFrameTagWarned);
                     if (!double.IsNaN(splineWorld.x) && !double.IsNaN(splineWorld.y) && !double.IsNaN(splineWorld.z))
                     {
                         interpolatedPos = splineWorld;
@@ -500,7 +500,7 @@ namespace Parsek
         /// <summary>
         /// Phase 1 + Phase 4 LateUpdate spline re-evaluation helper (design
         /// doc §6.1 / §6.2 / §18 Phase 1+4 / HR-9). Instance shim that
-        /// supplies the per-session <see cref="ParsekFlight.unknownFrameTagWarned"/> dedup
+        /// supplies the per-session <see cref="ParsekFlightPlaybackLane.unknownFrameTagWarned"/> dedup
         /// set; the gate-then-dispatch logic itself lives in
         /// <see cref="ParsekFlight.TryComputeLateUpdateSplineWorldPositionPure"/> so xUnit
         /// can exercise every branch without driving Unity's LateUpdate.
@@ -526,7 +526,7 @@ namespace Parsek
 
             return ParsekFlight.TryComputeLateUpdateSplineWorldPositionPure(
                 e.anchorRecordingId, e.anchorSectionIndex, e.pointUT, e.bodyBefore,
-                host.unknownFrameTagWarned, out worldPos);
+                host.Lane.unknownFrameTagWarned, out worldPos);
         }
 
         internal void PositionGhostAt(GameObject ghost, TrajectoryPoint point, string recordingId = null,

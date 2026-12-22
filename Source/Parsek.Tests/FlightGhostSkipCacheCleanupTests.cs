@@ -114,15 +114,9 @@ namespace Parsek.Tests
             ParsekFlight host = CreateFlightHostWithGhostSkipState(identities);
             SetPrivateField(host, "engine", new GhostPlaybackEngine(null));
             SetPrivateFieldFromDefaultConstructor(host, "orbitCache");
-            SetPrivateFieldFromDefaultConstructor(host, "loggedOrbitSegments");
-            SetPrivateFieldFromDefaultConstructor(host, "loggedOrbitRotationSegments");
             SetPrivateFieldFromDefaultConstructor(host, "nearbySpawnCandidates");
             SetPrivateFieldFromDefaultConstructor(host, "proximityVelocitySamples");
             SetPrivateFieldFromDefaultConstructor(host, "notifiedSpawnRecordingIds");
-            SetPrivateFieldFromDefaultConstructor(host, "loggedRelativeStart");
-            SetPrivateFieldFromDefaultConstructor(host, "loggedRecordedRelativeStart");
-            SetPrivateFieldFromDefaultConstructor(host, "loggedAnchorNotFound");
-            SetPrivateFieldFromDefaultConstructor(host, "unknownFrameTagWarned");
             return host;
         }
 

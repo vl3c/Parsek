@@ -996,10 +996,6 @@ namespace Parsek
             FalseDestroyReattach = 2
         }
 
-        // Diagnostic logging guards (log once per state transition, not per frame)
-        internal HashSet<long> loggedOrbitSegments = new HashSet<long>();
-        internal HashSet<long> loggedOrbitRotationSegments = new HashSet<long>();
-
         // Anchor vessel tracking moved to engine (T25).
         private HashSet<uint> loadedAnchorVessels => engine.loadedAnchorVessels;
 
@@ -1075,6 +1071,11 @@ namespace Parsek
         internal GhostPlaybackEngine engine;
         internal GhostPlaybackEngine Engine => engine;
         internal ParsekPlaybackPolicy policy;
+
+        // The playback state of this scene's own engine (ParsekFlightPlaybackLane): what the
+        // positioner and the playback host share per engine. Created on first use.
+        private ParsekFlightPlaybackLane lane;
+        internal ParsekFlightPlaybackLane Lane => lane ?? (lane = new ParsekFlightPlaybackLane());
 
         // The IGhostPositioner the engine is built with: ghost placement and the positioning caches
         // only it reads (ParsekFlightGhostPositioner). Created on first use; holds only this host.
@@ -1902,16 +1903,16 @@ namespace Parsek
 
             // Clear ParsekFlight-local state after engine disposal
             Positioner.ClearOrbitPlaybackCaches();
-            loggedOrbitSegments.Clear();
-            loggedOrbitRotationSegments.Clear();
+            Lane.loggedOrbitSegments.Clear();
+            Lane.loggedOrbitRotationSegments.Clear();
             nearbySpawnCandidates.Clear();
             proximityVelocitySamples.Clear();
             notifiedSpawnRecordingIds.Clear();
-            loggedRelativeStart.Clear();
-            loggedRecordedRelativeStart.Clear();
-            loggedRelativeBodyFixedPrimaryStart?.Clear();
-            loggedAnchorNotFound.Clear();
-            unknownFrameTagWarned.Clear();
+            Lane.loggedRelativeStart.Clear();
+            Lane.loggedRecordedRelativeStart.Clear();
+            Lane.loggedRelativeBodyFixedPrimaryStart?.Clear();
+            Lane.loggedAnchorNotFound.Clear();
+            Lane.unknownFrameTagWarned.Clear();
             PlaybackHost.ClearGhostSkipReasonLogState();
             ui?.Cleanup();
         }
@@ -3150,8 +3151,8 @@ namespace Parsek
             Positioner.ClearOrbitPlaybackCaches();
             Positioner.ShiftLoopSeamTracesAfterDelete(index);
             mapMarkers?.ClearMapMarkerCache();
-            loggedOrbitSegments.Clear();
-            loggedOrbitRotationSegments.Clear();
+            Lane.loggedOrbitSegments.Clear();
+            Lane.loggedOrbitRotationSegments.Clear();
             if (removed != null)
                 policy.RemovePendingSpawn(removed.RecordingId);
             ParsekLog.Verbose("Flight",
@@ -3177,8 +3178,8 @@ namespace Parsek
             Positioner.ClearOrbitPlaybackCaches();
             Positioner.ShiftLoopSeamTracesAfterInsert(index);
             mapMarkers?.ClearMapMarkerCache();
-            loggedOrbitSegments.Clear();
-            loggedOrbitRotationSegments.Clear();
+            Lane.loggedOrbitSegments.Clear();
+            Lane.loggedOrbitRotationSegments.Clear();
             ParsekLog.Verbose("Flight",
                 $"Committed recording inserted at #{index} - reindexed engine, held, map and watch state " +
                 $"(ghostStates={engine.ghostStates.Count}, committed={RecordingStore.CommittedRecordings.Count})");
@@ -3747,19 +3748,6 @@ namespace Parsek
         internal readonly Dictionary<long, OrbitCacheElements> orbitCacheSources =
             new Dictionary<long, OrbitCacheElements>();
 
-        // Tracks which (recording index, anchor PID) combos have been logged for loop-relative playback start.
-        internal readonly HashSet<long> loggedRelativeStart = new HashSet<long>();
-        internal readonly HashSet<string> loggedRecordedRelativeStart =
-            new HashSet<string>(StringComparer.Ordinal);
-        internal readonly HashSet<string> loggedRelativeBodyFixedPrimaryStart =
-            new HashSet<string>(StringComparer.Ordinal);
-        // Tracks which anchor-not-found warnings have been logged
-        internal readonly HashSet<long> loggedAnchorNotFound = new HashSet<long>();
-        // Phase 4 HR-9: per-(recordingId, sectionIndex) dedup so an unrecognised
-        // FrameTag warns once per session instead of every per-frame dispatch.
-        // Cleared in the same Cleanup hooks as the other per-session log state.
-        internal readonly HashSet<string> unknownFrameTagWarned =
-            new HashSet<string>(StringComparer.Ordinal);
         internal const bool NormalPlaybackPointHermiteEnabled = false;
 
         private const double RecordedAnchorFallbackGapWarnThresholdSeconds = 5.0;

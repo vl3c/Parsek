@@ -29,7 +29,7 @@ namespace Parsek
                 target.AnchorRecordingId ?? "(missing)",
                 "|",
                 sectionIdx.ToString(CultureInfo.InvariantCulture));
-            if (host.loggedRecordedRelativeStart.Add(relKey))
+            if (host.Lane.loggedRecordedRelativeStart.Add(relKey))
             {
                 string sectionUt = sectionIdx >= 0
                     ? $"[{traj.TrackSections[sectionIdx].startUT:F1},{traj.TrackSections[sectionIdx].endUT:F1}]"
@@ -698,7 +698,7 @@ namespace Parsek
                     target.AnchorRecordingId ?? "(missing)",
                     "|",
                     target.SectionIndex.ToString(CultureInfo.InvariantCulture));
-                if (host.loggedRelativeBodyFixedPrimaryStart.Add(key))
+                if (host.Lane.loggedRelativeBodyFixedPrimaryStart.Add(key))
                 {
                     ParsekLog.Warn("Playback",
                         $"RELATIVE recorded-anchor fallback to body-fixed primary: " +

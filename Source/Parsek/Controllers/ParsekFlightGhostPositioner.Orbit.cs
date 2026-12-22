@@ -352,7 +352,7 @@ namespace Parsek
                     if (!TrajectoryMath.HasUsableOrbitSegmentElements(seg))
                     {
                         int smaKey = ~orbitCacheBase; // bitwise complement — guaranteed no collision with positive cache keys
-                        if (host.loggedOrbitSegments.Add(smaKey))
+                        if (host.Lane.loggedOrbitSegments.Add(smaKey))
                             host.Log($"Orbit segment rejected (unusable elements): sma={seg.semiMajorAxis:F0}, " +
                                 "falling through to point interpolation");
                     }
@@ -363,7 +363,7 @@ namespace Parsek
                         int segIdx = TrajectoryMath.ResolveOrbitSegmentIndexOfFound(
                             segments, foundSegIdx, targetUT);
                         int cacheKey = orbitCacheBase + segIdx;
-                        if (host.loggedOrbitSegments.Add(cacheKey))
+                        if (host.Lane.loggedOrbitSegments.Add(cacheKey))
                             host.Log($"Orbit segment activated: cache={cacheKey}, body={seg.bodyName}, " +
                                 $"sma={seg.semiMajorAxis:F0}, UT {seg.startUT:F0}-{seg.endUT:F0}");
                         PositionGhostFromOrbit(ghost, seg, targetUT, cacheKey, recordingId,
@@ -601,9 +601,9 @@ namespace Parsek
             }
 
             // First-activation logging (once per segment)
-            if (!host.loggedOrbitRotationSegments.Contains(cacheKey))
+            if (!host.Lane.loggedOrbitRotationSegments.Contains(cacheKey))
             {
-                host.loggedOrbitRotationSegments.Add(cacheKey);
+                host.Lane.loggedOrbitRotationSegments.Add(cacheKey);
                 if (attitudeAligned)
                     ParsekLog.Verbose("Playback", $"Orbit segment {cacheKey}: aligned attitude (controllable ghost, nose along velocity)");
                 else if (spinning)
@@ -930,7 +930,7 @@ namespace Parsek
                         continue;
 
                     int cacheKey = orbitCacheBase + s;
-                    if (host.loggedOrbitSegments.Add(cacheKey))
+                    if (host.Lane.loggedOrbitSegments.Add(cacheKey))
                         host.Log($"Orbit-only segment activated: cache={cacheKey}, body={seg.bodyName}, " +
                             $"sma={seg.semiMajorAxis:F0}, UT {seg.startUT:F0}-{seg.endUT:F0}");
                     PositionGhostFromOrbit(ghost, seg, ut, cacheKey, rec?.RecordingId, rec);

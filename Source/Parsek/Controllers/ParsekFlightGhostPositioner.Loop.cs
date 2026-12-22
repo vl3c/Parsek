@@ -370,7 +370,7 @@ namespace Parsek
                 if (useAnchor)
                 {
                     long relKey = ((long)recIdx << 32) | anchorVesselId;
-                    if (host.loggedRelativeStart.Add(relKey))
+                    if (host.Lane.loggedRelativeStart.Add(relKey))
                         ParsekLog.Info("Loop",
                             $"Anchor-relative loop playback started: recording #{recIdx} " +
                             $"\"{rec.VesselName}\" anchorPid={anchorVesselId} " +
@@ -392,7 +392,7 @@ namespace Parsek
                 if (retireSignalState != null)
                     retireSignalState.anchorRetiredThisFrame = true;
                 long missingAnchorKey = RelativeAnchorResolution.DedupeKey(recIdx, anchorVesselId);
-                if (host.loggedAnchorNotFound.Add(missingAnchorKey))
+                if (host.Lane.loggedAnchorNotFound.Add(missingAnchorKey))
                 {
                     string retiredMessage = RelativeAnchorResolution.FormatRetiredMessage(
                         recIdx,
@@ -637,7 +637,7 @@ namespace Parsek
                 if (retireSignalState != null)
                     retireSignalState.anchorRetiredThisFrame = true;
                 long key = RelativeAnchorResolution.DedupeKey(recordingIndex, anchorVesselId);
-                if (host.loggedAnchorNotFound.Add(key))
+                if (host.Lane.loggedAnchorNotFound.Add(key))
                     ParsekLog.Warn("Anchor",
                         RelativeAnchorResolution.FormatRetiredMessage(
                             recordingIndex,
@@ -762,7 +762,7 @@ namespace Parsek
                 if (retireSignalState != null)
                     retireSignalState.anchorRetiredThisFrame = true;
                 long key = RelativeAnchorResolution.DedupeKey(recordingIndex, anchorVesselId);
-                if (host.loggedAnchorNotFound.Add(key))
+                if (host.Lane.loggedAnchorNotFound.Add(key))
                     ParsekLog.Warn("Anchor",
                         RelativeAnchorResolution.FormatRetiredMessage(
                             recordingIndex,
