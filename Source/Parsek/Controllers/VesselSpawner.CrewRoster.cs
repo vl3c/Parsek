@@ -267,6 +267,32 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// Refuses a spawn whose crew passes left an EVA kerbal vessel with no kerbal
+        /// (<see cref="VesselSnapshotOps.IsCrewlessEvaSnapshot"/>: he is dead, or already
+        /// aboard another live vessel), because stock cannot load one. Run by both
+        /// materializers after the last crew pass, so it covers every caller. The recording,
+        /// when the spawn is one's (<paramref name="rec"/>), is settled as abandoned like
+        /// <see cref="TryAbandonEvaSpawnForGapDeadKerbal"/>; a later load clears that settle.
+        /// True: load nothing.
+        /// </summary>
+        internal static bool TryRefuseCrewlessEvaSpawn(ConfigNode spawnNode, Recording rec, string context)
+        {
+            if (!VesselSnapshotOps.IsCrewlessEvaSnapshot(spawnNode))
+                return false;
+            if (rec != null)
+            {
+                rec.VesselSpawned = true;
+                rec.SpawnAbandoned = true;
+                SpawnWarpOutcomeWatch.NoteAbandonReason(rec, SpawnWarpOutcomeWatch.ReasonEvaKerbalUnavailable);
+            }
+            ParsekLog.Warn("Spawner",
+                $"Spawn ABANDONED ({context ?? "(none)"}) for EVA rec={rec?.RecordingId ?? "(none)"} " +
+                $"vessel={rec?.VesselName ?? spawnNode.GetValue("name") ?? "(unknown)"}: " +
+                "no kerbal left in the snapshot (dead or aboard another vessel); an EVA with nobody in it is not loaded");
+            return true;
+        }
+
         internal static bool ShouldBlockSpawnForDeadCrewInSnapshot(
             ConfigNode snapshot,
             out List<string> snapshotCrew)
