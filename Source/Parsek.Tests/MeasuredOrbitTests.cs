@@ -833,6 +833,104 @@ namespace Parsek.Tests
             Assert.False(coast.Last.MidUT > Epoch + 100 && coast.Last.MidUT < Epoch + 200);
         }
 
+        // Two orbits joined by a firing from burnStart to burnEnd: the points before it lie on
+        // the first conic, the points after it on the second.
+        private static bool MeasureAcrossAFiring(double length, double burnStart, double burnEnd, bool engine,
+            out MeasuredOrbit.CoastMeasurement coast, out OrbitSegment before, out OrbitSegment after)
+        {
+            Family fam = Families().First(f => f.Name == "kerbin-lko-80");
+            before = fam.Seg;
+            after = fam.Seg;
+            after.semiMajorAxis *= 1.05;
+            var raised = new Family { Name = "raised", Body = fam.Body, Seg = after };
+            var samples = SampleConic(fam, length, 10.0).Where(s => s.UT <= Epoch + burnStart)
+                .Concat(SampleConic(raised, length, 10.0).Where(s => s.UT > Epoch + burnStart)).ToList();
+            var events = engine
+                ? new[] { Ev(Epoch + burnStart, PartEventType.EngineIgnited, value: 1f), Ev(Epoch + burnEnd, PartEventType.EngineShutdown) }
+                : new[] { Ev(Epoch + burnStart, PartEventType.RCSActivated, value: 1f), Ev(Epoch + burnEnd, PartEventType.RCSStopped) };
+            return MeasuredOrbit.TryMeasureCoast(samples, Epoch, Epoch + length, UTs(events),
+                Stock("Kerbin"), out coast, MeasuredOrbit.BuildFiringSpans(events));
+        }
+
+        // catches (todo MEASURED-COAST-HOLDS-A-FIRING): a firing right after the coast begins
+        // leaves no room to measure the orbit before it, and the orbit after it was given as the
+        // coast's start orbit. The mirror: a firing right before the coast ends.
+        [Theory]
+        [InlineData(10.0, 60.0, true)]
+        [InlineData(340.0, 390.0, false)]
+        public void Coast_FiringNearOneEnd_ThatSideIsUnknownAndTheOtherMeasured(double from, double to, bool atStart)
+        {
+            Assert.True(MeasureAcrossAFiring(400, from, to, false, out var coast, out var before, out var after));
+            Assert.Equal(!atStart, coast.HasFirst);
+            Assert.Equal(atStart, coast.HasLast);
+            Assert.True(coast.CutByFiring);
+            Assert.Equal(MeasuredOrbit.RefuseAcrossFiring, atStart ? coast.FirstRefusal : coast.LastRefusal);
+            Assert.True(atStart ? Compare(coast.Last, after).Within : Compare(coast.First, before).Within);
+        }
+
+        // catches: one pair read for the whole coast, or the two sides swapped.
+        [Fact]
+        public void Coast_FiringInTheMiddle_EachSideReadsItsOwnOrbit()
+        {
+            Assert.True(MeasureAcrossAFiring(400, 180, 220, false, out var coast, out var before, out var after));
+            Assert.True(coast.HasFirst && coast.HasLast && coast.TwoPairs && coast.CutByFiring);
+            Assert.True(Compare(coast.First, before).Within, "start orbit");
+            Assert.True(Compare(coast.Last, after).Within, "end orbit");
+        }
+
+        // A short tap 3 s into the coast leaves no point before it, so the pair of the whole coast
+        // starts after it. RCS taps worth at most MaxTapSecondsBesidePair at full power do not make that pair the far
+        // side of a burn; a longer firing or an engine does.
+        [Theory]
+        [InlineData(4.0, 0.3f, false, true)]
+        [InlineData(4.0, 1f, false, false)]
+        [InlineData(20.0, 0.02f, false, true)]
+        [InlineData(4.0, 0.3f, true, false)]
+        public void Coast_FiringBetweenItsStartAndThePair_OnlyAnRcsTapIsPassedOver(
+            double seconds, float power, bool engine, bool measured)
+        {
+            Family fam = Families().First(f => f.Name == "kerbin-lko-80");
+            var events = engine
+                ? new[] { Ev(Epoch + 3, PartEventType.EngineIgnited, value: power), Ev(Epoch + 3 + seconds, PartEventType.EngineShutdown) }
+                : new[] { Ev(Epoch + 3, PartEventType.RCSActivated, value: power), Ev(Epoch + 3 + seconds, PartEventType.RCSStopped) };
+            Assert.True(MeasuredOrbit.TryMeasureCoast(SampleConic(fam, 300, 5.0), Epoch, Epoch + 300, UTs(events),
+                Stock("Kerbin"), out var coast, MeasuredOrbit.BuildFiringSpans(events)));
+            Assert.True(coast.HasLast);
+            Assert.Equal(measured, coast.HasFirst);
+            if (measured) Assert.True(Compare(coast.First, fam.Seg).Within);
+            else Assert.Equal(MeasuredOrbit.RefuseAcrossFiring, coast.FirstRefusal);
+        }
+
+        // catches: a coast with taps all along it (a docking approach) losing its orbit because no
+        // stretch between two taps is long enough. The pair across them passes its half-arc check.
+        [Fact]
+        public void Coast_TapsAllAlong_StillMeasuredAcrossThem()
+        {
+            Family fam = Families().First(f => f.Name == "kerbin-lko-80");
+            var events = new List<PartEvent>();
+            for (double t = 40; t < 300; t += 40)
+            {
+                events.Add(Ev(Epoch + t, PartEventType.RCSActivated, value: 0.05f));
+                events.Add(Ev(Epoch + t + 2, PartEventType.RCSStopped));
+            }
+            Assert.True(MeasuredOrbit.TryMeasureCoast(SampleConic(fam, 300, 5.0), Epoch, Epoch + 300,
+                events.Select(e => e.ut).ToList(), Stock("Kerbin"), out var coast, MeasuredOrbit.BuildFiringSpans(events)));
+            Assert.True(coast.HasFirst && coast.HasLast);
+            Assert.True(Compare(coast.First, fam.Seg).Within);
+        }
+
+        // catches: a firing under way at the coast's own start or end read as cutting it.
+        [Fact]
+        public void Coast_FiringAcrossItsStart_StillOneOrbitForBothSides()
+        {
+            Family fam = Families().First(f => f.Name == "kerbin-lko-80");
+            var events = new[] { Ev(Epoch - 20, PartEventType.RCSActivated, value: 0.05f), Ev(Epoch + 20, PartEventType.RCSStopped) };
+            Assert.True(MeasuredOrbit.TryMeasureCoast(SampleConic(fam, 300, 5.0), Epoch, Epoch + 300, UTs(events),
+                Stock("Kerbin"), out var coast, MeasuredOrbit.BuildFiringSpans(events)));
+            Assert.True(coast.HasFirst && coast.HasLast);
+            Assert.Equal(coast.First.StartUT, coast.Last.StartUT);
+        }
+
         // catches (fixture, todo MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN): the tug of
         // station-phasing-recorded undocks from Station A and coasts, then fires its RCS for its
         // first transfer burn (UT 3023.85 to 3066.11). Its coast's pair used to run into that
@@ -861,14 +959,16 @@ namespace Parsek.Tests
                 var events = tug.PartEvents.Where(e => IsThrustEvent(e.eventType)).Select(e => e.ut).ToList();
                 Assert.True(MeasuredOrbit.TryMeasureCoast(points, 2952.59, 3067.13, events,
                     Stock("Kerbin"), out var coast, MeasuredOrbit.BuildFiringSpans(tug.PartEvents)));
-                Assert.True(coast.Last.EndUT < 3023.85, "the pair runs into the burn: ends at " + coast.Last.EndUT);
+                // The burn leaves 4 s before the coast's end: the orbit it made is not measured.
+                Assert.False(coast.HasLast);
+                Assert.True(coast.First.EndUT < 3023.85, "the pair runs into the burn: ends at " + coast.First.EndUT);
 
                 double stationPe = station.TerminalOrbitSemiMajorAxis * (1 - station.TerminalOrbitEccentricity);
                 output.WriteLine(string.Format(CultureInfo.InvariantCulture,
                     "tug before the burn: a={0:F0} pe={1:F0}; Station A: a={2:F0} pe={3:F0}",
-                    coast.Last.SemiMajorAxis, coast.Last.PeriapsisRadius, station.TerminalOrbitSemiMajorAxis, stationPe));
-                Assert.True(Math.Abs(coast.Last.PeriapsisRadius - stationPe) < 1000.0);
-                Assert.True(Math.Abs(coast.Last.SemiMajorAxis / station.TerminalOrbitSemiMajorAxis - 1.0) < 0.0005);
+                    coast.First.SemiMajorAxis, coast.First.PeriapsisRadius, station.TerminalOrbitSemiMajorAxis, stationPe));
+                Assert.True(Math.Abs(coast.First.PeriapsisRadius - stationPe) < 1000.0);
+                Assert.True(Math.Abs(coast.First.SemiMajorAxis / station.TerminalOrbitSemiMajorAxis - 1.0) < 0.0005);
             }
             finally
             {
@@ -997,11 +1097,7 @@ namespace Parsek.Tests
         // checkpoint: across a burn the two describe different orbits. Those rows are pinned
         // exactly, both the todo's: the 7788 "before" row still reads the orbit after the burns as
         // the coast's start orbit (todo MEASURED-COAST-HOLDS-A-FIRING).
-        private static readonly string[] KnownBurnBetweenRows =
-        {
-            "station-phasing-recorded bb1348c6f8c54dc48471d47b4fe550af Kerbin 2952.6-3067.1 after",
-            "station-phasing-recorded bb1348c6f8c54dc48471d47b4fe550af Kerbin 7788.4-8394.9 before",
-        };
+        private static readonly string[] KnownBurnBetweenRows = { };
 
         [Fact]
         public void FixtureGate_EveryMeasuredCoastAgreesWithTheCheckpointBesideIt()
