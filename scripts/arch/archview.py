@@ -114,17 +114,13 @@ def _count_quotes(source, i):
     return j - i
 
 
+# The rest of a char literal, from after its opening quote.
+CHAR_LITERAL_REST_RE = re.compile(r"[^'\\]*(?:\\.[^'\\]*)*'", re.DOTALL)
+
+
 def _skip_char_literal(source, i):
-    n = len(source)
-    while i < n:
-        c = source[i]
-        if c == "\\":
-            i += 2
-            continue
-        if c == "'":
-            return i + 1
-        i += 1
-    return n
+    match = CHAR_LITERAL_REST_RE.match(source, i)
+    return match.end() if match else len(source)
 
 
 def _starts_string_at(source, i):
@@ -208,9 +204,23 @@ def _skip_raw_string(source, i, quote_count, interpolated, out):
     return n
 
 
+# The characters a string body's scan stops at, by (verbatim, interpolated).
+STRING_STOPS = {
+    (False, False): re.compile(r'["\\]'),
+    (False, True): re.compile(r'["\\{}]'),
+    (True, False): re.compile(r'"'),
+    (True, True): re.compile(r'["{}]'),
+}
+
+
 def _skip_regular_body(source, i, verbatim, interpolated, out):
     n = len(source)
+    next_stop = STRING_STOPS[(verbatim, interpolated)].search
     while i < n:
+        stop = next_stop(source, i)
+        if stop is None:
+            return n
+        i = stop.start()
         c = source[i]
         if not verbatim and c == "\\":
             i += 2
@@ -256,6 +266,14 @@ def _skip_string_literal(source, i, out):
     return _skip_regular_body(source, i + 1, verbatim, interpolated, out)
 
 
+# A preprocessor line: only blanks before the `#`.
+DIRECTIVE_RE = re.compile(r"([ \t\r]*)#[^\n]*")
+# The next thing in C# code that is not code: a preprocessor line (group 1 is the
+# newline and blanks before it), a `//` comment (group 2), a block comment, a char
+# literal or a string literal with its `$` / `@` prefixes.
+NOT_CODE_RE = re.compile(r"""(\n[ \t\r]*)\#[^\n]*|(//[^\n]*)|/\*|'|(?:\$@?|@\$?)?["]""")
+
+
 def strip_comments_and_strings(source, newline_drops=None):
     """Remove // and /* */ comments and string / char literals.
 
@@ -274,55 +292,49 @@ def strip_comments_and_strings(source, newline_drops=None):
     ignores the argument is affected.
     """
     out = []
+    position = 0  # offset in the returned text
     i = 0
     n = len(source)
-    at_line_start = True
     track = newline_drops is not None
-
-    def record_drop(start, end, appended_before):
-        dropped = source.count("\n", start, end)
-        if appended_before is not None:
-            dropped -= "".join(out[appended_before:]).count("\n")
-        if dropped > 0:
-            newline_drops.append((len(out), dropped))
-
+    match = DIRECTIVE_RE.match(source)
+    if match:
+        i = match.end(1)
+        out.append(source[:i])
+        position = i
+        i = match.end()
     while i < n:
-        c = source[i]
-        nxt = source[i + 1] if i + 1 < n else ""
-        if at_line_start and c == "#":
+        match = NOT_CODE_RE.search(source, i)
+        if match is None:
+            out.append(source[i:])
+            break
+        start = match.start()
+        if match.group(1) is not None:
             # Preprocessor directive: `#region Spawn Decision` and `#if X` carry
             # free text, not code, and a region label matching a type name is a
             # phantom reference.
-            j = source.find("\n", i)
-            i = n if j == -1 else j
+            start = match.end(1)
+        out.append(source[i:start])
+        position += start - i
+        opening = source[start]
+        if opening == "#" or match.group(2) is not None:
+            i = match.end()
             continue
-        if c == "\n":
-            at_line_start = True
-        elif c not in (" ", "\t", "\r"):
-            at_line_start = False
-        if c == "/" and nxt == "/":
-            j = source.find("\n", i)
-            i = n if j == -1 else j
+        if opening == "'":
+            i = _skip_char_literal(source, start + 1)
             continue
-        if c == "/" and nxt == "*":
-            j = source.find("*/", i + 2)
-            end = n if j == -1 else j + 2
-            if track:
-                record_drop(i, end, None)
-            i = end
-            continue
-        if _starts_string_at(source, i):
-            before = len(out)
-            end = _skip_string_literal(source, i, out)
-            if track:
-                record_drop(i, end, before)
-            i = end
-            continue
-        if c == "'":
-            i = _skip_char_literal(source, i + 1)
-            continue
-        out.append(c)
-        i += 1
+        kept = []
+        if opening == "/":
+            j = source.find("*/", start + 2)
+            i = n if j == -1 else j + 2
+        else:
+            i = _skip_string_literal(source, start, kept)
+        code = "".join(kept)
+        if track:
+            dropped = source.count("\n", start, i) - code.count("\n")
+            if dropped > 0:
+                newline_drops.append((position + len(code), dropped))
+        out.append(code)
+        position += len(code)
     return "".join(out)
 
 

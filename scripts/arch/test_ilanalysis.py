@@ -102,13 +102,15 @@ ROOT = [attr("Parsek.InGameTests.InGameTestAttribute")]
 
 def dead_count(facts, tooling=("Tools",)):
     index = ilanalysis.Index(facts, tooling)
-    return len(ilanalysis.uncalled_gate_keys(ilanalysis.uncalled(index, CONFIG), CONFIG))
+    return len(ilanalysis.uncalled_gate_keys(
+        ilanalysis.uncalled(index, CONFIG, rooted_by=False), CONFIG))
 
 
 def without(facts, key):
     """The model with one method deleted (its callers keep their call sites)."""
     out = dict(facts)
-    out["methods"] = {k: v for k, v in facts["methods"].items() if k != key}
+    out["methods"] = dict(facts["methods"])
+    out["methods"].pop(key, None)
     return out
 
 
