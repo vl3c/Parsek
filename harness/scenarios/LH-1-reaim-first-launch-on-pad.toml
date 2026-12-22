@@ -35,12 +35,13 @@ id = "LH-1-reaim-first-launch-on-pad"
 # its Info line is forbidden too.
 #
 # THE DROPPED BOOSTER (added 2026-12-22, todo
-# TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND; re-flight owed). The booster 8884af4a leaves
+# TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND; flown 2026-12-22: red on the
+# old build, green on the fix). The booster 8884af4a leaves
 # the ship 14 s after the launch and its last section, the free fall to the ground, starts at
 # 21 s. Its save holds `terrainHeightAtEnd = 0.636`, its height above ground, where the ground
 # is at about 61.3 m. Riding on to relaunchUt + 25 s draws it in that section, and the first
-# draw resolves its tail lift once: before the fix `TailLift active: rec=8884af4a... delta=+60.x`
-# (the ghost lands about 60 m up in the air), with it `TailLift inactive: ...
+# draw resolves its tail lift once: before the fix `TailLift active: rec=8884af4a... delta=+62.0m`
+# (the ghost lands about 62 m up in the air), with it `TailLift inactive: ...
 # reason=stored-height-above-ground`. 20 s more of 1x on this flight instead of a new lane.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
