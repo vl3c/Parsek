@@ -3,7 +3,7 @@ id = "FW-38-far-watch-clamped-pad-rocket"
 # =====================================================================================
 # FW-38: A ROCKET ON ITS LAUNCH CLAMPS STANDS WHERE IT STOOD AFTER A FAR WATCH THAT ENDS
 # BEFORE THE ROCKET WAS UNLOADED. Todo FAR-WATCH-PULLS-A-CLAMPED-SHIP.
-# AUTHORED 2026-12-22 (branch `claude/review-clamp-far-watch`), NEVER FLOWN.
+# AUTHORED 2026-12-22 (branch `claude/review-clamp-far-watch`), LIVE-PROVEN the same day (red on 980497856).
 #
 # THE GAP. A launch clamp is pinned to a fixed point of the game world (stock
 # `LaunchClamp.SetJoint`). The far watch re-centres the world on its camera drone; bodies and
@@ -47,7 +47,7 @@ id = "FW-38-far-watch-clamped-pad-rocket"
 tier = "operator"
 description = "A fresh Kerbal X stands on the pad on its three launch clamps (mun-landing-recorded, the old pad clamps removed). A far watch in hold mode keeps it loaded and is stopped at once. After the hand-back the rocket must stand within 2 m of its place with every part, although the far watch moved the world's origin while the clamps were pinned to it. Red on main 980497856: about 300 m of drift, or the rocket torn apart."
 instanceProfile = "stock-minimal"
-tags = ["FW-38", "far-watch", "launch-clamp", "launch-pad", "loop-playback", "editor", "kerbin", "sandbox", "pending-flight"]
+tags = ["FW-38", "far-watch", "launch-clamp", "launch-pad", "loop-playback", "editor", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-landing-recorded"
