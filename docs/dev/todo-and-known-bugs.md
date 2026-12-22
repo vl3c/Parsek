@@ -99,7 +99,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## ~~CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI: a clock jump makes every other ship miss a planet or moon on its way~~ DONE 2026-12-22 (branch `claude/review-clock-jump`, flights owed)
+## ~~CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI: a clock jump makes every other ship miss a planet or moon on its way~~ DONE 2026-12-22 (branch `claude/review-clock-jump`)
 
 - Confirmed in decompiled stock: `Planetarium.SetUniversalTime` moves no ship, `OrbitDriver.updateFromParameters` puts an unloaded ship on its current conic at the new time, and `OnRailsSOITransition` searches only the last fixed step. Computed for the lane's ships: 490 to 22,000 km off.
 - Built: all three jumps (`ExecuteForwardJump`, `ExecuteJump`, the placement) call `TimeJumpManager.CarryUnloadedShipsAcrossJump` right before the clock set. It follows each unloaded ship that fails the hold gate through its patches (`EscapeTrajectoryTerminal.ResolveAtUT`, which now lists the sphere changes) and applies every change in time order at its own UT: orbit, `OnReferenceBodyChange`, `onVesselSOIChanged`, the crew log's fly-by. Loaded ships are untouched. Found by the unit tests on the way and fixed: an orbit whose epoch is ahead of the clock (stock writes asteroids so) is walked from the clock, and `TwoBodyOrbit.TryCreate` mirrored an orbit exactly in the reference plane with inclination 180 (so the map's measured stay ellipse now draws such an orbit instead of refusing it: `MeasuredStayEllipseTests.Lowering_EquatorialRetrograde_FliesTheMirroredProgradeOrbit`).
@@ -114,7 +114,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## ~~WARP-TO-TIME-LEAVES-FLIGHT-UNSAVED: Warp to Time pressed in flight goes back to the last autosave~~ DONE 2026-12-22 (found by the follow-up review of CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI; branch `claude/review-clock-jump`, flight owed)
+## ~~WARP-TO-TIME-LEAVES-FLIGHT-UNSAVED: Warp to Time pressed in flight goes back to the last autosave~~ DONE 2026-12-22 (found by the follow-up review of CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI; branch `claude/review-clock-jump`)
 
 - Confirmed by reading: the confirmed warp called `HighLogic.LoadScene(SPACECENTER)` directly. Stock's `LoadScene` saves nothing, `HighLogic_LoadScene_Patch.Prefix` saves only behind its dialog or an auto-discard, and `SpaceCenterMain.Start` reads persistent.sfs from disk: the flight start or the last 300 s autosave. So with auto-merge on (no dialog) every ship and the clock went back to it: a course change was lost, and the jump could kill a crewed ship the dialog had not listed, or spare one it had. Only the recording survived, in memory.
 - Fix: `WarpToTimeController.LeaveFlightForWarp` writes persistent.sfs (`SceneExitInterceptor.TryWritePersistentToLeaveFlight`, handed to it at startup by `ClaimedVesselJumpHoldInstaller` so the warp code does not depend on the scene-exit code) and then loads, stock's own Esc > Space Center order: save, `LoadScene`, the Merge / Discard dialog (which saves again after the choice) or the silent commit on the scene change. The save is made whatever `FlightGlobals.ClearToSave` says, logged only: stock's pause menu offers there to leave without saving, or saves all the same when a revert is off, and every other Parsek exit saves.
