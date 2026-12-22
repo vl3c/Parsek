@@ -223,6 +223,8 @@ class PinnedModArtifactTests(unittest.TestCase):
                                       ["NearFutureExploration"]),
             "dmagicorbitalscience": ("1.4.3", "a648deee718e84cab673f8b9b8db0a65f90aeceeaa9954f40de0da0eebbadbe9",
                                      ["DMagicOrbitalScience"]),
+            "kerbalplanetarybasesystems": ("1.6.16", "0799a3c538a779abe7505359e577d7cfe94fd63f9f2be53de5e4a78ac70cd058",
+                                           ["PlanetaryBaseInc", "CommunityCategoryKit"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]

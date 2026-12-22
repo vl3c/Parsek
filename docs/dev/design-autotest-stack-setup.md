@@ -443,9 +443,9 @@ profile of its own because the patch removes stock `ModuleParachute` from those 
 which would change what the modded-restock lanes photograph. kRPC port base 50120. The D17
 registry dimension stays `modded-compat`'s.
 
-`modded-parts.toml` (2026-12-21, todo PART-MOD-SUPPORT-PRIORITY) is `modded-restock` plus twelve
+`modded-parts.toml` (2026-12-21, todo PART-MOD-SUPPORT-PRIORITY) is `modded-restock` plus thirteen
 pinned optional mods: TweakScale Rescaled, Station Parts Expansion Redux, SystemHeat, the eight
-Near Future packs and DMagic Orbital Science (2026-12-22), appended after modded-restock's own, and its own `instanceDir`
+Near Future packs, DMagic Orbital Science and Kerbal Planetary Base Systems (both 2026-12-22), appended after modded-restock's own, and its own `instanceDir`
 (`automation/modded-parts`); every other key is modded-restock's, which
 `test_provlib.ModdedPartsProfileTests` asserts key for key. The base is modded-restock rather than
 modded-compat because both carry B9PartSwitch and KSPCommunityFixes and the only difference is

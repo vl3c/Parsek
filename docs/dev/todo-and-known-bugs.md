@@ -365,12 +365,6 @@ MAP2-4 was measured again after PR #3399 (its two passes repeated in a benchmark
 
 ---
 
-## LEASE-ON-A-NEW-PROFILE-UNSEEN: a KSP copy leased on a profile an older checkout does not know is invisible to it [FILED 2026-12-22 after four copies were leased at once with a limit of three; harness, small; OPEN]
-
-`leases.slot_from_lease_name` (`harness/lib/leases.py`) returns None for a lease file whose profile is not in that checkout's `slots.py` table, so `ksp_lease.py status`, the `--cap` count of `claim` and the machine-wide runs' "no live lease" check all skip it. While `modded-planets` and `modded-parts` were on a branch only, every other worktree could claim one copy too many. Merging main into a worktree ends it for these two; the next new profile brings it back. Fix: a file with the lease prefix and suffix and an unknown profile counts as a live lease until its time runs out, and `status` lists it as unknown to this checkout.
-
----
-
 ## STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD: a loop rebuild 5 s before a looped dock drops the approach's memory although the approach reads the same [FILED 2026-12-22 from lane LSD-11 `2026-12-22_0045`; low; looped replays; OPEN]
 
 When the rails warp ended, `unit set replaced: kept 0 station approach runtime(s) whose approach is unchanged, dropped 1`, and the approach started again with `stretch None->Final`; the plan lines before and after print the same values (two decimals). The flight before it kept the memory at the same rebuild. Seen effect: the dock line's `maxSeamJump=` restarts at 0; the ship's place did not move (3.26 m before the dock, 0.67 m at it). A station lost earlier in that cycle would also be trusted again. Next: the drop line now names the first value that differs (`LoopStationApproachPlan.FirstDifference`), so the next LSD-11 flight that drops it says which one; then fix that value or its tolerance.
@@ -787,7 +781,7 @@ Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checke
 
 ---
 
-## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, the rest not built here; mods, ghosts, medium]
+## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, the rest not built here; mods, ghosts, medium]
 
 What: the ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. Order: 1 TweakScale, 2 KAS check, 3 RealChute canopies on replays, 4 DMagic Orbital Science and Station Science, 5 the Near Future family with Nertea's other packs, 6 part packs (measure only), 7 Kerbal Planetary Base Systems, 8 Waterfall-style engine plumes on replays, 9 SCANsat, 10 Infernal Robotics Next, 11 skin and recolour switchers, 12 procedural parts (only if players ask). KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 

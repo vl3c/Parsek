@@ -10953,3 +10953,36 @@ repeats its row per group file and reads the loop-only flag in `.Loop.cs`; the E
 exemption names `.TailLift.cs`, the one file with the raw committed-list read. The largest
 positioner file is now `.Loop.cs` at about 725 lines. The class split into several types stays
 parked until after P2b-10, as above; the multiplayer plan re-anchors its own file:line facts.
+
+---
+
+## ~~KPBS-BASE-MODULES~~: Kerbal Planetary Base Systems bases replayed folded, dark and with every model at once [FILED and BUILT 2026-12-22 from the owner's request (rank 7 of PART-MOD-SUPPORT-PRIORITY); xUnit `PlanetaryBasePartTests`; in-game category `PlanetaryBaseParts` (6 tests, skip without the mod), lanes PP-28 / PP-29 LIVE-PROVEN 2026-12-22, runs `2026-12-22_2154` / `2026-12-22_2150`; mods, ghosts, medium]
+
+- Closed 2026-12-22 (todo close-out): built, merged and flown green (PP-28, PP-29).
+
+Confirmed in the mod's code (1.6.16): its folding modules, their lights, its garage model switches and its corridors run on the mod's own modules, which no poll reads. So a science, greenhouse or MK2 habitat module stayed folded and dark on a replay, and a garage cover, a garage adapter, a corridor or the crossing drew all its models or arms at once, because the loaded part carries them all.
+
+Built, no format change: two rows in `ModPartModuleTable` (deploy events per module, `ownClip`), the saved model choice added to the names a ghost leaves out (`GhostAttachedMeshes.ResolveUnchosenModelNames`), and the corridor rule from the snapshot's attach nodes, asked again when a part leaves the ghost. Old recordings gain the garage models and the corridors, which come from their snapshots; a module they saw opening stays as it was at the start. What each module does and the gaps: `docs/dev/mod-compatibility-notes.md`, "Kerbal Planetary Base Systems".
+
+First flights 2026-12-22, both PASS: PP-28 (run `2026-12-22_2154`) finds no difference on the 68 stowed parts; PP-29 (run `2026-12-22_2150`) passes the 6 in-game cells and 14 of 17 state cases. The other three (`KKAOSS.Landing.Leg.g`, `KKAOSS.Landing.Leg2.g`, `KKAOSS.Landing.Gear2.g`, deployed) warn on the free-fall droop of every leg and gear (design D.3), no action: the foot of the first is 98 degrees off because stock `ModuleWheelBogey` (`LateUpdate`, decompiled) turns a foot off the ground back to its setup rotation over the deploy clip's pose. The stock legs have the same module set-up and read the same (42 degrees on `landingleg1`, 119 on `landingleg1-2`, PP-3 run `2026-12-11_1240`). Not swept: the flexible corridor, which loads only with KAS.
+
+---
+
+## ~~CARGO-BAY-SECOND-DOOR~~: a cargo bay part with two door animations replayed only one of them [FILED and FIXED 2026-12-22 from KPBS-BASE-MODULES, read from the code and the part config; xUnit `CargoBaySecondDoorTests`; in-game `PlanetaryBaseParts` cell `TheGarageSideWallMovesBothDoors`, green in PP-29 (run `2026-12-22_2150`); recording, ghosts, mods, low]
+
+- Closed 2026-12-22 (todo close-out): fixed, merged and green in PP-29.
+
+The garage side wall of Kerbal Planetary Base Systems (`KKAOSS_garage_side_g_2`) has two `ModuleAnimateGeneric` doors, left and right, and one `ModuleCargoBay` whose `DeployModuleIndex` names the left one. Every animation of a cargo bay part was handed to the bay's own poll, which reads that one module, so the right door never moved on a replay. Any mod's bay with a second door or a lamp switch on `ModuleAnimateGeneric` had the same gap. No stock part is known to have this shape.
+
+Fix: when the bay is the part's only dedicated handler and names a `ModuleAnimateGeneric`, the part's other ones are recorded as deploys of their own (`FlightRecorder.SkipsStandaloneAnimateGeneric`, asked by the poll, the seeds, the promotion and the ghost builder; the snapshot baseline and `PartParityStateRules` mirror it). The ghost has one clip per door; the bay's events carry no module, so they move the clip marked `cargoBay`. No format change. An old recording shows the second door as its start snapshot saved it.
+
+---
+
+## ~~LEASE-ON-A-NEW-PROFILE-UNSEEN~~: a KSP copy leased on a profile an older checkout does not know is invisible to it [FILED 2026-12-22 after four copies were leased at once with a limit of three; seen again 2026-12-23 00:05 (four games, the PC out of memory; owner report); FIXED 2026-12-23, branch `fix-ksp-copy-limit`; Python cells; harness, small]
+
+- Closed 2026-12-22 (todo close-out): fixed by PR 3472, Python cells, no flight owed.
+
+- Cause: `leases.slot_from_lease_name` and `slots.slot_from_lock_name` returned None for a file whose profile is not in that checkout's `slots.py` table, so `ksp_lease.py status`, the `--cap` count of `claim` and the machine-wide runs' "no live lease" check all skipped it. On 2026-12-23 the leases were stock-minimal, modded-sites (a profile only its own branch had) and stock-minimal-2; the 00:05 claim from `Parsek-route-extra-laps` counted two of them and took stock-minimal-3. `--cap` is at most 3, so no cap value could have allowed it on a right count, and it cannot have passed the default 2.
+- Fix: a lease or slot lock file with an unknown profile counts like any other until its time runs out, and `status` marks it. The cap now bounds the copies in use: live leases plus every copy under `automation/` a KSP is running from, by the exe's install folder, so a game no lease accounts for takes its place too. A KSP outside `automation/` (the owner's Steam game, the dev install) is never counted (owner ruling 2026-12-23), nor is one whose path cannot be read.
+- Limit: a worktree runs the claim code of its own commit, so one that has not merged this still under-counts. The standing rule (merge `origin/main` before claiming) covers it.
+- Tests: `test_ksp_lease.RunningKspTests`, `test_a_lease_on_a_profile_this_checkout_does_not_know_counts`, `test_leases`, `test_slots`, `test_provision_slots`.
