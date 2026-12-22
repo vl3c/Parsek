@@ -41,6 +41,9 @@ namespace Parsek
         // -1 = not applied to the current ghost hierarchy. Never persisted.
         public int loopPartMaskCursor = -1;
         public int loopPartMaskGeneration = -1;
+        // The parts that mask (never a part event) hid on the current ghost hierarchy, so a changed
+        // unit set can show them again. Null = none. Never persisted.
+        internal HashSet<uint> loopPartMaskHiddenPids;
         public long loopCycleIndex = -1;
         // An own-end loop copy's own clock: the live UT at which recorded UT 0 would play for its cycle
         // under the schedule that drove it last. A cycle number means nothing once the player edits

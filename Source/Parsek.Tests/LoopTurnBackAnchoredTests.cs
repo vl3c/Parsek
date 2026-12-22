@@ -155,7 +155,7 @@ namespace Parsek.Tests
             Assert.Equal(LoopOffsetSeconds, station.ShiftFor("Minmus", Knob));
             Assert.Equal(LoopOffsetSeconds, chaser.AnchoredShiftFor("station", "Minmus", Knob));
             Assert.Equal(station.ShiftFor("Minmus", Knob), chaser.AnchoredShiftFor("station", "Minmus", Knob));
-            Assert.Equal(LoopOffsetSeconds, chaser.AnchoredTurnBackFor("station", "Minmus"));
+            Assert.Equal(LoopOffsetSeconds, chaser.AnchoredBodyFixedShiftFor("station", "Minmus"));
             // Non-loop: nothing turns.
             Assert.Equal(Knob, default(LoopTurnBack).AnchoredShiftFor("station", "Minmus", Knob));
         }
@@ -169,7 +169,7 @@ namespace Parsek.Tests
             LoopTurnBack chaser = TurnBackOf(1, list, units);
 
             Assert.Equal(Knob, chaser.AnchoredShiftFor("station", "Minmus", Knob));
-            Assert.Equal(0.0, chaser.AnchoredTurnBackFor("station", "Minmus"));
+            Assert.Equal(0.0, chaser.AnchoredBodyFixedShiftFor("station", "Minmus"));
             // The chaser's own Absolute stretch is still turned with its orbit.
             Assert.Equal(LoopOffsetSeconds, chaser.ShiftFor("Minmus", Knob));
         }
@@ -245,7 +245,7 @@ namespace Parsek.Tests
             LoopTurnBack vesselTb = TurnBackOf(0, list, units, cache);
             LoopTurnBack kerbalTb = TurnBackOf(1, list, units, cache);
             Assert.Equal(vesselTb.ShiftFor("Minmus", 0.0), kerbalTb.AnchoredShiftFor("vessel", "Minmus", 0.0));
-            Assert.Equal(LoopOffsetSeconds, kerbalTb.AnchoredTurnBackFor("vessel", "Minmus"));
+            Assert.Equal(LoopOffsetSeconds, kerbalTb.AnchoredBodyFixedShiftFor("vessel", "Minmus"));
         }
 
         [Fact]
@@ -442,7 +442,7 @@ namespace Parsek.Tests
             Assert.Equal(0.0, GhostTrajectoryPolylineRenderer.LegPointTurnBackSeconds(anchors, 2, legSeconds, inUnit, "Minmus"));
             Assert.Equal(0.0, GhostTrajectoryPolylineRenderer.LegPointTurnBackSeconds(anchors, 1, legSeconds, default(LoopTurnBack), "Minmus"));
             // The polyline sample and the map marker read the same decision.
-            Assert.Equal(inUnit.AnchoredTurnBackFor("station", "Minmus"),
+            Assert.Equal(inUnit.AnchoredBodyFixedShiftFor("station", "Minmus"),
                 GhostTrajectoryPolylineRenderer.LegPointTurnBackSeconds(anchors, 1, legSeconds, inUnit, "Minmus"));
         }
 

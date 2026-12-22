@@ -32,6 +32,8 @@ Not released yet.
   far ghost right after you started. (FAR-WATCH-PULLS-A-CLAMPED-SHIP)
 - **A watched loop that ends in orbit keeps flying at its end,** and a watch left with no ghost of
   the mission to follow ends by itself after 45 s. (LOOP-WATCH-HOLD-HAS-NO-LIMIT)
+- **A looped ship that flies extra laps to meet its launch window now stays on its map line,**
+  at the Space Center too, and beside the ship it docks with. (LOOP-MAP-POLYLINE-PHASING-KNOB)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
 - **Parts you drop on purpose are now recorded whatever their size:** a heat shield or the small
@@ -242,8 +244,8 @@ Not released yet.
 
 - **Kerbals still out on a mission when you rewind keep the experience they had earned on it** once
   their ship is back and you recover it. (REWIND-LOSES-OPEN-CREW-XP)
-- **A ship that comes back while you are at the Space Center now has its own crew aboard,**
-  not their stand-ins or an empty seat. (REWIND-CREW-XP-LOST-TO-STAND-IN)
+- **A ship that comes back at its flight's end now has the kerbals who flew it aboard,** also when
+  a stand-in flew it. (STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL)
 - **The crew of a ship that just came back are no longer offered for your next launch,** and a
   stand-in aboard a ship is no longer deleted when the kerbal he stands in for returns.
 - **Experience a kerbal banked in a lab is no longer lost by a later rewind** once he is recovered.
@@ -327,6 +329,8 @@ Not released yet.
   route made before 1.0.6 keeps its old charge: create it again. (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY)
 - **Docking several times at one station in a flight now makes one route stop** with the net cargo;
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
+- **Flying the station itself back onto your ship now counts as the same route stop,** not a stop
+  at your own ship. (ROUTES-FINISH-1-0-6)
 - **A supply route between orbiting stations launches when both line up within 2 days,** as flown or
   with extra laps of a coast it flew, else at once for its first stop. (ROUTES-FINISH-1-0-6)
 - **A route ship flying from one station to another now docks at the destination's port,** not
@@ -341,6 +345,8 @@ Not released yet.
   route from it is no longer refused for cargo with no recorded source.
 - **The Trim window can start a route at a stop when the flight's last stop only loads cargo:**
   tick the legs up to a stop that receives cargo and the route ends there.
+- **Flights where only part of the run works as a supply route can now become one:** Create route
+  opens with that part chosen. (ROUTES-FINISH-1-0-6)
 - **The Trim window no longer offers a cut whose ghost would stop just short of a stop's dock,** so
   a trimmed route can no longer run without ever delivering. (ROUTES-FINISH-1-0-6)
 - **A route's ghost no longer draws the depot at a dock where nothing was moved** before the
@@ -354,10 +360,14 @@ Not released yet.
   not lost between two stops. (ROUTE-SEND-CANCELLED-MID-RUN)
 - **A route with several stops no longer skips its last stop after a long stay docked there.**
   Delete an affected route and create it again. (ROUTE-LONG-LAST-STAY-CUTS-HOP)
-- **A flight with an EVA while docked at an earlier stop no longer makes a route with free cargo;**
-  it is refused until Parsek can record such a stop whole. (ROUTE-SPLIT-STAY-FREE-CARGO)
+- **An EVA while docked at an earlier stop, or a module left there, no longer makes cargo free:**
+  the flight is refused until Parsek can record such a stop whole. (ROUTE-SPLIT-STAY-FREE-CARGO)
 - **A flight that drops cargo at two bases in turn is no longer refused as over-delivered.**
   (ROUTE-TWO-DROPS-REFUSED)
+- **The countdown of a supply route to another planet now ends when its ship really lifts off,**
+  up to about 6 hours before the launch window. (ROUTE-REAIM-COUNTDOWN-LATE)
+- **When a route is changed while its ship is drawn docked at a middle stop,** station parts hidden
+  for the old route show again if the new one draws them. (ROUTES-FINISH-1-0-6)
 - **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**
   (LOGISTICS-LOCKS-CAMERA)
 

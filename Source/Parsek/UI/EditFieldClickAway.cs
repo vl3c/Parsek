@@ -36,6 +36,31 @@ namespace Parsek
                 && EndsEdit(fieldRect, ParsekUiScale.GuiPointToScaledRoot(Event.current.mousePosition));
         }
 
+        /// <summary>
+        /// The press test of an edit whose commit changes which controls the window draws (the
+        /// editor's own line goes, or a new name re-sorts the rows). Unity has already laid out
+        /// the pass that delivers the press, so a commit there draws another set of controls than
+        /// its Layout counted (GUIClip error). Call once per pass before the rows draw: the press
+        /// queues, and the next Layout pass answers true. A commit queued for another edit than
+        /// <paramref name="editKey"/> (null: none open) is dropped.
+        /// </summary>
+        internal static bool TakeCommitOnLayout(ref string queuedKey, string editKey, Rect fieldRect)
+            => TakeCommitOnLayout(ref queuedKey, editKey, Event.current.type,
+                editKey != null && IsPressOutside(fieldRect));
+
+        internal static bool TakeCommitOnLayout(
+            ref string queuedKey, string editKey, EventType type, bool pressedOutside)
+        {
+            if (editKey == null || queuedKey != editKey)
+                queuedKey = null;
+            if (pressedOutside)
+                queuedKey = editKey;
+            if (type != EventType.Layout || queuedKey == null)
+                return false;
+            queuedKey = null;
+            return true;
+        }
+
         internal static Rect AtScreenPoint(Rect local, Vector2 screenPoint)
             => new Rect(screenPoint.x, screenPoint.y, local.width, local.height);
 

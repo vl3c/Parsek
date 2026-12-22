@@ -168,6 +168,7 @@ namespace Parsek
             // range). Empty (the common case) makes every ResolveMapPresenceSampleUT below return
             // the unchanged live UT with shift 0, so non-looping behavior is byte-identical.
 
+            NoteMapLoopUnits(loopUnits);
             RefreshGhostProtoNamesIfDisplayNamesMoved("flight");
             ServeWatchedEndOrbitHold(watchedEndOrbitHold, currentUT);       // before any pass can remove it
             RunFlightMapDeferredCreatePass(currentUT, loopUnits);            // Pass 1 (always runs)
@@ -1387,6 +1388,7 @@ namespace Parsek
         internal static void HandleFlightGhostCreatedMapPresence(
             GhostLifecycleEvent evt, GhostPlaybackLogic.LoopUnitSet loopUnits)
         {
+            NoteMapLoopUnits(loopUnits);
             // KEEP debris-only: this is the policy decision to NOT give debris
             // recordings their own tracking-station map presence / orbit lines.
             // Controlled-decoupled children (extension of the parent-anchor

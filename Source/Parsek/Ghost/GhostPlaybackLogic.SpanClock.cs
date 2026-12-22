@@ -964,6 +964,33 @@ namespace Parsek
         }
 
         /// <summary>
+        /// How long before its nominal window (<see cref="LoopUnit.PhaseAnchorUT"/> + <paramref name="instance"/> *
+        /// <paramref name="cadence"/>) the given instance of a uniform-cadence unit leaves the pad: the first
+        /// instance's own advance (<see cref="ComputeFirstInstanceLaunchAdvanceSeconds"/>), else
+        /// <see cref="ComputeBoundaryOverlapAdvanceSeconds"/>. 0 for a unit that is not launch-hold engaged or
+        /// carries a relaunch schedule. The Missions window and the supply route countdown both read it, so they
+        /// name the launch the clock renders. Pure.
+        /// </summary>
+        internal static double ComputeLoopInstanceLaunchAdvanceSeconds(in LoopUnit unit, long instance, double cadence)
+        {
+            if (!unit.LaunchHoldEngaged || unit.RelaunchSchedule != null)
+                return 0.0;
+            return instance <= 0
+                ? ComputeFirstInstanceLaunchAdvanceSeconds(
+                    unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, cadence,
+                    unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
+                    unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
+                    out _, unit.ArrivalHoldAtUT, unit.ArrivalJointSecondaryPeriodSeconds,
+                    unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource)
+                : ComputeBoundaryOverlapAdvanceSeconds(
+                    unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, cadence, instance,
+                    unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
+                    unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
+                    unit.ArrivalHoldAtUT, unit.ArrivalJointSecondaryPeriodSeconds,
+                    unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
+        }
+
+        /// <summary>
         /// A short loop-role tag for the given committed member index, appended to a ghost-teardown reason
         /// so a generic "mission-loop-out-of-window" destroy line states WHICH loop role the torn-down ghost
         /// played. The only role that needs naming for diagnosis today is a DESCENT member of a re-aim looped
