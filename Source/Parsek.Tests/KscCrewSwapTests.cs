@@ -373,6 +373,45 @@ namespace Parsek.Tests
             Assert.Equal("Barton Kerman", crew[0]);
         }
 
+        // catches: the one seat of an EVA kerbal emptied because his stand-in is flying another
+        // ship, which left an EVA with nobody in it to load (CREWLESS-EVA-SPAWN).
+        [Theory]
+        [InlineData(ProtoCrewMember.RosterStatus.Assigned)]
+        [InlineData(ProtoCrewMember.RosterStatus.Dead)]
+        [InlineData(null)]
+        public void SwapReservedCrewInSnapshot_EvaKerbal_KeepsHisSeatWhenTheStandInIsAway(
+            ProtoCrewMember.RosterStatus? standIn)
+        {
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddNode("PART").AddValue("crew", "Jebediah Kerman");
+            var replacements = new Dictionary<string, string> { { "Jebediah Kerman", "Barton Kerman" } };
+
+            int result = CrewReservationManager.SwapReservedCrewInSnapshot(
+                snapshot, replacements, name => standIn, out int cleared, keepOriginalWhenStandInBlocked: true);
+
+            Assert.Equal(0, result);
+            Assert.Equal(0, cleared);
+            Assert.Equal("Jebediah Kerman", Assert.Single(CrewReservationManager.ExtractCrewFromSnapshot(snapshot)));
+            Assert.Contains(logLines, l => l.Contains("[CrewReservation]")
+                && l.Contains("stand-in 'Barton Kerman' for reserved 'Jebediah Kerman' is")
+                && l.Contains("'Jebediah Kerman' keeps his own seat"));
+        }
+
+        // Mirror: a stand-in at home still goes, on an EVA as on a ship.
+        [Fact]
+        public void SwapReservedCrewInSnapshot_EvaKerbal_AvailableStandInStillSwaps()
+        {
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddNode("PART").AddValue("crew", "Jebediah Kerman");
+            var replacements = new Dictionary<string, string> { { "Jebediah Kerman", "Barton Kerman" } };
+
+            Assert.Equal(1, CrewReservationManager.SwapReservedCrewInSnapshot(
+                snapshot, replacements, name => ProtoCrewMember.RosterStatus.Available,
+                out int cleared, keepOriginalWhenStandInBlocked: true));
+            Assert.Equal(0, cleared);
+            Assert.Equal("Barton Kerman", Assert.Single(CrewReservationManager.ExtractCrewFromSnapshot(snapshot)));
+        }
+
         [Fact]
         public void SwapReservedCrewInSnapshot_StandInNotInRoster_LeavesSeatEmpty()
         {

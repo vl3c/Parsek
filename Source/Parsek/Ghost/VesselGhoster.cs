@@ -1163,6 +1163,9 @@ namespace Parsek
                         nameSource: tipRecording);
                     if (spawnedPid != 0)
                         return spawnedPid;
+                    // Refused for good (an EVA with no kerbal left): nothing to fall back to.
+                    if (IsChainTipSettledWithoutVessel(tipRecording))
+                        return 0;
 
                     ParsekLog.Warn(Tag,
                         string.Format(ic,

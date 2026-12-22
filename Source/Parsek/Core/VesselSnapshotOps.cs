@@ -1590,6 +1590,30 @@ namespace Parsek
             return snapshot?.GetNodes("PART")?.Length ?? 0;
         }
 
+        /// <summary>
+        /// Pure: true for the snapshot of an EVA kerbal vessel (every part is a kerbal) with no
+        /// kerbal left in it. Such a vessel must never be loaded: stock
+        /// <c>ProtoPartSnapshot.Load</c> and <c>KerbalEVA.OnStart</c> read the first crew member
+        /// without a check. A ship with a kerbal in an external seat has other parts and is not
+        /// one.
+        /// </summary>
+        internal static bool IsCrewlessEvaSnapshot(ConfigNode snapshot)
+        {
+            ConfigNode[] parts = snapshot?.GetNodes("PART");
+            if (parts == null || parts.Length == 0)
+                return false;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string name = parts[i].GetValue("name");
+                if (name == null || !name.StartsWith("kerbalEVA", StringComparison.Ordinal))
+                    return false;
+                foreach (string crew in parts[i].GetValues("crew"))
+                    if (!string.IsNullOrEmpty(crew))
+                        return false;
+            }
+            return true;
+        }
+
         internal static bool TryValidateSnapshotHasParts(ConfigNode snapshot, out string reason)
         {
             reason = null;

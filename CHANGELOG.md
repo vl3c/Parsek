@@ -162,6 +162,8 @@ Not released yet.
   ground,** not an orbit later or as a ship around Kerbin. (LEFT-SHIP-CRASH-PREDICTED-LATE)
 - **A lander left in a deep basin of the Mun, Vall or Eeloo comes back on the ground,** not in the
   air above it. (SPAWN-BELOW-ZERO-ALTITUDE)
+- **A kerbal left on EVA comes back even if his stand-in is flying another ship by then,** and an
+  EVA with nobody in it is never put in the world. (CREWLESS-EVA-SPAWN)
 
 ### Fast-forward
 

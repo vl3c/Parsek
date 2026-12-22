@@ -3069,6 +3069,9 @@ namespace Parsek
             // Null roster (defensive, not expected at KSC): pass a null
             // resolver to keep the legacy blind swap rather than emptying
             // every reserved seat with a misleading "not in roster" reason.
+            // An EVA vessel is the kerbal himself, so his seat is never left empty: when his
+            // stand-in is away he comes back himself, as the in-flight end spawn brings him.
+            bool isEva = !string.IsNullOrEmpty(rec.EvaCrewName);
             var replacements = CrewReservationManager.CrewReplacements;
             if (replacements.Count > 0)
             {
@@ -3078,7 +3081,8 @@ namespace Parsek
                         ? (Func<string, ProtoCrewMember.RosterStatus?>)null
                         : name => kscRoster[name]?.rosterStatus;
                 int swapped = CrewReservationManager.SwapReservedCrewInSnapshot(
-                    spawnSnapshot, replacements, statusResolver, out int seatsCleared);
+                    spawnSnapshot, replacements, statusResolver, out int seatsCleared,
+                    keepOriginalWhenStandInBlocked: isEva);
                 if (swapped > 0 || seatsCleared > 0)
                     ParsekLog.Info("KSCSpawn",
                         $"Crew swap applied to snapshot for #{recIdx} \"{rec.VesselName}\": " +
@@ -3093,7 +3097,6 @@ namespace Parsek
             // Same guard as SpawnOrRecoverIfTooClose - prevents on-rails pressure destruction.
             VesselSnapshotOps.CorrectUnsafeSnapshotSituation(spawnSnapshot, rec.TerminalStateValue);
             HashSet<string> excludeCrew = VesselSpawner.BuildExcludeCrewSet(rec);
-            bool isEva = !string.IsNullOrEmpty(rec.EvaCrewName);
             bool isBreakupContinuous = rec.ChildBranchPointId != null && rec.TerminalStateValue.HasValue;
             bool routeThroughSpawnAtPosition = VesselSpawner.ShouldRouteThroughSpawnAtPosition(rec);
             bool useRecordedTerminalOrbit = VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(rec);
@@ -3314,6 +3317,8 @@ namespace Parsek
                         surfaceRelativeRotation: surfaceRelativeRotationArg,
                         orbitOverride: orbitalSpawnOrbit,
                         nameSource: rec);
+                    if (spawnedPid == 0 && rec.VesselSpawned && rec.SpawnAbandoned)
+                        return; // refused for good (an EVA with no kerbal left)
                     if (spawnedPid == 0)
                     {
                         ParsekLog.Warn("KSCSpawn",
@@ -3375,7 +3380,7 @@ namespace Parsek
                     (isEva ? $" eva={rec.EvaCrewName}" : "") +
                     " — will appear in Tracking Station");
             }
-            else
+            else if (!(rec.VesselSpawned && rec.SpawnAbandoned))
             {
                 ParsekLog.Warn("KSCSpawn",
                     $"Spawn FAILED for #{recIdx} \"{rec.VesselName}\" — spawn path returned 0");

@@ -9,7 +9,8 @@ namespace Parsek.Tests
     /// Todo GAP-DUP-EVA-SPAWN-PATHS (owner ruling 8): the kerbal of an EVA recording who died
     /// while Parsek was uninstalled stays dead on every EVA spawn path, not only the end of
     /// the recording: a chain tip and the Space Center spawn used to skip the check for an
-    /// EVA recording and could spawn him alive.
+    /// EVA recording and could spawn him alive. Also todo CREWLESS-EVA-SPAWN: an EVA whose
+    /// kerbal the crew passes took out (dead, or aboard another live vessel) is not loaded empty.
     /// </summary>
     [Collection("Sequential")]
     public class GapDeadEvaSpawnPathTests : IDisposable
@@ -101,6 +102,99 @@ namespace Parsek.Tests
             Assert.True(guard > start, "SpawnAtKscEnd does not run the gap-dead EVA refusal");
             Assert.True(spawnAtPosition > guard && respawn > guard,
                 "the gap-dead EVA refusal must run before either spawn call");
+        }
+
+        private static ConfigNode Snapshot(params string[][] partsWithCrew)
+        {
+            var node = new ConfigNode("VESSEL");
+            foreach (string[] entry in partsWithCrew)
+            {
+                ConfigNode part = node.AddNode("PART");
+                part.AddValue("name", entry[0]);
+                for (int i = 1; i < entry.Length; i++)
+                    part.AddValue("crew", entry[i]);
+            }
+            return node;
+        }
+
+        [Theory]
+        [InlineData("kerbalEVA")]
+        [InlineData("kerbalEVAfemale")]
+        [InlineData("kerbalEVASlimSuitFemale")]
+        public void CrewlessEvaSnapshot_IsAnEvaVesselWithNoKerbal(string partName)
+        {
+            Assert.True(VesselSnapshotOps.IsCrewlessEvaSnapshot(Snapshot(new[] { partName })));
+            Assert.False(VesselSnapshotOps.IsCrewlessEvaSnapshot(Snapshot(new[] { partName, "Bob Kerman" })));
+        }
+
+        // Mirror: a probe, an empty pod, and a ship with an (empty) kerbal in an external seat load.
+        [Fact]
+        public void CrewlessEvaSnapshot_NeverMatchesAShipOrAnEmptyNode()
+        {
+            Assert.False(VesselSnapshotOps.IsCrewlessEvaSnapshot(null));
+            Assert.False(VesselSnapshotOps.IsCrewlessEvaSnapshot(new ConfigNode("VESSEL")));
+            Assert.False(VesselSnapshotOps.IsCrewlessEvaSnapshot(Snapshot(new[] { "mk1pod.v2" })));
+            Assert.False(VesselSnapshotOps.IsCrewlessEvaSnapshot(
+                Snapshot(new[] { "roverBody.v2" }, new[] { "kerbalEVA" })));
+        }
+
+        // catches: the kerbal already aboard another ship removed from his EVA and the empty EVA
+        // loaded anyway.
+        [Fact]
+        public void EvaKerbalAboardAnotherVessel_TheEmptyEvaIsRefusedAndSettled()
+        {
+            Recording eva = Eva("eva-dup", "Bob Kerman");
+            ConfigNode node = Snapshot(new[] { "kerbalEVA", "Bob Kerman" });
+            Assert.False(VesselSpawner.TryRefuseCrewlessEvaSpawn(node, eva, "SpawnAtPosition"));
+            Assert.False(eva.SpawnAbandoned);
+
+            Assert.Equal(1, VesselSpawner.RemoveDuplicateCrewFromSnapshotCore(node,
+                new Dictionary<string, string> { ["Bob Kerman"] = "\"Station\" (pid=5)" }));
+
+            Assert.True(VesselSpawner.TryRefuseCrewlessEvaSpawn(node, eva, "SpawnAtPosition"));
+            Assert.True(eva.VesselSpawned);
+            Assert.True(eva.SpawnAbandoned);
+            Assert.Equal(SpawnWarpOutcomeWatch.ReasonEvaKerbalUnavailable,
+                SpawnWarpOutcomeWatch.GetAbandonNote("eva-dup"));
+            Assert.Contains(logLines, l => l.Contains("[Spawner]")
+                && l.Contains("Spawn ABANDONED (SpawnAtPosition) for EVA rec=eva-dup")
+                && l.Contains("no kerbal left in the snapshot"));
+
+            // A vessel that is no recording's (a rescue pod release, the unrecorded world copy).
+            Assert.True(VesselSpawner.TryRefuseCrewlessEvaSpawn(node, null, "RespawnVessel"));
+        }
+
+        // catches: a materializer that loads the vessel without asking, or asks before the last
+        // crew pass can empty it.
+        [Theory]
+        [InlineData("VesselSpawner.cs", "public static uint SpawnAtPosition(")]
+        [InlineData("VesselSpawner.Respawn.cs", "public static uint RespawnVessel(")]
+        public void Wiring_BothMaterializers_RefuseACrewlessEvaAfterTheLastCrewPass(string file, string signature)
+        {
+            string source = ControllerSource(file);
+            int start = source.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start >= 0, signature + " not found");
+            int crewPass = source.IndexOf("RemoveDuplicateCrewFromSnapshot(spawnNode);", start, StringComparison.Ordinal);
+            int refusal = source.IndexOf("if (TryRefuseCrewlessEvaSpawn(spawnNode, nameSource, ", start, StringComparison.Ordinal);
+            int load = source.IndexOf("new ProtoVessel(", start, StringComparison.Ordinal);
+            Assert.True(crewPass > start && refusal > crewPass && load > refusal,
+                $"{file}: crew pass={crewPass} refusal={refusal} load={load}");
+        }
+
+        [Fact]
+        public void Wiring_SpaceCenterSpawn_KeepsTheEvaKerbalInHisSeat()
+        {
+            string source = ControllerSource("ParsekKSC.cs");
+            int start = source.IndexOf("private static void SpawnAtKscEnd(", StringComparison.Ordinal);
+            int isEva = source.IndexOf("bool isEva = !string.IsNullOrEmpty(rec.EvaCrewName);", start, StringComparison.Ordinal);
+            int keep = source.IndexOf("keepOriginalWhenStandInBlocked: isEva", start, StringComparison.Ordinal);
+            Assert.True(start >= 0 && isEva > start && keep > isEva, "the Space Center crew swap does not pass isEva");
+        }
+
+        private static string ControllerSource(string file)
+        {
+            return SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", file))).Replace("\r", "");
         }
     }
 }

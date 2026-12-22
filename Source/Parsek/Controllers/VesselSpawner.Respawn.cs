@@ -113,6 +113,8 @@ namespace Parsek
 
                 // Remove crew that already exist on a loaded vessel (prevents duplication)
                 RemoveDuplicateCrewFromSnapshot(spawnNode);
+                if (TryRefuseCrewlessEvaSpawn(spawnNode, nameSource, "RespawnVessel"))
+                    return 0;
 
                 if (!preserveIdentity)
                 {

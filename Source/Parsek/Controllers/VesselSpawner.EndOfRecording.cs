@@ -576,6 +576,13 @@ namespace Parsek
                         return;
                     }
 
+                    // Refused for good (an EVA with no kerbal left): settled, nothing to fall back to.
+                    if (rec.SpawnAbandoned)
+                    {
+                        rec.VesselSpawned = true;
+                        return;
+                    }
+
                     // SpawnAtPosition failed — fall through to RespawnVessel as last-resort.
                     // The earlier OverrideSnapshotPosition call on this path wrote the resolved
                     // spawn coordinates (endpoint, or the collision-walkback correction) into the
