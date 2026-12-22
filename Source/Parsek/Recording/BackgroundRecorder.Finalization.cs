@@ -533,13 +533,14 @@ namespace Parsek
                     string.Format(
                         CultureInfo.InvariantCulture,
                         "Finalization source=cache consumer={0} rec={1} terminal={2} " +
-                        "terminalUT={3:F3} endUT={4:F3} appendedSegments={5}",
+                        "terminalUT={3:F3} endUT={4:F3} appendedSegments={5} terrainAtEnd={6:F1}",
                         consumerPath ?? "(null)",
                         recording.DebugName,
                         result.TerminalState?.ToString() ?? "(null)",
                         result.TerminalUT,
                         endUT,
-                        result.AppendedSegmentCount));
+                        result.AppendedSegmentCount,
+                        recording.TerrainHeightAtEnd));
             }
 
             return applied;
