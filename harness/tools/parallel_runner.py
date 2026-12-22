@@ -744,7 +744,11 @@ class LockKeeper:
             lock_path, self.ctx.umbrella_root, payload_fn=self.payload, now_fn=time.time,
             pid_alive_fn=self.ctx.pid_alive_fn, log_fn=self._log_fn)
         if path is None:
-            return False, "%s: %s" % (reason, machinelock.describe_holder(holder))
+            hint = ("; a run on several copies, a paired lane included, needs the whole "
+                    "machine: release every copy lease first, or fly one lane at a time with "
+                    "run.py --lease or campaign_runner.py --lease"
+                    ) if reason == leaseio.REFUSED_LEASED else ""
+            return False, "%s: %s%s" % (reason, machinelock.describe_holder(holder), hint)
         self.path = path
         self._thread = threading.Thread(target=self._beat, name="parallel-lock-heartbeat",
                                         daemon=True)
@@ -757,6 +761,10 @@ class LockKeeper:
                 self.log.error("Lock", "lost the machine lock; no new lane starts")
                 self.lost.set()
                 return
+
+    def check(self) -> bool:
+        """Asked before each lane starts and after each one ends."""
+        return not self.lost.is_set()
 
     def release(self) -> None:
         self._stop.set()
@@ -785,15 +793,20 @@ class Child:
 
 def _spawn_child(ctx: Context, folder: RunFolder, job: WindowsJob, seq: int,
                  lane: parallel.Lane, slot: str, window: str, desktop_id: Optional[str],
-                 token: str, log: RunnerLog, extra_argv: Sequence[str] = ()) -> Child:
+                 token: str, log: RunnerLog, extra_argv: Sequence[str] = (),
+                 leased: bool = False) -> Child:
     lanes_dir = folder.lanes_dir()
     os.makedirs(lanes_dir, exist_ok=True)
     ids_file = os.path.join(lanes_dir, "%s.ids" % lane.lane_id)
     write_text_atomic(ids_file, "# parallel run lane\n%s\n" % lane.lane_id)
     report = os.path.join(lanes_dir, "%s.%d.report.json" % (lane.lane_id, seq))
     log_path = os.path.join(lanes_dir, "%s.%d.log" % (lane.lane_id, seq))
-    argv = parallel.child_argv(ctx.python, ctx.run_py, slot, ids_file, report, window, desktop_id,
-                               extra_argv)
+    if leased:
+        argv = parallel.leased_child_argv(ctx.python, ctx.run_py, ids_file, report, window,
+                                          extra_argv)
+    else:
+        argv = parallel.child_argv(ctx.python, ctx.run_py, slot, ids_file, report, window,
+                                   desktop_id, extra_argv)
     env = parallel.child_env(os.environ, token, os.getpid())
     fh = open(log_path, "a", encoding="utf-8")
     flags = 0
@@ -1395,8 +1408,9 @@ def cmd_stop(ctx: Context, args, log: RunnerLog) -> int:
     return 0
 
 
-def runner_state(ctx: Context, name: str, events: Sequence[Dict]) -> str:
-    holder = machinelock.read_lock(machinelock.lock_path_for(ctx.umbrella_root))
+def runner_state(ctx: Context, name: str, events: Sequence[Dict],
+                 lock_path: Optional[str] = None) -> str:
+    holder = machinelock.read_lock(lock_path or machinelock.lock_path_for(ctx.umbrella_root))
     if isinstance(holder, dict) and holder.get("kind") == parallel.RUNNER_LOCK_KIND \
             and holder.get("runName") == name and ctx.pid_alive_fn(int(holder.get("pid") or 0)):
         return "running (pid %s)" % holder.get("pid")

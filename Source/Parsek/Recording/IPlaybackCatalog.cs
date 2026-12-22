@@ -36,6 +36,13 @@ namespace Parsek
         /// flight positioner's relative-anchor focus-tree order.
         /// </summary>
         CommittedFirstContainsKey,
+
+        /// <summary>
+        /// The pending tree, then the committed trees in list order; a tree
+        /// matches when its recordings hold a non-null value under the id. The
+        /// ghost playback engine's loop-anchored debris chain order.
+        /// </summary>
+        PendingFirstNonNull,
     }
 
     /// <summary>

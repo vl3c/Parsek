@@ -100,7 +100,7 @@ def main() -> int:
     run._CTX = run.SelectionContext(slot=args.slot)
     verdict = json.loads(os.environ.get("FAKE_CHILD_VERDICTS") or "{}").get(lane, "PASS")
     if args.stage_from:
-        refusal, real = run._stage_from_refusal(args.stage_from, [lane])
+        refusal, real = run._stage_from_refusal(args.stage_from, [lane], run.Runtime())
         record["refusal"] = refusal
         run._CTX.stage_from = None if refusal else real
         if refusal:

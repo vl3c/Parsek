@@ -139,7 +139,7 @@ namespace Parsek
                 return false;
             return GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(ctx.warpRate, traj, ctx.currentUT)
                 && HasRenderableGhostData(traj)
-                && !ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(traj, ctx.currentUT);
+                && !ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(traj, ctx.currentUT, catalog);
         }
 
         /// <summary>

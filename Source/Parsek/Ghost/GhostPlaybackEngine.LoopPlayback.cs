@@ -1495,7 +1495,7 @@ namespace Parsek
             // body-fixed-primary-first branch below, exactly like the non-loop path.
             bool parentAnchored = IsParentAnchoredBodyFixedPrimaryCandidate(traj);
             bool loopAnchoredDebrisChain = parentAnchored
-                && ShouldUseLoopAnchoredDebrisChain(traj, loopUT);
+                && ShouldUseLoopAnchoredDebrisChain(traj, loopUT, catalog);
             if (!loopAnchoredDebrisChain
                 && TryRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
                     index, traj, state, loopUT, callsite))
@@ -1569,7 +1569,7 @@ namespace Parsek
                 positioner.InterpolateAndPositionRelative(
                     index, traj, state, loopUT, suppressFx, target);
             }
-            else if (ShouldPositionLoopFromOrbitTail(traj, loopUT))
+            else if (ShouldPositionLoopFromOrbitTail(traj, loopUT, catalog))
             {
                 // Past the last recorded point a loop cycle rides the same orbit tail the
                 // non-loop ghost does, including its continuity blend off the last point, so the
