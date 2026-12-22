@@ -48,7 +48,7 @@ namespace Parsek
             if (inputs != null)
                 return;
             inputs = start;
-            ports = new SyncPorts { Local = folder, Clock = clock, Source = source };
+            ports = new SyncPorts { Local = folder, Clock = clock, Own = source };
             Guarded(() =>
             {
                 inputs.Mirror = OwnMirror.Scan(folder, inputs.PlayerId);
@@ -56,8 +56,8 @@ namespace Parsek
                 ReadFiles();
                 source.RetryFailed();
                 SyncResult result = Run();
-                if (result.Status == SyncStatus.Deriving)
-                    derive = source.Derive(result.State, Keep);
+                if (result.Outcome == SyncOutcome.Deriving)
+                    derive = source.Derive(result.PublicState, Keep);
             });
         }
 
@@ -84,7 +84,7 @@ namespace Parsek
                 derive = null;
                 SaveFiles();
                 // Each file is there or has failed, and a failed one holds its mission back.
-                if (Run().Status == SyncStatus.Deriving)
+                if (Run().Outcome == SyncOutcome.Deriving)
                     ParsekLog.Warn(Tag, "not shared: files are missing after deriving them");
             });
             return derive != null;
@@ -107,11 +107,11 @@ namespace Parsek
         private SyncResult Run()
         {
             SyncResult result = RaceSync.Run(ports, inputs);
-            if (result.State != null)
-                LogPublicState(result.State);
-            if (result.Status == SyncStatus.Waiting)
+            if (result.PublicState != null)
+                LogPublicState(result.PublicState);
+            if (result.Outcome == SyncOutcome.NotShared)
                 ParsekLog.Info(Tag, "not shared: reason=" + result.Reason);
-            else if (result.Status == SyncStatus.Unchanged)
+            else if (result.Outcome == SyncOutcome.Unchanged)
                 ParsekLog.Info(Tag, "nothing new: digest=" + result.Digest);
             if (result.Digest != null)
                 NoteDigest(result.Digest);

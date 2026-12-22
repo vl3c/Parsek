@@ -677,7 +677,8 @@ Lands in R3E-01's pull request.
   - **The number** skips a stray name more than 1,000,000 above the one before it
     (`OwnMirror.MaxSeqStep`), so `999999999.pstd` does not use up the numbers. R3E-16's shared
     listing needs the same rule.
-  - `SyncPorts` has `Local`, `Clock` and `Source`. `SyncInputs.RaceFormat` is 0 when `race.cfg` did not
+  - `SyncPorts` has `Local`, `Clock` and `Own` (the public-state source); a result and a verdict say
+    `Outcome`, not status: the text scan of the module map takes a member name for any type of that name. `SyncInputs.RaceFormat` is 0 when `race.cfg` did not
     read, and nothing is written then (`no-race-file`).
   - `IRaceFolder.Replace` is new, for `own/index.cfg` and `local.cfg` alone.
 

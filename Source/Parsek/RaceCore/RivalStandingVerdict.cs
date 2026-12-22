@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace Parsek
 {
-    internal enum RivalStandingStatus
+    internal enum RivalStandingOutcome
     {
         /// <summary>The rival's newest standing is in effect.</summary>
         Applied,
@@ -23,7 +23,7 @@ namespace Parsek
         internal string PlayerId;
         /// <summary>The rival's folder in the local race directory, relative to it.</summary>
         internal string CacheDir;
-        internal RivalStandingStatus Status;
+        internal RivalStandingOutcome Outcome;
         /// <summary>The share number of <see cref="Shared"/>; 0 with none.</summary>
         internal int AppliedSeq;
         /// <summary>The standing in effect; null with none.</summary>

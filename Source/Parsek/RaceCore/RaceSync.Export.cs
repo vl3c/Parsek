@@ -49,8 +49,8 @@ namespace Parsek
             // that is not.
             inputs.Memory.Files.KeepOnly(payload);
 
-            PublicStateResult snapshot = ports.Source.Snapshot();
-            PublicState state = result.State = snapshot.Shared;
+            PublicStateResult snapshot = ports.Own.Snapshot();
+            PublicState state = result.PublicState = snapshot.Shared;
             if (state == null)
                 return snapshot.NotReadyReason;
 
@@ -61,7 +61,7 @@ namespace Parsek
             {
                 if (rec.PrecName != null && rec.GhostName != null)
                     continue;
-                result.Status = SyncStatus.Deriving;
+                result.Outcome = SyncOutcome.Deriving;
                 return null;
             }
             // Left out, it would read as a mission the player took back (R3E-27 shares it as it was).
@@ -99,7 +99,7 @@ namespace Parsek
             {
                 if (latest == null || latest.ExportedRealTime <= now + MaxStampAhead)
                 {
-                    result.Status = SyncStatus.Unchanged;
+                    result.Outcome = SyncOutcome.Unchanged;
                     return null;
                 }
                 next.ShareNote = back.ShareNote = NoteClock;
@@ -112,7 +112,7 @@ namespace Parsek
             inputs.Mirror.Standings[next.Seq] = RaceHash.Proof256(bytes);
             inputs.Mirror.Latest = back;
             inputs.Mirror.HighestSeq = next.Seq;
-            result.Status = SyncStatus.Exported;
+            result.Outcome = SyncOutcome.Exported;
             ParsekLog.Info("RaceSync", string.Format(CultureInfo.InvariantCulture,
                 "exported seq={0} flights={1} trees={2} bytes={3} digest={4} stamp={5} note={6}",
                 next.Seq, next.Recordings.Count, next.Trees.Count, bytes.Length, result.Digest,

@@ -15,7 +15,7 @@ namespace Parsek
         /// <summary>The save's own race directory.</summary>
         internal IRaceFolder Local;
         internal IRaceClock Clock;
-        internal IPublicStateSource Source;
+        internal IPublicStateSource Own;
     }
 
     /// <summary>
@@ -51,10 +51,10 @@ namespace Parsek
         internal SyncMemory Memory;
     }
 
-    internal enum SyncStatus
+    internal enum SyncOutcome
     {
         /// <summary>Nothing is shared now; <see cref="SyncResult.Reason"/> says why.</summary>
-        Waiting,
+        NotShared,
         /// <summary>Some flights have no shared files yet. The caller derives them and runs again.</summary>
         Deriving,
         /// <summary>The newest own standing says it all.</summary>
@@ -66,10 +66,10 @@ namespace Parsek
     /// <summary>What one run of the exchange did.</summary>
     internal sealed class SyncResult
     {
-        internal SyncStatus Status;
+        internal SyncOutcome Outcome;
         internal string Reason;
         /// <summary>What this player shares now; null when nothing could be read.</summary>
-        internal PublicState State;
+        internal PublicState PublicState;
         /// <summary>Of the standing in effect; null unless the state is shared.</summary>
         internal string Digest;
         /// <summary>One per rival. Empty until the import (R3E-18) fills it.</summary>
