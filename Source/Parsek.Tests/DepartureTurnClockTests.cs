@@ -454,7 +454,8 @@ namespace Parsek.Tests
 
         // Every loop unit the committed fixtures build, or only the re-aimed ones; the dropped stages
         // linked as the game's optimizer pass links them.
-        private static IEnumerable<Built> CommittedUnits(string fixture, bool reaimedOnly, Action<List<Recording>> mutate = null)
+        private static IEnumerable<Built> CommittedUnits(string fixture, bool reaimedOnly, Action<List<Recording>> mutate = null,
+            Action<Mission, RecordingTree> prepare = null)
         {
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
@@ -466,6 +467,7 @@ namespace Parsek.Tests
             {
                 var mission = new Mission("m-" + tree.Id, tree.Id, fixture)
                 { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0 };
+                prepare?.Invoke(mission, tree);
                 if (!MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
                         new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose,
                         false, out GhostPlaybackLogic.LoopUnit unit))
@@ -750,6 +752,146 @@ namespace Parsek.Tests
             ReaimPlaybackResolver.Shared.ResetForTesting();
             plan.DepartureTurnNoRoomBeforeFirst = false;
             Assert.Equal(90.0, Turn(0));
+        }
+
+        // ------------------------------------------------------------------ what the builder hands the unit decision
+
+        private const string DunaDirect = "duna-direct-recorded";
+
+        // The committed Kerbin to Duna flight, pad-snapped with uniform cycles, built with the switch on;
+        // the one departure turn line of the build comes back with it.
+        private static GhostPlaybackLogic.LoopUnit BuildDunaDirect(out string line,
+            Action<List<Recording>> mutate = null, Action<Mission, RecordingTree> prepare = null)
+        {
+            OrbitDepartureTurn.SwitchOnForTesting = true;
+            FakeWindows(w => 90.0);
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            GhostPlaybackLogic.LoopUnit unit = CommittedUnits(DunaDirect, true, mutate, prepare).Single().Unit;
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            line = lines.Single(l => l.Contains(" departure turn "));
+            return unit;
+        }
+
+        private static void AssertKeepsTodaysDeparture(GhostPlaybackLogic.LoopUnit unit, string line, string reason, string at)
+        {
+            Assert.Equal(reason, unit.ReaimPlan.Value.DepartureTurnDecline);
+            Assert.False(unit.ReaimPlan.Value.DepartureTurnEligible);
+            Assert.False(unit.LaunchHoldEngaged, "a declined pad-snapped unit took the launch hold");
+            Assert.Contains("not eligible reason=" + reason + at + " (Kerbin->Duna)", line);
+        }
+
+        // Trap 3 on the builder. catches: the fall not handed to the decision (FallsPastSpan false, or the
+        // dropped stages not read), which switches the hold on and drops the separate falling copies.
+        [Theory]
+        [InlineData("ship")]
+        [InlineData("stage")]
+        public void TheBuilder_AFallPastTheSpan_KeepsTheHoldOff_AndAFallingCopyPerLaunch(string falling)
+        {
+            const double Fall = 5000.0;
+            GhostPlaybackLogic.LoopUnit plain = BuildDunaDirect(out string line);
+            Assert.Contains("departure turn ELIGIBLE (Kerbin->Duna)", line);
+            Assert.True(plain.LaunchHoldEngaged && plain.ArrivalTurnSource.UnturnedLaunchIsAligned);
+
+            int stage = -1;
+            Recording fallen = null;
+            GhostPlaybackLogic.LoopUnit unit = BuildDunaDirect(out line, recs =>
+            {
+                Recording ship = recs.Single(r => !r.IsDebris);
+                double end = ship.EndUT;
+                fallen = ship;
+                if (falling == "stage")
+                {
+                    fallen = new Recording
+                    {
+                        RecordingId = "duna-stage", TreeId = ship.TreeId, IsDebris = true,
+                        LoopSyncParentIdx = recs.IndexOf(ship),
+                    };
+                    OrbitSegment coast = ship.OrbitSegments[ship.OrbitSegments.Count - 1];
+                    coast.startUT = end - 100.0;
+                    coast.endUT = end;
+                    fallen.OrbitSegments.Add(coast);
+                    stage = recs.Count;
+                    recs.Add(fallen);
+                }
+                OrbitSegment tail = fallen.OrbitSegments[fallen.OrbitSegments.Count - 1];
+                Assert.Equal("Duna", tail.bodyName);
+                tail.startUT = end;
+                tail.endUT = end + Fall;
+                tail.isPredicted = true;
+                fallen.OrbitSegments.Add(tail);
+                fallen.ExplicitEndUT = end + Fall;
+                fallen.TerminalStateValue = TerminalState.Destroyed;
+            });
+            Assert.Equal(plain.SpanEndUT, unit.SpanEndUT);
+            AssertKeepsTodaysDeparture(unit, line, OrbitDepartureTurn.ReasonFallPastSpan, "");
+            Assert.Null(unit.ArrivalTurnSource);
+            // One falling copy per launch, as today: the ship through its own drawn window, the stage
+            // because its unit's cycles stay uniform.
+            Assert.True(GhostPlaybackLogic.UnitHasUniformCycles(unit));
+            if (falling == "ship")
+                Assert.True(GhostPlaybackLogic.MemberFallUsesOverlapSchedule(
+                    unit, unit.MemberEndUT(unit.MemberIndices[0], fallen.EndUT)));
+            else
+            {
+                Assert.DoesNotContain(stage, unit.MemberIndices);
+                Assert.True(GhostPlaybackLogic.DebrisHasLoopFall(unit, fallen));
+            }
+        }
+
+        // catches: HasLaunchStation not read from the mission (a supply route that starts docked at a station).
+        [Fact]
+        public void TheBuilder_ARouteStartingAtAStation_DeclinesLaunchStation()
+        {
+            GhostPlaybackLogic.LoopUnit unit = BuildDunaDirect(out string line, prepare: (mission, tree) =>
+            {
+                mission.Id += StationLoopCancel.RouteBackingIdSuffix;
+                mission.RouteOriginStationPid = 77u;
+                mission.RouteOriginUndockUT = 4653600.0;
+            });
+            AssertKeepsTodaysDeparture(unit, line, OrbitDepartureTurn.ReasonLaunchStation, "");
+        }
+
+        // catches: the tree's branch points not handed over (a dock in Kerbin orbit).
+        [Fact]
+        public void TheBuilder_ADockAtTheLaunchPlanet_DeclinesLaunchStation()
+        {
+            string ship = null;
+            double dockUT = double.NaN;
+            GhostPlaybackLogic.LoopUnit unit = BuildDunaDirect(out string line,
+                recs =>
+                {
+                    Recording r = recs.Single(x => !x.IsDebris);
+                    OrbitSegment park = r.OrbitSegments.First(s => s.bodyName == "Kerbin");
+                    ship = r.RecordingId;
+                    dockUT = 0.5 * (park.startUT + park.endUT);
+                },
+                (mission, tree) => tree.BranchPoints.Add(new BranchPoint
+                {
+                    Id = "dock", Type = BranchPointType.Dock, UT = dockUT, ParentRecordingIds = new List<string> { ship },
+                }));
+            AssertKeepsTodaysDeparture(unit, line, OrbitDepartureTurn.ReasonLaunchStation, " at=Dock@dock");
+        }
+
+        // catches: the plan's own launch body (the transfer row's, Kerbin) handed over as the mission's. The
+        // recorded pass data declines a moon start too, so the line's detail tells the two rows apart.
+        [Fact]
+        public void TheBuilder_AMissionStartingAtAMoon_DeclinesByItsStartBody()
+        {
+            GhostPlaybackLogic.LoopUnit unit = BuildDunaDirect(out string line, recs =>
+            {
+                Recording ship = recs.Single(r => !r.IsDebris);
+                TrackSection first = ship.TrackSections[0];
+                for (int i = 0; i < first.frames.Count; i++)
+                {
+                    TrajectoryPoint p = first.frames[i];
+                    p.bodyName = "Mun";
+                    first.frames[i] = p;
+                }
+            });
+            Assert.Equal("Kerbin", unit.ReaimPlan.Value.LaunchBody);
+            AssertKeepsTodaysDeparture(unit, line, OrbitDepartureTurn.ReasonLaunchMoon, " at=start=Mun");
         }
     }
 }
