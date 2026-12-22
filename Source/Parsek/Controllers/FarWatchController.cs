@@ -848,6 +848,7 @@ namespace Parsek
                 return;
             }
             framesInState++;
+            ReassertInputLock();
             CheckShipLiveness();
             CheckCamera();
             terrainReset.Tick();
@@ -2552,6 +2553,18 @@ namespace Parsek
             inputLockSet = true;
             ParsekLog.Info(Tag, "input lock set " + InputLockId + ": " + mask);
             HideStageStack();
+        }
+
+        // Docking mode picked on the map empties stock's whole lock list (see
+        // WatchModeController.ShouldReassertControlLock); the far watch goes on.
+        private void ReassertInputLock()
+        {
+            if (!WatchModeController.ShouldReassertControlLock(
+                    inputLockSet, InputLockManager.lockStack.ContainsKey(InputLockId)))
+                return;
+            InputLockManager.SetControlLock(InputLockMaskFor(rewatch), InputLockId);
+            ParsekLog.InfoRateLimited(Tag, "input-lock-reasserted",
+                "input lock " + InputLockId + " was cleared by something else: set again");
         }
 
         private void RemoveInputLock()

@@ -13,6 +13,20 @@ namespace Parsek
         private const string Tag = "UnfinishedFlights";
         internal const string RecordingActionReasonPrefix = "recordingAction:";
 
+        /// <summary>What the player reads in place of a <c>recordingAction:</c> token.</summary>
+        internal const string EarnedAfterSeparationText =
+            "This flight earned something after the separation, so it stays as flown.";
+
+        /// <summary>
+        /// A refusal reason as the player reads it. Display sites only: the log and the command
+        /// seam keep the token.
+        /// </summary>
+        internal static string PlayerReason(string reason)
+            => reason != null
+                && reason.StartsWith(RecordingActionReasonPrefix, StringComparison.Ordinal)
+                ? EarnedAfterSeparationText
+                : reason;
+
         /// <summary>
         /// Non-qualifying verdict for an EVA kerbal recording. Re-Fly is for
         /// vessel separations only, so an EVA kerbal never becomes an

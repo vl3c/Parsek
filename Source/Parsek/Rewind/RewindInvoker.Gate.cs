@@ -9,6 +9,10 @@ namespace Parsek
     // The invoke gate: CanInvoke and its evaluation, the future-rewind-point test and its clock read, the decision log line, the invokable-scene test and the cached precondition types (part loader).
     internal static partial class RewindInvoker
     {
+        /// <summary>The player text when a separation's point or slot no longer exists.</summary>
+        internal const string SeparationGoneReason =
+            "This separation can no longer be flown again.";
+
         /// <summary>
         /// Returns <c>true</c> if the Rewind button for <paramref name="rp"/>
         /// should be enabled. Checks five preconditions per §6.3 / §7.22:
@@ -45,7 +49,7 @@ namespace Parsek
         {
             if (rp == null)
             {
-                reason = "rewind point is null";
+                reason = SeparationGoneReason;
                 return false;
             }
 
@@ -68,13 +72,13 @@ namespace Parsek
             // (pre-load phase captured, post-load hasn't consumed yet).
             if (RewindInvokeContext.Pending)
             {
-                reason = "Another rewind invocation is already in flight";
+                reason = "Another Re-Fly is starting.";
                 return false;
             }
 
             if (rp.Corrupted)
             {
-                reason = "Rewind point is marked corrupted";
+                reason = "The save for this separation is damaged.";
                 return false;
             }
 
@@ -97,7 +101,7 @@ namespace Parsek
 
             if (string.IsNullOrEmpty(rp.QuicksaveFilename))
             {
-                reason = "Rewind point has no quicksave file";
+                reason = "There is no save for this separation.";
                 return false;
             }
 
@@ -113,7 +117,7 @@ namespace Parsek
             var scenario = ParsekScenario.Instance;
             if (!object.ReferenceEquals(null, scenario) && scenario.ActiveReFlySessionMarker != null)
             {
-                reason = "Another re-fly session is already active";
+                reason = "Another Re-Fly is running. Merge or discard it first.";
                 return false;
             }
 

@@ -142,9 +142,9 @@ namespace Parsek.Tests
                 RecordingVisualKind.StationaryTail));
             Assert.Null(RecordingsTableUI.GetRecordingVisualStatusText(RecordingVisualKind.Normal));
 
-            Assert.StartsWith("Static placeholder:", RecordingsTableUI.GetRecordingVisualStatusTooltip(
+            Assert.StartsWith("The craft stood still in this part", RecordingsTableUI.GetRecordingVisualStatusTooltip(
                 RecordingVisualKind.StaticPlaceholder));
-            Assert.StartsWith("Stationary tail:", RecordingsTableUI.GetRecordingVisualStatusTooltip(
+            Assert.StartsWith("The craft stood still in this part", RecordingsTableUI.GetRecordingVisualStatusTooltip(
                 RecordingVisualKind.StationaryTail));
             Assert.Null(RecordingsTableUI.GetRecordingVisualStatusTooltip(RecordingVisualKind.Normal));
         }

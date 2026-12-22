@@ -66,6 +66,12 @@ Not released yet.
   play, and Universal Storage bays open and close with their instrument. (DMAGIC-SCIENCE-REPLAY)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
+- **A ship you undocked next to yours no longer jumps about near sea level in the replay** after
+  both enter the atmosphere, or its engine stops. (BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE)
+- **Your recording no longer ends when two other ships dock near you:** it goes on as the ship
+  or kerbal you fly. (TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING)
+- **Grabbing a bigger ship with the claw is now recorded as a docking,** like any other grab.
+  (CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED)
 - **A probe dropped from a fast ship no longer starts its ghost a few hundred metres away,** and far
   coasts around the Sun or a planet replay along smooth curves. (STEAM-JOOL2-LOW-SUSPECTS)
 
@@ -73,6 +79,8 @@ Not released yet.
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
 - **A big ship's ghost no longer vanishes as a load or staging finishes,** and its undocks show as
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
+- **Esc now closes the ghost popup in the Tracking Station,** which came straight back.
+- **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
 
 ### Mission Rewatch
 
@@ -153,6 +161,10 @@ Not released yet.
   discarded flight.** (VESSEL-NAME-STALE-COVERED-IDS)
 - **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
   to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
+- **Esc on a Re-Fly's revert question, or on the Seal question, no longer locks every control,**
+  and Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
+- **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**
+  for the rest of that flight. (MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS)
 
 ### Installing Parsek into a running career
 
@@ -223,6 +235,8 @@ Not released yet.
 - **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
 - **A route whose ship refines cargo on the way now takes the ore it used from its depot.** Only
   flights recorded from 1.0.6 on are charged, and a fuel cell powering a drill never is.
+- **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**
+  (LOGISTICS-LOCKS-CAMERA)
 
 ### Performance
 
@@ -298,6 +312,18 @@ Not released yet.
   probe's first section starts at its separation. (PROFILE-STEP2-REVIEW-LEFTOVERS)
 - **Mission Profile shows flown time it cannot read at a flight's end as its own "In space" phase,**
   and rows with nothing under them have no fold triangle. (PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL)
+- **Clicking inside a name or number you are editing no longer closes the field,** and opening a
+  loop period no longer changes its value. (EDIT-FIELD-CLICK-AWAY)
+- **The Timeline's Last Day, 7d, 30d and This Year keep Space Center actions** made after your last
+  flight, and a flight clicked in Kerbals is found and shown. (TIMELINE-ROWS-NOT-FOUND)
+- **A kerbal who died outside a recorded flight shows as Lost in the Kerbals window,** no longer
+  as Available.
+- **Recordings tab folders now sort by # and Launch Site too,** and windows open no taller than the
+  screen at a large UI Scale.
+- **Refusals and help texts use plain words:** why a flight cannot be watched, archived, rewound or
+  flown again, and that Seal is for good. (PLAYER-TEXTS-DEVELOPER-WORDS)
+- **The greyed "Warp to Next Spawn" button now says why,** and a second Diagnostics Report shows
+  the storage sizes of that moment.
 - **Hovering a long help text no longer widens a Parsek window,** and a window closed under the
   mouse no longer keeps time warp locked. (CTB-LOCK-LEFT-BY-A-CLOSED-WINDOW)
 
@@ -388,6 +414,8 @@ Not released yet.
 
 ### Map view and Tracking Station
 
+- **Clicking a looping ghost's own Parsek marker in the Tracking Station now moves the camera**
+  to where that ghost is drawn. (TS-MARKER-CLICK-DOES-NOT-FOCUS)
 - **A ghost shows one stock map icon from the pad to its orbit, landing or crash,** on the line it
   follows; a target on it moves to the ship it becomes. (MAP-ICON-WHOLE-LIFE-GHOST-VESSELS)
 - **A looped mission shows one map icon per replayed vessel,** the same one across its cuts and

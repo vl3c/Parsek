@@ -62,6 +62,7 @@ if _LIB_DIR not in sys.path:
 import slots  # noqa: E402  (the shared slots contract: names, dirs, ports, lock paths)
 import leases  # noqa: E402  (the copy-lease contract: one thread owns one install copy)
 
+import krpcdocs  # noqa: E402  (run.py hides kRPC's doc XML for a boot; INSTALL undoes a leftover)
 import leaseio  # noqa: E402  (copy-lease file I/O, shared with run.py and tools/ksp_lease.py)
 
 # ---------------------------------------------------------------------------
@@ -2939,6 +2940,12 @@ def _install_stack(ctx: ProvisionContext, stack: Sequence[str]) -> None:
 
     # kRPC release zip -> GameData/kRPC/ (subtree as-is, GT-5).
     if "krpc" in stack:
+        # A runner killed mid-flight leaves kRPC's doc XML parked (run.py
+        # park_krpc_docs), which the inventory diff would read as drift.
+        restored = krpcdocs.restore(ctx.instance_dir)
+        if restored:
+            log(ctx, "Info", "Install", "kRPC docs restored files=%d (left parked by a run)"
+                % restored)
         recorded_map = _prior_component(ctx, "krpc").get("installedDlls", {}) or {}
         expected = provlib.installed_map_digest(recorded_map) if recorded_map else None
         current = provlib.installed_map_digest(

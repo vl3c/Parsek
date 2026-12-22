@@ -21,6 +21,18 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## HARNESS-LANE-BOOT-COST: every lane pays about 60 s outside its own work [FILED 2026-12-21; three parts built and flown 2026-12-22, no tier uses the shared boot yet; test harness, medium]
+
+- Measured (December 2026 runs): KSP boot 31 s, each verifier `dotnet test` 18 s, an injected or ledger-seeded lane 15 to 19 s more before launch.
+- Built: kRPC's documentation XML hidden for the boot (`harness/lib/krpcdocs.py`, expected 4 s a boot); the three `dotnet test` scripts discover only the class they run (`PARSEK_TEST_ONLY_CLASS`); several lanes in one KSP process behind `run.py --shared-boot`, default off (`harness/lib/sharedboot.py`).
+- Also fixed there: a verifier script whose test filter matched nothing exited 0 and read as a pass; the scripts now fail on it.
+- Flown 2026-12-22 on the PC, two other KSPs running: the analyzer and log verifiers took 8.5 s and 8.2 s (18.0 and 17.4 in December). Eight lanes in one KSP all PASS in both orders, with the same recording counts shared and alone and no leak suspect: 317 s and 258 s of wall, 16 to 26 s for a lane that joins the running KSP against 59 to 102 s alone. KSP's working set peaked at 3.96 GB with no steady growth.
+- The first try timed out on 9 of 14 menu returns. The menu was up in about 1 s, but its "main menu settled" line, where the harness cuts KSP.log, stayed in stock's write buffer; the seam now flushes the log at that line.
+- By design VN-7 flies again alone when an earlier lane of the boot printed a line it forbids.
+- Owed: a boot time on a quiet PC, then a wider shared-boot flight over the eligible lanes (`docs/dev/plans/plan-harness-shared-boot.md` section 8) before a tier uses the flag.
+
+---
+
 ## PROJECT-REVIEW-2026-12-22: the whole-project review and what it filed [FILED 2026-12-22 on the owner's request; tracking entry, OPEN until the small items are done or dropped]
 
 - 28 areas were read at main 43cb1a1 and the serious findings checked again, many with a failing headless test. Nothing was flown, no fix was built. The write-ups (`findings/`), the second checks (`verify/`, they win where the two differ) and one failing-test patch per tested id are kept on the owner's PC in `docs/handoff/project-review-2026-12-22/`. "Test `X`" below is `verify/X.patch`, which fails on main. Paths are under `Source/Parsek`, line numbers are about, at 43cb1a1.
@@ -50,7 +62,7 @@ Small items, listed only here ("once" = read once, not checked again):
   - ARC-1: the Tracking Station lifts the historical gate for every mission during a Re-Fly; `GhostMapPresence.SourceResolution.cs` 2565, use `IsInReFlySessionTree`. Test, reach not shown.
   - PAT-2: a Space Center ghost beyond 25 km is toggled every frame. PAT-4: a loop whose parts are all missing is rebuilt and logged every frame. Both `ParsekKSC.cs`.
   - PAT-5: map Switch-To through the dialog skips `SetNeutralControls`; `MapFocusObjectOnSelectPatch.ArmIntentAndSwitchTo`. PAT-7: the crash check does not wait 10 s after an error; `PredictedCrashReconcilerHost`.
-  - STA-2: docking mode on the map drops the watch control lock; add FLIGHTUIMODE to both `WatchModeController` masks. STA-3: Esc does not close the Tracking Station ghost popup; `UpdateSelectedGhostPopup`.
+  - ~~STA-2: docking mode on the map drops the watch control lock.~~ DONE 2026-12-22: both watches put their lock back on the next frame (`ReassertWatchModeControlLock`, `FarWatchController.ReassertInputLock`), and so does a Mission Rewatch's end countdown (`RewatchSession.ReassertEndingWarpLock`, unit test only); FLIGHTUIMODE was not added to the masks because it also blocks the maneuver editor. Flown 2026-12-22, lane CN-2: red on c9fba3777 (`watchLockAfterFrames=False`), green on d34aa4a02. ~~STA-3: Esc does not close the Tracking Station ghost popup.~~ DONE 2026-12-22: `ParsekTrackingStation.WasGhostPopupClosedByStock` clears the selection. Flown 2026-12-22, lane H23: red on c9fba3777 (the popup came back), green on d34aa4a02 (`escClosed=true`).
   - Log noise and garbage: GPE1-1, GPE1-4, MAP2-5, REC2-7, PERF-8, and once: GPE1-7, GPE2-3, GPE2-4, MAP1-6.
 - Career, rewind and routes
   - GAP1-3: a one-shot strategy can count as active for good after a rewind and block a slot; `StrategyReservationPredicates.EvaluateActivation`. Test.
@@ -60,7 +72,8 @@ Small items, listed only here ("once" = read once, not checked again):
   - The eight route findings LOG1-1 to LOG1-4 and LOG2-1 to LOG2-4 are filed by the supply route PRs that fix them. GAP4-1 (once): the window never shows "station off its recorded orbit"; `ApplyStationOffOrbitHold` writes to a struct copy, pass it by `ref`.
   - W11 of `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`: a drifting mission loop stops for good after launch 8192; `MissionPeriodicity.MaxScheduleSteps`.
 - Windows and upkeep
-  - GUI-6: Timeline, Test Runner and Mission Profile open taller than the screen at a high UI Scale. GUI-7 (once): Recordings, Timeline and Missions redo all work on every GUI event. GUI-11: greyed "Warp to Next Spawn" gives no or a wrong reason; `SpawnControlUI.cs` 597. GUI-12 (once): sorting by Phase, Launch site or # leaves the folders unsorted. GUI-13 (once): a second Diagnostics Report shows old sizes. GUI-14 (once): leftovers. GAP4-4 (once): a dead kerbal no recording lost shows as Available; `BuildRosterKerbal`.
+  - Done 2026-12-22 (reads checked first): GUI-6, windows open no taller than the room under their top edge (Test Runner, Logistics and Settings keep their minimum height); GUI-11, the greyed "Warp to Next Spawn" says why; GUI-12, folders sort by Launch site and # (not by Phase: a folder has no phase, its cell is blank); GUI-13, a second Diagnostics Report measures the sizes again; GAP4-4, a kerbal stock lists as dead or missing reads `Lost` in the Kerbals window.
+  - GUI-7 (once): Recordings, Timeline and Missions redo all work on every GUI event. GUI-14 (once): leftovers.
   - ARC-3 (once): the old flight preview can never start; see DEAD-CODE-TEST-ONLY-METHODS-PARKED. ARC-4 (once): this file and `autotest-status.md` need a scripted rotation. Refactors: `findings/ARC.md`.
 
 ---
@@ -82,30 +95,41 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED: grabbing a heavier ship with the claw is not recorded as a docking [FILED 2026-12-22 from the project review, finding GAP1-1; docking, high]
+## ~~CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED: grabbing a heavier ship with the claw is not recorded as a docking~~ DONE 2026-12-22 (branch `claude/review-docking`) [FILED 2026-12-22 from the project review, finding GAP1-1; docking, high]
 
-- What: the tug's recording breaks off at the grab with no Docked ending. Leaving the scene can later place a second tug; committing in flight marks its living crew Dead.
+- What: the tug's recording breaks off at the grab with no Docked ending, and the joined ship gets a new recording of its own that is not linked to the tug's. Leaving the scene can later place a second tug; committing in flight marks its living crew Dead.
 - Cause: when the other ship is dominant, stock `ModuleGrappleNode.Grapple` switches focus before it couples (a port does the opposite). `ParsekFlight.OnVesselSwitchComplete` moves the recorder to the background, so `OnPartCouple` finds none ("no dock merge armed").
-- Proof: by reading; the second tug needs a flight: a claw tug that has dropped a stage grabs a heavier derelict, then Space Center.
-- Fix (M): a scope around `Grapple` that makes the switch handler return early; the kerbal grab switches earlier and needs it too. First step: close an absorbed background ship in `OnPartCouple` whatever the recorder state (shared with TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING).
+- Proof: `DKN-1-claw-grabs-heavier-ship`, 2026-12-22: red on the old code 7efd68940 (`onPartCouple: no dock merge armed`, the tug's recording ended still orbiting), PASS attempt 1 on the fix d9665771b (`claw grab in progress`, `Tree merge created: type=Dock`). The later placing of a second tug stays by reading: the flight report does not mention it.
+- Built: `ClawGrabScope`, open for the length of stock's `Grapple` call (from `KerbalEVA.OnGrapple` for a grabbed kerbal), names who is about to absorb whom; `OnVesselSwitchComplete` keeps the recorder when the focus moves from the recorded ship to that absorber, and `OnPartCouple`, in the same call, arms the usual merge. Both directions covered: your claw grabs a bigger ship, a bigger claw ship grabs yours. Tests `CoupleEventRecordedVesselTests`.
+- Not flown: a claw grabbing the recorded kerbal. It is by reading of stock code and unit tests, and no lane covers it.
 
 ---
 
-## TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING: when two other ships dock near you, your own recording ends [FILED 2026-12-22 from the project review, finding REC2-2; docking, high, rare]
+## ~~TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING: when two other ships dock near you, your own recording ends~~ DONE 2026-12-22 (branch `claude/review-docking`) [FILED 2026-12-22 from the project review, finding REC2-2; docking, high, rare]
 
 - What: a kerbal is outside while the tug drifts into a port. His recording ends Docked and the rest is stored as the station's.
 - Cause: `ParsekFlightSplitBrancher.OnPartCouple` (about 2688) treats "not the target" as "I am the one absorbed".
-- Proof: test `REC2-2`.
-- Fix (S): return with a log line when neither vessel is the recorded one, in both branches. Untested: `V3-fixes-UNTESTED.patch`. Left: the absorbed background ship gets no Docked ending.
+- Proof: test `REC2-2`; `DKN-2-two-other-ships-dock`, 2026-12-22: red on the old code 7efd68940 (the watching ship's recording ended Docked), PASS attempt 1 on the fix d9665771b (`neither ship is the recorded vessel`).
+- Built: `OnPartCouple` returns with a log line when both ships are known and neither is the recorded one (`ParsekFlight.IsCoupleBetweenOtherVessels`), for a running and an already stopped recorder; a second couple while a merge is pending still moves that merge. Tests `CoupleEventRecordedVesselTests`.
+- The absorbed ship's own missing ending is BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING.
 
 ---
 
-## BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE: a ship recorded beside another one jumps around near sea level on replay [FILED 2026-12-22 from the project review, finding REC2-1; background recorder, high for the recording it hits]
+## ~~BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE: a ship recorded beside another one jumps around near sea level on replay~~ DONE 2026-12-22 (branch `claude/review-docking`) [FILED 2026-12-22 from the project review, finding REC2-1; background recorder, high for the recording it hits]
 
 - What: it happens to an undocked half, or a ship a kerbal left, whose engine starts or stops within about 2.3 km of an earlier member of the flight. Staged parts are safe. Player saves may already hold such rows.
 - Cause: `BackgroundRecorder.HandleBackgroundEnvironmentTransition` (`TrackSections.cs`) always opens the new section Absolute while metres are still written into latitude and longitude.
-- Proof: test `REC2-1`.
-- Fix (S): keep the frame while `isRelativeMode` is true, apply the current anchor and seed both frame lists (`V3-fixes-UNTESTED.patch`). New flights only: saved rows are never rewritten (ruling 2026-12-03). If a scan of real saves finds a bad row, correct it at playback only, recognised by its exactly equal first point.
+- Proof: test `REC2-1`; `DKN-3-undocked-half-enters-atmosphere`, 2026-12-22: red on the old code 7efd68940 (`env=Atmospheric ref=Absolute source=Background`, saved rows with metres as latitude and longitude), PASS attempt 1 on the fix d9665771b (`env=Atmospheric ref=Relative source=Background`).
+- Built: `HandleBackgroundEnvironmentTransition` opens the next section in the same frame, sets its anchor, seeds the metres and their body-fixed copy, and forces a sample. Tests `BackgroundEnvironmentFrameTests`. New flights only: saved rows are never rewritten (ruling 2026-12-03).
+- Why no committed recording shows it: of 735 `.prec` files, 35 background Relative sections have no parent anchor; 27 are orbit coasts with no environment change, 8 are rover undocks that change to a surface environment, where the landing rule leaves Relative mode in the same tick.
+
+---
+
+## BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING: when two background ships of your flight dock with each other, the one that is absorbed gets no Docked ending [FILED 2026-12-22 while fixing TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING; docking, medium, rare, by reading]
+
+- What: its recording stays open though the ship is gone. A commit later can end it as orbiting, so a second copy can be placed, or as Destroyed, which marks living crew Dead. Older than that fix, not made worse by it.
+- Cause: `ParsekFlightSplitBrancher.OnPartCouple` closes only a merge the recorded ship is part of, and stock removes the absorbed ship without `onVesselWillDestroy`.
+- Fix (M): close the absorbed member with a Docked ending at the couple and carry its crew to the ship that took it. Open case: a member absorbed by a ship of no recording needs a claim on that ship. First step: read the endings in the produced save of a DKN-2 variant whose tug and station are both in the tree.
 
 ---
 
@@ -143,20 +167,25 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## REFLY-DIALOG-ESC-LOCKS-CONTROLS: Esc on the "Revert during Re-Fly" dialog leaves the ship with every control locked [FILED 2026-12-22 from the project review, findings RWD2-1 and RWD2-2; Re-Fly, dialogs, high, narrow trigger]
+## ~~REFLY-DIALOG-ESC-LOCKS-CONTROLS: Esc on the "Revert during Re-Fly" dialog leaves the ship with every control locked~~ DONE 2026-12-22 (branch claude/review-stuck-controls) [FILED 2026-12-22 from the project review, findings RWD2-1 and RWD2-2; Re-Fly, dialogs, high, narrow trigger]
 
 - What: the game runs on with no controls, no pause menu, no quicksave; the way out is Alt+F12's lock clear. The Seal confirmation leaks its lock too. "Continue Flying" leaves the game paused with no menu until Esc.
 - Cause: `ReFlyRevertDialog.Show` and `UnfinishedFlightSealHandler` (about 246-290) lock all controls and set no `OnDismiss`; stock's Esc runs no button callback (by reading, stock included). `RevertInterceptor.CancelHandler` (about 667) only logs.
 - Fix (S): set `popup.OnDismiss` in both (clear the lock and the visible flag, run cancel) as `MergeDialog.cs` 349 does, clear the lock when the popup is null, and call `PauseMenu.Close()` in the cancel handler. A scene change leaks both locks too.
+- Built: Esc on either dialog now does what Continue Flying / Cancel does (`ReFlyRevertDialog.ContinueFlying`, `UnfinishedFlightSealHandler.CancelConfirmation`, both wired to the popup's `OnDismiss`); a popup that did not open gives the lock back; `OnLoad` drops both locks. `RevertInterceptor.CancelHandler` closes the pause menu stock left open, except in the frame the pause key is released, when stock closes it itself. A Retry or Discard Re-Fly that is refused or fails, and a main-menu exit whose save fails after the merge dialog, close it by the same rule (`CloseLeftoverPauseMenu`).
+- Proof: `ReFlyRevertDialogTests`, `UnfinishedFlightSealHandlerTests`; a source test holds every dialog that locks all controls to an `OnDismiss`. Flown 2026-12-22, lane ESC-1: red on c9fba3777 (Esc left `lockHeld=True`, Continue Flying left `paused=True`; the Seal dialog left its lock), green on d34aa4a02 (7 of 7). The refused Retry / Discard and the failed save are covered by unit tests only.
+- Left: a merge refused in the scene-exit dialog shows the dialog again with Discard only, over the paused game; that Discard keeps the player in flight and does not close the pause menu, so the game stays paused until Esc. A finalize that throws, a Discard that is refused, and a main-menu exit without the dialog whose save fails leave it paused too. Closing the menu at the refusal would run the flight behind an open dialog, so this needs its own change.
 
 ---
 
-## MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS: Esc out of the merge dialog after "Space Center" leaves the running flight without KSP's vessel id tables [FILED 2026-12-22 from the project review, finding STA-1; scene exit, low-medium]
+## ~~MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS: Esc out of the merge dialog after "Space Center" leaves the running flight without KSP's vessel id tables~~ DONE 2026-12-22 (branch claude/review-stuck-controls) [FILED 2026-12-22 from the project review, finding STA-1; scene exit, low-medium]
 
 - What: during a Re-Fly, Space Center from the pause menu, then Esc on the dialog. Parsek stops placing the icons of existing map ghosts, and a route may not find its depot by id.
 - Cause: stock `PauseMenu.saveAndExit` clears the persistentId tables before the scene load that `SceneExitInterceptor` blocks; nothing refills them.
 - Proof: by reading; the look on the map needs a flight.
 - Fix (S): refill the three tables from `FlightGlobals.Vessels` whenever the dialog ends with the player still in flight.
+- Built: a scene load that is refused in flight refills the three tables at once (`HighLogic_LoadScene_Patch.Postfix`, `SceneExitInterceptor.RefillVesselIdTables`, by stock `AddVessel`'s rule, rows already there kept), so Esc, a refused merge and a failed save are all covered; a failed save behind the dialog refills them too.
+- Proof: `SceneExitInterceptorTests`. Flown 2026-12-22, lane ESC-1: red on c9fba3777 (`merge dialog closed via=esc: vesselFound=False partFound=False`), green on d34aa4a02.
 
 ---
 
@@ -344,33 +373,36 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## EDIT-FIELD-CLICK-AWAY: clicking inside a name you are editing closes the field, and opening a loop period changes its value [FILED 2026-12-22 from the project review, findings GUI-1 and GUI-2; windows, medium]
+## ~~EDIT-FIELD-CLICK-AWAY: clicking inside a name you are editing closes the field, and opening a loop period changes its value~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, findings GUI-1 and GUI-2; windows, medium]
 
-- Cause: the click-away test compares window coordinates with a rect taken inside the scroll view, on every event. The Missions and Settings period boxes commit the rounded display text: 45 s becomes 48 s.
-- Proof: test `GUI-2`; GUI-1 by reading.
-- Fix: one helper that captures on Repaint and tests in screen space (M); start the box with `FormatLoopPeriodEditStartText` or skip an unchanged commit (S).
+- Built: `UI/EditFieldClickAway.cs` takes the field's rect on Repaint in screen space and closes the field only on a press outside it (any mouse button; the keys work as before); the nine inline fields of Recordings, Missions, Timeline, Logistics and Settings use it. The Missions and Settings period boxes open with the exact stored value (`ParsekUI.FormatStoredLoopSeconds`) and an unchanged text writes nothing, so 45 s no longer becomes 48 s.
+- Tests: `EditFieldClickAwayTests` and its loop period cells. Owed, a look: rename a mission or a folder and click inside the text, with the UI Scale at 1 and above.
 
 ---
 
-## LOGISTICS-LOCKS-CAMERA: the camera stays locked after a scene change made with the mouse over the Logistics window [FILED 2026-12-22 from the project review, finding GUI-3; windows, medium]
+## ~~LOGISTICS-LOCKS-CAMERA: the camera stays locked after a scene change made with the mouse over the Logistics window~~ DONE 2026-12-22 (branch claude/review-stuck-controls) [FILED 2026-12-22 from the project review, finding GUI-3; windows, medium]
 
 - What: it stays locked until Logistics is opened again and the mouse leaves it.
 - Cause: `ParsekUI.Cleanup` (about 2033) releases every window's lock except those of Logistics and the Test Runner.
 - Proof: test `GUI-3`. Fix (S): loop over `ParsekWindowSet`.
+- Built: `ParsekUI.Cleanup` releases the Logistics and Test Runner locks too; `ParsekUIWindowSetCharacterizationTests` holds it to every window of `ParsekWindowSet` that has a lock (red on main for these two).
+- Real trigger: a window lying over Logistics (Recordings, Timeline) with the pointer inside both, then Rewind. Leaving with Esc does not do it (Esc closes the windows first), nor F9 (blocked while the mouse is over a window).
 
 ---
 
-## TIMELINE-ROWS-NOT-FOUND: Timeline range presets hide Space Center actions, and the jump from Kerbals does not find flights with several legs [FILED 2026-12-22 from the project review, findings GUI-4 and GUI-5; Timeline, medium]
+## ~~TIMELINE-ROWS-NOT-FOUND: Timeline range presets hide Space Center actions, and the jump from Kerbals does not find flights with several legs~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, findings GUI-4 and GUI-5; Timeline, medium]
 
-- Cause: `TimelineWindowUI.ApplyTimeRangePreset` clamps to bounds taken from recordings only. Kerbals rows pass the last leg's id, but the Timeline has a row for the first leg only; filters and ranges hide it too.
-- Proof: tests `GUI-4`, `GUI-5`. Fix (S-M): do not clamp presets; for the jump resolve the mission's launch row, go to Overview with Recordings on and no range, scroll by measured rows.
+- Built: a preset keeps its real range and only the Custom sliders are held inside the recorded span. `Timeline/TimelineRecordingJump.cs` resolves a flight to its start row (same recording, chain, launch, then tree); the jump opens Overview or Details, the Recordings filter and the range only when they hide that row, and scrolls to the row's measured place.
+- Left: the Custom sliders still start at the first recording (they end at now), so choosing This Year, then Custom, then dragging To drops Space Center rows from before the first flight. A last flight that ended before the range began shows an empty list, which is right.
+- Tests: `TimelineRecordingJumpTests`, `TimelineCareerFiltersTests`. Owed, a look: click a Flights row of a mission with several legs (`Cross-link: scrolled to row`).
 
 ---
 
-## PLAYER-TEXTS-DEVELOPER-WORDS: many refusals and hovers name internal things or give advice that no longer exists [FILED 2026-12-22 from the project review, findings GUI-8 and GUI-9; texts, medium, read once]
+## ~~PLAYER-TEXTS-DEVELOPER-WORDS: many refusals and hovers name internal things or give advice that no longer exists~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, findings GUI-8 and GUI-9; texts, medium, read once]
 
-- Examples: "merge as Immutable", "Rewind Point slot", raw reason tokens, "fixed 200 km watch range". The user guide has eight stale statements. The tables of current and proposed texts are in `findings/GUI.md`.
-- Fix (M, one PR, texts only): check against `TooltipEchoBudgetTests`, tests that pin old texts and harness log contracts.
+- Built: every row of the table was checked against the live text and reworded where a player can meet it (list in `docs/dev/design-gui-inventory.md`, "SURFACE CHANGE 2026-12-22, player words"). The raw reason tokens stay in the log, `recordingAction:<Type>:<id>` too: the Fly hover and the refusal after the confirm say `This flight earned something after the separation, so it stays as flown.` The user guide's stale statements are corrected.
+- No button is renamed: `STASH` is a deliberate name for the shelf, an `Unfinished Flight` is what lies on it, and `FF` / `Forward` stay. Only "hide" became "archive".
+- Left: the Tracking Station's generic `Action unavailable.` (no path to it found) and `Quicksave file missing on disk: <name>`, which already says what is wrong. Texts only: the next census pass photographs them, no flight owed.
 
 ---
 
@@ -405,10 +437,10 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## TS-MARKER-CLICK-DOES-NOT-FOCUS: clicking a looping ghost's plain marker in the Tracking Station does not move the camera [FILED 2026-12-22 from the project review, finding PAT-1; Tracking Station, medium]
+## ~~TS-MARKER-CLICK-DOES-NOT-FOCUS: clicking a looping ghost's plain marker in the Tracking Station does not move the camera~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, finding PAT-1; Tracking Station, medium]
 
-- Cause: `ParsekTrackingStation.OnAtmosphericMarkerClicked` (about 1393) passes the live time, which is outside a replayed flight.
-- Proof: by reading. Flight: click the marker of a loop in its launch phase. Fix (S): keep the last drawn marker position per recording and focus on that.
+- Built: the click hands over the place the marker was drawn at and the copy it belongs to. The camera target follows that copy while its marker is drawn and holds the last drawn place over the body when it stops; the recorded path is read only for a flight on the live clock (`DecideMarkerFocusSource`).
+- Tests: `TrackingStationControlSurfaceUITests`. Owed, a flight: no seam command clicks a plain marker, so a hand click on a looping flight in its launch phase (`Focused atmospheric Tracking Station ghost`).
 
 ---
 
@@ -517,9 +549,12 @@ Not proven: the Universal Storage bay clip `Take 001` and the door's timing at b
 - Tests: `StructureListFormatterTests`, `MissionRewatchFinishTests` (clock, three-line title, box height), `MissionPhaseAnalyzerTests` (durations), `MissionProfileFixtureTests` (re-pinned cells, the Earth calendar), `MissionProfileWindowTests` (signature).
 - Pictures: GUI-4 `2026-12-22_0214` and GUI-1 `_0218`, no Time cell clipped; none of them holds a time of a year or more, so the longest form is only measured by the column width. To undo it, revert its one commit.
 
-## SPLIT-RULE-V4-ENCOUNTER-COST: the version 4 encounter test costs about 32 ms per orbit line at commit [FILED 2026-12-22 from the test suite profile; low; recorder, commit time; OPEN]
+## ~~SPLIT-RULE-V4-ENCOUNTER-COST~~: the version 4 encounter test costs about 32 ms per orbit line at commit [FILED and FIXED 2026-12-22 from the test suite profile, PR 3416; xUnit; low; recorder, commit time]
 
-`SplitRuleV4.TryEncounter` (`Source/Parsek/Recording/SplitRuleV4.Facts.cs`) walks one period in fixed steps and at every step rebuilds each child body's conic and its orientation terms, although they do not change inside the call. Measured on mono in the test process, not in the game. Fix: compute each child's constant terms once before the step loop, keeping the arithmetic order so every result stays bit-identical; the version 4 oracle tables (`SplitRuleV4Phase0Tests`) are the check.
+- Cause: `SplitRuleV4.TryEncounter` walks one period in 4,001 steps and rebuilt each child body's conic and orientation terms at every one, although they do not change inside the call.
+- Fix: those terms are computed once per call (`ConicMotion`), and a child is propagated only at a step where the ship is within its reach (`EncounterChild.Near` / `Far`: the child's distance range widened by its SOI); a closed coast that never comes within any child's reach skips the walk. The arithmetic order is unchanged, so every answer is the same to the last bit.
+- Check: `SplitRuleV4EncounterReferenceTests` compares the answers bit for bit with the plain form, coasts that only just meet a child included, and the version 4 tables of `SplitRuleV4Phase0Tests` are unchanged.
+- The rest of those tests' time was copying ship snapshots; the sweeps now load them without their parts.
 
 ## STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD: a loop rebuild 5 s before a looped dock drops the approach's memory although the approach reads the same [FILED 2026-12-22 from lane LSD-11 `2026-12-22_0045`; low; looped replays; OPEN]
 
@@ -529,11 +564,14 @@ When the rails warp ended, `unit set replaced: kept 0 station approach runtime(s
 
 What was seen: `StationApproach` lines `Lead->HandOver loopUT=7918.37 ... seamJump=1341778.88m`, then `HandOver->Final ... seamJump=11228.12m`, `handOverGap=1351843.73m` on the frame lines; the ship was back at the station's port for the dock (3.29 m). Cause: the approach's body-fixed samples (the hand-over's base pose) belong to sections anchored to a live vessel with no recording, and the loop turn-back never turned a sample whose anchor is on the live clock, so they took the phasing shift alone. That is right only when the launch is timed to the planet's rotation (LSD-1, a pad launch). This launch is timed to the stations: Kerbin had turned 196 deg more since the recording, while the coast before the approach is drawn in space. The same rule turned the map line and the map icon of those sections. Fix: the live station a loop unit is timed to meet (its approach plan's station, and the station ladder's start station) counts as drawn turned (`GhostPlaybackLogic.MapLockedStations`, keys `TurnBackAnchorKey` / `LoopTurnBack.LiveAnchorKey`), so flight, map, Tracking Station and Space Center draw the stretch beside it where the recording had it in space, on a body the loop never lands on. Any other live anchor keeps the old rule.
 
-## B17L-PARK-ON-RAILS: the Duna landing lane waits its parking orbit out at 4x physics warp instead of on rails [FILED 2026-12-21 from the owner watching run `2026-12-21_2208` ("i think it wanted to go in on-rails warp"); low; harness; OPEN]
+## ~~B17L-PARK-ON-RAILS~~: the Duna landing lane waits its parking orbit out at 4x physics warp instead of on rails [FILED 2026-12-21 from the owner watching run `2026-12-21_2208` ("i think it wanted to go in on-rails warp"); low; harness; FIXED 2026-12-22, flown green `2026-12-22_0047`]
 
 - The B5 mission machine's PARK phase holds its dwell under physics warp by policy (`park_physics_warp`): the dwell reads the angular velocity, and the physics frames are the recorded parked coverage. `B17L-duna-direct-landing` declares `parkDwellSeconds = 5700`, so the dwell is about 24 minutes of wall time.
 - On rails the lane would be about 20 minutes shorter and its park row would be the on-rails checkpoints a player's own park records.
-- To do: an opt-in spec key for a rails-warped park dwell (the stability gate read before the warp and again after it, back to 1x before the deorbit), set in B17L, then one flight of the lane. The dwell is a fixed time, so at another capture altitude it is not one revolution (run 3 parked at 864 km, about 0.6 of a revolution); size it from the orbit at the same time.
+- Built: the opt-in spec key `parkDwellOnRails` (B5 machine, B17's schema; absent = the physics warp as before), set in B17L. The park proves its stability at 1x, one rails warp runs to 15 s before the end of the dwell, and the exit gate is read again off rails before the deorbit.
+- First flight `2026-12-21_2309` INVALID(autopilot-flake): on attempt 2 the rails wait worked (up to 1000x, a clean arrival, the park stable after it), then `landing-touchdown-timeout`: the fall from the 1156 km park takes about 4300 s against a 4000 s limit. `descentTimeoutSeconds` is 8000 now: half an orbit from the highest park the gate lets through (1500 km) is about 6330 s, plus the last fall through the air. Attempt 1 under-burned at the capture, before the park.
+- Second flight PASS on attempt 2 (`2026-12-22_0047`): 875 km park, 5698 s waited on rails at up to 1000x, landed 3530 s after the park, 1268 s of wall time (2601 s for the last flight under physics warp). Attempt 1 (`2026-12-22_0028`) was INVALID(mission): it parked at 1220 km, waited it out on rails the same way, and the lander ran out of fuel 50 m above the ground.
+- Left as is: a capture that parks near 1200 km or higher can leave the DD1 short of fuel for the landing, and the lane then retries. The dwell is a fixed time, so at another capture altitude it is not one revolution (run 3 parked at 864 km, about 0.6 of a revolution); size it from the orbit at the same time.
 
 ## ~~PROFILE-RESULT-COLUMN~~: the Mission Profile's last column, Orbit / result, mostly repeated the row's name [FILED 2026-12-21 from the owner's Mission Rewatch of "Duna 4 - CL Test 1" ("I'm not sure if the last column with orbit / result brings any value - the entry title text is rather clear about what is going on"); FIXED 2026-12-21, owner ruling 2026-12-22 (card); branch `claude/project-thread-69p761` (1.0.6); xUnit; UI, low]
 

@@ -33,9 +33,9 @@ namespace Parsek.Tests
         {
             // 1080p at UI Scale 1.2 is 900 scaled-root units tall.
             float h = RecordingsTableUI.ComputeInitialWindowHeight(500f, 8f, 900f);
-            Assert.Equal(900f - 8f - RecordingsTableUI.InitialWindowScreenBottomMargin, h);
+            Assert.Equal(900f - 8f - WideWindowLayout.FirstOpenBottomMargin, h);
             h = RecordingsTableUI.ComputeInitialWindowHeight(0f, 600f, 900f);
-            Assert.Equal(900f - 600f - RecordingsTableUI.InitialWindowScreenBottomMargin, h);
+            Assert.Equal(900f - 600f - WideWindowLayout.FirstOpenBottomMargin, h);
         }
 
         [Fact]

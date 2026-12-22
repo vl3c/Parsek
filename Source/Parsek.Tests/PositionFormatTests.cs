@@ -183,7 +183,7 @@ namespace Parsek.Tests
         public void End_SubOrbital_NoBody()
         {
             var rec = new Recording { TerminalStateValue = TerminalState.SubOrbital };
-            Assert.Equal("SubOrbital", RecordingsTableUI.FormatEndPosition(rec));
+            Assert.Equal("Sub-orbital", RecordingsTableUI.FormatEndPosition(rec));
         }
 
         [Fact]
