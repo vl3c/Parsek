@@ -373,11 +373,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## CONTRACT-SNAPSHOTS-LEFT-BEHIND: contract progress saved with a removed rewind point stays in the save [FILED 2026-12-22 from the project review, finding RWD1-3; rewind, career, medium, rare]
+## ~~CONTRACT-SNAPSHOTS-LEFT-BEHIND: contract progress saved with a removed rewind point stays in the save~~ DONE 2026-12-22 (project review RWD1-3; rewind, career; xUnit `RewindPointContractSnapshotPurgeTests`)
 
-- What: a contract reinstated later can get a discarded flight's progress.
-- Cause: only `RewindPointReaper.cs` 171 purges. Missing at `TreeDiscardPurge.cs` 355, `LoadTimeSweep.cs` 997, `MergeDialog.ReFlyDiscard.cs` 1632, `RewindPointAuthor.cs` 806.
-- Proof: test `RWD1-3`. Fix (S): `PurgeContractSnapshotsForRewindPoint` at those four through one helper.
+- Built: `RewindPointReaper.RemoveRewindPointAt` is the one way to drop a rewind point; it also drops the contract progress saved with it. The reaper, `TreeDiscardPurge`, `LoadTimeSweep`, `MergeDialog.ReFlyDiscard` and `RewindPointAuthor` use it, and a source gate keeps it so.
+- Not built: leftovers already in an old save stay there.
+- No flight owed of its own; the Re-Fly and discard lanes cover the paths.
 
 ---
 
