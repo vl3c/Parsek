@@ -682,7 +682,7 @@ namespace Parsek
             openScrollPending = false;
             ParsekLog.Verbose("Timeline",
                 $"Cross-link: scroll requested for recordingId={recordingId} "
-                + $"(windowWasOpen={windowWasOpen}, row={row?.RecordingId ?? "(none)"}, match={match}, "
+                + $"(windowWasOpen={windowWasOpen}, row={row?.RecordingId ?? "<none>"}, match={match}, "
                 + $"filtersOpened={opened}, droppedOpenScroll={droppedOpenScroll})");
         }
 
@@ -1901,8 +1901,9 @@ namespace Parsek
         /// preset name and move the thumbs.
         ///
         /// <para>The filter holds the range as named. Only the thumbs are clamped to the slider
-        /// bounds: those cover the recordings alone, and the list also holds career rows from
-        /// before the first flight and after the last one.</para>
+        /// bounds: those start at the first recording (they end at the last recording's end or
+        /// now, whichever is later), and the list also holds career rows from before the first
+        /// flight. So a slider drag after a preset drops those earlier rows.</para>
         ///
         /// <para>Extracted from <see cref="DrawPresetButton"/> so the automation-only
         /// <c>UiAction op=state key=preset</c> applier runs THIS body rather than a copy:

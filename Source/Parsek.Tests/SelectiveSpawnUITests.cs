@@ -257,7 +257,39 @@ namespace Parsek.Tests
         public void FormatNextSpawnTooltip_NullCandidate()
         {
             string result = SelectiveSpawnUI.FormatNextSpawnTooltip(null, 100);
-            Assert.Equal("None of these craft can spawn right now; the Status column says why.", result);
+            Assert.Equal("No craft here can be warped to right now; hover its Warp button for why.", result);
+            Assert.True(result.Length <= TooltipEchoBox.BudgetChars(
+                SpawnControlUI.DefaultWindowWidth, TooltipEchoBox.SingleLine), result);
+        }
+
+        // Every row that greys Warp to Next Spawn has a greyed Warp button that says why. A
+        // Ready row whose move is refused says so there only: its Status hover reads as fine.
+        [Theory]
+        [InlineData(100, 0.5, 200, (int)MoveRefusal.Burns, "Can't warp: Tug burns before it spawns here")]
+        [InlineData(100, 0.5, 90, (int)MoveRefusal.None, "has passed")]
+        [InlineData(100, 8.0, 200, (int)MoveRefusal.None, "relative speed")]
+        [InlineData(300, 0.5, 200, (int)MoveRefusal.None, "")]
+        public void NoNextSpawn_EveryRowSaysWhyOnItsWarpButton(
+            double distance, double speed, double endUT, int refusal, string why)
+        {
+            var c = new NearbySpawnCandidate
+            {
+                vesselName = "Tug", distance = distance, relativeSpeed = speed, endUT = endUT,
+                moveRefusal = (MoveRefusal)refusal
+            };
+            Assert.Null(SelectiveSpawnUI.FindNextSpawnCandidate(
+                new List<NearbySpawnCandidate> { c }, 100, 250, 2));
+
+            var row = SpawnControlPresentation.BuildRowPresentation(c, 100, 250, 2, _ => "D");
+
+            Assert.False(row.WarpButtonEnabled);
+            Assert.NotEmpty(row.WarpButtonDisabledReason);
+            Assert.Contains(why, row.WarpButtonDisabledReason);
+            if (c.moveRefusal != MoveRefusal.None)
+            {
+                Assert.Equal(SpawnCandidateStatus.Ready, row.Status);
+                Assert.DoesNotContain("Can't warp", row.StatusHover);
+            }
         }
 
         [Fact]

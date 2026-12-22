@@ -14,8 +14,10 @@ their names, and the act of putting a row away is called archive everywhere.
 - A greyed `Fly`: `This separation can no longer be flown again.` (point or slot gone), `This craft
   was not found when the separation was saved.`, `Another Re-Fly is starting.`, `Another Re-Fly is
   running. Merge or discard it first.`, `The save for this separation is damaged.`, `There is no save
-  for this separation.`, else `This flight cannot be flown again right now.` The recorded slot token
-  stays in the log (`CanInvokeSlot: ... disabledReason=`).
+  for this separation.`, `This flight earned something after the separation, so it stays as
+  flown.` (also the message when the ledger changed under an open confirm), else `This flight
+  cannot be flown again right now.` The recorded slot token and the `recordingAction:` token stay
+  in the log (`CanInvokeSlot: ... disabledReason=`).
 - Watch: `This recording has no ghost flying right now.`, `Debris cannot be watched`, `Too far to
   watch right now.`; a folder's `W`: `Watch <vessel>`, `Watch <vessel> instead`, `Exit watch mode`,
   `Nothing in this folder can be watched right now`.
@@ -27,8 +29,10 @@ their names, and the act of putting a row away is called archive everywhere.
 SURFACE CHANGE 2026-12-22, window fixes of the project review (todo EDIT-FIELD-CLICK-AWAY,
 TIMELINE-ROWS-NOT-FOUND, TS-MARKER-CLICK-DOES-NOT-FOCUS): behaviour and two hover texts, no new
 window, dialog, overlay, message or control.
-- Every inline edit field closes on a left press outside its own rect and on nothing else
-  (`UI/EditFieldClickAway.cs`: rect taken on Repaint, compared in screen space). The Missions and
+- Every inline edit field commits on a press of any mouse button outside its own rect, and on
+  Enter; a press inside only moves the caret (`UI/EditFieldClickAway.cs`: rect taken on Repaint,
+  compared in screen space). Escape cancels the edit, except in the three loop period boxes
+  (Recordings, Missions, Settings), where it only takes the keyboard off the field. The Missions and
   Settings period boxes open with the exact stored value and an unchanged text writes nothing.
 - Timeline: a preset keeps its real range, only the `Custom` sliders are held inside the recorded
   span. A jump from Kerbals lands on the flight's start row (`TimelineRecordingJump.Resolve`) and
@@ -1816,8 +1820,8 @@ verbose summary counts the ghosts it hid by distance (`hidden beyond spawn radiu
 main window's `Real Spawn Control (N)` counts the same list.
 
 Footer: the single-line tooltip echo strip, then `Warp to Next Spawn` (expands; greyed when no
-row is inside both warp gates, with the hover `None of these craft can spawn right now; the Status
-column says why.`, or the camera drone's reason; else its hover, `Warps to when <craft> is due to spawn here, in 56s.` or
+listed craft can be warped to, with the hover `No craft here can be warped to right now; hover its
+Warp button for why.`, or the camera drone's reason; else its hover, `Warps to when <craft> is due to spawn here, in 56s.` or
 `Warps to just before <craft> leaves orbit in 2m 0s; it does not spawn here.`, is handed to
 the strip explicitly, because the button draws below it) and `Close` (132 px), the resize
 handle and drag.

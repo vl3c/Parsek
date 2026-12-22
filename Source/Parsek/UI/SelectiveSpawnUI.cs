@@ -228,7 +228,7 @@ namespace Parsek
             NearbySpawnCandidate? candidate, double currentUT)
         {
             if (candidate == null)
-                return "None of these craft can spawn right now; the Status column says why.";
+                return "No craft here can be warped to right now; hover its Warp button for why.";
 
             var c = candidate.Value;
             if (c.willDepart)

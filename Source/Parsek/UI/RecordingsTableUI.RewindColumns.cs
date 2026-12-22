@@ -561,6 +561,8 @@ namespace Parsek
 
             bool canInvoke = RewindInvoker.CanInvoke(rp, slot, out reason);
             LogRewindSlotCanInvokeDecision(rp, slotListIndex, canInvoke, reason, slot);
+            // The log line above keeps the token; both Fly hovers show this text.
+            reason = UnfinishedFlightClassifier.PlayerReason(reason);
             return canInvoke;
         }
 

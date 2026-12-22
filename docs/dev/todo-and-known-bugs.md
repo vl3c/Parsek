@@ -346,7 +346,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ## ~~EDIT-FIELD-CLICK-AWAY: clicking inside a name you are editing closes the field, and opening a loop period changes its value~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, findings GUI-1 and GUI-2; windows, medium]
 
-- Built: `UI/EditFieldClickAway.cs` takes the field's rect on Repaint in screen space and closes the field only on a left press outside it; the nine inline fields of Recordings, Missions, Timeline, Logistics and Settings use it. The Missions and Settings period boxes open with the exact stored value (`ParsekUI.FormatStoredLoopSeconds`) and an unchanged text writes nothing, so 45 s no longer becomes 48 s.
+- Built: `UI/EditFieldClickAway.cs` takes the field's rect on Repaint in screen space and closes the field only on a press outside it (any mouse button; the keys work as before); the nine inline fields of Recordings, Missions, Timeline, Logistics and Settings use it. The Missions and Settings period boxes open with the exact stored value (`ParsekUI.FormatStoredLoopSeconds`) and an unchanged text writes nothing, so 45 s no longer becomes 48 s.
 - Tests: `EditFieldClickAwayTests` and its loop period cells. Owed, a look: rename a mission or a folder and click inside the text, with the UI Scale at 1 and above.
 
 ---
@@ -362,14 +362,14 @@ Small items, listed only here ("once" = read once, not checked again):
 ## ~~TIMELINE-ROWS-NOT-FOUND: Timeline range presets hide Space Center actions, and the jump from Kerbals does not find flights with several legs~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, findings GUI-4 and GUI-5; Timeline, medium]
 
 - Built: a preset keeps its real range and only the Custom sliders are held inside the recorded span. `Timeline/TimelineRecordingJump.cs` resolves a flight to its start row (same recording, chain, launch, then tree); the jump opens Overview or Details, the Recordings filter and the range only when they hide that row, and scrolls to the row's measured place.
-- Left: the Custom sliders still end where the recordings do. A last flight that ended before the range began shows an empty list, which is right.
+- Left: the Custom sliders still start at the first recording (they end at now), so choosing This Year, then Custom, then dragging To drops Space Center rows from before the first flight. A last flight that ended before the range began shows an empty list, which is right.
 - Tests: `TimelineRecordingJumpTests`, `TimelineCareerFiltersTests`. Owed, a look: click a Flights row of a mission with several legs (`Cross-link: scrolled to row`).
 
 ---
 
 ## ~~PLAYER-TEXTS-DEVELOPER-WORDS: many refusals and hovers name internal things or give advice that no longer exists~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, findings GUI-8 and GUI-9; texts, medium, read once]
 
-- Built: every row of the table was checked against the live text and reworded where a player can meet it (list in `docs/dev/design-gui-inventory.md`, "SURFACE CHANGE 2026-12-22, player words"). The raw reason tokens stay in the log. The user guide's stale statements are corrected.
+- Built: every row of the table was checked against the live text and reworded where a player can meet it (list in `docs/dev/design-gui-inventory.md`, "SURFACE CHANGE 2026-12-22, player words"). The raw reason tokens stay in the log, `recordingAction:<Type>:<id>` too: the Fly hover and the refusal after the confirm say `This flight earned something after the separation, so it stays as flown.` The user guide's stale statements are corrected.
 - No button is renamed: `STASH` is a deliberate name for the shelf, an `Unfinished Flight` is what lies on it, and `FF` / `Forward` stay. Only "hide" became "archive".
 - Left: the Tracking Station's generic `Action unavailable.` (no path to it found) and `Quicksave file missing on disk: <name>`, which already says what is wrong. Texts only: the next census pass photographs them, no flight owed.
 

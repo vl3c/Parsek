@@ -65,6 +65,21 @@ namespace Parsek.Tests
             Assert.Empty(raw);
         }
 
+        /// <summary>The captured rect is in screen space and the event's pointer is not, so
+        /// only the helper compares the two.</summary>
+        [Fact]
+        public void EveryEditFieldPress_IsTestedThroughTheHelper()
+        {
+            string ui = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "UI"));
+            string[] raw = Directory.GetFiles(ui, "*.cs", SearchOption.AllDirectories)
+                .SelectMany(p => File.ReadAllLines(p).Select(l => Path.GetFileName(p) + ": " + l.Trim()))
+                .Where(l => l.IndexOf("EditRect.Contains(", StringComparison.OrdinalIgnoreCase) >= 0
+                    || l.IndexOf("RenameRect.Contains(", StringComparison.OrdinalIgnoreCase) >= 0)
+                .ToArray();
+            Assert.Empty(raw);
+        }
+
         [Theory]
         [InlineData(45.0, LoopTimeUnit.Sec)]
         [InlineData(45.0, LoopTimeUnit.Min)]    // shown as 0.8 min, which is 48 s
