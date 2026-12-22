@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 396
+bound = 398
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -91,7 +91,6 @@ keys = [
     "Parsek.CareerLedgerClockCursor::get_LastCutoffUT()",
     "Parsek.ChainTipStaleVessel::ShouldReplaceStaleLiveVessel(Parsek.Recording,System.Collections.Generic.Dictionary`2<uint32,Parsek.GhostChain>,Parsek.StaleVesselEvidence,string&)",
     "Parsek.ChainTipStaleVessel::ShouldReplaceStaleLiveVessels(Parsek.Recording,System.Collections.Generic.Dictionary`2<uint32,Parsek.GhostChain>,System.Collections.Generic.IList`1<Parsek.StaleVesselEvidence>,string&)",
-    "Parsek.ClaimedVesselHoldGhost::get_RewindSaveVesselCount()",
     "Parsek.CoexistingTreeSiblingSpawn::Evaluate(System.Collections.Generic.IEnumerable`1<Parsek.Recording>,Parsek.Recording,uint32,string,string,float64,float64,float64,Parsek.Recording&,float64&,float64)",
     "Parsek.CoexistingTreeSiblingSpawn::IsKerbalOrPlacedPartMember(Parsek.RecordingTree,Parsek.Recording)",
     "Parsek.CommittedFutureIndex::FutureKeys(Parsek.CommittedFutureKind,float64)",
@@ -527,6 +526,7 @@ keys = [
     "Parsek.ParsekKSC::SpawnAtKscEnd",
     "Parsek.ParsekPlaybackPolicy::FlushDeferredSpawns",
     "Parsek.ParsekPlaybackPolicy::HandlePlaybackCompleted",
+    "Parsek.ParsekScenario::EnsureRecordingFilesCurrentForSaveCore",
     "Parsek.ParsekScenario::OnLoadFlowInSession",
     "Parsek.ParsekTrackingStation::DrawAtmosphericMarkers",
     "Parsek.PartStateSeeder::TryParseSnapshotPartBaseline",
@@ -540,6 +540,8 @@ keys = [
     "Parsek.RecordingsTableUI::DrawRecordingBlock",
     "Parsek.RecordingsTableUI::DrawRecordingsTableHeader",
     "Parsek.Rendering.RenderSessionState::RebuildFromMarker",
+    "Parsek.RevertInterceptor::DiscardReFlyHandler",
+    "Parsek.RewatchReturnPoint::Restore",
     "Parsek.RouteProofCapture::TryBindStartDockedOriginAtUndock",
     "Parsek.ScienceHoldings::Diff",
     "Parsek.SplitRuleV4::AddFences",
