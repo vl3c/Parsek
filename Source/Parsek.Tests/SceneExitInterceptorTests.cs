@@ -544,11 +544,13 @@ namespace Parsek.Tests
             HarmonyLib.HarmonyMethod Patch(Type type, string name, int priority)
                 => new HarmonyLib.HarmonyMethod(HarmonyLib.AccessTools.Method(type, name)) { priority = priority };
             Type pair = typeof(HighLogic_LoadScene_Outcome_Patch);
+            // The priority the class ships with; -1 would read as "not set" and run before the refusal.
+            int shipped = HarmonyLib.HarmonyMethodExtensions.GetMergedFromType(pair).priority;
             try
             {
                 MethodInfo load = HarmonyLib.AccessTools.Method(typeof(SceneExitInterceptorTests), nameof(LoadStandIn));
-                harmony.Patch(load, prefix: Patch(pair, "Prefix", HarmonyLib.Priority.Last - 100),
-                    postfix: Patch(pair, "Postfix", HarmonyLib.Priority.Last - 100));
+                harmony.Patch(load, prefix: Patch(pair, "Prefix", shipped),
+                    postfix: Patch(pair, "Postfix", shipped));
                 harmony.Patch(load, prefix: Patch(typeof(SceneExitInterceptorTests), nameof(RefuseSpaceCenter),
                     HarmonyLib.Priority.Last));
 
