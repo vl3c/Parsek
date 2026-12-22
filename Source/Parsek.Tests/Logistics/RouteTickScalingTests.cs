@@ -244,9 +244,14 @@ namespace Parsek.Tests.Logistics
             }
         }
 
+        // Counted, not skipped by position: the runs of a warp are folded in the place of their
+        // first row, so a later row of another route can stand after them.
+        private static int DispatchedRows() =>
+            RouteEventLog.Events.Count(e => e.Type == RouteEventType.RouteDispatched);
+
         private Phase Run(IRouteRuntimeEnvironment env, ref double ut, double step, int ticks)
         {
-            int rowsBefore = RouteEventLog.Events.Count;
+            int rowsBefore = DispatchedRows();
             int linesBefore = lineCount;
             long totalTicks = 0;
             long maxTicks = 0;
@@ -267,7 +272,7 @@ namespace Parsek.Tests.Logistics
                 MeanMicros = totalTicks * usPerTick / ticks,
                 MaxMicros = maxTicks * usPerTick,
                 BytesPerTick = alloc0 >= 0 && alloc1 >= 0 ? (alloc1 - alloc0) / ticks : -1,
-                Fires = RouteEventLog.Events.Skip(rowsBefore).Count(e => e.Type == RouteEventType.RouteDispatched),
+                Fires = DispatchedRows() - rowsBefore,
                 Lines = lineCount - linesBefore,
             };
             return phase;

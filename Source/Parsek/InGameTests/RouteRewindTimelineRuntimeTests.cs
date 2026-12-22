@@ -733,7 +733,7 @@ namespace Parsek.InGameTests
 
                 // Component 1: the in-place route event retire (go-back seam, mirrors
                 // HandleRewindOnLoad's first route step).
-                int retired = RouteEventLog.RetireFutureRouteActionsAtRewind(cutoffUT, out List<RouteEvent> keptActions);
+                int retired = RouteEventLog.RetireFutureRouteActionsAtRewind(cutoffUT, out IReadOnlyList<RouteEvent> keptActions);
                 InGameAssert.AreEqual(2, retired,
                     $"Expected 2 retired post-cutoff route rows, got {retired.ToString(IC)}");
                 InGameAssert.AreEqual(0, CountRouteRowsAfter(keptId, cutoffUT),
