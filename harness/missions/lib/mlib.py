@@ -38547,6 +38547,432 @@ def evaluate_mtour_assertions(frames, params: MtourParams,
 
 
 # ---------------------------------------------------------------------------
+# MOON-KERBIN-PLANET composed machine (mission b49_moon_kerbin_planet; lanes B49,
+# B49K, B50; plan docs/dev/plans/plan-reaim-moon-launch.md section 11). Pure.
+#
+# THE FLIGHT. Parked at a moon of Kerbin, one burn drops the ship to a low Kerbin
+# periapsis, a second burn there leaves Kerbin for another planet, and it parks
+# there in an ellipse. With two legs the ship first brakes into a loose Kerbin
+# ellipse and holds it for whole revolutions (B49K).
+#
+# WHY A COMPOSED MACHINE. b5_decide's parent relay leaves a moon UNAIMED (one
+# prograde burn at the next periapsis), which cannot place a Kerbin periapsis, and
+# MechJeb's interplanetary planner refuses a moon origin
+# (MECHJEB-INTERPLANETARY-PLANNER-REJECTS-MOON-ORIGIN). MechJeb's moon-return
+# planner does place it, and mor's DEPART blocks fly that plan (CS-6). So:
+#
+#   GATE    the ORBIT-START gate's own predicate over the moon park
+#           [DEPART-GATE]; a fixture off the gate is an ASSERT-FAIL.
+#   DEPART  mor's three departure functions VERBATIM [DEPART-PLAN, DEPART-BURN,
+#           DEPART-COAST], aimed at departPeriapsisMeters. Two checks are added:
+#           the planned node must sit inside [departNodeUtMin, departNodeUtMax]
+#           (a burn one park orbit off its date misses the planet's window), and
+#           the predicted Kerbin periapsis must read inside the return window.
+#           mor hands over to HOME-TRIM on the first Kerbin-SOI frame; that
+#           hand-over is taken here instead [PARENT-ARRIVAL], which reads the real
+#           periapsis against the same window.
+#   LEGS    one or two B5 param tables through mtour_decide VERBATIM:
+#           - the last leg is home=parent, target=planet: the ORBIT-START door
+#             accepts the falling ellipse (or the loose park), ESCAPE computes the
+#             one prograde node at its periapsis, and B17's corrections and B29's
+#             elliptical capture do the rest. relayParkAtParent is set on it because
+#             that flag IS b5_decide's "no stage-2 Hohmann" switch: the escape
+#             already flies the transfer, so the Sun-frame coast must go straight to
+#             the correction rounds. The target is the planet, not the parent.
+#           - an optional first leg is home=moon, target=parent, capture only. Its
+#             machine starts in COAST-TO-TARGET, because the ship is already inside
+#             the target SOI on the frame it takes over.
+#
+# The K-leg's revolutions are escapeExtraParkOrbits + 1 of the last leg.
+# ---------------------------------------------------------------------------
+
+MKP_GATE = "DEPART-GATE"
+MKP_DEPART = MOR_DEPART
+MKP_ARRIVAL = "PARENT-ARRIVAL"
+MKP_LEGS = "LEGS"
+MKP_BLOCKS: Tuple[str, ...] = (MKP_GATE, MKP_DEPART, MKP_ARRIVAL, MKP_LEGS)
+# Frames the parent-frame periapsis may stay unreadable after the SOI change.
+MKP_ARRIVAL_UNREAD_FRAMES = 40
+MKP_NODE_OFF_DATE_GIVEUP = "depart-node-off-date"
+MKP_PERIAPSIS_GIVEUP = "parent-periapsis-out-of-window"
+
+
+@dataclass(frozen=True)
+class MkpMoon:
+    """The two body names mor's departure functions read off ``params.orbit``."""
+    target_body: str
+    home_body: str
+
+
+@dataclass(frozen=True)
+class MkpParams:
+    """b49_moon_kerbin_planet tuning. ``orbit`` and the ``depart_*`` fields carry
+    mor's names, so mor's departure functions read them unchanged."""
+    orbit: MkpMoon
+    gate: B5Params
+    legs: MtourParams
+    depart_periapsis: float
+    depart_periapsis_min: float
+    depart_periapsis_max: float
+    depart_node_ut_min: float
+    depart_node_ut_max: float
+    depart_max_dv: float
+    depart_plan_timeout: float
+    depart_plan_retry: float
+    depart_burn_timeout: float
+    depart_coast_timeout: float
+    depart_soi_lead: float
+
+    @property
+    def parent_park(self) -> Optional[B5Params]:
+        """The loose-Kerbin-park leg's params, or None on a straight flight."""
+        return self.legs.legs[0] if len(self.legs.legs) == 2 else None
+
+
+def _mkp_check_leg(i: int, leg: B5Params, moon: str, parent: str, last: bool) -> None:
+    tag = "legs[%d] (%s)" % (i, leg.target_body)
+    if not leg.capture_enabled:
+        raise ValueError("%s: captureEnabled is required, every leg ends in a park" % tag)
+    if leg.landing_enabled or leg.pad_align_ejection:
+        raise ValueError("%s: landingEnabled / padAlignEjection is not a leg of this "
+                         "flight" % tag)
+    if last:
+        if leg.home_body != parent:
+            raise ValueError("%s: the planet leg must depart %r, got %r"
+                             % (tag, parent, leg.home_body))
+        if leg.target_body in (parent, moon):
+            raise ValueError("%s: the planet leg's target is not a planet to go to" % tag)
+        if not (leg.start_in_orbit and leg.parent_relay_transfer
+                and leg.relay_park_at_parent):
+            raise ValueError("%s: the planet leg needs startInOrbit, parentRelayTransfer "
+                             "and relayParkAtParent (its no-stage-2 switch)" % tag)
+        if _b5_return_body(leg) not in leg.via_bodies:
+            raise ValueError("%s: returnBodyName %r must be in viaBodyNames, or no "
+                             "correction round can fire" % (tag, _b5_return_body(leg)))
+        if moon in leg.via_bodies:
+            raise ValueError("%s: %r may not be a via body, a second visit is a "
+                             "failure" % (tag, moon))
+        return
+    if (leg.home_body, leg.target_body) != (moon, parent):
+        raise ValueError("%s: the first of two legs is the %s park, home %r"
+                         % (tag, parent, moon))
+    if leg.capture_elliptical_apoapsis <= 0.0:
+        raise ValueError("%s: captureEllipticalApoapsisMeters is required, a circular "
+                         "park costs the planet transfer its fuel" % tag)
+    if leg.start_in_orbit or leg.parent_relay_transfer or leg.interplanetary_transfer:
+        raise ValueError("%s: the parent park starts inside its own SOI, so startInOrbit, "
+                         "parentRelayTransfer and interplanetaryTransfer do not apply" % tag)
+
+
+def mkp_params_from_dict(params: Dict) -> MkpParams:
+    """Build ``MkpParams`` from a spec ``missionParams`` dict: the departure keys at
+    the top level and one or two full B5 tables under ``legs``. RAISES ``ValueError``
+    naming the first inconsistency."""
+    params = params or {}
+    moon = str(params.get("departBodyName", ""))
+    parent = str(params.get("parentBodyName", "Kerbin"))
+    if not moon or moon == parent:
+        raise ValueError("departBodyName %r must name a moon of %r" % (moon, parent))
+    raw = params.get("legs")
+    if not isinstance(raw, (list, tuple)) or len(raw) not in (1, 2):
+        raise ValueError("legs must be a list of one or two leg tables (the planet leg, "
+                         "with an optional %s park before it)" % parent)
+    legs: List[B5Params] = []
+    for i, leg in enumerate(raw):
+        if not isinstance(leg, dict):
+            raise ValueError("legs[%d] must be a table, got %s" % (i, type(leg).__name__))
+        try:
+            p = b5_params_from_dict(leg)
+        except ValueError as exc:
+            raise ValueError("legs[%d]: %s" % (i, exc)) from exc
+        _mkp_check_leg(i, p, moon, parent, last=i == len(raw) - 1)
+        legs.append(p)
+    if len(legs) == 2:
+        faults = mtour_leg_handoff_faults(legs[0], legs[1])
+        if faults:
+            raise ValueError("legs[0] -> legs[1] hand-off: %s" % "; ".join(faults))
+    aim = float(params.get("departPeriapsisMeters", 150000))
+    pe_min = float(params.get("departPeriapsisMinMeters", 90000))
+    pe_max = float(params.get("departPeriapsisMaxMeters", 350000))
+    if not pe_min < aim < pe_max:
+        raise ValueError("departPeriapsisMeters %.0f must sit inside (%.0f, %.0f)"
+                         % (aim, pe_min, pe_max))
+    planet = legs[-1]
+    if len(legs) == 1 and planet.start_in_orbit_min_periapsis > pe_min:
+        raise ValueError("the planet leg's startInOrbitMinPeriapsisMeters %.0f is above "
+                         "departPeriapsisMinMeters %.0f: a return this flight accepts "
+                         "would be refused at its next door"
+                         % (planet.start_in_orbit_min_periapsis, pe_min))
+    if len(legs) == 2 and legs[0].park_min_periapsis > pe_min:
+        raise ValueError("the %s park's parkMinPeriapsisMeters %.0f is above "
+                         "departPeriapsisMinMeters %.0f: a return this flight accepts "
+                         "could never be parked" % (parent, legs[0].park_min_periapsis,
+                                                    pe_min))
+    ut_min = float(params.get("departNodeUtMin", 0.0))
+    ut_max = float(params.get("departNodeUtMax", 0.0))
+    if not 0.0 < ut_min < ut_max:
+        raise ValueError("departNodeUtMin / departNodeUtMax must state the burn's date "
+                         "window (got %.1f, %.1f)" % (ut_min, ut_max))
+    max_dv = float(params.get("departMaxDvMps", 0.0))
+    if max_dv <= 0.0:
+        raise ValueError("departMaxDvMps must be positive")
+    gate = b5_params_from_dict({
+        "homeBodyName": moon, "targetBodyName": parent, "startInOrbit": True,
+        "startInOrbitMinPeriapsisMeters": params.get("departParkMinPeriapsisMeters", 20000),
+        "startInOrbitMaxApoapsisMeters": params.get("departParkMaxApoapsisMeters", 250000),
+        "startInOrbitMaxEccentricity": params.get("departParkMaxEccentricity", 0.05),
+        "startInOrbitSituations": ["ORBITING"]})
+    return MkpParams(
+        orbit=MkpMoon(target_body=moon, home_body=parent), gate=gate,
+        legs=MtourParams(legs=tuple(legs), leg_dicts=tuple(dict(d) for d in raw)),
+        depart_periapsis=aim, depart_periapsis_min=pe_min, depart_periapsis_max=pe_max,
+        depart_node_ut_min=ut_min, depart_node_ut_max=ut_max, depart_max_dv=max_dv,
+        depart_plan_timeout=float(params.get("departPlanTimeoutSeconds", 300)),
+        depart_plan_retry=float(params.get("departPlanRetrySeconds", 10)),
+        depart_burn_timeout=float(params.get("departBurnTimeoutSeconds", 20000)),
+        depart_coast_timeout=float(params.get("departCoastTimeoutSeconds", 100000)),
+        depart_soi_lead=float(params.get("departSoiLeadSeconds", 30)))
+
+
+@dataclass(frozen=True)
+class MkpState:
+    """b49_moon_kerbin_planet machine state. The ``depart_*`` fields and the phase /
+    verdict fields carry mor's names (mor's functions run on this state); ``tour`` is
+    the delegated leg machine, live from the parent arrival on."""
+    params: MkpParams
+    tour: MtourState
+    block: str = MKP_GATE
+    phase: str = MKP_GATE
+    phase_entry_ut: float = 0.0
+    phase_frames: int = 0
+    phases_reached: Tuple[str, ...] = (MKP_GATE,)
+    gate_anchor_ut: Optional[float] = None
+    gate_streak: int = 0
+    gate_met: bool = False
+    depart_plan_attempts: int = 0
+    depart_last_plan_ut: Optional[float] = None
+    depart_node_ut: float = float("nan")
+    depart_node_dv: float = float("nan")
+    depart_exec_down_frames: int = 0
+    depart_exec_reissues: int = 0
+    depart_underburn_frames: int = 0
+    depart_burn_end_ut: Optional[float] = None
+    depart_next_body: str = ""
+    depart_next_pe: float = float("nan")
+    depart_coast_target_ut: Optional[float] = None
+    depart_coast_issues: int = 0
+    depart_coast_stall_frames: int = 0
+    depart_coast_warp_done: bool = False
+    depart_home_ut: Optional[float] = None
+    arrival_periapsis: float = float("nan")
+    warp_to_cmd: Optional[float] = None
+    verdict: Optional[str] = None
+    flake_phase: Optional[str] = None
+    flake_reason: Optional[str] = None
+    loss_reason: Optional[str] = None
+    done: bool = False
+
+    @property
+    def flight(self) -> B5State:
+        """The active leg's B5 machine, where ``frozen_detector_holder`` looks."""
+        return self.tour.flight
+
+
+def mkp_initial_state(params: MkpParams) -> MkpState:
+    """Fresh machine at the moon park's gate."""
+    return MkpState(params=params, tour=mtour_initial_state(params.legs))
+
+
+def mkp_periapsis_ok(periapsis: float, params: MkpParams) -> bool:
+    """True when a finite parent-frame periapsis sits inside the return window. Pure."""
+    return bool(_is_finite(periapsis)
+                and params.depart_periapsis_min <= periapsis <= params.depart_periapsis_max)
+
+
+def _mkp_periapsis_text(what: str, periapsis: float, params: MkpParams) -> str:
+    return ("%s: the %s periapsis %s m is outside [%.0f, %.0f]"
+            % (MKP_PERIAPSIS_GIVEUP, what, _obs_fmt(periapsis),
+               params.depart_periapsis_min, params.depart_periapsis_max))
+
+
+def _mkp_gate(state: MkpState, snapshot: TelemetrySnapshot) -> Tuple[MkpState, List[Action]]:
+    gate = state.params.gate
+    if snapshot.vessel_lost:
+        return _mfr_fail(state, "vessel-lost (unreadable after repeated telemetry "
+                                "failures) in phase %s" % state.phase), []
+    st = replace(state, phase_frames=state.phase_frames + 1)
+    if st.gate_anchor_ut is None and _is_finite(snapshot.ut):
+        st = replace(st, gate_anchor_ut=float(snapshot.ut),
+                     phase_entry_ut=float(snapshot.ut))
+    verdict, reason = start_in_orbit_frame_verdict(gate, snapshot)
+    if verdict == START_IN_ORBIT_IN_GATE:
+        streak = st.gate_streak + 1
+        if streak < max(gate.start_in_orbit_debounce, 1):
+            return replace(st, gate_streak=streak), []
+        return _mfr_enter(replace(st, gate_streak=streak, gate_met=True),
+                          MKP_DEPART, MOR_DEPART_PLAN, snapshot.ut), []
+    st = replace(st, gate_streak=0)
+    if (st.gate_anchor_ut is not None and _is_finite(snapshot.ut)
+            and snapshot.ut - st.gate_anchor_ut > gate.start_in_orbit_settle_seconds):
+        text = ("moon-park gate never met after %.0f game s: %s"
+                % (gate.start_in_orbit_settle_seconds, reason))
+        if verdict == START_IN_ORBIT_OUT_OF_GATE:
+            return _mfr_fail(st, text), []
+        return _mfr_flake(st, text), []
+    return st, []
+
+
+def _mkp_depart(state: MkpState, snapshot: TelemetrySnapshot
+                ) -> Tuple[MkpState, List[Action]]:
+    p = state.params
+    st, actions = _mor_depart(state, snapshot)
+    if st.done:
+        return st, actions
+    if st.block == MFR_TRIM:
+        # mor's hand-over on the first parent-SOI frame. Take it here: mfr's trim aims
+        # at an atmosphere entry, this flight at a burn above it.
+        return (_mfr_enter(replace(st, phases_reached=state.phases_reached,
+                                   phase=state.phase),
+                           MKP_ARRIVAL, MKP_ARRIVAL, snapshot.ut), actions)
+    if state.phase == MOR_DEPART_PLAN and st.phase == MOR_DEPART_BURN and not (
+            p.depart_node_ut_min <= st.depart_node_ut <= p.depart_node_ut_max):
+        return (_mfr_flake(st, "%s: the departure node at UT %.1f is outside [%.1f, %.1f]; "
+                               "a burn on another date misses the planet's window"
+                           % (MKP_NODE_OFF_DATE_GIVEUP, st.depart_node_ut,
+                              p.depart_node_ut_min, p.depart_node_ut_max)),
+                [Action(ACTION_MJ_ABORT_AND_CLEAR_NODES)])
+    if (state.phase == MOR_DEPART_BURN and st.phase == MOR_DEPART_COAST
+            and st.depart_next_body == p.orbit.home_body
+            and _is_finite(st.depart_next_pe)
+            and not mkp_periapsis_ok(st.depart_next_pe, p)):
+        return (_mfr_flake(st, _mkp_periapsis_text("predicted " + p.orbit.home_body,
+                                                   st.depart_next_pe, p)), actions)
+    return st, actions
+
+
+def _mkp_arrival(state: MkpState, snapshot: TelemetrySnapshot
+                 ) -> Tuple[MkpState, List[Action]]:
+    p = state.params
+    if snapshot.vessel_lost:
+        return _mfr_fail(state, "vessel-lost (unreadable after repeated telemetry "
+                                "failures) in phase %s" % state.phase), []
+    st = replace(state, phase_frames=state.phase_frames + 1)
+    if snapshot.body not in ("", p.orbit.home_body):
+        return _mfr_fail(st, "left the %s SOI at the arrival: body=%r"
+                             % (p.orbit.home_body, snapshot.body)), []
+    if snapshot.body != p.orbit.home_body or not _is_finite(snapshot.periapsis):
+        if st.phase_frames >= MKP_ARRIVAL_UNREAD_FRAMES:
+            return _mfr_flake(st, "the %s orbit stayed unreadable for %d frames after the "
+                                  "SOI change" % (p.orbit.home_body, st.phase_frames)), []
+        return st, []
+    st = replace(st, arrival_periapsis=float(snapshot.periapsis))
+    if not mkp_periapsis_ok(snapshot.periapsis, p):
+        return _mfr_flake(st, _mkp_periapsis_text(p.orbit.home_body,
+                                                  snapshot.periapsis, p)), []
+    tour = mtour_initial_state(p.legs)
+    if p.parent_park is not None:
+        # Already inside the target SOI: this leg has no transfer to plan or fly.
+        flight = replace(tour.flight, phase=B5_COAST_TO_TARGET,
+                         phase_entry_ut=float(snapshot.ut),
+                         phases_reached=(B5_COAST_TO_TARGET,))
+        tour = replace(tour, flight=flight, phase=flight.phase,
+                       phases_reached=(flight.phase,))
+    else:
+        tour = replace(tour, flight=replace(tour.flight, phase_entry_ut=float(snapshot.ut)))
+    return _mfr_enter(replace(st, tour=tour), MKP_LEGS, tour.phase, snapshot.ut), []
+
+
+def _mkp_legs(state: MkpState, snapshot: TelemetrySnapshot
+              ) -> Tuple[MkpState, List[Action]]:
+    tour, actions = mtour_decide(state.tour, snapshot)
+    st = _mfr_report(replace(state, tour=tour, warp_to_cmd=tour.warp_to_cmd),
+                     tour.phase, tour.phase_entry_ut)
+    if tour.done:
+        st = replace(st, done=True, verdict=tour.verdict, flake_phase=tour.flake_phase,
+                     flake_reason=tour.flake_reason, loss_reason=tour.loss_reason)
+    return st, actions
+
+
+def mkp_decide(state: MkpState,
+               snapshot: TelemetrySnapshot) -> Tuple[MkpState, List[Action]]:
+    """Advance the b49_moon_kerbin_planet machine one frame; return (new_state,
+    actions). See the block note above MKP_GATE. Once ``done`` it is idempotent."""
+    if state.done:
+        return state, []
+    if state.block == MKP_GATE:
+        return _mkp_gate(state, snapshot)
+    if state.block == MKP_DEPART:
+        return _mkp_depart(state, snapshot)
+    if state.block == MKP_ARRIVAL:
+        return _mkp_arrival(state, snapshot)
+    if state.block == MKP_LEGS:
+        return _mkp_legs(state, snapshot)
+    return _mfr_flake(state, "unknown block %r" % (state.block,)), []
+
+
+def mkp_park_revolutions(params: MkpParams, state: Optional[MkpState]) -> float:
+    """Revolutions of the parent park between its capture and the escape node, off the
+    captured apsides and the two UTs; NaN when the flight never got there. Pure."""
+    tour = getattr(state, "tour", None)
+    if params.parent_park is None or tour is None or not tour.finished_legs:
+        return float("nan")
+    park, node_ut = tour.finished_legs[0], tour.flight.escape_node_ut
+    if node_ut is None or not (_is_finite(park.capture_apoapsis)
+                               and _is_finite(park.capture_periapsis)
+                               and tour.leg_exit_uts
+                               and _is_finite(tour.leg_exit_uts[0])):
+        return float("nan")
+    mu, radius, _soi = _body_gravity(params.orbit.home_body)
+    sma = radius + (park.capture_apoapsis + park.capture_periapsis) / 2.0
+    return (node_ut - tour.leg_exit_uts[0]) / (2.0 * math.pi * math.sqrt(sma ** 3 / mu))
+
+
+def evaluate_mkp_assertions(frames, params: MkpParams,
+                            state: Optional[MkpState] = None) -> List[AssertionOutcome]:
+    """``startedInMoonOrbit``, ``departedMoon``, ``parentPeriapsisInWindow``, on the
+    two-leg flight ``parentParkRevolutions``, then mtour's per-leg rows. The parent-park
+    leg drops ``reachedOrbit`` (its machine never flies an ascent or an orbit start),
+    and ``tourCompleted`` is reported as ``flightCompleted``."""
+    started = getattr(state, "block", MKP_GATE) == MKP_LEGS
+    pe = getattr(state, "arrival_periapsis", float("nan"))
+    rows: List[AssertionOutcome] = [
+        AssertionOutcome("startedInMoonOrbit", bool(getattr(state, "gate_met", False)),
+                         None, {"body": params.orbit.target_body}),
+        AssertionOutcome(
+            "departedMoon", getattr(state, "depart_home_ut", None) is not None,
+            getattr(state, "depart_home_ut", None),
+            {"from": params.orbit.target_body, "into": params.orbit.home_body,
+             "nodeUt": getattr(state, "depart_node_ut", float("nan")),
+             "nodeDvMps": getattr(state, "depart_node_dv", float("nan")),
+             "predictedPeriapsis": getattr(state, "depart_next_pe", float("nan"))}),
+        AssertionOutcome(
+            "parentPeriapsisInWindow", mkp_periapsis_ok(pe, params), pe,
+            {"min": params.depart_periapsis_min, "max": params.depart_periapsis_max,
+             "target": params.depart_periapsis})]
+    if params.parent_park is not None:
+        want = params.legs.legs[-1].escape_extra_park_orbits + 1
+        revs = mkp_park_revolutions(params, state)
+        rows.append(AssertionOutcome(
+            "parentParkRevolutions", bool(_is_finite(revs) and revs >= want - 0.5), revs,
+            {"wanted": want}))
+    park_prefix = ("leg1%s." % params.orbit.home_body
+                   if params.parent_park is not None else None)
+    tour = getattr(state, "tour", None) if started else None
+    for r in evaluate_mtour_assertions(frames, params.legs, tour):
+        if park_prefix and r.name == park_prefix + "reachedOrbit":
+            continue
+        if r.name == "tourCompleted":
+            r = replace(r, name="flightCompleted")
+        elif r.name.endswith(".escapedHomeSoi"):
+            # B5 reports the TARGET there on a relayParkAtParent lane; here the frame
+            # the escape delivers into is the return body.
+            r = replace(r, detail=dict(r.detail or {},
+                                       parentBody=_b5_return_body(params.legs.legs[-1])))
+        rows.append(r)
+    return rows
+
+
+# ---------------------------------------------------------------------------
 # AIR-1 aircraft circuit (mission air1_runway_circuit). Pure.
 # ---------------------------------------------------------------------------
 #

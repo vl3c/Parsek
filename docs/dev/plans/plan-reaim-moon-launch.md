@@ -1,6 +1,7 @@
 # Plan: looped missions that leave a moon for another planet (track S, step S5, first shape)
 
-Status 2026-12-22: DESIGN and measurement. Nothing in playback changed and nothing was flown. Todo
+Status 2026-12-22: DESIGN and measurement; the recording lanes of step 1 are authored. Nothing in
+playback changed and nothing was flown. Todo
 REAIM-MOON-LAUNCH, weakness W3a (and W3g, section 9) of
 `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`. Every number is from
 `ReaimMoonLaunchTests` (stock 1.12.5 bodies, a synthetic flight built by `MoonLaunchFixture`,
@@ -183,7 +184,9 @@ was left out for four reasons:
 
 ## 8. Build steps
 
-1. **Fixture and lanes** (section 11), with the refusal pinned as flown.
+1. **Fixture and lanes** (section 11), with the refusal pinned as flown. AUTHORED 2026-12-22, NOT
+   FLOWN: the recording lanes B49, B49K and B50. Left: fly them, harvest the three fixtures, then the
+   loop lanes V49M, V49K and V50M.
 2. **Classifier.** `LaunchMoon` and the refusals of section 2, reported but not acted on: the builder
    keeps today's unit and logs `[Reaim] ... moon launch recognized moon=Minmus planet=Kerbin
    target=Duna`. Every existing fixture's plan must be bit-identical.
@@ -239,44 +242,53 @@ No committed save or lane starts at a moon and goes to another planet. The neare
 `minmus-park-kerbalx` (Kerbal X upper stage, 38 km Minmus orbit, about 2,110 m/s, UT 277,205; flown
 by B46), `mun-park-kerbalx` (B30) and the relay lanes B28 / B29.
 
-**Ship.** `minmus-park-kerbalx` is enough for the cheap way out: Minmus return burn 159 m/s, burn at a
-100 km Kerbin periapsis 130 to 180 m/s, Duna capture into a 60 x 1,600 km ellipse (under Ike) 300 to
-400 m/s, corrections up to 450 m/s. A low circular Kerbin orbit on the way costs 907 m/s more and does not fit;
-a loose one (100 x 8,000 km, under the Mun) costs about 100 m/s and does.
+**Ship.** `minmus-park-kerbalx` (Kerbal X upper stage, 2,421 m/s from its part masses and tanks) and
+`mun-park-kerbalx` (2,263 m/s) are both enough. Whole flight, computed: B49 847 m/s, B49K 1,063, B50
+939. A low circular Kerbin orbit on the way costs about 907 m/s more and is not flown; a loose one
+(150 x 8,000 km, under the Mun) costs about 100 m/s to enter, most of which the escape burn gets back.
 
-**Mission script**: new `b49_moon_kerbin_planet`, composed from flown parts:
+**Mission script** `harness/missions/b49_moon_kerbin_planet.py`, one for all three lanes, over the
+pure machine `mkp_decide` in `harness/missions/lib/mlib.py`:
 
-1. orbit start (B46's entry gate);
-2. return burn with MechJeb's moon return to a 100 km Kerbin periapsis (`ACTION_MJ_PLAN_MOON_RETURN`,
-   flown by B11's return);
-3. coast to the Kerbin SOI, then a periapsis node sized for the Duna excess speed
-   (`escape_node_plan` with Kerbin as the home body, B29's stage-1 arithmetic);
-4. Sun-frame corrections and the elliptical capture (B29's tail, `captureEllipticalApoapsisMeters`).
+1. orbit start gate (B5's), then the moon return of B27 with MechJeb (`mor_*`: plan, burn, coast);
+2. a gate on the Kerbin periapsis it bought (90 to 350 km) and on the date of the node: a flight that
+   misses either stops there, not a hundred days later;
+3. one or two B5 legs through the tour composer (`mtour_decide`): B49K's first leg is the brake and
+   the three revolutions at Kerbin; the last leg is the escape burn at the periapsis, sized for the
+   Sun orbit that meets Duna, the Sun-frame corrections and the capture at Duna.
 
-New is only step 3's second use inside one flight and a periapsis brake for lane B49K. MechJeb's own
-interplanetary planner is not usable here: it refuses a moon start
-(MECHJEB-INTERPLANETARY-PLANNER-REJECTS-MOON-ORIGIN).
+The capture is 300 x 1,500 km. MechJeb's interplanetary planner is not usable here: it refuses a moon
+start (MECHJEB-INTERPLANETARY-PLANNER-REJECTS-MOON-ORIGIN).
 
-**Recording lanes** (tier operator):
+**Recording lanes** (tier operator, `harness/scenarios/`; the numbers are the headless calculation in
+each spec's header, stock bodies, checked against MechJeb's measured return from the Mun, 217.5
+against 216.9 m/s):
 
-| Lane | Flight | Product |
-|---|---|---|
-| B49 | Minmus orbit, Kerbin periapsis burn, Duna orbit | `minmus-duna-recorded`, the refused shape |
-| B49K | the same with the loose Kerbin orbit and 3 revolutions there | `minmus-kpark-duna-recorded`, the half-aimed shape |
-| B50 | B49 from `mun-park-kerbalx` | `mun-duna-recorded` |
+| | `B49-minmus-duna-transfer` | `B49K-minmus-kerbin-park-duna-transfer` | `B50-mun-duna-transfer` |
+|---|---|---|---|
+| Product | `minmus-duna-recorded`, the refused shape | `minmus-kpark-duna-recorded`, the half-aimed shape | `mun-duna-recorded` |
+| Clock jump before `StartRecording` | 5,278,500 | 5,275,600 | 5,289,500 |
+| Moon return burn | 5,281,193, 158 m/s | 5,278,281, 158 m/s | 5,292,373, 224 m/s |
+| Moon exit | 5,290,911 | 5,287,999 | 5,298,725 |
+| Kerbin periapsis | 5,475,344 | 5,472,432, brake 101 m/s | 5,317,927 |
+| Escape burn | at the periapsis, 152 m/s | 5,573,820, 264 m/s | at the periapsis, 214 m/s |
+| Kerbin exit | 5,556,747 | 5,652,634 | 5,402,468 |
+| Duna entry, about | 11,630,000 | 11,674,000 | 10,963,000 |
+| Duna capture | 530 m/s | 538 m/s | 482 m/s |
 
-The wait for the window is flown BEFORE recording starts, or 1,600 Minmus revolutions go into the
-recording. From the model flight: `WarpToUT` to 5,249,000, then `StartRecording`; Minmus burn at
-5,253,099, Minmus exit 5,262,703, Kerbin periapsis 5,457,254, Kerbin exit 5,538,655, Duna entry
-11,410,258. Correct these once against the first flight.
+The wait for the window comes BEFORE the recording starts, or 1,600 Minmus revolutions go into it. It
+is the seam's `TimeJump`, not `WarpToUT`: stock holds warp to 1,000x at 38 km over Minmus, so the 5
+million seconds would take 5,000 s of wall time.
 
-B49 must log: `SOI change boundary suppressed in tree mode: Minmus to Kerbin`, `... Kerbin to Sun`,
-`... Sun to Duna`, `terminalState=Orbiting terminalOrbitBody=Duna`, and `Organized: rows=1` for B49 (no
-cut), 2 for B49K.
+Each lane must log `SOI change boundary suppressed in tree mode: <moon> to Kerbin`, `... Kerbin to
+Sun`, `... Sun to Duna`, `terminalState=Orbiting terminalOrbitBody=Duna`, and `Organized:` with
+nothing pending. Expected rows: 1 for B49 and B50 (no cut), 2 for B49K; the specs take a window until
+the first flight, then the number is pinned. About 1 pass in 10 at Duna meets Ike; the lane forbids
+that and is flown again.
 
 **Loop lanes** (V46M's shape: load, `MissionConfig loop=true`, `StartLoopPlayback`, warp, quit). L, E,
 D, A, F are the recording's start, moon exit, Kerbin exit, Duna entry and end; the numbers are the
-model flight's (L 5,242,297, F 11,462,074).
+model flight's (L 5,242,297, F 11,462,074); take them again from the harvested recordings.
 
 | Lane | Warp targets | Must prove |
 |---|---|---|
