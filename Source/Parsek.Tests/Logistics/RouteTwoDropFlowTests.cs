@@ -277,5 +277,70 @@ namespace Parsek.Tests.Logistics
             RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, EndAtA);
             Assert.Equal(RouteAnalysisEngine.TrimRefusal.UntrackedGainInFlight, r.TrimRefusalReason);
         }
+
+        // The flight goes on from B to a third dock whose own check cannot run (the ship lost
+        // focus at B's undock) and whose vessel could not be identified, which refuses the whole.
+        private static RecordingTree WithUncheckableThirdDock(RecordingTree tree)
+        {
+            RouteConnectionWindow c = Window("w-c", 0u, 203u, 400.0, 500.0, 0.0, 0.0, 0.0, 0.0);
+            c.EndpointAtDock = null;
+            tree.AddOrReplaceRecording(Rec("hop2", 300.0, 400.0, "bp-undockB"));
+            tree.AddOrReplaceRecording(Rec("depotB", 300.0, 310.0, "bp-undockB"));
+            tree.AddOrReplaceRecording(Rec("dockedC", 400.0, 500.0, "bp-dockC", null, c));
+            tree.BranchPoints.Add(Bp("bp-undockB", BranchPointType.Undock, 300.0, "dockedB", "hop2", "depotB"));
+            tree.BranchPoints.Add(Bp("bp-dockC", BranchPointType.Dock, 400.0, "hop2", "dockedC"));
+            tree.ActiveRecordingId = "dockedC";
+            Assert.Equal(RouteAnalysisStatus.MissingEndpointProof,
+                RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet).Status);
+            return tree;
+        }
+
+        private static RouteAnalysisResult EndAt(RecordingTree tree, string windowId)
+            => RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, new RouteTrimChoice
+            {
+                Start = new RouteStartChoice { Kind = RouteStartKind.Default }, EndWindowId = windowId,
+            });
+
+        // catches: only the flight's last dock asked, so what a middle dock proves (a gain, or a
+        // flow that does not close) refuses the end there but not the end before it.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void EarlyEnd_GainProvenAtAMiddleDock_Refused(bool atTheFlow)
+        {
+            RecordingTree tree;
+            if (atTheFlow)
+            {
+                tree = Flight(hopManifest: true);
+                tree.Recordings["dockedA"].RouteConnectionWindows[0].TransportPartPersistentIds.Add(999u);
+                RouteConnectionWindow b = tree.Recordings["dockedB"].RouteConnectionWindows[0];
+                b.UndockTransportResources = Ore(140.0);
+                b.DockEndpointResources = Ore(10.0);
+                b.UndockEndpointResources = Ore(0.0);
+            }
+            else
+            {
+                tree = FreeCargoAtBothStops("scope-mismatch", 100.0);
+            }
+            WithUncheckableThirdDock(tree);
+            Assert.Equal(
+                atTheFlow ? RouteAnalysisStatus.FlowDoesNotClose : RouteAnalysisStatus.UntrackedCargoGain,
+                EndAt(tree, "w-b").Status);
+
+            RouteAnalysisResult r = EndAt(tree, "w-a");
+            Assert.Equal(RouteAnalysisStatus.UntrackedCargoGain, r.Status);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.UntrackedGainInFlight, r.TrimRefusalReason);
+        }
+
+        // The control: the middle dock's check ran and found nothing.
+        [Fact]
+        public void EarlyEnd_MiddleDockCheckedAndClean_StaysARoute()
+        {
+            RecordingTree tree = Flight(hopManifest: true);
+            tree.Recordings["dockedA"].RouteConnectionWindows[0].TransportPartPersistentIds.Add(999u);
+            WithUncheckableThirdDock(tree);
+            RouteAnalysisResult r = EndAt(tree, "w-a");
+            Assert.True(r.IsEligible, $"refused {r.Status} {r.TrimRefusalReason}");
+        }
     }
 }
