@@ -220,6 +220,15 @@ namespace Parsek
                         continue;
                     }
 
+                    // A flight held since an earlier load: passes through; ReturnHeldFlights
+                    // tries it later in this OnLoad.
+                    if (InertRecordingTrees.IsHeldFlightNode(treeNode))
+                    {
+                        InertRecordingTrees.SetAside(
+                            treeNode, InertRecordingTrees.HeldFlightReasonPrefix + "earlier-load");
+                        continue;
+                    }
+
                     CollectNamedCommittedRecordingIds(treeNode, namedCommittedRecordingIds);
                     var tree = RecordingTree.Load(treeNode);
                     RecordingGroupStore.ApplyFolderMembershipFromSave(tree, treeNode, node, "committed-tree");
@@ -249,8 +258,9 @@ namespace Parsek
                     // cannot be read (torn by a power loss, locked by another program) sets the
                     // whole tree aside inert, written back verbatim and read again on the next
                     // cold load, instead of dropping it from the save for good. Not when the save
-                    // also holds an active or pending node of the same tree: that node restores
-                    // against this committed copy, so the per-recording drop below runs instead.
+                    // also holds an active or pending node of the same tree with a readable root:
+                    // that node restores against this committed copy, so the per-recording drop
+                    // below runs instead.
                     string unreadableReason = ResolveUnreadableSidecarSetAside(tree, treeNodes, out string unreadableExamples);
                     if (unreadableReason != null)
                     {
@@ -389,7 +399,12 @@ namespace Parsek
         /// session: the active clone restores against the committed original (the attempt
         /// re-arm, the Re-Fly keep-beside), so the original must load, and an inert node would
         /// be dropped anyway once the clone commits under the same id. That tree keeps the
-        /// load's per-recording drop of the unreadable recording(s), as before the ruling.
+        /// load's per-recording drop of the unreadable recording(s), as before the ruling. Unless
+        /// the ROOT cannot be read in either copy: both would be dropped whole, so the committed
+        /// tree is set aside and its parked copy is not restored
+        /// (<see cref="TryDeclineParkedCopyOfSetAsideTree"/>). A parked copy whose root does load
+        /// carries the mission on (the committed root can fail alone, on the older epoch the
+        /// copy's own write replaced).
         /// </summary>
         internal static string ResolveUnreadableSidecarSetAside(
             RecordingTree tree, ConfigNode[] treeNodes, out string examples)
@@ -400,6 +415,14 @@ namespace Parsek
             string parkedKind = FindParkedTreeNodeKind(treeNodes, tree.Id);
             if (parkedKind == null)
                 return reason;
+            if (IsRootUnreadable(tree, out string rootReason) && IsParkedCopyRootUnreadable(treeNodes, tree.Id))
+            {
+                ParsekLog.Warn("Scenario",
+                    $"LoadRecordingTrees: tree '{tree.TreeName}' id={tree.Id}: the root of the committed " +
+                    $"mission could not be read (reason={rootReason}), nor could that of the {parkedKind} copy the save " +
+                    "also holds; the mission is set aside whole and the copy is not restored");
+                return reason;
+            }
             ParsekLog.Warn("Scenario",
                 $"LoadRecordingTrees: tree '{tree.TreeName}' id={tree.Id} has committed recording(s) " +
                 $"whose sidecar could not be read (reason={reason} examples=[{examples}]), but the save " +
@@ -408,6 +431,29 @@ namespace Parsek
                 "unreadable recording(s) are dropped as before");
             examples = "";
             return null;
+        }
+
+        /// <summary>
+        /// Reads the root of the active / pending copy of tree <paramref name="treeId"/>: true only
+        /// when it is there and cannot be read (<see cref="IsRootUnreadable"/>). Runs only after the
+        /// committed root failed; the restore reads the copy again itself.
+        /// </summary>
+        private static bool IsParkedCopyRootUnreadable(ConfigNode[] treeNodes, string treeId)
+        {
+            for (int i = 0; i < treeNodes.Length; i++)
+            {
+                ConfigNode n = treeNodes[i];
+                if (n == null || !string.Equals(n.GetValue("id"), treeId, StringComparison.Ordinal)
+                    || !(IsActiveTreeNode(n) || IsPendingTreeNode(n)))
+                    continue;
+                RecordingTree copy = RecordingTree.Load(n);
+                if (string.IsNullOrEmpty(copy.RootRecordingId)
+                    || !copy.Recordings.TryGetValue(copy.RootRecordingId, out Recording root) || root == null)
+                    return false;
+                RecordingSidecarStore.LoadRecordingFiles(root);
+                return IsRootUnreadable(copy, out _);
+            }
+            return false;
         }
 
         /// <summary>
@@ -456,7 +502,8 @@ namespace Parsek
         /// only for a problem with the file itself
         /// (<see cref="RecordingSidecarStore.IsUnreadableSidecarFailureReason"/>), and never for
         /// the tree's root or active recording or a never-committed Re-Fly provisional, which
-        /// keep the drop.
+        /// keep the drop. A root unreadable at a cold load never gets here: the whole flight is
+        /// held (<see cref="TryHoldFlightWithUnreadableRoot"/>).
         /// </summary>
         internal static bool ShouldKeepUnreadableRecordingOnRestore(RecordingTree tree, Recording rec)
         {
@@ -815,7 +862,8 @@ namespace Parsek
         /// RECORDING_TREE nodes, so this is the RECORDING children of every committed
         /// tree node. Active-tree (in-flight) and pending-tree marker nodes are skipped -
         /// their recordings are not committed, and counting them reads a live flight as
-        /// extra committed data and suppresses the revert classification.
+        /// extra committed data and suppresses the revert classification. A held flight's node is
+        /// skipped for the same reason.
         /// </summary>
         internal static int CountSavedCommittedRecordingNodes(ConfigNode node)
         {
@@ -827,6 +875,7 @@ namespace Parsek
             {
                 if (IsActiveTreeNode(treeNodes[t])) continue;
                 if (IsPendingTreeNode(treeNodes[t])) continue;
+                if (InertRecordingTrees.IsHeldFlightNode(treeNodes[t])) continue;
                 savedTreeRecCount += treeNodes[t].GetNodes("RECORDING").Length;
             }
             return savedTreeRecCount;
