@@ -22,6 +22,10 @@ namespace Parsek
     /// with no mark has no race scenario module and because a load that turns Parsek off
     /// (<c>ParsekScenario.OnLoad</c>) may do so after the race module loaded.</para>
     ///
+    /// <para>It also hosts the race freeze (<see cref="RaceFreeze"/>, plan R1-25): it hands it the
+    /// rewatch's answer and asks it at the same two points, so the log dates the freeze even when
+    /// no race file was about to be written.</para>
+    ///
     /// <para>In a single-player game it adds nothing to the save and logs one line per scene.</para>
     /// </summary>
     [KSPAddon(KSPAddon.Startup.Instantly, true)]
@@ -52,6 +56,7 @@ namespace Parsek
         public void Awake()
         {
             DontDestroyOnLoad(gameObject);
+            RaceFreeze.Install(RewatchHooks.CallIsRunning);
             // Instance handlers: stock's event delegate throws on a static one.
             GameEvents.onGameSceneLoadRequested.Add(OnSceneRequest);
             GameEvents.onLevelWasLoaded.Add(HandleLevelLoaded);
@@ -67,6 +72,7 @@ namespace Parsek
         {
             requestSerial++;
             DecideAtRequest(scene, scene == GameScenes.MAINMENU ? default(GameFacts) : ReadEnteredGame(scene));
+            RaceFreeze.WritesAllowed(out _);
         }
 
         // Not named OnLevelWasLoaded: Unity looks that name up as its own message and logs an error.
@@ -85,10 +91,13 @@ namespace Parsek
             if (serial != requestSerial)
                 yield break;
             GameFacts game = ReadLoadedGame();
-            if (!game.HasGame)
-                yield break;
-            ApplyAfterLoad(DecideFor(game), scene.ToString());
-            ReconcileSession(false);
+            if (game.HasGame)
+            {
+                ApplyAfterLoad(DecideFor(game), scene.ToString());
+                ReconcileSession(false);
+            }
+            // A rewatch's return ends in ParsekScenario.OnLoad, which has run by now.
+            RaceFreeze.WritesAllowed(out _);
         }
 
         /// <summary>

@@ -1316,3 +1316,11 @@ name = "Parsek.RaceSession"
 reason = "the race of the loaded save, one session per scene"
 [type.fields]
 Current = "scene: attached by the race scenario's OnLoad, detached in its OnDestroy (and by the race host's correction after the load when the race is no longer active)"
+
+[[type]]
+name = "Parsek.RaceFreeze"
+reason = "the multiplayer race freeze: the rewatch's answer, and the freeze as last logged"
+[type.fields]
+rewatchRunning = "process: installed once by the race host at the game's start"
+loggedReason = "process: the freeze's reason in the log's last line; it follows the race gate and the rewatch, which outlive a load"
+frozenSince = "process: when that freeze began, a stopwatch reading"

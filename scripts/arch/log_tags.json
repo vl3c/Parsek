@@ -2747,12 +2747,12 @@
   },
   "RaceModeInGame": {
    "levels": {
-    "INFO": 6
+    "INFO": 7
    },
    "modules": {
-    "InGameTests": 6
+    "InGameTests": 7
    },
-   "sites": 6
+   "sites": 7
   },
   "ReFlySession": {
    "levels": {
