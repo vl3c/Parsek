@@ -180,7 +180,9 @@ required = [
   "Ghosting vessel: pid=2905720181 name=",
   "Claimed vessel hold ghost shown: pid=2905720181 [^\\r\\n]*chain=0[^\\r\\n]*from=despawn",
   "armed rewind read-back guard: eBeforeFunds=[0-9.]+ eRpFunds=[0-9.]+ ",
-  "within-expected-range resource=funds eBefore=[0-9.]+ eRp=[0-9.]+ floor=[0-9.]+ target=[0-9.]+ delta=[0-9.]+ tolerance=1",
+  # A fraction in the stock recovery payout leaves a rounding delta a hair below zero
+  # (-0.00016 on `2026-12-22_1243`).
+  "within-expected-range resource=funds eBefore=[0-9.]+ eRp=[0-9.]+ floor=[0-9.]+ target=[0-9.]+ delta=(?:[0-9.]+|-0\\.0[0-9]+|-?[0-9.]+E-[0-9]+) tolerance=1",
   "Invocation complete",
 ]
 forbidden = [
