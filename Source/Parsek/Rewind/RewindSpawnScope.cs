@@ -197,6 +197,24 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when a rewind to <paramref name="adjustedUT"/> lands before anything can have docked
+        /// with the ship <paramref name="rec"/> left behind: at or before the end of its recorded
+        /// flight (<see cref="PredictedEndingTakeover.ResolveRecordedEndUT"/>, so a predicted tail
+        /// the player may have flown over does not count). The rewind save's world is a lead time
+        /// ahead of the landing (<paramref name="saveClockUT"/>): when that lies past the end and the
+        /// save already carries the mark (<paramref name="saveCarriesMark"/>), its world holds the
+        /// joined ship. False for an unknown landing UT. Pure.
+        /// </summary>
+        internal static bool RewindLandsBeforeDocking(
+            Recording rec, double adjustedUT, double saveClockUT, bool saveCarriesMark)
+        {
+            if (RewindLandsBeforeFlight(rec, adjustedUT))
+                return true;
+            double endUT = PredictedEndingTakeover.ResolveRecordedEndUT(rec);
+            return adjustedUT <= endUT && !(saveCarriesMark && saveClockUT > endUT);
+        }
+
+        /// <summary>
         /// True when the effective ledger holds a recovery or termination row for
         /// <paramref name="holder"/>'s vessel: the end spawn is then refused on every replay
         /// (<see cref="GhostPlaybackLogic"/>'s recovered / terminated after commit rules, no UT

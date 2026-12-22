@@ -541,7 +541,7 @@ namespace Parsek
                     {
                         // A part this install lacks says nothing about the file: the point works
                         // again once the mod is back, so it is refused without the lasting mark
-                        // (todo MISSING-MOD-DISABLES-REWIND-POINT). The cache's TTL retries it.
+                        // (todo MISSING-MOD-DISABLES-REWIND-POINT); a later check can pass.
                         result.Passed = false;
                         result.Reason = $"Missing parts: {string.Join(", ", missing.ToArray())}";
                         ParsekLog.WarnRateLimited(InvokeTag,

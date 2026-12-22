@@ -139,39 +139,69 @@ namespace Parsek
         /// yet. The undone flight's stashed tree does not count as holding the marking recording:
         /// the load drops it. A Discard Re-fly reads the rewind point's save (its node is the
         /// session's last persistent one). Other kinds do nothing: a cold load rebuilds the rows
-        /// from the save, and an in-session scene change undoes nothing.
+        /// from the save, and an in-session scene change undoes nothing. A Re-Fly start waits for
+        /// <see cref="ClearDockMarksUndoneByReFlyStart"/>: here its active-tree restore can hold a
+        /// committed docking mission detached, which would read as a docking that is gone.
         /// </summary>
         internal static int ClearDockMarksUndoneByLoad(
             LoadKind kind, ConfigNode node, IReadOnlyList<Recording> recordings)
         {
-            if (kind != LoadKind.StockRevert && kind != LoadKind.QuickloadFlight
-                && kind != LoadKind.ReFlyStart && kind != LoadKind.DiscardReFly)
+            if (kind == LoadKind.ReFlyStart
+                || LoadReconcilePolicy.Decide(kind, LoadStateCategory.DockSupersedeMarks).Action
+                    != LoadReconcileAction.MemoryUndoRevertedFlight)
                 return 0;
             RewindSpawnScope.RewindSaveInventory saved = kind == LoadKind.DiscardReFly
                 ? RewindContext.PeekPendingRestoredWorldInventory(RewindSpawnScope.RestoredWorldContextDiscardReFly)
                 : null;
             if (saved == null)
                 saved = RewindSpawnScope.RewindSaveInventory.FromScenarioNode(node, null);
+            return ClearDockMarksTheSaveLacks(recordings, saved, "OnLoad " + kind);
+        }
+
+        /// <summary>
+        /// The Re-Fly start's pass of <see cref="ClearDockMarksUndoneByLoad"/>, called once
+        /// <see cref="ReconciliationBundle.Restore"/> has put every committed mission back, so a
+        /// docking whose mission the active-tree restore detached still counts. Covers the session's
+        /// own tree too: its rows are copies of the committed ones and replace them at the merge.
+        /// <paramref name="node"/> is the rewind point's own scenario node.
+        /// </summary>
+        internal static int ClearDockMarksUndoneByReFlyStart(ConfigNode node)
+        {
+            var recordings = new List<Recording>(RecordingStore.CollectAllCommittedRecordings());
+            if (PendingTreeSlot.PendingTree?.Recordings != null)
+                recordings.AddRange(PendingTreeSlot.PendingTree.Recordings.Values);
+            return ClearDockMarksTheSaveLacks(
+                recordings, RewindSpawnScope.RewindSaveInventory.FromScenarioNode(node, null),
+                "ConsumePostLoad " + LoadKind.ReFlyStart);
+        }
+
+        private static int ClearDockMarksTheSaveLacks(
+            IReadOnlyList<Recording> recordings, RewindSpawnScope.RewindSaveInventory saved, string logContext)
+        {
             if (!saved.HasParsekScenario)
                 return 0;
             return TreeCommitService.ClearDanglingTerminalSpawnSupersedeMarks(
                 recordings, IsRecordingHeldByCommittedHistory,
                 rec => !saved.SupersedeMarkedRecordingIds.Contains(rec.RecordingId),
-                "OnLoad " + kind);
+                logContext);
         }
 
         /// <summary>
         /// The plain rewind's pass of <see cref="ClearDockMarksUndoneByLoad"/>: its node is the
-        /// persistent save, so the clock decides. A ship whose flight starts at or after
-        /// <paramref name="adjustedUT"/> is flown again from its start, before any docking with it.
+        /// persistent save, so the clock decides: a docking with the marked ship comes after its
+        /// recorded flight ends (<see cref="RewindSpawnScope.RewindLandsBeforeDocking"/>).
         /// This also heals a mark an earlier version left behind in the save.
         /// </summary>
         internal static int ClearDockMarksUndoneByRewind(IReadOnlyList<Recording> recordings, double adjustedUT)
         {
+            RewindSpawnScope.RewindSaveInventory saved = RewindContext.RewindSaveInventory;
+            double saveClockUT = RewindContext.RewindSaveOwnClockUT;
             return TreeCommitService.ClearDanglingTerminalSpawnSupersedeMarks(
                 recordings,
                 id => IsRecordingHeldByCommittedHistory(id) || SwitchSegmentAttempts.IsRecordingHeldByLiveTree(id),
-                rec => RewindSpawnScope.RewindLandsBeforeFlight(rec, adjustedUT),
+                rec => RewindSpawnScope.RewindLandsBeforeDocking(
+                    rec, adjustedUT, saveClockUT,
+                    saved != null && saved.SupersedeMarkedRecordingIds.Contains(rec.RecordingId)),
                 "OnLoad PlainRewind");
         }
 

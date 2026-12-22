@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Xunit;
 
@@ -70,12 +71,103 @@ namespace Parsek.Tests
         // The clock decides on a plain rewind; it also heals a mark an older save already holds.
         [Theory]
         [InlineData(5.0, true)]   // before the ship's launch at UT 10: flown again from its start
-        [InlineData(30.0, false)] // into its flight
-        public void PlainRewind_ClearsTheMarkOnlyWhenItLandsBeforeTheShipsFlight(double landingUT, bool cleared)
+        [InlineData(30.0, true)]  // into its flight: still before any docking with it
+        [InlineData(70.0, false)] // after its end at UT 60: the world may hold the joined ship
+        public void PlainRewind_ClearsTheMarkOnlyWhenItLandsBeforeTheDocking(double landingUT, bool cleared)
         {
             Recording lander = RunUndoneDocking("PlainRewind", markInSave: true,
                 arm: () => RewindContext.SetAdjustedUT(landingUT), out _);
             Assert.Equal(cleared ? null : DockedId, lander.TerminalSpawnSupersededByRecordingId);
+        }
+
+        [Theory]
+        [InlineData(5.0, 15.0, false, true)]
+        [InlineData(60.0, 70.0, false, true)]        // at the end; the save knows no docking
+        [InlineData(55.0, 65.0, true, false)]        // docked between the landing and the save
+        [InlineData(45.0, 55.0, true, true)]         // a mark an older save left behind
+        [InlineData(61.0, 71.0, false, false)]
+        [InlineData(double.NaN, double.NaN, false, false)]
+        public void RewindLandsBeforeDocking_Cells(
+            double landingUT, double saveClockUT, bool saveCarriesMark, bool expected)
+        {
+            Recording lander = TreeOf("undone-dock-tree", LanderId, 4242).Recordings[LanderId];
+            Assert.Equal(expected, RewindSpawnScope.RewindLandsBeforeDocking(
+                lander, landingUT, saveClockUT, saveCarriesMark));
+        }
+
+        [Fact]
+        public void RewindLandsBeforeDocking_APredictedTailIsNotTheEnd()
+        {
+            // Recorded to UT 60, predicted on to 500: the player may have flown over the tail and
+            // docked at 200.
+            Recording lander = TreeOf("undone-dock-tree", LanderId, 4242).Recordings[LanderId];
+            lander.ExplicitEndUT = 500.0;
+            lander.TerminalPredicted = true;
+            lander.OrbitSegments.Add(new OrbitSegment { startUT = 60.0, endUT = 500.0, isPredicted = true, bodyName = "Kerbin" });
+            Assert.True(RewindSpawnScope.RewindLandsBeforeDocking(lander, 30.0, 40.0, false));
+            Assert.False(RewindSpawnScope.RewindLandsBeforeDocking(lander, 300.0, 310.0, false));
+        }
+
+        [Fact]
+        public void ReFlyStart_KeepsTheMarkOfADockingWhoseMissionTheLoadDetached()
+        {
+            // The docking mission is committed and its tree is the rewind point's active one, saved
+            // before the docking: the active-tree restore detaches the committed copy until the
+            // bundle restore puts it back.
+            RecordingTree docking = TreeOf("dock-tree", "dock-root", 9999);
+            string saveRoot = Path.Combine(Path.GetTempPath(), "parsek-undone-dock-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(saveRoot);
+            RecordingPaths.SaveRootOverrideForTesting = saveRoot;
+            try
+            {
+                ConfigNode active = null;
+                Recording lander = RunUndoneDocking("ReFlyStart", markInSave: false,
+                    arm: () =>
+                    {
+                        WriteSidecars(docking.Recordings["dock-root"]);
+                        active = ActiveNodeOf(docking);
+                        docking.AddOrReplaceRecording(TreeOf("dock-tree", DockedId, 9999).Recordings[DockedId]);
+                        Commit(docking);
+                    },
+                    out List<string> rows, extraSaveNode: () => active);
+
+                Assert.DoesNotContain(rows, r => r.StartsWith("threw "));
+                Assert.Contains(logLines, l => l.Contains("TryRestoreActiveTreeNode: removed committed tree")
+                    && l.Contains("id=dock-tree"));
+                Assert.Equal(DockedId, lander.TerminalSpawnSupersededByRecordingId);
+            }
+            finally
+            {
+                RecordingPaths.SaveRootOverrideForTesting = null;
+                try { Directory.Delete(saveRoot, true); } catch { }
+            }
+        }
+
+        [Fact]
+        public void ReFlyStart_OfTheMarkedShipsOwnMission_ClearsTheSessionsCopyToo()
+        {
+            // The session's tree is a copy that replaces the committed one at the merge.
+            string saveRoot = Path.Combine(Path.GetTempPath(), "parsek-undone-dock-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(saveRoot);
+            RecordingPaths.SaveRootOverrideForTesting = saveRoot;
+            try
+            {
+                Recording sessionCopy = null;
+                Recording lander = RunUndoneDocking("ReFlyStart", markInSave: false,
+                    arm: () => WriteSidecars(RecordingStore.CommittedRecordings.First(r => r.RecordingId == LanderId)),
+                    out _, landerTreeActiveInSave: true,
+                    afterLoad: () => PendingTreeSlot.PendingTree?.Recordings.TryGetValue(LanderId, out sessionCopy));
+
+                Assert.Null(lander.TerminalSpawnSupersededByRecordingId);
+                Assert.NotNull(sessionCopy);
+                Assert.NotSame(lander, sessionCopy);
+                Assert.Null(sessionCopy.TerminalSpawnSupersededByRecordingId);
+            }
+            finally
+            {
+                RecordingPaths.SaveRootOverrideForTesting = null;
+                try { Directory.Delete(saveRoot, true); } catch { }
+            }
         }
 
         [Fact]
@@ -107,7 +199,8 @@ namespace Parsek.Tests
         /// <paramref name="kind"/> runs. Returns the lander's row after it.
         /// </summary>
         private Recording RunUndoneDocking(
-            string kind, bool markInSave, Action arm, out List<string> rows)
+            string kind, bool markInSave, Action arm, out List<string> rows,
+            Func<ConfigNode> extraSaveNode = null, bool landerTreeActiveInSave = false, Action afterLoad = null)
         {
             Recording lander = null;
             ConfigNode saved = null;
@@ -129,11 +222,66 @@ namespace Parsek.Tests
                     PendingTreeSlot.StashPendingTree(TreeOf("flight-tree", DockedId, 9999));
                 armKind?.Invoke();
                 arm?.Invoke();
+                if (landerTreeActiveInSave)
+                    saved.GetNode("RECORDING_TREE").AddValue("isActive", "True");
+                if (extraSaveNode != null)
+                    saved.AddNode(extraSaveNode());
+                if (kind == "ReFlyStart")
+                    ArmReFlyInvoke();
             };
             shape.SaveNode = () => saved;
-            shape.AfterLoad = () => Assert.Contains(lander, RecordingStore.CommittedRecordings);
-            rows = RunScenario(shape);
+            shape.AfterLoad = () =>
+            {
+                Assert.Contains(lander, RecordingStore.CommittedRecordings);
+                afterLoad?.Invoke();
+            };
+            try
+            {
+                rows = RunScenario(shape);
+            }
+            finally
+            {
+                RewindInvoker.FlightReadyProbeOverrideForTesting = null;
+                RewindInvoker.DeferUntilFlightReadyOverrideForTesting = null;
+            }
             return lander;
+        }
+
+        /// <summary>What <c>RewindInvoker.StartInvoke</c> parks before its load; the post-load stops
+        /// at the wait for the flight, after the bundle restore.</summary>
+        private static void ArmReFlyInvoke()
+        {
+            RewindInvokeContext.SessionId = "sess-undone-dock";
+            RewindInvokeContext.Selected = new ChildSlot { SlotIndex = 0, OriginChildRecordingId = "probe" };
+            RewindInvokeContext.RewindPoint = new RewindPoint
+            {
+                RewindPointId = "rp-undone-dock", UT = 100.0,
+                ChildSlots = new List<ChildSlot> { RewindInvokeContext.Selected }
+            };
+            RewindInvokeContext.CapturedBundle = ReconciliationBundle.Capture();
+            RewindInvokeContext.HasCapturedBundle = true;
+            RewindInvoker.FlightReadyProbeOverrideForTesting = () => false;
+            RewindInvoker.DeferUntilFlightReadyOverrideForTesting = (action, path) => { };
+        }
+
+        private static ConfigNode ActiveNodeOf(RecordingTree tree)
+        {
+            var node = new ConfigNode("RECORDING_TREE");
+            tree.Save(node);
+            node.AddValue("isActive", "True");
+            return node;
+        }
+
+        private static void WriteSidecars(Recording rec)
+        {
+            Recording onDisk = Recording.DeepClone(rec);
+            onDisk.SidecarEpoch = rec.SidecarEpoch - 1;
+            Assert.True(RecordingSidecarStore.SaveRecordingFilesToPathsForTesting(
+                onDisk,
+                RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildTrajectoryRelativePath(rec.RecordingId)),
+                RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildVesselSnapshotRelativePath(rec.RecordingId)),
+                RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildGhostSnapshotRelativePath(rec.RecordingId)),
+                incrementEpoch: true));
         }
 
         private static void Commit(RecordingTree tree)
