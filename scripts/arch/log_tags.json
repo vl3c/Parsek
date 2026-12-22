@@ -32,6 +32,7 @@
   "Parsek.InGameTests.GhostCoOrbitalRig::SpawnCoOrbital -> Info(arg 4)",
   "Parsek.InGameTests.GhostCoOrbitalRig::SpawnInAir -> Info(arg 7)",
   "Parsek.InGameTests.GhostCoOrbitalRig::SpawnInAir -> Info(arg 7)",
+  "Parsek.InGameTests.Helpers.ForeignGhostPoseWitness::RemoveVessel -> Warn(arg 2)",
   "Parsek.KspStatePatcher::RunPatchStep -> Warn(arg 0)",
   "Parsek.LedgerOrchestrator::FinalizeScopedPendingScienceCommit -> Verbose(arg 0)",
   "Parsek.Logistics.RouteLoadReconcile::InstallFloorAfterLoad -> Info(arg 2)",
@@ -1032,15 +1033,15 @@
   },
   "Engine": {
    "levels": {
-    "INFO": 15,
+    "INFO": 16,
     "VERBOSE": 94,
     "WARN": 6
    },
    "modules": {
     "Controllers": 3,
-    "Ghost": 112
+    "Ghost": 113
    },
-   "sites": 115
+   "sites": 116
   },
   "EngineFx": {
    "levels": {
@@ -1551,18 +1552,18 @@
   "GhostMap": {
    "helperSites": 2,
    "levels": {
-    "ERROR": 13,
-    "INFO": 90,
-    "VERBOSE": 179,
-    "WARN": 53
+    "ERROR": 11,
+    "INFO": 89,
+    "VERBOSE": 180,
+    "WARN": 50
    },
    "modules": {
     "Controllers": 18,
     "Display": 55,
-    "Ghost": 202,
+    "Ghost": 197,
     "Patches": 60
    },
-   "sites": 335
+   "sites": 330
   },
   "GhostMapSituation": {
    "levels": {
@@ -2734,14 +2735,15 @@
   },
   "Race": {
    "levels": {
-    "INFO": 7,
-    "VERBOSE": 1,
+    "INFO": 9,
+    "VERBOSE": 2,
     "WARN": 1
    },
    "modules": {
-    "Controllers": 9
+    "Controllers": 9,
+    "RaceWorld": 3
    },
-   "sites": 9
+   "sites": 12
   },
   "RaceModeInGame": {
    "levels": {
@@ -3854,14 +3856,14 @@
   "TestCommands": {
    "levels": {
     "ERROR": 178,
-    "INFO": 466,
+    "INFO": 467,
     "VERBOSE": 52,
-    "WARN": 435
+    "WARN": 436
    },
    "modules": {
-    "TestCommands": 1131
+    "TestCommands": 1133
    },
-   "sites": 1131
+   "sites": 1133
   },
   "TestHelper": {
    "helperSites": 1,
@@ -3877,19 +3879,19 @@
    "sites": 34
   },
   "TestRunner": {
-   "helperSites": 2,
+   "helperSites": 4,
    "levels": {
     "ERROR": 11,
-    "INFO": 460,
+    "INFO": 461,
     "VERBOSE": 237,
-    "WARN": 193,
+    "WARN": 194,
     "mixed": 2
    },
    "modules": {
-    "InGameTests": 902,
+    "InGameTests": 904,
     "TestCommands": 1
    },
-   "sites": 903
+   "sites": 905
   },
   "TestSub": {
    "levels": {
@@ -4193,9 +4195,9 @@
   }
  },
  "totals": {
-  "forwarders": 70,
+  "forwarders": 71,
   "nonLiteralSites": 232,
-  "sites": 12520,
+  "sites": 12523,
   "tags": 357
  }
 }

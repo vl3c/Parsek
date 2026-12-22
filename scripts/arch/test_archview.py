@@ -4289,12 +4289,14 @@ class RealTreeSmokeTests(unittest.TestCase):
         # icon mode (GhostConicDrawIcons), so it and ForeignLaneGhostRefusal, which asks it
         # for a pid's owner, join: two more. 491. It must not read VesselNameStore: that one
         # reference takes the semantic residue (test_semantic) from 123 to 192.
+        # The race session and its facade (R1-08) are a pair of their own, one more 2:
+        # RaceSession owns its RaceRuntime, and RaceRuntime.Current forwards to it.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [491, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [491, 9, 4, 3, 2, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
