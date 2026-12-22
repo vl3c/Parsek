@@ -1,7 +1,8 @@
-# Flight-scene ghost census (plan, not built)
+# Flight-scene ghost census
 
-Status: PLAN ONLY, written 2026-11-27 with todo MISSION-LOOP-DEBRIS-DORMANT-AS-HISTORICAL.
-Build it later, on the owner's go. Nothing here ships with the looped-debris fix.
+Status: BUILT 2026-12-22 on the owner's go (same day), report-only; the reading runs of
+section 4 come next. Written 2026-11-27 with todo MISSION-LOOP-DEBRIS-DORMANT-AS-HISTORICAL.
+Sections 2 and 3 describe what was built, and section 7 where it differs from the plan.
 
 ## 1. Why
 
@@ -25,51 +26,51 @@ what SHOULD be drawn next to what IS drawn, with the reason for every difference
 
 ## 2. The producer
 
-One gated line from the flight playback host (`ParsekFlightPlaybackHost`), behind the
-existing `ghostRenderTracing` setting, never on in a player build by default:
+`FlightGhostCensus.cs` (pure: the verdict and the text) and `GhostPlaybackEngine.Census.cs`
+(the facts), behind the existing `ghostRenderTracing` setting, never on in a player build by
+default:
 
-    [Parsek][INFO][GhostCensus] ut=<F1> expected=<n> drawn=<n> skipped=<n> missing=<n>
-        rows=<idx>:<recId8>:<state>:<parts>/<partsTotal>[:<reason>];...
+    [Parsek][INFO][GhostCensus] ut=<F1> warp=<F0> why=<change|heartbeat> expected=<n>
+        drawn=<n> hidden=<n> skipped=<n> pending=<n> missing=<n> extra=<n>
+        rows=<idx>:<recId8>:<state>:<visible>/<attached>/<snapshot>[xN][:<reason>];...
+    [Parsek][INFO][GhostCensus] name idx=<n> rec=<recId8> recId=<id> debris=<T|F> vessel=<name>
 
-- Cadence: on CHANGE of the row set (a ghost appears, leaves, changes state or part
-  count), plus a heartbeat every 10 s of real time, so a long steady coast costs one
-  line per 10 s. Rate keys follow the batch-counting convention (one summary line,
-  never one per ghost per frame).
-- `expected`: every committed recording whose playback window (its own, or its loop
-  clock, including loop-synced children through `GhostPlaybackLogic.ResolveLoopingLike`)
-  contains the current UT and that is not designed-hidden.
-- `state` per row: `drawn` (a mesh exists and is active), `hidden` (a mesh exists but is
-  hidden by warp, distance or zone, with the engine's reason), `skipped` (the flight
-  host's own `GhostPlaybackSkipReason` token, the same one the skip-state line prints),
-  or `missing` (expected, not skipped, and no mesh). `missing` is the census' reason to
-  exist: it is the one state no line prints today.
-- `parts` / `partsTotal`: the visible part GameObjects of the ghost against the part
-  count of the snapshot it was built from (`GhostVisualBuilder`), so a partial build
-  reads `14/32` instead of looking whole. Counted at spawn and on a part-event apply,
-  never per frame (the visual design principle: threshold crossings, not sampling).
+- Cadence: the scene is looked at four times a real second and a line is written when the row
+  list CHANGES, plus a heartbeat every 10 s of real time. The `name` line is written once per
+  index and recording, before the first line that uses it.
+- `expected` is decided from clocks alone: the recording's own window, its own loop, its
+  mission loop unit (`ResolveTrackingStationSampleUT`, the clock every map surface reads), or
+  the looping parent a piece of debris rides, on the debris' own window. It never reads a skip
+  reason or a ghost state, so a ghost the host leaves out is still expected. Where a schedule
+  has several copies in flight only the newest is asked for.
+- `drawn`: an active mesh with at least one visible part, the primary ghost or any loop copy
+  (`xN` = how many). `extra`: the same for a recording no clock asks for (an end hold, an older
+  copy still flying). `hidden`: a rule hid it (`warp-hidden`, `chain-shadowed`,
+  `anchor-refly-unstable`, `distance`, `coverage-retired`, `anchor-retired`,
+  `destroyed-early`, `exploded`, `loop-pause`). `skipped`: the host or the engine declined it,
+  with its `GhostPlaybackSkipReason` token. `pending`: nothing drawn, no reason, for less than
+  5 s (a build). `missing`: the same for 5 s or more, or a build that failed.
+- `visible` / `attached` / `snapshot`: the ghost's active part objects, the parts the ghost's
+  own books say are still on the ship (a decoupled part leaves them), and the parts of the
+  snapshot it was built from. A ghost with a mesh and no visible part is never `drawn`.
 
-The computation reuses what the flight host already derives in `ComputePlaybackFlags`
-(the skip reason, the loop term) and the engine's `ghostStates`; it adds no new
-per-frame pass over the committed list when tracing is off.
+With tracing off the engine pays one settings read per frame.
 
 ## 3. The verifier row
 
-A new pure module `harness/lib/flightcensus.py`, shaped like `ghostlife.py`: a tolerant
-parser over the collected KSP.log, measured facets recorded unconditionally, a spec
-block `[expectations.flightCensus]` validated from `hlib.validate_spec`, REPORT-ONLY
-unless the block declares `gating = true`, with the armed set pinned in `test_hlib.py`
-the same way `GHOSTLIFE_ARMED_SPECS` is.
+`harness/lib/flightcensus.py`, shaped like `ghostlife.py`: a tolerant parser over the collected
+KSP.log, facets recorded on every run, `[expectations.flightCensus]` validated from
+`hlib.validate_spec`, REPORT-ONLY unless the block declares `gating = true`
+(PARSEK-FAIL(flight-census)), with the armed set pinned by `FLIGHTCENSUS_ARMED_SPECS` in
+`test_flightcensus.py`. A declared block over a log with no census line is a mismatch.
 
-Keys (first cut):
-
-- `missing = { max = 0 }`: the default and the point; any `missing` row reds a gated lane.
-- `vessels = { "<name>" = { drawn = { min = N } } }`: a floor per population, read at
-  the peak of each heartbeat window.
-- `partsWhole = true`: every `drawn` row of the named vessels must read `parts ==
-  partsTotal` once spawned (part events that hide parts by design are applied first,
-  so a decoupled part leaves the total too).
-- `allowedSkipReasons = [...]`: a skip reason outside the list reds, so a new dormancy
-  path cannot hide a population silently.
+- `missing = { max = 0 }`: how many recordings were ever missing. The default when left out.
+- `vessels = { "<name>" = { drawn = { min = N }, peakDrawn = ... } }`: how many recordings of
+  that name were drawn at some point, and the most at one look.
+- `partsWhole = true`: every drawn row must read visible == attached, above zero.
+- `allowedSkipReasons = [...]`: any `hidden` or `skipped` reason outside the list is a
+  mismatch, so a new dormancy path cannot hide a population silently.
+- Not judged: `neverDrawn`, the recordings that were expected and never once up.
 
 ## 4. Where it runs first
 
@@ -94,3 +95,13 @@ whose facets match, per the standard discipline.
 The map and Tracking Station census (M-A7 already covers those pipelines), KSC ghosts
 (no loop-synced debris path there today; see LOOP-FALL-KSC-TS-SINGLE-COPY), and any
 player-facing surface.
+
+## 7. Differences from the plan as first written
+
+- The producer is in the playback engine, not the flight host: only the engine knows why it
+  hid a ghost after the host let it through (distance, coverage, warp).
+- `pending` and `extra` are new states. A build takes some frames, and calling it missing would
+  red every lane; a ghost held at its end is up on purpose while its window is over.
+- Three part numbers instead of two. The snapshot count alone cannot tell a dropped stage from
+  a part that was never built.
+- Not covered: ghosts the host draws outside the engine (a claimed vessel's chain ghost).

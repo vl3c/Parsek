@@ -1,3 +1,5 @@
+Also 2026-12-22 (**FLIGHT GHOST CENSUS BUILT, REPORT-ONLY ON NINE LANES, READING RUNS OWED (scenario and status counts unchanged)**, branch `claude/project-thread-75fbhs`, plan `plans/flight-ghost-census.md`). The mod writes a `[GhostCensus]` line while `ghostRenderTracing` is on: every recording a clock puts on screen, whether it is drawn, with how many of its parts, and the reason when it is not. `harness/lib/flightcensus.py` reads it into the new `flightCensus` row (7d2), and GS-8, GS-9, GS-12, GS-13, LDL-1, WL-1, V12, V22M and V23M declare the block without `gating`. A ghost that never spawns, or spawns without its parts, now shows in a log.
+
 Also 2026-12-22 (**69 SPECS READ A HYPHENATED RECORDING ID (scenario and status counts unchanged)**, PR 3417). A flight continued in a new segment gets an id with hyphens (`Guid` format `D`), which `\w+` and `[0-9a-f]+` do not match: B47 `2026-12-22_0917` read PARSEK-FAIL on two lines its KSP.log holds, and the forbidden twins could never trigger. `rec=` / `recordingId=` patterns now take hyphens, the forbidden ones also in their hex form; none of the 69 archived last PASS logs hits a widened forbidden pattern.
 
 Also 2026-12-22 (**LANE REVIEW FLOWN: 184 LANES, 183 GREEN ON THEIR LAST FLIGHT (scenario and status counts unchanged)**, PR 3417). Two leased stock-minimal copies, 04:35 to 19:24 UTC, each lane on the branch as it stood; the last three on 1f3592760. HC-2 found a product defect (REPUTATION-START-OF-ZERO-NOT-STORED, fixed and re-flown green with QL-2 and QL-2b). Every other red was a stale expectation or a wait the review itself had cut too far (L15, MINE-14, MRW-5: the cut is taken back). AST-3 has no result: its ships' ports do not latch (todo AST3-DOCK-DOES-NOT-LATCH). The FW lanes flew before main's newest far watch change was merged in. Not flown: the changed stock-tree and modded lanes, and MC-5.
@@ -7871,6 +7873,11 @@ lines + live status CLI (`harness/status.py`). Full forensics per finding:
   `PARSEK-FAIL(ghost-lifecycle)` only for specs on `GHOSTLIFE_ARMED_SPECS`
   (empty as shipped - `GS-4-kerbalx-rewind-watch` is the first DECLARER and
   stays report-only until its reading run).
+  The `flightCensus` row (7d2, `harness/lib/flightcensus.py`) joined
+  report-only 2026-12-22: the `[GhostCensus]` lines, which name a ghost that
+  should be on screen and is not (`missing`, `vessels`, `partsWhole`,
+  `allowedSkipReasons`); gates as `PARSEK-FAIL(flight-census)` only for specs on
+  `FLIGHTCENSUS_ARMED_SPECS` (`test_flightcensus.py`, empty as shipped).
 - In-game: 593 runtime tests / 105 categories (autorun-able), H5 invariants,
   log-contract tests. Counted mechanically by
   `hlib.parse_ingame_test_declarations` over `Source/Parsek`, not by hand

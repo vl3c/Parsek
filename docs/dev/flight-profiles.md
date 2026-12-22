@@ -1034,6 +1034,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 262 lan
 | partParity | 25 |
 | analyzer | 20 |
 | ghostLifecycle | 12 |
+| flightCensus | 9 |
 | soak | 1 |
 | world | 1 |
 

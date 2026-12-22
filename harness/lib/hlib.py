@@ -11342,6 +11342,12 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     warnings.extend(ghostlife.ghost_lifecycle_expectation_warnings(
         expectations, steps))
 
+    # Flight-scene ghost census spec surface: [expectations.flightCensus].
+    if flightcensus.FLIGHT_CENSUS_BLOCK in expectations:
+        errors.extend(flightcensus.validate_flight_census_expectations(
+            expectations.get(flightcensus.FLIGHT_CENSUS_BLOCK)))
+    warnings.extend(flightcensus.flight_census_expectation_warnings(expectations, steps))
+
     # Career-compare verifier spec surface: [expectations.careerCompare]
     # (careercmp.py). A malformed pair, an unknown facet in `known` / `minCompared`
     # or an unknown tolerance key is a pre-launch rejection; a pair file no
@@ -11614,6 +11620,7 @@ import saveparse  # noqa: E402  (the M-C2/R9 pure sibling; save-parse spec-surfa
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]]; same rule - the module that APPLIES the block validates its spec surface)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling; same reason - the render-composition spec surface is validated by the module that evaluates it)
 import ghostlife  # noqa: E402  (the ghost-lifecycle pure sibling; same reason - the [expectations.ghostLifecycle] surface is validated by the module that evaluates it)
+import flightcensus  # noqa: E402  (the flight-scene ghost census pure sibling; same reason)
 import careercmp  # noqa: E402  (the career-compare pure sibling; the [expectations.careerCompare] surface is validated by the module that evaluates it)
 import soakcheck  # noqa: E402  (the leak-soak pure sibling; the [expectations.soak] surface is validated by the module that evaluates it)
 import partparity  # noqa: E402  (the part ghost parity pure sibling; same reason - the [expectations.partParity] surface is validated by the module that evaluates it)
@@ -14888,6 +14895,11 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
     # Ships REPORT-ONLY with NO committed spec arming it; the GHOSTLIFE_ARMED_SPECS
     # sweep in test_hlib.py keeps that set deliberate.
     "ghost-lifecycle",
+    # A GATING-armed [expectations.flightCensus] mismatch (flightcensus.evaluate_flight_census):
+    # a recording a clock puts on screen was never drawn, was drawn without its parts, or was
+    # left out for a reason the lane does not allow. The FLIGHTCENSUS_ARMED_SPECS sweep in
+    # test_flightcensus.py keeps the armed set deliberate.
+    "flight-census",
     # A GATING-armed [expectations.partParity] block with a failing part case
     # (partparity.evaluate_sweep). Its own class: a red names a part whose ghost looks
     # different from the real part, which no log line states. Ships REPORT-ONLY with
@@ -16442,6 +16454,13 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
                 # career ledger.
                 base = V(VERDICT_PARSEK_FAIL, "ghost-lifecycle",
                          "gating ghost-lifecycle expectations mismatch")
+            elif verifiers.get("flight_census_mismatch", False):
+                # Only reachable for a scenario that DECLARED [expectations.flightCensus]
+                # with gating = true (the FLIGHTCENSUS_ARMED_SPECS sweep). After
+                # ghost-lifecycle: that row names a mesh that came or stayed wrongly, this
+                # one a ghost that should have been there.
+                base = V(VERDICT_PARSEK_FAIL, "flight-census",
+                         "gating flight-census expectations mismatch")
             elif verifiers.get("part_parity_mismatch", False):
                 # Only reachable for a scenario that DECLARED [expectations.partParity]
                 # with gating = true; the part verdicts are report-only otherwise (the
