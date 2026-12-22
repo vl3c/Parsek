@@ -72,6 +72,8 @@ Not released yet.
   both enter the atmosphere, or its engine stops. (BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE)
 - **Tiny crash fragments of a nearby ship you are not flying are no longer recorded,** the same
   limit as for your own ship. (REC2-5)
+- **A nearby ship you undocked something from no longer replays as a plain sphere** after the undock.
+  (REC2-6)
 - **Your recording no longer ends when two other ships dock near you:** it goes on as the ship
   or kerbal you fly. (TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING)
 - **Grabbing a bigger ship with the claw is now recorded as a docking,** like any other grab.
