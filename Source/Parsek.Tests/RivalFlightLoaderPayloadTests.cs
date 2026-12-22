@@ -599,6 +599,114 @@ namespace Parsek.Tests
             Assert.Equal(RivalFlightLoader.ReasonTooMuchWork, RefusalOf(small));
         }
 
+        // The decoder repairs a flat list that holds more than the sections do. Both repairs once walked
+        // the rest of the file for every point: minutes for these, before any limit on spans is asked.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ALongFlatListBesideTheSections_IsDecodedInOnePass(bool manySections)
+        {
+            Recording rec;
+            if (manySections)
+            {
+                rec = Recorded(1, Enumerable.Range(0, 4 * RivalFlightLoader.MaxSpans)
+                    .Select(i => Beside(T0 + i, T0 + i)).ToArray());
+                rec.Points = Enumerable.Range(0, 100000).Select(i => At(T0 + 0.5 + i * 0.1)).ToList();
+            }
+            else
+            {
+                rec = Recorded(1, Flown(T0, T0 + 1));
+                for (int i = 0; i < 300000; i++)
+                    rec.Points.Add(At(T0 + 2 + i));
+                rec.Points.Add(At(T0 + 3));
+            }
+            Write(rec);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            bool loaded = Load(FlightFor(rec), out string reason);
+            Assert.InRange(clock.Elapsed.TotalSeconds, 0.0, 8.0);
+            Assert.Equal(manySections ? RivalFlightLoader.ReasonTooLarge : null, reason);
+            Assert.Equal(!manySections, loaded);
+        }
+
+        // What the two repairs answered when they walked every section and every rest.
+        [Fact]
+        public void TheFlatListRepairs_AnswerAsTheNestedWalksDid()
+        {
+            var random = new System.Random(9);
+            int healed = 0;
+            for (int round = 0; round < 400; round++)
+            {
+                var sections = new List<TrackSection>();
+                bool relative = round % 2 == 0;
+                double at = T0;
+                for (int i = 0; i < 6; i++)
+                {
+                    double end = at + random.Next(4) * 0.25;
+                    TrackSection s = relative && random.Next(2) == 0 ? Beside(at, end) : Flown(at, end);
+                    s.endUT += random.Next(-2, 3) * 0.25;
+                    if (random.Next(6) == 0)
+                        s = new TrackSection { startUT = at, endUT = end + 3 };
+                    sections.Add(s);
+                    at = end + random.Next(3) * 0.5;
+                }
+                var flat = new List<TrajectoryPoint>();
+                TrajectoryTextSidecarCodec.RebuildPointsFromTrackSections(sections, flat);
+                double tail = at - 3;
+                for (int i = 0; i < 12; i++)
+                    flat.Add(At(tail += random.Next(8) == 0 ? -1.0 : random.Next(3) * 0.25));
+                var points = flat.ToList();
+                var orbits = new List<OrbitSegment>();
+                TrajectoryTextSidecarCodec.TryHealMalformedFlatFallbackListsFromTrackSections(
+                    sections, ref points, ref orbits, allowRelativeSections: true);
+                List<TrajectoryPoint> expected = HealedByNestedWalks(sections, flat);
+                Assert.Equal(expected, points);
+                if (!expected.SequenceEqual(flat))
+                    healed++;
+            }
+            Assert.InRange(healed, 50, 390);
+        }
+
+        private static List<TrajectoryPoint> HealedByNestedWalks(List<TrackSection> sections, List<TrajectoryPoint> flat)
+        {
+            Func<List<TrajectoryPoint>, int, bool> ordered = (list, from) =>
+                Enumerable.Range(from, Math.Max(0, list.Count - from - 1)).All(i => !(list[i + 1].ut < list[i].ut));
+            Action<List<TrajectoryPoint>, TrajectoryPoint> add = (list, p) =>
+            {
+                if (list.Count == 0 || !list[list.Count - 1].Equals(p))
+                    list.Add(p);
+            };
+            List<TrackSection> filled = sections.Where(s => !TrajectoryTextSidecarCodec.IsPayloadFreeTrackSection(s)).ToList();
+            if (filled.Count == 0)
+                return flat;
+            if (filled.Exists(s => s.referenceFrame == ReferenceFrame.Relative))
+            {
+                var safe = new List<TrajectoryPoint>();
+                foreach (TrackSection s in filled)
+                    foreach (TrajectoryPoint p in s.referenceFrame == ReferenceFrame.Relative ? s.bodyFixedFrames : s.frames)
+                        add(safe, p);
+                foreach (TrajectoryPoint p in flat)
+                    if (!filled.Exists(s => p.ut >= s.startUT - 1e-6 && p.ut <= s.endUT + 1e-6)
+                        && p.ut > safe[safe.Count - 1].ut)
+                        safe.Add(p);
+                if (ordered(safe, 0))
+                    return safe;
+            }
+            var rebuilt = new List<TrajectoryPoint>();
+            foreach (TrackSection s in filled)
+                foreach (TrajectoryPoint p in s.frames)
+                    add(rebuilt, p);
+            TrajectoryPoint last = rebuilt[rebuilt.Count - 1];
+            int start = rebuilt.Count;
+            while (start < flat.Count
+                && !(flat[start].ut >= last.ut && (flat[start].ut > last.ut || flat[start].Equals(last)) && ordered(flat, start)))
+                start++;
+            if (start == flat.Count)
+                return flat;
+            for (int i = start; i < flat.Count; i++)
+                add(rebuilt, flat[i]);
+            return ordered(rebuilt, 0) ? rebuilt : flat;
+        }
+
         // The nested scans the sweep replaced, kept as what it must answer.
         private static List<RivalUtWindow> NotDrawnByNestedScans(
             List<TrackSection> sections, List<OrbitSegment> segments, List<TrajectoryPoint> points, List<OrbitSegment> bridges)
@@ -720,8 +828,7 @@ namespace Parsek.Tests
             header.TerminalOrbitBody = "Mun";
             header.TerminalOrbitSemiMajorAxis = axis;
             header.TerminalOrbitEccentricity = eccentricity;
-            // A tree file writes no axis where there is no terminal orbit.
-            Assert.Equal(loads || axis == 0.0, Load(new RivalFlight(header), out _));
+            Assert.Equal(loads, Load(new RivalFlight(header), out _));
         }
 
         [Theory]

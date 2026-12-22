@@ -91,7 +91,8 @@ namespace Parsek
         {
             Stopwatch clock = Stopwatch.StartNew();
             var budget = new RivalWorkBudget();
-            if (!CanSolveTerminalOrbit(flight.Header, bodies))
+            if (!string.IsNullOrEmpty(flight.Header.TerminalOrbitBody)
+                && !CanSolveTerminalOrbit(flight.Header, GravParameterOf(flight.Header.TerminalOrbitBody, bodies)))
             {
                 detail = "terminal orbit";
                 return ReasonBadNumber;
@@ -293,23 +294,21 @@ namespace Parsek
             => bodies(body ?? "")?.Rotation.GravParameter ?? 0.0;
 
         // The orbit the tree file gives for after the end, asked for from the end on.
-        private static bool CanSolveTerminalOrbit(
-            RivalFlightHeader header, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
-            => string.IsNullOrEmpty(header.TerminalOrbitBody) || header.TerminalOrbitSemiMajorAxis == 0.0
-                || StockOrbitLimits.CanSolve(
-                    new OrbitSegment
-                    {
-                        startUT = header.EndUT,
-                        endUT = header.EndUT,
-                        semiMajorAxis = header.TerminalOrbitSemiMajorAxis,
-                        eccentricity = header.TerminalOrbitEccentricity,
-                        inclination = header.TerminalOrbitInclination,
-                        longitudeOfAscendingNode = header.TerminalOrbitLAN,
-                        argumentOfPeriapsis = header.TerminalOrbitArgumentOfPeriapsis,
-                        meanAnomalyAtEpoch = header.TerminalOrbitMeanAnomalyAtEpoch,
-                        epoch = header.TerminalOrbitEpoch
-                    },
-                    GravParameterOf(header.TerminalOrbitBody, bodies));
+        private static bool CanSolveTerminalOrbit(RivalFlightHeader header, double gravParameter)
+            => StockOrbitLimits.CanSolve(
+                new OrbitSegment
+                {
+                    startUT = header.EndUT,
+                    endUT = header.EndUT,
+                    semiMajorAxis = header.TerminalOrbitSemiMajorAxis,
+                    eccentricity = header.TerminalOrbitEccentricity,
+                    inclination = header.TerminalOrbitInclination,
+                    longitudeOfAscendingNode = header.TerminalOrbitLAN,
+                    argumentOfPeriapsis = header.TerminalOrbitArgumentOfPeriapsis,
+                    meanAnomalyAtEpoch = header.TerminalOrbitMeanAnomalyAtEpoch,
+                    epoch = header.TerminalOrbitEpoch
+                },
+                gravParameter);
 
         private static void AddName(HashSet<string> names, ref string lastName, string name)
         {
