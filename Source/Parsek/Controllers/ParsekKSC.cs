@@ -981,6 +981,36 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The Space Center half of <see cref="GhostPlaybackEngine.IsCycleEndTooOldForEffects"/>: whether
+        /// warp skipped the end of launch <paramref name="endedCycle"/> long ago. A mission loop member
+        /// has no schedule of its own: its end is at least as old as the time the new launch has flown.
+        /// </summary>
+        bool IsKscCycleEndTooOld(
+            int recIdx, Recording rec, double currentUT, double targetUT, long endedCycle, long newCycle,
+            float warpRate, string where)
+        {
+            if (rec.TerminalStateValue != TerminalState.Destroyed)
+                return false;
+            double endAge = double.NaN;
+            if (currentLoopUnits.TryGetUnitForMember(recIdx, out GhostPlaybackLogic.LoopUnit unit))
+                endAge = newCycle > endedCycle + 1
+                    ? double.PositiveInfinity
+                    : targetUT - unit.MemberStartUT(recIdx, rec.StartUT);
+            else if (TryGetLoopSchedule(rec, recIdx, autoLoopLaunchSchedules,
+                    out _, out double scheduleStartUT, out double duration, out double intervalSeconds))
+                endAge = GhostPlaybackEngine.CycleEndAgeSeconds(
+                    currentUT, scheduleStartUT, duration, intervalSeconds, endedCycle);
+            if (!GhostPlaybackEngine.IsCycleEndTooOldForEffects(endAge, warpRate))
+                return false;
+            ParsekLog.VerboseRateLimited("KSCGhost",
+                "loop-end-too-old-" + recIdx.ToString(CultureInfo.InvariantCulture),
+                "Loop end effects skipped for ghost #" + recIdx.ToString(CultureInfo.InvariantCulture)
+                    + " \"" + rec.VesselName + "\" at " + where + ": the end is at least "
+                    + endAge.ToString("F1", CultureInfo.InvariantCulture) + "s past, warp hid it");
+            return true;
+        }
+
+        /// <summary>
         /// Single-ghost playback path (positive/zero loop interval, or non-looping).
         /// </summary>
         void UpdateSingleGhostKsc(int recIdx, Recording rec,
@@ -1017,7 +1047,8 @@ namespace Parsek
                 {
                     long oldCycle = state.loopCycleIndex;
                     bool endpointPositioned = PositionGhostAtLoopEndpoint(recIdx, rec, state);
-                    if (ShouldTriggerKscExplosionAtCurrentPose(state, endpointPositioned, recIdx, rec, "cycle-change")
+                    if (!IsKscCycleEndTooOld(recIdx, rec, currentUT, targetUT, oldCycle, cycleIndex, warpRate, "cycle-change")
+                        && ShouldTriggerKscExplosionAtCurrentPose(state, endpointPositioned, recIdx, rec, "cycle-change")
                         && GhostPlaybackLogic.ShouldTriggerExplosionAtPlaybackUT(
                             rec, GhostPlaybackEngine.ResolveLoopPlaybackEndpointUT(rec)))
                     {
@@ -1096,6 +1127,9 @@ namespace Parsek
                 if (inPauseWindow)
                 {
                     bool positioned = PositionGhostAtLoopEndpoint(recIdx, rec, state);
+                    if (!state.explosionFired
+                        && IsKscCycleEndTooOld(recIdx, rec, currentUT, targetUT, cycleIndex, cycleIndex, warpRate, "pause-window"))
+                        state.explosionFired = true; // spent, as an explosion out of view at warp is
                     if (ShouldTriggerKscExplosionAtCurrentPose(state, positioned, recIdx, rec, "pause-window")
                         && !state.explosionFired
                         && GhostPlaybackLogic.ShouldTriggerExplosionAtPlaybackUT(

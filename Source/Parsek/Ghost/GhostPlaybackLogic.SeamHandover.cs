@@ -166,7 +166,6 @@ namespace Parsek
             state.SetDecoupleSnapshot(snapshot);
             state.logicalPartIds = GhostVisualBuilder.BuildSnapshotPartIdSet(snapshot);
 
-            ResetColorChangersToBuild(state);
             BindNozzleGlows(state, traj);
             BindHeldDismountKerbalPart(state, traj);
             LaunchDustInfo dust = state.launchDustInfo;
@@ -184,8 +183,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The colour changers the loop reset leaves: cabin lights on parts with no lamp of their
-        /// own, and the char of a heat shield, which playback only ever deepens.
+        /// The colour changers as a fresh build shows them: cabin lights out on parts with no lamp
+        /// of their own, and no char on a heat shield, which playback only ever deepens. A step of
+        /// <see cref="ReapplySpawnTimeModuleBaselinesForLoopCycle"/>, so a new loop cycle and a
+        /// handed-over ghost start alike.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void ResetColorChangersToBuild(GhostPlaybackState state)
