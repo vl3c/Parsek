@@ -293,10 +293,38 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// Who sits in a ship brought back at a recording's end, in any scene: the kerbals who
+        /// flew it. A kerbal held by this flight takes his own seat, whoever stands in for him
+        /// today (being aboard is where the flight left him; the recovery ends his hold). A seat a
+        /// stand-in flew is recorded under its owner's name and goes back to that stand-in: the
+        /// owner was not aboard and his own flight may still be ahead. Only for a spawn COPY of a
+        /// recorded snapshot, never the stored one, and never inside the spawn primitives, which
+        /// also put back live ships. The primitives then check every name alike: a dead kerbal and
+        /// one already aboard another ship leave their seat empty, and one missing from the roster
+        /// is made again.
+        /// </summary>
+        internal static void SeatRecordedCrew(ConfigNode spawnCopy, string logTag, string shipLabel)
+        {
+            int standIns = KerbalsModule.SeatStandInsWhoFlew(spawnCopy, "spawn of " + shipLabel);
+            List<string> seated = CrewInventorySnapshot.CollectSeatedCrew(spawnCopy);
+            if (seated.Count > 0)
+                ParsekLog.Info(logTag,
+                    $"Crew seats for {shipLabel}: the crew who flew it: " +
+                    $"{string.Join(", ", seated.ToArray())} (standIns={standIns})");
+        }
+
         internal static bool ShouldBlockSpawnForDeadCrewInSnapshot(
             ConfigNode snapshot,
             out List<string> snapshotCrew)
         {
+            // Judge the kerbals who would come back: a stored snapshot names the slot owner in a
+            // seat his stand-in flew.
+            if (snapshot?.GetNode(KerbalsModule.SeatedStandInNodeName) != null)
+            {
+                snapshot = snapshot.CreateCopy();
+                KerbalsModule.SeatStandInsWhoFlew(snapshot, "dead-crew guard");
+            }
             snapshotCrew = VesselSnapshotOps.ExtractCrewNamesFromSnapshot(snapshot);
             if (IsSpawnRefusedForGapDeadCrew(snapshotCrew, "snapshot"))
                 return true;
