@@ -371,6 +371,32 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void DisabledTransformNames_HideForGood_UnlessTheShownSubtypeListsThem()
+        {
+            // sspx-lab-5-1's shape: no switch at all.
+            var plain = new ConfigNode("PART");
+            ConfigNode off = plain.AddNode("MODULE");
+            off.AddValue("name", GhostB9Subtypes.DisableModuleName);
+            off.AddValue("transform", "TelescopeDomeMetal");
+            off.AddValue("transform", " TelescopeDomeDoorMetal ");
+            Assert.Equal(new[] { "TelescopeDomeDoorMetal", "TelescopeDomeMetal" },
+                GhostB9Subtypes.DisabledTransformNames(plain, GhostB9Subtypes.Resolve(plain, null))
+                    .OrderBy(n => n, System.StringComparer.Ordinal));
+
+            ConfigNode part = ToggleConfig();
+            off = part.AddNode("MODULE");
+            off.AddValue("name", GhostB9Subtypes.DisableModuleName);
+            off.AddValue("transform", "Dome");
+            off.AddValue("transform", "Decal");
+            Assert.Equal(new[] { "Decal", "Dome" }, GhostB9Subtypes.DisabledTransformNames(part,
+                GhostB9Subtypes.Resolve(part, SnapshotPart(("shell", "tall"), ("cap", "plain"))))
+                    .OrderBy(n => n, System.StringComparer.Ordinal));
+            Assert.Equal(new[] { "Decal" }, GhostB9Subtypes.DisabledTransformNames(part,
+                GhostB9Subtypes.Resolve(part, SnapshotPart(("shell", "tall"), ("cap", "domed")))));
+            Assert.Empty(GhostB9Subtypes.DisabledTransformNames(ToggleConfig(), null));
+        }
+
+        [Fact]
         public void HiddenTransformNames_TheUtilityWeightSizesHideNothing()
         {
             // Every size subtype lists the same transform, so the shown one always keeps it.

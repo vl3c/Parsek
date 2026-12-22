@@ -31,9 +31,11 @@ namespace Parsek
         {
             hiddenNames = null;
             List<B9ModuleSelection> selections = GhostB9Subtypes.Resolve(partConfig, partNode);
-            if (selections.Count == 0) return selections;
+            HashSet<string> disabled = GhostB9Subtypes.DisabledTransformNames(partConfig, selections);
+            if (selections.Count == 0 && disabled.Count == 0) return selections;
             HashSet<string> hidden = GhostB9Subtypes.HiddenTransformNames(
                 selections, DescendantTransformNames(modelRoot));
+            hidden.UnionWith(disabled);
             // The ghost's hide filter also matches a renderer's ancestors above the model root,
             // which B9 never touches: a B9 name equal to the model root's or an ancestor's would
             // hide the whole part, so those names are left out.

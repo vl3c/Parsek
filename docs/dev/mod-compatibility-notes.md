@@ -316,7 +316,9 @@ subtype does). Its `TEXTURE` nodes and its `MATERIAL` nodes' `FLOAT` and `TEXTUR
 material of the renderers they pick (`transform` = on the transform, `baseTransform` = on and below
 it, neither = the whole model); `currentTexture` is compared with the prefab's texture, and a property
 belongs to the first module that changes it. Station Parts' default surface (Insulated) and its white,
-metal and foil surfaces are such textures. B9 reads no compile-time reference: everything comes from
+metal and foil surfaces are such textures. `ModuleB9DisableTransform` switches the transforms it names
+off when the prefab loads, and only a shown subtype that lists one switches it back on; the ghost hides
+the same ones (cargo decals, spare end caps). B9 reads no compile-time reference: everything comes from
 the part config and the snapshot. Not modelled: `MODULE` rules and a `MATERIAL`'s `COLOR` (no mod of
 the harness installs uses one on a part; a subtype carrying either is flagged `skin-not-modelled:b9`
 by the parity sweep), and B9's tank / resource switching, which changes nothing visible.

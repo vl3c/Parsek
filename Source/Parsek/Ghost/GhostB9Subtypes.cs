@@ -174,6 +174,7 @@ namespace Parsek
     internal static class GhostB9Subtypes
     {
         internal const string ModuleName = "ModuleB9PartSwitch";
+        internal const string DisableModuleName = "ModuleB9DisableTransform";
         internal const string SubtypeNodeName = "SUBTYPE";
         internal const string SubtypeKey = "currentSubtype";
         internal const string ModuleIdKey = "moduleID";
@@ -256,6 +257,26 @@ namespace Parsek
                 if (!IsTransformShown(modules, name)) hidden.Add(name);
             }
             return hidden;
+        }
+
+        /// <summary>The transforms the part's <c>ModuleB9DisableTransform</c> modules switch off for
+        /// good. B9 does it when the prefab loads, so a shown subtype that lists the name switches it
+        /// back on.</summary>
+        internal static HashSet<string> DisabledTransformNames(ConfigNode partConfig, List<B9ModuleSelection> modules)
+        {
+            var disabled = new HashSet<string>(StringComparer.Ordinal);
+            foreach (ConfigNode module in ModuleNodes(partConfig, DisableModuleName))
+            {
+                foreach (string value in module.GetValues("transform"))
+                {
+                    string name = Trimmed(value);
+                    bool shown = name == null;
+                    for (int i = 0; !shown && modules != null && i < modules.Count; i++)
+                        shown = AnyMatch(modules[i].CurrentTransforms, name);
+                    if (!shown) disabled.Add(name);
+                }
+            }
+            return disabled;
         }
 
         /// <summary>B9's enable rule for one transform name, ANDed over modules.</summary>
@@ -464,12 +485,12 @@ namespace Parsek
             return index < snapModules.Count ? snapModules[index] : null;
         }
 
-        private static List<ConfigNode> ModuleNodes(ConfigNode part)
+        private static List<ConfigNode> ModuleNodes(ConfigNode part, string moduleName = ModuleName)
         {
             var list = new List<ConfigNode>();
             if (part == null) return list;
             foreach (ConfigNode m in part.GetNodes("MODULE"))
-                if (m != null && m.GetValue("name") == ModuleName) list.Add(m);
+                if (m != null && m.GetValue("name") == moduleName) list.Add(m);
             return list;
         }
 
