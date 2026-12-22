@@ -240,6 +240,8 @@ namespace Parsek
                             build.roboticInfos.AddRange(partRoboticInfos);
                             CollectServoFollowerInputs(build, build.nextPartIndex - 1, partNode, partRoboticInfos);
                         }
+                        GhostAttachedMeshes.ResolveNeighbourPids(
+                            partSynthesizedMotionInfos?.attachedMeshes, build.partNodes);
                         if (partSynthesizedMotionInfos != null)
                             MergeSynthesizedMotionInfos(build.synthesizedMotionInfos, partSynthesizedMotionInfos);
                         if (partColorChangerInfos != null)
@@ -331,6 +333,11 @@ namespace Parsek
             {
                 if (sink.modClips == null) sink.modClips = new List<ModClipGhostInfo>();
                 sink.modClips.AddRange(part.modClips);
+            }
+            if (part.attachedMeshes != null)
+            {
+                if (sink.attachedMeshes == null) sink.attachedMeshes = new List<AttachedMeshGhostInfo>();
+                sink.attachedMeshes.AddRange(part.attachedMeshes);
             }
         }
 
@@ -1600,6 +1607,9 @@ namespace Parsek
             if (hasModPartModules)
                 BuildModPartClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
                     partName, deployableInfo, heatInfo, lightInfo, colorChangerInfos, ref synthesizedMotionInfos);
+            if (hasModPartModules)
+                BuildAttachedMeshes(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
+                    partName, ref synthesizedMotionInfos);
 
             // Procedural fairings: stock-built panel shell + stock truss / cap visibility rule
             fairingInfo = BuildFairingVisual(partNode, prefab, modelNode.transform, persistentId, partName);
