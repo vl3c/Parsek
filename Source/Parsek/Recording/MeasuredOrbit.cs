@@ -540,7 +540,8 @@ namespace Parsek
         {
             /// <summary>Not an engine or RCS event.</summary>
             None = 0,
-            /// <summary>Starts a span (a module already firing keeps its start).</summary>
+            /// <summary>Starts a span (a module already firing keeps its start; an activation of a
+            /// module already left on is a restatement and is not read).</summary>
             Open,
             /// <summary>Changes nothing but the span's last event while it is open.</summary>
             Keep,
@@ -571,11 +572,17 @@ namespace Parsek
         /// in one second at 21772, then silent until 23121, with no <c>RCSStopped</c>). Such a
         /// module's points keep only the 2 s event clearance, as before.</para>
         ///
-        /// <para>A span with no closing event ends at its module's last event: the current
-        /// recorder closes every firing when the thrusters go quiet, when the toggle goes off and
-        /// at every recording stop (its terminal events), so a missing close is a cut it did not
-        /// write, and reading it as firing to the end of the line would drop every later coast.
-        /// The result is sorted by start and not merged (the reader merges). Pure.</para>
+        /// <para>A span with no closing event ends at its module's last event. The recorder
+        /// closes a firing when the module goes quiet and at every recording stop, but a part that
+        /// leaves the vessel while firing (a stage dropped before burnout) is dropped with no event
+        /// (<c>FlightRecorder.PruneDepartedTrackingKeys</c>); reading it as firing to the end of the
+        /// line would drop every later coast. Such a module stays "on" in the events, so every later
+        /// optimizer cut writes its activation again
+        /// (<c>RecordingOptimizer.BuildTransientStateSeeds</c>). An activation of a module already
+        /// left on therefore only restates it: it neither opens a span nor moves the end of one, so
+        /// a cut never changes the spans. A real firing across a cut still runs to its own throttle
+        /// and stop events. The result is sorted by start and not merged (the reader merges).
+        /// Pure.</para>
         /// </summary>
         internal static List<FiringSpan> BuildFiringSpans(IEnumerable<PartEvent> events)
         {
@@ -597,11 +604,22 @@ namespace Parsek
             });
             // Per open module: its span's start and its last event.
             var open = new Dictionary<FiringKey, FiringSpan>();
+            // Modules left on: activated (an RCS toggle at power 0 included), not stopped since.
+            var leftOn = new HashSet<FiringKey>();
             for (int i = 0; i < ordered.Count; i++)
             {
                 PartEvent e = ordered[i].Value;
                 FiringEdge edge = ReadFiringEdge(e, out bool rcs);
                 var key = new FiringKey(rcs, e.partPersistentId, e.moduleIndex);
+                bool activation = e.eventType == PartEventType.EngineIgnited
+                    || e.eventType == PartEventType.RCSActivated;
+                if (edge == FiringEdge.Close)
+                    leftOn.Remove(key);
+                else if (edge == FiringEdge.Open || activation)
+                {
+                    bool wasOn = !leftOn.Add(key);
+                    if (activation && wasOn) continue;
+                }
                 bool isOpen = open.TryGetValue(key, out FiringSpan span);
                 switch (edge)
                 {

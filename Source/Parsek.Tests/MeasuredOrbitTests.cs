@@ -692,9 +692,9 @@ namespace Parsek.Tests
         }
 
         // catches: a firing with no stop event dropped (its middle measured as coast again), or
-        // read as firing to the end of the line. The current recorder closes every firing,
-        // its recording stops included, so a missing stop is a cut it did not write, and every
-        // coast after it would be lost.
+        // read as firing to the end of the line: a part that leaves the vessel while firing gets
+        // no stop event (FlightRecorder.PruneDepartedTrackingKeys), and every coast after it
+        // would be lost.
         [Fact]
         public void SpanWithNoStopEvent_EndsAtItsLastEvent()
         {
@@ -743,6 +743,39 @@ namespace Parsek.Tests
             Assert.Single(spans);
             Assert.Equal(1010.0, spans[0].StartUT);
             Assert.Equal(1060.0, spans[0].EndUT);
+        }
+
+        // catches: an optimizer cut read as firing. RecordingOptimizer.BuildTransientStateSeeds
+        // writes the activation of every module left on again at each cut, so a stage dropped
+        // while burning (no shutdown is ever written) spanned from its ignition to the line's
+        // last cut, and an older recording's silent RCS opened a span at the cut. A real firing
+        // across a cut still runs to its stop, and a stopped module opens again.
+        [Fact]
+        public void ActivationOfAModuleLeftOn_OnlyRestatesIt()
+        {
+            var events = new[]
+            {
+                // The dropped stage: one real event, then the seeds of two cuts.
+                Ev(1001, PartEventType.EngineIgnited, pid: 1, value: 1f),
+                Ev(1200, PartEventType.EngineIgnited, pid: 1, value: 1f),
+                Ev(1900, PartEventType.EngineIgnited, pid: 1, value: 1f),
+                // The older recorder's RCS toggle, then a cut.
+                Ev(1010, PartEventType.RCSActivated, pid: 2, value: 0f),
+                Ev(1050, PartEventType.RCSThrottle, pid: 2, value: 0.013f),
+                Ev(1200, PartEventType.RCSActivated, pid: 2, value: 0.013f),
+                Ev(1900, PartEventType.RCSActivated, pid: 2, value: 0.013f),
+                // Burning across the first cut, stopped, lit again.
+                Ev(1190, PartEventType.EngineIgnited, pid: 3, value: 1f),
+                Ev(1200, PartEventType.EngineIgnited, pid: 3, value: 1f),
+                Ev(1220, PartEventType.EngineShutdown, pid: 3),
+                Ev(1300, PartEventType.EngineIgnited, pid: 3, value: 1f),
+                Ev(1310, PartEventType.EngineThrottle, pid: 3, value: 0f),
+                Ev(1320, PartEventType.EngineThrottle, pid: 3, value: 0.5f),
+                Ev(1330, PartEventType.EngineShutdown, pid: 3),
+            };
+            Assert.Equal(new[] { "1001-1001", "1190-1220", "1300-1310", "1320-1330" },
+                MeasuredOrbit.BuildFiringSpans(events).Select(s => string.Format(
+                    CultureInfo.InvariantCulture, "{0:F0}-{1:F0}", s.StartUT, s.EndUT)));
         }
 
         // catches: a stop with no start opening a span, a positive RCS throttle opening one or
@@ -959,18 +992,13 @@ namespace Parsek.Tests
         // The gate measures each coast as the analyzer does: clear of the engine and RCS events
         // and outside every firing span (MeasuredOrbit.BuildFiringSpans), so the middle of a
         // steady RCS burn is never read as coast (todo MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN, the
-        // tug's two transfer burns in station-phasing-recorded, lane PHC-0). A checkpoint checks a
-        // measured pair only when no firing span lies between them: across a burn the two
-        // describe different orbits. Such a pair is not compared, and the set is pinned exactly:
-        // a change that moves a pair across a burn reds here. The two station-phasing-recorded
-        // "before" / "after" rows are the todo's; the 7788 "before" row still reads the orbit
-        // after the burns as the coast's start orbit (todo MEASURED-COAST-HOLDS-A-FIRING).
+        // tug's two transfer burns in station-phasing-recorded, lane PHC-0). Every pair is
+        // compared. A pair may read outside only when a firing span lies between it and its
+        // checkpoint: across a burn the two describe different orbits. Those rows are pinned
+        // exactly, both the todo's: the 7788 "before" row still reads the orbit after the burns as
+        // the coast's start orbit (todo MEASURED-COAST-HOLDS-A-FIRING).
         private static readonly string[] KnownBurnBetweenRows =
         {
-            "bdock-relative-recorded be48cb1e00854ae99cb77045cd996d56 Kerbin 7578.3-7709.7 before",
-            "bdock-relative-recorded be48cb1e00854ae99cb77045cd996d56 Kerbin 8290.5-8638.7 before",
-            "eve-gilly-recorded d10ac112aec2465b80ed4386f98d526b Eve 15769834.9-15769960.8 before",
-            "mun-landing-recorded-v4 b0c318450d144f8bade95a51f19ca011 Mun 22690.8-22843.0 before",
             "station-phasing-recorded bb1348c6f8c54dc48471d47b4fe550af Kerbin 2952.6-3067.1 after",
             "station-phasing-recorded bb1348c6f8c54dc48471d47b4fe550af Kerbin 7788.4-8394.9 before",
         };
@@ -998,7 +1026,7 @@ namespace Parsek.Tests
             output.WriteLine("refusals: " + string.Join(", ",
                 tally.Refusals.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => k.Key + " " + k.Value)));
             foreach (string f in tally.Failures) output.WriteLine("OUT " + f);
-            foreach (string f in tally.BurnBetween) output.WriteLine("BURN BETWEEN (not compared) " + f);
+            foreach (string f in tally.BurnBetween) output.WriteLine("OUT ACROSS A BURN " + f);
 
             Assert.True(tally.Comparisons >= 30, "the gate compared only " + tally.Comparisons + " coasts");
             Assert.True(tally.Outside == 0, string.Join("\n", tally.Failures));
@@ -1047,18 +1075,14 @@ namespace Parsek.Tests
                 if (hasBefore)
                 {
                     TryCheckpointBeside(secs[first - 1], body, true, out OrbitSegment cp);
-                    if (coast.HasFirst && FiresBetween(spans, start, coast.First.StartUT))
-                        tally.BurnBetween.Add(where + " before");
-                    else
-                        Judge(coast.HasFirst, coast.First, coast.FirstRefusal, cp, where + " before", body, tally);
+                    Judge(coast.HasFirst, coast.First, coast.FirstRefusal, cp, where + " before", body, tally,
+                        coast.HasFirst && FiresBetween(spans, start, coast.First.StartUT));
                 }
                 if (hasAfter)
                 {
                     TryCheckpointBeside(secs[last + 1], body, false, out OrbitSegment cp);
-                    if (coast.HasLast && FiresBetween(spans, coast.Last.EndUT, end))
-                        tally.BurnBetween.Add(where + " after");
-                    else
-                        Judge(coast.HasLast, coast.Last, coast.LastRefusal, cp, where + " after", body, tally);
+                    Judge(coast.HasLast, coast.Last, coast.LastRefusal, cp, where + " after", body, tally,
+                        coast.HasLast && FiresBetween(spans, coast.Last.EndUT, end));
                 }
             }
         }
@@ -1068,7 +1092,7 @@ namespace Parsek.Tests
             => spans.Any(s => s.StartUT < b && s.EndUT > a);
 
         private static void Judge(bool has, MeasuredOrbit.Elements m, string refusal, OrbitSegment cp,
-            string where, string body, GateTally tally)
+            string where, string body, GateTally tally, bool burnBetween)
         {
             if (!has)
             {
@@ -1079,6 +1103,11 @@ namespace Parsek.Tests
             tally.Comparisons++;
             tally.ByBody[body] = tally.ByBody.TryGetValue(body, out int c) ? c + 1 : 1;
             Errors e = Compare(m, cp);
+            if (!e.Within && burnBetween)
+            {
+                tally.BurnBetween.Add(where);
+                return;
+            }
             double apsisRel = Math.Max(e.PeRel, double.IsNaN(e.ApRel) ? 0.0 : e.ApRel);
             if (apsisRel > tally.WorstApsisRel) { tally.WorstApsisRel = apsisRel; tally.WorstApsisWhere = where; }
             if (e.Inc > tally.WorstInc) { tally.WorstInc = e.Inc; tally.WorstIncWhere = where; }

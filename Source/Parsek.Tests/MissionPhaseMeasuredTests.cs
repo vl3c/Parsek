@@ -878,6 +878,44 @@ namespace Parsek.Tests
             Assert.Empty(plan.MeasureRefusals);
         }
 
+        // catches: the coasts after a stage dropped while still burning lost to its firing span.
+        // The recorder writes no shutdown for a part that leaves firing, so the real optimizer cut
+        // writes its ignition again at the cut (RecordingOptimizer.BuildTransientStateSeeds); read
+        // as firing, that span ran from the launch to the cut and the first coast had no point
+        // left. Cut or not, both coasts are measured.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void StageDroppedWhileBurning_LaterCut_CoastsStayMeasured(bool cut)
+        {
+            const uint droppedStage = 811;
+            Recording r = new ProfilePiece("dropped-stage").Launch()
+                .Sec(SegmentEnvironment.Atmospheric, 0, 100, alt0: 70, alt1: 70000)
+                .Sec(SegmentEnvironment.ExoPropulsive, 100, 150, alt0: 70000, alt1: 100000)
+                .PartEvent(1, PartEventType.EngineIgnited, droppedStage, 1f)
+                .Decouple(60)
+                .Engine(61, 150)
+                .Points(SegmentEnvironment.ExoBallistic, Sampled(Conic("Kerbin", 100000, 120000, 150), 150, 450))
+                .Sec(SegmentEnvironment.ExoPropulsive, 450, 480, alt0: 100000, alt1: 100000)
+                .Engine(450, 480)
+                .Points(SegmentEnvironment.ExoBallistic, Sampled(Conic("Kerbin", 100000, 300000, 480), 480, 900))
+                .Ends(TerminalState.Orbiting).Build();
+            var pieces = new List<Recording> { r };
+            if (cut)
+            {
+                Recording tail = RecordingOptimizer.SplitAtSection(r, r.TrackSections.FindIndex(s => s.startUT == 450));
+                tail.TerminalStateValue = r.TerminalStateValue;
+                r.TerminalStateValue = null;
+                pieces.Add(tail);
+                Assert.Contains(tail.PartEvents, e => e.eventType == PartEventType.EngineIgnited
+                    && e.partPersistentId == droppedStage && e.ut == 450);
+            }
+
+            PhasePlan plan = Analyze(pieces.ToArray());
+            Assert.Equal(2, plan.MeasureAttempts);
+            Assert.Equal(2, plan.Measured);
+        }
+
         [Fact]
         public void Refusal_UnderSurface()
         {

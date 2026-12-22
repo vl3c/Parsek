@@ -1894,11 +1894,16 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   current recorder writes it only inside an activated firing, and an older recorder's
   `RCSActivated` at power 0 (the RCS action group going on) and 0.05-step powers say when a burst
   began, never when it ended (fixture mun-landing-recorded's pod). A span with no closing event
-  ends at its module's last event. Split rule version 4 keeps its own frozen copy
+  ends at its module's last event: a part that leaves the vessel while firing (a stage dropped
+  before burnout) gets no stop event, and the module stays "on", so every later optimizer cut
+  writes its activation again (`RecordingOptimizer.BuildTransientStateSeeds`). An activation of a
+  module already left on is therefore a restatement: it neither opens a span nor moves the end of
+  one, and a cut never changes the spans (row independence, 4.1). In player terms: dropping a
+  stage that is still burning never costs a later coast its orbit. Split rule version 4 keeps its own frozen copy
   (`SplitRuleV4.Measured.cs`), which does not read spans. In a recording from 1.0.0 to 1.0.3 (the
   toggle-based RCS recorder) an `RCSActivated` with power whose firing faded under the 0.05 step
-  stays open to the module's next event: points are dropped and a measurement may be refused,
-  never misread. Not changed: a coast that holds a firing is still one coast, and a pair may
+  stays open to the module's next throttle or stop event: points are dropped and a measurement may
+  be refused, never misread. A part that leaves while firing and docks back later can do the same. Not changed: a coast that holds a firing is still one coast, and a pair may
   straddle a short firing (todo MEASURED-COAST-HOLDS-A-FIRING).
 - Tier: `ProfileEvidenceTier.Measured` sits between `Inferred` and `Stored` (a burn's tier is the
   weaker side). `ProfileOrbit` carries `HasMeasured` / `Measured` (no node, argument of periapsis
