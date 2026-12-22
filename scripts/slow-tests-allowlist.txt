@@ -22,10 +22,11 @@
 Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_EdgeTable_ProfileEdgesAgainstRowBoundaries	11.69
 Parsek.Tests.SplitRuleV4FixtureAlignmentTests.R8_PassTime_ForcedVersion3AgainstVersion4AndASecondPass	10.39
 Parsek.Tests.SplitRuleV4FixtureAlignmentTests.RowCounts_ForcedVersion3AgainstVersion4_EveryFixtureWithItsSnapshots	10.39
-# Pinned 2026-12-22 from a GitHub-hosted run: 11.39 s in its shard, 10.99 s on its own.
-Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_R9_NoRowBoundaryInsideAPredictedTail	11.39
 #
 # The eleven grep-audit gates that run pwsh where it is on PATH were pinned here
 # (10 to 45 s on GitHub's hosted runners) until 2026-12-22: their scripts now skip
 # a file whose whole text holds no hit (scripts/grep-audit-lib.ps1), 1 to 3 s each on
 # the 4-core cloud box.
+# Pinned again 2026-12-22: 11.6 s in the suite and 10.9 s on its own on a GitHub hosted
+# runner (PR 3399), 11.4 s and 11.0 s on another branch.
+Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_R9_NoRowBoundaryInsideAPredictedTail	11.59
