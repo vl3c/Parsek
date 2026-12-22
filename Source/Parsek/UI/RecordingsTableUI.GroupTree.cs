@@ -129,7 +129,7 @@ namespace Parsek
                 GUI.SetNextControlName("GrpRename");
                 renamingGroupText = GUILayout.TextField(renamingGroupText, rowTextField,
                     GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
-                activeRenameRect = GUILayoutUtility.GetLastRect();
+                EditFieldClickAway.CaptureLastControl(ref activeRenameRect);
 
                 if (!renamingGroupFocused)
                 {

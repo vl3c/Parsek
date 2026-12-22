@@ -2007,6 +2007,47 @@ namespace Parsek.Tests
                     assignedVesselName: null));
         }
 
+        private static KerbalsPresentation.RosterKerbal LostKerbal(string name)
+        {
+            KerbalsPresentation.RosterKerbal k = Kerbal(name, "Pilot");
+            k.LostInStock = true;
+            return k;
+        }
+
+        // catches: a kerbal the Astronaut Complex lists as lost reading Available here, folded
+        // away with the free crew, because no recorded flight holds his loss.
+        [Fact]
+        public void AKerbalOnlyStockLostReadsLost_AndIsListed()
+        {
+            KerbalsPresentation.RosterRowSet set = Roster(new List<KerbalsPresentation.RosterKerbal>
+                { LostKerbal("Jebediah Kerman"), Kerbal("Bob Kerman", "Scientist") });
+
+            KerbalsPresentation.RosterRow jeb = set.Involved.Single();
+            Assert.Equal("Jebediah Kerman", jeb.Name);
+            Assert.Equal("Lost", jeb.StatusText);
+            Assert.Equal(KerbalsPresentation.LostOutsideTimelineText, jeb.StatusTooltipText);
+            Assert.Equal("Bob Kerman", set.Plain.Single().Name);
+        }
+
+        // The ledger's own answers say more, so a stock loss never replaces one.
+        [Fact]
+        public void AStockLossComesAfterTheLedgersAnswers()
+        {
+            KerbalsPresentation.RosterRowSet reserved = Roster(
+                new List<KerbalsPresentation.RosterKerbal> { LostKerbal("Jebediah Kerman") },
+                JebCoveredByLars(), JebReserved());
+            Assert.Equal(KerbalsPresentation.RosterStatus.Reserved, Find(reserved, "Jebediah Kerman").Status);
+
+            KerbalsPresentation.RosterRowSet retired = Roster(
+                new List<KerbalsPresentation.RosterKerbal> { LostKerbal("Hanley Kerman") },
+                retired: new List<string> { "Hanley Kerman" });
+            Assert.Equal(KerbalsPresentation.RosterStatus.Retired, Find(retired, "Hanley Kerman").Status);
+
+            Assert.Equal(KerbalsPresentation.RosterStatus.Lost, KerbalsPresentation.ClassifyStatus(
+                "Lars Kerman", false, false, null, KerbalsWindowUI.ChainMemberStatus.Active, null,
+                lostInStock: true));
+        }
+
         // PROBE F: a retired chain member is not a stand-in either, and his row is not
         // expandable - the two halves of the same finding.
         [Fact]

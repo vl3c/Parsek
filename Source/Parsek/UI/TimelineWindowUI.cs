@@ -156,7 +156,6 @@ namespace Parsek
         // as it had before the columns.
         internal const float MinWindowWidth = 730f;
         internal const float MinWindowHeight = 150f;
-        private const float ApproxRowHeight = 20f;
         // The time column fits the widest label the list actually draws (owner request
         // 2026-12-12: KSP's compact date without its commas, sized by the longest date in
         // the list, so the event text gains the room; the window keeps its width): the widest
@@ -380,12 +379,7 @@ namespace Parsek
         /// pass, for <c>UiAction op=state key=preset</c>.
         ///
         /// <para>Goes through <see cref="ApplyTimeRangePreset"/> - the SAME method the button
-        /// calls - so the clamp to the slider bounds and the stored preset name are the
-        /// production ones. The slider bounds themselves are only computed inside
-        /// <see cref="DrawTimeRangeFilterBar"/>, so a preset applied before this window's
-        /// first draw clamps against the un-initialised (zero) bounds; the seam's own
-        /// one-drawn-frame settle is what makes that a non-issue in a census lane, which
-        /// opens the window first.</para>
+        /// calls - so the range and the stored preset name are the production ones.</para>
         /// </summary>
         internal void ApplyTimeRangePresetForTesting(string presetName, double currentUT)
             => ApplyTimeRangePreset(parentUI?.TimeRangeFilter, presetName, currentUT);
@@ -602,11 +596,13 @@ namespace Parsek
             {
                 float x = mainWindowRect.x - (DefaultWindowWidth + 10f);
                 if (x < 0) x = mainWindowRect.x + mainWindowRect.width + 10;
-                float height = Math.Max(600f, mainWindowRect.height);
+                float height = WideWindowLayout.CapFirstOpenHeight(
+                    Math.Max(600f, mainWindowRect.height), mainWindowRect.y,
+                    ParsekUiScale.ScaledScreenHeight, MinWindowHeight);
                 timelineWindowRect = new Rect(x, mainWindowRect.y, DefaultWindowWidth, height);
                 var ic = System.Globalization.CultureInfo.InvariantCulture;
                 ParsekLog.Verbose("UI",
-                    $"Timeline window initial position: x={x.ToString("F0", ic)} y={mainWindowRect.y.ToString("F0", ic)} (mainWindow.x={mainWindowRect.x.ToString("F0", ic)})");
+                    $"Timeline window initial position: x={x.ToString("F0", ic)} y={mainWindowRect.y.ToString("F0", ic)} h={height.ToString("F0", ic)} (mainWindow.x={mainWindowRect.x.ToString("F0", ic)})");
             }
 
             ParsekUI.HandleResizeDrag(ref timelineWindowRect, ref isResizingTimelineWindow,
@@ -672,19 +668,61 @@ namespace Parsek
             bool windowWasOpen = showTimelineWindow;
             if (!windowWasOpen)
                 showTimelineWindow = true;
-            // A RecordingStart row has no career category, so a Career view would filter
-            // the target out; fall back to Overview, which always shows it.
-            bool leftCareerView = IsCareerCategoryView(tierFilterMode);
-            if (leftCareerView)
-                SelectView(TimelineTierFilterMode.Overview);
-            pendingScrollTarget = TimelineScrollTarget.ForRecording(recordingId);
+            // [ERS-routed] The rows come from the same set (BuildFromLiveState).
+            Recording row = TimelineRecordingJump.Resolve(
+                recordingId, EffectiveState.ComputeERS(), out TimelineRecordingJump.Match match);
+            string opened = row != null ? ShowStartRow(row) : "none";
+            pendingScrollTarget = TimelineScrollTarget.ForRecording(
+                row != null ? row.RecordingId : recordingId);
             // The cross-link names its own row, so it wins over the open scroll.
             bool droppedOpenScroll = openScrollPending;
             openScrollPending = false;
             ParsekLog.Verbose("Timeline",
                 $"Cross-link: scroll requested for recordingId={recordingId} "
-                + $"(windowWasOpen={windowWasOpen}, leftCareerView={leftCareerView}, "
-                + $"droppedOpenScroll={droppedOpenScroll})");
+                + $"(windowWasOpen={windowWasOpen}, row={row?.RecordingId ?? "(none)"}, match={match}, "
+                + $"filtersOpened={opened}, droppedOpenScroll={droppedOpenScroll})");
+        }
+
+        /// <summary>
+        /// Opens whichever filter hides <paramref name="row"/>'s start row and leaves the others:
+        /// the player asked for that row by name. Returns what it opened, for the log.
+        /// </summary>
+        private string ShowStartRow(Recording row)
+        {
+            var opened = new List<string>();
+            TimelineTierFilterMode view = ResolveViewForStartRow(
+                tierFilterMode, TimelineRecordingJump.IsEvaRecording(row));
+            if (view != tierFilterMode)
+            {
+                opened.Add("view:" + tierFilterMode + "->" + view);
+                SelectView(view);
+            }
+            if (!showRecordingEntries)
+            {
+                opened.Add("Recordings");
+                showRecordingEntries = true;
+            }
+            TimeRangeFilterState range = parentUI?.TimeRangeFilter;
+            if (range != null && range.IsActive
+                && !TimeRangeFilterLogic.IsUTInRange(row.StartUT, range.MinUT, range.MaxUT))
+            {
+                opened.Add("range:" + (range.ActivePresetName ?? CustomRangeButtonName));
+                range.Clear();
+                ResetTimeRangeSliders();
+            }
+            return opened.Count > 0 ? string.Join("+", opened.ToArray()) : "none";
+        }
+
+        /// <summary>
+        /// The view a jump to a flight's start row draws in: the one on screen when it lists every
+        /// start row, else Overview; an EVA's start row is listed by Details only.
+        /// </summary>
+        internal static TimelineTierFilterMode ResolveViewForStartRow(
+            TimelineTierFilterMode current, bool isEva)
+        {
+            if (current == TimelineTierFilterMode.Details || isEva)
+                return TimelineTierFilterMode.Details;
+            return TimelineTierFilterMode.Overview;
         }
 
         /// <summary>
@@ -835,10 +873,8 @@ namespace Parsek
                 LoadWarpInputs();
 
             // Commit an in-progress warp field edit when the user clicks outside its box.
-            if (Event.current.type == EventType.MouseDown
-                && warpFocusedField != WarpField.None
-                && warpEditRect.width > 0
-                && !warpEditRect.Contains(Event.current.mousePosition))
+            if (warpFocusedField != WarpField.None
+                && EditFieldClickAway.IsPressOutside(warpEditRect))
             {
                 CommitWarpField();
             }
@@ -1085,13 +1121,12 @@ namespace Parsek
             {
                 GUI.SetNextControlName(controlName);
                 GUILayout.TextField(committedValue.ToString(ic), GUILayout.Width(WarpInputWidth));
-                Rect r = GUILayoutUtility.GetLastRect();
                 if (GUI.GetNameOfFocusedControl() == controlName)
                 {
                     // This field just gained focus: seed the draft from the committed value.
                     warpFocusedField = kind;
                     warpEditDraft = committedValue.ToString(ic);
-                    warpEditRect = r;
+                    warpEditRect = default;
                 }
             }
             else
@@ -1104,7 +1139,7 @@ namespace Parsek
 
                 GUI.SetNextControlName(controlName);
                 string newText = GUILayout.TextField(warpEditDraft, GUILayout.Width(WarpInputWidth));
-                warpEditRect = GUILayoutUtility.GetLastRect();
+                EditFieldClickAway.CaptureLastControl(ref warpEditRect);
                 if (newText != warpEditDraft) warpEditDraft = newText;
 
                 if (submit) { CommitWarpField(); Event.current.Use(); }
@@ -1853,14 +1888,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The preset button's own click body: resolve the named range, clamp it to the
-        /// slider bounds so the filter never runs outside the data, store it under the
+        /// The preset button's own click body: resolve the named range, store it under the
         /// preset name and move the thumbs.
+        ///
+        /// <para>The filter holds the range as named. Only the thumbs are clamped to the slider
+        /// bounds: those cover the recordings alone, and the list also holds career rows from
+        /// before the first flight and after the last one.</para>
         ///
         /// <para>Extracted from <see cref="DrawPresetButton"/> so the automation-only
         /// <c>UiAction op=state key=preset</c> applier runs THIS body rather than a copy:
-        /// the clamp is what makes a preset agree with the sliders, and a seam that
-        /// re-implemented it would photograph a filter no button can produce. Callable
+        /// a seam that re-implemented it would photograph a filter no button can produce. Callable
         /// outside the draw pass - it touches the filter state and two floats, nothing
         /// IMGUI.</para>
         /// </summary>
@@ -1881,16 +1918,18 @@ namespace Parsek
                 ParsekLog.Verbose("UI", "Time-range filter: cleared (All)");
                 return;
             }
-            // Clamp to slider bounds so we don't filter outside the data range
-            double clampedMin = System.Math.Max(minUT, sliderBoundMin);
-            double clampedMax = System.Math.Min(maxUT, sliderBoundMax);
-            if (clampedMax < clampedMin) clampedMax = clampedMin;
-            filter.SetRange(clampedMin, clampedMax, name);
-            sliderMin = (float)clampedMin;
-            sliderMax = (float)clampedMax;
+            filter.SetRange(minUT, maxUT, name);
+            sliderMin = ClampToSliderBounds(minUT);
+            sliderMax = ClampToSliderBounds(maxUT);
             ParsekLog.Verbose("UI", $"Time-range filter: preset '{name}' " +
-                $"[{TimeRangeFilterLogic.FormatSliderLabel(clampedMin)} - " +
-                $"{TimeRangeFilterLogic.FormatSliderLabel(clampedMax)}]");
+                $"[{TimeRangeFilterLogic.FormatSliderLabel(minUT)} - " +
+                $"{TimeRangeFilterLogic.FormatSliderLabel(maxUT)}]");
+        }
+
+        private float ClampToSliderBounds(double ut)
+        {
+            if (ut < sliderBoundMin) return sliderBoundMin;
+            return ut > sliderBoundMax ? sliderBoundMax : (float)ut;
         }
 
         private void DrawEntryList()
@@ -1913,20 +1952,16 @@ namespace Parsek
 
             GUILayout.Space(5);
 
-            // Handle pending cross-link scroll: find the target row index
-            // before entering the scroll view so we can set the scroll position
-            if (!pendingScrollTarget.IsEmpty && cachedTimeline != null)
+            // Pending cross-link scroll: the target's index among the drawn rows, found on the
+            // Repaint that then measures that row's top (Layout hands out dummy rects).
+            int crossLinkRow = -1;
+            float crossLinkRowTop = float.NaN;
+            TimelineScrollTarget target = pendingScrollTarget;
+            if (!target.IsEmpty && Event.current.type == EventType.Repaint)
             {
-                TimelineScrollTarget target = pendingScrollTarget;
-                int scrollTargetRow = FindScrollTargetRow(
+                crossLinkRow = FindScrollTargetRow(
                     cachedTimeline, e => IsEntryVisible(e, currentUT), target, currentUT);
-                if (scrollTargetRow >= 0)
-                {
-                    timelineScrollPos.y = scrollTargetRow * ApproxRowHeight;
-                    ParsekLog.Verbose("Timeline",
-                        $"Cross-link: scrolled to row {scrollTargetRow} for {target.Describe()}");
-                }
-                else
+                if (crossLinkRow < 0)
                 {
                     // E14: stale id (recording purged, subject outside the time range or
                     // visibility filter, etc.). The pending target is still cleared below,
@@ -2000,6 +2035,8 @@ namespace Parsek
 
                 bool isFuture = entry.UT > currentUT;
                 DrawEntryRow(entry, i, isFuture, currentUT, showCountdownTime, drawRowCounts[r], r);
+                if (r == crossLinkRow)
+                    crossLinkRowTop = GUILayoutUtility.GetLastRect().y;
                 if (measureOpenScroll && !dividerDrawn)
                     openScrollRowTops.Add(GUILayoutUtility.GetLastRect().y);
                 if (measureRows)
@@ -2027,6 +2064,14 @@ namespace Parsek
                 measuredRowTops.AddRange(repaintRowTops);
                 measuredRowHeights.Clear();
                 measuredRowHeights.AddRange(repaintRowHeights);
+            }
+
+            if (!float.IsNaN(crossLinkRowTop))
+            {
+                timelineScrollPos.y = crossLinkRowTop;
+                ParsekLog.Verbose("Timeline",
+                    $"Cross-link: scrolled to row {crossLinkRow} for {target.Describe()} scrollY="
+                    + crossLinkRowTop.ToString("F0", System.Globalization.CultureInfo.InvariantCulture));
             }
 
             if (measureOpenScroll)

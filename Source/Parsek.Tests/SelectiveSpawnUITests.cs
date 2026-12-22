@@ -257,7 +257,21 @@ namespace Parsek.Tests
         public void FormatNextSpawnTooltip_NullCandidate()
         {
             string result = SelectiveSpawnUI.FormatNextSpawnTooltip(null, 100);
-            Assert.Equal("No nearby craft to spawn", result);
+            Assert.Equal("None of these craft can spawn right now; the Status column says why.", result);
+        }
+
+        [Fact]
+        public void WarpToNextTooltip_NamesTheBlockThatGreysTheButton()
+        {
+            var next = new NearbySpawnCandidate { vesselName = "Station", endUT = 160 };
+            // The drone's block wins, with or without a craft to warp to.
+            Assert.Equal(CameraDroneIdentity.BlockedHoverText,
+                SpawnControlUI.ResolveWarpToNextTooltip(true, next, 100));
+            Assert.Equal(CameraDroneIdentity.BlockedHoverText,
+                SpawnControlUI.ResolveWarpToNextTooltip(true, null, 100));
+            Assert.Equal(SelectiveSpawnUI.FormatNextSpawnTooltip(null, 100),
+                SpawnControlUI.ResolveWarpToNextTooltip(false, null, 100));
+            Assert.Contains("Station", SpawnControlUI.ResolveWarpToNextTooltip(false, next, 100));
         }
 
         // --- Proximity screen message ---

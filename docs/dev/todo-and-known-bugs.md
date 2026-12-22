@@ -60,7 +60,8 @@ Small items, listed only here ("once" = read once, not checked again):
   - The eight route findings LOG1-1 to LOG1-4 and LOG2-1 to LOG2-4 are filed by the supply route PRs that fix them. GAP4-1 (once): the window never shows "station off its recorded orbit"; `ApplyStationOffOrbitHold` writes to a struct copy, pass it by `ref`.
   - W11 of `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`: a drifting mission loop stops for good after launch 8192; `MissionPeriodicity.MaxScheduleSteps`.
 - Windows and upkeep
-  - GUI-6: Timeline, Test Runner and Mission Profile open taller than the screen at a high UI Scale. GUI-7 (once): Recordings, Timeline and Missions redo all work on every GUI event. GUI-11: greyed "Warp to Next Spawn" gives no or a wrong reason; `SpawnControlUI.cs` 597. GUI-12 (once): sorting by Phase, Launch site or # leaves the folders unsorted. GUI-13 (once): a second Diagnostics Report shows old sizes. GUI-14 (once): leftovers. GAP4-4 (once): a dead kerbal no recording lost shows as Available; `BuildRosterKerbal`.
+  - Done 2026-12-22 (reads checked first): GUI-6, windows open no taller than the room under their top edge (Test Runner, Logistics and Settings keep their minimum height); GUI-11, the greyed "Warp to Next Spawn" says why; GUI-12, folders sort by Launch site and # (not by Phase: a folder has no phase, its cell is blank); GUI-13, a second Diagnostics Report measures the sizes again; GAP4-4, a kerbal stock lists as dead or missing reads `Lost` in the Kerbals window.
+  - GUI-7 (once): Recordings, Timeline and Missions redo all work on every GUI event. GUI-14 (once): leftovers.
   - ARC-3 (once): the old flight preview can never start; see DEAD-CODE-TEST-ONLY-METHODS-PARKED. ARC-4 (once): this file and `autotest-status.md` need a scripted rotation. Refactors: `findings/ARC.md`.
 
 ---
@@ -343,11 +344,10 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## EDIT-FIELD-CLICK-AWAY: clicking inside a name you are editing closes the field, and opening a loop period changes its value [FILED 2026-12-22 from the project review, findings GUI-1 and GUI-2; windows, medium]
+## ~~EDIT-FIELD-CLICK-AWAY: clicking inside a name you are editing closes the field, and opening a loop period changes its value~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, findings GUI-1 and GUI-2; windows, medium]
 
-- Cause: the click-away test compares window coordinates with a rect taken inside the scroll view, on every event. The Missions and Settings period boxes commit the rounded display text: 45 s becomes 48 s.
-- Proof: test `GUI-2`; GUI-1 by reading.
-- Fix: one helper that captures on Repaint and tests in screen space (M); start the box with `FormatLoopPeriodEditStartText` or skip an unchanged commit (S).
+- Built: `UI/EditFieldClickAway.cs` takes the field's rect on Repaint in screen space and closes the field only on a left press outside it; the nine inline fields of Recordings, Missions, Timeline, Logistics and Settings use it. The Missions and Settings period boxes open with the exact stored value (`ParsekUI.FormatStoredLoopSeconds`) and an unchanged text writes nothing, so 45 s no longer becomes 48 s.
+- Tests: `EditFieldClickAwayTests` and its loop period cells. Owed, a look: rename a mission or a folder and click inside the text, with the UI Scale at 1 and above.
 
 ---
 
@@ -359,10 +359,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## TIMELINE-ROWS-NOT-FOUND: Timeline range presets hide Space Center actions, and the jump from Kerbals does not find flights with several legs [FILED 2026-12-22 from the project review, findings GUI-4 and GUI-5; Timeline, medium]
+## ~~TIMELINE-ROWS-NOT-FOUND: Timeline range presets hide Space Center actions, and the jump from Kerbals does not find flights with several legs~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, findings GUI-4 and GUI-5; Timeline, medium]
 
-- Cause: `TimelineWindowUI.ApplyTimeRangePreset` clamps to bounds taken from recordings only. Kerbals rows pass the last leg's id, but the Timeline has a row for the first leg only; filters and ranges hide it too.
-- Proof: tests `GUI-4`, `GUI-5`. Fix (S-M): do not clamp presets; for the jump resolve the mission's launch row, go to Overview with Recordings on and no range, scroll by measured rows.
+- Built: a preset keeps its real range and only the Custom sliders are held inside the recorded span. `Timeline/TimelineRecordingJump.cs` resolves a flight to its start row (same recording, chain, launch, then tree); the jump opens Overview or Details, the Recordings filter and the range only when they hide that row, and scrolls to the row's measured place.
+- Left: the Custom sliders still end where the recordings do. A last flight that ended before the range began shows an empty list, which is right.
+- Tests: `TimelineRecordingJumpTests`, `TimelineCareerFiltersTests`. Owed, a look: click a Flights row of a mission with several legs (`Cross-link: scrolled to row`).
 
 ---
 
@@ -404,10 +405,10 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## TS-MARKER-CLICK-DOES-NOT-FOCUS: clicking a looping ghost's plain marker in the Tracking Station does not move the camera [FILED 2026-12-22 from the project review, finding PAT-1; Tracking Station, medium]
+## ~~TS-MARKER-CLICK-DOES-NOT-FOCUS: clicking a looping ghost's plain marker in the Tracking Station does not move the camera~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, finding PAT-1; Tracking Station, medium]
 
-- Cause: `ParsekTrackingStation.OnAtmosphericMarkerClicked` (about 1393) passes the live time, which is outside a replayed flight.
-- Proof: by reading. Flight: click the marker of a loop in its launch phase. Fix (S): keep the last drawn marker position per recording and focus on that.
+- Built: the click hands over the place the marker was drawn at and the copy it belongs to. The camera target follows that copy while its marker is drawn and holds the last drawn place over the body when it stops; the recorded path is read only for a flight on the live clock (`DecideMarkerFocusSource`).
+- Tests: `TrackingStationControlSurfaceUITests`. Owed, a flight: no seam command clicks a plain marker, so a hand click on a looping flight in its launch phase (`Focused atmospheric Tracking Station ghost`).
 
 ---
 

@@ -477,8 +477,26 @@ namespace Parsek
                     return 0; // sorted by string comparison externally
                 case SortColumn.Index:
                 default:
-                    return -1; // groups before recordings in insertion-order sort
+                {
+                    // Groups before recordings, among themselves by their earliest recording.
+                    int first = int.MaxValue;
+                    foreach (int idx in descendants)
+                        if (idx < first) first = idx;
+                    return first - committed.Count;
+                }
             }
+        }
+
+        /// <summary>
+        /// The text a folder row sorts by in a text column: the launch site its row shows (the
+        /// main recording's) under the Launch Site header, else the folder name.
+        /// </summary>
+        internal static string GetGroupSortName(string groupName, HashSet<int> descendants,
+            IReadOnlyList<Recording> committed, SortColumn column)
+        {
+            if (column != SortColumn.LaunchSite) return groupName;
+            int main = FindGroupMainRecordingIndex(descendants, committed);
+            return main >= 0 ? committed[main].LaunchSiteName ?? "" : "";
         }
 
         internal static int CompareRootItemsForSort(
@@ -491,6 +509,9 @@ namespace Parsek
                 cmp = string.Compare(aSortName, bSortName, StringComparison.OrdinalIgnoreCase);
             else
                 cmp = aSortKey.CompareTo(bSortKey);
+            // Folders of one launch site keep one order: the list sort is not a stable one.
+            if (cmp == 0 && column == SortColumn.LaunchSite && aIsGroup && bIsGroup)
+                cmp = string.Compare(aGroupName, bGroupName, StringComparison.OrdinalIgnoreCase);
             return ascending ? cmp : -cmp;
         }
     }

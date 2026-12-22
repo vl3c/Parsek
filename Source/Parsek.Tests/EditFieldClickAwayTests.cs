@@ -1,0 +1,137 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Security;
+using UnityEngine;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// The inline edit fields: a press inside the open field moves the caret, a press outside
+    /// commits, and closing a period field whose text was not touched leaves the stored seconds
+    /// alone (the shown text is rounded).
+    /// </summary>
+    [Collection("Sequential")]
+    public class EditFieldClickAwayTests : IDisposable
+    {
+        private const BindingFlags F = BindingFlags.NonPublic | BindingFlags.Instance;
+
+        public EditFieldClickAwayTests() { ParsekLog.SuppressLogging = true; }
+
+        public void Dispose()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        [Theory]
+        [InlineData(110f, 210f, false)]  // inside: the caret moves, the edit stays open
+        [InlineData(99f, 210f, true)]
+        [InlineData(110f, 231f, true)]
+        public void EndsEdit_OnlyForAPressOutsideTheField(float x, float y, bool expected)
+            => Assert.Equal(expected,
+                EditFieldClickAway.EndsEdit(new Rect(100f, 200f, 80f, 30f), new Vector2(x, y)));
+
+        [Fact]
+        public void EndsEdit_NeverBeforeTheFieldWasMeasured()
+            => Assert.False(EditFieldClickAway.EndsEdit(default(Rect), new Vector2(5f, 5f)));
+
+        [Fact]
+        public void AtScreenPoint_KeepsTheSizeAndMovesTheOrigin()
+        {
+            // A field 20 px into a list scrolled 400 px down: its content y is 900, on screen 700.
+            Rect r = EditFieldClickAway.AtScreenPoint(new Rect(20f, 900f, 60f, 22f), new Vector2(520f, 700f));
+            Assert.Equal(new Rect(520f, 700f, 60f, 22f), r);
+            Assert.False(EditFieldClickAway.EndsEdit(r, new Vector2(530f, 710f)));
+        }
+
+        /// <summary>GetLastRect answers a 1x1 dummy outside Repaint, so no window keeps an edit
+        /// field's rect from it directly.</summary>
+        [Fact]
+        public void EveryEditFieldRect_IsCapturedThroughTheHelper()
+        {
+            string ui = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "UI"));
+            string[] captures = Directory.GetFiles(ui, "*.cs").SelectMany(File.ReadAllLines)
+                .Where(l => l.Contains("EditFieldClickAway.CaptureLastControl(ref ")).ToArray();
+            Assert.True(captures.Length >= 9, "edit fields captured: " + captures.Length);
+            string[] raw = Directory.GetFiles(ui, "*.cs")
+                .SelectMany(p => File.ReadAllLines(p).Select(l => Path.GetFileName(p) + ": " + l.Trim()))
+                .Where(l => (l.Contains("EditRect =") || l.Contains("RenameRect ="))
+                    && l.Contains("GetLastRect()"))
+                .ToArray();
+            Assert.Empty(raw);
+        }
+
+        [Theory]
+        [InlineData(45.0, LoopTimeUnit.Sec)]
+        [InlineData(45.0, LoopTimeUnit.Min)]    // shown as 0.8 min, which is 48 s
+        [InlineData(5000.0, LoopTimeUnit.Hour)] // shown as 1.4 hr, which is 5040 s
+        [InlineData(30.0, LoopTimeUnit.Hour)]   // shown as 0.0 hr, below the shortest period
+        public void MissionPeriod_UntouchedEdit_KeepsTheStoredSeconds(double seconds, LoopTimeUnit unit)
+        {
+            var mission = new Mission("m", "t", "M") { LoopIntervalSeconds = seconds, LoopTimeUnit = unit };
+            CommitMission(mission, ParsekUI.FormatStoredLoopSeconds(seconds, unit));
+            Assert.Equal(seconds, mission.LoopIntervalSeconds, 3);
+        }
+
+        [Fact]
+        public void MissionPeriod_TypedValue_IsStored()
+        {
+            var mission = new Mission("m", "t", "M")
+                { LoopIntervalSeconds = 45, LoopTimeUnit = LoopTimeUnit.Min };
+            CommitMission(mission, "1.5");
+            Assert.Equal(90, mission.LoopIntervalSeconds, 3);
+        }
+
+        [Theory]
+        [InlineData(45f, LoopTimeUnit.Sec, null, 45.0)]
+        [InlineData(45f, LoopTimeUnit.Min, null, 45.0)]
+        [InlineData(5000f, LoopTimeUnit.Hour, null, 5000.0)]
+        [InlineData(45f, LoopTimeUnit.Min, "2", 120.0)]
+        public void SettingsAutoPeriod_StoresOnlyATypedValue(
+            float seconds, LoopTimeUnit unit, string typed, double expected)
+        {
+            var s = new ParsekSettings { autoLoopIntervalSeconds = seconds };
+            s.AutoLoopDisplayUnit = unit;
+            var window = new SettingsWindowUI(null);
+            typeof(SettingsWindowUI).GetField("settingsAutoLoopText", F)
+                .SetValue(window, typed ?? ParsekUI.FormatStoredLoopSeconds(seconds, unit));
+            RunCommit(() => typeof(SettingsWindowUI).GetMethod("CommitAutoLoopEdit", F)
+                .Invoke(window, new object[] { s }));
+            Assert.Equal(expected, (double)s.autoLoopIntervalSeconds, 3);
+        }
+
+        [Theory]
+        [InlineData(45.7, LoopTimeUnit.Sec, null, 45.7)] // shown as whole seconds
+        [InlineData(45.0, LoopTimeUnit.Min, null, 45.0)]
+        [InlineData(45.0, LoopTimeUnit.Min, "2", 120.0)]
+        public void RecordingPeriod_StoresOnlyATypedValue(
+            double seconds, LoopTimeUnit unit, string typed, double expected)
+        {
+            var rec = new Recording
+                { RecordingId = "r", VesselName = "V", LoopIntervalSeconds = seconds, LoopTimeUnit = unit };
+            var table = new RecordingsTableUI(null);
+            typeof(RecordingsTableUI).GetField("loopPeriodFocusedRi", F).SetValue(table, 0);
+            typeof(RecordingsTableUI).GetField("loopPeriodEditText", F).SetValue(table,
+                typed ?? RecordingsTableUI.FormatLoopPeriodEditStartText(seconds, unit));
+            RunCommit(() => typeof(RecordingsTableUI).GetMethod("CommitLoopPeriodEdit", F)
+                .Invoke(table, new object[] { new[] { rec } }));
+            Assert.Equal(expected, rec.LoopIntervalSeconds, 3);
+        }
+
+        private static void CommitMission(Mission mission, string text)
+            => typeof(MissionsWindowUI).GetMethod("CommitMissionLoopPeriod",
+                BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { mission, text });
+
+        // The keyboard-focus release after the write is a Unity call.
+        private static void RunCommit(Action commit)
+        {
+            try { commit(); }
+            catch (TargetInvocationException ex) when (ex.InnerException is SecurityException
+                || ex.InnerException is MissingMethodException) { }
+        }
+    }
+}

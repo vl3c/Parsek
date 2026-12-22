@@ -262,6 +262,16 @@ Not released yet.
   probe's first section starts at its separation. (PROFILE-STEP2-REVIEW-LEFTOVERS)
 - **Mission Profile shows flown time it cannot read at a flight's end as its own "In space" phase,**
   and rows with nothing under them have no fold triangle. (PROFILE-LAST-PHASE-SWALLOWS-POINTS-TAIL)
+- **Clicking inside a name or number you are editing no longer closes the field,** and opening a
+  loop period no longer changes its value. (EDIT-FIELD-CLICK-AWAY)
+- **The Timeline's Last Day, 7d, 30d and This Year keep Space Center actions** made after your last
+  flight, and a flight clicked in Kerbals is found and shown. (TIMELINE-ROWS-NOT-FOUND)
+- **A kerbal who died outside a recorded flight shows as Lost in the Kerbals window,** no longer
+  as Available.
+- **Recordings tab folders now sort by # and Launch Site too,** and windows open no taller than the
+  screen at a large UI Scale.
+- **The greyed "Warp to Next Spawn" button now says why,** and a second Diagnostics Report shows
+  the storage sizes of that moment.
 - **Hovering a long help text no longer widens a Parsek window,** and a window closed under the
   mouse no longer keeps time warp locked. (CTB-LOCK-LEFT-BY-A-CLOSED-WINDOW)
 
@@ -352,6 +362,8 @@ Not released yet.
 
 ### Map view and Tracking Station
 
+- **Clicking a looping ghost's own Parsek marker in the Tracking Station now moves the camera**
+  to where that ghost is drawn. (TS-MARKER-CLICK-DOES-NOT-FOCUS)
 - **A ghost shows one stock map icon from the pad to its orbit, landing or crash,** on the line it
   follows; a target on it moves to the ship it becomes. (MAP-ICON-WHOLE-LIFE-GHOST-VESSELS)
 - **A looped mission shows one map icon per replayed vessel,** the same one across its cuts and

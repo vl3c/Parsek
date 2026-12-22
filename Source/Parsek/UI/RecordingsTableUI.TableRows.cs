@@ -783,7 +783,7 @@ namespace Parsek
                 GUI.SetNextControlName("RecRename");
                 renamingRecordingText = GUILayout.TextField(renamingRecordingText, rowTextField,
                     GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
-                activeRenameRect = GUILayoutUtility.GetLastRect();
+                EditFieldClickAway.CaptureLastControl(ref activeRenameRect);
 
                 // Auto-focus once on first frame
                 if (!renamingRecordingFocused)

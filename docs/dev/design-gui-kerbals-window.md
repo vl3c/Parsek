@@ -152,6 +152,7 @@ stand-in gets one) carries his own members one level deeper. Not user-selectable
 | Lost | `Lost` / `Lost until <date>` | `KerbalSlot.OwnerPermanentlyGone`, or a loss hold (`KerbalsModule.IsLossHold`: a permanent death, or a death whose stock respawn is still pending). `Lost until <date>` names the respawn (`FormatLostUntilDate`) when one is pending and the text fits the cell |
 | Retired | `Retired` | in the retired set |
 | Reserved | `Reserved until <date>` / `Reserved: aboard <vessel>` / `Reserved: <mission>` / `Reserved` / `Reserved for <owner>` | a reservation in force NOW (`KerbalsModule.ActiveReservations`). A finite hold (a Recovered flight's end) reads `Reserved until <date>` (ruling 13). Otherwise the flight is `ResolveHoldFlight`: for an open-ended (`+inf`) hold the latest mission that ends Still aboard, else the latest-ending mission; `aboard <vessel>` when that mission ends with the kerbal aboard (vessel = its last segment's recorded vessel), the mission name otherwise, bare `Reserved` when the kerbal has no flight of his own; a composed text past `StatusCellMaxChars` falls back to `Reserved: still aboard` / `Reserved`. The `for <owner>` form only when the kerbal is a stand-in in someone else's chain |
+| Lost, by stock's list | `Lost` | the kerbal is Dead or Missing in the stock roster and nothing above says so (`RosterKerbal.LostInStock`): a crash that was never recorded, or one from before Parsek |
 | Stand-in | `Stand-in for <owner>` / `Stand-in for <owner> (aboard <vessel>)` / `(on EVA)` | the kerbal is the **ACTIVE** occupant of some OTHER kerbal's slot chain |
 | Assigned | `Assigned (<vessel>)` / `On EVA` | the kerbal is aboard a live vessel (ghost-map ProtoVessels excluded first); `On EVA` when that vessel is his own EVA vessel (`Vessel.isEVA`, gathered into `RosterKerbal.AssignedVesselIsEva`) |
 | Available | `Available` | none of the above |
@@ -161,6 +162,7 @@ The status cell's hover text (`FormatStatusTooltip`):
 | Status | Hover |
 |---|---|
 | Lost | `Lost on <mission> (launched <date>).` - the death mission is the latest mission that ends Dead; with none, `Lost on a flight on timeline.` With a stock respawn pending, `Stock respawn returns this kerbal on <date>.` follows (`FormatLostRespawnRule`). Then `If that mission has a rewind point, re-flying it can undo the loss.` (`LostReFlyRemedy`), shown ONLY when an open Unfinished Flight exists whose Re-Fly would reach this loss (the death recording lies in the stretch an open slot's re-fly rewrites: he died aboard that slot's vessel or on an EVA from it; `KerbalsPresentation.ShouldOfferLostReFlyRemedy` over `EffectiveState.ComputeOpenSlotReFlyReachRecordingIds`, owner ruling 2026-09-27); otherwise it is omitted. The stock-screen Lost explanation (`ReservationExplanation.KerbalLost`) follows the same rule. |
+| Lost, by stock's list | `Listed as lost in the Astronaut Complex; no flight on timeline caused it.` (`KerbalsPresentation.LostOutsideTimelineText`) |
 | Reserved | `Held on timeline by the flight <mission>, which ends with this kerbal aboard <vessel>` / `recovered` / `, which has no recorded ending`, then the release rule: `. Free again from <date>, when that flight ends.` for a finite hold (`FormatReservationReleaseRule`), `. Passing time does not release it; it lasts while that flight stays on timeline.` for an open-ended one (`ReservationHoldRule`); a reserved stand-in reads `Held by a flight on timeline flown in <owner>'s seat. ...` |
 | Stand-in aboard a craft | `Standing in for <owner>; aboard <vessel>.` (or `; on EVA.`) - only when the inline form does not fit |
 | others | none |
@@ -231,9 +233,11 @@ unknown.
 
 Sort: the Date column ascending within a kerbal (mission start, ties broken on the end), kerbals
 by name (ordinal). Every cell is a label-styled button carrying the row's Timeline cross-link,
-so a click anywhere on the row scrolls the Timeline to the mission's LAST recorded segment
-(`OnFatesRowClicked` -> `TimelineWindowUI.ScrollToRecording`, which OPENS the Timeline when it
-is closed).
+so a click anywhere on the row passes the mission's LAST recorded segment to
+`TimelineWindowUI.ScrollToRecording` (`OnFatesRowClicked`), which OPENS the Timeline when it is
+closed and scrolls to the flight's START row: the Timeline draws one row per flight, for its first
+segment (`TimelineRecordingJump.Resolve`: same recording, chain, launch, then tree). A view, filter
+or range that hides that row is opened first; one that shows it is left alone.
 
 ### The mission collapse, per (kerbal, tree)
 

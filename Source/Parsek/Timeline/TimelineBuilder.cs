@@ -322,15 +322,13 @@ namespace Parsek
 
                 // EVA detection: EvaCrewName set, or vessel name matches a crew end state
                 // (standalone EVA recordings may not have EvaCrewName set)
-                bool isEva = !string.IsNullOrEmpty(rec.EvaCrewName) ||
-                    (rec.CrewEndStates != null && rec.CrewEndStates.Count == 1 &&
-                     rec.CrewEndStates.ContainsKey(rec.VesselName));
+                bool isEva = TimelineRecordingJump.IsEvaRecording(rec);
                 string parentVesselName = null;
                 if (isEva && !string.IsNullOrEmpty(rec.ParentRecordingId))
                     vesselNameById.TryGetValue(rec.ParentRecordingId, out parentVesselName);
 
                 // Classification flags
-                bool isTreeChild = !string.IsNullOrEmpty(rec.ParentBranchPointId) && !isEva;
+                bool isTreeChild = TimelineRecordingJump.IsTreeChildRecording(rec);
                 bool isChainChild = rec.ChainIndex > 0;
                 bool isDestroyedTerminal = rec.TerminalStateValue == TerminalState.Destroyed;
                 bool isMidChain = IsChainMidSegment(rec, recordings);

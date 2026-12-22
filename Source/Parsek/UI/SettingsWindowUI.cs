@@ -316,7 +316,13 @@ namespace Parsek
                 return;
             }
             var ic = System.Globalization.CultureInfo.InvariantCulture;
-            if (SettingsWindowPresentation.TryResolveAutoLoopEdit(
+            if (ParsekUI.IsLoopTextOfStoredValue(
+                settingsAutoLoopText, s.autoLoopIntervalSeconds, s.AutoLoopDisplayUnit))
+            {
+                ParsekLog.Verbose("UI",
+                    $"Auto-launch period edit closed unchanged: value='{settingsAutoLoopText}'");
+            }
+            else if (SettingsWindowPresentation.TryResolveAutoLoopEdit(
                 settingsAutoLoopText,
                 s.AutoLoopDisplayUnit,
                 out SettingsWindowPresentation.AutoLoopEditResolution resolution))
@@ -408,11 +414,10 @@ namespace Parsek
                     EndAutoLoopEdit();
                 }
             }
-            else if (Event.current.type == EventType.MouseDown)
+            else if (settingsAutoLoopEditing
+                && EditFieldClickAway.IsPressOutside(settingsAutoLoopEditRect))
             {
-                if (settingsAutoLoopEditing && settingsAutoLoopEditRect.width > 0
-                    && !settingsAutoLoopEditRect.Contains(Event.current.mousePosition))
-                    CommitAutoLoopEdit(s);
+                CommitAutoLoopEdit(s);
             }
 
             // Each hidden section's trailing GUILayout.Space separator lives INSIDE its gate,
@@ -594,8 +599,8 @@ namespace Parsek
             {
                 if (!settingsAutoLoopEditing)
                 {
-                    double displayVal = ParsekUI.ConvertFromSeconds(s.autoLoopIntervalSeconds, s.AutoLoopDisplayUnit);
-                    string displayText = ParsekUI.FormatLoopValue(displayVal, s.AutoLoopDisplayUnit);
+                    string displayText = ParsekUI.FormatStoredLoopSeconds(
+                        s.autoLoopIntervalSeconds, s.AutoLoopDisplayUnit);
                     GUI.SetNextControlName("AutoLoopEdit");
                     bool fieldLocked = RewatchEditLock.BeginGrey(out bool fieldRestore);
                     string newText = GUILayout.TextField(displayText, GUILayout.Width(45));
@@ -604,7 +609,7 @@ namespace Parsek
                     {
                         settingsAutoLoopText = newText;
                         settingsAutoLoopEditing = true;
-                        settingsAutoLoopEditRect = GUILayoutUtility.GetLastRect();
+                        settingsAutoLoopEditRect = default;
                         ParsekLog.Verbose("UI",
                             $"Auto-loop settings edit started: value='{newText}' unit={ParsekUI.UnitLabel(s.AutoLoopDisplayUnit)}");
                     }
@@ -616,7 +621,7 @@ namespace Parsek
 
                     GUI.SetNextControlName("AutoLoopEdit");
                     string newText = GUILayout.TextField(settingsAutoLoopText, GUILayout.Width(45));
-                    settingsAutoLoopEditRect = GUILayoutUtility.GetLastRect();
+                    EditFieldClickAway.CaptureLastControl(ref settingsAutoLoopEditRect);
                     if (newText != settingsAutoLoopText)
                         settingsAutoLoopText = newText;
 

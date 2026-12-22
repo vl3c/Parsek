@@ -847,8 +847,6 @@ namespace Parsek
         internal const float MainWindowHeightFactor = 2f;
         // Used when no pass has carried the main window's fitted height yet.
         internal const float DefaultWindowHeight = 400f;
-        // Gap kept between the bottom of a first-open window and the bottom of the screen.
-        internal const float InitialWindowScreenBottomMargin = 10f;
 
         // The main window's last fitted height (scaled-root units), 0 until one is seen.
         private float lastMainWindowHeight;
@@ -868,13 +866,7 @@ namespace Parsek
             float height = mainWindowHeight >= 1f
                 ? mainWindowHeight * MainWindowHeightFactor
                 : DefaultWindowHeight;
-            if (screenHeight > 0f)
-            {
-                float room = screenHeight - windowY - InitialWindowScreenBottomMargin;
-                if (height > room) height = room;
-            }
-            if (height < MinWindowHeight) height = MinWindowHeight;
-            return height;
+            return WideWindowLayout.CapFirstOpenHeight(height, windowY, screenHeight, MinWindowHeight);
         }
 
         public void DrawIfOpen(Rect mainWindowRect)
@@ -967,26 +959,18 @@ namespace Parsek
                 CancelEditsForRewatch();
 
             // Click outside active rename field -> commit and close
-            if (Event.current.type == EventType.MouseDown &&
-                (renamingRecordingId != null || renamingGroup != null))
+            if ((renamingRecordingId != null || renamingGroup != null)
+                && EditFieldClickAway.IsPressOutside(activeRenameRect))
             {
-                if (activeRenameRect.width > 0 && !activeRenameRect.Contains(Event.current.mousePosition))
-                {
-                    if (renamingRecordingId != null)
-                        CommitRecordingRename(committed);
-                    if (renamingGroup != null)
-                        CommitGroupRename(renamingGroup);
-                }
+                if (renamingRecordingId != null)
+                    CommitRecordingRename(committed);
+                if (renamingGroup != null)
+                    CommitGroupRename(renamingGroup);
             }
 
             // Click outside active loop period field -> commit and defocus
-            if (Event.current.type == EventType.MouseDown && loopPeriodFocusedRi >= 0)
-            {
-                if (loopPeriodEditRect.width > 0 && !loopPeriodEditRect.Contains(Event.current.mousePosition))
-                {
-                    CommitLoopPeriodEdit(committed);
-                }
-            }
+            if (loopPeriodFocusedRi >= 0 && EditFieldClickAway.IsPressOutside(loopPeriodEditRect))
+                CommitLoopPeriodEdit(committed);
         }
 
         // One-shot capture of actual header/body cell rects for alignment debugging.

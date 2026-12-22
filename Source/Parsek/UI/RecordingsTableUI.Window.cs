@@ -519,7 +519,7 @@ namespace Parsek
                     rootItems.Add(new RootDrawItem
                     {
                         SortKey = GetGroupSortKey(desc, committed, sortColumn, now),
-                        SortName = rootGrps[g],
+                        SortName = GetGroupSortName(rootGrps[g], desc, committed, sortColumn),
                         ItemType = RootItemType.Group,
                         GroupName = rootGrps[g],
                         RecIdx = -1
