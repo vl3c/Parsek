@@ -286,6 +286,7 @@ namespace Parsek.Tests.Logistics
             Assert.True(outcome.Route.IsKscOrigin);
             Assert.Equal("Kerbin", outcome.Route.Origin.BodyName);
             Assert.Equal(0u, outcome.Route.Origin.VesselPersistentId);
+            Assert.Null(outcome.Route.OriginSiteName);
         }
 
         [Fact]
@@ -306,6 +307,33 @@ namespace Parsek.Tests.Logistics
             Assert.True(outcome.Route.IsKscOrigin);
             Assert.Equal("Gael", outcome.Route.Origin.BodyName);
             Assert.Equal(0u, outcome.Route.Origin.VesselPersistentId);
+        }
+
+        [Theory]
+        [InlineData("Mun Pad", true)]
+        // The KSC pad's name on a Mun start is a leftover of an earlier launch: no free source.
+        [InlineData("LaunchPad", false)]
+        public void Build_LaunchFromASiteOnAnotherWorld_IsAFreeOrigin_NamedByTheSite(string site, bool accepted)
+        {
+            // Owner ruling 2026-12-16: a launch site on another world is a free source of cargo.
+            Recording source = MakeKscSource();
+            source.StartBodyName = "Mun";
+            source.LaunchSiteName = site;
+            RouteAnalysisResult analysis = EligibleAnalysisFromSource(source);
+
+            RouteBuilder.RouteBuildOutcome outcome =
+                RouteBuilder.BuildRoute(analysis, null, Inputs(), Game.Modes.CAREER);
+
+            if (!accepted)
+            {
+                Assert.Null(outcome.Route);
+                Assert.Equal("endpoint-missing", outcome.RejectReason);
+                return;
+            }
+            Assert.True(outcome.Route.IsKscOrigin);
+            Assert.Equal("Mun", outcome.Route.Origin.BodyName);
+            Assert.Equal(0u, outcome.Route.Origin.VesselPersistentId);
+            Assert.Equal(site, outcome.Route.OriginSiteName);
         }
 
         [Fact]

@@ -41,6 +41,7 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-realchute": 50120,
     "modded-parts": 50140,
     "modded-planets": 50160,
+    "modded-sites": 50180,
 }
 
 # Copies a profile may have (ports for copy k must fit the profile's block).

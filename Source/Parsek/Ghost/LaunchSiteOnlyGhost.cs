@@ -25,9 +25,8 @@ namespace Parsek
         /// <summary>Retirement decision source; tests replace it.</summary>
         internal static Func<Recording, VesselSpawner.KscRetirementDecision> RetirementForTesting;
 
-        /// <summary>Home-world radius by body name, null when the body is not the home world
-        /// or unknown; tests replace it.</summary>
-        internal static Func<string, double?> HomeRadiusForTesting;
+        /// <summary>Body radius by body name, null when the body is unknown; tests replace it.</summary>
+        internal static Func<string, double?> BodyRadiusForTesting;
 
         /// <summary>Highest climb above the vessel's lowest recorded point that still counts as
         /// never having left the ground; a hop that lands back on the pad keeps its ghost.</summary>
@@ -35,6 +34,8 @@ namespace Parsek
 
         private static int cachedStateVersion = int.MinValue;
         private static int cachedTreeCount = -1;
+        private static int cachedHomeVersion;
+        private static int cachedSiteListVersion;
         private static HashSet<string> hiddenRecordingIds = new HashSet<string>(StringComparer.Ordinal);
         private static string lastHiddenSignature = string.Empty;
 
@@ -61,7 +62,7 @@ namespace Parsek
         internal static void ResetForTesting()
         {
             RetirementForTesting = null;
-            HomeRadiusForTesting = null;
+            BodyRadiusForTesting = null;
             InvalidateCache();
             lastHiddenSignature = string.Empty;
         }
@@ -86,14 +87,19 @@ namespace Parsek
         {
             List<RecordingTree> trees = RecordingStore.CommittedTrees;
             int treeCount = trees?.Count ?? 0;
-            if (cachedStateVersion == RecordingStore.StateVersion && cachedTreeCount == treeCount)
+            int homeVersion = LiveHomeSpaceCenter.Current.Version;
+            int siteListVersion = LaunchSiteRegistry.ListVersion;
+            if (cachedStateVersion == RecordingStore.StateVersion && cachedTreeCount == treeCount
+                && cachedHomeVersion == homeVersion && cachedSiteListVersion == siteListVersion)
                 return;
+            cachedHomeVersion = homeVersion;
+            cachedSiteListVersion = siteListVersion;
             cachedStateVersion = RecordingStore.StateVersion;
             cachedTreeCount = treeCount;
             hiddenRecordingIds = ComputeHiddenRecordingIds(
                 trees,
                 RetirementForTesting ?? VesselSpawner.EvaluateKscEndOfFlightRetirement,
-                HomeRadiusForTesting ?? ResolveHomeRadius,
+                BodyRadiusForTesting ?? ResolveBodyRadius,
                 SafeAltSiteCircles(),
                 logChanges: true);
         }
@@ -110,14 +116,14 @@ namespace Parsek
             }
         }
 
-        private static double? ResolveHomeRadius(string bodyName)
+        private static double? ResolveBodyRadius(string bodyName)
         {
             if (string.IsNullOrEmpty(bodyName))
                 return null;
             try
             {
                 if (!LiveVesselSnapshot.TryResolveBodyByName(bodyName, out CelestialBody body)
-                    || object.ReferenceEquals(body, null) || !body.isHomeWorld)
+                    || object.ReferenceEquals(body, null))
                     return null;
                 return body.Radius;
             }
@@ -149,7 +155,7 @@ namespace Parsek
         internal static HashSet<string> ComputeHiddenRecordingIds(
             IList<RecordingTree> trees,
             Func<Recording, VesselSpawner.KscRetirementDecision> retirement,
-            Func<string, double?> homeRadius,
+            Func<string, double?> bodyRadius,
             IList<LaunchSiteCircle> altCircles,
             bool logChanges)
         {
@@ -181,7 +187,7 @@ namespace Parsek
                     foreach (KeyValuePair<uint, List<Recording>> g in groups)
                     {
                         vesselsChecked++;
-                        if (!IsLaunchSiteOnlyVessel(g.Value, retirement, homeRadius, altCircles,
+                        if (!IsLaunchSiteOnlyVessel(g.Value, retirement, bodyRadius, altCircles,
                                 out string site))
                             continue;
                         vesselsHidden++;
@@ -221,7 +227,7 @@ namespace Parsek
         /// <summary>
         /// Pure: one vessel's recordings never left a launch-site circle and the flight ended
         /// parked there. Every recording: no orbit segment, only Absolute track sections, at
-        /// least one point, and every point on the home world inside a launch-site circle and
+        /// least one point, and every point inside a launch-site circle of its own body and
         /// within <see cref="GroundBandMeters"/> of the vessel's lowest point. At
         /// least one recording carries a terminal state, and every recording that carries one
         /// is retired at a launch site (so a vessel that docked, was boarded, was destroyed or
@@ -230,13 +236,13 @@ namespace Parsek
         internal static bool IsLaunchSiteOnlyVessel(
             IList<Recording> vesselRecordings,
             Func<Recording, VesselSpawner.KscRetirementDecision> retirement,
-            Func<string, double?> homeRadius,
+            Func<string, double?> bodyRadius,
             IList<LaunchSiteCircle> altCircles,
             out string site)
         {
             site = null;
             if (vesselRecordings == null || vesselRecordings.Count == 0
-                || retirement == null || homeRadius == null)
+                || retirement == null || bodyRadius == null)
                 return false;
 
             bool anyTerminal = false;
@@ -266,11 +272,14 @@ namespace Parsek
                         maxAlt = pt.altitude;
                     if (maxAlt - minAlt > GroundBandMeters)
                         return false;
-                    double? radius = homeRadius(pt.bodyName);
+                    bool onHomeWorld = HomeWorld.IsHomeBodyName(pt.bodyName);
+                    if (!LaunchSiteExclusionZones.HasSiteOnBody(altCircles, pt.bodyName, onHomeWorld))
+                        return false;
+                    double? radius = bodyRadius(pt.bodyName);
                     if (!radius.HasValue)
                         return false;
-                    LaunchSiteZoneHit hit = LaunchSiteExclusionZones.Classify(
-                        pt.latitude, pt.longitude, radius.Value,
+                    LaunchSiteZoneHit hit = LaunchSiteExclusionZones.ClassifyOnBody(
+                        pt.bodyName, onHomeWorld, pt.latitude, pt.longitude, radius.Value,
                         SpawnCollisionDetector.DefaultKscExclusionRadiusMeters, altCircles);
                     if (!hit.IsHit)
                         return false;

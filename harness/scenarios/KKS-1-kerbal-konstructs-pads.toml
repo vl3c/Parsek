@@ -1,0 +1,130 @@
+schema = 1
+id = "KKS-1-kerbal-konstructs-pads"
+# =====================================================================================
+# KKS-1: LAUNCH SITES A KERBAL KONSTRUCTS PACK ADDS WORK LIKE THE STOCK ONES, ON ANY WORLD.
+# Todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY (owner go 2026-12-22), plan
+# docs/dev/plans/launch-site-mod-support-priority.md rank 1. Never flown.
+#
+# THE GAP. Parsek knew the KSC pair and the four Making History sites only. A ship parked on a
+# Kerbal Konstructs pad came back after a rewind and blocked it, its replay stood on the pad all
+# the while, and a flight from a pad on another world was no free source of supply cargo.
+#
+# THE HOST is `fresh-sandbox` on `modded-sites`: stock-minimal plus Kerbal Konstructs, KSC
+# Switcher (which leaves the space center where stock has it in this save) and the two test pads
+# of harness/provision/gamedata/ParsekTestLaunchSites. No vessel in the save, so both pads are
+# clear. The craft is stock's one-seat Jumping Flea.
+#
+# THE FLIGHT, PADG-1's act twice:
+#   (1) Jumping Flea launched from "Parsek Test Pad" (Kerbin), recorded; the kerbal climbs out
+#       and is set 60 m off (outside the 50 m circle, so the flight is kept), Space Center.
+#   (2) The same from "Parsek Test Mun Pad" (the Mun).
+#   (3) At the Space Center: the ModdedLaunchSites cells (each pad's circle against its config
+#       position, the KSC pair against the game's spawn points, the Mun flight as a free supply
+#       route origin).
+#   (4) Rewind to the Mun launch and 1x past its end: the ship is put away, not brought back.
+#
+# UNPROVEN UNTIL THE FIRST FLIGHT: the committed counts (2, then 4), the crew the editor seats,
+# and that the ship stands still on the Mun terrain.
+#
+# FAST-LANE CHECKLIST (harness/README.md): one boot for every claim; explicit-UT 1x waits only;
+# no burns or coasts; seam-only; `[retry] policy = "none"`; operator tier (mod install).
+# =====================================================================================
+tier = "operator"
+description = "Kerbal Konstructs launch sites (owner go 2026-12-22): a Jumping Flea is launched and left on a mod pad on Kerbin and on one on the Mun. Both recordings name the pad, both ships' replays stay hidden on it, after a rewind the Mun ship is put away instead of coming back, and the Mun flight counts as a free supply route origin. Flies on modded-sites only."
+instanceProfile = "modded-sites"
+tags = ["KKS-1", "kerbal-konstructs", "launch-site", "modded-sites", "mun", "editor-route", "eva",
+        "rewind-to-launch", "end-of-flight-retirement", "supply-route-origin", "ingame-batch", "never-flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge",          value = "true" },  expect = "OK" },
+  # (1) the pad on Kerbin.
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" },     expect = "OK", budget = 180 },
+  { cmd = "LaunchFromEditor", args = { site = "Parsek Test Pad" }, label = "home", expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                      expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "kks1-home-start" }, label = "hs",     expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${hs.ut+8}", maxRate = "1" },             expect = "OK", budget = 120 },
+  { cmd = "EvaExit",    args = { release = "true" },                             expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "${home.pid}", distance = "60" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "kks1-home-out" }, label = "ho",       expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${ho.ut+8}", maxRate = "1" },             expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                   expect = "OK", budget = 180 },
+  # (2) the pad on the Mun.
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" },     expect = "OK", budget = 180 },
+  { cmd = "LaunchFromEditor", args = { site = "Parsek Test Mun Pad" }, label = "mun", expect = "OK", budget = 240 },
+  { cmd = "StartRecording",                                                      expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "kks1-mun-start" }, label = "ms",      expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "kks1-mun-pad" },                expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${ms.ut+8}", maxRate = "1" },             expect = "OK", budget = 120 },
+  { cmd = "EvaExit",    args = { release = "true" },                             expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "${mun.pid}", distance = "60" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "kks1-mun-out" }, label = "mo",        expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${mo.ut+8}", maxRate = "1" },             expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                   expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "kks1-committed" }, label = "mc",      expect = "OK" },
+  # (3) the live checks.
+  { cmd = "RunTests",   args = { category = "ModdedLaunchSites" },               expect = "OK", budget = 180 },
+  # (4) back to the Mun launch and past the flight's end.
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                    expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "kks1-rewound" },                      expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${mc.ut+5}", maxRate = "1" },             expect = "OK", budget = 240 },
+  { cmd = "MissionMark", args = { label = "kks1-replayed" },                     expect = "OK" },
+  { cmd = "FlushAndQuit",                                                        expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Per flight: the ship before the EVA, the ship after it, the kerbal.
+count = { min = 6, max = 6 }
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "one category batched once; the batch line and each cell's own line are required"
+required = [
+  # The recordings name the pad they started from.
+  "Start location captured: body=Kerbin, [^\\r\\n]*launchSite=Parsek Test Pad",
+  "Start location captured: body=Mun, [^\\r\\n]*launchSite=Parsek Test Mun Pad",
+  # A ship that never left its pad shows no replay on it.
+  "\\[LaunchSiteGhost\\] Ghost hidden: vessel 'Jumping Flea' pid=[0-9]+ never left the launch site \\(Parsek Test Pad pad\\) tree='Jumping Flea' recordings=2 ",
+  "MISSIONMARK label=kks1-mun-start[\\s\\S]*\\[LaunchSiteGhost\\] Ghost hidden: vessel 'Jumping Flea' pid=[0-9]+ never left the launch site \\(Parsek Test Mun Pad pad\\) tree='Jumping Flea' recordings=2 ",
+  # The live checks.
+  "ModdedLaunchSites site: name='Parsek Test Pad' body=home kind=Pad ",
+  "ModdedLaunchSites site: name='Parsek Test Mun Pad' body=Mun kind=Pad ",
+  "ModdedLaunchSites home: facility=LaunchPad version=0 ",
+  "ModdedLaunchSites origin PASS: rec=[^ ]+ body=Mun site='Parsek Test Mun Pad' label='Parsek Test Mun Pad'",
+  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ModdedLaunchSites scene=SPACECENTER",
+  # After the rewind the ship is put away.
+  "MISSIONMARK label=kks1-rewound[\\s\\S]*\\[Spawner\\] Spawn RETIRED for #[0-9]+ \\(Jumping Flea\\): flight ended within launch-site exclusion zone \\([^)]*Parsek Test Mun Pad[^\\r\\n]* - no vessel [^\\r\\n]*body=Mun terminal=Landed ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Idle on pad at scene exit",
+  "idle-on-pad auto-discard",
+  "startrecording start-refused",
+  "Launch site '[^'\\r\\n]*' ignored",
+  # The defect: the ship's replay stands on the pad after the rewind.
+  "\\[KSCGhost\\] Ghost #[0-9]+ \"Jumping Flea\" entered range",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

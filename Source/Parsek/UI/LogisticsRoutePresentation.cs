@@ -509,14 +509,15 @@ namespace Parsek
 
         /// <summary>
         /// The origin's short name for the Route cell's second line: "KSC" for a
-        /// Space Center launch, "Harvested" for a harvest route, else the resolved origin
+        /// Space Center launch (the site's name for a launch site on another world, passed as
+        /// <paramref name="originName"/>), "Harvested" for a harvest route, else the resolved origin
         /// vessel name, else "-".
         /// </summary>
-        internal static string FormatOriginShort(bool kscOrigin, bool harvestOrigin, string originVesselName)
+        internal static string FormatOriginShort(bool kscOrigin, bool harvestOrigin, string originName)
         {
-            if (kscOrigin) return "KSC";
+            if (kscOrigin) return RouteCreationFormatters.FormatLaunchSiteOrigin(originName);
             if (harvestOrigin) return "Harvested";
-            return string.IsNullOrEmpty(originVesselName) ? "-" : originVesselName;
+            return string.IsNullOrEmpty(originName) ? "-" : originName;
         }
 
         /// <summary>

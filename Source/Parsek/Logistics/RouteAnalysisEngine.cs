@@ -1758,17 +1758,19 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// True when the origin recording proves a KSC origin: launched from a
-        /// named launch site on the home world (<see cref="HomeWorld"/>). Mirrors <c>RouteBuilder.BuildRoute</c>'s
-        /// KSC branch and is shared with
+        /// True when the origin recording proves a KSC-class origin, a free source of cargo:
+        /// launched from a named launch site, on the home world or on another body where a mod put
+        /// one (owner ruling 2026-12-16). Off the home world a name known to stand on another body
+        /// is a leftover of an earlier launch and proves nothing
+        /// (<see cref="LaunchSiteRegistry.IsLaunchSiteStart"/>). Shared with
+        /// <c>RouteBuilder.TryResolveRouteOrigin</c> and
         /// <see cref="RouteCreationFormatters.ResolveOriginIdentity"/> so the
-        /// analysis gate and the display classification cannot diverge.
+        /// analysis gate, the builder and the display classification cannot diverge.
         /// </summary>
         internal static bool IsKscOriginRecording(Recording originRec)
         {
             return originRec != null
-                && !string.IsNullOrEmpty(originRec.LaunchSiteName)
-                && HomeWorld.IsHomeBodyName(originRec.StartBodyName);
+                && LaunchSiteRegistry.IsLaunchSiteStart(originRec.LaunchSiteName, originRec.StartBodyName);
         }
 
         /// <summary>

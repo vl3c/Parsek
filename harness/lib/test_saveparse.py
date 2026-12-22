@@ -924,6 +924,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         "rover-crash-watched": True,
         "fresh-career": False,
         "fresh-sandbox": False,
+        # `fresh-sandbox` plus KSC Switcher's scenario node naming the moved test space center
+        # (harness/tools/build_sandbox_ksc_moved.py, the KSW-1 host).
+        "sandbox-ksc-moved": False,
         # `fresh-sandbox` plus the HH1 Hitchhiker Drop craft in the VAB (CX-2).
         "hitchhiker-pad": False,
         # `fresh-sandbox` plus the SEAT1 Seat Pod craft in the VAB (SEAT-1).

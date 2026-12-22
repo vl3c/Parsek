@@ -444,6 +444,7 @@ namespace Parsek.Logistics
             to.Origin = from.Origin;
             to.Stops = from.Stops;
             to.IsKscOrigin = from.IsKscOrigin;
+            to.OriginSiteName = from.OriginSiteName;
             to.IsHarvestOrigin = from.IsHarvestOrigin;
             to.HarvestCaps = from.HarvestCaps;
             to.CostManifest = from.CostManifest;

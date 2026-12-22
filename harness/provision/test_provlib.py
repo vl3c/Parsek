@@ -294,6 +294,47 @@ class ModdedPlanetsProfileTests(unittest.TestCase):
                              "modded-planets differs from modded-compat at %r" % key)
 
 
+class ModdedSitesProfileTests(unittest.TestCase):
+    """modded-sites (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, lanes KKS-1 / KSW-1) is stock-minimal
+    plus EXACTLY the two launch-site mods, the library one of them needs and this repository's
+    test sites."""
+
+    ADDED = [("KerbalKonstructs", "kerbalkonstructs"),
+             ("CustomPreLaunchChecks", "customprelaunchchecks"),
+             ("KSCSwitcher", "kscswitcher"), ("ParsekTestLaunchSites", None)]
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_adds_exactly_the_launch_site_mods_to_stock_minimal(self):
+        sm, ms = self._load("stock-minimal.toml"), self._load("modded-sites.toml")
+        self.assertEqual(self.ADDED, [(o["name"], o.get("pin")) for o in ms["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in ms["optionalMods"]))
+        self.assertEqual("automation/modded-sites", ms["instanceDir"])
+        for key in set(sm) | set(ms):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), ms.get(key), key)
+
+    def test_the_repository_folder_is_valid_and_committed(self):
+        ms = self._load("modded-sites.toml")
+        self.assertEqual([("ParsekTestLaunchSites", "gamedata/ParsekTestLaunchSites")],
+                         provlib.profile_repo_mods(ms))
+        for name, rel in provlib.profile_repo_mods(ms):
+            self.assertIsNone(provlib.validate_repo_mod(name, rel))
+            self.assertTrue(os.path.isdir(os.path.join(os.path.dirname(PROFILES_DIR), rel)))
+
+    def test_a_repository_folder_outside_gamedata_is_refused(self):
+        for name, rel in (("A", "../x"), ("A", "gamedata"), ("A", "gamedata/../x"),
+                          ("A/B", "gamedata/A"), ("", "gamedata/A"), ("A", "profiles/A")):
+            self.assertIsNotNone(provlib.validate_repo_mod(name, rel), (name, rel))
+
+    def test_the_source_rule_puts_a_pin_before_the_repository_and_that_before_the_dev_copy(self):
+        d = provlib.decide_optional_mod_source
+        self.assertEqual("repo-folder", d({"name": "A", "repoFolder": "gamedata/A"}, True))
+        self.assertEqual("pinned", d({"name": "A", "pin": "a", "repoFolder": "gamedata/A"}, True))
+
+
 class C1CareerProfileTests(unittest.TestCase):
     """c1-career mirrors V's play install for the lanes that replay his career
     (RFF-1 / RFF-2 on the operator-local fixture parsek-c1): modded-compat minus
