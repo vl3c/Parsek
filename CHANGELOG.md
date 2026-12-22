@@ -192,6 +192,15 @@ Not released yet.
 - **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**
   for the rest of that flight. (MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS)
 
+### Saving and loading
+
+- **A file another program holds for a moment no longer drops your flight from a save:** the save
+  waits briefly, then writes the rest of the flight anyway. (SAVE-LOCKED-FILE-DROPS-FLIGHT)
+- **A piece of a flight whose file cannot be read during a load is kept, not lost:** a later load
+  reads it again once the file is fine. (LOAD-UNREADABLE-FILE-DROPS-RECORDING)
+- **Mission, folder, route and ship names you type with "//" in them are refused,** because the
+  save file would cut them short. (FOLDER-NAME-DOUBLE-SLASH)
+
 ### Installing Parsek into a running career
 
 - **Installing Parsek mid-career keeps what you had:** accepted contracts, building levels,

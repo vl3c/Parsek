@@ -9225,6 +9225,37 @@ class TwoBootSmokeTests(unittest.TestCase):
         self.assertIn("released the held file (step id=%s answered)" % hlib.step_id_for_index(3),
                       self._harness_log())
 
+    def test_a_step_hold_is_taken_before_the_command_and_let_go_after_the_answer(self):
+        spec = self._two_boot_spec("exit")
+        steps = spec["driver"]["steps"]
+        steps[3] = dict(steps[3], holdFile="persistent.sfs")
+        rt = FakeRuntime("pass")
+        real_open, real_format = run._open_exclusive, run.format_command_line
+        events, handles = [], []
+
+        def opening(path):
+            handles.append(open(path, "rb"))
+            events.append("hold " + os.path.basename(path))
+            return handles[-1]
+
+        def formatting(step_id, verb, args):
+            self.assertNotIn("holdFile", args)
+            events.append("%s held=%s" % (step_id, [not h.closed for h in handles]))
+            return real_format(step_id, verb, args)
+        run._open_exclusive, run.format_command_line = opening, formatting
+        try:
+            result = self._run(spec, rt)
+        finally:
+            run._open_exclusive, run.format_command_line = real_open, real_format
+        self._assert_two_boot_pass(result, rt, "exit")
+        held, after = hlib.step_id_for_index(3), hlib.step_id_for_index(4)
+        self.assertEqual(["hold persistent.sfs", held + " held=[True]"],
+                         events[events.index("hold persistent.sfs"):][:2])
+        self.assertIn(after + " held=[False]", events)
+        self.assertIn("holding a file for step id=%s" % held, self._harness_log())
+        self.assertIn("released the held file (step id=%s answered)" % held,
+                      self._harness_log())
+
     def test_a_missing_file_is_not_held(self):
         drive = run.DriveResult()
         self.assertFalse(run.hold_file(drive, self.tmp, "none.txt", self.logger))
