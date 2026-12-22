@@ -72,6 +72,17 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            string stallArg = ArgOrNull(cmd, TestCommandSimulateSwitchClick.LoadStallArgKey);
+            if (!TestCommandSimulateSwitchClick.TryParseLoadStall(site, stallArg, out int loadStallSeconds))
+            {
+                ParsekLog.Warn(Tag,
+                    $"switchclick rejected reason={TestCommandSimulateSwitchClick.LoadStallArgInvalidReason} " +
+                    $"site={siteArg} loadStallSeconds={stallArg}");
+                SetExecResult("REJECTED", null,
+                    $"{TestCommandSimulateSwitchClick.LoadStallArgInvalidReason} loadStallSeconds={stallArg}");
+                return;
+            }
+
             SwitchClickTargetDecision selector =
                 TestCommandSimulateSwitchClick.DecideTargetSelector(vesselArg, pidArg);
 
@@ -95,7 +106,7 @@ namespace Parsek.TestCommands
                 // marker's Fly) from their OWN scenes, so the patched handlers arm the intent
                 // and run GhostMapPresence.RemoveAllGhostVesselsBeforeStockFly before stock's
                 // save + StartAndFocusVessel. Two-phase: answered after the FLIGHT load.
-                StartSwitchClickFly(site, selector);
+                StartSwitchClickFly(site, selector, loadStallSeconds);
                 return;
             }
 

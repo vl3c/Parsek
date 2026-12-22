@@ -551,9 +551,20 @@ namespace Parsek.Tests
             InstallQuicksaveExistsOverride(true);
             var caps = WireDiscardSeams(wireScene: false);
             RevertInterceptor.DiscardReFlyDispatchSceneResultForTesting = (_, __) => false;
+            int idTablesRebuilt = 0;
+            VesselIdTables.ClearForTesting = () => { };
+            VesselIdTables.RefillForTesting = why => idTablesRebuilt++;
 
-            RevertInterceptor.DiscardReFlyHandler(marker, RevertTarget.Launch);
+            try
+            {
+                RevertInterceptor.DiscardReFlyHandler(marker, RevertTarget.Launch);
+            }
+            finally
+            {
+                VesselIdTables.ResetForTesting();
+            }
 
+            Assert.Equal(1, idTablesRebuilt);
             Assert.Equal(1, caps.LoadGameCalls);
             Assert.Equal(0, caps.SceneCalls);
             Assert.False(PendingTreeSlot.IsNextTreeSceneExitCommitSuppressionArmed);

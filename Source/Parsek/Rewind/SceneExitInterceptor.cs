@@ -1293,10 +1293,14 @@ namespace Parsek
             __state = __runOriginal;
         }
 
-        /// <summary>On a refusal in flight the id tables stock cleared are refilled.</summary>
+        /// <summary>
+        /// On a refusal in flight the id tables stock cleared are refilled. A load that ran is told
+        /// to the Fly click waiting for one (nothing waits in an inert game: no click arms there).
+        /// </summary>
         [HarmonyPostfix]
         internal static void Postfix(GameScenes scene, bool __state)
         {
+            if (__state) StockActionIntentLoadTie.NoteSceneLoadStarted(scene);
             if (!SceneExitInterceptor.ShouldRefillVesselIdTables(__state, HighLogic.LoadedScene)) return;
             if (ParsekGameModeGate.CheckInert("HighLogic_LoadScene_Outcome_Patch.Postfix")) return;
             VesselIdTables.Refill("scene-load-refused dest=" + scene);

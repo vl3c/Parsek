@@ -219,7 +219,7 @@ namespace Parsek.Patches
         static void Postfix(Guid __state)
         {
             // Only the FLIGHT branch hands back an intent id; the save-and-index branch leaves
-            // the scene and its marker is consumed by the FLIGHT load or expires.
+            // the scene, and its marker lives as long as that FLIGHT load, like a TS Fly marker.
             if (__state == Guid.Empty) return;
             MapFocusObjectOnSelectPatch.ClearUnconsumedIntent(__state, Label);
         }

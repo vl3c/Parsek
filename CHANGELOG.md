@@ -201,6 +201,8 @@ Not released yet.
   discarded flight.** (VESSEL-NAME-STALE-COVERED-IDS)
 - **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
   to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
+- **Fly on a ship in orbit now records also when the flight takes over 10 seconds to load.**
+  (FLY-INTENT-EXPIRES-ON-SLOW-LOAD)
 - **Flying an Unfinished Flight a second time no longer shows your first attempt's ghost** beside
   your ship. (SECOND-REFLY-SHOWS-FIRST-ATTEMPT)
 - **A Re-Fly that cannot start after loading now says so** and puts your career right; slow PCs
@@ -238,6 +240,10 @@ Not released yet.
 
 - **Kerbals still out on a mission when you rewind keep the experience they had earned on it** once
   their ship is back and you recover it. (REWIND-LOSES-OPEN-CREW-XP)
+- **A ship that comes back while you are at the Space Center now has its own crew aboard,**
+  not their stand-ins or an empty seat. (REWIND-CREW-XP-LOST-TO-STAND-IN)
+- **The crew of a ship that just came back are no longer offered for your next launch,** and a
+  stand-in aboard a ship is no longer deleted when the kerbal he stands in for returns.
 - **Experience a kerbal banked in a lab is no longer lost by a later rewind** once he is recovered.
   (GAP4-3)
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;

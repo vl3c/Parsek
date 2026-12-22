@@ -183,8 +183,8 @@ namespace Parsek.Tests
 
         // Lane EVA-21's shape, through the crew passes of the Space Center spawn in their order:
         // the recording started with the kerbal already outside (no EvaCrewName), he is reserved,
-        // and his stand-in is Assigned aboard another ship.
-        // catches: the kerbal's seat emptied because the rule asked the recording, not the snapshot.
+        // and his stand-in is flying another ship.
+        // catches: the kerbal's one seat emptied because of where his stand-in is.
         [Fact]
         public void RecordingStartedOnEva_StandInAway_TheKerbalHimselfReachesTheLoad()
         {
@@ -193,11 +193,7 @@ namespace Parsek.Tests
             Assert.True(string.IsNullOrEmpty(eva.EvaCrewName));
             ConfigNode node = Snapshot(new[] { "kerbalEVA", "Jebediah Kerman" });
 
-            Assert.Equal(0, CrewReservationManager.SwapReservedCrewInSnapshot(node,
-                new Dictionary<string, string> { ["Jebediah Kerman"] = "Mitcal Kerman" },
-                name => name == "Mitcal Kerman" ? ProtoCrewMember.RosterStatus.Assigned : (ProtoCrewMember.RosterStatus?)null,
-                out int cleared));
-            Assert.Equal(0, cleared);
+            ParsekKSC.SeatRecordedCrew(node, eva, 9);
             Assert.Equal(0, VesselSpawner.RemoveDuplicateCrewFromSnapshotCore(node,
                 new Dictionary<string, string> { ["Mitcal Kerman"] = "\"Kerbal X\" (pid=7)" }));
 
@@ -205,8 +201,27 @@ namespace Parsek.Tests
             Assert.False(eva.SpawnAbandoned);
             Assert.Equal("Jebediah Kerman", Assert.Single(CrewReservationManager.ExtractCrewFromSnapshot(node)));
             // The line lane EVA-21 requires.
-            Assert.Contains(logLines, l => l.Contains("Snapshot swap: stand-in 'Mitcal Kerman' for reserved "
-                + "'Jebediah Kerman' is Assigned - 'Jebediah Kerman' keeps his own seat in PART[0]"));
+            Assert.Contains(logLines, l => l.Contains(
+                "Crew seats for #9 \"Jebediah Kerman\": the crew who flew it: Jebediah Kerman (standIns=0)"));
+        }
+
+        // Mirror: the EVA was the stand-in's, and he is flying another ship when it ends. The owner
+        // is not brought back in his place (his own flight may still be ahead): the EVA is refused.
+        [Fact]
+        public void StandInsOwnEva_WhileHeIsAway_IsRefused_NotGivenToTheOwner()
+        {
+            Recording eva = Eva("eva-standin", null);
+            eva.VesselName = "Mitcal Kerman";
+            ConfigNode node = Snapshot(new[] { "kerbalEVA", "Mitcal Kerman" });
+            KerbalsModule.ReverseMapCrewNamesInSnapshot(node,
+                new Dictionary<string, string> { ["Jebediah Kerman"] = "Mitcal Kerman" }, "test");
+
+            ParsekKSC.SeatRecordedCrew(node, eva, 9);
+            Assert.Equal(1, VesselSpawner.RemoveDuplicateCrewFromSnapshotCore(node,
+                new Dictionary<string, string> { ["Mitcal Kerman"] = "\"Kerbal X\" (pid=7)" }));
+
+            Assert.True(VesselSpawner.TryRefuseCrewlessEvaSpawn(node, eva, "RespawnVessel"));
+            Assert.True(eva.SpawnAbandoned);
         }
 
         private static string ControllerSource(string file)

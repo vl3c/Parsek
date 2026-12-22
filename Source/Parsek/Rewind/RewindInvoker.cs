@@ -259,6 +259,7 @@ namespace Parsek
                 if (game == null)
                 {
                     PreRewindWorldCapture.Drop("Re-Fly load failed");
+                    VesselIdTables.Rebuild("Re-Fly load failed");
                     ParsekLog.Error(InvokeTag,
                         $"Invocation failed: load error (GamePersistence.LoadGame returned null) " +
                         $"rp={rp.RewindPointId}");
@@ -305,6 +306,7 @@ namespace Parsek
             {
                 // No restored-world load follows: never leave its capture for a later one.
                 PreRewindWorldCapture.Drop("Re-Fly load threw");
+                VesselIdTables.Rebuild("Re-Fly load threw");
                 ParsekLog.Error(InvokeTag,
                     $"Invocation failed: load error: {ex.Message} rp={rp.RewindPointId}");
                 TryDeleteTemp(tempPath);

@@ -480,7 +480,8 @@ namespace Parsek
                 currentUT,
                 missedSwitchRecoveryActive,
                 activeSessionFocusedPid,
-                targetIsOnSurface);
+                targetIsOnSurface,
+                StockActionIntentLoadTie.Current);
 
             if (outcome != StockActionIntentConsumeDecision.Outcome.Authorized
                 && outcome != StockActionIntentConsumeDecision.Outcome.NoIntent)

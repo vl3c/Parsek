@@ -58,6 +58,14 @@ namespace Parsek.Tests
             return names;
         }
 
+        /// <summary>A seat changes hands in the snapshot in place, as the spawn's crew pass does.</summary>
+        private static void SeatStandIn(ConfigNode snapshot, string owner, string standIn)
+        {
+            snapshot.AddNode(KerbalsModule.SeatedStandInNodeName).AddValue("seat", owner + "|" + standIn);
+            KerbalsModule.SeatStandInsWhoFlew(snapshot, "test");
+            snapshot.RemoveNodes(KerbalsModule.SeatedStandInNodeName);
+        }
+
         private static void AssertCounts(RecordingCrewNameCache cache, int reused, int read)
         {
             int r, d;
@@ -83,12 +91,10 @@ namespace Parsek.Tests
         public static IEnumerable<object[]> Edits()
         {
             yield return new object[] { "stand-in swap", (Action<Recording>)(r =>
-                CrewReservationManager.SwapReservedCrewInSnapshot(r.VesselSnapshot,
-                    new Dictionary<string, string> { { Jeb, StandIn } })) };
+                SeatStandIn(r.VesselSnapshot, Jeb, StandIn)) };
             yield return new object[] { "stand-in reverse map", (Action<Recording>)(r =>
             {
-                CrewReservationManager.SwapReservedCrewInSnapshot(r.VesselSnapshot,
-                    new Dictionary<string, string> { { Jeb, StandIn } });
+                SeatStandIn(r.VesselSnapshot, Jeb, StandIn);
                 KerbalsModule.ReverseMapCrewNamesInSnapshot(r.VesselSnapshot,
                     new Dictionary<string, string> { { Jeb, StandIn } }, "test");
             }) };
@@ -171,8 +177,7 @@ namespace Parsek.Tests
                         case 3: snapshot.AddNode("PART").AddValue("crew", name); break;
                         case 4: if (parts.Length > 0) snapshot.RemoveNode(part); break;
                         case 5:
-                            CrewReservationManager.SwapReservedCrewInSnapshot(snapshot,
-                                new Dictionary<string, string> { { names[random.Next(3)], name == "" ? StandIn : name } });
+                            SeatStandIn(snapshot, names[random.Next(3)], name == "" ? StandIn : name);
                             break;
                         case 6: part.SetValue("name", "part" + step); break;
                         case 7: rec.EvaCrewName = name; break;
@@ -270,8 +275,7 @@ namespace Parsek.Tests
                 ConfigNode snapshot = rec.GhostVisualSnapshot ?? rec.VesselSnapshot;
                 List<string> crew = CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
                 if (crew.Count > 0)
-                    CrewReservationManager.SwapReservedCrewInSnapshot(snapshot,
-                        new Dictionary<string, string> { { crew[0], "Stand-in " + frame + " Kerman" } });
+                    SeatStandIn(snapshot, crew[0], "Stand-in " + frame + " Kerman");
             };
             SameBothWays("synthetic", () => LedgerCrossingScaleProbe.BuildCareer(40), swap);
 
