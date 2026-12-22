@@ -13,7 +13,7 @@ id = "FLY-7-ts-fly-slow-load"
 # THE RULE. A Fly click is tied to the FLIGHT load it starts (StockActionIntentLoadTie) and
 # that load has no limit; the 10 s limit runs from the flight's onFlightReady.
 #
-# FLOWN RED ON 7fda48a63 (2026-12-22): the limit ran from the click, and ParsekScenario.OnLoad
+# FLOWN RED ON 6889e9293e (2026-12-22): the limit ran from the click, and ParsekScenario.OnLoad
 # checked it before the flight existed:
 #   [SwitchIntent] cleared: ... action=TrackingStationFly ... reason=stale-intent ageS=16.2
 # No other rule records a ship that is already in orbit (the launch and staging triggers want

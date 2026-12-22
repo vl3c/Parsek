@@ -48,7 +48,7 @@ namespace Parsek
     ///
     /// <para>Decompiled KSP 1.12.5: every stock control that arms a Fly intent
     /// (<c>SpaceTracking.FlyVessel</c>, <c>KSCVesselMarkers.FlyVessel</c>, the alarm dialog's
-    /// Jump and the Alarm Clock app's Switch To) saves and calls
+    /// Jump, the Alarm Clock app's Switch To and the console's <c>/switch</c>) saves and calls
     /// <c>FlightDriver.StartAndFocusVessel</c> -> <c>HighLogic.LoadScene(FLIGHT)</c> inside the
     /// patched call, so the load starts in the frame of the click. A click that starts none in
     /// its frame was refused (<c>SpaceTracking.FlyVessel</c> on an object that is not
