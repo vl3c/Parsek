@@ -196,7 +196,7 @@ required  = [
   #   measured on every green dwell): the ENCOUNTER criterion's structural
   #   half per the todo's validation standard.
   "phase=body-orbit surface=ProtoOrbitLine pid=\\d+ recId=[\\w-]+ frame=\\d+ currentUT=[0-9.]+ effUT=[0-9.]+ body=Duna",
-  # THE DEPARTURE TURN (todo REAIM-SOI-EDGE-DEPARTURE-JUMP), armed 2026-12-22 BEFORE A FLIGHT; numbers
+  # THE DEPARTURE TURN (todo REAIM-SOI-EDGE-DEPARTURE-JUMP), armed 2026-12-22, FLOWN GREEN 2026-12-22 (build 1ca784aa75, PASS); numbers
   # and patterns held by DepartureTurnLaneSyncTests. The window turns its launch side by psiD (81
   # degrees off before, 1 after) and lifts off `advance` seconds before the anchor; the depart dwell
   # already holds D0 - 30 to D0 + 60 at 1x, so the crossing census measures the ghost over Kerbin's SOI

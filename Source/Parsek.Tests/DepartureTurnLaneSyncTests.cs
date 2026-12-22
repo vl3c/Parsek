@@ -53,7 +53,8 @@ namespace Parsek.Tests
                 .Select(m => Regex.Replace(m.Groups[1].Value, @"\\(.)", "$1")).ToList();
         }
 
-        internal static GhostPlaybackLogic.LoopUnit Unit(string fixture, double loopAnchorUT, out Recording transfer)
+        internal static GhostPlaybackLogic.LoopUnit Unit(string fixture, double loopAnchorUT, out Recording transfer,
+            Action<Recording> edit = null)
         {
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
@@ -62,6 +63,8 @@ namespace Parsek.Tests
             CommittedListOptimizer.RunOptimizationPass();
             List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
             List<Recording> committed = RecordingStore.CommittedRecordings.ToList();
+            if (edit != null)
+                committed.ForEach(edit);
             CommittedListOptimizer.PopulateLoopSyncParentIndices(committed);
             foreach (RecordingTree tree in trees)
             {
@@ -72,7 +75,7 @@ namespace Parsek.Tests
                 if (loopAnchorUT > 0.0)
                     mission.LoopAnchorUT = loopAnchorUT;
                 if (MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
-                        new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose, false,
+                        new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true), TransitedBodyRotationMode.Loose, false,
                         out GhostPlaybackLogic.LoopUnit unit) && unit.IsReaim)
                 {
                     transfer = committed[unit.TransferMemberIndex];

@@ -102,6 +102,11 @@ namespace Parsek.Reaim
         // For the engaged line only: every clock reads the loop unit.
         public double DepartureTurnLaunchOffsetSeconds;
 
+        // The recorded UT every turned window waits its early launch out at
+        // (OrbitDepartureTurn.LaunchHoldUT); NaN on a unit that is not eligible. Carried to the clocks
+        // by the unit's ArrivalTurnSource.
+        public double DepartureTurnHoldUT;
+
         // The loop riders (dropped stages) of a landing-turn plan whose orbit pieces on the target
         // follow the ship (OrbitArrivalTurn.ClassifyLandingRider, todo
         // REAIM-LANDING-DROPPED-STAGE-TURN); null or empty when none or not eligible. Carried to the

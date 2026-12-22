@@ -216,7 +216,7 @@ steps = [
   { cmd = "TimeJump", args = { ut = "34380281.820" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  # Across D0 with the clock running (added 2026-12-22, NOT YET FLOWN): the turned ship launches
+  # Across D0 with the clock running (added 2026-12-22): the turned ship launches
   # early, waits 60 s short of the edge of Kerbin's sphere on Kerbin's own leg, and changes to the Sun
   # leg at D0. The seam-crossing census reads that change with frames on both sides. With the departure
   # turn off the ship reads the Sun leg from another instant, a jump, and the clean line is missing.
@@ -278,9 +278,13 @@ required = [
   # synthesizer's own geometry claim above.
   "seam-endpoint summary evaluated=1 outsideSoi=0",
   "ENGAGED re-aim Kerbin->Jool via Sun",
-  # THE DEPARTURE TURN (S3 step P5) and the clean crossing it buys. NOT FLOWN: numbers from
-  # DepartureTurnLaneSyncTests, which also holds the warp steps to D0.
-  "departure turn engaged member=[\\w-]+ window=0 psiD=91\\.7[0-9]* left=[0-9]+\\.[0-9]{2} advance=150[01]\\.[0-9]",
+  # THE DEPARTURE TURN (S3 step P5) and the clean crossing it buys. NOT FLOWN GREEN: numbers from
+  # DepartureTurnLaneSyncTests, which also holds the warp steps to D0. The first pin wanted
+  # `advance=150[01]`, which this flight can never print: the test built the loop with a Kerbin year
+  # rounded to 9203545 s, which put its anchor 1.4 s after the game's 34378351.11, and the launch at
+  # 34376851.78 is 1499.3 s before that one. The test uses the game's years now. The build
+  # 1ca784aa75 flew red with that pin in it (PARSEK-FAIL, 228 s).
+  "departure turn engaged member=[\\w-]+ window=0 psiD=91\\.7[0-9]* left=[0-9]+\\.[0-9]{2} advance=1499\\.3",
   "startloopplayback initiated: mission=.* relaunchUt=343768[0-9]{2}\\.",
   "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Kerbin to=Sun verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
   "seam-crossing census crossings=1 measured=1 jumps=0 phaseLocked=0 clean=1 unmeasured=0",

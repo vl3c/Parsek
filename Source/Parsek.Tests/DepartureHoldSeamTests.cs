@@ -135,13 +135,14 @@ namespace Parsek.Tests
             return new Loop { Unit = DepartureTurnLaneSyncTests.Unit(fixture, anchor, out Recording t), Transfer = t, Stock = stock };
         }
 
-        // The lanes' flights: V10, V12A, V2 (V3R), V3L, V11A, V13A, V3L2 (V8's passes the Mun and is never turned).
+        // The lanes' flights: V10, V12A, V2 (V3R), V3L, V11A, V13A, V3L2 (V8's passes the Mun and is never turned),
+        // and one more flight with samples 32 to 30 s before the edge (duna-ike).
         public static IEnumerable<object[]> Flights() => new[]
         {
             new object[] { "dres-orbit-recorded", 0.0 }, new object[] { "eeloo-orbit-recorded", 0.0 },
             new object[] { "duna-direct-recorded", 0.0 }, new object[] { "eve3-landing-stock", 149661400.0 },
             new object[] { "moho-orbit-recorded", 0.0 }, new object[] { "jool-orbit-recorded", 0.0 },
-            new object[] { "duna-direct-landing-recorded", 0.0 },
+            new object[] { "duna-direct-landing-recorded", 0.0 }, new object[] { "duna-ike-recorded", 0.0 },
         };
 
         // catches: a ship that leaves the planet when its wait starts (the clock standing on the sphere
@@ -163,7 +164,8 @@ namespace Parsek.Tests
                         continue;
                     }
                     turned++;
-                    double lead = GhostPlaybackLogic.TurnedLaunchHoldLeadSeconds;
+                    double lead = OrbitDepartureTurn.LaunchHoldLeadSeconds;
+                    Assert.Equal(loop.Plan.RecordedSoiExitUT - lead, loop.Plan.DepartureTurnHoldUT, 6);
                     var far = new List<string>();
                     foreach (double at in new[] { d - advance - lead - 30.0, d - advance - lead + 1.0, d - advance * 0.5, d - lead - 1.0, d - 1.0 })
                     {
@@ -177,7 +179,7 @@ namespace Parsek.Tests
                             Assert.Equal(lead, loop.Plan.RecordedSoiExitUT - loopUT, 3);
                     }
                     Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(loop.Unit, d - lead - 1.0, loop.Plan.RecordedSoiExitUT, out double exitLive));
-                    Assert.Equal(d, exitLive, 1);
+                    Assert.InRange(exitLive - d, -0.05, 0.05);
                     SeamCrossingTracker.Crossing c = Assert.Single(loop.Fly(d - 45.0, d + 45.0, 0.5, out string census));
                     output.WriteLine(fixture + " w" + w + " psiD=" + psi.ToString("F2", IC) + " wait=" + advance.ToString("F1", IC)
                         + " planet distance " + string.Join(" ", far) + " | " + SeamCrossingTracker.FormatCrossing(c) + " | " + census);
@@ -421,20 +423,122 @@ namespace Parsek.Tests
             }
         }
 
-        // catches: a wait so close to the end of the planet's leg that the map blanks the ship between two
-        // refreshes of its live window, and a wait before the launch on a short climb.
-        [Fact]
-        public void TheWaitStandsClearOfTheLegsEnd_AndOfTheLaunch()
+        // catches: a burn over the ground recorded in the last minute before the edge drawn after the wait,
+        // where the planet has turned on under it: 1.3 to 1.85 spheres off the turned orbit, out and back.
+        // Every place the ship is drawn at, from before the wait to the departure, against the recorded
+        // path turned by psiD.
+        [Theory]
+        [InlineData(20.0, 19.0)]
+        [InlineData(40.0, 39.0)]
+        [InlineData(5.0, 4.0)]
+        public void ABurnInTheLastMinute_IsFlownBeforeTheWait_OnTheTurnedPath(double endsBefore, double waitsBefore)
         {
-            Assert.True(GhostPlaybackLogic.TurnedLaunchHoldLeadSeconds > ParsekPlaybackPolicy.MapOrbitReseedMaxGameSecondsPerTick);
+            using (var stock = new StockReaimBodies(230.0))
+            {
+                Reset();
+                ParsekLog.SuppressLogging = true;
+                OrbitSegment before = default(OrbitSegment), after = before;
+                double starts = Math.Max(31.8, endsBefore + 10.0);
+                var loop = new Loop
+                {
+                    Stock = stock,
+                    Unit = DepartureTurnLaneSyncTests.Unit("duna-direct-recorded", 0.0, out Recording t, r =>
+                    {
+                        int sun = r.OrbitSegments.FindIndex(o => o.bodyName == "Sun");
+                        if (sun < 2 || r.OrbitSegments[sun - 1].bodyName != "Kerbin")
+                            return;
+                        double exit = r.OrbitSegments[sun].startUT;
+                        before = r.OrbitSegments[sun - 2];
+                        after = r.OrbitSegments[sun - 1];
+                        before.endUT = exit - starts;
+                        after.startUT = exit - endsBefore;
+                        after.inclination += 0.05;
+                        r.OrbitSegments[sun - 2] = before;
+                        r.OrbitSegments[sun - 1] = after;
+                        int s = r.TrackSections.FindIndex(x => Math.Abs(x.endUT - exit) < 1.0);
+                        TrackSection coast = r.TrackSections[s];
+                        coast.startUT = exit - endsBefore;
+                        coast.checkpoints = new List<OrbitSegment> { after };
+                        r.TrackSections[s] = coast;
+                        while (r.TrackSections[s - 1].referenceFrame != ReferenceFrame.OrbitalCheckpoint)
+                            r.TrackSections.RemoveAt(--s);
+                        TrackSection park = r.TrackSections[s - 1];
+                        park.endUT = exit - starts;
+                        r.TrackSections[s - 1] = park;
+                        var frames = new List<TrajectoryPoint>();
+                        for (double ut = exit - starts; ut <= exit - endsBefore; ut += 0.5)
+                            frames.Add(new TrajectoryPoint { ut = ut, bodyName = "Kerbin", altitude = 83559286.0 });
+                        r.TrackSections.Insert(s, new TrackSection
+                        {
+                            startUT = exit - starts, endUT = exit - endsBefore, referenceFrame = ReferenceFrame.Absolute,
+                            environment = SegmentEnvironment.ExoPropulsive, frames = frames,
+                        });
+                    }),
+                    Transfer = t,
+                };
+                Assert.Equal("Kerbin", after.bodyName);
+                double end = loop.Plan.RecordedSoiExitUT, day = loop.Unit.LaunchBodyRotationPeriodSeconds;
+                Assert.True(loop.Plan.DepartureTurnEligible, loop.Plan.DepartureTurnDecline);
+                Assert.Equal(end - waitsBefore, loop.Plan.DepartureTurnHoldUT, 6);
+                var geometry = new StockGeometry(stock);
+                Vector3d Kerbin(double live) => stock["Kerbin"].orbit.getRelativePositionAtUT(live);
+                // The recorded ship over the planet, turned about the pole (z in the orbit frame).
+                Vector3d Recorded(double ut, double turn)
+                {
+                    Vector3d p = geometry.Place(ut < after.startUT ? before : after, ut, 0.0) - Kerbin(0.0);
+                    double a = turn * Math.PI / 180.0, c = Math.Cos(a), s = Math.Sin(a);
+                    return new Vector3d(p.x * c - p.y * s, p.x * s + p.y * c, p.z);
+                }
+                for (long w = 0; w < 2; w++)
+                {
+                    double d = loop.Departure(w), advance = loop.Advance(w), psi = loop.Unit.ArrivalTurnSource.LaunchTurnDegrees(w);
+                    Assert.NotEqual(0.0, psi);
+                    var window = new ReaimedTrajectory(loop.Transfer, loop.Legs(w), null, 0.0, null, null, double.NaN, end, psi);
+                    int samples = 0, waiting = 0;
+                    double worst = 0.0;
+                    void Check(double live)
+                    {
+                        Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(loop.Unit, live, out double loopUT, out long cycle));
+                        Assert.Equal(w, cycle);
+                        bool overTheGround = ReferenceEquals(ReaimedTrajectory.DrawnSourceAt(window, loopUT), loop.Transfer);
+                        Vector3d drawn = overTheGround
+                            ? Recorded(loopUT, (live - loopUT) / day * 360.0) // the planet has turned that far since
+                            : geometry.Place(loop.Drawn(live, out _, out _), loopUT, live) - Kerbin(live);
+                        samples += overTheGround ? 1 : 0;
+                        waiting += Math.Abs(loopUT - loop.Plan.DepartureTurnHoldUT) < 1e-3 ? 1 : 0;
+                        worst = Math.Max(worst, (drawn - Recorded(loopUT, psi)).magnitude / stock["Kerbin"].sphereOfInfluence);
+                    }
+                    for (double live = d - advance - starts - 40.0; live < d - advance; live += 0.5)
+                        Check(live);
+                    for (double live = d - advance; live < d - 60.0; live += 60.0)
+                        Check(live);
+                    for (double live = d - 60.0; live < d; live += 0.5)
+                        Check(live);
+                    output.WriteLine("w" + w + " psiD=" + psi.ToString("F2", IC) + " advance=" + advance.ToString("F0", IC)
+                        + " drawn over the ground=" + samples + " waiting=" + waiting + " worst=" + worst.ToString("F5", IC) + " spheres");
+                    Assert.InRange(samples, 2.0 * (starts - endsBefore) - 3.0, 2.0 * (starts - endsBefore) + 3.0);
+                    Assert.True(waiting > 100);
+                    Assert.InRange(worst, 0.0, 0.002);
+                    SeamCrossingTracker.Crossing c0 = Assert.Single(loop.Fly(d - endsBefore + 0.5, d + 45.0, 0.5, out _));
+                    Assert.Equal(SeamCrossingTracker.VerdictClean, c0.Verdict);
+                }
+            }
+        }
+
+        // catches: a wait so close to the end of the planet's leg that the map blanks the ship between two
+        // refreshes of its live window, and a wait read for a window that has none.
+        [Fact]
+        public void TheWaitIsTheUnitsOwn_ForATurnedWindowOnly()
+        {
+            Assert.True(OrbitDepartureTurn.LaunchHoldLeadSeconds > ParsekPlaybackPolicy.MapOrbitReseedMaxGameSecondsPerTick);
             var turned = new GhostPlaybackLogic.ArrivalTurnSource("m", null, new ReaimMemberKey("m", true, 1UL), null,
-                launchTurnDegreesForWindow: n => n == 1 ? 90.0 : 0.0);
+                launchTurnDegreesForWindow: n => n == 1 ? 90.0 : 0.0, turnedLaunchHoldUT: 5930.0);
             double At(double exit, GhostPlaybackLogic.ArrivalTurnSource source, long window)
                 => GhostPlaybackLogic.LaunchHoldPhasePos(exit, null, 1000.0, source, window);
             Assert.Equal(5000.0, At(6000.0, null, 1));
             Assert.Equal(5000.0, At(6000.0, turned, 0));
-            Assert.Equal(4940.0, At(6000.0, turned, 1));
-            Assert.Equal(20.0, At(1040.0, turned, 1));
+            Assert.Equal(4930.0, At(6000.0, turned, 1));
+            Assert.Equal(40.0, At(1040.0, turned, 1)); // never past the exit
             Assert.True(double.IsNaN(At(double.NaN, turned, 1)));
         }
     }

@@ -72,8 +72,12 @@ namespace Parsek.Tests
         // Span [1000, 1000 + 40 days], SOI exit 6 days in. Snapped: anchor and cadence are whole days past
         // the span start, as PadAlignLaunch leaves them, so an unturned advance is 0. Held: neither is.
         // Roomy: over a day of idle tail, so an early launch takes over the one output. Tight: 0.1 day, so
-        // nearly every early launch is a second ghost beside the copy still under way.
-        private const double SpanStart = 1000.0, SpanSeconds = 40.0 * Day, ExitAfter = 6.0 * Day;
+        // nearly every early launch is a second ghost beside the copy still under way. Short: the exit comes
+        // so soon after the launch that the early copy flies through its own wait before the nominal start,
+        // while the clock still counts the copy before it; the wait stands well short of the exit, so one
+        // read for the wrong copy shows.
+        private const double SpanStart = 1000.0, SpanSeconds = 40.0 * Day;
+        private const double LongExit = 6.0 * Day, ShortExit = 0.2 * Day, ShortLead = 0.05 * Day;
 
         private static readonly Lazy<OrbitArrivalTurnFixtureTests.LoadedUnit> Eeloo =
             new Lazy<OrbitArrivalTurnFixtureTests.LoadedUnit>(
@@ -82,7 +86,8 @@ namespace Parsek.Tests
         private static GhostPlaybackLogic.LoopUnit Synthetic(string shape, Func<long, double> psi)
         {
             bool snapped = shape.StartsWith("snapped", StringComparison.Ordinal);
-            bool tight = shape.EndsWith("tight", StringComparison.Ordinal);
+            bool tight = shape.Contains("tight"), brief = shape.EndsWith("short", StringComparison.Ordinal);
+            double exit = SpanStart + (brief ? ShortExit : LongExit);
             double cadence = SpanSeconds + (tight ? 0.1 : 5.0) * Day;
             double anchor = SpanStart + 100.0 * Day;
             if (snapped)
@@ -92,17 +97,19 @@ namespace Parsek.Tests
             double spanEnd = SpanStart + (snapped && tight ? 40.9 * Day : SpanSeconds);
             var source = psi == null ? null : new GhostPlaybackLogic.ArrivalTurnSource(
                 "xfer", null, new ReaimMemberKey("xfer", true, 1UL), null,
-                launchTurnDegreesForWindow: psi, unturnedLaunchIsAligned: snapped);
+                launchTurnDegreesForWindow: psi, unturnedLaunchIsAligned: snapped,
+                turnedLaunchHoldUT: exit - (brief ? ShortLead : OrbitDepartureTurn.LaunchHoldLeadSeconds));
             OrbitArrivalTurnFixtureTests.LoadedUnit eeloo = Eeloo.Value; // only its plan, so the unit reads as re-aimed
             return new GhostPlaybackLogic.LoopUnit(
                 0, new[] { 0 }, SpanStart, spanEnd, cadence, anchor, cadence, null, null, eeloo.Plan, eeloo.Schedule,
                 launchBodyRotationPeriodSeconds: Day, launchHoldEngaged: true,
-                recordedSoiExitUT: SpanStart + ExitAfter, arrivalTurnSource: source);
+                recordedSoiExitUT: exit, arrivalTurnSource: source);
         }
 
         public static IEnumerable<object[]> Shapes()
         {
-            foreach (string shape in new[] { "held-roomy", "held-tight", "snapped-roomy", "snapped-tight" })
+            foreach (string shape in new[] { "held-roomy", "held-tight", "snapped-roomy", "snapped-tight",
+                "held-roomy-short", "held-tight-short", "snapped-roomy-short", "snapped-tight-short" })
                 foreach (string turns in Turns.Keys)
                     yield return new object[] { shape, turns };
         }
@@ -151,7 +158,7 @@ namespace Parsek.Tests
             {
                 double t = ut - Launch(n), exit = u.RecordedSoiExitUT - u.SpanStartUT, wait = Advance(n);
                 // A turned copy waits on the planet's side of the edge, so it crosses when the wait is over.
-                double stand = psi(n) == 0.0 ? exit : exit - GhostPlaybackLogic.TurnedLaunchHoldLeadSeconds;
+                double stand = psi(n) == 0.0 ? exit : u.ArrivalTurnSource.TurnedLaunchHoldUT - u.SpanStartUT;
                 double phase = t <= stand ? t : t <= stand + wait ? stand : t - wait;
                 return new Copy
                 {
@@ -320,7 +327,7 @@ namespace Parsek.Tests
             GhostPlaybackLogic.LoopUnit unit = Synthetic(shape, Turns[turns]);
             var o = new Oracle(unit, Turns[turns], shape.StartsWith("snapped", StringComparison.Ordinal));
             int second = CheckEveryReader(shape + " " + turns, unit, o);
-            if (shape.EndsWith("tight", StringComparison.Ordinal))
+            if (shape.Contains("tight"))
                 Assert.True(second > 0, "no second ghost: the tight unit proves nothing about the early copy");
             else
                 Assert.Equal(0, second);

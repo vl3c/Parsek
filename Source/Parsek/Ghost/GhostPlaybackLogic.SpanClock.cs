@@ -1460,24 +1460,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// How far before the recorded sphere exit a window with a turned launch waits out its early
-        /// launch, seconds. A clock standing at the exit itself reads as the Sun leg (legs are
-        /// half-open), which is drawn where the planet will be at the departure: the ship would leave
-        /// the planet when the wait starts and stand off it until the wait ends. Standing on the
-        /// planet's leg it moves with the planet and crosses at the departure instant. A minute, not
-        /// a millisecond: the map refreshes a ghost's live orbit window at most 30 game seconds apart
-        /// (<c>ParsekPlaybackPolicy.MapOrbitReseedMaxGameSecondsPerTick</c>), and a clock standing
-        /// closer than that to the leg's end would have its line and icon blanked as past the window.
-        /// </summary>
-        internal const double TurnedLaunchHoldLeadSeconds = 60.0;
-
-        /// <summary>
         /// Where on the compressed-span phase axis window <paramref name="window"/> repays its early
-        /// launch: the recorded sphere exit, or <see cref="TurnedLaunchHoldLeadSeconds"/> before it (never
-        /// more than half the way back to the launch) when that window's launch is turned. The repay's
-        /// length is the same, so the exit and everything after it play at the same live time either
-        /// way. NaN when the exit is unknown. A window with no turn is unchanged. Pure apart from the
-        /// source's answer.
+        /// launch: the recorded sphere exit, or, when that window's launch is turned, the unit's wait
+        /// before it (<see cref="ArrivalTurnSource.TurnedLaunchHoldUT"/>), a point on the launch planet's
+        /// own leg after which nothing the planet carries is drawn. The repay's length is the same, so
+        /// the exit and everything after it play at the same live time either way. NaN when the exit is
+        /// unknown. A window with no turn is unchanged. Every clock reads the wait here, for the
+        /// window whose copy it places. Pure apart from the source's answer.
         /// </summary>
         internal static double LaunchHoldPhasePos(
             double soiExitAtUT, IReadOnlyList<LoopCut> loiterCuts, double spanStartUT,
@@ -1486,9 +1475,9 @@ namespace Parsek
             if (double.IsNaN(soiExitAtUT))
                 return double.NaN;
             double exitPhase = CompressSpanUT(soiExitAtUT, loiterCuts) - spanStartUT;
-            if (source == null || source.LaunchTurnDegrees(window) == 0.0 || !(exitPhase > 0.0))
+            if (source == null || !(source.TurnedLaunchHoldUT > spanStartUT) || source.LaunchTurnDegrees(window) == 0.0)
                 return exitPhase;
-            return exitPhase - Math.Min(TurnedLaunchHoldLeadSeconds, exitPhase * 0.5);
+            return Math.Min(exitPhase, CompressSpanUT(source.TurnedLaunchHoldUT, loiterCuts) - spanStartUT);
         }
 
         /// <summary>

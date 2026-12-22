@@ -28,8 +28,11 @@ namespace Parsek.Reaim
         /// <see cref="MaxLaunchDaySeconds"/>: the ghost would stand at the SOI edge for days.</summary>
         internal const string ReasonLaunchDay = "launch-day";
         /// <summary>Ground or air data, a point-recorded burn or a ground-ending predicted fall at the
-        /// launch planet after the ship's exit (the advance is repaid by then), or the ship itself
-        /// back there.</summary>
+        /// launch planet after the ship's exit, or the ship itself back there: the early launch is waited
+        /// out before the exit (<see cref="LaunchHoldUT"/>), so the planet no longer stands psiD further
+        /// round and carries that data off the turned orbits. The same data ending inside the last
+        /// minute before the exit moves the wait after it, or, when nothing is left there, declines as
+        /// <see cref="ReasonNoCoastBeforeExit"/>.</summary>
         internal const string ReasonLaunchDataAfterExit = "launch-data-after-exit";
         /// <summary>A recording of the mission holds launch-side data drawn neither on an orbit nor on
         /// the ground (a Relative section with no body-fixed cover, an unrecorded coast).</summary>
@@ -123,7 +126,8 @@ namespace Parsek.Reaim
         /// Null when the unit's departures may turn, else the first failing reason in the fixed order:
         /// no transfer member; not about the system root; a solar park; a moon at the launch end; a
         /// station there; a loop anchor on any member; the launch day; no ground or air data there; no recorded orbit reaching a
-        /// valid SOI exit; launch-side data the repaid clock would misplace; a recording, then a
+        /// valid SOI exit; launch-side data the repaid clock would misplace; no orbit left to wait on before
+        /// the exit; a recording, then a
         /// dropped stage, the turn cannot carry; a fall past the span. <paramref name="detail"/> names
         /// the recording or branch point that declined, for the log. Pure.
         /// </summary>
@@ -164,6 +168,9 @@ namespace Parsek.Reaim
             Func<string, string> refOf = i.ReferenceBodyOf;
             if (AnyRecording(i, r => HoldsMisplacedDataAfterExit(r, tm, launch, exit, refOf), out detail))
                 return ReasonLaunchDataAfterExit;
+            if (double.IsNaN(LaunchHoldUT(i, out detail)))
+                return ReasonNoCoastBeforeExit;
+            detail = null;
             if (i.Members != null)
             {
                 for (int m = 0; m < i.Members.Count; m++)

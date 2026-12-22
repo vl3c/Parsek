@@ -890,6 +890,8 @@ namespace Parsek
             plan.DepartureTurnNoRoomBeforeFirst = plan.DepartureTurnEligible
                 && !Parsek.Reaim.OrbitDepartureTurn.FirstCopyHasRoom(phaseAnchorUT, spanEndUT, inputs.LaunchDaySeconds);
             plan.DepartureTurnLaunchOffsetSeconds = launchHoldEngaged ? phaseAnchorUT - spanStartUT : double.NaN;
+            plan.DepartureTurnHoldUT = plan.DepartureTurnEligible
+                ? Parsek.Reaim.OrbitDepartureTurn.LaunchHoldUT(inputs, out _) : double.NaN;
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim",
                     $"MissionLoopUnit: mission='{mission.Name}' departure turn " +
@@ -902,6 +904,8 @@ namespace Parsek
                           plan.LaunchPieces.TurnedIds.Length.ToString(CultureInfo.InvariantCulture) +
                           (plan.LaunchPieces.TurnedIds.Length > 0
                               ? $" [{string.Join(",", plan.LaunchPieces.TurnedIds)}]" : "") +
+                          ", waits " + (plan.RecordedSoiExitUT - plan.DepartureTurnHoldUT)
+                              .ToString("F1", CultureInfo.InvariantCulture) + "s before the exit" +
                           $" switch={(Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn ? "on" : "off")}"
                         : $"not eligible reason={plan.DepartureTurnDecline}" +
                           (detail != null ? $" at={detail}" : "") +
@@ -1006,7 +1010,8 @@ namespace Parsek
                 turnedRiderIds: landing ? plan.LandingTurnRiderIds : null,
                 launchTurnDegreesForWindow: launch
                     ? window => Decision(window).DepartureTurnDeg : (Func<long, double>)null,
-                unturnedLaunchIsAligned: unturnedLaunchIsAligned);
+                unturnedLaunchIsAligned: unturnedLaunchIsAligned,
+                turnedLaunchHoldUT: launch ? plan.DepartureTurnHoldUT : double.NaN);
         }
 
         /// <summary>

@@ -22,8 +22,8 @@ The candidate idea holds up. Per window:
 2. Start the Sun leg at the turned SOI exit point, not at the centre.
 3. Launch earlier by `(-psiD / 360 * day) mod day` (on top of today's advance), so the planet stands
    psiD further round when the recorded ascent replays, and wait that time out at the SOI edge: on
-   the launch planet's own leg, 60 s of flight before its end, so the ship moves with the planet while
-   it waits and passes the edge at D_k.
+   the launch planet's own leg, 60 s of flight before its end (later when the ship still burned in
+   that minute, section 7), so the ship moves with the planet while it waits and passes the edge at D_k.
 
 Two parts of the idea needed correcting. The turn is only about the spin axis, so the up-down part of
 the direction stays (section 5). And the move must be repaid at the SOI edge, not kept: the departure
@@ -222,14 +222,15 @@ Tilting the parking orbit as well is not an option: the ascent would no longer s
 Decided once per loop unit, from stored data, reason logged once. Reasons already used by the arrival
 keep their names. Built (P2, `OrbitDepartureTurn.DecideEligibility`), first failing reason in this
 order: `no-transfer-member`, `not-heliocentric`, `solar-park`, `launch-moon`, `launch-station`,
-`loop-anchor`, `launch-day`, `launch-orbit-only`, `exit-state`, `launch-data-after-exit`, `piece-not-turnable`,
-`debris-not-turnable`, `fall-past-span`.
+`loop-anchor`, `launch-day`, `launch-orbit-only`, `exit-state`, `launch-data-after-exit`, `no-coast-before-exit`,
+`piece-not-turnable`, `debris-not-turnable`, `fall-past-span`.
 
 | Case | Decision | Why |
 |---|---|---|
 | Direct or parked departure from a planet, burns inside the escape included | turned | orbits by LAN, burn points by the clock |
 | Inclined parking orbit | turned | a turn about the pole keeps the inclination and moves the exit point and direction together; what does not fit is the bend of section 5 |
 | Direct ascent, no parking orbit | turned if a launch-body orbit reaches the SOI exit (within 1 s) | the solve needs only the exit state; without such an orbit `exit-state` |
+| A burn, or any stretch flown from samples, in the last minute before the exit | turned, the wait stands 1 s after it; declined, `no-coast-before-exit`, when under 1 s of coast is left before the exit | samples are drawn over the ground, right only until the early launch is repaid: drawn after the wait they would sit psiD off the turned orbit |
 | Earlier recordings of the ship (ascent, circularization, orbit rows) | turned with it | duna-one and eve3 store the launch as 2 to 3 recordings; the mirror of the later-piece turn (`OrbitArrivalTurn.Pieces.cs`). A piece that cannot turn declines the unit, `piece-not-turnable` |
 | Stages dropped near the launch planet | turned with the ship | by the orbit's node, like a piece, not by the landing riders' planet turn (`ResolveLandingTurnRiderBody`): a stage left in orbit is still drawn after the ship's exit, where the early launch is repaid and a turn by the clock would jump back. Every fixture read has them. Debris that holds a launch-planet orbit, or Relative data with no body-fixed cover, declines on a loop anchor or off the unit's clock, `debris-not-turnable`. A stage with body-fixed data only (Relative data with its body-fixed cover included) is carried by the planet and turns, on a loop anchor too; no production code sets that anchor, so no such stage exists today |
 | Another controlled vessel of the mission with orbits at the launch planet | turned, its orbits after the ship's exit too (duna-one's probe stays at Kerbin, orbits only) | an orbit does not care where the planet stands. Ground or air data there after the exit declines, `launch-data-after-exit`: the advance is repaid by then and that data would sit psiD off the orbit. So do a burn recorded as points, a predicted fall still going then, and any data of the ship itself back there |
@@ -278,10 +279,13 @@ Rules in plain words:
 Where the wait stands (found by V10's control flight of 2026-12-22 and headless, fixed the same day).
 The clock used to stand on the recorded exit instant itself. That instant reads as the Sun leg, so a
 turned ship changed to the Sun leg at the START of its wait and stood there while the planet moved off,
-0.4 to 3 spheres of influence, and joined it again at D_k. It now stands `TurnedLaunchHoldLeadSeconds`
-(60 s, at most half the flight to the edge) before the exit
-(`GhostPlaybackLogic.LaunchHoldPhasePos`): longer than the 30 s of game time the map's live orbit window
-may run between two refreshes, so the line and the icon stay lit. Measured on seven flights, windows 0
+0.4 to 3 spheres of influence, and joined it again at D_k. It now stands 60 s before the exit, inside
+the last launch-side coast and at least 1 s after the last thing drawn over the ground
+(`OrbitDepartureTurn.LaunchHoldUT`, stored on the unit's plan and read by every clock through
+`GhostPlaybackLogic.LaunchHoldPhasePos`). A review found the second half of that rule: a fixed 60 s put
+a burn of the last minute after the wait, the turn (psiD) off its path. 60 s is longer than the 30 s of game time the map's live orbit window
+may run between two refreshes, so the line and the icon stay lit; a wait
+moved under 30 s from the exit by such a burn may blink there above about 60x warp. Measured on seven flights, windows 0
 to 3 (`DepartureHoldSeamTests`): 0.997 to 1.000 spheres from the planet through the whole wait, one
 crossing, at D_k, with a gap of at most 1.5 km. A window that does not turn keeps the old clock bit for
 bit, its jump at the start of its own wait included.
@@ -352,7 +356,7 @@ re-aimed change only within a step of 600 s, so each lane crosses D0 at 1x. Bend
 | V10-dres-loop-arrival | launch hold, 119 -> 0 (39 with one arc) | 1x across D0 = 31,276,743 |
 | V12A-eeloo-loop-arrival | launch hold, 169 -> 0 (10 with one arc) | 1x across D0 = 54,007,648 |
 | V11A-moho-loop-arrival | pad-snapped, Moho, 104 -> under 1 | 1x across D0 = 3,361,722, launch 15,100 s early |
-| V13A-jool-loop-arrival | launch hold, turned by 92 degrees | 1x across D0 = 34,417,886, launch 1,501 s early |
+| V13A-jool-loop-arrival | launch hold, turned by 92 degrees | 1x across D0 = 34,417,886, launch 1,499 s early |
 | V2-loop-arrival-dwell | pad-snapped, duna-direct, 81 -> 1 | nothing to fly: its departure dwell already crosses D0 at 1x with the map traced |
 | V3L-eve3-landing-loop | pad-snapped, Eve, 129 -> 0 (11 with one arc) | 1x across D0 = 158,907,176, tracers on earlier; windows 0 and 1 both turned |
 | V3L2-duna-landing-loop | pad-snapped, Duna landing | windows 0 and 1 turned at both ends; warp targets and the later pieces' psi moved |

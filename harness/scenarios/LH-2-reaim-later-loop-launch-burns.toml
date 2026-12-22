@@ -41,11 +41,11 @@ id = "LH-2-reaim-later-loop-launch-burns"
 # THE UT ARITHMETIC (headless, 2026-12-22: the save's own optimizer pass, then the real
 # MissionLoopUnitBuilder over stock bodies, each live time read back through
 # TryComputeUnitLoopUT with loop error 0.000 s). Every target is an offset from the `relaunchUt`
-# the seam answers, so the body constants (the game's anchor is 1.2 s off this one) do not matter:
-#   span [26.240, 20393408.243], phase anchor 31222081.869, cadence 22785807.800, launch hold on
+# the seam answers, so no body constant matters:
+#   span [26.240, 20393408.243], phase anchor 31222080.681, cadence 22785806.612, launch hold on
 #   cut 2704.316 + 8436247.830, shift ends at the recorded SOI exit 8490936.215
 #   launches (the departure turn on, DepartureHoldSeamTests.TheLaunchLanes_NameTheUnitsLaunches):
-#   loop 0 31217119.899, loop 1 54001593.236, loop 2 76793224.985. The turn moves a launch, never
+#   loop 0 31217119.898, loop 1 54001593.240, loop 2 76793224.983. The turn moves a launch, never
 #   what an offset from it shows: the clock runs 1:1 from the pad to the wait before the SOI exit.
 #   loop 1            offset from launch   recorded UT              altitude    ship to ghost
 #   far watch start        1003.0          1029.240                 543 km      1464 km

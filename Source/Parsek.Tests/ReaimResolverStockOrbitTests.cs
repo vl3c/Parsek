@@ -96,10 +96,10 @@ namespace Parsek.Tests
             internal ReaimMissionPlan Plan => Unit.Plan;
         }
 
-        private Subject Load(string fixture)
+        private Subject Load(string fixture, IBodyInfo bodies = null)
         {
             var s = new Subject { Unit = OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
-                committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed), optimized: true) };
+                committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed), bodies, optimized: true) };
             s.Launch = StockBody(s.Plan.LaunchBody);
             s.Target = StockBody(s.Plan.TargetBody);
             s.Member = s.Unit.Committed[s.Unit.TransferMemberIndex];
@@ -295,7 +295,7 @@ namespace Parsek.Tests
         {
             string spec = ReadLane(lane);
             Assert.Matches("(?m)^saveTemplate\\s*=\\s*\"fixtures/saves/" + fixture + "\"", spec);
-            Subject s = Load(fixture);
+            Subject s = Load(fixture, new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true));
             var lines = new List<string>();
             ParsekLog.VerboseOverrideForTesting = true;
             Build(s, 0, null, lines);

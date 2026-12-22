@@ -117,7 +117,20 @@ namespace Parsek.Tests
                 { "Dres", 34800.0 }, { "Jool", 36000.0 }, { "Eeloo", 19460.0 },
             };
             public double RotationPeriod(string b) => Rot.TryGetValue(b ?? "", out double p) ? p : double.NaN;
-            public double OrbitPeriod(string b) => inner.OrbitPeriod(b);
+            // The planets' years as Orbit.period has them, 2 pi sqrt(a^3 / GM). The inner table rounds Kerbin's
+            // to 9203545 s, which puts a loop anchor 1 to 2 s after the one the game logs; a test that holds a
+            // lane's own numbers asks for these.
+            private static readonly Dictionary<string, double> GameYears = new Dictionary<string, double>
+            {
+                { "Moho", 2215754.219684322 }, { "Eve", 5657995.146483038 }, { "Kerbin", 9203544.617501417 },
+                { "Duna", 17315400.142569777 }, { "Dres", 47893063.1385932 }, { "Jool", 104661432.10798863 },
+                { "Eeloo", 156992048.3973586 },
+            };
+            private readonly bool gameYears;
+            internal RotatingStockBodies(bool gameYears = false) { this.gameYears = gameYears; }
+
+            public double OrbitPeriod(string b)
+                => gameYears && GameYears.TryGetValue(b ?? "", out double p) ? p : inner.OrbitPeriod(b);
             public string ReferenceBodyName(string b) => inner.ReferenceBodyName(b);
             public double SoiRadius(string b) => inner.SoiRadius(b);
             public double OrbitalVelocity(string b) => double.NaN;
