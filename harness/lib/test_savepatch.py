@@ -1452,9 +1452,11 @@ class CommittedSpecUsageTests(unittest.TestCase):
         # EVA-15 removes the index-0 asteroid so a Space Center save written after the
         # rewind strips Kerbal X focuses the first pad `Kerbal X Debris` (1365670035).
         # SPW-4/6/7/9 remove only the asteroid (EVA-15's recipe); SPW-5 also removes the
-        # four pad debris so the save after the strip focuses `Kerbal X Probe`.
+        # four pad debris so the save after the strip focuses `Kerbal X Probe`. FW-37 removes
+        # the Probe, beside which the mission is locked to a live station and never overlaps.
         "eva2-lko-crewed": (
             1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
+            2614652043,   # `Kerbal X Probe`, 16 m from the crewed Kerbal X (FW-37)
             1365670035,   # `Kerbal X Debris`, pad
             3734310169,   # `Kerbal X Debris`, pad
             1277750907,   # `Kerbal X Debris`, pad

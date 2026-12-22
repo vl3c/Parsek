@@ -17,6 +17,8 @@ namespace Parsek.Tests.SaveRoundTrip
     [Collection("Sequential")]
     [SaveRoundTripCovers(typeof(RouteEvent))]
     [SaveRoundTripCovers(typeof(RouteEventLog))]
+    // BuildRunTable authors the folded table of the RouteRunTable kind, and the diff walks its fields.
+    [SaveRoundTripCovers(typeof(RouteRunTable))]
     public class RouteEventSaveRoundTripTests : IDisposable
     {
         public RouteEventSaveRoundTripTests()
