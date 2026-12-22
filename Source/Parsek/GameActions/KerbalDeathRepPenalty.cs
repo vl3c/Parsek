@@ -127,20 +127,21 @@ namespace Parsek
         }
 
         /// <summary>The detail text of a VesselLoss event once the store merged
-        /// <paramref name="incoming"/>'s hit into <paramref name="existing"/>.</summary>
+        /// <paramref name="incoming"/>'s hit into <paramref name="existing"/>. It names kerbals only
+        /// while every hit in it does: a hit nobody is known for may be another ship's.</summary>
         internal static string DetailWithOneMoreHit(GameStateEvent existing, GameStateEvent incoming)
         {
             string hits = HitCountDetailField + "="
                 + (HitCount(existing) + 1).ToString(CultureInfo.InvariantCulture);
             var names = new List<string>(KilledCrew(existing));
-            foreach (string name in KilledCrew(incoming))
+            string[] more = KilledCrew(incoming);
+            if (names.Count == 0 || more.Length == 0) return hits;
+            foreach (string name in more)
             {
                 if (!names.Contains(name)) names.Add(name);
             }
-            return names.Count == 0
-                ? hits
-                : hits + ";" + KilledCrewDetailField + "="
-                    + string.Join(KilledCrewSeparator.ToString(), names.ToArray());
+            return hits + ";" + KilledCrewDetailField + "="
+                + string.Join(KilledCrewSeparator.ToString(), names.ToArray());
         }
 
         /// <summary>The detail text of one captured hit: the kerbal stock charged it for, or null
@@ -162,22 +163,43 @@ namespace Parsek
                 : names.Split(new[] { KilledCrewSeparator }, StringSplitOptions.RemoveEmptyEntries);
         }
 
+        /// <summary>
+        /// How far a recording's recorded end may lie from a captured loss that is its own, in
+        /// seconds of game time. Stock kills the crew and removes the ship in one call
+        /// (decompiled KSP 1.12.5 <c>Vessel.CheckKill</c>: <c>MurderCrew</c>, then <c>Die</c>), and
+        /// the background recorder closes the recording in that call, so under warp the two times
+        /// are equal whatever one frame spans. Only a crash in physics spreads them: the crewed
+        /// part can break some frames before the last part of the ship. A kerbal needs far longer
+        /// than this to respawn and die again.
+        /// </summary>
+        internal const double DeathToEndToleranceSeconds = 5.0;
+
         /// <summary>One recording of the committing flight, as <see cref="FindShipOfTheDead"/>
         /// reads it.</summary>
         internal struct ShipCrewDeaths
         {
             public string RecordingId;
             public double StartUT;
-            public double EndUT;
+
+            /// <summary>Where its recorded part ends, not the end of a predicted fall: a ship stock
+            /// removes in the air keeps a tail that runs on past its crew's death.</summary>
+            public double RecordedEndUT;
+
             public ICollection<string> DeadCrew;
+
+            /// <summary>An earlier commit filed its crew: its deaths are paired already.</summary>
+            public bool FiledBefore;
         }
 
         /// <summary>
-        /// The recording a captured loss belongs to when it is not the one its tag names: the
-        /// ship the named kerbal died on. Null leaves the tag: no name, the tagged recording lost
-        /// one of the named kerbals itself, or no recording of the flight did (a ship outside it).
-        /// Of several recordings that hold him dead (an earlier attempt's stays in the tree) the
-        /// one that had begun and ends nearest the loss is his.
+        /// The recording a captured loss belongs to when it is not the one its tag names: the ship
+        /// every kerbal the loss names died on, new in this commit, whose recorded part ends when
+        /// stock charged the loss (<see cref="DeathToEndToleranceSeconds"/>); of several (attempts
+        /// that ended close together) the nearest. Null leaves the tag: no name, the tagged
+        /// recording lost one of the named kerbals itself, the named kerbals died on more than one
+        /// ship (one row cannot be given back for only one of them), or no new recording of the
+        /// flight lost them then (a ship outside it, a later death of a kerbal who died on a
+        /// committed one).
         /// </summary>
         internal static string FindShipOfTheDead(GameStateEvent evt, IReadOnlyList<ShipCrewDeaths> ships)
         {
@@ -188,14 +210,17 @@ namespace Parsek
             for (int i = 0; i < ships.Count; i++)
             {
                 ShipCrewDeaths ship = ships[i];
-                bool lostOne = false;
-                for (int k = 0; k < killed.Length && !lostOne; k++)
-                    lostOne = ship.DeadCrew != null && ship.DeadCrew.Contains(killed[k]);
-                if (!lostOne) continue;
+                int lost = 0;
+                for (int k = 0; k < killed.Length; k++)
+                {
+                    if (ship.DeadCrew != null && ship.DeadCrew.Contains(killed[k])) lost++;
+                }
+                if (lost == 0) continue;
                 if (string.Equals(ship.RecordingId, evt.recordingId, StringComparison.Ordinal))
                     return null;
-                double distance = Math.Abs(ship.EndUT - evt.ut);
-                if (ship.StartUT <= evt.ut && distance < nearest)
+                if (lost < killed.Length || ship.FiledBefore || ship.StartUT > evt.ut) continue;
+                double distance = Math.Abs(ship.RecordedEndUT - evt.ut);
+                if (distance <= DeathToEndToleranceSeconds && distance < nearest)
                 {
                     nearest = distance;
                     owner = ship.RecordingId;
@@ -245,9 +270,10 @@ namespace Parsek
         ///
         /// <para>
         /// NEVER MORE HITS THAN DEAD CREW. An event is tagged with the recording that was
-        /// ACTIVE when it fired; the commit moves one that names a kerbal of another ship of the
-        /// flight to that ship (<see cref="FindShipOfTheDead"/>), but one that names nobody (an
-        /// older build's) can still be another ship's. The losses are taken nearest
+        /// ACTIVE when it fired; the commit moves one whose named kerbals all died on another new
+        /// ship of the flight to that ship (<see cref="FindShipOfTheDead"/>), but one that names
+        /// nobody (an older build's) or kerbals of several ships can still be another ship's. The
+        /// losses are taken nearest
         /// <paramref name="deathReferenceUT"/> first - the recording's end - ties going to the
         /// earlier entry in <paramref name="events"/>, until the hits they hold
         /// (<see cref="HitCount"/>) account for every dead kerbal. So one event holding both

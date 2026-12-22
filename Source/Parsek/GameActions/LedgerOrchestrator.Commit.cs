@@ -570,8 +570,10 @@ namespace Parsek
         /// The captured kerbal-death losses of <paramref name="tree"/> whose kerbal died on
         /// another ship of the flight than the one flown at that moment, which is the one the
         /// capture tags (todo BACKGROUND-DEATH-NO-PENALTY-ROW): index into
-        /// <paramref name="events"/> and the recording that lost him. Reads crew end states the
-        /// recordings do not carry yet on a copy; writes nothing.
+        /// <paramref name="events"/> and the recording that lost him. Only a recording new in this
+        /// commit takes a loss: one with crew rows in the ledger (tombstoned ones included) was
+        /// filed by an earlier commit. Reads crew end states the recordings do not carry yet on a
+        /// copy; writes nothing.
         /// </summary>
         internal static List<KeyValuePair<int, string>> FindDeathLossesOfOtherShips(
             RecordingTree tree, IReadOnlyList<GameStateEvent> events)
@@ -597,6 +599,14 @@ namespace Parsek
 
         private static List<KerbalDeathRepPenalty.ShipCrewDeaths> CollectShipCrewDeaths(RecordingTree tree)
         {
+            var filedBefore = new HashSet<string>(StringComparer.Ordinal);
+            IReadOnlyList<GameAction> ledger = Ledger.Actions;
+            for (int i = 0; i < ledger.Count; i++)
+            {
+                if (ledger[i] != null && ledger[i].Type == GameActionType.KerbalAssignment
+                    && !string.IsNullOrEmpty(ledger[i].RecordingId))
+                    filedBefore.Add(ledger[i].RecordingId);
+            }
             var ships = new List<KerbalDeathRepPenalty.ShipCrewDeaths>(tree.Recordings.Count);
             foreach (Recording rec in tree.Recordings.Values)
             {
@@ -616,7 +626,9 @@ namespace Parsek
                 if (dead.Count > 0)
                     ships.Add(new KerbalDeathRepPenalty.ShipCrewDeaths
                     {
-                        RecordingId = rec.RecordingId, StartUT = rec.StartUT, EndUT = rec.EndUT, DeadCrew = dead
+                        RecordingId = rec.RecordingId, StartUT = rec.StartUT,
+                        RecordedEndUT = PredictedEndingTakeover.ResolveRecordedEndUT(rec),
+                        DeadCrew = dead, FiledBefore = filedBefore.Contains(rec.RecordingId)
                     });
             }
             return ships;

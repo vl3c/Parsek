@@ -94,6 +94,9 @@ namespace Parsek.Tests
         {
             foreach (Recording rec in tree.Recordings.Values) RecordingStore.AddCommittedInternal(rec);
             RecordingStore.AddCommittedTreeForTesting(tree);
+            // A tree commit makes its milestone before the ledger rows; the prune reads its end.
+            TreeCommitService.CreateCommitMilestone(
+                tree.Id, TreeCommitService.ComputeTreeRecordedEndUT(tree), "test");
             LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
             return tree;
         }
@@ -252,16 +255,172 @@ namespace Parsek.Tests
             Assert.Null(KerbalDeathRepPenalty.DetailForKilledKerbal("Bill;Kerman"));
         }
 
+        // A hit nobody is known for may be another ship's, so the merged event names nobody.
+        [Theory]
+        [InlineData(null, "crew=Bill Kerman")]
+        [InlineData("crew=Bill Kerman", null)]
+        public void MergedHits_OneWithoutAName_NameNobody(string first, string second)
+        {
+            Charge(53.0, 100.0, 90.0, first);
+            Charge(53.0, 90.0, 80.0, second);
+
+            GameStateEvent e = GameStateStore.Events
+                .Single(x => x.eventType == GameStateEventType.ReputationChanged);
+            Assert.Equal(2, KerbalDeathRepPenalty.HitCount(e));
+            Assert.Empty(KerbalDeathRepPenalty.KilledCrew(e));
+        }
+
+        // Bill's lander is committed with its loss. He respawns, flies a ship of another launch and
+        // dies again while the player flies the drone of the old flight: the committed lander gets no
+        // second row (a Re-Fly that saves the first death would give both losses back).
+        // An award in the first flight gives its commit a milestone, and the filed loss is pruned.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void LaterDeathOnAShipOfAnotherLaunch_LeavesTheCommittedLanderAlone(bool firstFlightWonAnAward)
+        {
+            StockKills("Bill Kerman", 53.0, 100.0, 90.0);
+            if (firstFlightWonAnAward)
+            {
+                var award = new GameStateEvent
+                {
+                    ut = 100.0, eventType = GameStateEventType.MilestoneAchieved, key = "Kerbin/Orbit",
+                };
+                GameStateRecorder.Emit(ref award, "MilestoneAchieved");
+            }
+            Recording drone = Ship(Flown, 1, 200.0, TerminalState.Orbiting, null, KerbalEndState.Unknown);
+            Recording lander = Ship(Lander, 2, 53.0, TerminalState.Destroyed, "Bill Kerman", KerbalEndState.Dead);
+            Commit(Tree(drone, lander));
+            Assert.Equal(firstFlightWonAnAward, GameStateStore.Events.Count == 0);
+
+            const string flownAgain = "rec_drone_again";
+            GameStateRecorder.TagResolverForTesting = () => flownAgain;
+            StockKills("Bill Kerman", 500.0, 90.0, 80.0);
+            Recording again = Ship(flownAgain, 1, 600.0, TerminalState.Orbiting, null, KerbalEndState.Unknown);
+            RecordingTree tree = Tree(drone, lander, again);
+            Assert.Empty(PenaltyRows(LedgerOrchestrator.BuildTreeCommitRowsPreview(tree).Rows));
+            RecordingStore.AddCommittedInternal(again);
+            LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
+
+            GameAction row = Assert.Single(DeathRows());
+            Assert.Equal(Lander, row.RecordingId);
+            Assert.Equal(53.0, row.UT);
+        }
+
+        // Two other ships lost at once: the store keeps one event for both kerbals. One row on one
+        // ship would give both losses back when a Re-Fly saves only its kerbal.
+        [Fact]
+        public void TwoOtherShipsLostAtOnce_NeitherTakesBothLosses()
+        {
+            StockKills("Bill Kerman", 53.0, 100.0, 90.0);
+            StockKills("Bob Kerman", 53.05, 90.0, 80.0);
+
+            Commit(Tree(
+                Ship(Flown, 1, 200.0, TerminalState.Orbiting, null, KerbalEndState.Unknown),
+                Ship(Lander, 2, 53.0, TerminalState.Destroyed, "Bill Kerman", KerbalEndState.Dead),
+                Ship("rec_rover", 3, 53.05, TerminalState.Destroyed, "Bob Kerman", KerbalEndState.Dead)));
+
+            Assert.Empty(DeathRows());
+        }
+
+        // The same with the second kerbal on a ship outside the flight, which no recording holds.
+        [Fact]
+        public void LostTogetherWithAShipOutsideTheFlight_TheLanderDoesNotTakeBothLosses()
+        {
+            StockKills("Bill Kerman", 53.0, 100.0, 90.0);
+            StockKills("Bob Kerman", 53.05, 90.0, 80.0);
+
+            Commit(Tree(
+                Ship(Flown, 1, 200.0, TerminalState.Orbiting, null, KerbalEndState.Unknown),
+                Ship(Lander, 2, 53.0, TerminalState.Destroyed, "Bill Kerman", KerbalEndState.Dead)));
+
+            Assert.Empty(DeathRows());
+        }
+
+        // The mirror: the flown ship is one of the two. The event keeps its tag, as before.
+        [Fact]
+        public void FlownShipAndLanderLostAtOnce_TheLossStaysWithTheFlownShip()
+        {
+            StockKills("Bill Kerman", 53.0, 100.0, 90.0);
+            StockKills("Val Kerman", 53.05, 90.0, 80.0);
+
+            Commit(Tree(
+                Ship(Flown, 1, 53.05, TerminalState.Destroyed, "Val Kerman", KerbalEndState.Dead),
+                Ship(Lander, 2, 53.0, TerminalState.Destroyed, "Bill Kerman", KerbalEndState.Dead)));
+
+            Assert.Equal(Flown, Assert.Single(DeathRows()).RecordingId);
+        }
+
+        // One kerbal dead on two attempts that are both new in this commit: each takes its own loss.
+        [Fact]
+        public void KerbalDeadOnTwoNewAttempts_EachHoldsItsOwnLoss()
+        {
+            StockKills("Bill Kerman", 53.0, 100.0, 90.0);
+            StockKills("Bill Kerman", 90.0, 90.0, 81.0);
+
+            Commit(Tree(
+                Ship(Flown, 1, 200.0, TerminalState.Orbiting, null, KerbalEndState.Unknown),
+                Ship("second_attempt", 2, 90.0, TerminalState.Destroyed, "Bill Kerman", KerbalEndState.Dead),
+                Ship(Lander, 2, 53.0, TerminalState.Destroyed, "Bill Kerman", KerbalEndState.Dead)));
+
+            Assert.Equal(new[] { Lander, "second_attempt" }, DeathRows().Select(r => r.RecordingId));
+            Assert.Equal(new[] { 53.0, 90.0 }, DeathRows().Select(r => r.UT));
+        }
+
+        // Stock removes a ship in the air under warp and Parsek keeps its predicted fall, so the
+        // recording ends minutes after the crew died. Its recorded part ends at the death.
+        [Fact]
+        public void ShipRemovedInTheAir_TheLossIsMatchedToTheRecordedEndNotThePredictedImpact()
+        {
+            StockKills("Bill Kerman", 53.0, 100.0, 90.0);
+            Recording lander = Ship(Lander, 2, 53.0, TerminalState.Destroyed, "Bill Kerman", KerbalEndState.Dead);
+            lander.OrbitSegments.Add(new OrbitSegment
+            {
+                startUT = 53.0, endUT = 400.0, bodyName = "Kerbin", isPredicted = true,
+            });
+            lander.ExplicitEndUT = 400.0;
+            Assert.Equal(400.0, lander.EndUT);
+
+            Commit(Tree(
+                Ship(Flown, 1, 200.0, TerminalState.Orbiting, null, KerbalEndState.Unknown), lander));
+
+            GameAction row = Assert.Single(DeathRows());
+            Assert.Equal(Lander, row.RecordingId);
+            Assert.Equal(53.0, row.UT);
+        }
+
+        [Theory]
+        [InlineData(53.0, false, true)]
+        [InlineData(48.0, false, true)]   // the crewed part broke before the rest of the ship
+        [InlineData(47.9, false, false)]
+        [InlineData(58.1, false, false)]
+        [InlineData(500.0, false, false)] // he respawned and died elsewhere
+        [InlineData(53.0, true, false)]   // an earlier commit filed the ship
+        public void LossMovesOnlyToANewRecordingThatEndsAtTheDeath(double lossUT, bool filedBefore, bool moves)
+        {
+            KerbalDeathRepPenalty.ShipCrewDeaths lander = Deaths(Lander, 8.0, 53.0);
+            lander.FiledBefore = filedBefore;
+            Assert.Equal(moves ? Lander : null, KerbalDeathRepPenalty.FindShipOfTheDead(
+                BillsLoss(lossUT, Flown), new[] { lander }));
+        }
+
+        // A loss an earlier commit moved to the committed lander stays there when a Re-Fly attempt
+        // loses him again seconds apart.
+        [Fact]
+        public void LossAlreadyOnTheCommittedShip_IsNotTakenByANewAttempt()
+        {
+            KerbalDeathRepPenalty.ShipCrewDeaths committed = Deaths(Lander, 8.0, 53.0);
+            committed.FiledBefore = true;
+            Assert.Null(KerbalDeathRepPenalty.FindShipOfTheDead(
+                BillsLoss(53.0, Lander), new[] { Deaths("new_attempt", 20.0, 54.0), committed }));
+        }
+
         // An earlier attempt's ship stays in the tree with the same kerbal dead: the loss is the
         // attempt's whose end it is. A ship that had not begun yet cannot have lost him.
         [Fact]
         public void KerbalDeadOnTwoAttempts_TheOneThatEndedAtTheLossTakesIt()
         {
-            var loss = new GameStateEvent
-            {
-                ut = 90.0, eventType = GameStateEventType.ReputationChanged, key = "VesselLoss",
-                detail = "crew=Bill Kerman", recordingId = Flown, valueBefore = 90.0, valueAfter = 80.0,
-            };
+            GameStateEvent loss = BillsLoss(90.0, Flown);
             var ships = new List<KerbalDeathRepPenalty.ShipCrewDeaths>
             {
                 Deaths("old_attempt", 8.0, 53.0), Deaths("new_attempt", 20.0, 90.0), Deaths("later", 91.0, 91.5),
@@ -272,10 +431,16 @@ namespace Parsek.Tests
             Assert.Null(KerbalDeathRepPenalty.FindShipOfTheDead(loss, ships));
         }
 
+        private static GameStateEvent BillsLoss(double ut, string recordingId) => new GameStateEvent
+        {
+            ut = ut, eventType = GameStateEventType.ReputationChanged, key = "VesselLoss",
+            detail = "crew=Bill Kerman", recordingId = recordingId, valueBefore = 90.0, valueAfter = 80.0,
+        };
+
         private static KerbalDeathRepPenalty.ShipCrewDeaths Deaths(string id, double start, double end) =>
             new KerbalDeathRepPenalty.ShipCrewDeaths
             {
-                RecordingId = id, StartUT = start, EndUT = end, DeadCrew = new[] { "Bill Kerman" },
+                RecordingId = id, StartUT = start, RecordedEndUT = end, DeadCrew = new[] { "Bill Kerman" },
             };
     }
 }
