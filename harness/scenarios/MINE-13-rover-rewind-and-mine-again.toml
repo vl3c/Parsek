@@ -100,7 +100,7 @@ steps = [
   { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
   # ---- The rover comes back: Real Spawn Control on its live ghost beside the watcher.
-  { cmd = "WarpToUT",            args = { ut = "60", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "42", maxRate = "1" },                     expect = "OK", budget = 120 },
   { cmd = "RealSpawn",           args = { rec = "${c0.rec0}" },                           expect = "OK", budget = 180 },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c2",             expect = "OK" },
   { cmd = "MissionMark",         args = { label = "mine13-rsc-spawned-${c2.rec0spawned}-${c2.rec0spawnedPid}" }, expect = "OK" },

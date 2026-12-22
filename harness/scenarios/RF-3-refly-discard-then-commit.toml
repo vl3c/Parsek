@@ -142,7 +142,9 @@ D14 = ["kerbin", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 2, max = 30 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 30}: the last archived PASS
+# `2026-11-24_0642` read 23; this window holds on its last 6 PASS runs.
+count = { min = 23, max = 30 }
 
 [expectations.logContracts]
 # THE SURVIVAL PAIR IS THE LANE: `reaped=0 remaining=3` after the discard, and the second

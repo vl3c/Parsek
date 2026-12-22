@@ -1488,12 +1488,12 @@ class Cl3SpecValidationTests(unittest.TestCase):
         self.assertEqual("autopilot", self.spec["driver"]["kind"])
         self.assertEqual(cl3.MISSION_NAME, self.spec["driver"]["mission"])
 
-    def test_the_id_matches_the_filename_and_the_tier_is_operator(self):
+    def test_the_id_matches_the_filename_and_the_tier_is_nightly(self):
         self.assertEqual("CL-4-refly-crew-standin", self.spec["id"])
         self.assertEqual(
             self.spec["id"] + ".toml", os.path.basename(SPEC_PATH))
-        self.assertEqual("operator", self.spec["tier"])
-        self.assertIn("operator", hlib.TIERS)
+        self.assertEqual("nightly", self.spec["tier"])
+        self.assertIn("nightly", hlib.TIERS)
 
     def test_the_tags_say_flown_and_no_longer_claim_pending_flight(self):
         # `--tag` is a REAL selector, so the tag has to track the record in BOTH
@@ -1758,9 +1758,11 @@ class Cl3SpecArmedTests(unittest.TestCase):
         # A ceiling would be a number nobody has measured: the injected corpus is
         # three recordings before the game boots, the re-fly adds its provisional
         # and the merge adds the fork. CL-2's `{min=1, max=1}` belongs to a
-        # one-flight, no-injection profile and must not be copied here.
+        # one-flight, no-injection profile and must not be copied here. The FLOOR is measured
+        # (lane review 2026-12-22): the last six green runs read 4 or 5, and a floor of 1 could
+        # not see the re-fly's own recordings go missing.
         count = self.exp["recordings"]["count"]
-        self.assertEqual({"min": 1}, count)
+        self.assertEqual({"min": 4}, count)
 
 
 class Cl3SpecFixtureSyncTests(unittest.TestCase):

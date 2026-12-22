@@ -225,7 +225,7 @@ steps = [
 throttle              = 1.0
 apoapsisWindowMeters  = { min = 6000, max = 30000 }   # a WINDOW, not a golden apoapsis
 chuteArmMaxRateMps    = 30                            # arm at the apoapsis crossing
-chuteFullDeployAltMeters = 2500                       # stock deployAltitude, pinned
+chuteFullDeployAltMeters = 1400                       # stock deployAltitude, pinned
 landedSituations      = ["LANDED", "SPLASHED"]        # either accepted
 ascentTimeoutSeconds  = 90
 coastTimeoutSeconds   = 180
@@ -709,8 +709,15 @@ phase timeout.
 
 ### Determinism guardrails (plan section 10) and MechJeb failure modes (catalog 5.5)
 
-- **Rails warp only for exoatmospheric coasts; 1x for powered / atmospheric
-  flight.** B1 flies at 1x THROUGHOUT: a 6-30 km hop never exits Kerbin's 70 km
+- **Rails warp only for exoatmospheric coasts; 1x for powered and atmospheric
+  flight, except a settled parachute descent, which runs at 2x physics warp.** The
+  exception (2026-12-22) covers one stretch: canopy fully open and sink rate steady, down
+  to 100 m above the ground, never with the throttle up, never above 2x. Physics warp
+  keeps every physics frame and doubles its length, and archived canopy descents flown at
+  2x sink at 2.426 to 2.434 m/s against 2.428 m/s at 1x, with a longest recorded gap of
+  3.04 s against 3.02 s. The gates, the lanes and the opt-out key are in
+  `harness/README.md` -> "The mission warp policy". B1 opts out and stays the 1x control,
+  as does GS-1. B1 flies at 1x THROUGHOUT: a 6-30 km hop never exits Kerbin's 70 km
   atmosphere, and stock KSP forbids rails warp inside the atmosphere, so B1 never
   rails-warps at all (powered ascent, coast, chute-deploy window, and the whole
   atmospheric descent are all 1x). B2 is the only v1 mission that rails-warps, and
@@ -810,7 +817,8 @@ Each: scenario -> expected behavior -> v1 or deferred.
    worst offender). v1.
 7. **Physics-warp accidentally engaged** (a stray high-warp request during
    powered flight would distort the recorded trajectory and the physics). The
-   mission NEVER requests physics warp and ASSERTS the expected warp state around
+   mission requests physics warp only where the mission warp policy names a stretch for it
+   (`harness/README.md`) and ASSERTS the expected warp state around
    powered phases (B1 asserts 1x THROUGHOUT, since it never leaves the atmosphere
    where rails warp is forbidden; B2 asserts `TimeWarp.WarpMode == RAILS` or 1x); an
    unexpected physics-warp state is treated as a determinism violation ->

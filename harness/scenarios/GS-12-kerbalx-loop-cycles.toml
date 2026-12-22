@@ -190,10 +190,10 @@ D6 = ["basic-playback", "mesh-lifecycle-derender", "loop-period-modes", "self-ov
 #   span clock: rec #0` (WatchModeController: a unit member carries no per-recording loop
 #   flag, so the watched ghost's UT comes off the mission's shared span clock). All three
 #   read on every archived run (`_1911`, `_1924`, `_1934`).
-#   NOT claimed here: D11 `default-mission`. This lane's only default-mission creation is
-#   the seam's own seeding (`missionconfig seeded 1 default mission(s)`, required above):
-#   the tree is committed in flight and no production path (OnLoad, the Missions tab
-#   draw) runs before MissionConfig. V15T owns that cell off the OnLoad path.
+#   NOT claimed here: D11 `default-mission`; V15T owns that cell off the OnLoad path. The
+#   mission is created when the flight is committed (PR 3050; `Default mission at tree
+#   commit`, required above), so MissionConfig finds it and seeds none. Until then the
+#   seam seeded it, and `2026-12-22_1235` went red on that old line alone.
 # ARMED RE-FLIGHT `2026-09-25_1951` PASS attempt 1 (automation DLL `f506f059...`, origin/main `7c90492bd`);
 # negative control offline (hlib.evaluate_expectations over that log, loop OFF / a non-span-clock watch each red exactly one new token).
 D11 = ["whole-mission-loop"]
@@ -242,7 +242,7 @@ required  = ["Auto-record started \\((?:PRELAUNCH|LANDED|first staging on pad)",
              "phase=MeshSpawned [^\\r\\n]*vessel=Kerbal X Probe reason=ghost-created",
              "phase=MeshSpawned [^\\r\\n]*vessel=Kerbal X Debris",
              "phase=MeshDestroyed [^\\r\\n]*vessel=Kerbal X Debris reason=(?!engine teardown)",
-             "missionconfig seeded 1 default mission\\(s\\) before resolving tree=",
+             "Default mission at tree commit: tree='[0-9a-f]{32}' created mission='[0-9a-f]{32}' name='Kerbal X'",
              "missionconfig applied: [^\\r\\n]*loop=True intervalSeconds=150 [^\\r\\n]*unitBuilt=True [^\\r\\n]*unit=sec overlapCadenceSeconds=150 ",
              "MissionLoopUnit: [^\\r\\n]*members=2 [^\\r\\n]*unit=Sec cadence=150 overlapCadence=150 overlaps=no [^\\r\\n]*fallMembers=1 fallOverlaps=yes",
              "Mission fall unit owner=[0-9]+ member #[0-9]+ launchCadence=150\\.00 span=1[0-4][0-9]\\.[0-9]{2} memberDur=[0-9.]+ schedStart=",

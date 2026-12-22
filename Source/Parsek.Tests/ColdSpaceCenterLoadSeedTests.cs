@@ -441,10 +441,10 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void FreshCareerAtZeroReputation_ColdSpaceCenterLoad_FirstRowSeedsZeroWithNoWarn()
+        public void FreshCareerAtZeroReputation_ColdSpaceCenterLoad_SeedsTheLoadedZeroWithNoWarn()
         {
-            // The normal career start after a cold SC load: Reputation reads 0, so the live
-            // read defers; the first reputation row then takes the refusal path. No Warn.
+            // The normal career start after a cold SC load: Reputation has loaded its 0, and
+            // that is the career's start (REPUTATION-START-OF-ZERO-NOT-STORED).
             GameStateStore.AddBaseline(ColdSpaceCenterBaseline());
             LedgerOrchestrator.CurrencyPoolProbeForTesting = () => new LedgerOrchestrator.CurrencyPoolProbe
             {
@@ -455,12 +455,39 @@ namespace Parsek.Tests
                 ScienceSingletonLoaded = true,
                 Science = 0f,
                 ReputationSingletonPresent = true,
+                ReputationSingletonLoaded = true,
+                ReputationValue = 0f
+            };
+
+            LedgerOrchestrator.RecalculateAndPatch();
+            Assert.Equal(0f, SeedOf(GameActionType.ReputationInitial).InitialReputation);
+            Assert.Equal(0f, SeedOf(GameActionType.ScienceInitial).InitialScience);
+
+            Ledger.AddAction(ContractDeclinePenalty(120.0));
+            LedgerOrchestrator.RecalculateAndPatch();
+
+            Assert.Equal(0f, SeedOf(GameActionType.ReputationInitial).InitialReputation);
+            Assert.DoesNotContain(logLines, l => l.Contains("][WARN]") && l.Contains("SeedInitial"));
+        }
+
+        [Fact]
+        public void FreshCareerAtZeroReputation_NotLoadedYet_FirstRowSeedsZeroWithNoWarn()
+        {
+            // Mirror: an about-zero pool whose OnLoad has not run is no reading, so the seed
+            // stays deferred and the first reputation row takes the refusal path. No Warn.
+            GameStateStore.AddBaseline(ColdSpaceCenterBaseline());
+            LedgerOrchestrator.CurrencyPoolProbeForTesting = () => new LedgerOrchestrator.CurrencyPoolProbe
+            {
+                FundingPresent = true,
+                FundingLoaded = true,
+                Funds = 25000.0,
+                ReputationSingletonPresent = true,
+                ReputationSingletonLoaded = false,
                 ReputationValue = 0f
             };
 
             LedgerOrchestrator.RecalculateAndPatch();
             Assert.Null(SeedOf(GameActionType.ReputationInitial));
-            Assert.Equal(0f, SeedOf(GameActionType.ScienceInitial).InitialScience);
 
             Ledger.AddAction(ContractDeclinePenalty(120.0));
             LedgerOrchestrator.RecalculateAndPatch();

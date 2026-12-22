@@ -107,9 +107,10 @@ pairs = [ { reference = "mrw11-ref", candidate = "mrw11-after" } ]
 minCompared = { kerbals = 1, vessels = 1 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY until a reading run matches it; the first flight is that reading. The
+# Report-only until 2026-12-22; the first flight is that reading. The
 # rewatch adds, removes and splits nothing: the hop's one committed tree.
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-15_1851`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 
 [expectations.logContracts]

@@ -296,7 +296,7 @@ required  = [
   "SOI change boundary suppressed in tree mode: Kerbin to Sun",
   "SOI change boundary suppressed in tree mode: Sun to Duna",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Duna",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Duna",
 ]
 forbidden = [
   "SOI change boundary suppressed in tree mode: \\w+ to Ike",

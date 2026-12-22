@@ -297,6 +297,8 @@ forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 # grows a ReputationInitial seed. It is not removable (the oracle's facet set is not
 # per-facet selectable) and pretending it gates is the trap this harness keeps
 # re-learning, so it is written down instead.
+# SINCE 2026-12-22 (REPUTATION-START-OF-ZERO-NOT-STORED) the career's 0 is seeded at the first
+# load, so the patcher no longer skips and the reputation half counts too; not re-measured.
 #
 # captureCrossCheck is NOT declared, so it stays report-only (the armed set is
 # CL-2-only). The empty-manifest any-capture-reds property still holds as a reading:
