@@ -11,8 +11,9 @@ namespace Parsek.Tests
     /// (calls, constructors, delegate targets, and every implementation of an interface or
     /// virtual method it calls), and reports each field it writes: a store to a field
     /// (<c>stfld</c>, <c>stsfld</c>) or the address of one taken (<c>ldflda</c>,
-    /// <c>ldsflda</c>, the only other way IL writes a field). Reads the built assembly, so a
-    /// comment, a string or a renamed local cannot hide a write.
+    /// <c>ldsflda</c>, the only other way IL writes a field). An address whose very next use is
+    /// <c>ldfld</c> only reads (<c>box.Struct.Field</c>) and is not reported. Reads the built
+    /// assembly, so a comment, a string or a renamed local cannot hide a write.
     /// </summary>
     internal static class IlFieldWriteWalk
     {
@@ -112,19 +113,30 @@ namespace Parsek.Tests
         internal static IEnumerable<MethodBase> NamedMethods(MethodBase m)
             => Scan(m, new List<FieldWrite>(), skipMissingAssemblies: true);
 
+        /// <summary>Every type <paramref name="m"/> tests for or casts to (<c>is</c>, <c>as</c>, a
+        /// cast: <c>isinst</c> and <c>castclass</c>), in IL order. One whose assembly is not beside
+        /// the tests is left out.</summary>
+        internal static List<Type> CastTargets(MethodBase m)
+        {
+            var casts = new List<Type>();
+            Scan(m, new List<FieldWrite>(), skipMissingAssemblies: true, casts: casts);
+            return casts;
+        }
+
         /// <summary>Every method <paramref name="m"/> names, in IL order, with the opcode of the
         /// instruction right before the call: <c>ldnull</c> there is a null last argument, the
         /// shape an omitted optional reference parameter compiles to.</summary>
         internal static IEnumerable<KeyValuePair<MethodBase, OpCode>> NamedMethodsWithLastPush(MethodBase m)
         {
             var pushes = new List<OpCode>();
-            List<MethodBase> named = Scan(m, new List<FieldWrite>(), skipMissingAssemblies: true, pushes).ToList();
+            List<MethodBase> named = Scan(m, new List<FieldWrite>(), skipMissingAssemblies: true, pushes: pushes).ToList();
             return named.Select((callee, i) => new KeyValuePair<MethodBase, OpCode>(callee, pushes[i]));
         }
 
         // Records the method's field writes and returns every method it names.
         private static IEnumerable<MethodBase> Scan(MethodBase m, List<FieldWrite> writes,
-            bool skipMissingAssemblies = false, List<OpCode> pushes = null)
+            bool skipMissingAssemblies = false, List<OpCode> pushes = null,
+            List<Type> casts = null)
         {
             OpCode previous = OpCodes.Nop;
             var named = new List<MethodBase>();
@@ -134,6 +146,7 @@ namespace Parsek.Tests
                 ? m.DeclaringType.GetGenericArguments() : null;
             Type[] methodArgs = m.IsGenericMethod ? m.GetGenericArguments() : null;
             int pos = 0;
+            int addresses = 0; // field addresses taken by the instructions right before this one
             while (pos < il.Length)
             {
                 short value = il[pos++];
@@ -159,6 +172,10 @@ namespace Parsek.Tests
                         pos += 4;
                         break;
                 }
+                // A chain of addresses that ends in ldfld loaded a member of a struct field.
+                if (op == OpCodes.Ldfld)
+                    writes.RemoveRange(writes.Count - addresses, addresses);
+                addresses = op == OpCodes.Ldflda ? addresses + 1 : op == OpCodes.Ldsflda ? 1 : 0;
                 if (op.OperandType == OperandType.InlineField
                     && (op == OpCodes.Stfld || op == OpCodes.Stsfld || op == OpCodes.Ldflda || op == OpCodes.Ldsflda))
                 {
@@ -172,6 +189,11 @@ namespace Parsek.Tests
                         named.Add(m.Module.ResolveMethod(token, typeArgs, methodArgs));
                         pushes?.Add(previous);
                     }
+                    catch (System.IO.FileNotFoundException) when (skipMissingAssemblies) { }
+                }
+                else if (casts != null && (op == OpCodes.Isinst || op == OpCodes.Castclass))
+                {
+                    try { casts.Add(m.Module.ResolveType(token, typeArgs, methodArgs)); }
                     catch (System.IO.FileNotFoundException) when (skipMissingAssemblies) { }
                 }
                 previous = op;

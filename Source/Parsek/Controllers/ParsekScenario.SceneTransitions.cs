@@ -296,6 +296,9 @@ namespace Parsek
                 // menu reads the save's own marker again (design-teleport-test-mode.md 5).
                 OffTimelineMode.Clear("main-menu");
                 CheatTeleportTestMode.ClearPending("main-menu");
+                // The next game reads the stock launch sites again rather than keeping the
+                // circles of the game being unloaded.
+                LaunchSiteExclusionZones.InvalidateCachedCircles("main-menu");
                 ParsekLog.Info("Scenario",
                     "Main menu transition — reset initialLoadDone to prevent stale data leak");
             }

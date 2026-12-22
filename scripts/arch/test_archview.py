@@ -4312,8 +4312,9 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (the one rule that finds the live vessel which IS a recorded launch identity, read
         # by Missions' live lock and the Ghost / Controllers live approach): 11.
         # The multiplayer branch adds SafeFileId.cs (the id check under every sidecar path)
-        # and HomeSpaceCenter.cs (the KSC pad / runway position): 13.
-        self.assertEqual(self.by_name["Core"]["files"], 13)
+        # and HomeSpaceCenter.cs (the KSC pad / runway position): 13, then LaunchArea.cs (the
+        # launch-area shape test the Ghost and Controllers launch-site rules call): 14.
+        self.assertEqual(self.by_name["Core"]["files"], 14)
 
     def test_kernel_files_resolve_to_core(self):
         kernel = [
@@ -4329,6 +4330,7 @@ class RealTreeSmokeTests(unittest.TestCase):
             "Core/PlaybackTrajectoryBoundsResolver.cs",
             "Core/SafeFileId.cs",
             "Core/HomeSpaceCenter.cs",
+            "Core/LaunchArea.cs",
             "Core/LiveStationIdentity.cs",
         ]
         for name in kernel:
@@ -4441,7 +4443,7 @@ class RealTreeSmokeTests(unittest.TestCase):
 
     def test_production_module_count(self):
         production = [module for module in self.model["modules"] if not module["tooling"]]
-        self.assertEqual(len(production), 20)
+        self.assertEqual(len(production), 21)
 
     def test_first_cut_matches_the_documented_tree(self):
         # Re-derived 2026-11-06 on the refactor branch: Recording and GameAction
@@ -4718,7 +4720,7 @@ class RealTreeSmokeTests(unittest.TestCase):
     def test_module_pairs_are_symmetric_free(self):
         if not self.has_history:
             self.skipTest("no git history available in this checkout")
-        self.assertEqual(len(self.history["modulePairs"]), 190)
+        self.assertEqual(len(self.history["modulePairs"]), 210)
         self.assertTrue(self.history["filePairs"])
         seen = set()
         for row in self.history["modulePairs"]:
