@@ -557,7 +557,7 @@ Small items, listed only here ("once" = read once, not checked again):
 - Cause: a kerbal's open flight log is only in the roster (stock `ProtoCrewMember`, node `FLIGHT_LOG`), and the rewind loads the roster of the launch.
 - Built: every recorded vessel snapshot carries one optional node, `PARSEK_CREW_FLIGHT_LOG`, with each kerbal's open entries at that moment (`CrewFlightLogSnapshot`, the way `PARSEK_CREW_INVENTORY` already travels). Both spawn primitives give a seated kerbal the entries his live open log lacks, under that log's own flight number, never twice, and nothing when his career log already holds one of them. An empty open log is first raised to the recorded flight number. No node (an older recording): as before. Log: `[CrewFlightLog] Restore: '<name>' outcome=`.
 - With the entries back, stock's own checks at the recovery (the "returned from" world firsts, a tourist's trip) read them too, as they would have without the rewind.
-- Kept as it was: a seat flown by a stand-in and spawned with the original gives nothing (the deeds are the stand-in's; todo STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL), and a level-up in a lab before the recorded end is lost with the rewind when no recovery recorded it.
+- A seat flown by a stand-in gives the deeds to that stand-in, who comes back in it (todo STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL). Kept as it was: a level-up in a lab before the recorded end is lost with the rewind when no recovery recorded it.
 - A ship stock is unloading reads loaded with no parts, so its crew is read from its protoVessel (`VesselUnloadState.ReadCrew`, also for the crew inventories). An entry whose kerbal is not in the spawned ship logs `outcome=NotAboard`.
 - Tests: `CrewFlightLogSnapshotTests`, `VesselUnloadStateTests.ReadCrew_MidUnload_TakesTheCrewFromTheProtoVessel`. Flight: `EVA-22-flag-credit-after-rewind` (Jeb plants a flag on a recorded EVA, commit, rewind, spawned in the Tracking Station, recovered), flown 2026-12-22: green on 925430b8e; red on 0336111a2, where the saved career log lacks the flag.
 
@@ -575,12 +575,21 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL: in a flight and in the Tracking Station, a ship a stand-in flew comes back with the original kerbal aboard [FILED 2026-12-22, by reading, from REWIND-CREW-XP-LOST-TO-STAND-IN; career, medium-low; NEEDS A FLIGHT before any fix]
+## ~~STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL: in a flight and in the Tracking Station, a ship a stand-in flew comes back with the original kerbal aboard~~ DONE 2026-12-22 (FILED 2026-12-22, by reading, from REWIND-CREW-XP-LOST-TO-STAND-IN; career, medium-low; branch `claude/review-standin-flown`; xUnit; EVA-24 flown red and green)
 
-- Story: Jeb's flight A is committed with him aboard. After a rewind his stand-in Mitcal flies B, which ends before A does. After a second rewind, to before B, B's end arrives in a flight or in the Tracking Station: B comes back with Jeb in Mitcal's seat, although Jeb's own flight is still ahead. When A ends, Jeb is already aboard B, so A comes back with an empty seat (`Crew dedup: 'Jebediah Kerman' is already aboard ...`), and Mitcal's deeds on B go to nobody (`Restore: 'Mitcal Kerman' outcome=NotAboard`).
-- Cause: the recorder writes the slot owner's name in a stand-in's seat and names the stand-in only in the seat record (`PARSEK_SEATED_STANDINS`), which `VesselSpawner.SpawnOrRecoverIfTooClose` and the chain-tip spawns (`VesselGhoster`) never read. The Space Center spawn reads it.
-- Fix (S-M): call `KerbalsModule.SeatStandInsWhoFlew` on the spawn copy in `VesselSpawner.PrepareSnapshotForSpawn` and in the chain-tip spawns. Not inside `RespawnVessel` / `SpawnAtPosition`: those also put back held and claimed live ships.
-- Proof: a lane on EVA-21's route, with the stand-in's ship recorded, committed and rewound, its end crossed in the Tracking Station.
+- Story: Jeb's flight A is committed with him aboard. After a rewind his stand-in Mitcal flies B, which ends before A does. After a second rewind, to before B, B's end arrives in a flight or in the Tracking Station: B came back with Jeb in Mitcal's seat, although Jeb's own flight was still ahead. When A ended, Jeb was already aboard B, so A came back with an empty seat (`Crew dedup: 'Jebediah Kerman' is already aboard ...`), and Mitcal's deeds on B went to nobody (`Restore: 'Mitcal Kerman' outcome=NotAboard`).
+- Built: `VesselSpawner.SeatRecordedCrew`, the Space Center's rule, now also runs on the spawn copy made by `BuildValidatedRespawnSnapshot(Recording, ...)` (flight, Tracking Station, the chain fallbacks) and by `VesselGhoster.SpawnChainTipWithResolvedState`. Log: `[Spawner] Crew seats for <context>: the crew who flew it: <names> (standIns=N)`. NOT in `PrepareSnapshotForSpawn`, where this entry had put it: that method edits the stored snapshot, so the recording would have been rewritten and a second attempt would have given the owner's own seat away when both were aboard. The seat record leaves the copy with the seats, so a second pass changes nothing.
+- The dead-crew guard (#170) reads the same kerbals: a stand-in's ship is no longer given up because the owner died later, nor brought back empty when the stand-in is the one who died.
+- Tests: `KscCrewSwapTests.FlightSpawn.cs`. Flown 2026-12-22: `EVA-24-standin-flown-spawn-tracking-station`, red on the commit that adds it (9caaf8037), green on the fix (ed64960df). Guards green: EVA-7, EVA-21, EVA-22, EVA-23, RLH-6, SEAT-3 (a crewed chain tip) and CL-4.
+
+---
+
+## STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT: a stand-in can be sent on a new flight while his own recorded one is still ahead [FILED 2026-12-22 by the review of STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL, by reading; career, low]
+
+- Story: a stand-in flies B, committed. After a rewind to before B the player launches C; `CrewAutoAssignPatch` seats the same stand-in in it. If C is still out when B's end arrives, he cannot be in two ships: B comes back with his seat empty, or not at all when it is his EVA.
+- Cause: only the kerbal who owns the seat is held for a recorded flight; the stand-in named in the seat record is not. At the Space Center this was so before the fix above; in a flight and the Tracking Station B used to bring the owner back instead.
+- Same family, by reading: a live ship put back after its replacement failed (`ChainTipStaleVessel`, `VesselGhoster` around lines 103 to 153) is rebuilt from a snapshot that names the owner in a stand-in's seat, then respawned without the seat record.
+- Proof: lane EVA-24 plus one launch after the second rewind.
 
 ---
 
@@ -588,7 +597,13 @@ Small items, listed only here ("once" = read once, not checked again):
 
 - What: game-actions design 9.4 keeps a stand-in who was used in a recording (retired) and deletes an unused one. `KerbalsModule.IsKerbalInAnyRecording` answers from the crew names of the snapshots, where a stand-in's seat carries his owner's name, so a stand-in who flew and lived reads as unused. `ApplyToRoster` then deletes him when the owner is free again, and `CrewReservationManager.CleanUpReplacement` removes him, when he is at home, at every spawn that seats his owner (`Removed replacement '<name>' (was unused)`). While the owner is held he is made again under the same name with new random stats; his banked experience comes back from the ledger.
 - Not this entry any more: a stand-in ABOARD a ship. That one was deleted too, with his seat, and is kept since the review follow-up of REWIND-CREW-XP-LOST-TO-STAND-IN. What is left is a stand-in at the complex: his ship was recovered, or its end is still ahead (he then comes back in it with the new random stats).
-- Fix (S): count the names of the seat record as used, in the crew names the walk reads and in `CleanUpReplacement`. It changes who is retired in existing careers, so read a real save with it first.
+- NOT BUILT, 2026-12-22 (read on branch `claude/review-standin-flown`): the fix (count the names of the seat record as used, in the crew names the walk reads and in `CleanUpReplacement`) is small, but what it does to a career is a choice for Vlad. Facts:
+  - A retired stand-in is there for good: greyed in the crew dialog, never offered, and refused by the Astronaut Complex's dismiss button (`KerbalDismissalPatch`, `ReservedRetired`). In a career he also fills a crew place and raises the next hire's price (`StandInSeatCount` counts only an owner with his ACTIVE stand-in as one; pinned by `OwnerBackInHisSeat_DisplacedStandInStillCounts`). One more such kerbal for every stand-in who ever flew.
+  - It reaches back: a stand-in deleted long ago is made again, with new random stats, at the first recalculation (`ApplyToRoster_DisplacedRetiredStandIn_IsStillRecreated`), so an old career would show kerbals the player saw leave.
+  - Today retirement hardly ever happens: a seat the recorder mapped back never carries the stand-in's name, so only a recording from before the seat record can retire one.
+  - Fixtures: of 1419 snapshot files one save holds a seat record, `bdock-relative-recorded` (sandbox; Eliemy, Wilfred and Maurod for Bill, Bob and Val). All three cover a held owner today, so nobody changes; all three would be retired once the owners are free. No committed career holds one.
+  - More visible since STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL: the stand-in now comes back in his ship, and is deleted after he is recovered while his owner is free.
+- Options: (A) retire him, as design 9.4 says, with the costs above. (B) Retire him, but do not count him against the crew limit, let the player dismiss him, and do not make again one who is already gone. (C) He becomes an ordinary crew member when he has flown and come home: a free kerbal, which design 9.4 meant to avoid. (D) Leave it, and correct design 9.4 to say a stand-in is removed once he is home. Suggested: B, or D if a vanished stand-in bothers nobody.
 
 ---
 
@@ -723,8 +738,6 @@ Red before the fix, in xUnit: the played-on, new-game, odd-date, brace, second-K
 - V20M's runs of 2026-08-27 had read this defect on every copy (`body=Jool sma=590325785`, 36 of 41 created on another orbit) and filed it as an instrument limit (TIMEJUMP-CANNOT-OBSERVE-LIVE-FRAME-OVERLAP-PROTOS-ON-LONG-PITCH-SUBJECTS, done v11).
 
 ---
-
-## REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet a map line can be drawn off its orbit [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
 
 ## ~~REAIM-WINDOW-PICK-IGNORES-EARLY-LAUNCH~~: a looped flight to another planet that launches early reads the previous window until its nominal launch time [FOUND and FIXED 2026-12-22 by step P1 of `docs/dev/plans/plan-reaim-departure-restitch.md`; branch `claude/s3-p1-window-1797937154` (1.0.6); xUnit `ReaimWindowForCopyTests`; nothing visible today; re-aim, map, flight, low]
 
