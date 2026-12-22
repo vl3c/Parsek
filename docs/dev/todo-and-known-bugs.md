@@ -21,6 +21,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## FAR-WATCH-PULLS-A-CLAMPED-SHIP: a far watch that ends before the ship was unloaded pulls a rocket on its launch clamps out of place [FILED 2026-12-22 from lane FW-30's INVALID at 7f21d8fad6; far watch, rare in unmodded play; lane FW-38 never flown]
+
+- What happened: FW-30's ship is one leftover launch clamp on the pad. The far watch ended at once (`ghost came near the ship`), and after the hand-back the clamp stood 299 m up. The next watch read that as its rest height, found no ground under it (`terrain under the ship never answered in 1500 ticks; releasing the hold`), let go of it, and it moved another 29.6 km.
+- Cause, from stock code (decompiled 1.12.5) and that log: `LaunchClamp.SetJoint` pins the clamp to a fixed world point. Stock removes the pin on `OnVesselPack`, a message that only the root part's object gets (`Vessel.GoOnRails`), so the clamps of a real rocket keep their first pin for as long as the ship is loaded. `FloatingOrigin.setOffset` moves bodies and vessels, not pins. Stock itself never shifts the origin beside a landed ship (`Krakensbane.SafeToEngage`); the far watch does (`RecentreOriginOnDrone`, since PR #3011). At the hand-back the drone stands 300 m above the ship, so the pins end up 300 m above the ground and pull when the ship comes off rails.
+- Who meets it: a landed ship with clamps (or a base docked to one), or with a standing kerbal beside it (`KerbalEVA.anchorJoint` is not removed on rails either), that is still loaded when the watch hands back. In unmodded play stock unloads the ship within a few ticks of the first follow, so the watch must end before that; with a mod that widens the unload range it would be every watch. A ship that unloaded is rebuilt with fresh pins (FW-6, FW-22, FW-24 green). Ground anchors, deployed science and flags remove their own pins on rails.
+
+---
+
 ## ~~FAR-WATCH-DROPS-COPY-AT-A-LAUNCH~~: a far watch on an older copy of a looped mission ends the moment a newer copy launches beside the ship [FILED and FIXED 2026-12-22 from lane FW-31's PARSEK-FAIL `2026-12-22_0939`; branch `claude/seam-census-every-jump-1797913581` (1.0.6); xUnit `GhostPlaybackEngineTests` (`...ACopyInFlightReadsItsOwnClock`), `FarWatchFollowClockTests`; lane FW-31 green `2026-12-22_0952`; far watch, medium]
 
 - What happened: the far camera followed copy 1 of Kerbal X, 990 km away. At UT 2383.89 copy 2 launched beside the ship; on that same physics tick the log reads `ghost came near the ship distToShipKm=5.9`, the far watch handed back and the near watch opened on copy 2. The player's rule is that the camera stays on the copy being watched (design-far-watch.md item 30).
