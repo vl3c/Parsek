@@ -179,7 +179,8 @@ namespace Parsek.Display
         internal static bool TryResolveReaimedLegFilter(
             int recordingIndex, Recording rec, double currentUT,
             GhostPlaybackLogic.LoopUnitSet loopUnits,
-            out List<OrbitSegment> effective, out string reaimedBodyName)
+            out List<OrbitSegment> effective, out string reaimedBodyName,
+            long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             effective = null;
             reaimedBodyName = null;
@@ -189,7 +190,7 @@ namespace Parsek.Display
                 || !unit.IsReaim || !unit.ReaimPlan.HasValue)
                 return false;
             List<OrbitSegment> resolved = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
-                recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits);
+                recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out long _, copyCycle);
             if (resolved == null || ReferenceEquals(resolved, rec.OrbitSegments))
                 return false;
             effective = resolved;

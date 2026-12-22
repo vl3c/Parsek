@@ -41,7 +41,7 @@ namespace Parsek.Tests
 
         private static void Reset()
         {
-            OrbitDepartureTurn.SwitchOnForTesting = false;
+            OrbitDepartureTurn.SwitchOffForTesting = false;
             ReaimPlaybackResolver r = ReaimPlaybackResolver.Shared;
             r.ResetForTesting();
             r.BuilderOverrideForTesting = null;
@@ -213,7 +213,7 @@ namespace Parsek.Tests
                     u.ArrivalJointSecondaryPeriodSeconds, u.ArrivalJointSecondaryToleranceSeconds,
                     u.ArrivalJointMaxWholeHoldPeriods, u.ArrivalTurnSource);
                 var s = GhostPlaybackEngine.DecideUnitMemberBoundarySecondary(
-                    u, new FrameContext { currentUT = ut }, u.SpanStartUT, u.SpanEndUT, false,
+                    u, ut, u.SpanStartUT, u.SpanEndUT, false,
                     out double secondUT, out long secondCycle);
                 return List(
                     d != GhostPlaybackLogic.UnitMemberRenderDecision.SpanClockUnresolved ? C(cycle, loopUT, tail) : (Copy?)null,
@@ -549,13 +549,13 @@ namespace Parsek.Tests
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
                 FakeWindows(w => 0.0);
-                OrbitDepartureTurn.SwitchOnForTesting = false;
+                OrbitDepartureTurn.SwitchOffForTesting = true;
                 List<Built> off = CommittedUnits(fx, false).ToList();
                 List<double[]> offReadings = off.Select(b => Readings(b).ToArray()).ToList();
                 foreach (Built b in off)
                     Assert.True(b.Unit.ArrivalTurnSource == null
                         || ReaimPlaybackResolver.ShouldSolveLandingTurn(b.Unit.ReaimPlan.Value), b.Name);
-                OrbitDepartureTurn.SwitchOnForTesting = true;
+                OrbitDepartureTurn.SwitchOffForTesting = false;
                 List<Built> on = CommittedUnits(fx, false).ToList();
                 Assert.Equal(off.Count, on.Count);
                 for (int i = 0; i < off.Count; i++)
@@ -620,9 +620,9 @@ namespace Parsek.Tests
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
                 FakeWindows(Turns[turns]);
-                OrbitDepartureTurn.SwitchOnForTesting = false;
+                OrbitDepartureTurn.SwitchOffForTesting = true;
                 List<Built> off = CommittedUnits(fx, true).ToList();
-                OrbitDepartureTurn.SwitchOnForTesting = true;
+                OrbitDepartureTurn.SwitchOffForTesting = false;
                 List<Built> on = CommittedUnits(fx, true).ToList();
                 for (int i = 0; i < on.Count; i++)
                 {
@@ -690,7 +690,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheBuilder_StampsAFirstCopyWithoutRoom()
         {
-            OrbitDepartureTurn.SwitchOnForTesting = true;
+            OrbitDepartureTurn.SwitchOffForTesting = false;
             FakeWindows(w => 90.0);
             GhostPlaybackLogic.LoopUnit before = CommittedUnits("moho-orbit-recorded", true).Single().Unit;
             double room = before.PhaseAnchorUT - before.SpanEndUT;
@@ -720,7 +720,7 @@ namespace Parsek.Tests
             // Window 1 turns.
             double first = GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(after);
             double second = MissionsWindowUI.ComputeNextRelaunchUT(after, after.PhaseAnchorUT + 1.0);
-            OrbitDepartureTurn.SwitchOnForTesting = false;
+            OrbitDepartureTurn.SwitchOffForTesting = true;
             GhostPlaybackLogic.LoopUnit today = Stretched();
             Assert.True(today.LaunchHoldEngaged);
             Assert.Null(today.ArrivalTurnSource);
@@ -763,7 +763,7 @@ namespace Parsek.Tests
         private static GhostPlaybackLogic.LoopUnit BuildDunaDirect(out string line,
             Action<List<Recording>> mutate = null, Action<Mission, RecordingTree> prepare = null)
         {
-            OrbitDepartureTurn.SwitchOnForTesting = true;
+            OrbitDepartureTurn.SwitchOffForTesting = false;
             FakeWindows(w => 90.0);
             var lines = new List<string>();
             ParsekLog.TestSinkForTesting = l => lines.Add(l);

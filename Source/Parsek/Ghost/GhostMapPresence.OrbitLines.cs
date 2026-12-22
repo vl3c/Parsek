@@ -119,7 +119,8 @@ namespace Parsek
         /// </summary>
         internal static List<OrbitSegment> ResolveLandingTurnedMapOrbitSegments(
             int committedIndex, string recordingId, List<OrbitSegment> recorded,
-            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out string targetBody)
+            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out string targetBody,
+            long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             targetBody = null;
             if (string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null)
@@ -130,7 +131,7 @@ namespace Parsek
             Parsek.Reaim.ReaimMissionPlan plan = unit.ReaimPlan.Value;
             if (!Parsek.Reaim.ReaimPlaybackResolver.ShouldSolveLandingTurn(plan))
                 return null;
-            long drawnWindow = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT);
+            long drawnWindow = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
             Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
             Parsek.Reaim.ReaimPlaybackResolver resolver = Parsek.Reaim.ReaimPlaybackResolver.Shared;
             List<OrbitSegment> turnedPiece = ResolveLandingTurnedPieceSegments(
@@ -167,7 +168,8 @@ namespace Parsek
         /// </summary>
         internal static List<OrbitSegment> ResolveLaunchTurnedMapOrbitSegments(
             int committedIndex, string recordingId, List<OrbitSegment> recorded,
-            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out string launchBody)
+            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out string launchBody,
+            long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             launchBody = null;
             if (!Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn
@@ -178,7 +180,7 @@ namespace Parsek
             Parsek.Reaim.ReaimMissionPlan plan = unit.ReaimPlan.Value;
             if (!plan.DepartureTurnEligible)
                 return null;
-            long window = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT);
+            long window = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
             Parsek.Reaim.ReaimPlaybackResolver resolver = Parsek.Reaim.ReaimPlaybackResolver.Shared;
             List<OrbitSegment> turned;
             if (plan.TryGetSubstitutedPiece(recordingId, out Parsek.Reaim.LaterPieceSet set, out _, out _))
@@ -238,6 +240,43 @@ namespace Parsek
                 return null;
             targetBody = body;
             return turned;
+        }
+
+        /// <summary>
+        /// The segment list one copy's own window draws, for a map vessel that is not the primary (the
+        /// early-launching next copy, a cycle ahead of the slot): the re-aimed or turned list of ITS
+        /// window, or null when that copy flies the recorded list (a non-re-aim member, a declined
+        /// window, no window). Its orbit and its line then agree, as the primary's do.
+        /// </summary>
+        internal static List<OrbitSegment> ResolveCopyWindowSegments(
+            int committedIndex, Recording rec, double liveCurrentUT,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, long copyCycle)
+        {
+            if (rec == null)
+                return null;
+            List<OrbitSegment> own = ResolveEffectiveMapOrbitSegments(
+                committedIndex, rec.RecordingId, rec.OrbitSegments, liveCurrentUT, loopUnits, out long _, copyCycle);
+            return ReferenceEquals(own, rec.OrbitSegments) ? null : own;
+        }
+
+        /// <summary>
+        /// The segment a copy's map vessel is seeded with: <paramref name="recordedSegment"/> when the
+        /// copy flies the recorded list (<paramref name="copyWindowSegments"/> null), else the one of its
+        /// own window's list covering <paramref name="sampleUT"/>. False in a gap of that list (the
+        /// caller creates and re-seeds nothing, as the primary does in its trim gaps). Pure.
+        /// </summary>
+        internal static bool TrySelectCopyWindowSegment(
+            List<OrbitSegment> copyWindowSegments, double sampleUT, OrbitSegment recordedSegment,
+            out OrbitSegment segment)
+        {
+            segment = recordedSegment;
+            if (copyWindowSegments == null)
+                return true;
+            OrbitSegment? own = TrajectoryMath.FindOrbitSegmentForMapDisplay(copyWindowSegments, sampleUT);
+            if (!own.HasValue)
+                return false;
+            segment = own.Value;
+            return true;
         }
 
         // Re-aim covering-segment substitution for the FLIGHT create paths: when a Segment-source map

@@ -509,7 +509,7 @@ namespace Parsek
             // non-launch-hold member / single-recording launch whose primary IS in-window) leaves the (3)
             // block byte-identical.
             var boundarySecondaryDecision = DecideUnitMemberBoundarySecondary(
-                unit, ctx, memberStartUT, memberEndUT, descentMember,
+                unit, ctx.currentUT, memberStartUT, memberEndUT, descentMember,
                 out double boundarySecondaryLoopUT, out long boundarySecondaryCycle);
             bool boundarySecondaryLive =
                 boundarySecondaryDecision == GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render;
@@ -1007,7 +1007,7 @@ namespace Parsek
         /// this is not a descent-set member. Pure.
         /// </summary>
         internal static GhostPlaybackLogic.BoundaryOverlapSecondaryDecision DecideUnitMemberBoundarySecondary(
-            in GhostPlaybackLogic.LoopUnit unit, FrameContext ctx, double memberStartUT, double memberEndUT,
+            in GhostPlaybackLogic.LoopUnit unit, double currentUT, double memberStartUT, double memberEndUT,
             bool descentMember, out double boundarySecondaryLoopUT, out long boundarySecondaryCycle)
         {
             var boundarySecondaryDecision = GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.NoSecondary;
@@ -1020,7 +1020,7 @@ namespace Parsek
             if (unit.LaunchHoldEngaged && !descentMember)
             {
                 boundarySecondaryDecision = GhostPlaybackLogic.DecideBoundaryOverlapSecondaryRender(
-                    ctx.currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
+                    currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
                     memberStartUT, memberEndUT, out boundarySecondaryLoopUT, out boundarySecondaryCycle,
                     unit.RelaunchSchedule, unit.LoiterCuts,
                     unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,

@@ -56,15 +56,15 @@ namespace Parsek.Reaim
         /// turn: the climb would leave the pad beside the turned orbit.</summary>
         internal const string ReasonNoRoomBeforeFirst = "no-room-before-first";
 
-        /// <summary>Off until the drawing turns with the clock
-        /// (plan-reaim-departure-restitch.md, P5): no unit's launch moves and no solve reads the
-        /// stamp.</summary>
-        internal const bool DepartureTurnSwitch = false;
+        /// <summary>Ships on: every eligible window whose departure solves turns, whatever bend is
+        /// left (owner ruling 2026-12-22, option A of plan-reaim-departure-restitch.md section 5).
+        /// Off, no unit's launch moves and no window solves a turn.</summary>
+        internal const bool DepartureTurnSwitch = true;
 
-        /// <summary>Test-only: turns the departure turn on.</summary>
-        internal static bool SwitchOnForTesting;
+        /// <summary>Test-only: turns the departure turn off.</summary>
+        internal static bool SwitchOffForTesting;
 
-        internal static bool IsSwitchOn => DepartureTurnSwitch || SwitchOnForTesting;
+        internal static bool IsSwitchOn => DepartureTurnSwitch && !SwitchOffForTesting;
 
         /// <summary>
         /// True when the first copy's early launch always fits: a whole launch-planet day between

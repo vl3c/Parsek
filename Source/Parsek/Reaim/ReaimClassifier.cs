@@ -117,7 +117,8 @@ namespace Parsek.Reaim
         // The launch end's twin (OrbitDepartureTurn.IdentifyLaunchPieces, plan
         // plan-reaim-departure-restitch.md, P4): every other member and every dropped stage with
         // orbits about the launch planet, turned by the window's psiD; null when the departure turn is
-        // not eligible. Not in the window digest: with the switch off it moves no clock and no solve.
+        // not eligible. Not in the window digest: a piece turns by the transfer member's solve and
+        // moves none, and its own segments key its own entry (LaterPieceSet.TryGetSubstitutedPiece).
         public LaterPieceSet LaunchPieces;
 
         /// <summary>True when either piece set is substituted at playback.</summary>

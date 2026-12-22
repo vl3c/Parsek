@@ -40,7 +40,7 @@ namespace Parsek.Tests
 
         private static void Reset()
         {
-            OrbitDepartureTurn.SwitchOnForTesting = false;
+            OrbitDepartureTurn.SwitchOffForTesting = false;
             ReaimPlaybackResolver r = ReaimPlaybackResolver.Shared;
             r.ResetForTesting();
             r.BuilderOverrideForTesting = null;
@@ -144,7 +144,7 @@ namespace Parsek.Tests
         [MemberData(nameof(Fixtures))]
         public void TurnedLaunchOrbits_MeetTheRecordedSamples_AtTheMovedClock_Windows0To20(string fixture)
         {
-            OrbitDepartureTurn.SwitchOnForTesting = true;
+            OrbitDepartureTurn.SwitchOffForTesting = false;
             List<Built> units = BuildAll(fixture).Where(b => b.Plan.DepartureTurnEligible).ToList();
             Assert.NotEmpty(units);
             ArmTurnedWindows();
@@ -260,12 +260,13 @@ namespace Parsek.Tests
             });
             var committed = new List<Recording> { transfer, ascent, second, earlier, atTarget, stage, falling, checkpoint };
 
+            OrbitDepartureTurn.SwitchOffForTesting = true;
             LaterPieceSet set = Identify(committed);
             Assert.Equal(new[] { "ascent", "stage", "probe" }, set.TurnedIds);
             Assert.Equal(new[] { 1, 5, 7 }, set.TurnedIndices);
             Assert.Equal(LaterPieceUse.Launch, set.Use);
-            Assert.False(set.SwitchOn); // ships off
-            OrbitDepartureTurn.SwitchOnForTesting = true;
+            Assert.False(set.SwitchOn);
+            OrbitDepartureTurn.SwitchOffForTesting = false;
             Assert.True(Identify(committed).SwitchOn);
             Assert.Same(LaterPieceSet.None, Identify(new List<Recording> { transfer, second, falling }));
         }
@@ -277,7 +278,7 @@ namespace Parsek.Tests
             {
                 Rec("transfer", Conic("Sun", 400, 900)), Rec("ascent", Conic("Kerbin", 200, 300)), Rec("both", Conic("Kerbin", 200, 300)),
             };
-            OrbitDepartureTurn.SwitchOnForTesting = true;
+            OrbitDepartureTurn.SwitchOffForTesting = false;
             LaterPieceSet set = Identify(committed, id => id == "both");
             Assert.Equal(OrbitDepartureTurn.ReasonPieceNotTurnable, set.Decline);
             Assert.False(set.SwitchOn);
@@ -317,7 +318,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheMapLine_AnchorsLaunchBurnsToTheTurnedOrbits_OnTheTransferMemberAndOnAPiece()
         {
-            OrbitDepartureTurn.SwitchOnForTesting = true;
+            OrbitDepartureTurn.SwitchOffForTesting = false;
             Built b = BuildAll("duna-one-recorded").Single(x => x.Plan.DepartureTurnEligible);
             ArmTurnedWindows();
             var lines = new List<string>();
