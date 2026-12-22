@@ -16,8 +16,20 @@ namespace Parsek
         PutBackPartly,
         /// <summary>Nothing could be, or may be, put back: the save stays as it is and the copy is kept.</summary>
         KeptAside,
+        /// <summary>The save stays as it is and the copy is a save of its own beside it.</summary>
+        KeptBoth,
         /// <summary>Not finished yet: the save must not load, and the next try goes on.</summary>
         Pending,
+    }
+
+    /// <summary>Why a return point was given up, for the player's message (6.4).</summary>
+    internal enum RewatchKeepReason
+    {
+        CouldNotPutBack,
+        PlayedOn,
+        FolderGone,
+        /// <summary>A new game over the name, or a give-up of an earlier start finished now.</summary>
+        OldSaveOnly,
     }
 
     /// <summary>One try's result and what the player's message needs.</summary>
@@ -26,11 +38,14 @@ namespace Parsek
         internal RewatchFinishResult Result;
         /// <summary>The kept copy's directory under <c>GameData/Parsek/PluginData</c>, for the two kept results.</summary>
         internal string KeptAt;
+        /// <summary>The name of the save the copy became, or null; with it <see cref="KeptAt"/> is null.</summary>
+        internal string OwnSave;
+        internal RewatchKeepReason Reason;
         /// <summary>The file that refused, or null.</summary>
         internal string ProblemPath;
         internal bool ProblemHeld;
-        /// <summary>Kept aside because the save folder itself is gone.</summary>
-        internal bool FolderGone;
+        /// <summary>Not a file: another KSP that still runs has this save in a rewatch.</summary>
+        internal bool OtherGame;
 
         internal static RewatchFinish Of(RewatchFinishResult result)
         {
@@ -181,6 +196,7 @@ namespace Parsek
                             restoredFolders.Add(folder);
                         break;
                     case RewatchFinishResult.KeptAside:
+                    case RewatchFinishResult.KeptBoth:
                         if (keptMessages != null)
                             keptMessages.Add(new KeyValuePair<string, string>(folder, RewatchPutBackGate.MessageFor(folder, finish)));
                         break;
@@ -221,6 +237,12 @@ namespace Parsek
         {
             string pointDir = point.PointDir;
             string folder = Path.GetFileName(pointDir);
+            if (RewatchInUseLock.IsHeldByAnotherGame(pointDir))
+            {
+                // Its visit is not over, so no last try either: the save opens when that game is done.
+                ParsekLog.Warn(Tag, "recovery: folder=" + folder + " is in a rewatch of another running KSP; left alone, and closed here until it ends");
+                return new RewatchFinish { Result = RewatchFinishResult.Pending, OtherGame = true };
+            }
             try
             {
                 RewatchReturnPoint.RecoverMarkerFile(pointDir);
@@ -241,13 +263,25 @@ namespace Parsek
                 return Unread(point, lastTry, markerHeld);
             }
             RewatchMarkerPhase phase = marker != null ? marker.Phase : RewatchMarkerPhase.Unknown;
-            string saveDir = point.SaveDirFor(marker != null && !string.IsNullOrEmpty(marker.SaveFolder)
-                ? marker.SaveFolder : folder);
+            // The return point's directory has the save's exact name; the marker's text may not (a brace).
+            string saveDir = point.SaveDirFor(folder);
+            if (!Directory.Exists(saveDir) && marker != null && !string.IsNullOrEmpty(marker.SaveFolder))
+                saveDir = point.SaveDirFor(marker.SaveFolder);
             point.SaveFolder = Path.GetFileName(saveDir);
             bool folderExists = Directory.Exists(saveDir);
             if (RewatchReturnPoint.IsSkipped(saveDir, marker))
                 phase = RewatchMarkerPhase.Skipped;
+            if ((phase == RewatchMarkerPhase.Skipped || phase == RewatchMarkerPhase.Ready || phase == RewatchMarkerPhase.Restoring)
+                && !Directory.Exists(Path.Combine(pointDir, RewatchReturnPoint.CopyDirName)))
+            {
+                // It became a save of its own and only the marker could not be deleted, or somebody
+                // took it away: there is nothing to put back.
+                ParsekLog.Warn(Tag, "recovery: folder=" + folder + " phase=" + phase + " has no copy any more; swept");
+                RewatchReturnPoint.Discard(pointDir, "no-copy");
+                return RewatchFinish.Of(RewatchFinishResult.Nothing);
+            }
             bool stillTheVisits = false;
+            var career = RewatchCareerWorld.ByDates;
             // A marker this process wrote is left to the session whatever the folder holds
             // (RewatchRecovery.Decide), so only another process's marker is compared.
             if (marker != null && folderExists
@@ -256,13 +290,23 @@ namespace Parsek
             {
                 // The full compare (no size and time prefilter): each file against the
                 // marker's entry digest (an older marker) or its copy, byte for byte (11.19).
+                string reading = null;
                 try
                 {
                     List<RewatchFileEntry> current;
                     RewatchReturnPoint.ContentCheck check;
                     RewatchRestorePlan plan = RewatchReturnPoint.PlanFull(saveDir, pointDir, marker, out current, out check);
-                    stillTheVisits = RewatchRecovery.IsFolderStillTheVisits(plan, current, marker.StartedUtcTicks,
-                        marker.RecoveryRule);
+                    reading = RewatchRestorePlan.CareerFileName;
+                    RewatchCareerFacts facts = RewatchReturnPoint.ReadCareerFacts(saveDir,
+                        plan.Unchanged.Exists(RewatchRestorePlan.IsCareerFile));
+                    career = RewatchRecovery.ClassifyCareerFile(facts, marker.RecoveryRule, phase, marker.StartedUtcTicks);
+                    stillTheVisits = career == RewatchCareerWorld.ByDates
+                        ? RewatchRecovery.IsFolderStillTheVisits(plan, current, marker.StartedUtcTicks, marker.RecoveryRule)
+                        : career != RewatchCareerWorld.PlayedOn;
+                    ParsekLog.Info(Tag, string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "recovery: career file folder={0} world={1} stamp={2} visit={3} clockUT={4:R} savedAtUT={5:R} sameAsCopy={6} hasGame={7} recoveryRule={8} phase={9}",
+                        folder, career, facts.VisitStamp, marker.StartedUtcTicks, facts.ClockUT, facts.SavedAtUT,
+                        facts.SameAsCopy, facts.HasGame, marker.RecoveryRule, phase));
                     ParsekLog.Verbose(Tag, "recovery: compared folder=" + folder + " differing=" + (plan.Restore.Count + plan.Delete.Count)
                         + " hashed=" + check.HashedFiles + " compared=" + check.ComparedFiles
                         + " unreadable=" + check.Unreadable + " recoveryRule=" + marker.RecoveryRule.ToString(System.Globalization.CultureInfo.InvariantCulture)
@@ -280,12 +324,12 @@ namespace Parsek
                     ParsekLog.Warn(Tag, "recovery: folder=" + folder + " could not be compared " + ex.GetType().Name + ": "
                         + ex.Message + "; nothing is restored" + (lastTry ? "" : ", the next try goes on"));
                     return lastTry ? Keep(saveDir, pointDir, marker, "not-comparable")
-                        : RewatchFinish.Of(RewatchFinishResult.Pending);
+                        : new RewatchFinish { Result = RewatchFinishResult.Pending, ProblemPath = reading, ProblemHeld = FileIOUtils.IsHeldFile(ex) };
                 }
             }
             RewatchRecoveryAction action = RewatchRecovery.Decide(marker != null, phase,
                 marker != null ? marker.ProcessSessionId : null, point.ProcessSessionId, point.SessionActiveInProcess,
-                folderExists, stillTheVisits);
+                folderExists, stillTheVisits, career);
             switch (action)
             {
                 case RewatchRecoveryAction.Sweep:
@@ -298,16 +342,24 @@ namespace Parsek
                     break;
                 case RewatchRecoveryAction.KeepNoFolder:
                     ParsekLog.Warn(Tag, "recovery: the save folder is gone folder=" + folder + "; the copy is kept");
-                    return Keep(saveDir, pointDir, marker, "no-folder", folderGone: true);
+                    return Keep(saveDir, pointDir, marker, "no-folder", RewatchKeepReason.FolderGone);
                 case RewatchRecoveryAction.Restore:
                     return PutBack(saveDir, pointDir, marker, lastTry);
                 case RewatchRecoveryAction.SkipFolderChanged:
                     ParsekLog.Warn(Tag, "recovery: folder=" + folder
                         + " changed before the visit started; the copy is kept and nothing is restored");
                     return Keep(saveDir, pointDir, marker, "folder-changed");
+                case RewatchRecoveryAction.KeepPlayedOn:
+                    ParsekLog.Warn(Tag, "recovery: folder=" + folder
+                        + " was played on after the visit; it stays as it is and the copy becomes a save of its own");
+                    return Keep(saveDir, pointDir, marker, "played-on", RewatchKeepReason.PlayedOn);
                 case RewatchRecoveryAction.AlreadySkipped:
-                    // Its message was shown when it was given up.
-                    RewatchReturnPoint.GiveUp(saveDir, pointDir, marker, "skipped-earlier", out _, out _, folderExists);
+                    // Its message was shown when it was given up; a copy that becomes a save now is news.
+                    string own;
+                    RewatchReturnPoint.GiveUp(saveDir, pointDir, marker, "skipped-earlier",
+                        () => RewatchOwnSave.TryKeep(saveDir, pointDir, marker), out _, out _, out own, folderExists);
+                    if (own != null)
+                        return new RewatchFinish { Result = RewatchFinishResult.KeptBoth, OwnSave = own, Reason = RewatchKeepReason.OldSaveOnly };
                     break;
                 case RewatchRecoveryAction.LeaveToSession:
                     ParsekLog.Info(Tag, "recovery: folder=" + folder + " phase=" + phase
@@ -330,7 +382,7 @@ namespace Parsek
             if (outcome.Ok)
             {
                 finish = Keep(saveDir, pointDir, marker, "put-back-partly");
-                if (finish.Result == RewatchFinishResult.KeptAside)
+                if (finish.Result != RewatchFinishResult.Pending)
                     finish.Result = RewatchFinishResult.PutBackPartly;
             }
             else if (outcome.Problem == RewatchReturnPoint.ProblemCareerCopyDamaged)
@@ -348,12 +400,17 @@ namespace Parsek
         }
 
         private static RewatchFinish Keep(string saveDir, string pointDir, RewatchMarker marker, string reason,
-            bool folderGone = false)
+            RewatchKeepReason why = RewatchKeepReason.CouldNotPutBack)
         {
             bool final, held;
-            string kept = RewatchReturnPoint.GiveUp(saveDir, pointDir, marker, reason, out final, out held, !folderGone);
-            RewatchFinish finish = GivenUp(pointDir, kept, final, held);
-            finish.FolderGone = folderGone;
+            string own;
+            string kept = RewatchReturnPoint.GiveUp(saveDir, pointDir, marker, reason,
+                () => RewatchOwnSave.TryKeep(saveDir, pointDir, marker), out final, out held, out own,
+                why != RewatchKeepReason.FolderGone);
+            RewatchFinish finish = own != null
+                ? new RewatchFinish { Result = RewatchFinishResult.KeptBoth, OwnSave = own }
+                : GivenUp(pointDir, kept, final, held);
+            finish.Reason = why;
             return finish;
         }
 
@@ -406,7 +463,8 @@ namespace Parsek
         private static RewatchFinish KeepForNewGame(RewatchPendingPoint point)
         {
             RewatchMarker marker = RewatchReturnPoint.ReadMarker(point.PointDir);
-            return marker != null ? Keep(point.SaveDirFor(point.SaveFolder), point.PointDir, marker, "new-game-over-it")
+            return marker != null ? Keep(point.SaveDirFor(point.SaveFolder), point.PointDir, marker, "new-game-over-it",
+                    RewatchKeepReason.OldSaveOnly)
                 : KeepWithoutMarker(point);
         }
     }

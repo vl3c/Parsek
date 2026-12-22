@@ -28,6 +28,8 @@ namespace Parsek
         private static string rootRecordingId;
         private static string saveFolder;
         private static string pointDir;
+        // The visit's start, the marker's own: the stamp of every save the visit writes (6.4).
+        private static long visitStartedUtcTicks;
         private static double rootStartUT = double.NaN;
         private static double countdownUT = double.NaN;
         private static uint dronePid;
@@ -158,7 +160,8 @@ namespace Parsek
                 GhostRecordingIndexForPid, RecordingTreeIdAt, WatchedBodyName);
             RewatchHooks.InstallFinish(() => IsInVisitFlight, RequestPauseMenuExit, OnApplicationQuit,
                 ReadOverlayFacts);
-            RewatchHooks.InstallPutBackGate(RewatchPutBackGate.AllowMenuLoad);
+            RewatchHooks.InstallPutBackGate(AllowMenuLoad,
+                () => RewatchDecisions.IsRewoundWorld(state) ? visitStartedUtcTicks : 0L);
             RewatchHooks.InstallInteraction(() => RewatchDecisions.BlocksVesselInteraction(state));
             InstallJumpHooks();
             RewatchHooks.InstallNextShip(MemberLineEndUT);
@@ -556,6 +559,7 @@ namespace Parsek
                 StartedUtcTicks = DateTime.UtcNow.Ticks,
                 MissionTreeId = treeId,
             };
+            visitStartedUtcTicks = marker.StartedUtcTicks;
             string problem = RewatchReturnPoint.Prepare(RewatchReturnPoint.SaveDirFor(saveFolder), pointDir, marker,
                 EntrySaveCore);
             if (problem != null)
@@ -644,6 +648,7 @@ namespace Parsek
         internal static void Tick()
         {
             tickCount++;
+            RewatchPutBackGate.TickNotice();
             if (restoreQueued)
             {
                 // The restore message's frame must render before the synchronous restore.
@@ -1663,6 +1668,47 @@ namespace Parsek
             return HighLogic.LoadedScene == GameScenes.FLIGHT && !FlightDriver.flightStarted;
         }
 
+        /// <summary>
+        /// The main menu's Load (<see cref="RewatchHooks.AllowMenuLoad"/>). A save this session could
+        /// not put back (the hold after a failed restore) is tried once more on every click, of
+        /// any save, because none may load before it is back; then the same gate as after a crash.
+        /// </summary>
+        internal static bool AllowMenuLoad(string folder)
+        {
+            if (state == RewatchState.Restoring && restoreHeld && !TryHeldRestoreAgain())
+                return false;
+            return RewatchPutBackGate.AllowMenuLoad(folder);
+        }
+
+        private static bool TryHeldRestoreAgain()
+        {
+            string folder = saveFolder;
+            RewatchReturnPoint.RestoreOutcome outcome = RestoreForTesting != null ? RestoreForTesting()
+                : RewatchReturnPoint.Restore(RewatchReturnPoint.SaveDirFor(folder), pointDir, "Return restore");
+            if (!outcome.Ok)
+            {
+                bool nextStartOnly = outcome.Problem == RewatchReturnPoint.ProblemCareerCopyDamaged || outcome.Problem == "no-marker";
+                ParsekLog.Info(Tag, "Load refused from=menu-load in the rewatch's own session folder=" + folder + " problem="
+                    + (outcome.Problem ?? "-") + " file=" + (outcome.ProblemPath ?? "-") + " held=" + outcome.ProblemHeld);
+                ParsekLog.ScreenMessage(nextStartOnly ? HeldQuitText : RewatchPutBackGate.MessageFor(folder, new RewatchFinish
+                {
+                    Result = RewatchFinishResult.Pending,
+                    ProblemPath = outcome.ProblemPath,
+                    ProblemHeld = outcome.ProblemHeld,
+                }), 8f);
+                return false;
+            }
+            lastRestored = outcome.Restored;
+            lastDeleted = outcome.Deleted;
+            lastVerified = outcome.Verified;
+            hasLastReturn = true;
+            ParsekLog.Info(Tag, "Put-back finished folder=" + folder + " from=menu-load in the rewatch's own session");
+            SetState(RewatchState.Idle, "put-back-at-the-menu");
+            ClearVisit();
+            ParsekLog.ScreenMessage(RewatchPutBackGate.RecoveryMessage, 8f);
+            return true;
+        }
+
         /// <summary>One screen message at a time for a refused load in the hold (a player may click again).</summary>
         private static void HeldLoadRefusedMessage()
         {
@@ -1749,6 +1795,7 @@ namespace Parsek
             missionTreeId = null;
             rootRecordingId = null;
             pointDir = null;
+            visitStartedUtcTicks = 0;
             saveFolder = null;
             dronePid = 0;
             droneGuid = Guid.Empty;
@@ -1892,6 +1939,8 @@ namespace Parsek
         internal static void ResetForTesting()
         {
             RewatchPutBackGate.ResetForTesting();
+            RewatchInUseLock.ResetForTesting();
+            RewatchOwnSave.ResetForTesting();
             ResetForColdLoad();
             hasLastReturn = false;
             lastRestored = 0;

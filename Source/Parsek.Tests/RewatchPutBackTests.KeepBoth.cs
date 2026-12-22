@@ -1,0 +1,485 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    // Newer play is never overwritten and the career from before the rewatch is never hidden
+    // (docs/dev/design-mission-rewatch.md 6.4): the career file says whose world it is, and where
+    // two worlds exist the copy becomes a save of its own.
+    public partial class RewatchPutBackTests
+    {
+        // The save the copy became: a folder beside the save, as KSP's Load list reads them.
+        private string[] OwnSaves(string name)
+        {
+            string saves = Path.Combine(tempDir, "saves");
+            return Directory.GetDirectories(saves, name + " (before rewatch ????-??-?? ????)*");
+        }
+
+        private string AssertOneOwnSave(string name)
+        {
+            string own = Assert.Single(OwnSaves(name));
+            Assert.Equal("CAREER", R(Path.Combine(own, "persistent.sfs")));
+            Assert.Equal("CAREER-quick", R(Path.Combine(own, "quicksave.sfs")));
+            Assert.Equal("career-events", R(Path.Combine(own, Mirror)));
+            Assert.Equal("craftA", R(Path.Combine(own, Craft)));
+            Assert.False(Directory.Exists(PointDir(name)));
+            Assert.Empty(Kept());
+            return Path.GetFileName(own);
+        }
+
+        private string RecoverKeepingBoth(string name, string process = "p2")
+        {
+            var kept = new List<KeyValuePair<string, string>>();
+            Assert.Equal(0, RewatchRecoveryAddon.RunRecovery(root, process, false, SaveDir, null, kept));
+            Assert.Equal(name, Assert.Single(kept).Key);
+            return kept[0].Value;
+        }
+
+        private RewatchMarker EditMarker(string name, Action<RewatchMarker> edit)
+        {
+            RewatchMarker m = RewatchReturnPoint.ReadMarker(PointDir(name));
+            edit(m);
+            RewatchReturnPoint.WriteMarker(PointDir(name), m);
+            return m;
+        }
+
+        private long VisitOf(string name) => RewatchReturnPoint.ReadMarker(PointDir(name)).StartedUtcTicks;
+
+        // ------------------------------------------------------------------ whose world (T3, T4, T6, T10, T12, T15, T16)
+
+        // catches T10: a week of stock play after a crash in the visit, Parsek removed. Stock carries
+        // the Parsek node along unread, so the stamp stays and only the clock goes on.
+        [Fact]
+        public void PlayedOnWithoutParsek_IsNeverOverwritten_AndTheOldCareerIsASaveOfItsOwn()
+        {
+            string s = CrashedVisit("My Career");
+            string played = Sfs("STOCK-PLAY", 951.64, 101.64000000000001, VisitOf("My Career"));
+            W(Path.Combine(s, "persistent.sfs"), played);
+            W(Path.Combine(s, "Ships", "VAB", "New.craft"), "new craft");
+            string text = RecoverKeepingBoth("My Career");
+            string own = AssertOneOwnSave("My Career");
+            Assert.Equal(played, File.ReadAllText(Path.Combine(s, "persistent.sfs")));
+            Assert.Equal("new craft", InSave("My Career", Path.Combine("Ships", "VAB", "New.craft")));
+            Assert.Equal("rewound-events", InSave("My Career", Mirror));
+            Assert.Equal("'My Career' was played on after an interrupted rewatch and stays as it is. Your save from before the "
+                + "rewatch is now '" + own + "'.", text);
+            // What lane MRW-20 reads.
+            Assert.Contains(logLines, l => l.Contains("[INFO][Rewatch] recovery: career file folder=My Career world=PlayedOn stamp=")
+                && l.Contains(" clockUT=951.64 savedAtUT=101.64000000000001 sameAsCopy=False hasGame=True recoveryRule=4 phase=Ready"));
+            Assert.Contains(logLines, l => l.Contains("[INFO][Rewatch] recovery: the copy is a save of its own folder=My Career save="
+                + own + " files=6 duplicated=False"));
+            Assert.Contains(logLines, l => l.Contains("[INFO][Rewatch] recovery: skip is final folder=My Career reason=played-on recorded=marker keptAs=- ownSave=" + own));
+            // Over for good: the save opens, and no later start touches either of them.
+            Assert.True(ClickLoad("My Career", 5f));
+            Assert.Equal(0, Recover("p3"));
+            Assert.Equal(played, File.ReadAllText(Path.Combine(s, "persistent.sfs")));
+            Assert.Single(OwnSaves("My Career"));
+        }
+
+        // catches T10 / T15 for a file that carries no stamp: an older build's save, a quicksave
+        // from before the rewatch loaded in stock, or a new game under the same name.
+        [Theory]
+        [InlineData(300.0, null)]
+        [InlineData(101.64000000000001, 101.64000000000001)]
+        [InlineData(0.0, null)]
+        public void ACareerFileWithoutTheVisitsStampIsNeverOverwritten(double clock, double? savedAt)
+        {
+            string s = CrashedVisit("nostamp");
+            W(Path.Combine(s, "persistent.sfs"), Sfs("OTHER", clock, savedAt));
+            RecoverKeepingBoth("nostamp");
+            AssertOneOwnSave("nostamp");
+            Assert.Equal("OTHER", InSave("nostamp", "persistent.sfs"));
+        }
+
+        // catches T6: the visit's own leftover with an odd date (a clock set back, a sync tool's
+        // dates) taken for the player's own, so the save stayed rewound.
+        [Theory]
+        [InlineData("persistent.sfs")]
+        [InlineData("persistent.loadmeta")]
+        public void TheVisitsLeftoverIsPutBackWhateverItsDate(string rel)
+        {
+            string s = CrashedVisit("odd1");
+            File.SetLastWriteTimeUtc(Path.Combine(s, rel), DateTime.UtcNow.AddDays(-3));
+            Assert.Equal(1, Recover());
+            AssertCareerBack("odd1");
+            Assert.Empty(OwnSaves("odd1"));
+        }
+
+        // A crash after the career file was swapped in, or before the rewind's first write: only the
+        // leftovers are finished.
+        [Fact]
+        public void ACareerFileThatIsAlreadyBackIsFinished_NotKeptTwice()
+        {
+            string s = CrashedVisit("back1");
+            File.Copy(CopyOf("back1", "persistent.sfs"), Path.Combine(s, "persistent.sfs"), true);
+            Assert.Equal(1, Recover());
+            AssertCareerBack("back1");
+            Assert.Empty(OwnSaves("back1"));
+        }
+
+        // A power loss empties or zeroes the file the visit wrote: no play can be in it.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(400)]
+        [InlineData(-1)]
+        public void ACareerFileWithNoGameInItIsPutBack(int zeros)
+        {
+            string s = CrashedVisit("power2");
+            string p = Path.Combine(s, "persistent.sfs");
+            if (zeros < 0) File.Delete(p); else File.WriteAllBytes(p, new byte[zeros]);
+            Assert.Equal(1, Recover());
+            AssertCareerBack("power2");
+        }
+
+        // A file cut in the middle of a write cannot say whose it is: nothing is overwritten.
+        [Fact]
+        public void ACutCareerFileIsNotOverwritten()
+        {
+            string s = CrashedVisit("cutfile");
+            string p = Path.Combine(s, "persistent.sfs");
+            File.WriteAllText(p, File.ReadAllText(p).Substring(0, 60));
+            string cut = File.ReadAllText(p);
+            RecoverKeepingBoth("cutfile");
+            AssertOneOwnSave("cutfile");
+            Assert.Equal(cut, File.ReadAllText(p));
+        }
+
+        // catches T16: a 1.0.5 marker left Restoring by a refused put-back, then an evening at the
+        // Space Center (no new recording, no named save), was overwritten. A marker of the builds
+        // between 1.0.5 and the stamp keeps its dates, unless stock moved the clock.
+        [Theory]
+        [InlineData(0, true, null, true)]
+        [InlineData(2, true, null, true)]
+        [InlineData(3, true, null, false)]
+        [InlineData(0, false, null, false)]
+        [InlineData(2, false, null, false)]
+        [InlineData(3, false, null, false)]
+        [InlineData(3, false, 101.0, true)]
+        [InlineData(3, true, 101.0, true)]
+        [InlineData(2, false, 101.0, true)]
+        [InlineData(3, false, 400.0, false)]
+        public void AnOlderBuildsMarkerIsJudgedByWhatThatBuildDid(int rule, bool restoring, double? savedAt, bool kept)
+        {
+            string s = CrashedVisit("older");
+            EditMarker("older", m => { m.RecoveryRule = rule; if (restoring) m.Phase = RewatchMarkerPhase.Restoring; });
+            W(Path.Combine(s, "persistent.sfs"), Sfs("UNSTAMPED", 300.0, savedAt));
+            if (!kept)
+            {
+                Assert.Equal(1, Recover());
+                AssertCareerBack("older");
+                return;
+            }
+            RecoverKeepingBoth("older");
+            AssertOneOwnSave("older");
+            Assert.Equal("UNSTAMPED", InSave("older", "persistent.sfs"));
+        }
+
+        // An older marker cut in its put-back after the career file: still finished.
+        [Fact]
+        public void A105MarkerWhoseCareerIsAlreadyBackIsFinished()
+        {
+            string s = CrashedVisit("older2");
+            EditMarker("older2", m => { m.RecoveryRule = 2; m.Phase = RewatchMarkerPhase.Restoring; });
+            File.Copy(CopyOf("older2", "persistent.sfs"), Path.Combine(s, "persistent.sfs"), true);
+            Assert.Equal(1, Recover());
+            AssertCareerBack("older2");
+        }
+
+        // catches T12: a brace in the folder's name becomes a bracket in the marker, so the folder read
+        // as gone although it is there.
+        [Fact]
+        public void ABraceInTheSaveFoldersNameDoesNotHideIt()
+        {
+            CrashedVisit("Kerbal {test}");
+            Assert.NotEqual("Kerbal {test}", RewatchReturnPoint.ReadMarker(PointDir("Kerbal {test}")).SaveFolder);
+            Assert.Equal(1, Recover());
+            AssertCareerBack("Kerbal {test}");
+        }
+
+        // catches T3: a second KSP put the save back under the first one's running rewatch, whose next
+        // save was then the career for good.
+        [Fact]
+        public void ASaveInARewatchOfAnotherRunningGameIsLeftAlone_AndClosedHere()
+        {
+            CrashedVisit("two1");
+            RewatchSession.ResetForTesting();
+            RewatchPutBackGate.RealtimeForTesting = () => 1f;
+            using (new FileStream(Path.Combine(PointDir("two1"), "in-use.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+            {
+                Assert.Equal(0, Recover());
+                Assert.Equal("REWOUND", InSave("two1", "persistent.sfs"));
+                // Never a last try: the other game's visit is not over.
+                for (int i = 0; i < 6; i++)
+                    Assert.False(ClickLoad("two1", 10f + 60f * i));
+                Assert.Equal("REWOUND", InSave("two1", "persistent.sfs"));
+                Assert.Equal("CAREER", R(CopyOf("two1", "persistent.sfs")));
+                Assert.Equal("'two1' is being rewatched in another running KSP. Leave the rewatch there first.", screen.Last());
+            }
+            // That game crashed: its file is free, and the save is put back.
+            Assert.True(ClickLoad("two1", 500f));
+            AssertCareerBack("two1");
+        }
+
+        // ------------------------------------------------------------------ this session's own failed put-back
+
+        // catches: after a failed put-back in the rewatch's own session only a restart tried again, and
+        // a Load click let stock rewrite the save before the scene gate refused it.
+        [Fact]
+        public void ALoadClickTriesTheSessionsOwnFailedPutBackAgain()
+        {
+            RewatchSession.SetStateForTesting(RewatchState.Rewinding, "t", "r");
+            RewatchSession.RealtimeForTesting = () => 1f;
+            bool ok = false;
+            RewatchSession.RestoreForTesting = () => new RewatchReturnPoint.RestoreOutcome
+            {
+                Ok = ok, Verified = ok, Restored = ok ? 3 : 0, ProblemPath = "persistent.loadmeta", ProblemHeld = true, Problem = "files-refused",
+            };
+            RewatchSession.AllowSceneLoad("TRACKSTATION");
+            for (int i = 0; i < 4; i++) RewatchSession.Tick();
+            Assert.Equal(RewatchState.Restoring, RewatchSession.State);
+            screen.Clear();
+            Assert.False(RewatchHooks.CallAllowMenuLoad("any save"));
+            Assert.EndsWith("persistent.loadmeta is in use by another program. Try again in a moment.", Assert.Single(screen));
+            Assert.Equal(RewatchState.Restoring, RewatchSession.State);
+            ok = true;
+            Assert.True(RewatchHooks.CallAllowMenuLoad("any save"));
+            Assert.Equal(RewatchState.Idle, RewatchSession.State);
+            Assert.Equal(RewatchPutBackGate.RecoveryMessage, screen.Last());
+            Assert.True(RewatchSession.AllowSceneLoad("SPACECENTER"));
+        }
+
+        // ------------------------------------------------------------------ the rule itself
+
+        private static RewatchCareerWorld Classify(int rule, RewatchMarkerPhase phase, long stamp, double clock, double savedAt,
+            bool same = false, bool game = true) =>
+            RewatchRecovery.ClassifyCareerFile(new RewatchCareerFacts
+            { HasGame = game, SameAsCopy = same, VisitStamp = stamp, ClockUT = clock, SavedAtUT = savedAt }, rule, phase, 77);
+
+        // The table of design 6.4 for a marker of this build (the visit started at 77).
+        [Theory]
+        [InlineData(77L, 100.0, 100.0, false, (int)RewatchCareerWorld.TheVisits)]
+        [InlineData(77L, 100.02, 100.0, false, (int)RewatchCareerWorld.PlayedOn)]
+        [InlineData(77L, 90.0, 100.0, false, (int)RewatchCareerWorld.PlayedOn)]
+        [InlineData(77L, 100.0, double.NaN, false, (int)RewatchCareerWorld.PlayedOn)]
+        [InlineData(77L, double.NaN, 100.0, false, (int)RewatchCareerWorld.PlayedOn)]
+        [InlineData(78L, 100.0, 100.0, false, (int)RewatchCareerWorld.PlayedOn)]
+        [InlineData(0L, 100.0, 100.0, false, (int)RewatchCareerWorld.PlayedOn)]
+        [InlineData(0L, 100.0, 100.0, true, (int)RewatchCareerWorld.AlreadyBack)]
+        public void TheCareerFileSaysWhoseItIs(long stamp, double clock, double savedAt, bool same, int world)
+        {
+            foreach (RewatchMarkerPhase phase in new[] { RewatchMarkerPhase.Ready, RewatchMarkerPhase.Restoring })
+                Assert.Equal((RewatchCareerWorld)world, Classify(RewatchMarker.CurrentRecoveryRule, phase, stamp, clock, savedAt, same));
+            Assert.Equal(RewatchCareerWorld.ByDates, Classify(RewatchMarker.CurrentRecoveryRule, RewatchMarkerPhase.Ready, 0, double.NaN, double.NaN, game: false));
+        }
+
+        // P3: the rule on real saves: a visit's file as the game writes it, and the same file played on
+        // in stock (the reinstall-gap fixture is one Parsek left at 351.64 and stock at 951.64).
+        [Theory]
+        [InlineData("duna-direct-landing-recorded", (int)RewatchCareerWorld.TheVisits)]
+        [InlineData("station-phasing-recorded", (int)RewatchCareerWorld.TheVisits)]
+        [InlineData("mci-reinstall-gap", (int)RewatchCareerWorld.PlayedOn)]
+        public void TheRuleOnRealSaveFiles(string fixture, int stamped)
+        {
+            ConfigNode save = FixtureCorpus.LoadTextNode(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture, "persistent.sfs"));
+            string dir = SaveDir("real");
+            Directory.CreateDirectory(dir);
+            save.Save(Path.Combine(dir, "persistent.sfs"));
+            Assert.Equal(RewatchCareerWorld.PlayedOn, ClassifyFile(dir));
+            RewatchVisitStamp.Write(SavedAtUTStamp.FindParsekScenarioNode(save.GetNode("GAME")), 77);
+            save.Save(Path.Combine(dir, "persistent.sfs"));
+            Assert.Equal((RewatchCareerWorld)stamped, ClassifyFile(dir));
+        }
+
+        private static RewatchCareerWorld ClassifyFile(string dir) => RewatchRecovery.ClassifyCareerFile(
+            RewatchReturnPoint.ReadCareerFacts(dir, false), RewatchMarker.CurrentRecoveryRule, RewatchMarkerPhase.Ready, 77);
+
+        // ------------------------------------------------------------------ the stamp
+
+        // Only the rewound world carries it: not the entry save, nothing after the put-back, no
+        // normal play.
+        [Theory]
+        [InlineData((int)RewatchState.Idle, false)]
+        [InlineData((int)RewatchState.Preparing, false)]
+        [InlineData((int)RewatchState.Rewinding, true)]
+        [InlineData((int)RewatchState.Entering, true)]
+        [InlineData((int)RewatchState.Watching, true)]
+        [InlineData((int)RewatchState.Ending, true)]
+        [InlineData((int)RewatchState.Restoring, true)]
+        [InlineData((int)RewatchState.Returning, false)]
+        public void TheStampIsWrittenOnlyInTheRewoundWorld(int state, bool stamped)
+        {
+            Assert.Equal(stamped, RewatchDecisions.IsRewoundWorld((RewatchState)state));
+            // What every save asks (RewatchHooks): the running visit's start in those states, then nothing.
+            RewatchSession.SetStateForTesting((RewatchState)state, "t", "r");
+            typeof(RewatchSession).GetField("visitStartedUtcTicks",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).SetValue(null, 77L);
+            Assert.Equal(stamped ? 77L : 0L, RewatchHooks.CallVisitStampTicks());
+            RewatchSession.ResetForTesting();
+            RewatchSession.SetStateForTesting(RewatchState.Watching, "t", "r");
+            Assert.Equal(0L, RewatchHooks.CallVisitStampTicks());
+        }
+
+        [Fact]
+        public void TheStampRoundTrips_AndNoVisitRemovesIt()
+        {
+            var node = new ConfigNode("SCENARIO");
+            RewatchVisitStamp.Write(node, 0);
+            Assert.False(node.HasValue(RewatchVisitStamp.Key));
+            Assert.Equal(0, RewatchVisitStamp.Read(node));
+            RewatchVisitStamp.Write(node, 639019876543210000L);
+            RewatchVisitStamp.Write(node, 639019876543210001L);
+            Assert.Equal(new[] { "639019876543210001" }, node.GetValues(RewatchVisitStamp.Key));
+            Assert.Equal(639019876543210001L, RewatchVisitStamp.Read(node));
+            // A stale one (carried into a plain rewind's file) goes with the next write.
+            RewatchVisitStamp.Write(node, 0);
+            Assert.False(node.HasValue(RewatchVisitStamp.Key));
+            Assert.Equal(0, RewatchHooks.CallVisitStampTicks());
+        }
+
+        // Both writers of the visit's persistent.sfs stamp it, and the rewind's file, whose Parsek node
+        // is the career's, also gets its own clock; without it the leftover would read as played on.
+        [Fact]
+        public void Wiring_BothWritersOfTheRewoundWorldStampIt()
+        {
+            string save = FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekScenario.cs")),
+                "public override void OnSave(");
+            Assert.True(save.IndexOf("SavedAtUTStamp.Write(node", StringComparison.Ordinal)
+                < save.IndexOf("RewatchVisitStamp.Write(node, RewatchHooks.CallVisitStampTicks())", StringComparison.Ordinal));
+            string rewind = FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Rewind", "RewindLauncher.PersistentWrite.cs")),
+                "internal static bool WriteRewindGameAsPersistent(");
+            int splice = rewind.IndexOf("SpliceLiveParsekScenarioNode(", StringComparison.Ordinal);
+            int stamp = rewind.IndexOf("RewatchVisitStamp.Write(targetParsekNode, rewatchVisit)", StringComparison.Ordinal);
+            int clock = rewind.IndexOf("SavedAtUTStamp.Write(targetParsekNode, game.flightState.universalTime)", StringComparison.Ordinal);
+            int write = rewind.IndexOf("GamePersistence.SaveGame(", StringComparison.Ordinal);
+            Assert.True(splice > 0 && stamp > splice && clock > stamp && write > clock);
+        }
+
+        // ------------------------------------------------------------------ the copy as a save of its own
+
+        [Fact]
+        public void TheOwnSavesName_IsTheVisitsStart_AndNeverATakenOne()
+        {
+            Assert.Equal("My Career (before rewatch 2026-12-22 0433)",
+                RewatchOwnSave.NameFor("My Career", new DateTime(2026, 12, 22, 4, 33, 59)));
+            string s = CrashedVisit("taken");
+            string first = SaveDir(RewatchOwnSave.NameFor("taken", VisitOf("taken")));
+            W(Path.Combine(first, "persistent.sfs"), "somebody's");
+            W(Path.Combine(s, "persistent.sfs"), Sfs("OTHER", 9.0));
+            Assert.EndsWith("'" + Path.GetFileName(first) + " 2'.", RecoverKeepingBoth("taken"));
+            Assert.Equal("somebody's", R(Path.Combine(first, "persistent.sfs")));
+            Assert.Equal("CAREER", R(Path.Combine(first + " 2", "persistent.sfs")));
+        }
+
+        private static void CopyTree(string from, string to)
+        {
+            Directory.CreateDirectory(to);
+            foreach (string d in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
+                Directory.CreateDirectory(to + d.Substring(from.Length));
+            foreach (string f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+            {
+                // The running game's lock: nobody holds it in what a crash leaves.
+                if (Path.GetFileName(f) == RewatchInUseLock.FileName) continue;
+                File.Copy(f, to + f.Substring(from.Length), true);
+                File.SetLastWriteTimeUtc(to + f.Substring(from.Length), File.GetLastWriteTimeUtc(f));
+            }
+        }
+
+        // The game stops before each step of keeping both, by a rename and by a duplicate (`saves` on
+        // another drive): at every cut the played save is untouched and the old career is whole in at
+        // least one place, and the next start ends with exactly one save of its own.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void CutAtAnyStepOfKeepingBoth_NothingIsLost_AndTheNextStartEndsWithOneSave(bool otherDrive)
+        {
+            CrashedVisit("cutb");
+            W(Path.Combine(SaveDir("cutb"), "persistent.sfs"), Sfs("PLAYED", 9000.0, 101.64000000000001, VisitOf("cutb")));
+            string saves = Path.Combine(tempDir, "saves"), cuts = tempDir + "_cuts";
+            var names = new List<string>();
+            Action<string> cut = step =>
+            {
+                string at = Path.Combine(cuts, names.Count.ToString());
+                names.Add(step);
+                CopyTree(saves, Path.Combine(at, "saves"));
+                CopyTree(root, Path.Combine(at, "Rewatch"));
+                if (otherDrive && step == "rename") throw new IOException("another drive");
+            };
+            try
+            {
+                cut("before the mark");
+                RewatchOwnSave.StepForTesting = cut;
+                RecoverKeepingBoth("cutb");
+                RewatchOwnSave.StepForTesting = null;
+                cut("after the last step");
+                AssertOneOwnSave("cutb");
+                Assert.Equal(otherDrive ? 12 : 5, names.Count);
+                for (int i = 0; i < names.Count; i++)
+                {
+                    string at = Path.Combine(cuts, i.ToString()), cutSaves = Path.Combine(at, "saves"), cutRoot = Path.Combine(at, "Rewatch");
+                    string copy = Path.Combine(cutRoot, "cutb", "copy", "persistent.sfs");
+                    string[] own = Directory.GetDirectories(cutSaves, "cutb (before*").Where(d => !d.EndsWith(".unfinished")).ToArray();
+                    Assert.True(R(copy) == "CAREER" || own.Any(d => R(Path.Combine(d, "persistent.sfs")) == "CAREER"), names[i]);
+                    for (int start = 0; start < 2; start++)
+                        Assert.Equal(0, RewatchRecoveryAddon.RunRecovery(cutRoot, "next" + start, false, f => Path.Combine(cutSaves, f)));
+                    Assert.Equal("PLAYED", R(Path.Combine(cutSaves, "cutb", "persistent.sfs")));
+                    string only = Assert.Single(Directory.GetDirectories(cutSaves, "cutb (before*"));
+                    Assert.Equal("CAREER", R(Path.Combine(only, "persistent.sfs")));
+                    Assert.Equal("craftA", R(Path.Combine(only, Craft)));
+                    Assert.Equal("r1", R(Path.Combine(only, "Parsek", "Recordings", "r1.prec")));
+                    Assert.False(Directory.Exists(Path.Combine(cutRoot, "cutb")), names[i]);
+                }
+            }
+            finally
+            {
+                try { Directory.Delete(cuts, true); } catch (Exception) { }
+            }
+        }
+
+        // The disk refuses the duplicate too (full): the copy is kept as before, whole, and said.
+        [Fact]
+        public void WhenNoSaveCanBeMade_TheCopyIsKeptAsBefore()
+        {
+            CrashedVisit("full2");
+            W(Path.Combine(SaveDir("full2"), "persistent.sfs"), Sfs("PLAYED", 9000.0));
+            RewatchOwnSave.StepForTesting = step => { if (step != "rename-duplicate") throw new IOException("disk full"); };
+            string text = RecoverKeepingBoth("full2");
+            Assert.Empty(Directory.GetDirectories(Path.Combine(tempDir, "saves"), "full2 (*"));
+            Assert.Equal("CAREER", R(Path.Combine(Assert.Single(Kept()), "copy", "persistent.sfs")));
+            Assert.Contains("GameData/Parsek/PluginData/RewatchKept/", text);
+            Assert.Equal("PLAYED", InSave("full2", "persistent.sfs"));
+        }
+
+        // The lock is let go wherever the return point goes away, and a new visit takes it again.
+        [Fact]
+        public void TheLockLivesAsLongAsTheReturnPoint()
+        {
+            string s = CrashedVisit("lock1");
+            string file = Path.Combine(PointDir("lock1"), RewatchInUseLock.FileName);
+            Assert.Throws<IOException>(() => new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None));
+            Assert.False(RewatchInUseLock.IsHeldByAnotherGame(Path.Combine(PointDir("lock1"), "..", "lock1")));
+            Assert.True(RewatchReturnPoint.Restore(s, PointDir("lock1"), "Return restore").Ok);
+            Assert.False(Directory.Exists(PointDir("lock1")));
+            CrashedVisit("lock2");
+            Assert.False(RewatchInUseLock.IsHeldByAnotherGame(PointDir("lock1")));
+        }
+
+        [Fact]
+        public void TheTextsNameTheNewSave()
+        {
+            string Text(RewatchFinishResult result, RewatchKeepReason why, string file = null) => RewatchPutBackGate.MessageFor("A",
+                new RewatchFinish { Result = result, Reason = why, OwnSave = "A (before rewatch 2026-12-22 0433)", ProblemPath = file });
+            const string own = "'A (before rewatch 2026-12-22 0433)'.";
+            Assert.Equal("'A' could not be put back as it was before the rewatch. It loads as it is now. Your save from before is now " + own,
+                Text(RewatchFinishResult.KeptBoth, RewatchKeepReason.CouldNotPutBack));
+            Assert.Equal("The save folder 'A' is gone. Your save from before its rewatch is now " + own,
+                Text(RewatchFinishResult.KeptBoth, RewatchKeepReason.FolderGone));
+            Assert.Equal("Your old 'A' from before its rewatch is now " + own,
+                Text(RewatchFinishResult.KeptBoth, RewatchKeepReason.OldSaveOnly));
+            Assert.Equal("'A' was put back as it was before the rewatch, but for x.craft. A full copy is now the save " + own,
+                Text(RewatchFinishResult.PutBackPartly, RewatchKeepReason.CouldNotPutBack, "x.craft"));
+        }
+    }
+}

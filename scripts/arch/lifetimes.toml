@@ -1104,6 +1104,17 @@ reason = "the Mission Rewatch return point I/O; only the static below is tagged"
 RootOverrideForTesting = "test-hook"
 
 [[type]]
+name = "Parsek.RewatchInUseLock"
+default = "process"
+reason = "the open handle on the running rewatch's return point (design-mission-rewatch.md 6.4), taken at the entry and let go wherever the point is deleted or moved; never of a loaded save"
+
+[[type]]
+name = "Parsek.RewatchOwnSave"
+reason = "the return point's copy as a save of its own; only the static below is tagged"
+[type.fields]
+StepForTesting = "test-hook"
+
+[[type]]
 name = "Parsek.FarWatchAwardScope"
 default = "scene"
 reason = "the far-watch award stamp (the drone's, or a ghost map vessel host's), read only in the frame it was taken, so a stale one is inert; the far-watch teardown and abort and the test runner's between-run reset clear it"

@@ -117,6 +117,13 @@ namespace Parsek
                 // Same for the replay-scope latch: memory's, with the rewind save's copy already
                 // added (ExecuteRewindSaveLoad), not the carried node's older one.
                 PlaybackScopeTracker.SaveInto(targetParsekNode);
+                // A Mission Rewatch's rewound world says so from its first file on, with the clock
+                // it is written at: the pair tells the visit's leftover from later play after a
+                // crash (RewatchRecovery.ClassifyCareerFile). A plain rewind carries no stamp.
+                long rewatchVisit = RewatchHooks.CallVisitStampTicks();
+                RewatchVisitStamp.Write(targetParsekNode, rewatchVisit);
+                if (rewatchVisit != 0 && game.flightState != null)
+                    SavedAtUTStamp.Write(targetParsekNode, game.flightState.universalTime);
                 string result = GamePersistence.SaveGame(
                     game, "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
                 if (string.IsNullOrEmpty(result))

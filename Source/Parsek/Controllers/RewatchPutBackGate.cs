@@ -74,6 +74,7 @@ namespace Parsek
         internal static void ResetForTesting()
         {
             waiting.Clear();
+            newGameNotice = null;
             RealtimeForTesting = null;
         }
 
@@ -100,7 +101,8 @@ namespace Parsek
             if (!IsWaiting(saveFolder))
                 return true;
             RewatchFinish finish = TryAgain(Find(saveFolder), "menu-load");
-            return finish.Result != RewatchFinishResult.Pending && finish.Result != RewatchFinishResult.KeptAside;
+            return finish.Result != RewatchFinishResult.Pending && finish.Result != RewatchFinishResult.KeptAside
+                && finish.Result != RewatchFinishResult.KeptBoth;
         }
 
         /// <summary>
@@ -130,18 +132,19 @@ namespace Parsek
                     point.FirstRefusalReal = now;
                 point.Refusals++;
                 ParsekLog.Info(Tag, "Load refused folder=" + folder + " from=" + from + " try=" + point.Refusals.ToString(ic)
-                    + " file=" + (finish.ProblemPath ?? "-") + " held=" + finish.ProblemHeld
+                    + " file=" + (finish.ProblemPath ?? "-") + " held=" + finish.ProblemHeld + (finish.OtherGame ? " otherGame=True" : "")
                     + ": the save is still being put back after a rewatch");
             }
             else
             {
                 waiting.Remove(point);
                 ParsekLog.Info(Tag, "Put-back finished folder=" + folder + " from=" + from + " result=" + finish.Result
-                    + " refusedLoads=" + point.Refusals.ToString(ic) + " lastTry=" + lastTry + " keptAt=" + (finish.KeptAt ?? "-"));
+                    + " refusedLoads=" + point.Refusals.ToString(ic) + " lastTry=" + lastTry + " keptAt=" + (finish.KeptAt ?? "-")
+                    + " ownSave=" + (finish.OwnSave ?? "-"));
             }
             string text = MessageFor(folder, finish);
             if (text != null)
-                ParsekLog.ScreenMessage(text, finish.KeptAt != null ? KeptMessageSeconds : 8f);
+                ParsekLog.ScreenMessage(text, finish.KeptAt != null || finish.OwnSave != null ? KeptMessageSeconds : 8f);
             return finish;
         }
 
@@ -157,13 +160,29 @@ namespace Parsek
             RewatchPendingPoint point = Find(saveFolder);
             RewatchFinish finish = point.KeepAside();
             waiting.Remove(point);
-            ParsekLog.Info(Tag, "Put-back dropped folder=" + saveFolder + ": a new game was started over it keptAt=" + finish.KeptAt);
+            ParsekLog.Info(Tag, "Put-back dropped folder=" + saveFolder + ": a new game was started over it keptAt="
+                + (finish.KeptAt ?? "-") + " ownSave=" + (finish.OwnSave ?? "-"));
+            newGameNotice = MessageFor(saveFolder, finish);
+        }
+
+        // Stock takes no message while the new game's first scene loads: it waits for that scene.
+        private static string newGameNotice;
+
+        /// <summary>Each frame of a game scene (<c>RewatchSession.Tick</c>): the waiting message of a new game, once.</summary>
+        internal static void TickNotice()
+        {
+            if (newGameNotice == null || !ParsekLog.TryScreenMessage(newGameNotice, KeptMessageSeconds))
+                return;
+            ParsekLog.Info(Tag, "New game over a waiting save: message shown");
+            newGameNotice = null;
         }
 
         // ------------------------------------------------------------------ the messages (pure)
 
         internal static string MessageFor(string folder, RewatchFinish finish)
         {
+            if (finish.OwnSave != null)
+                return OwnSaveMessage(folder, finish);
             switch (finish.Result)
             {
                 case RewatchFinishResult.PutBack:
@@ -172,9 +191,11 @@ namespace Parsek
                     return "'" + folder + "' was put back as it was before the rewatch, but for "
                         + (finish.ProblemPath ?? "one file") + ". A full copy is in " + KeptPath(finish.KeptAt) + ".";
                 case RewatchFinishResult.KeptAside:
-                    return finish.FolderGone
+                    return finish.Reason == RewatchKeepReason.FolderGone
                         ? "The save folder '" + folder + "' is gone. Your save from before its rewatch is in " + KeptPath(finish.KeptAt) + "."
                         : KeptMessage(folder, finish.KeptAt);
+                case RewatchFinishResult.Pending when finish.OtherGame:
+                    return "'" + folder + "' is being rewatched in another running KSP. Leave the rewatch there first.";
                 case RewatchFinishResult.Pending:
                     return "'" + folder + "' is still being put back after a rewatch: " + (finish.ProblemPath ?? "a file")
                         + (finish.ProblemHeld ? " is in use by another program."
@@ -182,6 +203,28 @@ namespace Parsek
                         + " Try again in a moment.";
                 default:
                     return null;
+            }
+        }
+
+        // The copy is a save now, so its name is all the player needs: it is in the Load list.
+        private static string OwnSaveMessage(string folder, RewatchFinish finish)
+        {
+            string own = "'" + finish.OwnSave + "'.";
+            if (finish.Result == RewatchFinishResult.PutBackPartly)
+                return "'" + folder + "' was put back as it was before the rewatch, but for "
+                    + (finish.ProblemPath ?? "one file") + ". A full copy is now the save " + own;
+            switch (finish.Reason)
+            {
+                case RewatchKeepReason.PlayedOn:
+                    return "'" + folder + "' was played on after an interrupted rewatch and stays as it is. "
+                        + "Your save from before the rewatch is now " + own;
+                case RewatchKeepReason.FolderGone:
+                    return "The save folder '" + folder + "' is gone. Your save from before its rewatch is now " + own;
+                case RewatchKeepReason.OldSaveOnly:
+                    return "Your old '" + folder + "' from before its rewatch is now " + own;
+                default:
+                    return "'" + folder + "' could not be put back as it was before the rewatch. It loads as it is now. "
+                        + "Your save from before is now " + own;
             }
         }
 
