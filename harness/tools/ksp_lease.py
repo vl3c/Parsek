@@ -334,7 +334,7 @@ def cmd_release(ctx: Context) -> int:
 
 def cmd_status(ctx: Context, as_json: bool) -> int:
     now = ctx.now_fn()
-    registry = leaseio.read_leases(ctx.umbrella_root)
+    registry = leaseio.effective_leases(ctx.umbrella_root, now, ctx.pid_alive_fn)
     machine = machinelock.read_lock(machinelock.lock_path_for(ctx.umbrella_root))
     ref = leaseio.read_worktree_ref(ctx.worktree_root)
     rows = []
