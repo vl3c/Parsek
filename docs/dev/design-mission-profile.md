@@ -150,7 +150,7 @@ Click: `ParsekLog.Info("UI", "Mission Profile button: tree=... mission=... name=
 
 | Column | Width | Content |
 |---|---|---|
-| Time | 130 | First row: the launch date (the Log's first cell, through the same date-formatter delegate `FormatStepTimes` takes, so the pure builder never calls `KSPUtil`). Every other row: the elapsed time from the mission start (`StructureTimeFormatter.FormatElapsed`, floored): `T+0:03:00`, `T+5:00:00`, from a day on `T+40d 0:00:00`, from a year on `T+2y 371d 1:51:18`, zero parts kept, in the player's Kerbin or Earth calendar (owner report 2026-12-21, "a normal readable mission elapsed time" for `T+7655:51:18`; built as the recommended option, owner's final word pending). The builder is headless, so the calendar comes in as two numbers on the request (`MissionProfileRequest.SecondsPerDay` / `DaysPerYear`, default Kerbin's). Child lines keep the mission clock (Apollo GET / MET). |
+| Time | 130 | First row: the launch date (the Log's first cell, through the same date-formatter delegate `FormatStepTimes` takes, so the pure builder never calls `KSPUtil`). Every other row: the elapsed time from the mission start (`StructureTimeFormatter.FormatElapsed`, floored): `T+0:03:00`, `T+5:00:00`, from a day on `T+40d 0:00:00`, from a year on `T+2y 371d 1:51:18`, zero parts kept, in the player's Kerbin or Earth calendar (owner report 2026-12-21, "a normal readable mission elapsed time" for `T+7655:51:18`; owner ruling 2026-12-22 (card)). The builder is headless, so the calendar comes in as two numbers on the request (`MissionProfileRequest.SecondsPerDay` / `DaysPerYear`, default Kerbin's). Child lines keep the mission clock (Apollo GET / MET). |
 | Element | expands | The tree: indent + caret (phases and vessel headers) + the element label (section 3). |
 | Location | 150 | Where it happens, never a repeat of the label; on an event only when it differs from its phase's location or names a site or biome (owner decision 2026-11-22): `Kerbin, Launch Pad`, `Kerbin`, `Mun`, `Kerbin, Shores`, `Kerbin -> Mun` for a transfer (the Log's `StructureLocationFormatter` words). An orbit phase is labelled `Kerbin orbit` and located `Kerbin`. |
 | Duration | 80 | Phases and burns: `3m 52s`, `2h 26m`, `4d 2h`, `2y 371d` (the top two units, same calendar as Time). Instant events: empty. |
@@ -159,7 +159,7 @@ Click: `ParsekLog.Info("UI", "Mission Profile button: tree=... mission=... name=
 
 There is no `Orbit / result` column any more (owner report 2026-12-21: "I'm not sure if the last
 column with orbit / result brings any value - the entry title text is rather clear about what is
-going on"; built as the recommended option, owner's final word pending; Q13). Element takes its 190 units, and
+going on"; owner ruling 2026-12-22 (card); Q13). Element takes its 190 units, and
 what the column said is in the row's hover (2.4). The builder still fills `MissionProfileRow.Result`:
 the orbit a coast holds or a burn produced, `83 x 77 km, 0.1 deg` (Ap x Pe above the surface,
 inclination); hyperbolic, `escape, Pe 38 km`; an encounter, `Mun encounter, Pe 229 km`; the surface,
@@ -2074,7 +2074,7 @@ Interview of 2026-11-22 (owner answers, quoted where the wording matters):
 | Q9 | Debris | Each piece's ending in the stage separation hover. |
 | Q10 | Key numbers | Speed, max-Q and heating are out ("not relevant"). |
 | Q12 | Summary contents | Bodies and landing sites, crew and EVA time, career results, craft facts. |
-| Q13 | Columns | Time, Element, Location, Duration, Spent, Left, Orbit / result. Reopened by the owner 2026-12-21: `Orbit / result` left out (built as the recommended option, owner's final word pending), its text in the hover (2.3). |
+| Q13 | Columns | Time, Element, Location, Duration, Spent, Left, Orbit / result. Reopened by the owner 2026-12-21: `Orbit / result` left out (owner ruling 2026-12-22 (card)), its text in the hover (2.3). |
 
 | Q11 | Maximum altitude | Only as the result of a phase that shows no orbit (4.6). |
 | Q14 | Redundant elements | Remove `Landing legs down` rows; events show a Location only where it differs from their phase or names a site or biome. Liftoff, Atmosphere exit and the vessel row's Spent / Left stay. |

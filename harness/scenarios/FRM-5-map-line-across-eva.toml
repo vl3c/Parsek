@@ -52,7 +52,7 @@ id = "FRM-5-map-line-across-eva"
 #   8 tier - operator, as FRM-3 (the same ladder to its fourth mark); expected under its 437 s.
 #   9 flight_efficiency.py owed on the PC after the first green flight.
 #
-# STATUS: AUTHORED 2026-12-21 with the fix (branch rw-map), never flown.
+# STATUS: AUTHORED 2026-12-21 with the fix (branch claude/project-thread-69p761), never flown.
 # =====================================================================================
 tier = "operator"
 description = "Map line across an EVA (design-map-lines-by-section.md 2.6 / 3.8, todo MAP-LINE-ENDS-AT-EVA): on gloops-airshow plus the eva-coast-map preset (one non-looped Mun flight with a kerbal out and back in during the Kerbin transfer, so the ship is three recordings), booted into the Tracking Station, at a mark before, during and after the EVA the ship's forward line runs on to the Mun's sphere of influence, and the ship's and the kerbal's short legs are drawn on that same transfer."

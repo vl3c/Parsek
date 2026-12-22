@@ -4,7 +4,7 @@ Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are r
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
 SURFACE CHANGE 2026-12-21, the mission elapsed time (owner report 2026-12-21, todo
-MISSION-CLOCK-YEARS-DAYS; built as the recommended option, owner's final word pending): no window, column or
+MISSION-CLOCK-YEARS-DAYS; owner ruling 2026-12-22 (card)): no window, column or
 control joins or goes. The Time cells of the Mission Log and the Mission Profile count years and
 days above the clock (`T+2y 371d 1:51:18`, was `T+7339:51:18`) and are 130 wide (were 110 and 100);
 the Mission Rewatch box and the `Warping to ...` message count years above days (was
@@ -36,7 +36,7 @@ screen message: the window, dialog and message populations do not change. The st
 is the owner's explicit exception to the no-new-UI-surfaces rule, not a precedent.
 
 SURFACE CHANGE 2026-12-21, the Mission Profile's last column (owner report 2026-12-21, todo
-PROFILE-RESULT-COLUMN; built as the recommended option, owner's final word pending): the `Orbit / result`
+PROFILE-RESULT-COLUMN; owner ruling 2026-12-22 (card)): the `Orbit / result`
 column (190 wide) leaves the Profile window; the `Element` column takes its width and the window
 stays 1160 x 640. Its text is in the row's hover: the burn hovers gained the encounter's periapsis,
 the burn group hovers the orbit after, the transfer hovers the orbit they arrive in, the dock
