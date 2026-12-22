@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Xunit;
+using static Parsek.Tests.BackgroundRecorderCharacterizationSupport;
+using static Parsek.Tests.ModPartModuleTests;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// A cargo bay part with a second ModuleAnimateGeneric (todo CARGO-BAY-SECOND-DOOR): the bay
+    /// answers for the animation it names and the other one is a deploy of its own, in both
+    /// recorders, the snapshot and the ghost's clips.
+    /// </summary>
+    [Collection("Sequential")]
+    public class CargoBaySecondDoorTests : IDisposable
+    {
+        private const uint Pid = 100000u;
+        private readonly Planetarium previousPlanetarium;
+
+        public CargoBaySecondDoorTests()
+        {
+            RecordingStore.SuppressLogging = true;
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+            previousPlanetarium = InstallPlanetarium(1000.0);
+        }
+
+        public void Dispose()
+        {
+            Planetarium.fetch = previousPlanetarium;
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        private static ModuleAnimateGeneric Door(string clip)
+        {
+            var door = Module<ModuleAnimateGeneric>("ModuleAnimateGeneric");
+            door.animationName = clip;
+            return door;
+        }
+
+        private static ModuleCargoBay Bay(int deployModuleIndex)
+        {
+            var bay = Module<ModuleCargoBay>("ModuleCargoBay");
+            bay.DeployModuleIndex = deployModuleIndex;
+            bay.closedPosition = 0f;
+            return bay;
+        }
+
+        [Theory]
+        [InlineData(false, 0)]
+        [InlineData(true, 0)]
+        [InlineData(false, 1)]
+        [InlineData(true, 1)]
+        public void EachDoorIsRecordedOnce_WhicheverTheBayNames(bool background, int bayDoor)
+        {
+            ModuleAnimateGeneric[] doors = { Door("Left"), Door("Right") };
+            Vessel v = MakeVessel("garageSide", doors[0], doors[1], Bay(bayDoor));
+            string[] checks = { "CheckAnimateGenericState", "CheckCargoBayState" };
+            Side side = background ? BackgroundSide(v, checks) : ActiveSide(v, checks);
+            side.Poll(1010.0);
+            doors[bayDoor].animTime = 1f;
+            side.Poll(1020.0);
+            doors[1 - bayDoor].animTime = 1f;
+            side.Poll(1030.0);
+            side.Poll(1031.0);
+            doors[bayDoor].animTime = 0f;
+            side.Poll(1040.0);
+            doors[1 - bayDoor].animTime = 0f;
+            side.Poll(1050.0);
+            Assert.Equal(new[]
+            {
+                (PartEventType.CargoBayOpened, 1020.0, 0), (PartEventType.DeployableExtended, 1030.0, 1 - bayDoor),
+                (PartEventType.CargoBayClosed, 1040.0, 0), (PartEventType.DeployableRetracted, 1050.0, 1 - bayDoor),
+            }, side.Events().Select(e => (e.eventType, e.ut, e.moduleIndex)));
+        }
+
+        [Theory]
+        [InlineData(null, true)]
+        [InlineData("RetractableLadder", true)]
+        public void TheOtherAnimation_IsSkipped_WithNoSecondDoor_OrBesideAnotherHandler(string handler, bool skipped)
+        {
+            Part one = MakeVessel("bay", Door("Left"), Bay(0)).parts[0];
+            Assert.Equal(skipped, FlightRecorder.SkipsStandaloneAnimateGeneric(one, out int bay));
+            Assert.Equal(-1, bay);
+            // A bay whose index names no animation keeps the part's animations out of the poll.
+            Part unnamed = MakeVessel("bay", Bay(0), Door("Left"), Door("Right")).parts[0];
+            Assert.True(FlightRecorder.SkipsStandaloneAnimateGeneric(unnamed, out _));
+            if (handler == null) return;
+            Part both = MakeVessel("bay", Door("Left"), Door("Right"), Bay(0),
+                Module<PlanetaryBasePartTests.BaseStub>(handler)).parts[0];
+            Assert.True(FlightRecorder.SkipsStandaloneAnimateGeneric(both, out _));
+        }
+
+        [Fact]
+        public void APartWithNoBay_IsPolledWhole()
+        {
+            Part p = MakeVessel("doors", Door("Left"), Door("Right")).parts[0];
+            Assert.False(FlightRecorder.SkipsStandaloneAnimateGeneric(p, out int bay));
+            Assert.Equal(-1, bay);
+        }
+
+        private static ConfigNode Saved(string left, string right, string extra = null)
+        {
+            var node = new ConfigNode("PART");
+            foreach (string time in new[] { left, right })
+            {
+                ConfigNode m = node.AddNode("MODULE");
+                m.AddValue("name", "ModuleAnimateGeneric");
+                m.AddValue("animTime", time);
+            }
+            node.AddNode("MODULE").AddValue("name", "ModuleCargoBay");
+            if (extra != null) node.AddNode("MODULE").AddValue("name", extra);
+            return node;
+        }
+
+        [Fact]
+        public void TheSnapshot_SaysWhereEachDoorStands()
+        {
+            SnapshotPartBaseline b = GhostVisualBuilder.TryParseSnapshotPartBaseline(Saved("0", "1"), 0f, 0);
+            Assert.False(b.cargoBayOpen);
+            Assert.Equal(new[] { new KeyValuePair<int, bool>(1, true) }, b.deployModuleStates);
+            b = GhostVisualBuilder.TryParseSnapshotPartBaseline(Saved("0", "1"), 0f, 1);
+            Assert.True(b.cargoBayOpen);
+            Assert.Equal(new[] { new KeyValuePair<int, bool>(0, false) }, b.deployModuleStates);
+            // Another handler owns the part's animations, as on the live side.
+            Assert.Null(GhostVisualBuilder.TryParseSnapshotPartBaseline(
+                Saved("0", "1", "RetractableLadder"), 0f, 0).deployModuleStates);
+        }
+
+        // The bay's clip is module 1 here, so a bay event's own index (0) names the other door.
+        private static GhostPlaybackState Doors(out DeployableGhostInfo other, out DeployableGhostInfo bay)
+        {
+            DeployableGhostInfo Clip(int index, bool isBay)
+            {
+                var info = new DeployableGhostInfo
+                {
+                    partPersistentId = Pid, transforms = new List<DeployableTransformState>(),
+                    clipLengthSeconds = 4f, moduleIndex = index, cargoBay = isBay,
+                };
+                GhostPlaybackLogic.StampEndMarkedMotion(info, 1f, 1f, 1f);
+                return info;
+            }
+            other = Clip(0, false);
+            bay = Clip(1, true);
+            other.clips = bay.clips = new List<DeployableGhostInfo> { other, bay };
+            return new GhostPlaybackState
+            {
+                deployableInfos = new Dictionary<uint, DeployableGhostInfo> { [Pid] = other },
+            };
+        }
+
+        private static PartEvent Evt(double ut, PartEventType type, int index) => new PartEvent
+        {
+            ut = ut, partPersistentId = Pid, eventType = type, moduleIndex = index,
+        };
+
+        [Fact]
+        public void ABayEvent_MovesTheBaysClip_AndADeployEventTheOther()
+        {
+            GhostPlaybackState state = Doors(out DeployableGhostInfo other, out DeployableGhostInfo bay);
+            GhostPlaybackLogic.ApplyCargoBayState(state, Evt(10.0, PartEventType.CargoBayOpened, 0), open: true);
+            Assert.True(bay.currentDeployed);
+            Assert.False(other.currentDeployed);
+            GhostPlaybackLogic.ApplyDeployableState(state, Evt(20.0, PartEventType.DeployableExtended, 0), deployed: true);
+            GhostPlaybackLogic.ApplyCargoBayState(state, Evt(30.0, PartEventType.CargoBayClosed, 0), open: false);
+            Assert.False(bay.currentDeployed);
+            Assert.True(other.currentDeployed);
+        }
+
+        [Fact]
+        public void TheFloorOfADoor_IsItsOwnPreviousEvent()
+        {
+            var events = new List<PartEvent>
+            {
+                Evt(10.0, PartEventType.CargoBayOpened, 0), Evt(11.0, PartEventType.DeployableExtended, 0),
+                Evt(20.0, PartEventType.CargoBayClosed, 0), Evt(21.0, PartEventType.DeployableRetracted, 0),
+            };
+            List<EndMarkedDeployEntry> schedule = GhostPlaybackLogic.BuildEndMarkedDeploySchedule(events);
+            Assert.Equal(new[] { double.NaN, double.NaN, 10.0, 11.0 }, schedule.Select(e => e.moduleFloorUT));
+            Assert.Equal(10.0, GhostPlaybackLogic.FindEndMarkedFloorUT(schedule, events[2], false, perModule: true));
+        }
+
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void TheBaseline_PosesBothDoors(bool bayOpen, bool otherOpen)
+        {
+            GhostPlaybackState state = Doors(out DeployableGhostInfo other, out DeployableGhostInfo bay);
+            state.snapshotBaselines = new Dictionary<uint, SnapshotPartBaseline>
+            {
+                [Pid] = new SnapshotPartBaseline
+                {
+                    cargoBayOpen = bayOpen,
+                    deployModuleStates = new List<KeyValuePair<int, bool>> { new KeyValuePair<int, bool>(0, otherOpen) },
+                },
+            };
+            GhostPlaybackLogic.ApplySnapshotBaselines(state);
+            Assert.Equal(bayOpen, bay.currentDeployed);
+            Assert.Equal(otherOpen, other.currentDeployed);
+        }
+    }
+}
