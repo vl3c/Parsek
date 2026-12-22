@@ -372,9 +372,13 @@ belongs to the first module that changes it. Station Parts' default surface (Ins
 metal and foil surfaces are such textures. `ModuleB9DisableTransform` switches the transforms it names
 off when the prefab loads, and only a shown subtype that lists one switches it back on; the ghost hides
 the same ones (cargo decals, spare end caps). B9 reads no compile-time reference: everything comes from
-the part config and the snapshot. Not modelled: `MODULE` rules and a `MATERIAL`'s `COLOR` (no mod of
-the harness installs uses one on a part; a subtype carrying either is flagged `skin-not-modelled:b9`
-by the parity sweep), and B9's tank / resource switching, which changes nothing visible.
+the part config and the snapshot. Not modelled: a `MATERIAL`'s `COLOR` (no mod of the harness installs
+uses one on a part) and `MODULE` rules; the parity sweep flags a subtype carrying either
+`skin-not-modelled:b9`. On `modded-parts` the `MODULE` rules are Near Future Solar's panels (charge rate
+only, nothing to see; lane PP-25 photographed 16 of them, all alike) and Near Future Launch Vehicles'
+RCS and engines, where a rule can name another plume (`ModuleRCSFX` `runningEffectName`,
+`ModuleWaterfallFX`): a ghost of such a subtype keeps the part's default plume. Also not modelled:
+B9's tank / resource switching, which changes nothing visible.
 
 A stacked engine shroud: stock parents it to the part below, and a switch that recalculates drag cubes
 then leaves a copy there (`<name>(Clone)`) and switches the engine's own object off with `isJettisoned`
