@@ -477,6 +477,76 @@ namespace Parsek.InGameTests.Spikes.S3
             return kev.bodyMesh.sharedMaterial.mainTexture;
         }
 
+        /// <summary>Writes each distinct texture of the eight EVA parts once; one line per part mesh.</summary>
+        internal static int DumpTextures()
+        {
+            string dir = Path.Combine(Path.Combine(SpikeCsv.ResolveSpikeRoot(), SpikeS3Format.SpikeId), "textures");
+            Directory.CreateDirectory(dir);
+            var done = new Dictionary<int, string>();
+            foreach (SpikeS3KerbalModel m in SpikeS3Format.KerbalModels)
+            {
+                AvailablePart ap = PartLoader.getPartInfoByName(m.EvaPart);
+                KerbalEVA kev = ap != null && ap.partPrefab != null
+                    ? ap.partPrefab.FindModuleImplementing<KerbalEVA>() : null;
+                if (kev == null) continue;
+                DumpMesh(dir, done, m.EvaPart, "body", kev.bodyMesh);
+                DumpMesh(dir, done, m.EvaPart, "helmet", kev.helmetMesh);
+                DumpMesh(dir, done, m.EvaPart, "neckring", kev.neckringMesh);
+            }
+            SuitCombos combos = FindCombos();
+            for (int i = 0; combos != null && combos.StockCombos != null && i < combos.StockCombos.Count; i++)
+            {
+                SuitCombo c = combos.StockCombos[i];
+                if (c == null) continue;
+                ParsekLog.Info(Tag, SpikeS3Format.Line("suit texture", "combo", c.name, "suitType", c.suitType,
+                    "gender", c.gender, "main", DumpTexture(dir, done, c.defaultSuitTexture),
+                    "normal", DumpTexture(dir, done, c.defaultNormalTexture)));
+            }
+            return done.Count;
+        }
+
+        private static void DumpMesh(string dir, Dictionary<int, string> done, string part, string role, Renderer r)
+        {
+            Material mat = r != null ? r.sharedMaterial : null;
+            if (mat == null) return;
+            ParsekLog.Info(Tag, SpikeS3Format.Line("suit texture", "part", part, "role", role,
+                "shader", mat.shader != null ? mat.shader.name : null,
+                "scale", mat.mainTextureScale.ToString("F2"),
+                "color", mat.HasProperty("_Color") ? mat.color.ToString() : null,
+                "main", DumpTexture(dir, done, mat.mainTexture),
+                "normal", mat.HasProperty("_BumpMap") ? DumpTexture(dir, done, mat.GetTexture("_BumpMap")) : null));
+        }
+
+        private static string DumpTexture(string dir, Dictionary<int, string> done, Texture tex)
+        {
+            if (tex == null) return null;
+            int id = tex.GetInstanceID();
+            string file;
+            if (done.TryGetValue(id, out file)) return file;
+            file = done.Count.ToString("D2", CultureInfo.InvariantCulture) + "_" + SpikeS3Format.Token(tex.name)
+                + "_" + tex.width.ToString(CultureInfo.InvariantCulture) + "x"
+                + tex.height.ToString(CultureInfo.InvariantCulture) + ".png";
+            done[id] = file;
+            RenderTexture rt = RenderTexture.GetTemporary(tex.width, tex.height, 0, RenderTextureFormat.ARGB32);
+            RenderTexture prev = RenderTexture.active;
+            Graphics.Blit(tex, rt);
+            RenderTexture.active = rt;
+            var copy = new Texture2D(tex.width, tex.height, TextureFormat.RGBA32, false);
+            copy.ReadPixels(new Rect(0, 0, tex.width, tex.height), 0, 0);
+            copy.Apply();
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
+            byte[] up = copy.GetRawTextureData(); // rows bottom first; a PNG starts at the top
+            var down = new byte[up.Length];
+            int stride = tex.width * 4;
+            for (int y = 0; y < tex.height; y++)
+                Buffer.BlockCopy(up, y * stride, down, (tex.height - 1 - y) * stride, stride);
+            File.WriteAllBytes(Path.Combine(dir, file),
+                TestCommands.PartParityPng.EncodeRgba(tex.width, tex.height, down));
+            UnityEngine.Object.Destroy(copy);
+            return file;
+        }
+
         // ------------------------------------------------------------------ helpers
 
         internal static string TextureName(Texture t)
@@ -617,6 +687,17 @@ namespace Parsek.InGameTests.Spikes.S3
             {
                 picker.gameObject.SetActive(false);
             }
+        }
+
+        [InGameTest(Category = "SpikeS3Textures",
+            Description = "Spike S3: write the main and normal texture of every EVA suit part (helmet, body, "
+                + "neck ring) as PNG under parsek-spike/S3/textures, to design the in-memory recolor on "
+                + "(needs PARSEK_SPIKE=S3; the files stay on this PC)")]
+        public void DumpSuitTextures()
+        {
+            if (!Armed()) { InGameAssert.Skip("PARSEK_SPIKE does not name S3"); return; }
+            int written = SpikeS3Looks.DumpTextures();
+            InGameAssert.IsTrue(written > 0, "no suit texture written");
         }
 
         [InGameTest(Category = "SpikeS3Iva", Scene = GameScenes.FLIGHT,

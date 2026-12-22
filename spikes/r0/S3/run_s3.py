@@ -4,6 +4,7 @@
 Spike branch only (mp/spike-s3, never merged). Run sheet: spikes/r0/S3/PC-RUN.md.
 
   run_s3.py              both lanes, in order
+  run_s3.py --textures   only SPIKE-S3-TEXTURES: the suit textures as PNG files
   run_s3.py --restore    only put the copy back as it was (safe to run at any time)
   run_s3.py --selftest
 
@@ -192,6 +193,7 @@ def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--restore", action="store_true")
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--textures", action="store_true")
     ap.add_argument("--umbrella-root", default=os.path.dirname(WORKTREE))
     a = ap.parse_args(argv)
     if a.selftest:
@@ -216,6 +218,10 @@ def main(argv):
         print("sets removed: %s" % sets_out(instance, dest))
         return 0
     os.makedirs(dest)
+    if a.textures:
+        code, _ = fly("SPIKE-S3-TEXTURES", instance, dest, day, a.umbrella_root)
+        print("results: %s" % dest)
+        return code
     codes = []
     try:
         sets_in(instance)
