@@ -1423,7 +1423,7 @@ Cause: the coarse terrain cache of REWATCH-EVA-GHOST-HOVER, whose snap leaves ou
 
 Fix: the bucket is 0.00001 degree (5.6 cm on Duna, 10 cm on Kerbin), so each recorded point reads its own ground and unchanged terrain gives back the recorded altitude at any clearance: lander, rover, boat, kerbal. The callers ask for the recorded points either side of the playback head, never the interpolated position, so frames still hit; one read per recorded point costs 0.01 to 0.03 ms (same log). The 3 m snap limit stays.
 
-## ~~REWATCH-MARKER-OVER-KERBAL~~: a grey marker sat on the ghost of an EVA kerbal in the flight view [FILED 2026-12-22, found in the owner's Steam rewatch of that night (two screenshots, Bob on Duna); cause FOUND and FIXED 2026-12-22, branch `claude/project-thread-69p761` (1.0.6); xUnit `MapNodeRefreshHidePatchTests`; lane MRW-14; rewatch, UI, low]
+## ~~REWATCH-MARKER-OVER-KERBAL~~: a grey marker sat on the ghost of an EVA kerbal in the flight view [FILED 2026-12-22, found in the owner's Steam rewatch of that night (two screenshots, Bob on Duna); cause FOUND and FIXED 2026-12-22, branch `claude/project-thread-69p761` (1.0.6); xUnit `MapNodeRefreshHidePatchTests`; lane MRW-14 green `2026-12-22_2245`, MRW-21 for the type of linked parts; rewatch, UI, low]
 
 Seen: a flat grey (182,182,182) pentagon pointing down, 19 x 19 px, no text, its tip on the ghost's origin.
 
