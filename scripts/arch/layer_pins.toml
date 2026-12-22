@@ -9,7 +9,7 @@
 # reds nothing. A count may fall without a re-pin; the slack is not enforced until
 # someone re-pins, so re-pin in the PR that lowers a count, and raise one only for a
 # deliberate change the PR explains.
-# 52 backward module pairs, 441 type pairs.
+# 52 backward module pairs, 442 type pairs.
 # Pinned from Parsek.dll 2026-12-22
 
 [[backward]]
@@ -351,7 +351,7 @@ pairs = [
 [[backward]]
 edge = "Missions -> UI"
 layers = "features -> presentation"
-count = 16
+count = 15
 pairs = [
     "MissionControlStockAnnotation -> ReservationExplanation",
     "MissionControlStockAnnotation -> ReservationText",
@@ -368,7 +368,6 @@ pairs = [
     "MissionControlStockUi -> StockUiGreyedButton",
     "MissionControlStockUi -> StockUiReasonTooltip",
     "ProfileLabels -> ParsekTimeFormat",
-    "StructureTimeFormatter -> ParsekTimeFormat",
 ]
 
 [[backward]]

@@ -531,14 +531,14 @@ methods at complexity 20 or more), which the complexity watch band absorbs.
   call is not a write.
 - `complexityWatch` (the complexity gate): every method (by `Type::Name`, so
   overloads and a parameter change do not move it) at complexity 45 or more
-  is pinned (72), the gate 50 minus a watch band of 5
+  is pinned (74), the gate 50 minus a watch band of 5
   (`COMPLEXITY_WATCH_BAND`). A method that is not pinned reds when it
   reaches 50, so a compiler that counts a pinned method a decision or two
   higher cannot red the check, while a method growing from below 45 to 50
   still does. A pinned method may grow past 50 without a red. Leaving the
   band needs no re-pin; a rename or a move into another type does.
 - `uncalledInAssembly`: the methods the roots do not reach in Parsek.dll,
-  test hooks by name left out, may not outnumber `bound` (395). It reads
+  test hooks by name left out, may not outnumber `bound` (397). It reads
   Parsek.dll alone, so a production method only a test calls counts too:
   that is code the game never runs (B7). Deleting dead code cannot raise it.
 
@@ -861,27 +861,27 @@ for instructions, and the leaks of the headless ones (`*`):
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | RaceCore * | 24 | 0% | 0% | 0% | 1,087 | 0% | 0% | 0 |
 | RaceWorld | 49 | 0% | 0% | 0% | 949 | 0% | 0% |  |
-| Core * | 297 | 5% | 2% | 3% | 15,137 | 6% | 2% | 14 |
-| LogIO | 293 | 9% | 6% | 3% | 10,756 | 14% | 9% |  |
-| Missions * | 1,337 | 9% | 4% | 5% | 122,088 | 19% | 4% | 173 |
+| Core * | 313 | 5% | 2% | 3% | 15,711 | 6% | 2% | 14 |
+| LogIO | 294 | 9% | 6% | 3% | 10,759 | 14% | 9% |  |
 | Trajectory * | 370 | 17% | 14% | 3% | 26,716 | 19% | 8% | 80 |
+| Missions * | 1,369 | 10% | 4% | 6% | 123,648 | 20% | 4% | 174 |
 | Timeline * | 121 | 9% | 0% | 9% | 9,286 | 26% | 0% | 5 |
 | GameActions | 2,726 | 19% | 9% | 10% | 193,931 | 30% | 16% |  |
-| Recording | 4,378 | 21% | 14% | 7% | 346,164 | 31% | 18% |  |
+| Recording | 4,495 | 21% | 14% | 7% | 354,072 | 31% | 19% |  |
+| Logistics | 1,469 | 17% | 7% | 10% | 134,714 | 31% | 11% |  |
 | SwitchIntent | 74 | 22% | 3% | 19% | 8,383 | 32% | 1% |  |
-| Logistics | 1,407 | 17% | 7% | 10% | 129,899 | 32% | 11% |  |
-| MapRender | 753 | 15% | 7% | 8% | 30,992 | 34% | 20% |  |
-| Rewind | 1,343 | 19% | 8% | 11% | 119,409 | 34% | 11% |  |
+| MapRender | 753 | 15% | 7% | 8% | 30,993 | 34% | 20% |  |
+| Rewind | 1,343 | 19% | 8% | 11% | 119,412 | 34% | 11% |  |
 | Reaim * | 374 | 10% | 4% | 6% | 24,996 | 35% | 16% | 42 |
 | Crew | 358 | 22% | 15% | 6% | 29,117 | 36% | 19% |  |
 | Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
-| Display | 356 | 24% | 20% | 4% | 31,922 | 49% | 44% |  |
-| UI | 2,396 | 35% | 23% | 12% | 134,363 | 56% | 42% |  |
-| Ghost | 4,111 | 33% | 24% | 9% | 318,035 | 56% | 45% |  |
-| Controllers | 4,962 | 41% | 28% | 13% | 370,174 | 63% | 48% |  |
-| Config | 122 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
-| Patches | 1,239 | 66% | 49% | 17% | 55,686 | 80% | 65% |  |
-At the pin: 314 leaks in 140 methods, 36 seam calls.
+| Display | 372 | 24% | 19% | 5% | 33,216 | 48% | 42% |  |
+| Ghost | 4,294 | 33% | 25% | 9% | 331,790 | 56% | 46% |  |
+| UI | 2,430 | 35% | 23% | 13% | 136,258 | 56% | 41% |  |
+| Controllers | 5,028 | 42% | 29% | 13% | 374,087 | 64% | 48% |  |
+| Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
+| Patches | 1,254 | 66% | 49% | 17% | 56,455 | 80% | 65% |  |
+At the pin: 315 leaks in 141 methods, 36 seam calls.
 The live things leaked to most: `UnityEngine.Object` 52, `CelestialBody` 50, `Orbit` 43, `Vessel` 23, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
 **What is declared, and why.** The choice reads each module's description
