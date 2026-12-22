@@ -150,7 +150,7 @@ namespace Parsek
         internal static double UnitInstanceLoopUT(in LoopUnit unit, long cycle, double currentUT)
         {
             return unit.SpanStartUT
-                + (currentUT - (unit.PhaseAnchorUT + cycle * UnitLaunchCadenceSeconds(unit)));
+                + (currentUT - (unit.PhaseAnchorForCycle(cycle) + cycle * UnitLaunchCadenceSeconds(unit)));
         }
 
         /// <summary>Whether the camera can be handed the watched launch's own copy of one row. The last

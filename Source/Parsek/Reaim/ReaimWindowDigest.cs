@@ -62,6 +62,14 @@ namespace Parsek.Reaim
             h = Mix(h, schedule.PhaseAnchorUT);
             h = Mix(h, schedule.CadenceSeconds);
             h = Mix(h, schedule.Prograde);
+            // Only a moon launch carries these, so every other digest is unchanged.
+            if (schedule.MoonLaunch != null)
+            {
+                h = Mix(h, schedule.MoonLaunch.LaunchMoon);
+                h = Mix(h, schedule.MoonLaunch.MoonPeriodSeconds);
+                h = Mix(h, schedule.MoonLaunch.CadenceSeconds);
+                h = Mix(h, schedule.MoonLaunch.FirstWindowBestMinusFlownSeconds);
+            }
             return h;
         }
 

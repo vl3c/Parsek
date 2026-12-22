@@ -369,10 +369,18 @@ namespace Parsek.Tests
             "ResolveSpanLoopFrameArrivalHold", "ResolvePerLoopArrivalHold", "LogSpanLoopLaunchAdvance",
         };
 
-        // Calls that deliberately take no hold: file -> function -> count. None: the re-aim resolver is
-        // asked by window (GhostPlaybackLogic.ResolveReaimWindow) and calls no clock itself.
+        // Calls that deliberately take no hold: file -> function -> count. One: the frame of a launch
+        // timed to a moon runs the plain clock from that launch, and such a unit has no landing to hold
+        // for (MoonLaunchPlanner.DecideDecline). The re-aim resolver is asked by window
+        // (GhostPlaybackLogic.ResolveReaimWindow) and calls no clock itself.
         private static readonly Dictionary<string, Dictionary<string, int>> Exempt =
-            new Dictionary<string, Dictionary<string, int>>();
+            new Dictionary<string, Dictionary<string, int>>
+            {
+                {
+                    "Ghost/GhostPlaybackLogic.SpanClock.cs",
+                    new Dictionary<string, int> { { "ComputeSpanLoopFrame", 1 } }
+                },
+            };
 
         private static readonly HashSet<string> DeclarationReturnTypes = new HashSet<string>
         {

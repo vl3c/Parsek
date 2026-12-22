@@ -126,21 +126,25 @@ namespace Parsek.Tests
             }
         }
 
-        // ------------------------------------------------------------------ what the loop does today
+        // ------------------------------------------------------------------ what the loop does
 
         // Straight from the moon: the whole coast is one row that starts at the moon, the first
-        // ancestor of the launch body is Kerbin, and the classifier refuses. The unit then loops on the
-        // recorded span with no lock to anything.
+        // ancestor of the launch body is Kerbin, and the classifier refuses. The builder then reads the
+        // flight from Kerbin on and times it to the moon (owner ruling 2026-12-22), from orbit and from
+        // the ground of the Mun, which turns with its orbit. Minmus turns under its pad, so a ground
+        // launch there keeps the old look and says why: it loops on the recorded span with no lock to
+        // anything.
         // A burn for the planet at a low Kerbin periapsis on the way (the cheapest way out of the Kerbin
         // system) is the same row and the same refusal: the ship never circles Kerbin.
         [Theory]
-        [InlineData("Minmus", false, false)]
-        [InlineData("Minmus", true, false)]
-        [InlineData("Minmus", false, true)]
-        [InlineData("Mun", false, false)]
-        [InlineData("Mun", true, false)]
-        [InlineData("Mun", false, true)]
-        public void StraightFromTheMoon_IsRefused_AndLoopsUnaimed(string moon, bool fromOrbit, bool burnAtKerbinPeriapsis)
+        [InlineData("Minmus", false, false, false)]
+        [InlineData("Minmus", true, false, true)]
+        [InlineData("Minmus", false, true, false)]
+        [InlineData("Mun", false, false, true)]
+        [InlineData("Mun", true, false, true)]
+        [InlineData("Mun", false, true, true)]
+        public void StraightFromTheMoon_IsTimedToTheMoon_OrLoopsUnaimedAndSaysWhy(
+            string moon, bool fromOrbit, bool burnAtKerbinPeriapsis, bool timed)
         {
             Built b = CommitAndBuild(Opt(moon, fromOrbit ? MoonLaunchFixture.Start.MoonOrbit : MoonLaunchFixture.Start.Surface,
                 burnAtKerbinPeriapsis ? 0.0 : (double?)null));
@@ -151,6 +155,12 @@ namespace Parsek.Tests
             Assert.Equal(Refusal, plan.Reason);
 
             Assert.True(b.HasUnit);
+            if (timed)
+            {
+                AssertTimedToTheMoon(b, moon, fromOrbit);
+                return;
+            }
+            Assert.Contains(logLines, l => l.Contains("moon launch " + moon + "->Kerbin->Duna keeps today's look: reason=" + MoonLaunchPlanner.DeclineTurningMoon));
             Assert.False(b.Unit.IsReaim);
             Assert.Equal(b.Unit.SpanEndUT, b.Unit.PhaseAnchorUT, 3);
             Assert.Equal(b.Unit.SpanEndUT - b.Unit.SpanStartUT, b.Unit.CadenceSeconds, 3);
@@ -185,20 +195,55 @@ namespace Parsek.Tests
             Assert.Equal(Refusal, plan.Reason);
         }
 
+        /// <summary>The ghost leaves the moon, and lifts off it, a whole number of moon orbits after the
+        /// recording did, in every window, within half a moon orbit of the window's best day.</summary>
+        private void AssertTimedToTheMoon(Built b, string moon, bool fromOrbit)
+        {
+            Assert.True(b.Unit.IsReaim);
+            Assert.Equal("Kerbin", b.Unit.ReaimPlan.Value.LaunchBody);
+            Assert.Equal(moon, b.Unit.MoonLaunch.LaunchMoon);
+            Assert.False(b.Unit.LaunchHoldEngaged);
+            Assert.Contains(logLines, l => l.Contains("moon launch " + moon + "->Kerbin->Duna TIMED to the moon"));
+            Assert.DoesNotContain(logLines, l => l.Contains("PAD-ALIGN"));
+            double exit = b.Chain.MoonExitUT;
+            double exitPhase = GhostPlaybackLogic.CompressSpanUT(exit, b.Unit.LoiterCuts) - b.Unit.SpanStartUT;
+            var r20 = new Reading();
+            for (int k = 0; k < Windows; k++)
+            {
+                double launchUT = b.Unit.PhaseAnchorForCycle(k) + k * b.Unit.CadenceSeconds;
+                double exitUT = launchUT + exitPhase;
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(b.Unit, exitUT, out double loopUT, out long cycle));
+                Assert.Equal(k, cycle);
+                Assert.Equal(exit, loopUT, 3);
+                Fold(r20, b.Chain, k, exitUT - exit, launchUT - b.Unit.SpanStartUT, double.NaN);
+                Assert.True(Math.Abs(b.Unit.MoonLaunch.OffBestSeconds(k)) <= Bodies.OrbitPeriod(moon) / 2.0 + 1e-3);
+            }
+            output.WriteLine(moon + " fromOrbit=" + fromOrbit + " " + r20);
+            Assert.True(r20.PhaseSoi < 1e-3, "worst moon displacement " + r20.PhaseSoi.ToString("F3", IC) + " SOI");
+            if (!fromOrbit)
+                Assert.True(r20.PadDeg < 0.01, "pad " + r20.PadDeg.ToString("F3", IC) + " deg");
+        }
+
         // The committed flight is cut at the capture into the Kerbin orbit, so the row that carries the
-        // transfer STARTS at Kerbin and classifies: the loop IS aimed, with the launch snapped to whole
-        // Kerbin days although it stands on a moon. Neither the moon's place at the climb-out nor the
-        // moon's rotation at the pad recurs, and no line says so.
+        // transfer STARTS at Kerbin and classifies. Timed to the moon all the same; from the ground of
+        // Minmus it keeps the old half-aimed look, the launch snapped to whole Kerbin days although it
+        // stands on a moon, and one line says so.
         // catches: a change to either half (the cut, or the moon-side alignment) unnoticed.
         [Theory]
         [InlineData("Minmus", false, 40.0)]
-        [InlineData("Minmus", true, 40.0)]
-        [InlineData("Mun", false, 9.0)]
-        [InlineData("Mun", true, 9.0)]
-        public void WithAKerbinParkingOrbit_Committed_IsAimed_ButTheMoonSideIsNot(string moon, bool fromOrbit, double worstSoi)
+        [InlineData("Minmus", true, 0.0)]
+        [InlineData("Mun", false, 0.0)]
+        [InlineData("Mun", true, 0.0)]
+        public void WithAKerbinParkingOrbit_Committed_IsTimedToTheMoon_OrOnlyAimed(string moon, bool fromOrbit, double worstSoi)
         {
             Built b = CommitAndBuild(Opt(moon, fromOrbit ? MoonLaunchFixture.Start.MoonOrbit : MoonLaunchFixture.Start.Surface, 4.3));
             Assert.Equal(new[] { moon, "Kerbin" }, b.Rows.Where(r => r.OrbitSegments.Count > 0).Select(r => r.OrbitSegments[0].bodyName));
+            if (worstSoi == 0.0)
+            {
+                AssertTimedToTheMoon(b, moon, fromOrbit);
+                return;
+            }
+            Assert.Contains(logLines, l => l.Contains("keeps today's look: reason=" + MoonLaunchPlanner.DeclineTurningMoon));
             Assert.True(b.Unit.IsReaim);
             Assert.Equal("Kerbin", b.Unit.ReaimPlan.Value.LaunchBody);
             Assert.Contains(logLines, l => l.Contains("PAD-ALIGN launch to Kerbin rotation: siderealDay=21549.4s"));
