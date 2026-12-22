@@ -102,7 +102,7 @@ namespace Parsek
         private static RivalLaneVerdict Judge(
             RivalFlight flight, double ut, double leadSeconds, Func<string, bool> isShown)
         {
-            if (!flight.Header.Playable)
+            if (!flight.Playable)
                 return RivalLaneVerdict.Unplayable;
             if (!isShown(flight.Header.PlayerId))
                 return RivalLaneVerdict.Hidden;

@@ -80,7 +80,8 @@ namespace Parsek
             }
         }
 
-        private static List<RivalUtWindow> Subtract(List<RivalUtWindow> windows, double startUT, double endUT)
+        /// <summary>What is left of <paramref name="windows"/> outside the given span (a new list).</summary>
+        internal static List<RivalUtWindow> Subtract(List<RivalUtWindow> windows, double startUT, double endUT)
         {
             var left = new List<RivalUtWindow>(windows.Count);
             for (int i = 0; i < windows.Count; i++)

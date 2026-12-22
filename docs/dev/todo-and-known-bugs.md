@@ -4123,9 +4123,8 @@ Decided in it:
   still draws the line there.
 - **Relative sections** are refused at attach.
 
-Owed: R3W-04 flattens relative stretches BEFORE attaching (so a hole beside a docking can be bridged)
-and passes `CoastBridgePlayback.LiveBodies`; R3W-07 skips on `IsNotDrawnAt`; R3W-18 must read it too
-for the map.
+The payload loader (MP-RIVAL-PAYLOAD-LOADER) flattens relative stretches before it attaches. Owed:
+R3W-18 must read `IsNotDrawnAt` too for the map.
 
 Gates: `RivalFlightTests`; `TrajectoryRecordingCastGateTests` lists every production cast back to a
 `Recording` with what a rival gets there (accepted losses: a part held in hand, nozzle glow carried
@@ -4154,11 +4153,59 @@ first time. `SelectOpens` picks the pending ones, flights under way first, then 
 An opened flight past its end is NOT skipped. A `HostFiltered` skip destroys the ghost with no ending and
 no completion, so a rival that crashed would vanish without its explosion and the policy would never run.
 
-Owed: a payload that fails to load must make its flight unplayable (R3W-04, R3W-10). `RivalFlight`'s
-header is fixed at construction today, so a failed flight would stay pending and, at one open a frame,
-keep every flight behind it closed.
+A payload that fails to load makes its flight unplayable (`RivalFlight.MarkUnplayable`), so it leaves the
+open queue to the flights behind it.
 
 Gate: `RivalLaneFrameTests`. In-game cell `RaceRivalLane.RivalFrameFlagsAndOpens`, never flown.
+
+## MP-RIVAL-PAYLOAD-LOADER: reads a rival's files into a `RivalFlight` and makes its relative stretches body-fixed, `RivalFlightLoader.TryLoadPayload` [BUILT 2026-12-22, branch `mp/r3w-04-rival-payload`; multiplayer R3W-04, design 7.7; no player-visible change, nothing loads one in play until R3W-10]
+
+`RaceWorld/RivalFlightLoader.Payload.cs`: decode the `.prec`, check every number, flatten, read the ghost,
+blank the parts this install lacks, attach. `RaceWorld/RivalRelativeSections.cs` does the flattening.
+
+- **Flattening.** A Relative section becomes an Absolute one over its body-fixed copy, before the attach,
+  so the coast bridges see the same holes an own flight's do. A copy of fewer than two samples cannot
+  place the stretch: it is not drawn. The end of a section, where the last sample comes up to a sample
+  interval early, is computed (0.5 s at most) or takes the next section's first sample (8 s at most);
+  otherwise it is not drawn.
+- **End samples one physics frame off.** See RELATIVE-END-SAMPLE-ONE-FRAME-OFF. The loader takes exactly
+  one frame of the craft's motion back at the ends of a section beside a recorded anchor.
+- **Decoupled pieces** (`Header.ParentAnchored`, which R3W-03 must fill) play the copy as recorded and are
+  not drawn where an own ghost of theirs is hidden: the loader asks the engine's own rule.
+- **Refusals.** missing-file, too-large, newer-format, unreadable, wrong-recording, bad-number,
+  missing-body, empty, no-parts. Each logs one line and makes the flight unplayable; none throws.
+- **Text limits.** Stock's `ConfigNode` parser overflows the stack on deep nesting and takes minutes over a
+  few hundred kilobytes of blank lines, shared brace lines or values in one node.
+  `SnapshotSidecarCodec.TryLoadUntrusted` measures the text first; an own file is read as before.
+- **Missing parts** keep their place in the list (the others name their parent by position) and lose name
+  and modules. A kerbal on EVA always stays.
+
+Cost (mono, cloud machine, main thread): 40 to 60 ms for the largest committed flight (92 parts, 171
+sections), 30 ms of it stock's parse of the ghost, which an own ghost pays too; 14 to 20 ms for a 14-part
+craft with 3000 points. A hostile file inside every limit costs about 3 s once. The plan pins no number;
+S11 measures the first open on the PC.
+
+Owed: R3W-10 calls it, one flight a frame. 42 of 737 committed recordings have no `_ghost.craft` because
+the ghost looks like the vessel; the exporter must write one for those.
+
+Gates: `RivalFlightFlattenTests` (nine committed saves: within 0.5 m of the own ghost, 0.05 m a frame at
+contact, rotation 2.5 degrees), `RivalFlightLoaderPayloadTests`. In-game cell
+`RaceRivalLane.RivalPayloadFromScratchCache`, never flown.
+
+## RELATIVE-END-SAMPLE-ONE-FRAME-OFF: the first or last body-fixed sample of a relative section can hold the place of the physics frame before or after its time [FILED 2026-12-22 by multiplayer R3W-04 from the committed fixture saves. OPEN in the recorder; low: an own ghost is drawn from the offset, which is right]
+
+The sample taken as a dock, an undock or a load starts or ends a section carries a body-fixed position off
+by exactly 0.02 s of the craft's motion, 41 to 45 m in low Kerbin orbit (depot 0c8ec58d, bdock-redock
+1902b5ea and 1533a138, interbody 3700f40e, station-phasing bb1348c6). `RivalRelativeSections.RepairStaleEnds`
+corrects it for a rival's flight.
+
+Seen by the player in one committed save: in station-phasing-recorded the ANCHOR's recording (station
+9bd8f7a1) holds such samples after an undock, so the own ghost is drawn up to 41 m from where the craft
+flew for about 2 s, beside its station. A rival's craft is drawn where it flew and its station where the
+stale samples put it, so the pair stands about 40 m apart for those 2 s. In bdock-redock-transfer-recorded the same happens to
+1902b5ea for the last 0.06 s of its first section.
+
+Fix: stamp the position and the time of the boundary sample from the same physics frame in the recorder.
 
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 
