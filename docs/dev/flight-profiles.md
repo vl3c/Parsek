@@ -2711,7 +2711,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V13A-jool-loop-arrival | operator | jool-orbit-recorded | seam | Jool | time-jump | - | CRITERION (b) RENDER-TOKEN CONTROL FLOWN... |
 | V14M-ike-player-loop | operator | ike-orbit-recorded | seam | Duna, Ike | time-jump | - | LIVE-PROVEN 2026-08-18 |
 | V14T-ike-ts-arrival | operator | ike-orbit-recorded | seam | Duna, Ike | reload, save, time-jump, scene-change | - | LIVE-PROVEN 2026-08-18 |
-| V15M-gilly-player-loop | operator | gilly-orbit-recorded | seam | Eve, Gilly | time-jump | - | RE-PINNED 2026-12-22, RE-FLIGHT OWED: |
+| V15M-gilly-player-loop | operator | gilly-orbit-recorded | seam | Eve, Gilly | time-jump | - | RE-PINNED AND RE-FLOWN GREEN 2026-12-22:... |
 | V15T-gilly-ts-arrival | nightly | gilly-orbit-recorded | seam | Eve, Gilly | reload, save, time-jump, scene-change | - | 2026-09-25 (coverage wave 1b): D11 defaul... |
 | V16M-laythe-player-loop | operator | laythe-orbit-recorded | seam | Jool, Laythe | warp, time-jump | - | LIVE-PROVEN 2026-08-19 |
 | V16T-laythe-ts-arrival | operator | laythe-orbit-recorded | seam | Jool, Laythe | reload, save, time-jump, scene-change | - | LIVE-PROVEN 2026-08-19 |
