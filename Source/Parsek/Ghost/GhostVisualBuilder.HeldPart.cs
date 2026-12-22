@@ -35,6 +35,7 @@ namespace Parsek
             if (!string.IsNullOrEmpty(variant))
                 partNode.AddValue("moduleVariantName", variant);
 
+            var dressing = ghostRoot.GetComponent<GhostPartDressing>();
             int childrenBefore = parent.childCount;
             GameObject built = null;
             try
@@ -47,7 +48,7 @@ namespace Parsek
                 SynthesizedMotionGhostInfos synthesizedMotionInfos;
                 List<ColorChangerGhostInfo> colorChangerInfos; CompoundPartGhostInfo compoundPartInfo;
                 GhostAppliedSkin appliedSkin;
-                bool added = AddPartVisuals(parent, partNode, ap.partPrefab, 0u, ap.name, out meshCount,
+                bool added = AddPartVisuals(parent, partNode, ap.partPrefab, 0u, ap.name, dressing, out meshCount,
                     out parachuteInfos, out jettisonInfo, out engineInfos, out deployableInfo,
                     out wheelDamageInfo, out heatInfo, out lightInfo, out fairingInfo, out rcsInfos,
                     out roboticInfos, out synthesizedMotionInfos, out colorChangerInfos,
@@ -64,6 +65,7 @@ namespace Parsek
                 // Placed or put away while the kerbal's ghost lives on, and held again every loop:
                 // its variant materials go with it, not with the kerbal.
                 GhostAssetOwner.FindFor(ghostRoot)?.MoveMaterialsDrawnUnder(built);
+                if (dressing != null) dressing.LogDressed("held part " + ap.name);
                 return built;
             }
             catch (System.Exception ex)

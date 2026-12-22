@@ -155,13 +155,20 @@ namespace Parsek
             {
                 Game.Modes mode;
                 object gameToken;
-                if (!TryReadCurrentMode(out mode, out gameToken))
-                    return false;
-                if (!IsActiveMode(mode))
-                    return true;
-                return IsBackupHoldActiveForCurrentSave(out _)
-                    || IsOffTimelineForCurrentSave(out _);
+                return TryReadCurrentMode(out mode, out gameToken) && IsInertInMode(mode);
             }
+        }
+
+        /// <summary>
+        /// The live gate for a game of <paramref name="mode"/> in the current save folder, for a
+        /// caller that holds a game which is not <c>HighLogic.CurrentGame</c> yet (the race gate at
+        /// a scene request). No logging.
+        /// </summary>
+        internal static bool IsInertInMode(Game.Modes mode)
+        {
+            return !IsActiveMode(mode)
+                || IsBackupHoldActiveForCurrentSave(out _)
+                || IsOffTimelineForCurrentSave(out _);
         }
 
         /// <summary>

@@ -1,0 +1,286 @@
+using System.Collections.Generic;
+
+namespace Parsek.InGameTests
+{
+    /// <summary>
+    /// Live proof of the race mark and the race gate (multiplayer R1-03, R1-04, R1-24). The xUnit
+    /// suite proves the codec, the module's verbatim round trip and the gate's decision table; only
+    /// the real game proves what stock does with the proto, and what the live game hands the gate.
+    /// Hosted by RACE-9 (a race save); the cells that need no race run in any save that has a
+    /// persistent.sfs.
+    /// </summary>
+    public class RaceModeTests
+    {
+        private const string Tag = "RaceModeInGame";
+        private const string ProbeRaceId = "race_r103probe00000000000000000000000";
+        private const string ProbePlayerId = "p_r103probe000000000000000000000000";
+        private const string ProbeUnknownKey = "r103FutureKey";
+        private const string ProbeUnknownChild = "R103_FUTURE_CHILD";
+
+        [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
+            Description = "A ParsekRaceScenario proto added to a scratch copy of the loaded game "
+                + "survives stock's Game load, UpdateScenarioModules, Game.Save and a second load "
+                + "byte-equal, unknown key and child included; in a race save the live module is "
+                + "instantiated and writes its node back verbatim.")]
+        public void MarkSurvivesSaveLoad()
+        {
+            string saveFolder = HighLogic.SaveFolder;
+            if (HighLogic.CurrentGame == null || string.IsNullOrEmpty(saveFolder))
+            {
+                InGameAssert.Skip("requires a loaded game with a save folder");
+                return;
+            }
+            ConfigNode root = GamePersistence.LoadSFSFile("persistent", saveFolder);
+            ConfigNode gameNode = root != null ? root.GetNode("GAME") : null;
+            if (gameNode == null)
+            {
+                InGameAssert.Skip("requires the save's persistent.sfs with a GAME node");
+                return;
+            }
+
+            // The scratch game must not build vessels (protovessels register live pids) and
+            // must carry exactly the probe mark.
+            gameNode.RemoveNodes("FLIGHTSTATE");
+            RemoveRaceScenarioNodes(gameNode);
+            ConfigNode probe = BuildProbeNode();
+            gameNode.AddNode(probe.CreateCopy());
+            string expected = probe.ToString();
+
+            // Stock Game(ConfigNode) looks for the GAME node inside the node it is given.
+            var scratch = new Game(root);
+            AssertProtoEquals(scratch, expected, "after new Game(node)");
+
+            GamePersistence.UpdateScenarioModules(scratch);
+            AssertProtoEquals(scratch, expected, "after GamePersistence.UpdateScenarioModules");
+
+            var saved = new ConfigNode();
+            scratch.Save(saved);
+            ConfigNode savedGame = saved.GetNode("GAME");
+            InGameAssert.IsNotNull(savedGame, "Game.Save must write a GAME node");
+            List<ConfigNode> savedMarks = FindRaceScenarioNodes(savedGame);
+            InGameAssert.AreEqual(1, savedMarks.Count, "Game.Save must write exactly one race mark");
+            InGameAssert.AreEqual(expected, savedMarks[0].ToString(),
+                "the race mark Game.Save wrote must equal the probe byte for byte");
+
+            var reloaded = new Game(saved);
+            AssertProtoEquals(reloaded, expected, "after a second new Game(saved node)");
+
+            RaceLink parsed;
+            string reason;
+            InGameAssert.IsTrue(RaceLinkCodec.TryRead(savedMarks[0], out parsed, out reason),
+                "the round-tripped mark must read: " + reason);
+            InGameAssert.AreEqual(ProbeRaceId, parsed.RaceId, "round-tripped raceId");
+
+            ParsekLog.Info(Tag, "MarkSurvivesSaveLoad: scratch round trip byte-equal ("
+                + probe.values.Count + " values, " + probe.nodes.Count + " child)");
+
+            CheckLiveModuleIfRaceSave();
+        }
+
+        /// <summary>
+        /// In a race save (RACE-9): stock instantiated the module from its proto in this scene,
+        /// and the module writes back exactly what it loaded.
+        /// </summary>
+        private static void CheckLiveModuleIfRaceSave()
+        {
+            ProtoScenarioModule proto = FindRaceProto(HighLogic.CurrentGame);
+            if (proto == null)
+            {
+                ParsekLog.Info(Tag, "MarkSurvivesSaveLoad: no race mark in the loaded game; live half not run");
+                return;
+            }
+            InGameAssert.IsTrue(proto.targetScenes.Contains(GameScenes.SPACECENTER),
+                "the race mark proto must target SPACECENTER");
+            var module = proto.moduleRef as ParsekRaceScenario;
+            InGameAssert.IsNotNull(module,
+                "stock must instantiate ParsekRaceScenario from the loaded race mark proto");
+            InGameAssert.IsNotNull(module.Link, "the loaded race mark must read");
+
+            var written = new ConfigNode("SCENARIO");
+            module.Save(written);
+            InGameAssert.AreEqual(proto.GetData().ToString(), written.ToString(),
+                "the live module must write back the node it loaded");
+            ParsekLog.Info(Tag, "MarkSurvivesSaveLoad: live module instantiated and verbatim, raceId="
+                + module.Link.RaceId);
+        }
+
+        [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
+            Description = "In a loaded race save the race gate holds the save's own mark and answers "
+                + "yes to both questions, decided from the live game.")]
+        public void GateIsTrueInARaceSave()
+        {
+            ParsekRaceScenario module = RequireRunningRace();
+            if (module == null)
+                return;
+            InGameAssert.IsTrue(RaceGate.HasRaceMark, "RaceGate.HasRaceMark in a race save");
+            InGameAssert.IsTrue(RaceGate.IsRaceActive, "RaceGate.IsRaceActive in a race save with Parsek running");
+            InGameAssert.IsTrue(RaceGate.SameLink(module.Link, RaceGate.CurrentLink),
+                "the gate must hold the mark the live race scenario loaded");
+
+            // Leaving for any scene but a resumed flight reads this same game, before its modules go.
+            RaceGateDecision next = ParsekRaceBoot.DecideFor(ParsekRaceBoot.ReadEnteredGame(GameScenes.EDITOR));
+            InGameAssert.IsTrue(next.IsRaceActive && RaceGate.SameLink(module.Link, next.Link),
+                "a scene request from this save must decide the same race: " + next);
+            ParsekLog.Info(Tag, "GateIsTrueInARaceSave: raceId=" + RaceGate.CurrentLink.RaceId);
+        }
+
+        [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
+            Description = "With Parsek inert in a race save (the off-timeline state set for this save), "
+                + "HasRaceMark stays true and IsRaceActive turns false; both are true again after it.")]
+        public void InertKeepsTheMark()
+        {
+            if (RequireRunningRace() == null)
+                return;
+            RaceLink link = RaceGate.CurrentLink;
+            // One frame: nothing saves or leaves the scene while the state is set.
+            OffTimelineMode.Enter(HighLogic.SaveFolder, null, 0.0, "RaceModeTests.InertKeepsTheMark");
+            try
+            {
+                InGameAssert.IsTrue(ParsekGameModeGate.IsInertForCurrentGame, "the forced inert state must read inert");
+                ParsekRaceBoot.ApplyAfterLoad(
+                    ParsekRaceBoot.DecideFor(ParsekRaceBoot.ReadLoadedGame()), "RaceModeTests");
+                InGameAssert.IsTrue(RaceGate.HasRaceMark, "HasRaceMark must hold while Parsek is inert");
+                InGameAssert.IsFalse(RaceGate.IsRaceActive, "IsRaceActive must be false while Parsek is inert");
+                InGameAssert.IsTrue(RaceGate.SameLink(link, RaceGate.CurrentLink), "the mark must be unchanged");
+            }
+            finally
+            {
+                OffTimelineMode.Clear("RaceModeTests.InertKeepsTheMark");
+                ParsekRaceBoot.ApplyAfterLoad(
+                    ParsekRaceBoot.DecideFor(ParsekRaceBoot.ReadLoadedGame()), "RaceModeTests");
+            }
+            InGameAssert.IsTrue(RaceGate.IsRaceActive, "the race must be active again after the inert state");
+            ParsekLog.Info(Tag, "InertKeepsTheMark: mark held while inert, active again after");
+        }
+
+        [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
+            Description = "A request for a flight resumed from FlightDriver.FlightStateCache reads that "
+                + "game's race mark; every other request, and an empty cache, reads HighLogic.CurrentGame.")]
+        public void GateReadsTheGameBeingEntered()
+        {
+            string saveFolder = HighLogic.SaveFolder;
+            ConfigNode root = HighLogic.CurrentGame == null || string.IsNullOrEmpty(saveFolder)
+                ? null
+                : GamePersistence.LoadSFSFile("persistent", saveFolder);
+            ConfigNode gameNode = root != null ? root.GetNode("GAME") : null;
+            if (gameNode == null)
+            {
+                InGameAssert.Skip("requires a loaded game with a persistent.sfs");
+                return;
+            }
+            gameNode.RemoveNodes("FLIGHTSTATE");
+            RemoveRaceScenarioNodes(gameNode);
+            gameNode.AddNode(BuildProbeNode());
+            var cached = new Game(root);
+            ProtoScenarioModule own = FindRaceProto(HighLogic.CurrentGame);
+            string ownNode = own != null ? own.GetData().ToString() : null;
+
+            FlightDriver.StartupBehaviours startup = FlightDriver.StartupBehaviour;
+            Game cache = FlightDriver.FlightStateCache;
+            try
+            {
+                FlightDriver.FlightStateCache = cached;
+                FlightDriver.StartupBehaviour = FlightDriver.StartupBehaviours.RESUME_SAVED_CACHE;
+                RaceGateDecision resumed = ParsekRaceBoot.DecideFor(ParsekRaceBoot.ReadEnteredGame(GameScenes.FLIGHT));
+                InGameAssert.IsTrue(resumed.HasRaceMark, "a resumed flight must read the cached game: " + resumed);
+                InGameAssert.AreEqual(ProbeRaceId, resumed.Link.RaceId, "the cached game's raceId");
+                AssertReadsOwnGame(GameScenes.SPACECENTER, ownNode, "a Space Center request with a flight cached");
+
+                FlightDriver.StartupBehaviour = FlightDriver.StartupBehaviours.NEW_FROM_FILE;
+                AssertReadsOwnGame(GameScenes.FLIGHT, ownNode, "a new launch with an older flight cached");
+
+                FlightDriver.FlightStateCache = null;
+                FlightDriver.StartupBehaviour = FlightDriver.StartupBehaviours.RESUME_SAVED_CACHE;
+                AssertReadsOwnGame(GameScenes.FLIGHT, ownNode, "a resume with an empty cache");
+            }
+            finally
+            {
+                FlightDriver.FlightStateCache = cache;
+                FlightDriver.StartupBehaviour = startup;
+            }
+            ParsekLog.Info(Tag, "GateReadsTheGameBeingEntered: cached and current games told apart, own mark="
+                + (ownNode != null));
+        }
+
+        private static void AssertReadsOwnGame(GameScenes target, string ownNode, string what)
+        {
+            ParsekRaceBoot.GameFacts facts = ParsekRaceBoot.ReadEnteredGame(target);
+            InGameAssert.IsTrue(facts.HasGame, what + " must read the loaded game");
+            InGameAssert.AreEqual(ownNode ?? "", facts.RaceNode != null ? facts.RaceNode.ToString() : "",
+                what + " must read the loaded game's own race mark");
+        }
+
+        /// <summary>The live race scenario of a race save Parsek runs in, or null after a Skip.</summary>
+        private static ParsekRaceScenario RequireRunningRace()
+        {
+            ProtoScenarioModule proto = FindRaceProto(HighLogic.CurrentGame);
+            var module = proto != null ? proto.moduleRef as ParsekRaceScenario : null;
+            if (module == null || module.Link == null || ParsekGameModeGate.IsInertForCurrentGame)
+            {
+                InGameAssert.Skip("requires a loaded race save (RACE-9) with Parsek running in it");
+                return null;
+            }
+            return module;
+        }
+
+        private static ConfigNode BuildProbeNode()
+        {
+            var node = new ConfigNode("SCENARIO");
+            node.AddValue("name", RaceFormat.ScenarioModuleName);
+            node.AddValue("scene", "7, 8, 5, 6");
+            node.AddValue(RaceLinkCodec.KeyRaceLinkFormat, RaceFormat.LinkCurrent.ToString());
+            node.AddValue(RaceLinkCodec.KeyRaceId, ProbeRaceId);
+            node.AddValue(RaceLinkCodec.KeyPlayerId, ProbePlayerId);
+            node.AddValue(RaceLinkCodec.KeySiteSlot, "2");
+            node.AddValue(RaceLinkCodec.KeySiteTableId, RaceFormat.SiteTableKerbinEquator1);
+            node.AddValue(RaceLinkCodec.KeyLadderId, RaceFormat.LadderStandard1);
+            node.AddValue(RaceLinkCodec.KeyDateUnit, RaceFormat.DateUnitSecond);
+            node.AddValue(RaceLinkCodec.KeyCalendar, "KERBIN");
+            node.AddValue(RaceLinkCodec.KeyAlternateSites, "False");
+            node.AddValue(RaceLinkCodec.KeyGameMode, "CAREER");
+            node.AddValue(RaceLinkCodec.KeyDifficultyDigest, "r103-probe-digest");
+            node.AddValue(ProbeUnknownKey, "kept");
+            ConfigNode child = node.AddNode(ProbeUnknownChild);
+            child.AddValue("a", "1");
+            return node;
+        }
+
+        private static void AssertProtoEquals(Game game, string expected, string stage)
+        {
+            ProtoScenarioModule proto = FindRaceProto(game);
+            InGameAssert.IsNotNull(proto, "the race mark proto must be in game.scenarios " + stage);
+            InGameAssert.AreEqual(expected, proto.GetData().ToString(),
+                "the race mark proto must equal the probe byte for byte " + stage);
+        }
+
+        private static ProtoScenarioModule FindRaceProto(Game game)
+        {
+            if (game == null || game.scenarios == null)
+                return null;
+            for (int i = 0; i < game.scenarios.Count; i++)
+            {
+                ProtoScenarioModule p = game.scenarios[i];
+                if (p != null && p.moduleName == RaceFormat.ScenarioModuleName)
+                    return p;
+            }
+            return null;
+        }
+
+        private static List<ConfigNode> FindRaceScenarioNodes(ConfigNode gameNode)
+        {
+            var found = new List<ConfigNode>();
+            ConfigNode[] scenarios = gameNode.GetNodes("SCENARIO");
+            for (int i = 0; i < scenarios.Length; i++)
+                if (scenarios[i].GetValue("name") == RaceFormat.ScenarioModuleName)
+                    found.Add(scenarios[i]);
+            return found;
+        }
+
+        private static void RemoveRaceScenarioNodes(ConfigNode gameNode)
+        {
+            List<ConfigNode> marks = FindRaceScenarioNodes(gameNode);
+            for (int i = 0; i < marks.Count; i++)
+                gameNode.RemoveNode(marks[i]);
+        }
+    }
+}

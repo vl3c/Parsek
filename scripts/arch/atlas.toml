@@ -21,7 +21,7 @@
 
 [page]
 lede = "What the mod is made of, how the parts lean on each other, which names you must know first, and where the structure resists change. Most numbers below come from the text scan in <code>scripts/arch/archview.py</code>; it counts type references between files, not compiler facts, and it is accurate to the folder, not the line. The Code facts section is the exception: it reads the compiled assembly."
-map_note = "Twenty production modules, drawn as layers. A module's <em>instability</em> is the share of its references that point outward: near 1 means it only depends on others (the top), near 0 means it is only depended on (the bottom). Grey arrows point down the gradient, which is the healthy direction. <span class=\"up\">Red arrows point back up</span>: a more stable module leaning on a less stable one. Arrows carrying fewer than 8 references are hidden. Tooling modules (in-game tests, the command seam, the analyzer, the GUI census and harness support, 351 files together on 2026-11-14) are excluded from every figure on this page."
+map_note = "Twenty-one production modules, drawn as layers. A module's <em>instability</em> is the share of its references that point outward: near 1 means it only depends on others (the top), near 0 means it is only depended on (the bottom). Grey arrows point down the gradient, which is the healthy direction. <span class=\"up\">Red arrows point back up</span>: a more stable module leaning on a less stable one. Arrows carrying fewer than 8 references are hidden. Tooling modules (in-game tests, the command seam, the analyzer, the GUI census and harness support, 351 files together on 2026-11-14) are excluded from every figure on this page."
 map_reading = "The reading, top to bottom: KSP touches Parsek through <strong>Patches</strong> and <strong>UI</strong>; <strong>Controllers</strong> (the scene addons and the scenario module) orchestrate; <strong>Ghost</strong>, <strong>Rewind</strong>, <strong>Missions</strong>, <strong>MapRender</strong> and <strong>Logistics</strong> are the feature layer; <strong>Recording</strong> and <strong>GameActions</strong> are the persistent model; <strong>Trajectory</strong>, <strong>Core</strong>, <strong>Config</strong> and <strong>LogIO</strong> are the floor."
 directory_note = "Ordered by layer. \"Hubs\" are the module's most-referenced types, counted by how many other files use them. Descriptions are from the design docs, not derived."
 vocabulary_note = "Learn these names before reading any file. Each is ranked by how many other files reference it. Together they are the language the whole mod is written in; the rest of the code is sentences made of them."
@@ -98,6 +98,12 @@ summary = "Pure math over orbits and samples, and the trajectory data vocabulary
 
 [modules.Recording]
 summary = "The recording itself: <span class=\"id\">Recording</span>, its tree, the store, the flight and background recorders and the part-state poller they share, sidecar codecs, the optimizer."
+
+[modules.RaceCore]
+summary = "The race's vocabulary and rules, headless: the race mark and its codec, the race format constants and classifier, the child hooks of the race scenario node. It names nothing above the floor."
+
+[modules.RaceWorld]
+summary = "The live half of a race: rivals' flights as the ghost engine reads them, never as recordings of the player's own. It cannot name the ledger, the roster, rewind, missions or routes."
 
 [modules.Core]
 summary = "The kernel files used across many modules and owned by none: branch points, the playback trajectory interface, launch identity, the pure snapshot operations, milestone and group stores, inventory manifests."

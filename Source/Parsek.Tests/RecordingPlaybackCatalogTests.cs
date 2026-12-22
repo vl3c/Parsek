@@ -12,8 +12,9 @@ namespace Parsek.Tests
     /// (multiplayer plan r0b-prep-playback, P2a-01). Rows here: the pending
     /// read (P1 to P3), the focus-tree lookup (L3 / L4), the
     /// trees-then-pending-then-list recording lookup (L5 / L6, L9's fallback),
-    /// the committed-first containment tree lookup (L2) and the committed-list
-    /// recording lookup (L7 / L8).
+    /// the committed-first containment tree lookup (L2), the committed-list
+    /// recording lookup (L7 / L8) and the pending-first non-null tree lookup
+    /// (L1).
     ///
     /// Besides the named rows, an equivalence sweep drives the replaced
     /// lookups (kept below as verbatim oracles, with the guard their only
@@ -628,6 +629,103 @@ namespace Parsek.Tests
             }
         }
 
+        // ==================================================================
+        // TryFindTreeHolding, PendingFirstNonNull (L1)
+        // ==================================================================
+
+        [Fact]
+        public void PendingFirst_EachSourceAlone_IsFound()
+        {
+            RecordingTree committed = Tree("A", Rec("r1", "A"));
+            RecordingTree pending = Tree("P", Rec("r2", "P"));
+            RecordingStore.AddCommittedTreeForTesting(committed);
+            PendingTreeSlot.StashPendingTree(pending);
+
+            Assert.True(FindTreePendingFirst("r1", out RecordingTree tree));
+            Assert.Same(committed, tree);
+            Assert.True(FindTreePendingFirst("r2", out tree));
+            Assert.Same(pending, tree);
+        }
+
+        [Fact]
+        public void PendingFirst_BothHoldTheId_PendingWins()
+        {
+            // The opposite of L2: the engine reads the tree being flown first.
+            RecordingTree committed = Tree("A", Rec("r1", "A"));
+            RecordingTree pending = Tree("P", Rec("r1", "P"));
+            RecordingStore.AddCommittedTreeForTesting(committed);
+            PendingTreeSlot.StashPendingTree(pending);
+
+            Assert.True(FindTreePendingFirst("r1", out RecordingTree tree));
+            Assert.Same(pending, tree);
+            Assert.True(FindTree("r1", out tree));
+            Assert.Same(committed, tree);
+        }
+
+        [Fact]
+        public void PendingFirst_NullValueUnderTheId_IsSkippedToTheNextTree()
+        {
+            RecordingTree pending = Tree("P");
+            pending.Recordings["r1"] = null;
+            RecordingTree nulls = Tree("A");
+            nulls.Recordings["r1"] = null;
+            PendingTreeSlot.StashPendingTree(pending);
+            RecordingStore.AddCommittedTreeForTesting(nulls);
+
+            Assert.False(FindTreePendingFirst("r1", out RecordingTree tree));
+            Assert.Null(tree);
+
+            RecordingTree holds = Tree("B", Rec("r1", "B"));
+            RecordingStore.AddCommittedTreeForTesting(holds);
+            Assert.True(FindTreePendingFirst("r1", out tree));
+            Assert.Same(holds, tree);
+        }
+
+        [Fact]
+        public void PendingFirst_HollowAndNullTreesTreeIdsAndFlatList_NeverMatch()
+        {
+            RecordingTree pending = Tree("r1");
+            PendingTreeSlot.StashPendingTree(pending);
+            pending.Recordings = null;
+            RecordingTree hollow = Tree("r1");
+            hollow.Recordings = null;
+            RecordingStore.AddCommittedTreeForTesting(hollow);
+            RecordingStore.AddCommittedTreeForTesting(null);
+            RecordingStore.AddCommittedTreeForTesting(Tree("r1", Rec("other", "r1")));
+            RecordingStore.AddCommittedInternal(Rec("r1", "X"));
+
+            Assert.False(FindTreePendingFirst("r1", out RecordingTree tree));
+            Assert.Null(tree);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        public void PendingFirst_NullOrEmptyId_IsFalse(string id)
+        {
+            RecordingStore.AddCommittedTreeForTesting(Tree("A", Rec("", "A")));
+
+            Assert.False(FindTreePendingFirst(id, out RecordingTree tree));
+            Assert.Null(tree);
+        }
+
+        [Theory]
+        [MemberData(nameof(Fixtures))]
+        public void Sweep_PendingFirst_MatchesTheDeletedEngineLookup(int fixture)
+        {
+            string name = BuildFixture(fixture);
+            foreach (string id in ProbeRecordingIds)
+            {
+                bool expected = LegacyTryFindPlaybackRecordingTree(
+                    new MockTrajectory { RecordingId = id }, out RecordingTree expectedTree, out _);
+                bool actual = FindTreePendingFirst(id, out RecordingTree actualTree);
+                Assert.True(expected == actual,
+                    $"fixture={name} id='{id}' legacy={expected} catalog={actual}");
+                Assert.True(ReferenceEquals(expectedTree, actualTree),
+                    $"fixture={name} id='{id}' tree differs");
+            }
+        }
+
         [Theory]
         [MemberData(nameof(Fixtures))]
         public void Sweep_ListOnly_MatchesTheCommittedListLookups(int fixture)
@@ -996,6 +1094,54 @@ namespace Parsek.Tests
             return false;
         }
 
+        // Oracle: GhostPlaybackEngine.TryFindPlaybackRecordingTree and its helper
+        // TryFindRecordingInTree (L1) before the engine called the catalog, copied
+        // verbatim.
+        private static bool LegacyTryFindPlaybackRecordingTree(
+            IPlaybackTrajectory traj,
+            out RecordingTree tree,
+            out Recording recording)
+        {
+            tree = null;
+            recording = null;
+            if (traj == null || string.IsNullOrWhiteSpace(traj.RecordingId))
+                return false;
+
+            if (PendingTreeSlot.HasPendingTree
+                && LegacyTryFindRecordingInTree(PendingTreeSlot.PendingTree, traj.RecordingId, out recording))
+            {
+                tree = PendingTreeSlot.PendingTree;
+                return true;
+            }
+
+            List<RecordingTree> committedTrees = RecordingStore.CommittedTrees;
+            if (committedTrees != null)
+            {
+                for (int i = 0; i < committedTrees.Count; i++)
+                {
+                    if (LegacyTryFindRecordingInTree(committedTrees[i], traj.RecordingId, out recording))
+                    {
+                        tree = committedTrees[i];
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static bool LegacyTryFindRecordingInTree(
+            RecordingTree tree,
+            string recordingId,
+            out Recording recording)
+        {
+            recording = null;
+            return tree?.Recordings != null
+                && !string.IsNullOrWhiteSpace(recordingId)
+                && tree.Recordings.TryGetValue(recordingId, out recording)
+                && recording != null;
+        }
+
         // Oracle: ParsekFlightGhostPositioner.ResolveRecordingById (L7) before
         // it called the catalog, copied verbatim. L8 is
         // RecordingStore.TryFindCommittedRecordingById itself, which the sweep
@@ -1041,6 +1187,11 @@ namespace Parsek.Tests
         private bool FindTree(string id, out RecordingTree tree)
         {
             return catalog.TryFindTreeHolding(id, CatalogTreeOrder.CommittedFirstContainsKey, out tree);
+        }
+
+        private bool FindTreePendingFirst(string id, out RecordingTree tree)
+        {
+            return catalog.TryFindTreeHolding(id, CatalogTreeOrder.PendingFirstNonNull, out tree);
         }
 
         private static Recording Rec(string recordingId, string treeId)

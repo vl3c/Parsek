@@ -40,7 +40,8 @@ namespace Parsek
         /// </summary>
         private static RealChuteLibrarySwap TrySwapRealChuteLibraryCanopy(
             Part prefab, Transform srcPrefabCanopy, Transform ghostPrefabCanopy, RealChuteCanopyNames prefabNames,
-            RealChuteCanopyLook look, Dictionary<Transform, Transform> cloneMap, string partName, uint persistentId)
+            RealChuteCanopyLook look, Dictionary<Transform, Transform> cloneMap, string partName, uint persistentId,
+            GhostPartDressing dressing)
         {
             RealChuteModelParameters p = look.parameters;
             string pidText = persistentId.ToString(CultureInfo.InvariantCulture);
@@ -92,7 +93,7 @@ namespace Parsek
             root.transform.localScale = rootScale;
             var map = new Dictionary<Transform, Transform> { [model.transform] = root.transform };
             int meshes = MirrorRealChuteLibraryRenderers(prefab, model.transform, root.transform,
-                parent, map, partName, persistentId);
+                parent, map, partName, persistentId, dressing);
             Transform ghostCanopy = MirrorTransformChain(srcCanopy, model.transform, root.transform, map);
 
             Object.DestroyImmediate(ghostPrefabCanopy.gameObject);
@@ -170,7 +171,8 @@ namespace Parsek
 
         /// <summary>Copies every mesh of the library model onto the ghost's model root, as the part clone does.</summary>
         private static int MirrorRealChuteLibraryRenderers(Part prefab, Transform modelRoot, Transform ghostRoot,
-            Transform partRootTransform, Dictionary<Transform, Transform> map, string partName, uint persistentId)
+            Transform partRootTransform, Dictionary<Transform, Transform> map, string partName, uint persistentId,
+            GhostPartDressing dressing)
         {
             int meshCount = 0;
             MeshRenderer[] meshRenderers = modelRoot.GetComponentsInChildren<MeshRenderer>(true);
@@ -181,13 +183,15 @@ namespace Parsek
                 if (mf == null || mf.sharedMesh == null) continue;
                 Transform leaf = MirrorTransformChain(mr.transform, modelRoot, ghostRoot, map);
                 leaf.gameObject.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
-                leaf.gameObject.AddComponent<MeshRenderer>().sharedMaterials = mr.sharedMaterials;
+                var ghostMr = leaf.gameObject.AddComponent<MeshRenderer>();
+                ghostMr.sharedMaterials = mr.sharedMaterials;
+                dressing?.Apply(partName, prefab, mr, ghostMr);
                 meshCount++;
             }
             int damagedSkipped = 0, nullMeshSkipped = 0, depthMaskSkipped = 0;
             CloneSkinnedMeshRenderers(modelRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true),
                 modelRoot, ghostRoot, partRootTransform, prefab, map,
-                false, false, null, null, null, persistentId, partName,
+                false, false, null, null, null, persistentId, partName, dressing,
                 ref meshCount, ref damagedSkipped, ref nullMeshSkipped, ref depthMaskSkipped);
             return meshCount;
         }

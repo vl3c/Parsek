@@ -290,7 +290,7 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string loop = System.IO.File.ReadAllText(System.IO.Path.Combine(
                 root, "Source", "Parsek", "Ghost", "GhostPlaybackEngine.LoopPlayback.cs"));
-            int gate = loop.IndexOf("else if (ShouldPositionLoopFromOrbitTail(traj, loopUT))", StringComparison.Ordinal);
+            int gate = loop.IndexOf("else if (ShouldPositionLoopFromOrbitTail(traj, loopUT, catalog))", StringComparison.Ordinal);
             Assert.True(gate >= 0, "loop dispatcher lost the orbit-tail branch");
             int call = loop.IndexOf("positioner.PositionFromOrbit(index, traj, state, loopUT);", gate, StringComparison.Ordinal);
             int loopCall = loop.IndexOf("positioner.PositionLoop(index, traj, state, loopUT, suppressFx);", gate, StringComparison.Ordinal);
