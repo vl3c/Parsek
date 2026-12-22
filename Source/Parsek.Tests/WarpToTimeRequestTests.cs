@@ -151,7 +151,7 @@ namespace Parsek.Tests
             var messages = new List<string>();
             SceneExitInterceptor.PersistentSaveStepForTesting =
                 _ => throw new IOException("save volume is full");
-            SceneExitInterceptor.RefillVesselIdTablesForTesting = why => refills.Add(why);
+            VesselIdTables.RefillForTesting = why => refills.Add(why);
             ParsekLog.ScreenMessageSinkForTesting = (m, seconds) => messages.Add(m);
             WarpToTimeRequest.SetDeferredKscWarp(2, 30, 4, 5);
             bool loaded = false;

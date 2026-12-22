@@ -394,6 +394,26 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// Pure: a recording resumed from a save at <paramref name="resumeUT"/> (its list already
+        /// trimmed there) whose last held-part event is a pose gets a release at the resume UT.
+        /// Returns true, with the part's name, when one was added.
+        /// </summary>
+        internal static bool CloseOpenHoldAtResume(List<SegmentEvent> events, double resumeUT, out string part)
+        {
+            part = null;
+            if (events == null) return false;
+            for (int i = events.Count - 1; i >= 0; i--)
+            {
+                if (!IsHeldPartEvent(events[i].type)) continue;
+                if (events[i].type != SegmentEventType.HeldPartPose) return false;
+                TryParsePose(events[i].details, out part, out _, out _, out _, out _);
+                events.Add(BuildReleaseEvent(Math.Max(resumeUT, events[events.Count - 1].ut), part));
+                return true;
+            }
+            return false;
+        }
+
         // ------------------------------------------------------------------ math (headless-safe)
 
         /// <summary>The angle between two rotations in degrees, managed math only.</summary>

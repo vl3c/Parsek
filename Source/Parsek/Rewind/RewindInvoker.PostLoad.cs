@@ -114,7 +114,7 @@ namespace Parsek
                 {
                     ParsekLog.Error(InvokeTag,
                         $"Invocation failed: reconciliation restore threw: {ex.Message}");
-                    ShowUserError($"Rewind failed: reconcile error ({ex.Message})");
+                    FailAfterLoad($"Rewind failed: reconcile error ({ex.Message})", retireCutoffUT);
                     TryDeleteTemp(tempPath);
                     RewindInvokeContext.Clear();
                     return;
@@ -125,6 +125,10 @@ namespace Parsek
                 ParsekLog.Warn(InvokeTag,
                     "ConsumePostLoad: no captured bundle — skipping reconciliation");
             }
+
+            // The Re-Fly's holds despawn vessels of the rewind point's world: an earlier
+            // Rewind-to-Launch's copy of the same vessel shows another time's shape and orbit.
+            ClaimedVesselHoldGhost.DropRewindSaveVessels("refly-start");
 
             // The pre-rewind flight is gone with the scene: drop a copy-on-write restore
             // attempt it armed (CI-3), after the bundle restore so its purge sticks.
@@ -168,7 +172,8 @@ namespace Parsek
                 DeferUntilFlightReady(
                     () => RunStripActivateMarker(rp, selected, sessionId, slotIdx, tempPath, retireCutoffUT),
                     tempPath,
-                    readinessPids);
+                    readinessPids,
+                    retireCutoffUT);
             }
         }
 
@@ -262,7 +267,7 @@ namespace Parsek
         }
 
         private static void DeferUntilFlightReady(
-            Action action, string tempPath, ReFlySlotPidSets selectedSlotPids)
+            Action action, string tempPath, ReFlySlotPidSets selectedSlotPids, double retireCutoffUT)
         {
             if (DeferUntilFlightReadyOverrideForTesting != null)
             {
@@ -291,6 +296,7 @@ namespace Parsek
                 {
                     ParsekLog.Error(InvokeTag,
                         $"Inline fallback handler threw: {ex.Message}");
+                    FailAfterLoad($"Rewind failed: {ex.Message}", retireCutoffUT);
                     // The action owns its own finally-block cleanup; if it
                     // threw before reaching that block, we still need to
                     // drop the temp file to meet the ConsumePostLoad cleanup
@@ -302,18 +308,70 @@ namespace Parsek
             }
 
             scenario.StartCoroutine(
-                WaitForFlightReadyAndInvoke(action, tempPath, selectedSlotPids));
+                WaitForFlightReadyAndInvoke(action, tempPath, selectedSlotPids, retireCutoffUT));
+        }
+
+        /// <summary>The shortest wait for the selected slot's vessel, in frames and in real seconds.</summary>
+        internal const int FlightReadyWaitMinFrames = 300;
+        internal const double FlightReadyWaitMinSeconds = 10.0;
+
+        /// <summary>
+        /// Whether the wait for the flight is over. Both limits must have passed: 300 frames alone
+        /// are 2.5 s on a 120 fps screen, and seconds alone can pass inside one long loading frame.
+        /// Pure.
+        /// </summary>
+        internal static bool IsFlightReadyWaitOver(int frames, double seconds)
+        {
+            return frames >= FlightReadyWaitMinFrames && !(seconds < FlightReadyWaitMinSeconds);
+        }
+
+        /// <summary>Test seam: when non-null, replaces the real clock of the wait for the flight.</summary>
+        internal static Func<double> RealtimeSecondsForTesting;
+
+        internal static double RealtimeSeconds()
+        {
+            return RealtimeSecondsForTesting != null ? RealtimeSecondsForTesting() : RealtimeSecondsCore();
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static double RealtimeSecondsCore() => UnityEngine.Time.realtimeSinceStartup;
+
+        /// <summary>
+        /// The one exit of a Re-Fly that fails after its save has loaded: tells the player, and
+        /// runs the recalculation a started Re-Fly runs, because the loaded world holds the rewind
+        /// point's older career and the game saves it soon after. Unless the marker was written
+        /// already (sessionLive in the log line) no session is left to discard (todo
+        /// REWIND-FAILURE-LEFTOVERS). Call it before <see cref="RewindInvokeContext.Clear"/>, which
+        /// drops the career the recalculation is checked against. Never throws: the caller's
+        /// cleanup follows it.
+        /// </summary>
+        private static void FailAfterLoad(string message, double retireCutoffUT)
+        {
+            ParsekLog.Error(InvokeTag,
+                $"Re-Fly failed after its load: sess={RewindInvokeContext.SessionId ?? "<none>"} " +
+                $"sessionLive={ParsekScenario.Instance?.ActiveReFlySessionMarker != null} message='{message}'");
+            ShowUserError(message);
+            try
+            {
+                RecalculateLedgerAfterInvokeLoad(retireCutoffUT);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(InvokeTag,
+                    $"Recalculation after a failed Re-Fly threw {ex.GetType().Name}: {ex.Message}");
+            }
         }
 
         private static System.Collections.IEnumerator WaitForFlightReadyAndInvoke(
-            Action action, string tempPath, ReFlySlotPidSets selectedSlotPids)
+            Action action, string tempPath, ReFlySlotPidSets selectedSlotPids, double retireCutoffUT)
         {
             // Bound the wait so a scene-load that never finishes (catastrophic
-            // failure) doesn't leak the coroutine. 300 frames at 60 fps is 5 s,
-            // well past the ~1.4 s observed async-load completion.
-            const int MaxFrames = 300;
+            // failure) doesn't leak the coroutine; an async load was observed to
+            // complete in ~1.4 s.
+            double waitStart = RealtimeSeconds();
             int frame = 0;
-            while (frame < MaxFrames && !IsFlightReady(selectedSlotPids))
+            while (!IsFlightReadyWaitOver(frame, RealtimeSeconds() - waitStart) && !IsFlightReady(selectedSlotPids))
             {
                 frame++;
                 yield return null;
@@ -322,7 +380,8 @@ namespace Parsek
             if (!IsFlightReady(selectedSlotPids))
             {
                 ParsekLog.Error(InvokeTag,
-                    $"Deferred flight-ready wait timed out after {MaxFrames} frames — rewind aborted " +
+                    $"Deferred flight-ready wait timed out after {frame} frames and " +
+                    $"{(RealtimeSeconds() - waitStart).ToString("F1", CultureInfo.InvariantCulture)} s — rewind aborted " +
                     $"(selected slot's vessel never appeared; selectedSlotUnmapped=" +
                     $"{selectedSlotPids.SelectedSlotIsUnmapped})");
                 // The action's own finally block never runs on timeout, so
@@ -330,6 +389,7 @@ namespace Parsek
                 // be orphaned — user-visible clutter and a violation of the
                 // ConsumePostLoad cleanup contract. Delete it explicitly
                 // before clearing the context.
+                FailAfterLoad("Rewind failed: the flight did not finish loading", retireCutoffUT);
                 TryDeleteTemp(tempPath);
                 RewindInvokeContext.Clear();
                 yield break;
@@ -345,6 +405,7 @@ namespace Parsek
             {
                 ParsekLog.Error(InvokeTag,
                     $"Deferred flight-ready handler threw: {ex.Message}");
+                FailAfterLoad($"Rewind failed: {ex.Message}", retireCutoffUT);
                 // If the action threw before reaching its own finally block
                 // (e.g., crashed in Strip before the try/finally opened),
                 // the temp quicksave is still ours to clean up.
