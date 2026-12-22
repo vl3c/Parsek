@@ -72,6 +72,7 @@ namespace Parsek.InGameTests
                 {
                     // The dialog's handlers hold their own reference to the marker.
                     scenario.ActiveReFlySessionMarker = null;
+                    Parsek.Rendering.RenderSessionState.Clear("ingame-test-teardown");
                 }
                 yield return WaitPopup(ReFlyRevertDialog.DialogName);
                 PopupDialog dialog = FindPopup(ReFlyRevertDialog.DialogName);

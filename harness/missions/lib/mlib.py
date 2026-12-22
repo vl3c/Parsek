@@ -21600,7 +21600,7 @@ def evaluate_tdock_assertions(frames, params: TDockParams, phases_reached=(),
 # gate lines per hold carry the measured spin: holdStartAngV (the read on the frame SAS
 # was asked) and holdCalmAngV (the read that passed).
 #
-# THE PHASING TRANSFER (phasing, OFF by default; lane PHC-0, plan T5.0f): the second
+# THE PHASING TRANSFER (phasing, OFF by default; lanes PHC-0 / PHC-1, plan T5.0f): the second
 # station is NOT parked beside the first. The spec has already put it on the first
 # station's orbit with a lead (two seam SetVesselOrbit shifts before the recording),
 # and leg 1's coast does not hand over to SP-TARGET2. The tug instead flies an RCS
@@ -21620,7 +21620,8 @@ def evaluate_tdock_assertions(frames, params: TDockParams, phases_reached=(),
 #   SP-XF-COAST  (after burn 1) AutoPilot off, SAS on, target the second station; once the
 #                orbit settles, schedule burn 2 half a lap past xfer_laps whole laps of the
 #                measured transfer orbit after burn 1's midpoint (so it burns opposite
-#                burn 1 and the arrival orbit keeps the start orbit's shape), and rails-warp
+#                burn 1 and the arrival orbit keeps the start orbit's shape; xfer_laps 0 is
+#                PHC-1's direct transfer, half a lap and no more), and rails-warp
 #                to xfer_align_lead before it
 #   SP-XF-ALIGN / SP-XF-BURN again (burn 2)
 #   SP-XF-MEET   AutoPilot off, SAS on; fit the last target distances (squared distance is

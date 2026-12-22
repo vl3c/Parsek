@@ -80,7 +80,9 @@ namespace Parsek.Tests.SaveRoundTrip
                         var item = (InventoryPayloadItem)o;
                         item.IdentityHash = VesselSnapshotOps.ComputeInventoryPayloadKindKey(item.StoredPartSnapshot);
                     }),
+                // Only a RouteRunTable row holds folded runs; the event tests build that one.
                 new FieldSpec(typeof(RouteEvent))
+                    .Fill("RunTable", () => null)
                     .Then(o =>
                     {
                         var e = (RouteEvent)o;

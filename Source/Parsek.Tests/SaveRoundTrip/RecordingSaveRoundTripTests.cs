@@ -41,6 +41,8 @@ namespace Parsek.Tests.SaveRoundTrip
                           + "(FolderMembershipTests round-trips it)", "RecordingGroups")
             .NotPersisted("index into the committed list, recomputed by every RecordingOptimizer pass",
                 "LoopSyncParentIdx")
+            .NotPersisted("position guess for RecordingStore.FindCommittedTreeOf, checked on every use",
+                "CommittedTreePositionHint")
             .NotPersisted("dirty flag for the next OnSave sidecar write", "FilesDirty")
             .NotPersisted("transient mark for the next OnSave sidecar write: it deletes the given-away vessel file",
                 "VesselSnapshotGivenAway")
