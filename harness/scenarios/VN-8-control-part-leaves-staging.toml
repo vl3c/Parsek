@@ -5,7 +5,7 @@ id = "VN-8-control-part-leaves-staging"
 # docs/dev/design-vessel-and-mission-names.md 5.1, 7.4 step 3, 8.17 and 15.3, ruling 4, todo
 # GC-7). AUTHORED 2026-10-12 on branch `vessel-names-proof`. LIVE-PROVEN on its first
 # flight: result `2026-10-12_1418` PASS attempt 1 (automation DLL sha256 prefix
-# 67e2036bd368d2a0, wall 95 s). saveParse stays REPORT-ONLY until an operator arms it.
+# 67e2036bd368d2a0, wall 95 s). saveParse was REPORT-ONLY until 2026-12-22 (armed below).
 #
 # THE MEASUREMENT, RE-FLOWN 2026-10-15 on the fix for todo
 # VN8-FOCUS-SWITCH-SPLIT-PARENT-LEG-RECORDS-NEW-VESSEL (PR #2101): result
@@ -118,11 +118,14 @@ allowedAnomalies = []
 [expectations.recordings]
 # The pod's recording(s) and the booster's (GS-1 / VN-1's floor of 2). The ceiling absorbs
 # a split of the pod's leg at the decouple and an optimizer split.
-count = { min = 2, max = 6 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 6}: the last archived PASS
+# `2026-12-13_0615` read 3; this window holds on its last 6 PASS runs.
+count = { min = 2, max = 4 }
 
-# REPORT-ONLY: THE MEASUREMENT (header, PREDICTIONS).
+# Report-only until 2026-12-22: THE MEASUREMENT (header, PREDICTIONS).
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0615`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 recordingNames = { "VN8 Alpha" = { max = 0 }, "VN8 Alpha Ship" = { min = 1, max = 1 }, "VN8 Alpha Probe" = { min = 1 }, "GS1 Auto-Chute Booster" = { max = 0 } }
 vesselNames    = { "VN8 Alpha" = { max = 0 }, "VN8 Alpha Probe" = { min = 1, max = 1 }, "GS1 Auto-Chute Booster" = { max = 0 } }

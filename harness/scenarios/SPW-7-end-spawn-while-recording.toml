@@ -17,9 +17,10 @@ id = "SPW-7-end-spawn-while-recording"
 #
 # THE HOST AND ROAD: EVA-15's (`eva2-lko-crewed`, index-0 asteroid removed) without the
 # EVA: record Kerbal X 424 -> 470 at 1x, commit, Rewind-to-Launch, SaveGame + LoadGame at
-# once into FLIGHT on the first pad `Kerbal X Debris` (landed). Then StartRecording on that
-# debris (the player's live recording, a second tree), RecordingState, a 1x wait across
-# the end (UT 490: the completion takes the DIRECT spawn path, no warp deferral, unlike
+# once into FLIGHT on the co-orbiting `Kerbal X Probe` (measured 2026-12-22: stock deletes the
+# pad debris at the Space Center load, so vessel 0 is the probe). Then StartRecording on that
+# probe (the player's live recording, a second tree), RecordingState, a 1x wait across
+# the end (about UT 470: the completion takes the DIRECT spawn path, no warp deferral, unlike
 # SPW-4/5/6), RecordingState again, StopRecording, CommitTree, read.
 #
 # WHAT IS GATED: the first commit (count 1), the strip, the reload before the end; the
@@ -29,18 +30,17 @@ id = "SPW-7-end-spawn-while-recording"
 # its own tree (2 recordings, 2 trees); LeafVesselPlacement ok, no duplicate.
 #
 # PRE-REGISTERED READINGS:
-#   - `startrecording start-refused` on a debris-type vessel: Parsek declined to record the
-#     debris; re-author on SPW-5's probe focus (the in-bubble collision then confounds).
 #   - a `Tree branch created` after the spawn, or `recordingstate ... tree=` changing: the
 #     spawn was taken into the live recording (a finding, filed).
-#   - the spawn ~100 km up is unloaded (no collision check) as in EVA-15.
+#   - the focus is SPW-5's probe, so the spawn is in reach of the bubble and its collision
+#     check can run (the pad-debris focus this lane was written for never existed).
 #
 # FAST-LANE CHECKLIST: (1) EVA-15's host and road. (2) explicit-UT waits; the 1x crossing
 # is ~80 s of wall. (3)/(4)/(5) none. (6) retry once. (7) count exact 2. (8) operator until
 # measured. (9) flight_efficiency.py after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "LIVE-PROVEN 2026-11-17 (run 2026-11-17_2317, first flight). End spawn while recording: on eva2-lko-crewed (asteroid removed) ~46 s of Kerbal X's low Kerbin orbit is recorded and committed, Rewound-to-Launch and reloaded into FLIGHT on a landed pad debris; the player starts recording that debris and a 1x wait crosses the end. Pins that Kerbal X spawns exactly once on its recorded orbit while the recorder stays live on the same tree, takes no branch, and commits as its own second tree."
+description = "LIVE-PROVEN 2026-11-17 (run 2026-11-17_2317, first flight). End spawn while recording: on eva2-lko-crewed (asteroid removed) ~46 s of Kerbal X's low Kerbin orbit is recorded and committed, Rewound-to-Launch and reloaded into FLIGHT on the co-orbiting Kerbal X Probe; the player starts recording that probe and a 1x wait crosses the end. Pins that Kerbal X spawns exactly once on its recorded orbit while the recorder stays live on the same tree, takes no branch, and commits as its own second tree."
 instanceProfile = "stock-minimal"
 tags = ["SPW-7", "spawn", "end-spawn", "terminal-orbit", "recording-active",
         "rewind-to-launch", "kerbin", "sandbox", "flown"]
@@ -79,10 +79,10 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c1",        expect = "OK" },
   { cmd = "MissionMark", args = { label = "spw7-reloaded-count-${c1.count}-a-${c1.rec0}-${c1.rec0spawned}-${c1.rec0spawnedPid}-end" }, expect = "OK" },
-  # THE SUBJECT: the player records the debris while the end passes at 1x (header).
+  # THE SUBJECT: the player records the probe while the end passes at 1x (header).
   { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "490", maxRate = "1" },                 expect = "OK", budget = 150 },
+  { cmd = "WarpToUT",   args = { ut = "476", maxRate = "1" },                 expect = "OK", budget = 150 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c2",        expect = "OK" },
   { cmd = "MissionMark", args = { label = "spw7-spawned-count-${c2.count}-a-${c2.rec0}-${c2.rec0spawned}-${c2.rec0spawnedPid}-end" }, expect = "OK" },
@@ -106,14 +106,20 @@ allowedAnomalies = []
 [expectations.recordings]
 count = { min = 2, max = 2 }
 
+# CORRECTED 2026-12-22 (lane review): stock removes the pad debris at the Space Center load
+# after the rewind ("it was debris cluttering up KSC"), so no archived run ever read the
+# `Kerbal X Debris` this block used to expect (report-only, so no run went red).
+# The player's live recording is therefore the orbiting Kerbal X Probe: both runs
+# (`2026-11-17_2317`, `2026-11-24_0511`) read Orbiting 2 and 2 spawned pids.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0511`; every bound inverted reds.
+gating         = true
 trees          = { min = 2, max = 2 }
 committedTrees = { min = 2, max = 2 }
 recordings     = { min = 2, max = 2 }
-terminalStates = { Orbiting = { min = 1, max = 1 }, Landed = { min = 1, max = 1 } }
-spawnedVessels = { min = 1, max = 1 }
-vesselNames    = { "Kerbal X" = 1, "Kerbal X Probe" = 1, "Kerbal X Debris" = 4 }
+terminalStates = { Orbiting = { min = 2, max = 2 } }
+spawnedVessels = { min = 2, max = 2 }
+vesselNames    = { "Kerbal X" = 1, "Kerbal X Probe" = 1 }
 
 [expectations.logContracts]
 required = [

@@ -178,7 +178,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c1",        expect = "OK" },
   { cmd = "MissionMark", args = { label = "fw24-near-reloaded-count-${c1.count}-a-${c1.rec0}-${c1.rec0spawned}-b-${c1.rec1}-${c1.rec1spawned}-end" }, expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "428", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "428", maxRate = "5" },                 expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "${ca.rec0tree}" },              expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "fw24-near-start" },               expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "1205", maxRate = "50" },                expect = "OK", budget = 300 },
@@ -191,6 +191,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
   { cmd = "ExitMapView",                                                     expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "434", maxRate = "5" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "FarWatch",   args = { op = "start", rec = "${ca.rec0}", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "fw24-far-start" },                expect = "OK" },
@@ -207,6 +208,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
   { cmd = "ExitMapView",                                                     expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "434", maxRate = "5" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "FarWatch",   args = { op = "start", rec = "${ca.rec0}", mode = "follow" }, expect = "OK", budget = 120 },
   # A 1x settle: stock's alarm clock app held a warp lock right after the start in the
@@ -214,7 +216,7 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "445", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "fw24-skip-far-start" },           expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "1360", maxRate = "1000" },              expect = "OK", budget = 300 },
-  { cmd = "WarpToUT",   args = { ut = "1385", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "1370", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "FarWatch",   args = { op = "status" },                            expect = "OK" },
   { cmd = "MissionMark", args = { label = "fw24-skip-far-done" },            expect = "OK" },
   # ---- ACT 4: the coast left unwatched, one leg from the pad at 1000x past B's end ----
@@ -225,6 +227,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
   { cmd = "ExitMapView",                                                     expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "434", maxRate = "5" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "FarWatch",   args = { op = "start", rec = "${ca.rec0}", mode = "follow" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT",   args = { ut = "445", maxRate = "1" },                 expect = "OK", budget = 120 },
@@ -308,7 +311,7 @@ forbidden = [
   "warptout refused",
   "timejump ",
   # The coast is taken, never refused, and never gives up on B.
-  "No continuation coast for #[0-9]+ \"Kerbal X\" id=[0-9a-f]+ watched=True",
+  "No continuation coast for #[0-9]+ \"Kerbal X\" id=[0-9a-f-]+ watched=True",
   "Watch hold started for #",
   "Watch hold expired for #",
   "Continuation coast ReleaseTakeoverMissed",
@@ -331,7 +334,7 @@ forbidden = [
   # Act 4: B's end spawn happens once.
   "(?s)MISSIONMARK label=fw24-skip-un-coasting .*?essel spawn for #[0-9]+ \\(Kerbal X\\).*?essel spawn for #[0-9]+ \\(Kerbal X\\)",
   # The restore never resumes A across the gap, nor flushes a recorder into it there.
-  "recorder-prior-flushed route=committed-spawned-clone priorRecordingId=[0-9a-f]{32} ",
+  "recorder-prior-flushed route=committed-spawned-clone priorRecordingId=[0-9a-f-]{32,36} ",
   # Owner ruling 2026-12-01 16:44Z: the watched ghost's spawn is never deferred to the warp end.
   "camera hand-off waits for warp end",
   "leaving the watch kept on held ghost",

@@ -6,7 +6,8 @@ id = "CI-3-chain-rederive-readback"
 # load into FLIGHT: memory is reset and the new flight scene re-derives the chain set from
 # the quicksave alone, which makes the digest equality a stronger re-derivation proof.
 # Every chain token is unchanged; the classification is pinned Cold `coldReason=save-file`.
-tier = "operator"
+# NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
+tier = "nightly"
 # =====================================================================================
 # THE D18 SPAWN-IN-RUN WAVE, PR-B: `ghost-conversion-quicksave` and
 # `chain-state-rederived`, both on the `bdock-recorded` fixture (RH-1's and CI-2's host).
@@ -141,10 +142,9 @@ steps = [
 # CLAIM-IS-NOT-GATE: both D18 values ride REQUIRED tokens every reading observed, CLAIMED
 # 2026-09-22 and discharged the same day (armed `_1957`, negative control `_2000`):
 #   `ghost-conversion-quicksave` <- `Ghosting vessel: pid=3620499050 name=Kerbal X` ->
-#       `Vessel ghosted: pid=3620499050 name=Kerbal X` -> `Ghost chains evaluated: 13
-#       chain(s), 1 vessel(s) ghosted`, on the scene the RewindPoint quicksave loaded, with
-#       the re-flown slot's own claim skipped (`Skipped 1 claim(s) from session-suppressed
-#       recording(s)`) and the active vessel's ghosting forbidden.
+#       `Vessel ghosted: pid=3620499050 name=Kerbal X` -> `Ghost chains evaluated: 1
+#       chain(s)`, on the scene the RewindPoint quicksave loaded, with the active vessel's
+#       ghosting forbidden.
 #   `chain-state-rederived` <- capture 1 `digest=6ad6ec1c`, then after the SaveGame +
 #       LoadGame `Chain vessel pid=3620499050 not loaded in scene` and capture 2
 #       `digest=6ad6ec1c expected=6ad6ec1c match=true` (plus the back-referenced form),
@@ -183,14 +183,17 @@ required  = [
   "Invocation complete",
   # ghost-conversion-quicksave: the MERGE-claimed docking partner, a real vessel in the
   # RewindPoint quicksave, converted to a ghost by the loaded scene. The re-flown slot's
-  # own claim is skipped as session-suppressed, which is what keeps the ACTIVE vessel real.
-  "\\[ChainWalker\\] Skipped 1 claim\\(s\\) from session-suppressed recording\\(s\\)",
+  # own claim is never made (below), which is what keeps the ACTIVE vessel real.
+  # Re-pinned 2026-12-22: since PR 3387 a tree never claims its own debris and probes, so one chain is
+  # left (the Station's) and the re-flown probe has no claim to skip. The session-suppressed skip
+  # itself is held by `SessionSuppressionWiringTests.GhostChainWalker_SuppressedRecording_NotInChain`.
+  "\\[ChainWalker\\] [^\\r\\n]*left [1-9][0-9]* recording\\(s\\) of its own vessels unclaimed",
   "\\[Ghoster\\] Ghosting vessel: pid=3620499050 name=Kerbal X ",
   "\\[Ghoster\\] Vessel ghosted: pid=3620499050 name=Kerbal X",
   # Since PR #2151 the Re-Fly strip's claimed-vessel hold (RewindInvoker Step 3b) converts the
   # partner itself, so the chain summary that follows finds it already ghosted and counts 0
   # (flown 2026-10-20 `_2226`: the two Ghoster lines above matched, the summary read 0).
-  "\\[Ghoster\\] Ghost chains evaluated: 13 chain\\(s\\), [0-9]+ vessel\\(s\\) ghosted",
+  "\\[Ghoster\\] Ghost chains evaluated: 1 chain\\(s\\), [0-9]+ vessel\\(s\\) ghosted",
   # chain-state-rederived: capture 1 (no comparison) and capture 2 (compared). The
   # back-reference makes the harness check the equality itself; `(?m)` lets `$` end a
   # LINE (the contract is searched over the whole log), so capture 1 is the uncompared one.
@@ -205,7 +208,7 @@ required  = [
   # After the reload: the ghosted vessel is absent from the quicksave, and the chain is
   # back anyway - re-derived, since nothing else could have supplied it.
   "\\[Ghoster\\] Chain vessel pid=3620499050 not loaded in scene",
-  "\\[Ghoster\\] Ghost chains evaluated: 13 chain\\(s\\), 0 vessel\\(s\\) ghosted",
+  "\\[Ghoster\\] Ghost chains evaluated: 1 chain\\(s\\), 0 vessel\\(s\\) ghosted",
   "listhandles kind=chains count=1 truncated=false evaluated=true digest=([0-9a-f]{8}) expected=\\1 match=true",
   "listhandles kind=chains count=1 truncated=false evaluated=true digest=6ad6ec1c expected=6ad6ec1c match=true",
   "answermergedialog choice=merge result=committed",

@@ -40,7 +40,7 @@ id = "RLH-3-rewind-ground-science-cluster-restored"
 #   forward  WarpToUT 1700 at the Space Center (the Timeline target must lie behind now)
 #   rewind   Timeline Warp to Y1 D1 0:25 (1500): rewindKind=launch onto Jeb's tree, lands at
 #            ~1270, forward jump to 1500; the members (ends <= ~1331) end-spawn
-#   settle   1x Space Center time to UT 1530 (~30 s real: the restore waits 1 s of quiet)
+#   settle   1x Space Center time to UT 1513 (the restore waits 1 s of quiet; measured done 0.9 s in)
 #   check    GoToTrackingStation, Fly on Jeb, drop any resumed clone, RunTests
 #            GroundScienceRestore, save, quit
 #
@@ -164,7 +164,7 @@ steps = [
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" }, expect = "OK" },
 
   # ---- settle: the Space Center end-spawns the station; the restore registers its cluster ----
-  { cmd = "WarpToUT",       args = { ut = "1530", maxRate = "1" },           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "1513", maxRate = "1" },           expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "rlh3-settled" },               expect = "OK" },
 
   # ---- the check: FLIGHT beside the station, then the in-game cell ----

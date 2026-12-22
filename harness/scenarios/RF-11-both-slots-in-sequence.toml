@@ -224,7 +224,9 @@ allowedAnomalies = []
 # The fixture stages 11 sidecars (RF-10 pins that exactly) and two re-flies add their own
 # provisionals. The floor is the anti-vacuity half; the ceiling has headroom for whatever
 # debris the two atmospheric break-ups shed. A first reading measures the real count.
-count = { min = 11, max = 30 }
+# RE-PINNED 2026-12-22 (lane review) from {11, 30}: the last archived PASS
+# `2026-11-24_0649` read 13; this window holds on its last 6 PASS runs.
+count = { min = 13, max = 30 }
 
 [expectations.logContracts]
 # ORDERED AS THE RUN GOES. The three enumeration counts and the two seal lines are the

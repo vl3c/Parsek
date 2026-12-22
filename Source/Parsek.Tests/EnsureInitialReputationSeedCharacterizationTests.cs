@@ -228,7 +228,7 @@ namespace Parsek.Tests
 
             Reset();
             LedgerOrchestrator.CurrencyPoolProbeForTesting = () => Pool(true, 0.005f);
-            Case(sb, "R08 pool about zero defers", true, Baseline(0.25, 0f, null));
+            Case(sb, "R08 pool about zero, not loaded, defers", true, Baseline(0.25, 0f, null));
 
             Reset();
             LedgerOrchestrator.CurrencyPoolProbeForTesting = () => Pool(true, 7.25f);
@@ -432,10 +432,10 @@ namespace Parsek.Tests
             "== R07 no reputation instance defers",
             "return false origin=NotYetCaptured stateVersionDelta=0",
             "log [Parsek][VERBOSE][LedgerOrchestrator] EnsureInitialReputationSeed: deferring the reputation seed - Reputation.Instance null",
-            "== R08 pool about zero defers",
+            "== R08 pool about zero, not loaded, defers",
             "return false origin=NotYetCaptured stateVersionDelta=0",
             "log [Parsek][INFO][LedgerOrchestrator] SeedInitial: career-start baseline at ut=0.25 carries no reputation reading (unrecorded flag, 0 beside an empty researched-tech list) - not seeding reputation from it; the live pool decides instead",
-            "log [Parsek][VERBOSE][LedgerOrchestrator] EnsureInitialReputationSeed: deferring the reputation seed - pool ~0, deferring (reputation=0.005)",
+            "log [Parsek][VERBOSE][LedgerOrchestrator] EnsureInitialReputationSeed: deferring the reputation seed - pool ~0 and its OnLoad has not run (reputation=0.005)",
             "== R09 live pool, no uncommitted recordings",
             "return true origin=CreatedThisCommitFromLivePool stateVersionDelta=1",
             "row[0] ROOT",

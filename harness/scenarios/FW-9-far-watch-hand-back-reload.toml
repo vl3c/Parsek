@@ -13,7 +13,7 @@ id = "FW-9-far-watch-hand-back-reload"
 #
 # HOST AND GEOMETRY: FW-8's (WL-1's setup prefix on `refly-a-recorded`): the Jumping Flea
 # (pid 2905720181) PRELAUNCH on the pad, the Kerbal X ascent ghost watched from 5 s after
-# the loop relaunch, the near watch taken over at 190 km (about relaunchUt+165; 290 km at about +212 before V's 2026-11-30 200 km near range; computed
+# the loop relaunch, the near watch taken over at 190 km (relaunchUt+165.0, measured; computed
 # from the recordings' points). The ship is landed and not splashed, so the teardown waits
 # for a terrain hit under it and the settle check runs.
 #
@@ -40,9 +40,9 @@ id = "FW-9-far-watch-hand-back-reload"
 #   1 reuse: FW-8's prefix; kept a separate lane because FW-8's load-back replaces the
 #     scene the hand-back would be read in. A merge is possible after both fly green.
 #   2 no idle waits: explicit-UT WarpToUT legs only.
-#   3 minimal dwells: the settle leg ends at relaunchUt+300, room for the stop (two-phase,
-#     the hand-back typically a few seconds) plus the 50-tick settle check; tighten it once
-#     a flight reads the Idle line's ut=.
+#   3 minimal dwells: the 1x leg spans the measured takeover (relaunchUt+165.0) by 7 s before
+#     and 20 s after; the settle leg ends at relaunchUt+197, about 12 s after the stop (the
+#     Settled verdict is written 1.2 s after it).
 #   4/5 not applicable.
 #   6 fail fast: retry "none"; every step expects OK.
 #   7 tight windows: none pinned until measured.
@@ -69,16 +69,16 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+140}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+158}", maxRate = "10" }, expect = "OK", budget = 300 },
   # 1x across the 190 km crossing (about relaunchUt+165, V 2026-11-30: 200 km near range): the takeover happens inside this leg.
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+260}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+185}", maxRate = "1" }, expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   # The hand-back: answers once the watch is back to Idle.
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   # 1x on the pad: the ship unpacks and the settle check reads it 50 ticks later.
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+300}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+197}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "RecordingState", expect = "OK" },
   { cmd = "SaveGame", args = { name = "fw9-after" }, expect = "OK", budget = 120 },

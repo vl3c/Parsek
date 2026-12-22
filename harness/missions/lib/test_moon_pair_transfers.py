@@ -228,9 +228,11 @@ class ForgeShapeTests(unittest.TestCase):
                 self.assertEqual((parent,), tuple(p.via_bodies))
                 self.assertTrue(p.capture_enabled)
                 self.assertEqual(ell, p.capture_elliptical_apoapsis > 0.0)
-                # transferNodeWaitWarp is opt-in after a check flight (owner ruling
-                # 2026-11-06); none of these has flown.
-                self.assertFalse(p.transfer_node_wait_warp)
+                # transferNodeWaitWarp is opt-in per lane (owner ruling 2026-11-06):
+                # on the two whose transfer craft idled ~600 s for the executor.
+                self.assertEqual(name in ("B43-vall-tylo-transfer.toml",
+                                          "B46-minmus-mun-transfer.toml"),
+                                 p.transfer_node_wait_warp)
 
     def test_every_forge_requires_both_soi_boundaries_and_the_target_commit(self):
         for name, (_m, home, target, parent, _f, _h, _l, _e) in FORGES.items():
@@ -240,7 +242,7 @@ class ForgeShapeTests(unittest.TestCase):
                               % (home, parent), req)
                 self.assertIn("SOI change boundary suppressed in tree mode: %s to %s"
                               % (parent, target), req)
-                self.assertIn("CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting "
+                self.assertIn("CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting "
                               "terminalOrbitBody=%s" % target, req)
 
     def test_every_forge_forbids_leaving_the_planet_system(self):

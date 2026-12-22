@@ -277,6 +277,8 @@ Not released yet.
 
 ### Rewind
 
+- **Rewinding to a career's first launch no longer keeps the reputation that flight earned.**
+  (REPUTATION-START-OF-ZERO-NOT-STORED)
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
   even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
 - **A ship you switched back to and flew on now ends its old recording where you took over,**
