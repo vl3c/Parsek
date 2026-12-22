@@ -1936,6 +1936,12 @@ namespace Parsek.Tests
                 Assert.Equal("3m 52s", ProfileLabels.Duration(232.9));
                 Assert.Equal("2h 26m", ProfileLabels.Duration(2 * 3600 + 26 * 60 + 59));
                 Assert.Equal("4d 2h", ProfileLabels.Duration(4 * 21600 + 2 * 3600 + 5));
+                Assert.Equal("3d 0h", ProfileLabels.Duration(3 * 21600));
+                Assert.Equal("425d 5h", ProfileLabels.Duration(426 * 21600.0 - 1));
+                Assert.Equal("1y 0d", ProfileLabels.Duration(426 * 21600.0));
+                Assert.Equal("2y 371d", ProfileLabels.Duration(1223 * 21600.0 + 6678));
+                Assert.Equal("23h 59m", ProfileLabels.Duration(86399, 86400, 365));
+                Assert.Equal("1y 1d", ProfileLabels.Duration(366 * 86400.0 + 5, 86400, 365));
                 Assert.Equal("Approach burns (3)", ProfileLabels.BurnLabel(ProfileBurnKind.Approach, 3));
             }
             finally
