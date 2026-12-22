@@ -189,7 +189,7 @@ Design, two ways to launch on whole days without drift:
 - Not a Parsek failure: the mission stops before the mining route is checked.
 - Letting go does not help: with the autopilot, RCS and SAS off for 3 x 30 s the ports stayed 0.38 and 0.34 m apart (`2026-12-22_1946`, `_1958_a2`; the mission step built for it is taken back).
 - Likely cause, from the fixture `ast-miner-lko` and not proven by a flight: the ore tank of each ship reaches past its own port face (the depot's by 0.25 m, the miner's by 0.13 m), so at most roll angles the side tanks touch before the ports close.
-- To do: move both ore tanks behind the port faces in `harness/tools/build_ast_klaw_fixtures.py`, rebuild the fixture, fly AST-3.
+- Built 2026-12-22, flight owed: `harness/tools/build_ast_klaw_fixtures.py` puts both ore tanks 0.1 m behind their port faces, the fixture is rebuilt.
 
 ## REFLY-START-LEAVES-ABANDONED-FLIGHT-EVENTS: a Re-Fly start leaves events of the flight it abandoned in the save [FILED 2026-12-22 from the lane review; game state store, low; no effect on the player found]
 
