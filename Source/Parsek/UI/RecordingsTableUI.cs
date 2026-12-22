@@ -154,7 +154,8 @@ namespace Parsek
         private string renamingRecordingId;
         private string renamingRecordingText = "";
         private bool renamingRecordingFocused;
-        private readonly InlineEditClickAway renameClickAway = new InlineEditClickAway();
+        private Rect activeRenameRect;
+        private string renameCommitQueuedFor;
 
         // Double-click detection (same by-id rule as the rename capture)
         private string lastClickedRecordingId;
@@ -357,7 +358,7 @@ namespace Parsek
                     EffectiveState.ComputeERS(), recordingId) < 0)
                 return false;
             // Production's double-click COMMITS a rival editor before arming this one
-            // (the group rename and this one share `renameClickAway` and cannot both be
+            // (the group rename and this one share `activeRenameRect` and cannot both be
             // live). Discarding it instead would lose a draft a player had typed, so the
             // seam does what the click does.
             if (renamingGroup != null) CommitGroupRename(renamingGroup);
@@ -526,7 +527,7 @@ namespace Parsek
         // Loop period editing — buffer used while text field is focused
         private int loopPeriodFocusedRi = -1;
         private string loopPeriodEditText = "";
-        private readonly InlineEditClickAway loopPeriodClickAway = new InlineEditClickAway();
+        private Rect loopPeriodEditRect;
 
         private const float ColW_Period = 90f;
         private const float SpacingSmall = 3f;
@@ -847,8 +848,6 @@ namespace Parsek
         internal const float MainWindowHeightFactor = 2f;
         // Used when no pass has carried the main window's fitted height yet.
         internal const float DefaultWindowHeight = 400f;
-        // Gap kept between the bottom of a first-open window and the bottom of the screen.
-        internal const float InitialWindowScreenBottomMargin = 10f;
 
         // The main window's last fitted height (scaled-root units), 0 until one is seen.
         private float lastMainWindowHeight;
@@ -868,13 +867,7 @@ namespace Parsek
             float height = mainWindowHeight >= 1f
                 ? mainWindowHeight * MainWindowHeightFactor
                 : DefaultWindowHeight;
-            if (screenHeight > 0f)
-            {
-                float room = screenHeight - windowY - InitialWindowScreenBottomMargin;
-                if (height > room) height = room;
-            }
-            if (height < MinWindowHeight) height = MinWindowHeight;
-            return height;
+            return WideWindowLayout.CapFirstOpenHeight(height, windowY, screenHeight, MinWindowHeight);
         }
 
         public void DrawIfOpen(Rect mainWindowRect)
@@ -966,10 +959,11 @@ namespace Parsek
             if (Event.current.type == EventType.Layout && RewatchEditLock.IsLocked)
                 CancelEditsForRewatch();
 
-            // Click outside active rename field -> commit and close, on the Layout pass after
-            // the click: the folder editor draws one control more than the folder's label, and
-            // a new name re-sorts the rows.
-            if (renameClickAway.TakeCommit(ActiveRenameKey(renamingRecordingId, renamingGroup)))
+            // Click outside active rename field -> commit and close, on the next Layout pass:
+            // the folder editor draws one control more than the folder's label, and a new name
+            // re-sorts the rows.
+            if (EditFieldClickAway.TakeCommitOnLayout(ref renameCommitQueuedFor,
+                    ActiveRenameKey(renamingRecordingId, renamingGroup), activeRenameRect))
             {
                 if (renamingRecordingId != null)
                     CommitRecordingRename(committed);
@@ -978,12 +972,12 @@ namespace Parsek
             }
 
             // Click outside active loop period field -> commit and defocus
-            if (loopPeriodFocusedRi >= 0 && loopPeriodClickAway.IsClickOutside())
+            if (loopPeriodFocusedRi >= 0 && EditFieldClickAway.IsPressOutside(loopPeriodEditRect))
                 CommitLoopPeriodEdit(committed);
         }
 
-        /// <summary>The open rename's identity for <see cref="InlineEditClickAway"/>; null when
-        /// neither editor is open. A recording id and a folder name never read the same.</summary>
+        /// <summary>The open rename's identity (null: neither editor is open). A recording id
+        /// and a folder name never read the same.</summary>
         internal static string ActiveRenameKey(string recordingId, string groupName)
         {
             if (recordingId != null) return "recording:" + recordingId;
@@ -1018,10 +1012,14 @@ namespace Parsek
         private static float cachedConnectorWidth = -1f;
 
         private const string StashUnfinishedFlightTooltip =
-            "Stash this stable Rewind Point slot in STASH so it can be re-flown later";
+            "Keep this flight in STASH so you can fly it again later.";
 
-        private const string SealStableSlotTooltip =
-            "Close this Rewind Point slot permanently without changing the recording";
+        // One text for every Seal button (Recordings rows, STASH rows, the Timeline).
+        internal const string SealFlightTooltip =
+            "Close this flight for good: it can no longer be flown again. The recording stays.";
+
+        internal const string ReFlyUnavailableText =
+            "This flight cannot be flown again right now.";
 
         // Per-slot last-emitted decision stateKey. Mirrors the `lastCanInvoke`
         // pattern at line ~2587 above so the on-change gate works reliably from
@@ -1043,19 +1041,19 @@ namespace Parsek
             {
                 RewatchEditLock.LogCancelled("recording-rename");
                 renamingRecordingId = null;
-                renameClickAway.Reset();
+                activeRenameRect = default;
             }
             if (renamingGroup != null)
             {
                 RewatchEditLock.LogCancelled("recordings-group-rename");
                 renamingGroup = null;
-                renameClickAway.Reset();
+                activeRenameRect = default;
             }
             if (loopPeriodFocusedRi >= 0)
             {
                 RewatchEditLock.LogCancelled("recording-loop-period");
                 loopPeriodFocusedRi = -1;
-                loopPeriodClickAway.Reset();
+                loopPeriodEditRect = default;
             }
         }
 
@@ -1063,7 +1061,7 @@ namespace Parsek
         {
             string id = renamingRecordingId;
             renamingRecordingId = null;
-            renameClickAway.Reset();
+            activeRenameRect = default;
             // An edit left open when a rewatch started is cancelled, never committed.
             if (RewatchEditLock.RefuseEdit("recording-rename"))
                 return;
@@ -1084,7 +1082,7 @@ namespace Parsek
         {
             string newName = renamingGroupText.Trim();
             renamingGroup = null;
-            renameClickAway.Reset();
+            activeRenameRect = default;
             // An edit left open when a rewatch started is cancelled, never committed.
             if (RewatchEditLock.RefuseEdit("recordings-group-rename"))
                 return;

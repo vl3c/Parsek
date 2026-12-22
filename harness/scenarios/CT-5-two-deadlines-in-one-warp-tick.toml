@@ -1,0 +1,114 @@
+schema = 1
+id = "CT-5-two-deadlines-in-one-warp-tick"
+# =====================================================================================
+# CT-5: TWO CONTRACT DEADLINES INSIDE ONE WARP TICK ARE BOTH CHARGED
+# (todo WARP-LOSES-DEADLINE-PENALTY; the live proof of the keep in
+# `KspStatePatcher.PatchContractsCore`, pure `KspStatePatcher.AddUnchargedDeadlineKeeps`).
+#
+# THE DEFECT. A stock deadline is a fixed length counted from the accept, so two contracts of one
+# length accepted in one Mission Control visit expire seconds apart, and at 100000x one tick is
+# about 2000 s. Stock expires the first and charges it; Parsek files that fail and walks the
+# ledger; the walk injects a fail for the second one (its deadline is behind the clock too), which
+# charges nothing by design, and the patch filed the second one silently before stock's own update
+# reached it. Its penalty was never charged. THE FIX: a live Active contract whose only end is an
+# injected deadline fail stays in stock's list until stock expires and charges it.
+#
+# PLAN (cs-career-mun3, UT ~119606, two Offered part tests with a 9201600 s deadline: fd341164
+# (fail 5670 funds, 3 reputation) and 5e9801f2 (fail 20418 funds, 9 reputation)):
+#   boot       LoadGame persistent at the Space Center.
+#   accept     both contracts, one after the other, at the Space Center (deadlines ~9321206,
+#              well under one tick apart).
+#   warp       one WarpToUT to 9400000 at 100000x. The host's own Active part test 1a9762e8
+#              (deadline 9201949, 9000 funds) expires on the way, 60 ticks earlier, alone.
+#              Then both deadlines pass in one tick: the first expiry's patch leaves the second
+#              contract for stock, and stock charges it in the same update.
+#
+# PINNED LITERALS (read 2026-12-22):
+#   PatchContracts: left N Active contract(s) past their deadline for stock to expire and charge: [ids]
+#                                                GameActions/KspStatePatcher.Contracts.cs
+#   Game state: ContractFailed '...' (fundsPenalty=F, repPenalty=R, deadline expiry, filed untagged)
+#                                                GameActions/GameStateRecorder.Handlers.cs
+#   <prefix>: filed ended contract <id> '...' into stock's finished list as <state> (...)
+#                                                GameActions/KspStatePatcher.ContractRemoval.cs
+#
+# READING RUN: the two deadlines sit about one tick's 1/1000 apart, so a tick edge between them is
+# a one-in-hundreds accident; such a run reads red on the `left 1 Active` line alone and is flown
+# again, not a defect.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 considered, not applied: no
+# other lane warps past a stock contract's deadline at a rate that puts two in one tick (L5's
+# contract is ledger-only). 2 applied: one explicit-UT warp. 3-5 n/a. 6: `[retry] policy =
+# "once"`. 7: the recordings count pinned (21 host recordings, nothing flown). 8-9 owed.
+#
+# STATUS: LIVE-PROVEN 2026-12-22. Red on b4815247f (one contract charged, the other `closed
+# silently`), green on 9276f368d (both charged). The penalties and the mark's UT were re-pinned
+# from those flights (reputation 3 and 9; the warp ends a fraction of a
+# second under 9400000, at 9399999.9 and 9399999.87).
+# =====================================================================================
+tier = "operator"
+description = "Two contract deadlines inside one warp tick (todo WARP-LOSES-DEADLINE-PENALTY): on cs-career-mun3 two part tests with the same deadline length are accepted back to back at the Space Center, and one 100000x warp crosses both deadlines in one tick. Stock expires and charges both: the ledger walk the first expiry triggers leaves the second contract in stock's list instead of filing it silently without its penalty."
+instanceProfile = "stock-tree"
+tags = ["CT-5", "career", "ledger", "contracts", "contract-accept", "deadline", "reading-run",
+        "pending-flight", "high-warp"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun3"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+
+# Budget arithmetic: 300 LoadGame + 2 x 60 KscAction + 420 warp (9.28e6 s at 100000x is about
+# 93 s of wall plus the ramps) + 120 SaveGame = 960; runtime 1400 adds the inert steps and
+# FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ct5-before-accepts" },                       expect = "OK" },
+  { cmd = "KscAction",      args = { action = "accept-contract", contract = "fd341164-e210-4de9-b72b-7a59a6bcf3fd" }, expect = "OK", budget = 60 },
+  { cmd = "KscAction",      args = { action = "accept-contract", contract = "5e9801f2-bb7a-4577-9163-81744fddf406" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "ct5-accepted" },                             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "9400000", maxRate = "100000" },                 expect = "OK", budget = 420 },
+  { cmd = "MissionMark",    args = { label = "ct5-crossed" },                              expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["contracts", "recalc-engine", "ksp-state-patcher"]
+D14 = ["kerbin", "career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 21 recordings (counted off the fixture); nothing is flown.
+count = { min = 21, max = 21 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=ct5-before-accepts ut=(?:(?!MISSIONMARK label=ct5-accepted )[\\s\\S])*?kscaction action=accept-contract target=fd341164-e210-4de9-b72b-7a59a6bcf3fd applied=true",
+  "MISSIONMARK label=ct5-before-accepts ut=(?:(?!MISSIONMARK label=ct5-accepted )[\\s\\S])*?kscaction action=accept-contract target=5e9801f2-bb7a-4577-9163-81744fddf406 applied=true",
+
+  # ---- the tick that crosses both deadlines: the second contract left for stock ----
+  "MISSIONMARK label=ct5-accepted ut=(?:(?!MISSIONMARK label=ct5-crossed )[\\s\\S])*?PatchContracts: left 1 Active contract\\(s\\) past their deadline for stock to expire and charge: \\[(?:fd341164-e210-4de9-b72b-7a59a6bcf3fd|5e9801f2-bb7a-4577-9163-81744fddf406)\\]",
+  # ---- both charged by stock itself ----
+  "MISSIONMARK label=ct5-accepted ut=(?:(?!MISSIONMARK label=ct5-crossed )[\\s\\S])*?Game state: ContractFailed '[^\\r\\n]*\\(fundsPenalty=(?:5670|5669\\.9)[0-9]*, repPenalty=3, deadline expiry, filed untagged\\)",
+  "MISSIONMARK label=ct5-accepted ut=(?:(?!MISSIONMARK label=ct5-crossed )[\\s\\S])*?Game state: ContractFailed '[^\\r\\n]*\\(fundsPenalty=20418(?:\\.[0-9]+)?, repPenalty=9, deadline expiry, filed untagged\\)",
+  "MISSIONMARK label=ct5-crossed ut=(?:9399999|940[0-9]{4})\\.",
+]
+forbidden = [
+  # Neither contract is filed by Parsek: that is the lost penalty.
+  "filed ended contract (?:fd341164-e210-4de9-b72b-7a59a6bcf3fd|5e9801f2-bb7a-4577-9163-81744fddf406) ",
+]
+
+[runtime]
+budgetSeconds = 1400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -538,12 +538,12 @@ namespace Parsek
         // added / removed between frames. While editing, the typed text is held here
         // and committed on Enter or click-outside through ParseAndSnapInterval ->
         // ApplyMultiplier (run DIRECTLY in the commit, not via a frame-reset pending
-        // field, per the QW2 lesson). intervalClickAway holds the click-outside-to-commit
-        // hit test.
+        // field, per the QW2 lesson). intervalEditRect is the field's screen rect for
+        // the click-outside-to-commit hit test.
         private string intervalEditRouteId;
         private string intervalEditText;
         private bool intervalEditFocused;
-        private readonly InlineEditClickAway intervalClickAway = new InlineEditClickAway();
+        private Rect intervalEditRect;
 
         // M2 detail-panel route rename (deferred-commit, RecordingsTableUI idiom).
         // Keyed by route.Id for the same re-sectioning reason as the interval edit.
@@ -553,7 +553,8 @@ namespace Parsek
         private string renamingRouteId;
         private string renamingRouteText;
         private bool renamingRouteFocused;
-        private readonly InlineEditClickAway renameClickAway = new InlineEditClickAway();
+        private Rect renamingRouteRect;
+        private string renameCommitQueuedFor;
 
         // M4c round-trip link picker (synchronous IMGUI popup over its host window).
         // Persistent state (deliberately NOT in the frame-top pending reset): armed by
@@ -802,10 +803,10 @@ namespace Parsek
             }
 
             // Click outside an active inline edit field (M1 interval / M2 rename) ->
-            // commit it. Runs BEFORE the rows draw, so every pass of a frame draws the
-            // same controls; the field was recorded on the previous frame's draw. Both
-            // commits run their action directly (no frame-reset pending field), so an
-            // async click cannot be clobbered.
+            // commit it. Runs BEFORE the rows draw (matching the RecordingsTableUI
+            // defocus ordering) so the commit lands this frame; the rect was captured
+            // on the previous frame's draw. Both commits run their action directly
+            // (no frame-reset pending field), so an async click cannot be clobbered.
             HandleLogisticsDefocus(routes);
 
             // Throttled per-route legibility recompute (H1/H2/H3). Runs at most once
@@ -913,10 +914,11 @@ namespace Parsek
         /// Commits an active inline edit (M1 interval field / M2 rename field) when
         /// the player clicks OUTSIDE its field rect, mirroring
         /// <c>RecordingsTableUI.HandleRecordingsDefocus</c> and the SettingsWindowUI
-        /// click-outside-commit. The rename commits on the Layout pass after the click
-        /// (<see cref="InlineEditClickAway"/>): it removes the Name line the click's own
-        /// pass was laid out with. The interval commit swaps one text field for another and
-        /// commits at once. The route is resolved by the stored edit id from
+        /// click-outside-commit. Only a MouseDown outside the captured field rect ends an
+        /// edit. The rename commits on the Layout pass after it
+        /// (<see cref="EditFieldClickAway.TakeCommitOnLayout(ref string, string, Rect)"/>),
+        /// because it removes the Name line; the interval swaps one text field for another
+        /// and commits at once. The route is resolved by the stored edit id from
         /// <paramref name="routes"/>; both commit helpers run their action directly,
         /// so a resolved-null id just clears the edit state.
         /// </summary>
@@ -927,18 +929,18 @@ namespace Parsek
             if (Event.current.type == EventType.Layout && RewatchEditLock.IsLocked)
                 CancelEditsForRewatch();
 
-            bool renaming = renamingRouteId != null;
-            if (renameClickAway.TakeCommit(renamingRouteId))
+            if (EditFieldClickAway.TakeCommitOnLayout(
+                    ref renameCommitQueuedFor, renamingRouteId, renamingRouteRect))
             {
-                // The click already released the keyboard; by now another field may hold it.
+                // The press already released the keyboard; by now another field may hold it.
                 CommitRouteRename(FindRouteById(routes, renamingRouteId), releaseKeyboard: false);
             }
-            else if (renaming)
+            else if (renameCommitQueuedFor != null && Event.current.type == EventType.MouseDown)
             {
-                if (Event.current.type == EventType.MouseDown && renameClickAway.IsQueued)
-                    GUIUtility.keyboardControl = 0;
+                GUIUtility.keyboardControl = 0;
             }
-            else if (intervalEditRouteId != null && intervalClickAway.IsClickOutside())
+
+            if (intervalEditRouteId != null && EditFieldClickAway.IsPressOutside(intervalEditRect))
             {
                 Route route = FindRouteById(routes, intervalEditRouteId);
                 if (route != null)

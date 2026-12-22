@@ -56,6 +56,7 @@ namespace Parsek
             Dictionary<string, List<int>> grpToRecs,
             Dictionary<string, List<int>> chainToRecs,
             Dictionary<string, List<string>> grpChildren,
+            IReadOnlyList<Recording> unfinishedMembers,
             IReadOnlyList<RecordingSupersedeRelation> supersedes = null,
             string parentGroupName = null)
         {
@@ -65,7 +66,7 @@ namespace Parsek
             // (design §7.30) and must remain visible regardless of parent
             // hide state — without this, hiding the auto-generated mission
             // group silently made unresolved re-fly opportunities disappear.
-            var nestedUnfinished = CollectUnfinishedFlightsForTreeGroup(groupName);
+            var nestedUnfinished = CollectUnfinishedFlightsForTreeGroup(groupName, unfinishedMembers);
             bool hasNestedUnfinished = nestedUnfinished != null && nestedUnfinished.Count > 0;
 
             // Skip hidden groups when hide is active — but still render the
@@ -129,7 +130,7 @@ namespace Parsek
                 GUI.SetNextControlName("GrpRename");
                 renamingGroupText = GUILayout.TextField(renamingGroupText, rowTextField,
                     GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
-                renameClickAway.RecordLastControl();
+                EditFieldClickAway.CaptureLastControl(ref activeRenameRect);
 
                 if (!renamingGroupFocused)
                 {
@@ -445,7 +446,7 @@ namespace Parsek
             try
             {
                 return DrawGroupChildren(groupName, depth, committed, now,
-                    grpToRecs, chainToRecs, grpChildren, supersedes,
+                    grpToRecs, chainToRecs, grpChildren, unfinishedMembers, supersedes,
                     nestedUnfinished, hasNestedUnfinished, displayBlocks);
             }
             finally
@@ -502,7 +503,7 @@ namespace Parsek
             else if (cancelGrp)
             {
                 renamingGroup = null;
-                renameClickAway.Reset();
+                activeRenameRect = default;
                 return true;
             }
             return false;
@@ -677,13 +678,13 @@ namespace Parsek
             IReadOnlyList<Recording> committed)
         {
             if (rotation.TotalEligible == 0)
-                return "no watchable vessels in this group";
+                return "Nothing in this folder can be watched right now";
             else if (isWatching && nextTargetIdx >= 0 && rotation.NextRecordingId != watchedDescendantRecId)
-                return $"switch to {committed[nextTargetIdx].VesselName}";
+                return $"Watch {committed[nextTargetIdx].VesselName} instead";
             else if (isWatching && rotation.IsToggleOff)
-                return "exit watch (no other watchable vessels)";
+                return "Exit watch mode";
             else if (nextTargetIdx >= 0)
-                return $"enter watch on {committed[nextTargetIdx].VesselName}";
+                return $"Watch {committed[nextTargetIdx].VesselName}";
             else
                 return GetWatchButtonTooltip(isWatching, false, false, false, false);
         }
@@ -846,6 +847,7 @@ namespace Parsek
             Dictionary<string, List<int>> grpToRecs,
             Dictionary<string, List<int>> chainToRecs,
             Dictionary<string, List<string>> grpChildren,
+            IReadOnlyList<Recording> unfinishedMembers,
             IReadOnlyList<RecordingSupersedeRelation> supersedes,
             IReadOnlyList<Recording> nestedUnfinished,
             bool hasNestedUnfinished,
@@ -903,7 +905,7 @@ namespace Parsek
                 for (int c = 0; c < children.Count; c++)
                 {
                     if (DrawGroupTree(children[c], depth + 1, committed, now,
-                        grpToRecs, chainToRecs, grpChildren, supersedes,
+                        grpToRecs, chainToRecs, grpChildren, unfinishedMembers, supersedes,
                         parentGroupName: groupName))
                         return true;
                 }

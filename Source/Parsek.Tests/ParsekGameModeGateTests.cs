@@ -232,6 +232,7 @@ namespace Parsek.Tests
             "Parsek.StockUiOverlayController.Awake", "Parsek.CurrencyReservationOverlay.Start",
             "Parsek.WarpToTimeConsumer.HandleLevelWasLoaded",
             "Parsek.RevertInterceptor.Prefix", "Parsek.HighLogic_LoadScene_Patch.Prefix",
+            "Parsek.HighLogic_LoadScene_Patch.Postfix",
             "Parsek.Patches.ActiveCrewCountPatch.Postfix",
             "Parsek.Patches.AdministrationButtonBackstopPatch.Prefix",
             "Parsek.Patches.AlarmJumpButtonMarkPatch.Postfix",

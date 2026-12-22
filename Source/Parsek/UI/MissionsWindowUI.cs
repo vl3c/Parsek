@@ -242,7 +242,7 @@ namespace Parsek
         private readonly HashSet<string> collapsedLegs = new HashSet<string>();
 
         // Loop-period inline edit state (mirrors RecordingsTableUI's loopPeriodFocusedRi /
-        // loopPeriodEditText / loopPeriodClickAway). At most one period field is being edited at a
+        // loopPeriodEditText / loopPeriodEditRect). At most one period field is being edited at a
         // time, so a single set of fields suffices. The value is held in the buffer while the
         // player types and COMMITTED on Enter or click-away (a window-level MouseDown outside the
         // field rect) - NOT on every keystroke, so it does not depend on per-frame keyboard-focus
@@ -250,7 +250,7 @@ namespace Parsek
         // when the header layout changed). loopPeriodFocusedMissionId == null means not editing.
         private string loopPeriodFocusedMissionId;
         private string loopPeriodEditText = "";
-        private readonly InlineEditClickAway loopPeriodClickAway = new InlineEditClickAway();
+        private Rect loopPeriodEditRect;
 
         // Cache of the derived mission read model (structure + through-line view) keyed by
         // tree id. OnGUI fires several times per frame and every mission row asks for it, so it
@@ -700,7 +700,7 @@ namespace Parsek
                 RewatchEditLock.LogCancelled("mission-rename");
                 renamingMissionId = null;
                 renamingMissionFocused = false;
-                missionRenameClickAway.Reset();
+                activeMissionRenameRect = default;
             }
             if (renamingVesselKey != null)
             {
@@ -719,7 +719,8 @@ namespace Parsek
         private string renamingMissionId;
         private string renamingMissionText = "";
         private bool renamingMissionFocused;
-        private readonly InlineEditClickAway missionRenameClickAway = new InlineEditClickAway();
+        private Rect activeMissionRenameRect;
+        private string missionRenameCommitQueuedFor;
         private string lastClickedMissionId;
         private float lastMissionClickTime;
         private const float DoubleClickThreshold = 0.3f;
@@ -730,7 +731,8 @@ namespace Parsek
         private string renamingVesselKey;
         private string renamingVesselText = "";
         private bool renamingVesselFocused;
-        private readonly InlineEditClickAway vesselRenameClickAway = new InlineEditClickAway();
+        private Rect activeVesselRenameRect;
+        private string vesselRenameCommitQueuedFor;
         private string lastClickedVesselKey;
         private float lastVesselClickTime;
 
@@ -1247,19 +1249,25 @@ namespace Parsek
                 CancelEditsForRewatch();
 
             // Click outside an active rename field -> commit (mirrors the recordings
-            // window's defocus handling), on the Layout pass after the click: a new name
-            // re-sorts the mission blocks, which draw different numbers of rows.
-            if (missionRenameClickAway.TakeCommit(renamingMissionId))
+            // window's defocus handling), on the next Layout pass: a new name re-sorts the
+            // mission blocks, which draw different numbers of rows.
+            if (EditFieldClickAway.TakeCommitOnLayout(
+                    ref missionRenameCommitQueuedFor, renamingMissionId, activeMissionRenameRect))
+            {
                 CommitMissionRenameById(renamingMissionId);
-            if (vesselRenameClickAway.TakeCommit(renamingVesselKey))
+            }
+            if (EditFieldClickAway.TakeCommitOnLayout(
+                    ref vesselRenameCommitQueuedFor, renamingVesselKey, activeVesselRenameRect))
+            {
                 CommitVesselRowRename();
+            }
 
             // Click outside an active loop-period field -> commit (mirrors RecordingsTableUI's
-            // window-level loop-period commit). Uses the field as last painted; runs
+            // window-level loop-period commit). Uses the field rect captured last frame; runs
             // before the cells are drawn so the in-progress buffer is committed on click-away.
             //
             // Basic draws no period field at all, so there is nothing to click away FROM and
-            // loopPeriodClickAway holds a rect from whichever frame Advanced last drew one: an
+            // loopPeriodEditRect is a rect from whichever frame Advanced last drew one: an
             // edit left open across the switch is DROPPED here rather than committed against
             // a stale rect. Dropping an uncommitted buffer is the Escape path, not data loss
             // (mission.LoopIntervalSeconds is untouched), and dropping it HERE is what keeps
@@ -1286,7 +1294,8 @@ namespace Parsek
                     CommitMissionLoopPeriodEdit(null);
                 }
             }
-            else if (loopPeriodFocusedMissionId != null && loopPeriodClickAway.IsClickOutside())
+            else if (loopPeriodFocusedMissionId != null
+                && EditFieldClickAway.IsPressOutside(loopPeriodEditRect))
             {
                 CommitMissionLoopPeriodEdit(FindMissionById(loopPeriodFocusedMissionId));
             }

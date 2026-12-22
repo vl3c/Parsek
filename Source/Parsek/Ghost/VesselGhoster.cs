@@ -1163,6 +1163,9 @@ namespace Parsek
                         nameSource: tipRecording);
                     if (spawnedPid != 0)
                         return spawnedPid;
+                    // Refused for good (an EVA with no kerbal left): nothing to fall back to.
+                    if (IsChainTipSettledWithoutVessel(tipRecording))
+                        return 0;
 
                     ParsekLog.Warn(Tag,
                         string.Format(ic,
@@ -1627,7 +1630,7 @@ namespace Parsek
                 return;
             }
 
-            double pqsTerrain = body.TerrainAltitude(tp.latitude, tp.longitude);
+            double pqsTerrain = LiveGround.ReadAltitude(body, tp.latitude, tp.longitude);
             // Use the shared underground safety floor (2 m) so the snapshot-alt
             // path matches what ClampAltitudeForLanded would apply downstream.
             // Review finding: the previous hard-coded 0.5 m value was consistent

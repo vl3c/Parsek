@@ -233,6 +233,10 @@ namespace Parsek
             {
                 return true;
             }
+            // No assembled segment covers the UT: a landing-turned re-aim window presents no points
+            // or sections of its own, so read the recorded section the draw places it on.
+            if (TryResolveLandingTurnSectionWorldPosition(traj, playbackUT, state, out worldPos))
+                return true;
             int flatCachedIndex = cachedIndex;
             if (TryResolveInterpolatedWorldPosition(
                     traj.Points, traj.OrbitSegments, ref cachedIndex,
@@ -254,6 +258,39 @@ namespace Parsek
                 return TryResolveSurfaceWorldPosition(traj.SurfacePos.Value, out worldPos);
 
             return false;
+        }
+
+        /// <summary>
+        /// Where <see cref="TryPositionLandingTurnSection"/> draws a landing-turned re-aim window
+        /// between its conics, read without placing anything (todo
+        /// FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS): the recorded Absolute section the window names,
+        /// through the same section frames, under the loop turn-back every other point read here
+        /// takes. False for every other trajectory and UT, as in the draw. The far watch's follow
+        /// reads it: without it the drone never moved over those sections and, on a direct far
+        /// start, watch mode was never entered.
+        /// </summary>
+        internal bool TryResolveLandingTurnSectionWorldPosition(
+            IPlaybackTrajectory traj, double playbackUT, GhostPlaybackState state, out Vector3d worldPos)
+        {
+            worldPos = Vector3d.zero;
+            var reaimed = traj as Parsek.Reaim.ReaimedTrajectory;
+            if (reaimed == null || !reaimed.TryFindLandingTurnSection(playbackUT, out int sectionIdx))
+                return false;
+            List<TrackSection> sections = reaimed.Inner.TrackSections;
+            if (!ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback(
+                    sections, sectionIdx, out List<TrajectoryPoint> frames, out _))
+                return false;
+            int sectionCachedIndex = 0;
+            if (!TryResolvePointWorldPosition(
+                    frames,
+                    ref sectionCachedIndex,
+                    playbackUT,
+                    out worldPos,
+                    coastScope: CoastArcScope.ForSection(sections[sectionIdx])))
+                return false;
+            worldPos = TurnLoopWorldPositionBack(state, playbackUT, reaimed.LandingTurnBody, worldPos,
+                state != null ? state.bodyFixedShiftSeconds : 0.0);
+            return true;
         }
 
         /// <summary>
@@ -303,6 +340,7 @@ namespace Parsek
                 : new LoopTurnBack(state.loopTurnBackLiveUT - playbackUT, state.loopTurnBackBodies);
             turnBack.KnobShiftSeconds = state.bodyFixedShiftSeconds;
             turnBack.StartStation = state.startStationPhase;
+            turnBack.TurnedConicBody = state.turnedConicBody;
             return turnBack;
         }
 

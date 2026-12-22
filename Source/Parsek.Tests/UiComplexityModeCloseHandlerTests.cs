@@ -67,8 +67,7 @@ namespace Parsek.Tests
         /// <summary>
         /// Design 13.1: pins the section 7.2 close set. Every lock-owning window whose
         /// launcher Basic hides must be in the handler's list, plus the link picker close.
-        /// This guards the exact drift failure `ParsekUI.Cleanup()` already exhibits (it
-        /// omits logistics and the test runner), and it fails in BOTH directions -
+        /// This guards against a window left out of the list, and it fails in BOTH directions -
         /// adding a window to the set without updating the design, or silently dropping one.
         /// </summary>
         [Fact]

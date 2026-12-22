@@ -509,7 +509,7 @@ namespace Parsek
                 renamingRouteId = route.Id;
                 renamingRouteText = route.Name ?? string.Empty;
                 renamingRouteFocused = false;
-                renameClickAway.Reset();
+                renamingRouteRect = default;
                 ParsekLog.Verbose("UI",
                     $"Logistics: rename started route={ShortId(route.Id)} current='{route.Name}'");
             }
@@ -605,7 +605,7 @@ namespace Parsek
             GUILayout.Label("Name:", detailStyle, GUILayout.Width(46f));
             GUI.SetNextControlName(controlName);
             renamingRouteText = GUILayout.TextField(renamingRouteText ?? string.Empty, GUILayout.ExpandWidth(true));
-            renameClickAway.RecordLastControl();
+            EditFieldClickAway.CaptureLastControl(ref renamingRouteRect);
             DrawDetailSlotSpacer();
             GUILayout.EndHorizontal();
 
@@ -670,7 +670,7 @@ namespace Parsek
             renamingRouteId = null;
             renamingRouteText = null;
             renamingRouteFocused = false;
-            renameClickAway.Reset();
+            renamingRouteRect = default;
             if (releaseKeyboard)
                 GUIUtility.keyboardControl = 0;
         }

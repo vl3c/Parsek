@@ -499,8 +499,9 @@ namespace Parsek.Reaim
         }
 
         /// <summary>The members other than <paramref name="tm"/> that continue its vessel line past
-        /// the arrival: the same recorded vessel guid (or, with no guid, the same chain), with data
-        /// after <paramref name="arrivalUT"/>. Pure.</summary>
+        /// the arrival: the same vessel line as later-piece identification reads it
+        /// (<see cref="IsSameVesselLine"/>, the one definition both use), with data after
+        /// <paramref name="arrivalUT"/>. Pure.</summary>
         internal static List<Recording> LaterLinePieces(
             Recording tm, IReadOnlyList<Recording> members, double arrivalUT)
         {
@@ -510,21 +511,12 @@ namespace Parsek.Reaim
             for (int m = 0; m < members.Count; m++)
             {
                 Recording r = members[m];
-                if (r == null || ReferenceEquals(r, tm) || !SameVesselLine(tm, r))
+                if (r == null || ReferenceEquals(r, tm) || !IsSameVesselLine(tm, r))
                     continue;
                 if (LastDataUT(r) > arrivalUT)
                     pieces.Add(r);
             }
             return pieces;
-        }
-
-        private static bool SameVesselLine(Recording a, Recording b)
-        {
-            if (!string.IsNullOrEmpty(a.RecordedVesselGuid) || !string.IsNullOrEmpty(b.RecordedVesselGuid))
-                return string.Equals(a.RecordedVesselGuid, b.RecordedVesselGuid, StringComparison.Ordinal);
-            return !string.IsNullOrEmpty(a.ChainId)
-                && string.Equals(a.ChainId, b.ChainId, StringComparison.Ordinal)
-                && a.ChainBranch == b.ChainBranch;
         }
 
         private static bool ContainsReference(List<Recording> list, Recording r)
@@ -717,6 +709,7 @@ namespace Parsek.Reaim
         /// <summary>True when <paramref name="rec"/> holds INERTIAL data in the destination system
         /// after <paramref name="arrivalUT"/>: an orbit segment (predicted included), a section
         /// checkpoint or OrbitalCheckpoint section, a Relative section (drawn against its anchor),
+        /// an unrecorded coast (playback bridges it with a conic, <see cref="HasUnrecordedCoastAfter"/>)
         /// or a terminal orbit the recording ends flying. Body-fixed points and frames are not
         /// inertial: they turn with the planet. Pure.</summary>
         internal static bool HoldsInertialDataAfter(
@@ -762,7 +755,7 @@ namespace Parsek.Reaim
                 && InDestinationSystem(rec.TerminalOrbitBody, target, referenceBodyOf)
                 && LastDataUT(rec) > arrivalUT)
                 return true;
-            return false;
+            return HasUnrecordedCoastAfter(rec, target, arrivalUT, referenceBodyOf);
         }
     }
 }

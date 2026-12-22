@@ -1317,6 +1317,30 @@ namespace Parsek
         internal static bool HasCommittedTreeWithId(string treeId)
             => FindCommittedTreeById(treeId) != null;
 
+        /// <summary>
+        /// <see cref="FindCommittedTreeById"/> of the recording's tree, for callers that ask for
+        /// every recording every frame. The position found last time is kept on the recording and
+        /// tried first; it is checked against the tree id on every use, so no list change can make
+        /// it answer wrongly (tree ids are unique in the committed list), only cost one scan.
+        /// </summary>
+        internal static RecordingTree FindCommittedTreeOf(Recording rec)
+        {
+            if (rec == null || string.IsNullOrEmpty(rec.TreeId))
+                return null;
+            int hint = rec.CommittedTreePositionHint;
+            if (hint < committedTrees.Count
+                && string.Equals(committedTrees[hint]?.Id, rec.TreeId, StringComparison.Ordinal))
+                return committedTrees[hint];
+            for (int i = 0; i < committedTrees.Count; i++)
+            {
+                if (!string.Equals(committedTrees[i]?.Id, rec.TreeId, StringComparison.Ordinal))
+                    continue;
+                rec.CommittedTreePositionHint = i;
+                return committedTrees[i];
+            }
+            return null;
+        }
+
         /// <summary>The committed tree with this id, or null.</summary>
         internal static RecordingTree FindCommittedTreeById(string treeId)
         {

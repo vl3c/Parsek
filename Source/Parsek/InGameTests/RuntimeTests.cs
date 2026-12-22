@@ -6223,6 +6223,17 @@ namespace Parsek.InGameTests
                     CultureInfo.InvariantCulture,
                     "An icon click should open the ghost popup within {0} frames", GhostPopupWaitFrames));
 
+                // Esc: stock closes the popup itself (its OnDismiss, then Dismiss). It stays closed.
+                PopupDialog escPopup = DialogEscapeInGameTests.FindPopup(ParsekTrackingStation.GhostPopupDialogName);
+                InGameAssert.IsNotNull(escPopup, "The open ghost popup should be findable by its dialog name");
+                DialogEscapeInGameTests.PressEscOn(escPopup);
+                for (int i = 0; i < 10; i++)
+                    yield return null;
+                InGameAssert.IsFalse(host.IsGhostPopupOpenForGhost(ghostPid),
+                    "The ghost popup should stay closed after Esc");
+                InGameAssert.IsFalse(Parsek.Patches.GhostTrackingStationSelection.HasSelectedGhost,
+                    "Esc on the ghost popup should clear the ghost selection, as its Close button does");
+
                 Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-done");
                 yield return null;
 
@@ -6230,7 +6241,7 @@ namespace Parsek.InGameTests
 
                 ParsekLog.Info("TestRunner",
                     string.Format(CultureInfo.InvariantCulture,
-                        "TrackingStationGhostRowAndIconClick_OpenPopup: ghostPid={0} rowFrames={1} reclickFrames={2} iconFrames={3}",
+                        "TrackingStationGhostRowAndIconClick_OpenPopup: ghostPid={0} rowFrames={1} reclickFrames={2} iconFrames={3} escClosed=true",
                         ghostPid, rowFrames, reclickFrames, iconFrames));
             }
         }
