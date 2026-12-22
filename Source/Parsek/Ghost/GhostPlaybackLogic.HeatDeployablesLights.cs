@@ -226,12 +226,14 @@ namespace Parsek
             float[] segmentKeys = null;
             int segment = 0;
             float segmentU = 0f;
+            bool[] shared = info.sharedTransforms;
 
             for (int i = 0; i < info.transforms.Count; i++)
             {
                 var ts = info.transforms[i];
                 if (ts.t == null) continue;
                 applied = true;
+                if (shared != null && shared[i]) continue;
 
                 if (atStowed)
                 {
@@ -276,6 +278,8 @@ namespace Parsek
             if (applied)
             {
                 info.deployFraction = fraction;
+                if (shared != null)
+                    WriteSharedDeployTransforms(info);
                 ApplyLookAtConstraints(info.lookAtConstraints);
             }
             return applied;
@@ -350,11 +354,18 @@ namespace Parsek
 
                 if (complete)
                 {
+                    EndDeployClipMotion(state, info);
                     info.transitionActive = false;
                     info.transitionDurationSeconds = double.NaN;
                     info.deployFraction = info.transitionTargetFraction;
                     info.currentDeployed = info.transitionTargetFraction >= 0.5f;
                     active.RemoveAt(i);
+                    // The clip that ended no longer covers a sibling's on a transform both carry.
+                    if (info.sharedTransforms != null)
+                    {
+                        WriteSharedDeployTransforms(info);
+                        ApplyLookAtConstraints(info.lookAtConstraints);
+                    }
                 }
             }
         }
@@ -367,12 +378,22 @@ namespace Parsek
                 foreach (var kvp in state.deployableInfos)
                 {
                     if (kvp.Value == null) continue;
-                    kvp.Value.transitionActive = false;
-                    kvp.Value.transitionDurationSeconds = double.NaN;
-                    kvp.Value.transitionEventUT = double.NaN;
+                    ClearDeployableTransition(kvp.Value);
+                    if (kvp.Value.clips == null) continue;
+                    List<DeployableGhostInfo> clips = kvp.Value.clips;
+                    for (int c = 0; c < clips.Count; c++)
+                        ClearDeployableTransition(clips[c]);
                 }
             }
             state?.activeDeployableTransitions?.Clear();
+        }
+
+        private static void ClearDeployableTransition(DeployableGhostInfo info)
+        {
+            info.transitionActive = false;
+            info.transitionDurationSeconds = double.NaN;
+            info.transitionEventUT = double.NaN;
+            info.poseReleasedUT = double.NaN;
         }
 
         #endregion
@@ -555,9 +576,11 @@ namespace Parsek
             DeployableGhostInfo info;
             if (!state.deployableInfos.TryGetValue(partPersistentId, out info))
                 return GhostPartEventOutcome.NoInfoForPart;
-            if (info?.transforms == null) return GhostPartEventOutcome.NoResolvedVisual;
-            return GhostPartEventOutcome.Applied;
+            return ClassifyDeployableApply(info);
         }
+
+        private static GhostPartEventOutcome ClassifyDeployableApply(DeployableGhostInfo info)
+            => info?.transforms == null ? GhostPartEventOutcome.NoResolvedVisual : GhostPartEventOutcome.Applied;
 
         internal static GhostPartEventOutcome ApplyDeployableStateWithOutcome(
             GhostPlaybackState state, PartEvent evt, bool deployed, bool immediate)
@@ -567,6 +590,14 @@ namespace Parsek
             if (precondition != GhostPartEventOutcome.Applied) return precondition;
 
             DeployableGhostInfo info = state.deployableInfos[evt.partPersistentId];
+            if (info.clips != null)
+            {
+                // Several deploy modules on the part: the event moves its own module's clip only.
+                info = SelectDeployableClip(info, evt.moduleIndex);
+                if (info == null) return GhostPartEventOutcome.NoInfoForPart;
+                precondition = ClassifyDeployableApply(info);
+                if (precondition != GhostPartEventOutcome.Applied) return precondition;
+            }
 
             // S6: ANY extend/retract opinion on a panel currently rendered broken un-hides it
             // first. The recorder emits DeployableRetracted on a repair precisely so this fires,

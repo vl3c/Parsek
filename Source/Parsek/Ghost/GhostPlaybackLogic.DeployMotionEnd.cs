@@ -26,6 +26,9 @@ namespace Parsek
         public bool deployed;
         /// <summary>The UT of the previous end-markable event of the same part; NaN when none.</summary>
         public double floorUT;
+        public int moduleIndex;
+        /// <summary>The same floor over the events of the same part and module, for a part with several clips.</summary>
+        public double moduleFloorUT;
     }
 
     internal static partial class GhostPlaybackLogic
@@ -130,12 +133,19 @@ namespace Parsek
             var schedule = new List<EndMarkedDeployEntry>();
             if (events == null) return schedule;
             Dictionary<uint, double> lastByPart = null;
+            Dictionary<ulong, double> lastByModule = null;
             for (int i = 0; i < events.Count; i++)
             {
                 PartEvent evt = events[i];
                 if (!TryClassifyEndMarkableDeployEvent(evt.eventType, out bool deployed)) continue;
-                if (lastByPart == null) lastByPart = new Dictionary<uint, double>();
+                if (lastByPart == null)
+                {
+                    lastByPart = new Dictionary<uint, double>();
+                    lastByModule = new Dictionary<ulong, double>();
+                }
                 double floor = lastByPart.TryGetValue(evt.partPersistentId, out double prev) ? prev : double.NaN;
+                ulong moduleKey = FlightRecorder.EncodeEngineKey(evt.partPersistentId, evt.moduleIndex);
+                double moduleFloor = lastByModule.TryGetValue(moduleKey, out double prevOfModule) ? prevOfModule : double.NaN;
                 schedule.Add(new EndMarkedDeployEntry
                 {
                     eventIndex = i,
@@ -143,8 +153,11 @@ namespace Parsek
                     partPersistentId = evt.partPersistentId,
                     deployed = deployed,
                     floorUT = floor,
+                    moduleIndex = evt.moduleIndex,
+                    moduleFloorUT = moduleFloor,
                 });
                 lastByPart[evt.partPersistentId] = evt.ut;
+                lastByModule[moduleKey] = evt.ut;
             }
             return schedule;
         }
@@ -165,9 +178,12 @@ namespace Parsek
 
         /// <summary>
         /// Pure: the floor of a recorded event, looked up by UT, part and direction; NaN when the
-        /// schedule does not hold it (a hand-built event, a null schedule).
+        /// schedule does not hold it (a hand-built event, a null schedule). With
+        /// <paramref name="perModule"/> (a part with several clips) the module must match too and
+        /// the floor is that module's own previous event.
         /// </summary>
-        internal static double FindEndMarkedFloorUT(List<EndMarkedDeployEntry> schedule, PartEvent evt, bool deployed)
+        internal static double FindEndMarkedFloorUT(
+            List<EndMarkedDeployEntry> schedule, PartEvent evt, bool deployed, bool perModule = false)
         {
             if (schedule == null || schedule.Count == 0) return double.NaN;
             int lo = 0, hi = schedule.Count;
@@ -179,8 +195,9 @@ namespace Parsek
             }
             for (int i = lo; i < schedule.Count && schedule[i].eventUT == evt.ut; i++)
             {
-                if (schedule[i].partPersistentId == evt.partPersistentId && schedule[i].deployed == deployed)
-                    return schedule[i].floorUT;
+                if (schedule[i].partPersistentId != evt.partPersistentId || schedule[i].deployed != deployed) continue;
+                if (!perModule) return schedule[i].floorUT;
+                if (schedule[i].moduleIndex == evt.moduleIndex) return schedule[i].moduleFloorUT;
             }
             return double.NaN;
         }
@@ -286,11 +303,16 @@ namespace Parsek
             foreach (var kvp in infos)
             {
                 DeployableGhostInfo info = kvp.Value;
-                if (!IsEndMarkedDeployable(info)) continue;
-                horizon = Math.Max(horizon, Math.Max(info.extendMotionSeconds, info.retractMotionSeconds));
+                horizon = Math.Max(horizon, LongestEndMarkedMotionSeconds(info));
+                if (info?.clips == null) continue;
+                for (int c = 0; c < info.clips.Count; c++)
+                    horizon = Math.Max(horizon, LongestEndMarkedMotionSeconds(info.clips[c]));
             }
             return Math.Min(horizon, MaxEndMarkedMotionSeconds);
         }
+
+        private static double LongestEndMarkedMotionSeconds(DeployableGhostInfo info)
+            => IsEndMarkedDeployable(info) ? Math.Max(info.extendMotionSeconds, info.retractMotionSeconds) : 0.0;
 
         private static double ResolveEndMarkedHorizonSeconds(GhostPlaybackState state)
         {
@@ -343,7 +365,8 @@ namespace Parsek
             }
 
             float startFraction = EndMarkedStartFraction(info, evt.ut);
-            double floor = FindEndMarkedFloorUT(state.endMarkedDeploySchedule, evt, deployed);
+            double floor = FindEndMarkedFloorUT(
+                state.endMarkedDeploySchedule, evt, deployed, perModule: info.clips != null);
             EndMarkedTransitionPlan plan = PlanEndMarkedTransition(
                 evt.ut, deployed, startFraction, floor, EndMarkedMotionSecondsFor(info, deployed));
             if (plan.alreadyThere)
@@ -370,6 +393,8 @@ namespace Parsek
             info.transitionDurationSeconds = plan.durationSeconds;
             info.transitionEventUT = eventUT;
             info.currentDeployed = deployed;
+            if (info.clips != null)
+                ReleaseSameLayerClips(state, info, plan.startUT, eventUT);
             if (state.activeDeployableTransitions == null)
                 state.activeDeployableTransitions = new List<DeployableGhostInfo>();
             if (!state.activeDeployableTransitions.Contains(info))
@@ -397,27 +422,34 @@ namespace Parsek
             {
                 EndMarkedDeployEntry entry = schedule[i];
                 if (entry.eventUT > currentUT + horizon) break;
-                if (!state.deployableInfos.TryGetValue(entry.partPersistentId, out DeployableGhostInfo info)
-                    || !IsEndMarkedDeployable(info))
-                    continue;
+                if (!state.deployableInfos.TryGetValue(entry.partPersistentId, out DeployableGhostInfo info)) continue;
+                double floorUT = entry.floorUT;
+                if (info?.clips != null)
+                {
+                    info = SelectDeployableClip(info, entry.moduleIndex);
+                    floorUT = entry.moduleFloorUT;
+                }
+                if (!IsEndMarkedDeployable(info)) continue;
                 if (info.transitionActive && info.transitionEventUT == entry.eventUT) continue;
                 if (info.breakSubtreeHidden) continue;
 
                 EndMarkedTransitionPlan plan = PlanEndMarkedTransition(
                     entry.eventUT, entry.deployed, EndMarkedStartFraction(info, entry.eventUT),
-                    entry.floorUT, EndMarkedMotionSecondsFor(info, entry.deployed));
+                    floorUT, EndMarkedMotionSecondsFor(info, entry.deployed));
                 if (plan.alreadyThere || plan.startUT > currentUT) continue;
 
                 ArmEndMarkedTransition(state, info, plan, entry.eventUT, entry.deployed);
                 armed++;
-                ParsekLog.VerboseRateLimited("GhostVisual", $"deploy-motion-end-{recIdx}-{entry.partPersistentId}",
+                ParsekLog.VerboseRateLimited("GhostVisual", info.clips == null
+                        ? $"deploy-motion-end-{recIdx}-{entry.partPersistentId}"
+                        : $"deploy-motion-end-{recIdx}-{entry.partPersistentId}-{entry.moduleIndex}",
                     string.Format(CultureInfo.InvariantCulture,
                         "Deploy motion armed ahead of its event: rec={0} pid={1} target={2} start={3:F2} end={4:F2} " +
-                        "duration={5:F2}s floor={6} at={7:F2}",
+                        "duration={5:F2}s floor={6} at={7:F2} midx={8}",
                         recIdx, entry.partPersistentId, entry.deployed ? "deployed" : "stowed",
                         plan.startUT, entry.eventUT, plan.durationSeconds,
-                        double.IsNaN(entry.floorUT) ? "none" : entry.floorUT.ToString("F2", CultureInfo.InvariantCulture),
-                        currentUT), 5.0);
+                        double.IsNaN(floorUT) ? "none" : floorUT.ToString("F2", CultureInfo.InvariantCulture),
+                        currentUT, entry.moduleIndex), 5.0);
             }
         }
     }

@@ -641,8 +641,10 @@ namespace Parsek
                 // one family is still the right duration for the family that does resolve. The
                 // key is per PART, so a multi-family part is last-write-wins - bounded by the
                 // [0.25, 30] s clamp, and the family that actually resolves samples last.
-                animationClipLengthCache[partKey] =
-                    GhostPlaybackLogic.ClampDeployableClipSeconds(state.length);
+                float clipSeconds = GhostPlaybackLogic.ClampDeployableClipSeconds(state.length);
+                animationClipLengthCache[partKey] = clipSeconds;
+                // Per clip too: a part with several deploy modules reads each clip's own length.
+                animationClipLengthCache[ClipLengthKey(partKey, animName)] = clipSeconds;
 
                 var allTransforms = tempClone.GetComponentsInChildren<Transform>(true);
 

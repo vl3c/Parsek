@@ -153,14 +153,17 @@ namespace Parsek.Tests
             => Assert.Equal((ModPartStateRead)expected, Row(module).Classify(raw));
 
         [Fact]
-        public void OneModuleOwnsAFamily_AndAStockModuleOfTheFamilyComesFirst()
+        public void AFamilyOwnership_AndAStockModuleOfTheFamilyComesFirst()
         {
             bool Owns(int index, bool stockDeploy, params string[] names)
                 => ModPartModuleTable.TryGetOwningRow(names, index, stockDeploy, out _);
 
             Assert.True(Owns(1, false, "ModuleAnimateGeneric", "ModuleDeployableHabitat"));
             Assert.False(Owns(1, true, "ModuleDeployableSolarPanel", "ModuleDeployableHabitat"));
-            Assert.False(Owns(1, false, "ModuleDeployableHabitat", "ModuleCurvedSolarPanel"));
+            // Every deploy module owns its own clip; of the other families only the first does.
+            Assert.True(Owns(0, false, "ModuleDeployableHabitat", "ModuleCurvedSolarPanel"));
+            Assert.True(Owns(1, false, "ModuleDeployableHabitat", "ModuleCurvedSolarPanel"));
+            Assert.False(Owns(1, false, "ModuleMultiJettison", "ModuleMultiJettison"));
             Assert.True(Owns(0, false, "ModuleMultiJettison"));
             Assert.False(Owns(1, false, "ModuleJettison", "ModuleMultiJettison"));
             Assert.True(Owns(0, false, "ModuleAdvancedColorChanger"));
@@ -319,6 +322,27 @@ namespace Parsek.Tests
             // The recorder saw the switch, so the ghost ramps from it.
             Assert.Equal(1f, side.Events()[1].value);
             Assert.All(side.Events(), e => Assert.Equal(Pid, e.partPersistentId));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TwoDeployModules_RecordEachUnderItsOwnIndex_AndOneSpin(bool background)
+        {
+            var first = Module<CentrifugeStub>("ModuleDeployableCentrifuge");
+            var second = Module<CentrifugeStub>("ModuleDeployableCentrifuge");
+            Vessel v = MakeVessel(RingPart, first, second);
+            Side side = background ? BackgroundSide(v) : ActiveSide(v);
+            second.Deployed = second.Rotating = true;
+            side.Poll(1010.0);
+            first.Deployed = first.Rotating = true;
+            side.Poll(1020.0);
+            Assert.Equal(new[]
+            {
+                (PartEventType.DeployableExtended, 1010.0, 1), (PartEventType.DeployableExtended, 1020.0, 0),
+                (PartEventType.ModuleSpinStarted, 1020.0, 0),
+            }, side.Events().Select(e => (e.eventType, e.ut, e.moduleIndex)));
+            Assert.Equal(new[] { 0, 1 }, ModPartModulePoll.ReadDeployModules(v.parts[0]).Select(m => m.Key));
         }
 
         [Theory]
