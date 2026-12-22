@@ -776,7 +776,7 @@ namespace Parsek.Tests
             var decision = KerbalDeathRepPenalty.Decide(
                 new[] { KerbalEndState.Dead }, new[] { loss }, "rec", 50);
             Assert.True(decision.Emit);
-            Assert.Equal(CaptureSequence.Unsequenced, decision.CaptureSequence);
+            Assert.Equal(CaptureSequence.Unsequenced, decision.Losses[0].CaptureSequence);
         }
 
         private static GameAction RepExchange(string id, double ut, float taken, long seq,
@@ -901,7 +901,7 @@ namespace Parsek.Tests
             var decision = KerbalDeathRepPenalty.Decide(
                 new[] { KerbalEndState.Dead }, new[] { loss }, "rec", 50);
             Assert.True(decision.Emit);
-            Assert.Equal(42, decision.CaptureSequence);
+            Assert.Equal(42, decision.Losses[0].CaptureSequence);
         }
     }
 }

@@ -153,6 +153,8 @@ Not released yet.
   first, for example after a rewind. (WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE)
 - **A flight that Parsek splits into pieces is no longer charged a second launch cost** when it
   lost funds on the way, for example to a contract penalty. (SPLIT-FILES-FALSE-VESSEL-BUILD)
+- **When several kerbals die at different moments of a flight, each loss of reputation is kept,**
+  and a Re-Fly that saves them all gives all of it back. (ONE-DEATH-PENALTY-PER-FLIGHT)
 
 ### Rewind
 

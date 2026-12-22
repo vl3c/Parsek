@@ -281,7 +281,7 @@ namespace Parsek
             build.KerbalCount = kerbalActions.Count;
 
             // 3d. The reputation penalty stock already applied for a crew death on this
-            // recording (one row per vessel loss, magnitude read off the captured
+            // recording (one row per captured loss, magnitude read off the captured
             // VesselLoss event - never synthesized). Separate producer: see the method's
             // docstring for why it must not ride inside CreateKerbalAssignmentActions.
             var deathRepActions = BuildKerbalDeathRepPenaltyActions(
