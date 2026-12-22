@@ -229,7 +229,7 @@ Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled D
 
 | Module (parts) | Recorded as | On the ghost |
 | --- | --- | --- |
-| `DMModuleScienceAnimate` and `DMUniversalStorageScience` (GoreSat, imaging platform, magnetometer boom, RPWS, telescope, Universal Storage 2 parts) | `IsDeployed`: DeployableExtended / DeployableRetracted | the `animationName` clip, its colours included |
+| `DMModuleScienceAnimate` and `DMUniversalStorageScience` (GoreSat, imaging platform, magnetometer boom, RPWS, telescope, Universal Storage 2 parts) | `IsDeployed`: DeployableExtended / DeployableRetracted | the `animationName` clip, its colours included, and the bay clip of a Universal Storage part |
 | a module with `oneWayAnimation` (`dmDAN`, `dmsurfacelaser`, `dmXRay`, `dmbioDrill` with either of its two drill clips) | ModuleClipPlayed, value -1, once at the clip's start | the clip runs once and holds its last pose |
 | sample clips (`sampleAnim`, `indicatorAnim`: drill, solar collector, rover goo and materials bays) | ModuleClipPlayed, value = `experimentNumber` / `experimentLimit` | the clip goes to that level |
 | `DMReconScope` | the deploy events | doors, then the scope turning; its turn ends before the doors close |
@@ -245,27 +245,27 @@ Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled D
 
 NEVER read `IScalarModule.OnStop` on `DMSoilMoisture` or `DMUniversalStorageSoilMoisture`: the getter returns itself, and the stack overflow kills KSP. `ModPartMember.IsForbidden` refuses that member by name for every module.
 
-**Waiting for SECOND-ANIMATION-OF-A-PART.** A ghost part holds one deploy clip today. These parts have two deploying modules, or one module that also plays a bay door clip, so they are not recorded and their ghosts stay folded; `WaitsForSecondClip` and the one-owner rule of `TryGetOwningRow` keep the table off them (a bay clip logs `deploys two clips; it is not recorded yet`). All are the first Universal Storage's versions, whose models come from that mod:
+**Parts of the first Universal Storage.** Their wedge model and its bay clip `Take 001` come from that mod, and the instrument sits inside. Read from the mod's code; that mod is not on this PC, so the length of the bay clip is not known and nothing here was seen.
 
-| Part | Module index, type | Clips |
+One module, two clips (`secondClipField`: `bayAnimation`, or `USBayAnimation` on `DMAsteroidScanner`; the mod plays it only with `USScience = true`, and so does Parsek). Both clips start with the deploy at the module's speed. On the way back a door shorter than the instrument's clip waits and closes during the last part of it, so both end together; a door that is not shorter starts back at once with it. One event moves both: the ghost has one motion as long as the longer clip, and `DeployClipSpan` says which part of it each clip takes. A model without the bay clip keeps the instrument's (one log line).
+
+| Part | Module index, type | Instrument clip (seconds at speed 1) |
 | --- | --- | --- |
-| `dmUSAccGrav` | 2 and 3, `DMModuleScienceAnimate` | both `US_Enviro_Deploy` and bay `Take 001` |
-| `dmUSPresTemp` | 2 and 3, `DMModuleScienceAnimate` | both `Take 001` |
-| `dmUSAsert` | 2, `DMAsteroidScanner` | `dishDeploy`, bay `Take 001` (`USBayAnimation`) |
-| `dmUSAtmosSense` | 0, `DMModuleScienceAnimate` | `atmosDeploy`, bay `Take 001` |
-| `dmUSGoo` | 0, `DMModuleScienceAnimate` | `RollingTop`, bay `Take 001`, looper `RollingGoo` |
-| `dmUSMat` | 0, `DMModuleScienceAnimate` | `matBayDoors`, bay `Take 001` |
-| `dmUSGoreSat` | 0, `DMModuleScienceAnimate` | `USshutterDeploy`, bay `Take 001` |
-| `dmUSImagingPlatform` | 2, `DMModuleScienceAnimate` | `Deploy`, bay `Take 001` |
-| `dmUSMagBoom` | 1, `DMModuleScienceAnimate` | `magBoom`, bay `Take 001` |
-| `USRPWS` | 0, `DMModuleScienceAnimate` | `rpwsAnimation`, bay `Take 001` |
-| `dmUSScope` | 1, `DMModuleScienceAnimate` | `scopeShutter`, bay `Take 001` |
-| `dmUSSoilMoisture` | 0, `DMSoilMoisture` | `Deploy`, bay `Take 001` |
-| `dmUSSolarParticles` | 0, `DMSolarCollector` | `collectorDeploy`, bay `Take 001` |
+| `dmUSAsert` | 2, `DMAsteroidScanner` (its other two modules deploy nothing) | `dishDeploy` 5.6 |
+| `dmUSAtmosSense` | 0, `DMModuleScienceAnimate` | `atmosDeploy` 6.0 |
+| `dmUSGoo` | 0, `DMModuleScienceAnimate` | `RollingTop` 3.0, and the looper `RollingGoo` 4.0 at 2.5 times the speed while deployed; its last turn is finished after the retract |
+| `dmUSMat` | 0, `DMModuleScienceAnimate` | `matBayDoors` 2.5 |
+| `dmUSGoreSat` | 0, `DMModuleScienceAnimate` | `USshutterDeploy` 6.2 |
+| `dmUSImagingPlatform` | 2, `DMModuleScienceAnimate` | `Deploy` 6.2 |
+| `dmUSMagBoom` | 1, `DMModuleScienceAnimate` | `magBoom` 10.0, `animSpeed` 2 |
+| `USRPWS` | 0, `DMModuleScienceAnimate` | `rpwsAnimation` 6.8, `animSpeed` 1.5 |
+| `dmUSScope` | 1, `DMModuleScienceAnimate` | `scopeShutter` 6.2 |
+| `dmUSSoilMoisture` | 0, `DMSoilMoisture` | `Deploy` 7.1; the arm unwinds before either clip runs back |
+| `dmUSSolarParticles` | 0, `DMSolarCollector` | `collectorDeploy` 5.3, and `collectorLoop` |
 
-Every one saves `IsDeployed` as True / False, and clip time 1 is the deployed end.
+Two modules, one clip. `dmUSAccGrav` (modules 2 and 3, `US_Enviro_Deploy` 1.5 with the bay) and `dmUSPresTemp` (2 and 3, both on `Take 001`) save an `IsDeployed` per sensor. Taking a reading with the second sensor deploys the first and sets the second's flag without playing anything. A retract of either sensor folds the shared clip at once and clears only its own flag: the bay does not wait for the other. On load any set flag poses the bay open. So the first module owns the clip (`TryGetOwningRow`) and stands deployed while any flag is set and the clip's playing speed, which keeps the last command, is not below 0. In a start snapshot two flags that differ give no opinion, and the start seed, read live, decides.
 
-Not replayed: the looper clips of Universal Storage parts; the anomaly scanner's found lamp and its camera aim; the asteroid scanner's green lamp and its aim at the target (the ghost keeps searching under the yellow lamp); the score lamps of the seismic parts; the film canisters the recon scopes drop; the drill emptying its sample (the fill clip plays backwards instead); the reversed hammer clip on an asteroid; the 0.75 s delay before a broken signals dish hides its objects. A dish deployed through its antenna module starts late, because the mod flips `IsDeployed` near the end of that motion. One-shot clips, loops and turning parts stand still on Space Center ghosts, like centrifuges. `dmSeismicPod` has no clip.
+Not replayed: the needles and rotors of `DMEnviroSensor` (a live sensor value); a small jump when a part whose bay clip is the longer one is reversed half way; the anomaly scanner's found lamp and its camera aim; the asteroid scanner's green lamp and its aim at the target (the ghost keeps searching under the yellow lamp); the score lamps of the seismic parts; the film canisters the recon scopes drop; the drill emptying its sample (the fill clip plays backwards instead); the reversed hammer clip on an asteroid; the 0.75 s delay before a broken signals dish hides its objects. A dish deployed through its antenna module starts late, because the mod flips `IsDeployed` near the end of that motion. One-shot clips, loops and turning parts stand still on Space Center ghosts, like centrifuges. `dmSeismicPod` has no clip.
 
 Known conflicts, both outside Parsek: CKAN marks the mod as conflicting with ForScience; and its soil moisture sensor is reported to crash the VAB with KSPCommunityFixes 1.41.x (the getter above).
 

@@ -139,6 +139,7 @@ namespace Parsek.Tests
         [InlineData("DMRoverGooMat", SampleSlot, "sampleAnim")]
         [InlineData("DMModuleScienceAnimate", 0, "animationName")]
         [InlineData("DMModuleScienceAnimate", IndicatorSlot, "indicatorAnim")]
+        [InlineData("DMModuleScienceAnimate", ExtraSlot, "looperAnimation")]
         [InlineData("DMAsteroidScanner", 0, "yellowLight")]
         [InlineData("DMSeismicHammer", 0, "hammerAnimation")]
         public void AClipKeepsItsSlot(string module, int slot, string field)
@@ -301,49 +302,230 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------- parts with two deploy clips
 
-        // A ghost part has one deploy pose: a part whose deploy plays two clips, or whose clip two
-        // modules share, is left alone on every side (todo SECOND-ANIMATION-OF-A-PART).
-        [Fact]
-        public void APartWithASecondDeployClip_IsNeitherRecordedNorSeeded()
+        // One state moves both clips, so one event does (todo DMAGIC-SCIENCE-REPLAY).
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void APartWithABayDoorToo_RecordsOneEventForBothClips(bool background)
         {
             var module = Module<BayStub>("DMModuleScienceAnimate");
             module.animationName = "scopeShutter";
             module.bayAnimation = "Take 001";
+            module.looperAnimation = "RollingGoo";
+            module.USScience = true;
+            Vessel v = MakeVessel("dmUSScope", Module<ScienceStub>("ModuleCommand"), module);
+            Side side = background ? BackgroundSide(v) : ActiveSide(v);
+            side.Poll(1005.0);
             module.IsDeployed = true;
-            Vessel v = MakeVessel("dmUSScope", module);
-            Assert.Null(ModPartModulePoll.Cache(v, "Recorder"));
-            Assert.Contains(logLines, l => l.Contains("deploys two clips"));
+            side.Poll(1010.0);
+            side.Poll(1011.0);
+            module.IsDeployed = false;
+            side.Poll(1020.0);
+            Assert.Equal(new[]
+            {
+                (PartEventType.DeployableExtended, 1010.0, 1), (PartEventType.DeployableRetracted, 1020.0, 1),
+            }, side.Events().Select(e => (e.eventType, e.ut, e.moduleIndex)));
+
+            module.IsDeployed = true;
             var sets = new PartTrackingSets();
             ModPartModulePoll.SeedPart(v.parts[0], sets, "Recorder");
-            Assert.Empty(PartStateSeeder.EmitSeedEvents(sets, Names, 1000.0, "Recorder"));
-            Assert.False(ModPartModulePoll.OwnsDeploy(v.parts[0]));
-
-            module.bayAnimation = "";
-            Assert.NotNull(ModPartModulePoll.Cache(v, "Recorder"));
-
-            Assert.False(ModPartModulePoll.WaitsForSecondClip(DeployRow("DMAsteroidScanner"), new AsertBay()));
-            Assert.True(ModPartModulePoll.WaitsForSecondClip(
-                DeployRow("DMAsteroidScanner"), new AsertBay { USBayAnimation = "Take 001" }));
+            Assert.Equal(PartEventType.DeployableExtended,
+                Assert.Single(PartStateSeeder.EmitSeedEvents(sets, Names, 1000.0, "Recorder")).eventType);
+            Assert.True(ModPartModulePoll.OwnsDeploy(v.parts[0]));
         }
 
         [Fact]
-        public void TwoModulesOnOneClip_OwnNothing()
+        public void TheSecondClip_IsTheOneTheModuleNames_AndOnlyWithItsFlag()
+        {
+            ModPartModuleRow science = DeployRow("DMModuleScienceAnimate"), scanner = DeployRow("DMAsteroidScanner");
+            var module = new BayStub { bayAnimation = "Take 001" };
+            Assert.Null(ModPartModulePoll.ResolveSecondClip(science, module));
+            module.USScience = true;
+            Assert.Equal("Take 001", ModPartModulePoll.ResolveSecondClip(science, module));
+            module.bayAnimation = "";
+            Assert.Null(ModPartModulePoll.ResolveSecondClip(science, module));
+
+            Assert.Equal("Take 001", ModPartModulePoll.ResolveSecondClip(
+                scanner, new AsertBay { USBayAnimation = "Take 001", USScience = true }));
+            Assert.Null(ModPartModulePoll.ResolveSecondClip(scanner, new AsertBay { USBayAnimation = "Take 001" }));
+            Assert.Null(ModPartModulePoll.ResolveSecondClip(DeployRow(ModPartModuleTable.HabitatModuleName), module));
+        }
+
+        [Fact]
+        public void TheLooper_IsTheLastSlot_AndRunsWithTheDeployAtTheModulesSpeed()
+        {
+            ModPartModuleRow row = DeployRow("DMModuleScienceAnimate");
+            Assert.Equal(ExtraSlot, row.clips.Length - 1);
+            ModClipRow looper = row.clips[ExtraSlot];
+            Assert.Equal((ModClipKind.DeployLoop, true), (looper.kind, looper.startsWithDeploy));
+            var module = new BayStub { looperAnimation = "RollingGoo" };
+            Assert.False(ModPartModulePoll.TryResolveClip(row, looper, module, out _));
+            module.USScience = true;
+            Assert.True(ModPartModulePoll.TryResolveClip(row, looper, module, out string name));
+            Assert.Equal("RollingGoo", name);
+            Assert.Equal(1.6f, GhostVisualBuilder.ResolveModPartClipSeconds(4f, looper.speedField, looper.speed, module), 1e-4f);
+        }
+
+        [Fact]
+        public void AShorterDoor_OpensFirst_AndClosesLast()
+        {
+            float total = GhostPlaybackLogic.SpanTwoClips(6f, 1.5f, out DeployClipSpan main, out DeployClipSpan door);
+            Assert.Equal(6f, total);
+            foreach (bool back in new[] { false, true })
+            {
+                Assert.Equal(0.25f, GhostPlaybackLogic.ClipFraction(main, 0.25f, back), 1e-4f);
+                Assert.Equal(0f, GhostPlaybackLogic.ClipFraction(door, 0f, back), 1e-4f);
+                Assert.Equal(0.5f, GhostPlaybackLogic.ClipFraction(door, 0.125f, back), 1e-4f);
+                Assert.Equal(1f, GhostPlaybackLogic.ClipFraction(door, 0.25f, back), 1e-4f);
+                Assert.Equal(1f, GhostPlaybackLogic.ClipFraction(door, 0.9f, back), 1e-4f);
+            }
+        }
+
+        [Fact]
+        public void ALongerDoor_StartsAndStartsBackWithTheInstrument()
+        {
+            float total = GhostPlaybackLogic.SpanTwoClips(1f, 4f, out DeployClipSpan main, out DeployClipSpan door);
+            Assert.Equal(4f, total);
+            Assert.Equal(0.5f, GhostPlaybackLogic.ClipFraction(door, 0.5f, true), 1e-4f);
+            // Out: done after its own second. Back: starts at once and waits folded.
+            Assert.Equal(0.5f, GhostPlaybackLogic.ClipFraction(main, 0.125f, false), 1e-4f);
+            Assert.Equal(1f, GhostPlaybackLogic.ClipFraction(main, 0.5f, false), 1e-4f);
+            Assert.Equal(1f, GhostPlaybackLogic.ClipFraction(main, 1f, true), 1e-4f);
+            Assert.Equal(0.5f, GhostPlaybackLogic.ClipFraction(main, 0.875f, true), 1e-4f);
+            Assert.Equal(0f, GhostPlaybackLogic.ClipFraction(main, 0.5f, true), 1e-4f);
+        }
+
+        [Fact]
+        public void TwoEqualClips_AndAClipAlone_TakeTheWholeMotion()
+        {
+            Assert.Equal(3f, GhostPlaybackLogic.SpanTwoClips(3f, 3f, out DeployClipSpan first, out DeployClipSpan second));
+            Assert.Equal((0f, 0f), (first.share, second.share));
+            Assert.Equal(0.4f, GhostPlaybackLogic.ClipFraction(default, 0.4f, true));
+            Assert.Equal(3f, GhostPlaybackLogic.SpanTwoClips(3f, 0f, out first, out second));
+            Assert.Equal((0f, 0f), (first.share, second.share));
+        }
+
+        // ------------------------------------------------------------- parts with one clip two modules play
+
+        [Fact]
+        public void OfTwoModulesOnOneClip_TheFirstOwnsIt()
         {
             var names = new List<string>
             {
                 "DMEnviroSensor", "DMEnviroSensor", "DMModuleScienceAnimate", "DMModuleScienceAnimate",
             };
-            Assert.False(ModPartModuleTable.TryGetOwningRow(names, 2, ModPartStateFamily.Deploy, false, out _));
+            Assert.True(ModPartModuleTable.TryGetOwningRow(names, 2, ModPartStateFamily.Deploy, false, out _));
             Assert.False(ModPartModuleTable.TryGetOwningRow(names, 3, ModPartStateFamily.Deploy, false, out _));
-            Assert.Null(GhostVisualBuilder.TryParseSnapshotPartBaseline(PartNode(
-                ("DMModuleScienceAnimate", "IsDeployed", "True"), ("DMXRayDiffract", "IsDeployed", "False"))));
+            // Modules with clips of their own still each own one.
+            names = new List<string> { ModPartModuleTable.HabitatModuleName, ModPartModuleTable.HabitatModuleName };
+            Assert.True(ModPartModuleTable.TryGetOwningRow(names, 0, ModPartStateFamily.Deploy, false, out _));
+            Assert.True(ModPartModuleTable.TryGetOwningRow(names, 1, ModPartStateFamily.Deploy, false, out _));
         }
 
-        private sealed class AsertBay { public string USBayAnimation; }
+        [Theory]
+        [InlineData(false, 1f, false)]
+        [InlineData(false, -1f, false)]
+        [InlineData(true, 1f, true)]
+        [InlineData(true, 0f, true)]
+        [InlineData(true, -1f, false)]
+        [InlineData(true, null, true)]
+        public void ASharedClip_StandsWhereItsLastCommandSentIt(bool anyFlag, float? speed, bool deployed)
+            => Assert.Equal(deployed ? ModPartStateRead.On : ModPartStateRead.Off,
+                ModPartModuleRow.SharedClipState(anyFlag, speed));
+
+        private static ScienceStub[] SensorPair(string firstClip = "Take 001", string secondClip = "Take 001")
+        {
+            var pair = new[] { Module<ScienceStub>("DMModuleScienceAnimate"), Module<ScienceStub>("DMModuleScienceAnimate") };
+            pair[0].animationName = firstClip;
+            pair[1].animationName = secondClip;
+            return pair;
+        }
+
+        /// <summary>The mod's own sequence on dmUSPresTemp: log with the second sensor (which has the
+        /// first open the bay), then close with the first, which leaves the second's flag set.</summary>
+        [Fact]
+        public void TheFirstSensorsRetract_FoldsTheBay_WithTheSecondsFlagStillSet()
+        {
+            ScienceStub[] pair = SensorPair();
+            float speed = 1f;
+            Vessel v = MakeVessel("dmUSPresTemp", pair);
+            ModPartModuleEntry owner = Assert.Single(ModPartModulePoll.Cache(v, "Recorder"));
+            Assert.Equal(0, owner.moduleIndex);
+            Assert.Single(owner.sharers);
+            Assert.Contains(logLines, l => l.Contains("Mod part clip 'Take 001'") && l.Contains("shared with 1 module(s)"));
+            owner.sharedClipSpeed = () => speed;
+
+            Assert.Equal(ModPartStateRead.Off, owner.ReadState());
+            pair[0].IsDeployed = pair[1].IsDeployed = true;
+            Assert.Equal(ModPartStateRead.On, owner.ReadState());
+            pair[0].IsDeployed = false;
+            speed = -1f;
+            Assert.Equal(ModPartStateRead.Off, owner.ReadState());
+            pair[0].IsDeployed = true;
+            speed = 1f;
+            Assert.Equal(ModPartStateRead.On, owner.ReadState());
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void EitherSensorOpeningTheBay_WritesOneEventUnderTheOwnersIndex(bool background)
+        {
+            ScienceStub[] pair = SensorPair();
+            Vessel v = MakeVessel("dmUSPresTemp", pair);
+            Side side = background ? BackgroundSide(v) : ActiveSide(v);
+            pair[1].IsDeployed = true;
+            side.Poll(1010.0);
+            pair[0].IsDeployed = true;
+            side.Poll(1011.0);
+            pair[0].IsDeployed = pair[1].IsDeployed = false;
+            side.Poll(1020.0);
+            Assert.Equal(new[]
+            {
+                (PartEventType.DeployableExtended, 1010.0, 0), (PartEventType.DeployableRetracted, 1020.0, 0),
+            }, side.Events().Select(e => (e.eventType, e.ut, e.moduleIndex)));
+            Assert.Equal(new[] { 0 }, ModPartModulePoll.ReadDeployModules(v.parts[0]).Select(m => m.Key));
+        }
+
+        [Fact]
+        public void ASecondModuleWithAnotherClip_DoesNotSpeakForTheFirst()
+        {
+            ScienceStub[] pair = SensorPair(secondClip: "otherClip");
+            ModPartModuleEntry owner = Assert.Single(ModPartModulePoll.Cache(MakeVessel("dmOther", pair), "Recorder"));
+            Assert.Null(owner.sharers);
+            Assert.Contains(logLines, l => l.Contains("Mod part clip 'Take 001'") && l.Contains("1 left out"));
+            pair[1].IsDeployed = true;
+            Assert.Equal(ModPartStateRead.Off, owner.ReadState());
+        }
+
+        [Theory]
+        [InlineData("True", "True", true)]
+        [InlineData("False", "False", false)]
+        [InlineData("False", "True", null)]
+        [InlineData("True", "False", null)]
+        public void ASnapshotOfASharedClip_SaysWhereItStands_OnlyWhenTheModulesAgree(
+            string first, string second, bool? expected)
+        {
+            // PartNode joins modules of one name; a part's two sensors are two nodes.
+            var part = new ConfigNode("PART");
+            foreach (string flag in new[] { first, second })
+            {
+                ConfigNode m = part.AddNode("MODULE");
+                m.AddValue("name", "DMModuleScienceAnimate");
+                m.AddValue("IsDeployed", flag);
+            }
+            SnapshotPartBaseline baseline = GhostVisualBuilder.TryParseSnapshotPartBaseline(part);
+            Assert.Equal(expected, baseline?.animateGenericDeployed);
+            Assert.Null(baseline?.deployModuleStates);
+        }
+
+        private sealed class AsertBay { public string USBayAnimation; public bool USScience; }
 
         internal sealed class BayStub : ScienceStub
         {
             public string bayAnimation;
+            public string looperAnimation;
+            public bool USScience;
         }
 
         // ------------------------------------------------------------- the break

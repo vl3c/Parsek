@@ -445,7 +445,13 @@ namespace Parsek
                 for (int r = 0; r < rows.Length; r++)
                     if (ModPartModuleTable.TryGetOwningRow(
                         names, i, rows[r].family, stockDeployFamily, out ModPartModuleRow row))
+                    {
                         ReadSnapshotModPartModule(modules[i], i, row, baseline, ref deploys);
+                        // Modules that share the clip and disagree do not say where it stands: no
+                        // opinion, and the recording's start seed, read live, decides.
+                        if (row.startMarked && !SharersAgree(modules, names, i, row))
+                            baseline.animateGenericDeployed = null;
+                    }
             }
             if (deploys == null) return;
             // The table's modules pose the part, not its ModuleAnimateGeneric.
@@ -455,6 +461,16 @@ namespace Parsek
             for (int i = 0; i < deploys.Count; i++)
                 if (deploys[i].Value.HasValue)
                     baseline.deployModuleStates.Add(new KeyValuePair<int, bool>(deploys[i].Key, deploys[i].Value.Value));
+        }
+
+        private static bool SharersAgree(
+            ConfigNode[] modules, List<string> names, int owner, ModPartModuleRow row)
+        {
+            ModPartStateRead state = row.ReadSaved(modules[owner]);
+            for (int i = owner + 1; i < modules.Length; i++)
+                if (ModPartModuleTable.IsStartMarkedDeploy(names[i]) && row.ReadSaved(modules[i]) != state)
+                    return false;
+            return true;
         }
 
         private static void ReadSnapshotModPartModule(

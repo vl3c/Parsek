@@ -20,12 +20,24 @@ namespace Parsek
         internal ModPartMember broken;
         /// <summary>The module's recorded clips (<see cref="ModPartModuleRow.clips"/>), or null.</summary>
         internal List<ModPartClipEntry> clips;
+        /// <summary>The part's other modules playing this module's deploy clip, each with its state
+        /// member; null for none (<see cref="ModPartModuleRow.SharedClipState"/>).</summary>
+        internal List<KeyValuePair<PartModule, ModPartMember>> sharers;
+        /// <summary>The shared clip's playing speed; null, or a null answer, when it cannot be read.</summary>
+        internal Func<float?> sharedClipSpeed;
 
         /// <summary>The module's state now. A broken part has no opinion of its deploy state.</summary>
         internal ModPartStateRead ReadState()
         {
             if (state == null) return ModPartStateRead.Unreadable;
             if (ReadBroken() == true) return ModPartStateRead.NoOpinion;
+            if (sharers != null)
+            {
+                bool any = row.Classify(state.ReadText(module)) == ModPartStateRead.On;
+                for (int i = 0; !any && i < sharers.Count; i++)
+                    any = row.Classify(sharers[i].Value.ReadText(sharers[i].Key)) == ModPartStateRead.On;
+                return ModPartModuleRow.SharedClipState(any, sharedClipSpeed?.Invoke());
+            }
             return row.WithPresence(row.Classify(state.ReadText(module)),
                 present != null ? present.ReadText(module) : null);
         }
@@ -139,13 +151,6 @@ namespace Parsek
                 {
                     if (!ModPartModuleTable.TryGetOwningRow(
                         names, m, rows[r].family, stockDeploy, out ModPartModuleRow row)) continue;
-                    if (WaitsForSecondClip(row, module))
-                    {
-                        ParsekLog.VerboseRateLimited(logTag, "mod-part-module-two-clips-" + row.moduleName,
-                            $"Mod part module {row.moduleName} on '{p.partInfo?.name ?? "unknown"}' " +
-                            $"pid={p.persistentId} deploys two clips; it is not recorded yet", 60.0);
-                        continue;
-                    }
                     ModPartModuleEntry entry = BuildEntry(module, row, out string failure);
                     if (entry == null)
                     {
@@ -162,11 +167,73 @@ namespace Parsek
                     if (spinFound) entry.spin = null;
                     spinFound |= entry.spin != null;
                     BindClipAnimations(p, entry.clips);
+                    BindSharers(p, names, entry, logTag);
                     if (result == null) result = new List<ModPartModuleEntry>();
                     result.Add(entry);
                 }
             }
         }
+
+        /// <summary>
+        /// Gives the owner of a clip several start-marked modules play the others' state members.
+        /// One that names another clip, or whose state cannot be read, is left out with a line.
+        /// </summary>
+        private static void BindSharers(Part p, List<string> names, ModPartModuleEntry entry, string logTag)
+        {
+            if (!entry.row.startMarked) return;
+            string clip = ModPartMember.ReadText(entry.module, entry.row.clipField);
+            int left = 0;
+            for (int m = entry.moduleIndex + 1; m < names.Count; m++)
+            {
+                if (!ModPartModuleTable.IsStartMarkedDeploy(names[m])
+                    || !ModPartModuleTable.TryGetRow(names[m], ModPartStateFamily.Deploy, out ModPartModuleRow row))
+                    continue;
+                PartModule module = p.Modules[m];
+                ModPartMember state = ModPartMember.Resolve(module, row.stateField);
+                if (state == null
+                    || !string.Equals(clip, ModPartMember.ReadText(module, row.clipField), StringComparison.Ordinal))
+                {
+                    left++;
+                    continue;
+                }
+                if (entry.sharers == null) entry.sharers = new List<KeyValuePair<PartModule, ModPartMember>>();
+                entry.sharers.Add(new KeyValuePair<PartModule, ModPartMember>(module, state));
+            }
+            if (entry.sharers != null) entry.sharedClipSpeed = BindClipSpeed(p, clip);
+            if (entry.sharers == null && left == 0) return;
+            ParsekLog.VerboseRateLimited(logTag, "mod-part-module-shared-clip-" + p.persistentId,
+                $"Mod part clip '{clip}' on '{p.partInfo?.name ?? "unknown"}' pid={p.persistentId} is " +
+                $"midx={entry.moduleIndex}'s: shared with {entry.sharers?.Count ?? 0} module(s), {left} left out, " +
+                $"speed={(entry.sharedClipSpeed != null ? "read" : "not readable")}", 60.0);
+        }
+
+        /// <summary>A reader of the clip's playing speed on the live model; null when the model has none.</summary>
+        private static Func<float?> BindClipSpeed(Part p, string clip)
+        {
+            try
+            {
+                AnimationState state = FindClipState(p, clip);
+                if (state == null) return null;
+                return () => ReadClipSpeed(state);
+            }
+            catch (Exception ex)
+            {
+                // The flags still answer; a part without a model must not stop the recorder.
+                ParsekLog.VerboseRateLimited("Recorder", "mod-part-clip-speed-" + clip,
+                    $"Mod part clip '{clip}': no animation to read ({ex.GetType().Name})", 60.0);
+                return null;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static AnimationState FindClipState(Part p, string clip)
+        {
+            Animation[] animations = p.FindModelAnimators(clip);
+            return animations != null && animations.Length > 0 && animations[0] != null ? animations[0][clip] : null;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float? ReadClipSpeed(AnimationState state) => state != null ? state.speed : (float?)null;
 
         /// <summary>
         /// Finds the animations of the play-once clips and notes which play already, so a clip
@@ -257,18 +324,26 @@ namespace Parsek
         internal static bool TryResolveClip(ModPartModuleRow row, ModClipRow clip, object module, out string clipName)
         {
             clipName = ModPartMember.ReadText(module, clip.clipField);
-            return !string.IsNullOrEmpty(clipName) && (!clip.oneWayOnly || IsOneWay(row, module));
+            return !string.IsNullOrEmpty(clipName) && (!clip.oneWayOnly || IsOneWay(row, module))
+                && (clip.flagGate == null || ReadsTrue(module, clip.flagGate));
         }
+
+        private static bool ReadsTrue(object module, string field)
+            => string.Equals(ModPartMember.ReadText(module, field), "True", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Whether the module only ever plays its clip once and never deploys.</summary>
         internal static bool IsOneWay(ModPartModuleRow row, object module)
-            => row.oneWayField != null && string.Equals(
-                ModPartMember.ReadText(module, row.oneWayField), "True", StringComparison.OrdinalIgnoreCase);
+            => row.oneWayField != null && ReadsTrue(module, row.oneWayField);
 
-        /// <summary>Whether the module's deploy plays two clips (<see cref="ModPartModuleRow.secondClipField"/>):
-        /// neither the recorders nor the ghost builder take it then.</summary>
-        internal static bool WaitsForSecondClip(ModPartModuleRow row, object module)
-            => !string.IsNullOrEmpty(ModPartMember.ReadText(module, row.secondClipField));
+        /// <summary>The second clip the module's deploy plays with its first
+        /// (<see cref="ModPartModuleRow.secondClipField"/>); null for none.</summary>
+        internal static string ResolveSecondClip(ModPartModuleRow row, object module)
+        {
+            if (row.secondClipField == null
+                || (row.secondClipFlag != null && !ReadsTrue(module, row.secondClipFlag))) return null;
+            string clip = ModPartMember.ReadText(module, row.secondClipField);
+            return string.IsNullOrEmpty(clip) ? null : clip;
+        }
 
         /// <summary>The level that means a held clip's end; 1 when the module names none.</summary>
         internal static float ResolveClipLimit(object module, ModClipRow clip)

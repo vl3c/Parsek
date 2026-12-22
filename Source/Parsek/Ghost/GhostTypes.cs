@@ -339,6 +339,20 @@ namespace Parsek
         public int appliedLevel = -1;
     }
 
+    /// <summary>
+    /// The part of a deploy motion one of its two clips takes, when a module plays two clips of
+    /// different lengths with one deploy (<see cref="GhostPlaybackLogic.ClipFraction"/>). The
+    /// default value is the whole motion.
+    /// </summary>
+    internal struct DeployClipSpan
+    {
+        /// <summary>The clip's length over the motion's; 0 (and 1) means all of it.</summary>
+        public float share;
+        /// <summary>On the way back the clip runs at once and then waits, instead of ending with the
+        /// longer one.</summary>
+        public bool backAtOnce;
+    }
+
     internal struct DeployableTransformState
     {
         public Transform t;
@@ -359,6 +373,8 @@ namespace Parsek
         public Vector3[] curvePos;
         public Quaternion[] curveRot;
         public Vector3[] curveScale;
+        /// <summary>Which part of the motion the transform's clip takes.</summary>
+        public DeployClipSpan span;
     }
 
     /// <summary>One material colour a deploy clip animates, at its stowed and deployed ends.</summary>
@@ -368,6 +384,7 @@ namespace Parsek
         public string property;
         public Color stowed;
         public Color deployed;
+        public DeployClipSpan span;
     }
 
     internal class DeployableGhostInfo
@@ -379,6 +396,11 @@ namespace Parsek
         // GhostPlaybackLogic.ClampDeployableClipSeconds. Unreadable clip -> the 3 s default, which
         // still animates rather than snapping.
         public float clipLengthSeconds = 3f;
+        /// <summary>The second clip of a module that deploys two (null for one), and the part of the
+        /// motion each takes.</summary>
+        public string secondClip;
+        public DeployClipSpan firstClipSpan;
+        public DeployClipSpan secondClipSpan;
         /// <summary>Where the transforms are RIGHT NOW along stowed(0) -&gt; deployed(1).</summary>
         public float deployFraction;
         /// <summary>True once the family has reached / is heading to the deployed end. The sun-tracking gate reads this.</summary>

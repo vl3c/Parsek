@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 namespace Parsek
@@ -36,8 +37,7 @@ namespace Parsek
                 if (fromTable)
                 {
                     if (!ModPartModuleTable.TryGetOwningRow(
-                            names, m, ModPartStateFamily.Deploy, false, out ModPartModuleRow row)
-                        || ModPartModulePoll.WaitsForSecondClip(row, prefab.Modules[m])) continue;
+                            names, m, ModPartStateFamily.Deploy, false, out ModPartModuleRow row)) continue;
                     module = new DeployClipModule
                     {
                         moduleIndex = m, row = row,
@@ -63,6 +63,68 @@ namespace Parsek
                 result.Add(module);
             }
             return result != null && !FlightRecorder.HasDedicatedAnimateHandler(prefab) ? result : null;
+        }
+
+        /// <summary>
+        /// Adds the second clip a module's deploy plays (<see cref="ModPartModuleRow.secondClipField"/>,
+        /// a bay door) to the first one's info: one event moves both, each over its own part of the
+        /// motion. A model without the clip keeps the first alone.
+        /// </summary>
+        private static DeployableGhostInfo AddSecondDeployClip(
+            DeployableGhostInfo info, Part prefab, PartModule module, ModPartModuleRow row, string firstClip,
+            Transform modelNode, uint persistentId, string partName)
+        {
+            string secondClip = ModPartModulePoll.ResolveSecondClip(row, module);
+            if (secondClip == null) return info;
+            string partKey = prefab.partInfo?.name ?? prefab.name;
+            // The part's own length key holds whichever clip was sampled last.
+            float firstSeconds = ResolveDeployableClipSeconds(ClipLengthKey(partKey, firstClip));
+            DeployableGhostInfo second = ResolveSampledStatesToDeployableInfo(
+                SampleModPartClipStates(prefab, secondClip, row.StowedTime, row.deployedTime),
+                modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
+            float secondSeconds = ResolveDeployableClipSeconds(ClipLengthKey(partKey, secondClip));
+            if (second == null)
+            {
+                LogModPartMiss(partName, persistentId, row.moduleName, $"second clip '{secondClip}' moves nothing");
+                if (info != null) info.clipLengthSeconds = firstSeconds;
+                return info;
+            }
+            if (info == null)
+            {
+                second.clipLengthSeconds = secondSeconds;
+                return second;
+            }
+            info.clipLengthSeconds = GhostPlaybackLogic.SpanTwoClips(
+                firstSeconds, secondSeconds, out DeployClipSpan firstSpan, out DeployClipSpan secondSpan);
+            int own = info.transforms.Count;
+            for (int i = 0; i < own; i++)
+            {
+                DeployableTransformState state = info.transforms[i];
+                state.span = firstSpan;
+                info.transforms[i] = state;
+            }
+            int shared = 0;
+            for (int i = 0; i < second.transforms.Count; i++)
+            {
+                DeployableTransformState state = second.transforms[i];
+                if (info.transforms.FindIndex(0, own, o => o.t == state.t) >= 0)
+                {
+                    shared++;
+                    continue;
+                }
+                state.span = secondSpan;
+                info.transforms.Add(state);
+            }
+            info.firstClipSpan = firstSpan;
+            info.secondClipSpan = secondSpan;
+            info.secondClip = secondClip;
+            ParsekLog.VerboseRateLimited("GhostVisual", $"deploy-second-clip-{partName}",
+                string.Format(CultureInfo.InvariantCulture,
+                    "    Two-clip deploy '{0}' pid={1}: module={2} '{3}' {4:F2}s transforms={5}, '{6}' {7:F2}s " +
+                    "transforms={8} (kept the first clip's on {9})",
+                    partName, persistentId, row.moduleName, firstClip, firstSeconds, own, secondClip, secondSeconds,
+                    info.transforms.Count - own, shared), 60.0);
+            return info;
         }
 
         /// <summary>
