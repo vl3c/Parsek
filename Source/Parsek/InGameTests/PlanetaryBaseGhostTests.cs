@@ -140,6 +140,8 @@ namespace Parsek.InGameTests
                     CompareWithGhost(real, prefab, what);
 
                     Press(deploy.module);
+                    // The light is cleared in its own Update, in no fixed order with the module's.
+                    yield return null;
                     yield return null;
                     InGameAssert.AreEqual(ModPartStateRead.Off, deploy.ReadState(), what + " reads folding");
                     InGameAssert.AreEqual(ModPartStateRead.Off, light.ReadState(), what + "'s light goes out with it");
