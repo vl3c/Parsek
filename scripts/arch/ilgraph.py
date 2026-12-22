@@ -1416,6 +1416,12 @@ def load_il(path):
     return _DISASSEMBLED[key][0].read_text(encoding="utf-8", errors="replace")
 
 
+def drop_disassembly():
+    """Delete the kept dumps now: a multiprocessing worker exits without the cleanup a process gets."""
+    while _DISASSEMBLED:
+        _DISASSEMBLED.popitem()[1][1].cleanup()
+
+
 _PARSED_CACHE = {}
 
 

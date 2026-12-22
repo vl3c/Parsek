@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import bisect
 import datetime
+import functools
 import html
 import json
 import re
@@ -620,6 +621,23 @@ def _base_names(text):
     return names
 
 
+BRACE_RE = re.compile(r"[{}]")
+
+
+def closing_braces(source):
+    """{offset of a `{`: offset of the `}` that closes it} over stripped source.
+
+    An unclosed `{` has no entry; a stray `}` closes nothing."""
+    closing = {}
+    opened = []
+    for match in BRACE_RE.finditer(source):
+        if match.group() == "{":
+            opened.append(match.start())
+        elif opened:
+            closing[opened.pop()] = match.start()
+    return closing
+
+
 def type_declarations(source):
     """Return one dict per type declaration in already-stripped source.
 
@@ -635,6 +653,7 @@ def type_declarations(source):
     declarations = []
     stack = []
     n = len(source)
+    closing = closing_braces(source)
     for match in TYPE_HEADER_RE.finditer(source):
         name = match.group("name")
         kind = match.group("kind")
@@ -671,17 +690,7 @@ def type_declarations(source):
         open_brace = source.find("{", j)
         if open_brace == -1:
             continue
-        depth = 0
-        k = open_brace
-        while k < n:
-            if source[k] == "{":
-                depth += 1
-            elif source[k] == "}":
-                depth -= 1
-                if depth == 0:
-                    break
-            k += 1
-        end = k + 1 if k < n else n
+        end = closing.get(open_brace, n - 1) + 1
         modifiers = set(re.findall(r"[a-z]+", match.group(0)[: match.start("kind") - start]))
         modifiers &= set(TYPE_MODIFIERS)
         declaration = {
@@ -701,6 +710,18 @@ def type_declarations(source):
         stack.append(len(declarations))
         declarations.append(declaration)
     return declarations
+
+
+@functools.lru_cache(maxsize=None)
+def scan_source(text):
+    """(stripped text, its newline drops, its type declarations) of one C# file's text.
+
+    The model, the IL facts' type table and the edge report each read every
+    source file; keyed by the text itself, one process scans a file once.
+    Callers must not change the result."""
+    drops = []
+    stripped = strip_comments_and_strings(text, drops)
+    return stripped, drops, type_declarations(stripped)
 
 
 # Words that can precede a member name in a declaration-shaped match but are
@@ -2203,12 +2224,11 @@ def build_model(source_root, rules, tooling, measure_sizes=True):
 
     stripped = {}
     newline_drops = {}
+    file_declarations = {}
     raw_lines = {}
     for rel_path, _module in assignments:
         text = (source_root / rel_path).read_text(encoding="utf-8-sig", errors="replace")
-        drops = []
-        stripped[rel_path] = strip_comments_and_strings(text, drops)
-        newline_drops[rel_path] = drops
+        stripped[rel_path], newline_drops[rel_path], file_declarations[rel_path] = scan_source(text)
         raw_lines[rel_path] = len(text.splitlines())
 
     declaring_modules = defaultdict(set)
@@ -2308,7 +2328,7 @@ def build_model(source_root, rules, tooling, measure_sizes=True):
     for rel_path, module in assignments:
         if module in tooling:
             continue
-        declarations = type_declarations(stripped[rel_path])
+        declarations = file_declarations[rel_path]
         declared_counts[rel_path] = len(declarations)
         file_references[rel_path] = file_type_references(stripped[rel_path], graph_names)
         line_at = line_index(stripped[rel_path], newline_drops[rel_path])
