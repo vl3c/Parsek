@@ -172,5 +172,110 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(RouteAnalysisStatus.UntrackedCargoGain, r.Status);
             Assert.Equal("Ore: 100.0 gained, 0.0 harvested", r.RejectDetail);
         }
+
+        // Launch empty; 100 Ore nobody witnessed is aboard at A and left there; another gain of
+        // the same kind on the hop is left at B. A's own window cannot be tied to the flight.
+        private static RecordingTree FreeCargoAtBothStops(string aFault, double gainedOnTheHop)
+        {
+            RecordingTree tree = Tree("dockedB", new[]
+                {
+                    Rec("root", 0.0, 50.0, null, Manifest(0.0, 100.0, T)),
+                    Rec("dockedA", 50.0, 100.0, "bp-dockA", Manifest(100.0, 100.0, T, 201u),
+                        Window("w-a", 9001u, 201u, 50.0, 100.0, 100.0, 0.0, 0.0, 100.0)),
+                    Rec("hop", 100.0, 200.0, "bp-undockA", Manifest(0.0, gainedOnTheHop, T)),
+                    Rec("depotA", 100.0, 110.0, "bp-undockA"),
+                    Rec("dockedB", 200.0, 300.0, "bp-dockB", Manifest(gainedOnTheHop, gainedOnTheHop, T, 202u),
+                        Window("w-b", 9002u, 202u, 200.0, 300.0, gainedOnTheHop, 0.0, 0.0, gainedOnTheHop)),
+                },
+                Bp("bp-dockA", BranchPointType.Dock, 50.0, "root", "dockedA"),
+                Bp("bp-undockA", BranchPointType.Undock, 100.0, "dockedA", "hop", "depotA"),
+                Bp("bp-dockB", BranchPointType.Dock, 200.0, "hop", "dockedB"));
+            List<uint> parts = tree.Recordings["dockedA"].RouteConnectionWindows[0].TransportPartPersistentIds;
+            if (aFault == "scope-missing")
+                parts.Clear();
+            else if (aFault == "scope-mismatch")
+                parts.Add(999u);
+            return tree;
+        }
+
+        private static readonly RouteTrimChoice EndAtA = new RouteTrimChoice
+        {
+            Start = new RouteStartChoice { Kind = RouteStartKind.Default }, EndWindowId = "w-a",
+        };
+
+        // catches: ending the loop at A, whose own gain check cannot run, dropping the check that
+        // refused the whole flight for free cargo. "none" is the control: A's own check sees it.
+        [Theory]
+        [InlineData("none", null)]
+        [InlineData("scope-missing", RouteAnalysisEngine.TrimRefusal.UntrackedGainInFlight)]
+        [InlineData("scope-mismatch", RouteAnalysisEngine.TrimRefusal.UntrackedGainInFlight)]
+        public void EarlyEnd_DoesNotSkipTheGainCheckThatRefusedTheFlight(string aFault, string token)
+        {
+            RecordingTree tree = FreeCargoAtBothStops(aFault, 100.0);
+            Assert.Equal(RouteAnalysisStatus.UntrackedCargoGain,
+                RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet).Status);
+
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, EndAtA);
+
+            Assert.Equal(RouteAnalysisStatus.UntrackedCargoGain, r.Status);
+            Assert.Equal(token, r.TrimRefusalReason);
+            Assert.Equal("w-a", r.EndWindowId);
+        }
+
+        // catches: the free cargo hidden because another refusal of the whole flight (B's vessel
+        // could not be identified) is found before its gain check.
+        [Fact]
+        public void EarlyEnd_GainBehindAnotherRefusal_StillRefused()
+        {
+            RecordingTree tree = FreeCargoAtBothStops("scope-missing", 100.0);
+            RouteConnectionWindow b = tree.Recordings["dockedB"].RouteConnectionWindows[0];
+            b.EndpointAtDock = null;
+            b.TransferTargetVesselPid = 0;
+            Assert.Equal(RouteAnalysisStatus.MissingEndpointProof,
+                RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet).Status);
+
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, EndAtA);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.UntrackedGainInFlight, r.TrimRefusalReason);
+        }
+
+        // catches: the guard refusing an early end when the last dock's check ran and found
+        // nothing, or on a flight that qualifies whole.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void EarlyEnd_NoGainSeenAnywhere_StaysARoute(bool refusedWhole)
+        {
+            RecordingTree tree = Flight(hopManifest: true);
+            tree.Recordings["dockedA"].RouteConnectionWindows[0].TransportPartPersistentIds.Clear();
+            if (refusedWhole)
+            {
+                RouteConnectionWindow b = tree.Recordings["dockedB"].RouteConnectionWindows[0];
+                b.EndpointAtDock = null;
+                b.TransferTargetVesselPid = 0;
+            }
+            Assert.Equal(refusedWhole,
+                !RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet).IsEligible);
+
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, EndAtA);
+            Assert.True(r.IsEligible, $"refused {r.Status} {r.TrimRefusalReason}");
+        }
+
+        // catches: the flow closure of the whole flight (40 Ore more aboard after B, which gave 10)
+        // skipped the same way.
+        [Fact]
+        public void EarlyEnd_DoesNotSkipTheFlowClosureThatRefusedTheFlight()
+        {
+            RecordingTree tree = Flight(hopManifest: true);
+            tree.Recordings["dockedA"].RouteConnectionWindows[0].TransportPartPersistentIds.Clear();
+            RouteConnectionWindow b = tree.Recordings["dockedB"].RouteConnectionWindows[0];
+            b.UndockTransportResources = Ore(140.0);
+            b.DockEndpointResources = Ore(10.0);
+            b.UndockEndpointResources = Ore(0.0);
+            Assert.Equal(RouteAnalysisStatus.FlowDoesNotClose,
+                RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet).Status);
+
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, EndAtA);
+            Assert.Equal(RouteAnalysisEngine.TrimRefusal.UntrackedGainInFlight, r.TrimRefusalReason);
+        }
     }
 }

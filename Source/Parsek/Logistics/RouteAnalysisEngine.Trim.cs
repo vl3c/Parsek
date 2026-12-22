@@ -31,6 +31,7 @@ namespace Parsek.Logistics
             internal const string EndNotAfterStart = "end-not-after-start";
             internal const string EndStopDeliversNothing = "end-stop-delivers-nothing";
             internal const string ConvertedInputNotMined = "converted-input-not-mined";
+            internal const string UntrackedGainInFlight = "untracked-gain-in-flight";
         }
 
         private static RouteAnalysisResult AnalyzeTrimmed(
@@ -49,6 +50,7 @@ namespace Parsek.Logistics
 
             string endWindowId = trim.EndWindowId;
             int droppedAfterEnd = 0;
+            List<WindowOnRecording> flight = ordered;
             if (!string.IsNullOrEmpty(endWindowId))
             {
                 int endIndex = IndexOfWindow(ordered, endWindowId);
@@ -82,7 +84,7 @@ namespace Parsek.Logistics
                 result = AnalyzeHarvestStart(ordered, tree, sourcePathIds, trim, logMode);
             else
                 result = AnalyzeDefaultStartWithEnd(ordered, originRec, tree, sourcePathIds, trim,
-                    droppedAfterEnd, logMode);
+                    droppedAfterEnd, flight, logMode);
 
             // The clamp dropped the flight's last stops: the loop ends at an
             // earlier stop, and the route names it. The analysis is re-run with
@@ -110,6 +112,7 @@ namespace Parsek.Logistics
             HashSet<string> sourcePathIds,
             RouteTrimChoice trim,
             int droppedAfterEnd,
+            List<WindowOnRecording> flight,
             RouteAnalysisLogMode logMode)
         {
             RouteAnalysisResult result = AnalyzeWindows(ordered, originRec, tree, sourcePathIds, logMode);
@@ -120,12 +123,50 @@ namespace Parsek.Logistics
                 if (endRefusal != null)
                     return RefuseTrim(RouteAnalysisStatus.NoDeliveryManifest, endRefusal, tree, trim,
                         ordered[ordered.Count - 1], logMode);
+                if (result.HarvestedManifest == null && droppedAfterEnd > 0
+                    && FlightGainRefuses(flight, originRec, tree, sourcePathIds))
+                    return RefuseTrim(RouteAnalysisStatus.UntrackedCargoGain,
+                        TrimRefusal.UntrackedGainInFlight, tree, trim,
+                        ordered[ordered.Count - 1], logMode);
             }
             LogTrimVerdict(logMode, tree, trim, result.IsEligible ? null : result.Status.ToString(),
                 (result.IsEligible ? "eligible" : $"refused status={result.Status}") +
                 $" windowsAfterEnd={droppedAfterEnd.ToString(CultureInfo.InvariantCulture)} " +
                 $"stops={(result.Stops?.Count ?? 0).ToString(CultureInfo.InvariantCulture)}");
             return result;
+        }
+
+        /// <summary>
+        /// True when the whole flight is refused and its last dock's gain check or flow closure
+        /// found cargo with no recorded source. Asked only for an early end whose own gain
+        /// check could not run (no <see cref="RouteAnalysisResult.HarvestedManifest"/>), which
+        /// would otherwise pass without anyone having looked: where on the flight the cargo
+        /// came aboard is not known, so the early end is refused too. The gain check is read
+        /// directly, because the untrimmed analysis stops at any earlier refusal (an
+        /// unidentified last dock). A flight that qualifies whole never gets here refused.
+        /// </summary>
+        private static bool FlightGainRefuses(
+            List<WindowOnRecording> flight, Recording originRec, RecordingTree tree, HashSet<string> sourcePathIds)
+        {
+            RouteAnalysisResult whole = AnalyzeWindows(
+                flight, originRec, tree, sourcePathIds, RouteAnalysisLogMode.Quiet);
+            if (whole.IsEligible)
+                return false;
+            if (whole.Status == RouteAnalysisStatus.FlowDoesNotClose)
+                return true;
+            var loads = new List<PerWindowManifests>(flight.Count);
+            for (int i = 0; i < flight.Count; i++)
+                loads.Add(new PerWindowManifests
+                {
+                    Source = flight[i].Source,
+                    Window = flight[i].Window,
+                    LoadResources = BuildResourceLoadManifest(
+                        flight[i].Window, flight[i].Source?.RecordingId, RouteAnalysisLogMode.Quiet)
+                });
+            WindowOnRecording last = flight[flight.Count - 1];
+            return RouteHarvestAnalysis.CheckTransportGains(
+                tree, last.Source, last.Window, RouteAnalysisLogMode.Quiet,
+                anchorLeg => SumManifestList(loads, anchorLeg)).Outcome == HarvestGainOutcome.UntrackedGain;
         }
 
         /// <summary>
