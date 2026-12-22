@@ -18,10 +18,12 @@ import shutil
 import subprocess
 import sys
 import contextlib
+import functools
 import io
 import tempfile
 import unittest
 import zlib
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HARNESS = os.path.dirname(HERE)
@@ -42,6 +44,15 @@ FW = "fw24-switch-link-105"
 FW_TREE = "8770c3dd980446fb9a8774a1ecde58cd"
 DUNA = "duna-one-recorded"
 TEMPLATE = "fresh-sandbox"
+
+
+def setUpModule():
+    """Split each distinct mirror into lines once: every build re-reads the same mirrors,
+    `_mirror_lines` is pure and both its callers only iterate the list."""
+    patcher = mock.patch.object(slc, "_mirror_lines",
+                                functools.lru_cache(maxsize=256)(slc._mirror_lines))
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
 
 
 def _quiet(fn, *args):
@@ -93,7 +104,13 @@ def _node_block(text, name, key, value):
 
 
 def synthetic_source():
-    """(sfs text, sidecars) of the synthetic local save."""
+    """(sfs text, sidecars) of the synthetic local save; the sidecar map is the caller's."""
+    sfs, side = _synthetic_source()
+    return sfs, dict(side)
+
+
+@functools.lru_cache(maxsize=1)
+def _synthetic_source():
     mun = _read(os.path.join(SAVES, MUN, "persistent.sfs")).decode("utf-8")
     fw = _read(os.path.join(SAVES, FW, "persistent.sfs")).decode("utf-8")
     graft = (_node_block(fw, "RECORDING_TREE", "id", FW_TREE)
@@ -507,9 +524,14 @@ class StringAndCrewTests(unittest.TestCase):
 class MirrorTests(unittest.TestCase):
     """The `.prec.txt` readable mirror travels with every `.prec`, mapped like it."""
 
+    @classmethod
+    def setUpClass(cls):
+        # One unmodified build for the whole class; no test changes these three.
+        cls.sfs, cls.side = synthetic_source()
+        cls.res = build(cls.sfs, cls.side)
+
     def setUp(self):
-        self.sfs, self.side = synthetic_source()
-        res = build(self.sfs, self.side)
+        res = self.res
         # A recording whose committed `.prec` is the head file, so its mirror is the
         # head mirror (a `_versions/` one is covered by its own cell).
         self.rid = next(r for r in res.recording_ids
@@ -523,7 +545,7 @@ class MirrorTests(unittest.TestCase):
         return side
 
     def test_every_prec_carries_its_mirror_byte_for_byte(self):
-        res = build(self.sfs, self.side)
+        res = self.res
         precs = [f for f in res.files if f.endswith(".prec")]
         self.assertTrue(precs)
         for f in precs:
@@ -533,7 +555,7 @@ class MirrorTests(unittest.TestCase):
         self.assertEqual([], slc.verify_copy(res.files, STOCK_PARTS))
 
     def test_a_versions_prec_carries_the_versions_mirror(self):
-        res = build(self.sfs, self.side)
+        res = self.res
         versioned = sorted(k for k in self.side
                            if k.startswith("_versions/") and k.endswith(".prec.txt"))
         self.assertTrue(versioned, "the synthetic source names no _versions .prec")
@@ -592,7 +614,7 @@ class MirrorTests(unittest.TestCase):
         self.assertIn("%s is missing" % self.mirror, str(cm.exception))
 
     def test_check_reds_on_a_missing_or_foreign_mirror(self):
-        res = build(self.sfs, self.side)
+        res = self.res
         key = "Parsek/Recordings/" + self.mirror
         files = dict(res.files)
         del files[key]
