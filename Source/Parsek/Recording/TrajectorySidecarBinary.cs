@@ -125,7 +125,7 @@ namespace Parsek
                     int formatVersion = reader.ReadInt32();
                     int schemaGeneration = reader.ReadInt32();
                     int sidecarEpoch = reader.ReadInt32();
-                    string recordingId = reader.ReadString();
+                    string recordingId = ReadBoundedString(reader);
 
                     probe.Success = true;
                     probe.Encoding = GetBinaryEncoding(formatVersion);
@@ -490,7 +490,7 @@ namespace Parsek
             reader.ReadInt32(); // formatVersion
             reader.ReadInt32(); // recordingSchemaGeneration
             reader.ReadInt32(); // sidecarEpoch
-            reader.ReadString(); // recordingId
+            ReadBoundedString(reader); // recordingId
         }
 
         internal static BinaryStringTable BuildStringTable(Recording rec)
@@ -1276,6 +1276,37 @@ namespace Parsek
             return plan;
         }
 
+        /// <summary>
+        /// <see cref="BinaryReader.ReadString"/>, after checking that the bytes its length prefix
+        /// promises are there. The stock reader reserves the promised length first: a six-byte file
+        /// can make it take half a gigabyte before it finds the stream too short. Every string that
+        /// is there reads as before, and a short one fails with the same exception.
+        /// </summary>
+        internal static string ReadBoundedString(BinaryReader reader)
+        {
+            Stream stream = reader.BaseStream;
+            long start = stream.Position;
+            long length = 0;
+            for (int shift = 0; ; shift += 7)
+            {
+                byte b = reader.ReadByte();
+                length |= (long)(b & 0x7F) << shift;
+                if ((b & 0x80) != 0)
+                {
+                    // A prefix longer than five bytes: left to the stock reader, which refuses it.
+                    if (shift == 28)
+                        break;
+                    continue;
+                }
+                if (length > stream.Length - stream.Position)
+                    throw new EndOfStreamException("string of " + length + " bytes, "
+                        + (stream.Length - stream.Position) + " left");
+                break;
+            }
+            stream.Position = start;
+            return reader.ReadString();
+        }
+
         internal static List<string> ReadStringTable(BinaryReader reader)
         {
             // Bound count first (each string entry consumes at least one
@@ -1287,7 +1318,7 @@ namespace Parsek
             int count = ReadBoundedCount(reader, 1, "string-table");
             var strings = new List<string>();
             for (int i = 0; i < count; i++)
-                strings.Add(reader.ReadString());
+                strings.Add(ReadBoundedString(reader));
             return strings;
         }
 

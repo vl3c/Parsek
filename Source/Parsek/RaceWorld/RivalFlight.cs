@@ -35,6 +35,9 @@ namespace Parsek
         public string UnplayableReason;
 
         public bool IsDebris;
+        /// <summary>The flight came off another one through a decoupler (the tree file names a parent
+        /// anchor). An own ghost of that kind is hidden where its own samples do not cover the time.</summary>
+        public bool ParentAnchored;
         public TerminalState? TerminalStateValue;
         /// <summary>A Destroyed ending that is drawn without the explosion.</summary>
         public bool QuietDestroyedEnd;
@@ -79,8 +82,8 @@ namespace Parsek
         public List<TrackSection> TrackSections;
         public List<PartEvent> PartEvents;
         public ConfigNode GhostVisualSnapshot;
-        /// <summary>Stretches the loader could not place (a relative stretch with no body-fixed
-        /// copy).</summary>
+        /// <summary>Stretches the loader could not place: a relative stretch with no body-fixed copy, and
+        /// where a decoupled piece's own samples do not cover the time.</summary>
         public List<RivalUtWindow> NotDrawnWindows;
     }
 
@@ -106,10 +109,12 @@ namespace Parsek
         internal const string RefusedNoPayload = "no-payload";
         internal const string RefusedUnplayable = "unplayable";
         internal const string RefusedRelativeSection = "relative-section";
+        internal const string LogPrefixUnplayable = "Flight unplayable:";
 
         private readonly RivalFlightHeader header;
         private readonly string playbackId;
         private bool attached;
+        private string loadFailure;
         private double startUT;
         private double endUT;
 
@@ -141,20 +146,44 @@ namespace Parsek
 
         internal bool HasPayload => attached;
 
+        /// <summary>False when the header says this install cannot play the flight, and from the
+        /// moment its payload failed to load.</summary>
+        internal bool Playable => header.Playable && loadFailure == null;
+
+        /// <summary>Why the flight is not <see cref="Playable"/>, null while it is.</summary>
+        internal string UnplayableReason => loadFailure ?? (header.Playable ? null : header.UnplayableReason);
+
+        /// <summary>
+        /// Gives the flight up for the session because its payload cannot be loaded. Without it the
+        /// flight would stay without a payload and still wanted, so it would take the one open a
+        /// frame has (<see cref="RivalLaneFrame.SelectOpens"/>) for good. Does nothing to a flight
+        /// that has its payload or is already unplayable; the first reason stands.
+        /// </summary>
+        internal void MarkUnplayable(string reason)
+        {
+            if (attached || !Playable)
+                return;
+            loadFailure = string.IsNullOrEmpty(reason) ? "unknown" : reason;
+            ParsekLog.Warn(LogTag, LogPrefixUnplayable + " player=" + header.PlayerId
+                + " rec=" + header.RecordingId + " reason=" + loadFailure);
+        }
+
         /// <summary>
         /// Fills the payload, once. Refused (false, with a reason, logged) when a payload is
         /// already attached, when the header says this install cannot play the flight, and when a
         /// Relative section is left in it: its points are metres beside another vessel, which a
         /// rival flight has no way to find, and read as latitude and longitude they lie deep inside
         /// the body. <paramref name="bodies"/> gives the body constants the coast bridges need
-        /// (<see cref="CoastBridgePlayback.LiveBodies"/> in the game).
+        /// (<see cref="CoastBridgePlayback.LiveBodies"/> in the game). <paramref name="budget"/> is that of
+        /// the load; when it runs out nothing is attached.
         /// </summary>
         internal bool AttachPayload(
-            RivalFlightPayload payload, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, out string reason)
+            RivalFlightPayload payload, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, out string reason,
+            RivalWorkBudget budget = null)
         {
             reason = attached ? RefusedAlreadyAttached
                 : payload == null ? RefusedNoPayload
-                : !header.Playable ? RefusedUnplayable
+                : !Playable ? RefusedUnplayable
                 : HasRelativeSection(payload.TrackSections) ? RefusedRelativeSection
                 : null;
             if (reason != null)
@@ -164,16 +193,30 @@ namespace Parsek
                 return false;
             }
 
-            points = payload.Points ?? points;
-            trackSections = payload.TrackSections ?? trackSections;
+            List<TrajectoryPoint> newPoints = payload.Points ?? points;
+            List<TrackSection> newSections = payload.TrackSections ?? trackSections;
+            List<OrbitSegment> recorded = payload.OrbitSegments ?? orbitSegments;
+            RivalCoastHoles.Result coast = RivalCoastHoles.Resolve(newSections, recorded, newPoints, bodies, budget);
+            // A stretch the loader could not place is placed after all where a bridge covers it, as
+            // an own ghost is drawn there.
+            List<RivalUtWindow> newNotDrawn = payload.NotDrawnWindows ?? notDrawnWindows;
+            if (coast.Bridges.Count > 0)
+            {
+                var bridged = new RivalSpanCover(coast.Bridges.ConvertAll(
+                    b => new RivalUtWindow { StartUT = b.startUT, EndUT = b.endUT }));
+                var open = new List<RivalUtWindow>(newNotDrawn.Count);
+                for (int i = 0; i < newNotDrawn.Count; i++)
+                    bridged.AddOpenParts(newNotDrawn[i], open, budget);
+                newNotDrawn = open;
+            }
+            newNotDrawn.AddRange(coast.NotDrawn);
+
+            points = newPoints;
+            trackSections = newSections;
             partEvents = payload.PartEvents ?? partEvents;
             ghostVisualSnapshot = payload.GhostVisualSnapshot;
-
-            List<OrbitSegment> recorded = payload.OrbitSegments ?? orbitSegments;
-            RivalCoastHoles.Result coast = RivalCoastHoles.Resolve(trackSections, recorded, points, bodies);
             orbitSegments = UnrecordedCoastBridge.MergeForPlayback(recorded, coast.Bridges);
-            notDrawnWindows = payload.NotDrawnWindows ?? notDrawnWindows;
-            notDrawnWindows.AddRange(coast.NotDrawn);
+            notDrawnWindows = newNotDrawn;
             attached = true;
 
             // The interface promises StartUT / EndUT never lie inside the playable payload. A tree
