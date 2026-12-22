@@ -93,6 +93,9 @@ id = "FW-31-far-watch-w-mission-copies"
 # step=NoCopyFlying betweenLaunches=True` and hands back through the no-target exit. (a) is
 # fixed in the lane (THE TAIL above, 2026-12-02): the dish retract keeps the coast, so the
 # mission spans about 800 s and its copies overlap. Flight 3 owed.
+# RE-PINNED 2026-12-22 (todo OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP): the last two required
+# patterns read the map spine's log (tag MapRender, verbose, about once in 2 s per ghost and 5 s
+# for the summary). A copy on the head's clock would read driveUT == headUT. Refly owed.
 # GUESSED (the next flight confirms): the dish's retract animation length (a few seconds;
 # the recording stops 12 s after the press, and the span pin admits an end anywhere in
 # 1200-1229, so a short animation that leaves a 1-2 s trim still passes), the cycle numbers
@@ -194,6 +197,11 @@ required = [
   "(?s)MISSIONMARK label=fw31-near-w .*?\\[CameraFollow\\] W in far watch: newer copy of the mission from=#[0-9]+ cycle=[0-9]+ to=#[0-9]+ cycle=[0-9]+ moved=True.*?\\[FarWatch\\] ghost came near the ship distToShipKm=[0-9]{1,3}\\.[0-9] .*?\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack reason=GhostNearShip .*?\\[FarWatch\\] FarWatch transition from=Teardown to=Idle reason=GhostNearShip .*?\\[FarWatch\\] near watch resumes after the hand-back id=",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
   "\\[CameraDrone\\] teardown drone check drones=0 vessels=[0-9]+",
+  # Each copy's map vessel runs on its own clock (todo OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP):
+  # the map frame summary counts the copies it sampled so, and copy 1, first drawn at A+490, is at
+  # its own first seconds (42x-49x) on the same line that has the recording's head 490 s on (9xx).
+  "\\[MapRender\\] shadow frame ghosts=[0-9]+ [^\\r\\n]*overlapOwnClock=[1-9]",
+  "\\[MapRender\\] shadow pid=[0-9]+ [^\\r\\n]* driveUT=4[2-9][0-9]\\.[0-9]{3} [^\\r\\n]*copyCycle=1 headUT=9[0-9]{2}\\.[0-9]{3}",
 ]
 forbidden = [
   # Flight 2's defect: the coast cut to its first seconds (any trim to an end below UT 1200).

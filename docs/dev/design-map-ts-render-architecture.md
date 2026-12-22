@@ -564,7 +564,11 @@ the others are sequenced by the span clock and the existing presence lifecycle.
   (`GhostPlaybackLogic.ResolveTrackingStationSampleUT`) has ONE head per recording: it drives the
   recording's one map vessel and the one shared polyline, never a copy. A copy whose clock does not
   resolve is drawn hidden, not at the head. The drawn-leg set is per recording, so it hides a copy's own
-  icon and line only while that copy is itself on a traced leg. A copy is drawn on the recorded segments,
+  icon and line only while that copy is itself on a traced leg. Such a copy has a plain marker instead, in
+  both scenes: on the shared line while the line is drawn at the copy's instant, else at the copy's own
+  recorded place, the position its flight ghost has (`DecideOverlapCopyMarkerPlace`). A copy with no map
+  vessel (a climb has no orbit) is marked the same way, except where it is hidden on purpose
+  (`MayMarkOverlapCopyOffLine`). A copy is drawn on the recorded segments,
   never on a re-aim window's (that window is the primary cycle's; self-overlapping units are not re-aimed,
   and the boundary-overlap secondary is the next launch). `PhaseChain.InstanceKey` stays unused.
 - **v1 cross-member story (concrete):** a looped multi-member mission renders as **N independent
@@ -641,7 +645,7 @@ Demonstrates completeness; "where" names the owning phase/treatment/seam/lifecyc
 | Loop a single recording | covered | span clock |
 | Loop a whole multi-member mission | covered | N independent `PhaseChain`s on the span clock (§11.3) |
 | Looping mission while player flies live nearby | covered | disjoint tree indices |
-| Overlap (N copies) | covered | one map vessel per live copy, each at its own cycle's clock; one shared polyline (§11.3) |
+| Overlap (N copies) | covered | one map vessel per live copy, each at its own cycle's clock; one shared polyline at the recording's head; a copy off its orbit has a marker, on that line or at its own recorded place (§11.3) |
 | Loiter compression / arrival hold / loiter trim | covered | span-clock transforms |
 | Chain continuation across vessel switches | partial | `SwitchContinuation` seam — deferred to MissionComposite (§6.1, §17) |
 | Mixed faithful + re-aimed members | covered | provenance per-phase by the producer (§7) |

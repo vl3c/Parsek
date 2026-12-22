@@ -1525,8 +1525,9 @@ namespace Parsek
             ClearPolylineOwningStampsForTesting();
             vesselsByChainPid.Clear();
             vesselsByRecordingIndex.Clear();
-            overlapInstanceVessels.Clear();
+            ClearOverlapCopies();
             lastOverlapSweepUT = double.NaN;
+            lastOverlapSweepGameSeconds = 0.0;
             boundaryOverlapSecondaryPids.Clear(); // M1
             vesselPidToRecordingIndex.Clear();
             vesselPidToRecordingId.Clear();
@@ -1833,8 +1834,9 @@ namespace Parsek
             ghostIconDrivePropagation.Clear();
             vesselsByChainPid.Clear();
             vesselsByRecordingIndex.Clear();
-            overlapInstanceVessels.Clear();
+            ClearOverlapCopies();
             lastOverlapSweepUT = double.NaN;
+            lastOverlapSweepGameSeconds = 0.0;
             boundaryOverlapSecondaryPids.Clear(); // M1
             vesselPidToRecordingIndex.Clear();
             vesselPidToRecordingId.Clear();
@@ -2004,23 +2006,7 @@ namespace Parsek
             }
 
             // Overlap instances key on (recIdx, cycle); rebuild the tuple keys.
-            if (overlapInstanceVessels.Count > 0)
-            {
-                var shifted = new Dictionary<(int recIdx, long cycle), Vessel>(overlapInstanceVessels.Count);
-                foreach (var kv in overlapInstanceVessels)
-                {
-                    int recIdx = kv.Key.recIdx;
-                    if (insert)
-                        recIdx = IndexShift.AfterInsert(recIdx, pivot);
-                    else if (recIdx == pivot)
-                        continue;
-                    else
-                        recIdx = IndexShift.AfterDelete(recIdx, pivot);
-                    shifted[(recIdx, kv.Key.cycle)] = kv.Value;
-                }
-                overlapInstanceVessels.Clear();
-                foreach (var kv in shifted) overlapInstanceVessels[kv.Key] = kv.Value;
-            }
+            ShiftOverlapCopies(pivot, insert);
 
             vesselPidToRecordingIndex.Clear();
             foreach (var kv in vesselsByRecordingIndex)

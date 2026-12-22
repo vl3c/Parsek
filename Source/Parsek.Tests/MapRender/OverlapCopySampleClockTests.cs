@@ -135,11 +135,45 @@ namespace Parsek.Tests.MapRender
             var vessel = (Vessel)FormatterServices.GetUninitializedObject(typeof(Vessel));
             vessel.persistentId = PidBase + (uint)cycle;
             StateVectorOrbitUpdateCharacterizationTests.Alive(vessel);
-            Copies[(RecIdx, cycle)] = vessel;
+            GhostMapPresence.StoreOverlapCopy(RecIdx, cycle, vessel);
             Store<Dictionary<uint, string>>("vesselPidToRecordingId")[vessel.persistentId] = RecId;
             if (shift.HasValue)
                 Shifts[vessel.persistentId] = shift.Value;
             return vessel.persistentId;
+        }
+
+        // A 600 s arc flown in physics: points above the air and no orbit segment, so every copy's map
+        // vessel is a state-vector one (no shift, no bounds).
+        private static Recording PointsOnlyHop()
+        {
+            var points = new List<TrajectoryPoint>();
+            for (double t = 100.0; t <= 700.0; t += 10.0)
+                points.Add(new TrajectoryPoint
+                {
+                    ut = t, bodyName = "Kerbin", longitude = (t - 100.0) * 0.01, altitude = 100000.0,
+                    velocity = new UnityEngine.Vector3(1500f, 0f, 0f),
+                    rotation = new UnityEngine.Quaternion(0f, 0f, 0f, 1f)
+                });
+            return new Recording { RecordingId = RecId, VesselName = "Hop", Points = points };
+        }
+
+        private static Recording LoopingHop()
+        {
+            Recording rec = PointsOnlyHop();
+            rec.LoopPlayback = true;
+            rec.LoopTimeUnit = LoopTimeUnit.Sec;
+            rec.LoopIntervalSeconds = Cadence;
+            rec.TerminalStateValue = TerminalState.Landed;
+            return rec;
+        }
+
+        private static Vessel WithOrbitDriver(Vessel vessel)
+        {
+            OrbitDriver driver = StateVectorOrbitUpdateCharacterizationTests.Alive(
+                (OrbitDriver)FormatterServices.GetUninitializedObject(typeof(OrbitDriver)));
+            driver.orbit = new Orbit();
+            vessel.orbitDriver = driver;
+            return vessel;
         }
 
         private static double OwnUT(double liveUT, long cycle) => liveUT - cycle * Cadence;
@@ -354,11 +388,7 @@ namespace Parsek.Tests.MapRender
             var rec = FlyBy();
             RecordingStore.AddCommittedInternal(rec);
             uint pid = AddCopy(7, 700.0);
-            Vessel vessel = Copies[(RecIdx, 7L)];
-            OrbitDriver driver = StateVectorOrbitUpdateCharacterizationTests.Alive(
-                (OrbitDriver)FormatterServices.GetUninitializedObject(typeof(OrbitDriver)));
-            driver.orbit = new Orbit();
-            vessel.orbitDriver = driver;
+            WithOrbitDriver(Copies[(RecIdx, 7L)]);
             var bounds = Store<Dictionary<uint, (double startUT, double endUT)>>("ghostOrbitBounds");
             bounds[pid] = (SunAt + 700.0, DresAt + 700.0);
 
@@ -369,6 +399,353 @@ namespace Parsek.Tests.MapRender
                 RecIdx, rec, 1160.0, RecordingStore.CommittedRecordings, OverlappingUnit(), ref spawned));
 
             Assert.Equal((DresAt + 700.0, End + 700.0), bounds[pid]);
+        }
+
+        [UnityEntryFact]
+        public void Sweep_ASegmentTheResolverDeclines_IsAskedAboutOnce()
+        {
+            GhostMapPresence.FindBodyByNameForTesting = name =>
+                StateVectorOrbitUpdateCharacterizationTests.Alive(
+                    TestBodyRegistry.CreateBody(name, 138000.0, 2.1e10));
+            var rec = FlyBy();
+            rec.PlaybackEnabled = false; // the resolver declines every segment
+            RecordingStore.AddCommittedInternal(rec);
+            uint pid = AddCopy(7, 700.0);
+            WithOrbitDriver(Copies[(RecIdx, 7L)]);
+            var bounds = Store<Dictionary<uint, (double startUT, double endUT)>>("ghostOrbitBounds");
+            bounds[pid] = (Launch + 700.0, SunAt + 700.0);
+
+            void Sweep(double liveUT)
+            {
+                int spawned = GhostPlayback.MaxSpawnsPerFrame;
+                Record.Exception(() => GhostMapPresence.EnsureOverlapInstances(
+                    RecIdx, rec, liveUT, RecordingStore.CommittedRecordings, OverlappingUnit(), ref spawned));
+            }
+            int Declines() => logLines.FindAll(l => l.Contains("[GhostMap]")
+                && l.Contains("Overlap copy keeps its orbit") && l.Contains("cycle=7 ")).Count;
+
+            for (double t = 1000.0; t < 1010.0; t += 1.0) // on the Sun segment
+                Sweep(t);
+            Assert.Equal(1, Declines());
+            Sweep(1160.0); // on the Dres segment
+            Sweep(1161.0);
+            Assert.Equal(2, Declines());
+
+            rec.PlaybackEnabled = true; // same segment, an answer that can differ
+            Sweep(1162.0);
+            Assert.Equal((DresAt + 700.0, End + 700.0), bounds[pid]);
+            Assert.Equal(2, Declines());
+        }
+
+        // ------------------------------------------------------------------ one schedule per frame
+
+        [Fact]
+        public void CopySampleUT_NoShift_ResolvesTheScheduleOncePerFrame()
+        {
+            Recording rec = LoopingHop();
+            RecordingStore.AddCommittedInternal(rec);
+            uint pid = AddCopy(7, null);
+            GhostPlaybackLogic.LoopUnitSet none = GhostPlaybackLogic.LoopUnitSet.Empty;
+            double At(GhostPlaybackLogic.LoopUnitSet units)
+            {
+                Assert.True(GhostMapPresence.TryResolveOverlapCopySampleUT(pid, 1060.0, units, out double ut));
+                return ut;
+            }
+
+            Assert.Equal(360.0, At(none), 6);
+            rec.LoopIntervalSeconds = 120.0; // launch 7 now leaves at 940
+            Assert.Equal(360.0, At(none), 6); // this frame's answer
+            frame++;
+            Assert.Equal(220.0, At(none), 6);
+
+            // Another recording at the index (a same-id replace raises no index shift) is another question.
+            Recording replacement = LoopingHop();
+            RecordingStore.ResetForTesting();
+            RecordingStore.AddCommittedInternal(replacement); // a launch every 100 s again
+            Assert.Equal(360.0, At(none), 6);
+            rec = replacement;
+            frame++;
+
+            // So are another loop-unit set and a shifted list.
+            rec.LoopIntervalSeconds = 120.0;
+            Assert.Equal(220.0, At(none), 6);
+            rec.LoopIntervalSeconds = Cadence;
+            Assert.Equal(360.0, At(OverlappingUnitOf(new[] { 1 })), 6);
+            rec.LoopIntervalSeconds = 120.0;
+            GhostMapPresence.ReindexPresenceAfterInsert(5);
+            Assert.Equal(220.0, At(none), 6);
+        }
+
+        private static GhostPlaybackLogic.LoopUnitSet OverlappingUnitOf(int[] members)
+        {
+            var unit = new GhostPlaybackLogic.LoopUnit(
+                members[0], members, Launch, End, cadenceSeconds: End - Launch,
+                phaseAnchorUT: Launch, overlapCadenceSeconds: Cadence);
+            var owner = new Dictionary<int, int>();
+            foreach (int m in members) owner[m] = members[0];
+            return new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { members[0], unit } }, owner);
+        }
+
+        // ------------------------------------------------------------------ pid -> copy
+
+        // The lookup answers exactly what a walk of the vessel map answers, for every pid ever stored.
+        private static void AssertPidIndexAgrees(int expectedCopies)
+        {
+            var byPid = Store<Dictionary<uint, (int, long)>>("overlapCopyByPid");
+            Assert.Equal(expectedCopies, Copies.Count);
+            Assert.Equal(Copies.Count, byPid.Count);
+            for (uint pid = PidBase; pid < PidBase + 20; pid++)
+            {
+                bool walked = false;
+                (int, long) key = (-1, 0L);
+                foreach (var kv in Copies)
+                    if (kv.Value != null && kv.Value.persistentId == pid) { walked = true; key = kv.Key; }
+                Assert.Equal(walked, GhostMapPresence.TryGetOverlapCycleForPid(pid, out int idx, out long cycle));
+                Assert.Equal(key, (idx, cycle));
+                Assert.Equal(walked, GhostMapPresence.IsOverlapInstanceVesselPid(pid));
+            }
+        }
+
+        [UnityEntryFact]
+        public void PidIndex_AgreesWithTheVesselMap_AfterEveryKindOfWrite()
+        {
+            AddCopy(5, 500.0); AddCopy(6, 600.0); AddCopy(7, null);
+            Vessel other = (Vessel)FormatterServices.GetUninitializedObject(typeof(Vessel));
+            other.persistentId = PidBase + 15;
+            StateVectorOrbitUpdateCharacterizationTests.Alive(other);
+            GhostMapPresence.StoreOverlapCopy(3, 5, other);
+            AssertPidIndexAgrees(4);
+
+            // Removal.
+            GhostMapPresence.RemoveOverlapInstance(RecIdx, 5, "test");
+            AssertPidIndexAgrees(3);
+
+            // Re-point to a newer cycle: same vessel, another key.
+            Vessel moved = Copies[(RecIdx, 6L)];
+            GhostMapPresence.DropOverlapCopy(RecIdx, 6);
+            GhostMapPresence.StoreOverlapCopy(RecIdx, 11, moved);
+            AssertPidIndexAgrees(3);
+            Assert.True(GhostMapPresence.TryGetOverlapCycleForPid(PidBase + 6, out _, out long cycle));
+            Assert.Equal(11L, cycle);
+
+            // A slot taken over by another vessel forgets the old one.
+            GhostMapPresence.StoreOverlapCopy(3, 5, WithPid(PidBase + 16));
+            AssertPidIndexAgrees(3);
+
+            // The committed list grows and shrinks: indices move, and a removed entry's copies go.
+            GhostMapPresence.ReindexPresenceAfterInsert(2);
+            Assert.True(Copies.ContainsKey((4, 5L)));
+            AssertPidIndexAgrees(3);
+            GhostMapPresence.ReindexPresenceAfterDelete(1);
+            Assert.True(Copies.ContainsKey((3, 5L)));
+            AssertPidIndexAgrees(3);
+            GhostMapPresence.ReindexPresenceAfterDelete(3);
+            AssertPidIndexAgrees(2);
+
+            GhostMapPresence.RemoveAllGhostVessels("test", sceneTeardown: true);
+            AssertPidIndexAgrees(0);
+            AddCopy(8, 800.0);
+            GhostMapPresence.ResetForTesting();
+            AssertPidIndexAgrees(0);
+            AddCopy(8, 800.0);
+            GhostMapPresence.ResetBetweenTestRuns("test");
+            AssertPidIndexAgrees(0);
+        }
+
+        private static Vessel WithPid(uint pid)
+        {
+            var vessel = (Vessel)FormatterServices.GetUninitializedObject(typeof(Vessel));
+            vessel.persistentId = pid;
+            return StateVectorOrbitUpdateCharacterizationTests.Alive(vessel);
+        }
+
+        [Fact]
+        public void PidIndex_OnlyItsOwnFileWritesTheVesselMap_SourceGate()
+        {
+            string dir = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost"));
+            var write = new Regex(@"overlap(InstanceVessels|CopyByPid)(\.(Add|Remove|Clear)\(|\[[^\]]*\] ?= )");
+            int own = 0;
+            foreach (string path in Directory.GetFiles(dir, "GhostMapPresence*.cs"))
+            {
+                string name = Path.GetFileName(path);
+                int writes = write.Matches(Source("Ghost", name)).Count;
+                if (name == "GhostMapPresence.OverlapCopyIndex.cs") own = writes;
+                else Assert.True(writes == 0, name + " writes the overlap copy maps itself");
+            }
+            Assert.True(own >= 6);
+        }
+
+        // ------------------------------------------------------------------ a marker off the line
+
+        // The owner's rule: an icon for every launch in flight, never none. The stock icon of a copy on
+        // a traced leg is hidden, and the shared line is drawn only where the recording's one head is.
+        private void AssertCopyIsMarkedAtItsOwnPlace(
+            Recording rec, uint pid, double liveUT, double ownUT, GhostPlaybackLogic.LoopUnitSet units)
+        {
+            int cachedStateVector = -1;
+            Assert.Equal(GhostMapPresence.TrackingStationGhostSource.StateVector,
+                GhostMapPresence.ResolveMapPresenceGhostSource(
+                    rec, false, false, ownUT, true, null, ref cachedStateVector, out _, out _, out _,
+                    recordingIndex: RecIdx, loopMemberInWindow: true));
+
+            var scene = new FakeScene { UT = liveUT, Units = units };
+            scene.Ghosts[pid] = rec;
+            ShadowRenderDriver.RunFrame(scene);
+            Assert.True(ShadowRenderDriver.TryGetLastIntent(pid, out GhostRenderIntent intent));
+            Assert.Equal(ownUT, intent.DriveUT, 6);
+            Assert.True(ShadowRenderDriver.IsTracedPathOwnedThisFrame(pid, frame)); // its stock icon is off
+
+            double head = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                RecIdx, rec.StartUT, rec.EndUT, liveUT, units, out bool hidden);
+            Assert.True(hidden || !GhostTrajectoryPolylineRenderer.ShouldDrawLegAtHeadUT(100.0, 700.0, head),
+                "the shared line is drawn, so this is not the case under test");
+
+            // The place both scenes resolve for the copy: its own recorded point.
+            var resolver = new GhostMapPlacementResolver("GhostMap", "Map marker", "overlap-test-", null,
+                name => StateVectorOrbitUpdateCharacterizationTests.Alive(
+                    TestBodyRegistry.CreateBody(name, 600000.0, 3.5316e12)));
+            int cached = -1;
+            bool placed = ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(
+                resolver, RecordingStore.CommittedRecordings, RecIdx, ownUT, liveUT, units,
+                new LoopTurnBackBodiesCache(), ref cached,
+                out GhostMapPlacementResolver.GhostMapPlacement placement);
+            Assert.True(placed, "refused: " + placement.Refusal);
+            Assert.Equal((ownUT - 100.0) * 0.01, placement.Sampled.longitude, 6);
+
+            Assert.Equal(GhostTrajectoryPolylineRenderer.OverlapCopyMarkerPlace.RecordedPose,
+                GhostTrajectoryPolylineRenderer.DecideOverlapCopyMarkerPlace(
+                    rodeLine: false, placed, lineSkippedAFrame: false,
+                    mayMarkOffLine: GhostMapPresence.MayMarkOverlapCopyOffLine(
+                        rec, RecIdx, pid, null, RecordingStore.CommittedRecordings, units)));
+        }
+
+        [UnityEntryFact]
+        public void StandaloneLoop_HeadPastTheEnd_PointsOnlyCopyIsMarkedAtItsOwnPlace()
+        {
+            // Live 1060: launch 7 is at 360. The recording is in no unit, so its one head is past the end.
+            Recording rec = LoopingHop();
+            RecordingStore.AddCommittedInternal(rec);
+            AssertCopyIsMarkedAtItsOwnPlace(
+                rec, AddCopy(7, null), 1060.0, 360.0, GhostPlaybackLogic.LoopUnitSet.Empty);
+        }
+
+        [UnityEntryFact]
+        public void MissionLoop_HeadInAnotherMember_PointsOnlyCopyIsMarkedAtItsOwnPlace()
+        {
+            // The hop, then a coast in a second recording; a launch every 200 s. Live 1160: the head is
+            // in the coast, launch 4 (at 900) is still on the hop at 360.
+            Recording rec = PointsOnlyHop();
+            RecordingStore.AddCommittedInternal(rec);
+            RecordingStore.AddCommittedInternal(new Recording
+            {
+                RecordingId = "coast", ExplicitStartUT = 700.0, ExplicitEndUT = 1300.0,
+                OrbitSegments = new List<OrbitSegment> { Seg(700.0, 1300.0, "Kerbin", 800000.0) }
+            });
+            var unit = new GhostPlaybackLogic.LoopUnit(
+                RecIdx, new[] { 0, 1 }, 100.0, 1300.0, cadenceSeconds: 1200.0,
+                phaseAnchorUT: 100.0, overlapCadenceSeconds: 200.0);
+            var units = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { 0, unit } },
+                new Dictionary<int, int> { { 0, 0 }, { 1, 0 } });
+            AssertCopyIsMarkedAtItsOwnPlace(rec, AddCopy(4, null), 1160.0, 360.0, units);
+        }
+
+        [Theory]
+        [InlineData(true, true, false, true, "OnLine")]         // the line carries it
+        [InlineData(true, false, false, false, "OnLine")]
+        [InlineData(false, true, false, true, "RecordedPose")]  // the line is elsewhere
+        [InlineData(false, true, true, true, "None")]           // the line missed a frame: no jump off it
+        [InlineData(false, false, false, true, "None")]         // no recorded place
+        [InlineData(false, true, false, false, "None")]         // hidden on purpose
+        public void MarkerPlace_OnTheLineWhenDrawn_AtTheRecordedPlaceWhenNot(
+            bool rode, bool placed, bool skippedAFrame, bool may, string expected)
+        {
+            Assert.Equal(expected, GhostTrajectoryPolylineRenderer.DecideOverlapCopyMarkerPlace(
+                rode, placed, skippedAFrame, may).ToString());
+        }
+
+        [Fact]
+        public void LegDrawnRecently_CountsFramesOfTheLegHoldingTheCopy()
+        {
+            try
+            {
+                GhostTrajectoryPolylineRenderer.SetLegForTesting(RecId, 200.0, 300.0, true, 492);
+                Assert.True(GhostTrajectoryPolylineRenderer.WasLegDrawnRecently(RecId, 250.0, 500));
+                Assert.False(GhostTrajectoryPolylineRenderer.WasLegDrawnRecently(RecId, 250.0, 501));
+                Assert.False(GhostTrajectoryPolylineRenderer.WasLegDrawnRecently(RecId, 350.0, 500));
+                Assert.False(GhostTrajectoryPolylineRenderer.WasLegDrawnRecently("other", 250.0, 500));
+                GhostTrajectoryPolylineRenderer.SetLegForTesting(RecId, 200.0, 300.0, true, 0);
+                Assert.False(GhostTrajectoryPolylineRenderer.WasLegDrawnRecently(RecId, 250.0, 3));
+            }
+            finally
+            {
+                GhostTrajectoryPolylineRenderer.Clear();
+            }
+        }
+
+        [Fact]
+        public void MayMarkOffLine_ACopyWithNoVessel_StaysUnmarkedWhereItIsHiddenOnPurpose()
+        {
+            Recording rec = LoopingHop();
+            RecordingStore.AddCommittedInternal(rec);
+            GhostPlaybackLogic.LoopUnitSet none = GhostPlaybackLogic.LoopUnitSet.Empty;
+            bool May(uint pid, HashSet<string> suppressed = null, float warp = 1f) =>
+                GhostMapPresence.MayMarkOverlapCopyOffLine(
+                    rec, RecIdx, pid, suppressed, RecordingStore.CommittedRecordings, none, warp);
+            var hidden = new HashSet<string> { RecId };
+
+            Assert.True(May(0));            // a climb: no orbit, so no vessel
+            Assert.False(May(0, hidden));
+            Assert.True(May(7, hidden));    // its vessel is there with the icon off
+
+            // A sweep that spans a launch period above the ghost-hide warp keeps one icon.
+            GhostMapPresence.RunOverlapPerInstanceSweep(1000.0, null, none);
+            GhostMapPresence.RunOverlapPerInstanceSweep(1000.0 + Cadence, null, none);
+            Assert.False(May(0, warp: 1000f));
+            Assert.True(May(7, warp: 1000f));
+            Assert.True(May(0, warp: 1f));
+            GhostMapPresence.RunOverlapPerInstanceSweep(1001.0 + Cadence, null, none);
+            Assert.True(May(0, warp: 1000f));
+
+            rec.PlaybackEnabled = false;
+            Assert.False(May(0));
+            Assert.False(May(7));
+        }
+
+        [Theory]
+        [InlineData("ParsekFlightMapMarkers.cs", "private bool DrawOneOverlapInstanceMarker(")]
+        [InlineData("ParsekTrackingStation.cs", "private bool DrawOneTsOverlapInstanceMarker(")]
+        public void Marker_BothScenesPlaceACopyByTheSharedRule_AfterTheIconCheck_SourceGate(
+            string file, string method)
+        {
+            string source = Source("Controllers", file);
+            int start = source.IndexOf(method, StringComparison.Ordinal);
+            Assert.True(start >= 0);
+            string body = source.Substring(start, source.IndexOf("return true; }", start, StringComparison.Ordinal) - start);
+
+            // A visible stock icon returns first, so a copy never has both.
+            int iconCheck = body.IndexOf(
+                "if (instancePid != 0 && !GhostMapPresence.ShouldDrawNonProtoMarkerForGhost(instancePid)) { return false; }",
+                StringComparison.Ordinal);
+            int place = body.IndexOf("GhostTrajectoryPolylineRenderer.PlaceOverlapCopyMarker(", StringComparison.Ordinal);
+            Assert.True(iconCheck >= 0 && place > iconCheck);
+            Assert.Contains("GhostMapPresence.MayMarkOverlapCopyOffLine(", body);
+            Assert.DoesNotContain("TryAnchorMarkerToPolyline(", body);
+        }
+
+        // ------------------------------------------------------------------ the log FW-31 reads
+
+        [Fact]
+        public void LocateLine_NamesTheCopyAndTheHeadsClock_OnlyForACopy()
+        {
+            RunCopies(1060.0, 7, 7);
+
+            Assert.Contains(logLines, l => l.Contains("[MapRender] shadow pid=" + (PidBase + 7) + " ")
+                && l.EndsWith(" driveUT=360.000 body=Sun copyCycle=7 headUT=560.000"));
+            Assert.Contains(logLines, l => l.Contains("[MapRender] shadow pid=" + HeadPid + " ")
+                && l.EndsWith(" driveUT=560.000 body=Dres"));
         }
 
         // ------------------------------------------------------------------ the drawn leg

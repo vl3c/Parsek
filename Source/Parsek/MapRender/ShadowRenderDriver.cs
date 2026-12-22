@@ -551,7 +551,7 @@ namespace Parsek.MapRender
                     // Phase 5b: the GhostRenderReconciler.NoteIntent write was removed here - its store
                     // lost its last production reader at the Phase-8 unwiring (the intent-vs-old-truth
                     // comparator); the reconciler type + pure predicates stay for their unit tests.
-                    EmitLocateIntent(pid, currentUT, sample, intent);
+                    EmitLocateIntent(pid, currentUT, sample, intent, ownClock ? traj : null, idx, units);
                     shadowed++;
                 }
             }
@@ -937,20 +937,30 @@ namespace Parsek.MapRender
         }
 
         // §13 locate + intent diagnostic (design §13), rate-limited per pid so a steady chain does not
-        // spam. Emits the located segment, coverage tri-state, active treatment, and drive UT.
+        // spam. Emits the located segment, coverage tri-state, active treatment, and drive UT; for an
+        // overlap copy (copyTraj non-null) also its launch cycle and where the recording's span clock,
+        // which the copy must not follow, is at this instant (FW-31 gates on the two UTs of that line).
         // Runs once per ghost per frame: the key is cached per pid and the line is formatted only
         // when the limiter writes it, so a suppressed call allocates nothing.
         private static void EmitLocateIntent(
-            uint pid, double currentUT, GhostSample sample, GhostRenderIntent intent)
+            uint pid, double currentUT, GhostSample sample, GhostRenderIntent intent,
+            IPlaybackTrajectory copyTraj, int copyIndex, GhostPlaybackLogic.LoopUnitSet units)
         {
             if (!ParsekLog.IsVerboseEnabled)
                 return;
+            long copyCycle = 0;
+            bool isCopy = copyTraj != null && GhostMapPresence.TryGetOverlapCycleForPid(pid, out _, out copyCycle);
+            double headUT = isCopy
+                ? GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                    copyIndex, copyTraj.StartUT, copyTraj.EndUT, currentUT, units, out _)
+                : double.NaN;
             ParsekLog.VerboseRateLimitedComposed("MapRender", LocateIntentKeys.Get(pid),
                 new LocateIntentLine
                 {
                     Pid = pid, Coverage = sample.Coverage, SegmentIndex = sample.SegmentIndex,
                     Treatment = intent.Treatment, Visible = intent.Visible, DriveUT = intent.DriveUT,
                     FrameBodyName = intent.FrameBodyName,
+                    IsCopy = isCopy, CopyCycle = copyCycle, HeadUT = headUT,
                 },
                 LocateIntentFormatter, 2.0);
         }
@@ -964,6 +974,9 @@ namespace Parsek.MapRender
             public bool Visible;
             public double DriveUT;
             public string FrameBodyName;
+            public bool IsCopy;
+            public long CopyCycle;
+            public double HeadUT;
         }
 
         internal static readonly LogKeyCache<uint> LocateIntentKeys = new LogKeyCache<uint>(
@@ -972,7 +985,10 @@ namespace Parsek.MapRender
         private static readonly System.Func<LocateIntentLine, string> LocateIntentFormatter =
             l => string.Format(CultureInfo.InvariantCulture,
                 "shadow pid={0} coverage={1} segIdx={2} treatment={3} visible={4} driveUT={5:F3} body={6}",
-                l.Pid, l.Coverage, l.SegmentIndex, l.Treatment, l.Visible, l.DriveUT, l.FrameBodyName ?? "?");
+                l.Pid, l.Coverage, l.SegmentIndex, l.Treatment, l.Visible, l.DriveUT, l.FrameBodyName ?? "?")
+                + (l.IsCopy
+                    ? string.Format(CultureInfo.InvariantCulture, " copyCycle={0} headUT={1:F3}", l.CopyCycle, l.HeadUT)
+                    : "");
 
         private static void PruneStaleState(IReadOnlyCollection<uint> livePids)
         {
