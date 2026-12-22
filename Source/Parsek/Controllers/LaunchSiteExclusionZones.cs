@@ -132,6 +132,9 @@ namespace Parsek
 
         private static IList<LaunchSiteCircle> cachedRuntimeCircles;
 
+        /// <summary><see cref="HomeSpaceCenter.Version"/> the cached circles were read at.</summary>
+        private static int cachedRuntimeCirclesHomeVersion;
+
         internal static bool IsStockLaunchSiteName(string name)
         {
             if (string.IsNullOrEmpty(name))
@@ -189,18 +192,15 @@ namespace Parsek
                 latitude, longitude, bodyRadius, exclusionRadiusMeters);
             if (ksc != KscExclusionZone.None)
                 return new LaunchSiteZoneHit { Kind = ksc, SiteName = KscSiteName, IsKsc = true };
-            if (altCircles == null
-                || double.IsNaN(latitude) || double.IsNaN(longitude)
-                || double.IsNaN(bodyRadius) || bodyRadius <= 0.0)
+            if (altCircles == null)
                 return LaunchSiteZoneHit.None;
             for (int i = 0; i < altCircles.Count; i++)
             {
                 LaunchSiteCircle c = altCircles[i];
                 if (c.Kind == KscExclusionZone.None)
                     continue;
-                double d = SpawnCollisionDetector.LaunchSiteSurfaceDistance(
-                    latitude, longitude, c.Latitude, c.Longitude, bodyRadius);
-                if (d < exclusionRadiusMeters)
+                LaunchArea area = LaunchArea.Circle(c.Latitude, c.Longitude, exclusionRadiusMeters);
+                if (LaunchAreaGeometry.Contains(area, latitude, longitude, bodyRadius))
                     return new LaunchSiteZoneHit { Kind = c.Kind, SiteName = c.SiteName, IsKsc = false };
             }
             return LaunchSiteZoneHit.None;
@@ -229,16 +229,26 @@ namespace Parsek
         /// The non-KSC circles: runtime positions merged over the fallback table (the table
         /// only when Making History is installed). Headless or before PSystemSetup exists this
         /// is the fallback table, or nothing without the expansion. A complete runtime read is
-        /// cached for the process (site spawn points are body-fixed); a partial one (some site
-        /// filled from the fallback table) is used but not cached, so a later read can pick up
-        /// the game's own position for that site.
+        /// cached (site spawn points are body-fixed) until the home space center's version
+        /// changes or the game returns to the main menu
+        /// (<see cref="InvalidateCachedCircles"/>); a partial one (some site filled from the
+        /// fallback table) is used but not cached, so a later read can pick up the game's own
+        /// position for that site.
         /// </summary>
         internal static IList<LaunchSiteCircle> GetAltSiteCircles()
         {
             if (AltSiteCirclesOverrideForTesting != null)
                 return AltSiteCirclesOverrideForTesting();
+            int homeVersion = HomeSpaceCenter.Current.Version;
             if (cachedRuntimeCircles != null)
-                return cachedRuntimeCircles;
+            {
+                if (cachedRuntimeCirclesHomeVersion == homeVersion)
+                    return cachedRuntimeCircles;
+                ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "launch-site circle cache dropped reason=home-version old={0} new={1}",
+                    cachedRuntimeCirclesHomeVersion, homeVersion));
+                ClearCachedCircles();
+            }
 
             List<LaunchSiteCircle> runtime = null;
             try
@@ -273,6 +283,7 @@ namespace Parsek
                 if (ShouldCacheRuntimeRead(runtime.Count, fallbackCount))
                 {
                     cachedRuntimeCircles = merged;
+                    cachedRuntimeCirclesHomeVersion = homeVersion;
                     ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                         "Launch-site retirement circles resolved: runtime={0} fallback={1}",
                         runtime.Count, fallbackCount));
@@ -286,6 +297,26 @@ namespace Parsek
                 }
             }
             return merged;
+        }
+
+        /// <summary>
+        /// Drops the cached runtime read, so the next <see cref="GetAltSiteCircles"/> reads the
+        /// stock sites again. Silent when nothing is cached.
+        /// </summary>
+        internal static void InvalidateCachedCircles(string reason)
+        {
+            if (cachedRuntimeCircles == null)
+                return;
+            ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                "launch-site circle cache dropped reason={0} had={1}",
+                reason, cachedRuntimeCircles.Count));
+            ClearCachedCircles();
+        }
+
+        private static void ClearCachedCircles()
+        {
+            cachedRuntimeCircles = null;
+            cachedRuntimeCirclesHomeVersion = 0;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -356,7 +387,7 @@ namespace Parsek
             AltSiteCirclesOverrideForTesting = null;
             RuntimeAltSiteReaderForTesting = null;
             MakingHistoryInstalledOverrideForTesting = null;
-            cachedRuntimeCircles = null;
+            ClearCachedCircles();
         }
     }
 }
