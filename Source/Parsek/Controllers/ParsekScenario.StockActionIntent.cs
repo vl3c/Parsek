@@ -96,7 +96,8 @@ namespace Parsek
                 $"activeSegmentRecordingId={session.ActiveSegmentRecordingId ?? "<null>"} " +
                 $"sourcePid={session.SourceVesselPersistentId.ToString(ic)} " +
                 $"focusedPid={session.FocusedVesselPersistentId.ToString(ic)} " +
-                $"switchUT={session.SwitchUT.ToString("R", ic)}");
+                $"switchUT={session.SwitchUT.ToString("R", ic)} " +
+                $"endingStampedRecordingId={session.EndingStampedRecordingId ?? "<null>"}");
         }
 
         /// <summary>

@@ -169,12 +169,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## LOOK-AT-SHIP-STOPS-ITS-RECORDING: a ship you only looked at stops being recorded in the background after the next load [FILED 2026-12-22 from the project review, finding FLT-3; vessel switch, medium]
+## ~~LOOK-AT-SHIP-STOPS-ITS-RECORDING: a ship you only looked at stops being recorded in the background after the next load~~ DONE 2026-12-22 (project review FLT-3; vessel switch; xUnit `SwitchDiscardOriginEndingTests`; OWES a flight)
 
-- What: switch to a background ship of the same flight, change nothing, switch back. After F9 or a scene change its later landing, crash or docking is not recorded.
-- Cause: the switch stamps an ending on the ship's recording (`ParsekFlightSwitchContinuation.cs`, about 1156-1255). `SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt` does not take it back, and a recording with an ending is left out when the background map is rebuilt.
-- Proof: test `FLT-3`. SWITCH-ASKS-MERGE-FOR-AN-UNCHANGED-VESSEL (done v11) promises the opposite.
-- Fix (S): keep the stamped recording's id and former ending on `SwitchSegmentSession` and restore them in the scoped discard before `RebuildBackgroundMap`.
+- The switch names the recording it gave an ending on the segment session (`SwitchSegmentSession.EndingStampedRecordingId`, optional key `endingStampedRecordingId`), and the scoped discard takes that ending back before the background map is rebuilt (`PredictedEndingTakeover.ReopenSwitchClosedRecording`, log `Recording reopened after a discarded switch`). The samples are not touched.
+- Only while the tree is still flying (`SwitchSegmentAttempts.ClassifyReopenAfterDiscard`): after a scene exit the stashed tree is already finalized and nothing would end the row again. An ending the switch did not give is never named.
+- Owed: S0.13 flies the look and the return but never loads; add F5 / F9 after the discard and a landing of the other ship, and expect its recording to go on.
 
 ---
 
