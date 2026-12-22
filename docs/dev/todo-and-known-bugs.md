@@ -21,6 +21,10 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~PARITY-SWEEP-OUT-OF-MEMORY~~: a long part parity step ran KSP out of memory [FILED and FIXED 2026-12-22 from lane PP-20, run `2026-12-22_0118`; harness seam, medium; xUnit `PartParityMotionRoutingTests`; re-flight owed]
+
+A step's case queue kept every flown case, and each case holds its 512 px pictures. PP-20's third step reached 353 cases and a 4 GB managed heap, threw `OutOfMemoryException` in a capture and crashed in `GetPixels32`. The queue now drops the flown cases after each wave (`PartParitySweepRunner.DropTaken`).
+
 ## SECOND-ANIMATION-OF-A-PART: a part with two animations replays only the first [FILED 2026-12-22 from lane PP-23, run `2026-12-22_0108`; ghosts, low; OPEN]
 
 A ghost part holds one deploy clip (`DeployableGhostInfo`, keyed by part), built from the part's first standalone `ModuleAnimateGeneric`, and `DeployableExtended` / `DeployableRetracted` move it whatever `moduleIndex` they carry. The recorder writes the right index. So opening the second door of `sspx-core-5-1` (modules 4 and 5, `Door1Open` / `Door2Open`) opens the first door on the ghost, and retracting `sspx-extendable-tube-125-1` / `-25-1` (module 1 `ArmTube`, module 2 `ExtendTube`) moves the arm instead of the tube, which stays extended.

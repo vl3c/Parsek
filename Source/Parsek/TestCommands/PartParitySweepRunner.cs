@@ -610,6 +610,7 @@ namespace Parsek.TestCommands
                 lastWave = Time.realtimeSinceStartup - waveStart;
                 ctx.WavesDone++;
                 LogWave(ctx, wave, lastWave);
+                DropTaken(queue, ref cursor);
                 if (PartParitySweepPlan.ShouldUnloadAfterWave(ctx.WavesDone))
                 {
                     yield return Resources.UnloadUnusedAssets();
@@ -815,6 +816,14 @@ namespace Parsek.TestCommands
             }
             cursor += wave.Count;
             return wave;
+        }
+
+        /// <summary>Takes the cases already flown off the queue. A case holds its pictures, about 9 MB
+        /// at 512 px, and one step can fly several hundred.</summary>
+        internal static void DropTaken(List<WaveCase> queue, ref int cursor)
+        {
+            queue.RemoveRange(0, cursor);
+            cursor = 0;
         }
 
         private static IEnumerator RunWave(StepContext ctx, List<WaveCase> wave)
