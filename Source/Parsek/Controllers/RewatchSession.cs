@@ -161,6 +161,8 @@ namespace Parsek
             RewatchHooks.InstallInteraction(() => RewatchDecisions.BlocksVesselInteraction(state));
             InstallJumpHooks();
             RewatchHooks.InstallNextShip(MemberLineEndUT);
+            RewatchHooks.InstallReturnPoint(folder => RewatchReturnPoint.WillBePutBack(
+                RewatchReturnPoint.ReturnPointsRoot(), folder, RewatchReturnPoint.SaveDirFor(folder)));
         }
 
         // The mission-only rule's reads (design 12), for the map patches through RewatchHooks.

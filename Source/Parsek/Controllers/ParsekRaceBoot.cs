@@ -22,6 +22,11 @@ namespace Parsek
     /// with no mark has no race scenario module and because a load that turns Parsek off
     /// (<c>ParsekScenario.OnLoad</c>) may do so after the race module loaded.</para>
     ///
+    /// <para>It also hosts the race freeze (<see cref="RaceFreeze"/>, plan R1-25): it hands it the
+    /// rewatch's answer and the reader of a leftover return point, has that read again at the same
+    /// two points, and asks there and at the main menu, so the log dates the freeze even when no
+    /// race file was about to be written.</para>
+    ///
     /// <para>In a single-player game it adds nothing to the save and logs one line per scene.</para>
     /// </summary>
     [KSPAddon(KSPAddon.Startup.Instantly, true)]
@@ -52,6 +57,8 @@ namespace Parsek
         public void Awake()
         {
             DontDestroyOnLoad(gameObject);
+            RaceFreeze.Install(RewatchHooks.CallIsRunning);
+            RaceFreeze.InstallReturnPoint(ReadReturnPointOpen);
             // Instance handlers: stock's event delegate throws on a static one.
             GameEvents.onGameSceneLoadRequested.Add(OnSceneRequest);
             GameEvents.onLevelWasLoaded.Add(HandleLevelLoaded);
@@ -67,6 +74,8 @@ namespace Parsek
         {
             requestSerial++;
             DecideAtRequest(scene, scene == GameScenes.MAINMENU ? default(GameFacts) : ReadEnteredGame(scene));
+            RaceFreeze.ForgetReturnPoint();
+            RaceFreeze.WritesAllowed(out _);
         }
 
         // Not named OnLevelWasLoaded: Unity looks that name up as its own message and logs an error.
@@ -74,6 +83,9 @@ namespace Parsek
         {
             if (scene != GameScenes.MAINMENU)
                 StartCoroutine(DecideWhenLoaded(scene, requestSerial));
+            else
+                // A visit that ends at the main menu ended in RewatchRecoveryAddon.Awake, before this.
+                RaceFreeze.WritesAllowed(out _);
         }
 
         private IEnumerator DecideWhenLoaded(GameScenes scene, int serial)
@@ -85,10 +97,14 @@ namespace Parsek
             if (serial != requestSerial)
                 yield break;
             GameFacts game = ReadLoadedGame();
-            if (!game.HasGame)
-                yield break;
-            ApplyAfterLoad(DecideFor(game), scene.ToString());
-            ReconcileSession(false);
+            if (game.HasGame)
+            {
+                ApplyAfterLoad(DecideFor(game), scene.ToString());
+                ReconcileSession(false);
+            }
+            // A rewatch's return ends in ParsekScenario.OnLoad, which has run by now.
+            RaceFreeze.ForgetReturnPoint();
+            RaceFreeze.WritesAllowed(out _);
         }
 
         /// <summary>
@@ -207,6 +223,13 @@ namespace Parsek
                 ? FlightDriver.FlightStateCache
                 : null;
             return ReadFacts(cached ?? HighLogic.CurrentGame);
+        }
+
+        // HighLogic.SaveFolder names the save being entered from before the scene request on.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadReturnPointOpen()
+        {
+            return RewatchHooks.CallReturnPointPending(HighLogic.SaveFolder);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

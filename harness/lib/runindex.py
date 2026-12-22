@@ -57,8 +57,10 @@ known note: a row holds no text it cannot vouch for, so never a path).
 ``unity`` (raw Unity exception lines: the counted patterns of
 ``hlib.UNITY_EXCEPTION_PATTERNS`` plus the frames-only openers, per line, Parsek
 lines skipped, the same rule as ``hlib.scan_unity_exception_stacks``), ``top``
-(the ``TOP_SUBSYSTEMS`` tags with the most lines, ``[tag, lines]``), and the
-performance facts below, each present only when the run logged it.
+(the ``TOP_SUBSYSTEMS`` tags with the most lines, ``[tag, lines]``), ``raceIdle``
+(present when above 0: the race gate's ``not a race save`` lines, see
+``race_leaks``), and the performance facts below, each present only when the
+run logged it.
 
 Performance facts. Only what the mod logs today; each parser is pinned to the C#
 literal by ``test_runindex.HealthFactSourceSyncTests`` (a reworded line reds
@@ -110,7 +112,7 @@ per module (``[lines, warn, error]``, or just ``lines`` when both are 0). Tags m
 (generated from the compiled IL by ``scripts/arch/logtags.py``; this module reads
 the file's data and never imports scripts/arch). A tag credits its lines to its
 primary module (the one with the most call sites); a tag the map lacks lands in
-``unmapped``, counted, never an error.
+``unmapped``, counted, never an error. An entry copies its run's ``raceIdle``.
 
 Everything here is pure: rows in, rows out; text in, data out.
 """
@@ -381,6 +383,13 @@ def unity_exception_hits(line: bytes) -> int:
     return 0
 
 
+# The one race line a single-player game writes: the gate's answer for a save with
+# no race mark, one per save and scene (Source/Parsek/Controllers/ParsekRaceBoot.cs,
+# ``DecideAtRequest``). Any other reason means the save HAS a mark, so it is not idle.
+RACE_GATE_TAG = "Race"
+RACE_IDLE_RE = re.compile(rb"^Gate: not a race save reason=no-mark scene=\w+ mark=False active=False$")
+
+
 class LogScan:
     """Streaming KSP.log scan: ``feed`` each raw line (bytes, with its newline),
     then ``compact()`` / ``breakdown()``."""
@@ -392,6 +401,7 @@ class LogScan:
         # tag -> [lines, warn, error, bytes]
         self.subsystems: Dict[str, List[int]] = {}
         self.unity = 0
+        self.race_idle = 0
         self.facts: Dict[str, List[float]] = {}
 
     def feed(self, line: bytes) -> None:
@@ -421,6 +431,8 @@ class LogScan:
             row[1] += 1
         elif level == "ERROR":
             row[2] += 1
+        if tag == RACE_GATE_TAG and RACE_IDLE_RE.match(m.group(3)):
+            self.race_idle += 1
         if tag in FACT_TAGS:
             self._fact(tag, m.group(3).decode("utf-8", "replace"))
 
@@ -494,6 +506,8 @@ class LogScan:
         }
         for level in LEVELS:
             out[LEVEL_KEYS[level]] = self.levels.get(level, 0)
+        if self.race_idle:
+            out["raceIdle"] = self.race_idle
         for key, acc in sorted(self.facts.items()):
             out[key] = [round(v, 2) if isinstance(v, float) else v for v in acc]
         return out
@@ -1599,6 +1613,9 @@ def lane_health_entry(row: Dict, breakdown: Dict[str, Sequence[int]],
     }
     if shared:
         entry["sharedTagModules"] = dict(sorted(shared.items()))
+    race_idle = (row.get("health") or {}).get("raceIdle")
+    if race_idle:
+        entry["raceIdle"] = race_idle
     return entry
 
 
@@ -1684,6 +1701,47 @@ def lanes_for_below(doc: Dict, module: Optional[str] = None, subsystem: Optional
     kept = [x for x in out if x["lines"] >= min_lines or (x.get("warn") or 0) or (x.get("error") or 0)]
     kept.sort(key=lambda x: (bool(x.get("sharedTagOnly")), -x["lines"], x["lane"]))
     return kept, len(out) - len(kept)
+
+
+# The multiplayer race's folders (their C# modules), and the folders whose code is
+# test tooling, not the mod (an in-game test logs under its own tag).
+RACE_MODULES = frozenset({"RaceCore", "RaceExport", "RaceWorld"})
+TOOLING_MODULES = frozenset({"InGameTests", "TestCommands"})
+
+
+def race_log_tags(tag_map: Optional[Dict]) -> List[str]:
+    """The log tags the multiplayer race writes, from the committed tag map: every
+    tag a race module writes, and every ``Race...`` tag another module of the mod
+    writes (the gate's host sits in Controllers)."""
+    out = []
+    for tag, (_primary, every) in tag_modules(tag_map).items():
+        product = set(every) - TOOLING_MODULES
+        if product & RACE_MODULES or (product and tag.startswith("Race")):
+            out.append(tag)
+    return sorted(out)
+
+
+def single_player_lanes(doc: Dict) -> List[str]:
+    """The lanes of a health document that ``race_leaks`` reads."""
+    return [lane for lane in (doc.get("lanes") or {}) if not hlib.is_race_lane_id(lane)]
+
+
+def race_leaks(doc: Dict, tag_map: Optional[Dict]) -> List[Dict[str, Any]]:
+    """The single-player negative contract (multiplayer design 15.8, plan T-44):
+    lanes without the tag ``race`` whose latest PASS logged a race line other
+    than the gate's idle line, most lines first. A lane is read by its id:
+    ``hlib.race_tag_problem`` keeps the tag and the id families the same set."""
+    tags = race_log_tags(tag_map)
+    out = []
+    for lane in single_player_lanes(doc):
+        entry = doc["lanes"][lane]
+        counts = {t: triple(c)[0] for t, c in (entry.get("subsystems") or {}).items() if t in tags}
+        if RACE_GATE_TAG in counts:
+            counts[RACE_GATE_TAG] -= int(entry.get("raceIdle") or 0)
+        counts = {t: n for t, n in sorted(counts.items()) if n > 0}
+        if counts:
+            out.append({"lane": lane, "runId": entry.get("runId"), "lines": sum(counts.values()), "tags": counts})
+    return sorted(out, key=lambda x: (-x["lines"], x["lane"]))
 
 
 def lane_top_modules(doc: Dict, lane: str) -> List[Tuple[str, List[int]]]:

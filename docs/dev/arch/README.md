@@ -859,12 +859,12 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 71 | 0% | 0% | 0% | 3,173 | 0% | 0% | 0 |
-| RaceWorld | 75 | 3% | 1% | 1% | 1,898 | 3% | 1% |  |
+| RaceCore * | 80 | 0% | 0% | 0% | 3,361 | 0% | 0% | 0 |
 | Core * | 313 | 5% | 2% | 3% | 15,711 | 6% | 2% | 14 |
+| RaceWorld | 88 | 6% | 1% | 5% | 2,595 | 7% | 1% |  |
 | LogIO | 294 | 9% | 6% | 3% | 10,759 | 14% | 9% |  |
 | Trajectory * | 370 | 17% | 14% | 3% | 26,716 | 19% | 8% | 80 |
-| Missions * | 1,369 | 10% | 4% | 6% | 123,648 | 20% | 4% | 174 |
+| Missions * | 1,371 | 10% | 4% | 6% | 123,664 | 20% | 4% | 174 |
 | Timeline * | 121 | 9% | 0% | 9% | 9,286 | 26% | 0% | 5 |
 | GameActions | 2,726 | 19% | 9% | 10% | 193,931 | 30% | 16% |  |
 | Recording | 4,495 | 21% | 14% | 7% | 354,095 | 31% | 19% |  |
@@ -878,7 +878,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Display | 372 | 24% | 19% | 5% | 33,216 | 48% | 42% |  |
 | Ghost | 4,295 | 33% | 25% | 9% | 331,790 | 56% | 46% |  |
 | UI | 2,430 | 35% | 23% | 13% | 136,258 | 56% | 41% |  |
-| Controllers | 5,039 | 42% | 29% | 13% | 374,289 | 64% | 48% |  |
+| Controllers | 5,041 | 42% | 29% | 13% | 374,379 | 64% | 48% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,254 | 66% | 49% | 17% | 56,455 | 80% | 65% |  |
 At the pin: 315 leaks in 141 methods, 36 seam calls.
