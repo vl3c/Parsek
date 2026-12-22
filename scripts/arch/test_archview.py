@@ -4289,12 +4289,15 @@ class RealTreeSmokeTests(unittest.TestCase):
         # icon mode (GhostConicDrawIcons), so it and ForeignLaneGhostRefusal, which asks it
         # for a pid's owner, join: two more. 491. It must not read VesselNameStore: that one
         # reference takes the semantic residue (test_semantic) from 123 to 192.
+        # The playback lane (ParsekFlightPlaybackLane, P2b-02 to P2b-06) names LoopUnitSet through
+        # GhostPlaybackLogic, and its entry names two types nested in ParsekFlight, so both join:
+        # 493. It must not call the positioner: that reference takes the semantic residue to 124.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [491, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [493, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4561,9 +4564,11 @@ class RealTreeSmokeTests(unittest.TestCase):
         # is reached from the window set the flight controller builds, so the first cut drops
         # it. GhostMapVessels and ForeignLaneGhostRefusal stay on the uncut side of the first
         # three (491 -> 454, 454 -> 427, 427 -> 405); the scenario is fourth (405 -> 386).
+        # The playback lane and its entry sit on the knot side of the first cut only, so it
+        # drops both (493 -> 454).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 491)
+        self.assertEqual(first["sizeBefore"], 493)
         self.assertEqual(first["sizeAfter"], 454)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
