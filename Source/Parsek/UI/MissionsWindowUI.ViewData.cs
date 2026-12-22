@@ -716,7 +716,7 @@ namespace Parsek
 
         // The mission's TIMING span in seconds = (max trimmed recorded end - min trimmed start) over
         // the COMMITTED loop members, computed via the SAME
-        // MissionLoopUnitBuilder.ComputeTrimmedMemberWindows + ComputeTimingSpanEndUT the loop
+        // MissionMemberWindows.ComputeTrimmedMemberWindows + ComputeTimingSpanEndUT the loop
         // builder derives its span from - so the period cell's effective-cadence display matches
         // the cadence actually running, including interval-level start/end trims.
         // Returns 0 when no committed member is included (no overlap; cell shows the raw period).
@@ -729,14 +729,14 @@ namespace Parsek
             if (tree == null)
                 return 0.0;
 
-            var windows = MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+            var windows = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, GetCompositionRoots(tree), committed, mission.ExcludedIntervalKeys,
                 null, out _, out _);
 
             double min = double.PositiveInfinity;
             foreach (var w in windows.Values)
                 if (w.StartUT < min) min = w.StartUT;
-            double max = MissionLoopUnitBuilder.ComputeTimingSpanEndUT(windows, committed, out _);
+            double max = MissionMemberWindows.ComputeTimingSpanEndUT(windows, committed, out _);
             if (double.IsInfinity(min) || double.IsInfinity(max))
                 return 0.0;
             return System.Math.Max(0.0, max - min);

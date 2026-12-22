@@ -337,7 +337,7 @@ namespace Parsek.Tests
                 [0] = new GhostPlaybackLogic.LoopUnit.MemberWindow(31, 140.5)
             };
             var committed = new List<Recording> { Rec("a", 31, 140.5) };
-            Assert.Same(plain, MissionLoopUnitBuilder.ComputeTimingMemberWindows(plain, committed));
+            Assert.Same(plain, MissionMemberWindows.ComputeTimingMemberWindows(plain, committed));
 
             var onlyPredicted = new Recording { RecordingId = "p", ExplicitStartUT = 150, ExplicitEndUT = 900 };
             onlyPredicted.OrbitSegments.Add(Seg(150, 900, predicted: true));
@@ -345,7 +345,7 @@ namespace Parsek.Tests
             committed.Add(onlyPredicted);
             plain[1] = new GhostPlaybackLogic.LoopUnit.MemberWindow(119, 332.4);
             plain[2] = new GhostPlaybackLogic.LoopUnit.MemberWindow(150, 900);
-            var clipped = MissionLoopUnitBuilder.ComputeTimingMemberWindows(plain, committed);
+            var clipped = MissionMemberWindows.ComputeTimingMemberWindows(plain, committed);
             Assert.NotSame(plain, clipped);
             Assert.Equal(new[] { 0, 1 }, clipped.Keys.OrderBy(k => k));
             Assert.Equal(140.4, clipped[1].EndUT);

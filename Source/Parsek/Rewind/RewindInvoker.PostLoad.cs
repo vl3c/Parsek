@@ -57,7 +57,7 @@ namespace Parsek
             double loadedSaveUT = double.NaN;
             double loadedClockUT = double.NaN;
             double loadedFloorUT = double.NaN;
-            List<Logistics.RouteEvent> loadedSaveEvents = null;
+            IReadOnlyList<Logistics.RouteEvent> loadedSaveEvents = null;
             if (hasBundle && loadedScenarioNode != null)
             {
                 try

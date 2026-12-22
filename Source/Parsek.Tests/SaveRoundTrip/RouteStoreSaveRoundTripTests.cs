@@ -79,11 +79,7 @@ namespace Parsek.Tests.SaveRoundTrip
             RouteStore.StateFloorUT = 12345.678;
 
             foreach (RouteEventType type in Enum.GetValues(typeof(RouteEventType)))
-            {
-                var e = rt.Build<RouteEvent>();
-                e.Type = type;
-                RouteEventLog.Add(e);
-            }
+                RouteEventLog.Add(RouteEventSaveRoundTripTests.BuildEvent(rt, type));
             var cargoRt = new FieldRoundTrip(RetiredRouteCargoSaveRoundTripTests.Specs(), seed: 50000);
             RetiredRouteCargoSaveRoundTripTests.Populate(cargoRt, RouteEventType.RouteCargoDelivered);
 
