@@ -654,6 +654,35 @@ namespace Parsek.Tests.Logistics
                 && l.Contains("was parked at the old last launch") && l.Contains("lastObserved 8191->")));
         }
 
+        // catches: a rewind to a save the old build wrote while the loop was parked. It copies the
+        // save's cursors into the route already in memory, whose first look is long done, so the
+        // parked cursor came back and the whole burst was owed again.
+        [Fact]
+        public void RewindToASaveParkedAtTheOldCap_OwesOnlyTheCurrentRun()
+        {
+            GhostPlaybackLogic.LoopUnit unit = RouteDockInstantTests.NonUniformScheduledUnit();
+            double ut = 1.0e6;
+            while (RouteLoopClock.DockCycleIndexAt(unit, 25.0, ut) < 12000)
+                ut *= 1.5;
+            long dock = RouteLoopClock.DockCycleIndexAt(unit, 25.0, ut);
+            Route saved = LadderRoute(cursor: 8191);
+            Route kept = LadderRoute(cursor: 8191);
+            foreach (Route r in new[] { saved, kept })
+            {
+                r.RecordedDockUT = 25.0;
+                r.LoopAnchorUT = 0.0;
+            }
+            RouteOrchestrator.ReconcileCursorClock(kept, unit, ut);
+            Assert.InRange(kept.LastObservedLoopCycleIndex, dock - 1, dock);
+
+            Assert.Equal(1, RouteLoadReconcile.RestoreLoopPositionFromSave(
+                new[] { kept }, new[] { saved }, ut, ut - 100.0, out _, out _));
+            Assert.Equal(8191L, kept.LastObservedLoopCycleIndex);
+            RouteOrchestrator.ReconcileCursorClock(kept, unit, ut);
+            Assert.InRange(kept.LastObservedLoopCycleIndex, dock - 1, dock);
+            Assert.InRange(kept.Stops[0].LastFiredCycleIndex, dock - 1, dock);
+        }
+
         // ==================================================================
         // Codec and load reconcile
         // ==================================================================

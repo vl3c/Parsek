@@ -875,7 +875,7 @@ namespace Parsek.Logistics
         /// (<see cref="OldLaunchCapLastIndex"/>) finds its schedule running again, thousands of
         /// launches further on. Those launches never flew, so they are not owed: the cursors are
         /// clamped into the current launch, as for every other clock change, instead of the warp
-        /// catch-up booking them all at once. Looked at once per loaded route, so a route that
+        /// catch-up booking them all at once. Looked at once per set of loaded cursors, so a route that
         /// passes this launch later while it catches up keeps every run it owes. Returns true when
         /// a cursor moved.
         /// </summary>
