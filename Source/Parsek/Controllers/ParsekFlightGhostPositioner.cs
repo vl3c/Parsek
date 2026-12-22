@@ -236,15 +236,16 @@ namespace Parsek
         /// recording whose body-fixed samples built it is drawn turned (todo
         /// LOOP-BODY-FIXED-PHASE-MISMATCH: a placement tied to a turned trajectory turns with it).
         /// A rigid turn about the body's spin axis, the same as shifting the samples' longitudes
-        /// and surface attitudes. Identity outside a loop, for an inertial or live pose, and for
-        /// an anchor drawn on the live clock.
+        /// and surface attitudes. Past a cut parking orbit an anchor of the same loop turns by the
+        /// cut's shift instead, as it is drawn. Identity outside a loop, for an inertial or live
+        /// pose, and for an anchor drawn on the live clock.
         /// </summary>
         private void TurnRecordedAnchorPoseBack(LoopTurnBack turnBack, AnchorPose source,
             string recordingId, ref Vector3d worldPos, ref Quaternion worldRotation)
         {
             if (!turnBack.IsActive || string.IsNullOrEmpty(source.BodyFixedRecordingId))
                 return;
-            double seconds = turnBack.AnchoredTurnBackFor(source.BodyFixedRecordingId, source.BodyFixedBodyName);
+            double seconds = turnBack.AnchorPoseTurnFor(source.BodyFixedRecordingId, source.BodyFixedBodyName);
             if (seconds == 0.0)
                 return;
             CelestialBody body = ParsekFlight.FindBodyForAnchorResolver(source.BodyFixedBodyName);

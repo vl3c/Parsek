@@ -608,6 +608,7 @@ namespace Parsek
             // the recorded burn on the orbit it leaves (0 before the cut and past the SOI exit).
             else if (!descentMember && unit.RelaunchSchedule == null)
                 bodyFixedShift = LaunchCutShift(i, traj, unit, spanLoopUT, unitCycle);
+            LaunchCutClock launchCut = launchCutScope;
             // (5d) The station approach carrier is drawn at its skewed recorded UT: the body-fixed
             // shift becomes the knob's less the skew, so its body-fixed samples land at their
             // recorded inertial positions of that UT. Inactive frames leave the shift untouched.
@@ -616,9 +617,13 @@ namespace Parsek
             {
                 approachFrame.KnobShiftSeconds = bodyFixedShift;
                 bodyFixedShift = approachFrame.BodyFixedShiftSeconds;
+                launchCut = null;
             }
             if (state != null)
+            {
                 state.bodyFixedShiftSeconds = bodyFixedShift;
+                state.launchCut = launchCut;
+            }
             // (5e) A route's docking ship drawn in-tree relative to its start station: the
             // station is read where the recording had it at the drawn UT (StartStationPhase), so
             // the ship docks at the live destination on every rung. Unset for every other member
@@ -667,6 +672,7 @@ namespace Parsek
                     // A ghost spawned THIS frame got positioned before the stash above could reach
                     // its fresh state object; stamp it now so the next frame derotates.
                     state.bodyFixedShiftSeconds = bodyFixedShift;
+                    state.launchCut = launchCut;
                     state.startStationPhase = startStation;
                 }
             }
@@ -1381,6 +1387,7 @@ namespace Parsek
             }
 
             sec.bodyFixedShiftSeconds = launchCutShift;
+            sec.launchCut = unit.LaunchCut;
             PositionBoundaryOverlapSecondaryAt(index, traj, ctx, sec, secondaryLoopUT, suppressVisualFx);
         }
 

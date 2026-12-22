@@ -27,6 +27,7 @@ namespace Parsek
         // The launch-side loiter cut's shift of the entry (GhostPlaybackLogic.ResolveLaunchCutShiftSeconds),
         // so a state created inside it is placed right on its first frame. 0 on every other entry.
         private double launchCutScopeShiftSeconds;
+        private LaunchCutClock launchCutScope;
 
         /// <summary>
         /// True when index <paramref name="i"/> replays on a loop clock this frame: a Mission
@@ -62,6 +63,7 @@ namespace Parsek
             // turned rider again once its parent clock has named the window.
             landingRiderScopeBody = null;
             launchCutScopeShiftSeconds = 0.0;
+            launchCutScope = null;
 
             if (ghostStates.TryGetValue(i, out GhostPlaybackState primary))
             {
@@ -84,6 +86,7 @@ namespace Parsek
             turnedConicScopeBody = null;
             landingRiderScopeBody = null;
             launchCutScopeShiftSeconds = 0.0;
+            launchCutScope = null;
         }
 
         /// <summary>
@@ -109,6 +112,7 @@ namespace Parsek
         {
             double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT);
             launchCutScopeShiftSeconds = shift;
+            launchCutScope = unit.LaunchCut;
             if (shift != 0.0 && ParsekLog.IsVerboseEnabled)
                 ParsekLog.VerboseOnChange(
                     "Engine",
@@ -130,8 +134,11 @@ namespace Parsek
             GhostPlaybackLogic.StampLoopTurnBack(state, loopTurnBackScopeBodies, loopTurnBackScopeLiveUT,
                 turnedConicScopeBody);
             GhostPlaybackLogic.StampLandingTurnRider(state, landingRiderScopeBody, landingRiderScopeLiveUT);
-            if (state != null && launchCutScopeShiftSeconds != 0.0)
+            if (state == null)
+                return;
+            if (launchCutScopeShiftSeconds != 0.0)
                 state.bodyFixedShiftSeconds = launchCutScopeShiftSeconds;
+            state.launchCut = launchCutScope;
         }
     }
 }

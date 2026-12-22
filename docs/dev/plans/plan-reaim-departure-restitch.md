@@ -284,8 +284,12 @@ Notes on what is built:
   whenever either set is switched on. A recording named for a turn at both ends: the unit declines,
   `piece-not-turnable`.
 - P4's live lanes, not flown yet: LH-2 (dres-orbit, the parking burns and the burn after the cut) and
-  the second loop added to LH-1 (duna-park, the climb above the air). LH-2 is red until the position
-  read carries the cut's shift (todo REAIM-CUT-PARKING-BURN-OFF-ORBIT).
+  the second loop added to LH-1 (duna-park, the climb above the air).
+- P4's cut shift is a function of recorded time (`LaunchCutClock`, one a loop unit): the draw stamps it on
+  the ghost state, and every position read (far watch, zone distance and LOD, near-ghost rule) asks it for
+  the time it reads. A new reader without a ghost state gets it from
+  `GhostPlaybackLogic.ResolveLaunchCutOf`. The ghost CommNet node takes none: it stands for the real
+  flight on the live clock, never for a loop copy.
 - P5 must turn the launch orbits of the transfer member itself, and of any other member with its own Sun
   leg, in `BuildWindowSegments` / `ReplaceHeliocentricLeg`: pieces cover only recordings without one.
 - P5 must hand the window's segments to the map vessel of the early second ghost, still seeded from the

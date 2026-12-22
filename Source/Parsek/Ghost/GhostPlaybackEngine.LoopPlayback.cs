@@ -330,7 +330,10 @@ namespace Parsek
                         double launchCutShift = launchCutUnit.HasValue
                             ? LaunchCutShift(i, traj, launchCutUnit.Value, parentLoopUT, parentCycle) : 0.0;
                         if (state != null && launchCutUnit.HasValue)
+                        {
                             state.bodyFixedShiftSeconds = launchCutShift;
+                            state.launchCut = launchCutUnit.Value.LaunchCut;
+                        }
                         try
                         {
                             if (RenderInRangeGhost(i, traj, f, syncCtx, suppressVisualFx,
