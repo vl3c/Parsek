@@ -65,6 +65,52 @@ namespace Parsek.Tests.Generators
             return reason == null;
         }
 
+        // ----- writes
+
+        /// <summary>Every path a write was asked for, in order.</summary>
+        internal readonly List<string> Writes = new List<string>();
+
+        /// <summary>The write to this path is refused with <see cref="FailWriteWith"/>.</summary>
+        internal string FailWriteTo;
+        internal string FailWriteWith = "io:IOException";
+
+        /// <summary>What <see cref="CanWrite"/> answers; null: yes.</summary>
+        internal string CannotWrite;
+
+        /// <summary>What <see cref="UndoWrites"/> answers.</summary>
+        internal bool UndoSucceeds = true;
+        internal bool Undone;
+
+        private readonly List<string> written = new List<string>();
+
+        public bool SafeWriteNew(string relativePath, byte[] bytes, out string reason)
+        {
+            Writes.Add(relativePath);
+            reason = !RacePathRules.CheckRelative(relativePath) ? RaceReadReasons.UnsafePath
+                : relativePath == FailWriteTo ? FailWriteWith
+                : Files.ContainsKey(relativePath) ? RaceReadReasons.AlreadyExists : null;
+            if (reason != null)
+                return false;
+            Files[relativePath] = (byte[])bytes.Clone();
+            written.Add(relativePath);
+            return true;
+        }
+
+        public bool CanWrite(out string reason)
+        {
+            reason = CannotWrite;
+            return reason == null;
+        }
+
+        public bool UndoWrites()
+        {
+            Undone = true;
+            foreach (string path in written)
+                Files.Remove(path);
+            written.Clear();
+            return UndoSucceeds;
+        }
+
         /// <summary>The text <c>ConfigNode.Save</c> writes: the node's contents without its name.</summary>
         internal static string CfgText(ConfigNode node)
         {

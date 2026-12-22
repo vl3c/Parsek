@@ -806,6 +806,10 @@ the updates below record how each verb arrived.
 > save, and the seats of its shared folder (multiplayer R1-08, R1-09). Full contract below
 > (`#### RaceCommand`).
 
+> Update (RaceSetup, 2026-12-22): one ADDITIVE verb, `RaceSetup action=create`, taking the table
+> to **78 implemented / 4 reserved**: a multiplayer race made in a shared folder, with the save it
+> is played in (multiplayer R1-10). Full contract below (`#### RaceSetup`).
+
 > Update (MenusKey, 2026-12-14): one ADDITIVE verb, `MenusKey op=press|bind|status`, taking the
 > table to **75 implemented / 4 reserved** (CheatTeleport took it to 74). The Parsek menus key
 > pressed as a real key (a posted WM_KEYDOWN / WM_KEYUP read back through Unity's input),
@@ -6234,6 +6238,52 @@ half `TestCommandRaceCommand`, applier `ParsekTestCommandAddon.RaceCommand.cs`, 
 `TestCommandRaceCommandTests` and `RaceSessionTests`, mirrored by `RaceCommandSourceSyncTests`
 (`RACECOMMAND_ACTIONS`, `validate_race_command_step`).
 
+#### RaceSetup (additive; a multiplayer race created with its save)
+
+**Why.** A race lane has to make a race the way the setup dialog does, and to drive each refusal the
+dialog can show. The verb and the dialog share one core (`ParsekRaceSetup`) and its words.
+
+**Grammar.** `cmd=RaceSetup action=create race=<name> name=<display name> folder=<absolute path>
+mode=<M> preset=<P>`, all required (`missing-arg <key>`; another action is `unknown-action`), with
+`NewGame`'s mode and preset tokens. Optional: `look=0..3` (0), `sites=on|off` (alternate launch
+sites, off), `noRetakes=on|off` (off), `parts=` (a comma list of `mh`, `bg`, `rsp`, or `installed`
+for the sets this install has, the dialog's first offer; left out means none, so a lane never
+depends on the install by accident), `endDate=yyyy-MM-ddTHH:mm:ssZ` (never ends), `as=<save
+folder>` (`<race> - <name>`). A bad value is `racesetup-arg-invalid <key>=<value>`. `join` and
+`startover` are R1-11's.
+
+**Behavior.** TWO-PHASE on `NewGame`'s machinery, `RequiresGameLoaded`, 300 s. At the Space Center
+it asks the race's own checks first, so a refusal leaves the loaded game alone, and then `NewGame`'s
+gate (its `newgame-*` reasons, verbatim). It quits to the main menu, runs `ParsekRaceSetup.Create`
+there (the checks again, the new save with the race mark and its `Parsek/Race/` files, then the
+shared folder, `race.cfg` last) and answers once the Space Center has settled on the new save and
+the race gate says that very race is active. It never overwrites: a save or a race that is there is
+a refusal. A step that fails removes what the create had written.
+
+**Reasons.** `RaceSetupReasons.All`, one token, a cause after a space where one is known:
+
+- REJECTED, nothing happened: `race-name-empty|too-long|characters`,
+  `display-name-empty|too-long|characters`, `look-invalid`, `mode-unsupported`, `end-date-past`,
+  `part-set-unknown`, `making-history-missing`, `date-unit-not-second`, `file-not-readable`,
+  `folder-path-unsafe`, `folder-characters`, `folder-path-too-long`, `folder-missing`,
+  `folder-not-writable`, `folder-unreadable`, `folder-has-race`, `folder-has-players`,
+  `install-unreadable`, `save-path-too-long`, `save-name-unusable`, `save-exists`, `race-frozen`.
+  The same words are an ERROR when the check at the main menu gives them.
+- ERROR: `save-not-created`, `save-not-written`, `folder-not-written` (all undone; `left-behind` is
+  added when something could not be removed), `start-failed` (the race and its save are whole),
+  `racesetup-not-active gate=<reason>`, and `NewGame`'s waits (`newgame-exit-timeout`,
+  `newgame-returned-to-menu`, `newgame-mismatch`, `newgame-start-timeout`).
+
+OK payload: `action raceId playerId slot sites partSets`, then `NewGame`'s (`mode preset save scene
+seed` and the mode's pools). No path is printed: a path holds the player's PC user name.
+
+**In a spec.** `folder` takes `${raceShared}` only; `as` is required, `<runSaveName>-<suffix>`, and
+listed in `[fixture] snapshotSaves`, which removes the save an earlier flight left. World-mutating
+tail role, `recording` post-mission role. Pure half `TestCommandRaceSetup`, applier
+`ParsekTestCommandAddon.RaceSetup.cs`, xUnit `TestCommandRaceSetupTests`, `RaceCreatePlanTests` and
+`RaceSetupRunTests`, mirrored by `RaceSetupSourceSyncTests` (`RACESETUP_*`,
+`validate_race_setup_step`).
+
 #### EvaSeatBoard / EvaSeatLeave (additive; the external command seat, a dismount is an EVA)
 
 **Why.** Owner ruling 2026-10-24: a kerbal leaving an external command seat ends as a vehicle and
@@ -6992,6 +7042,7 @@ wall-clock. Some verbs need a different bound and override the default:
 | `SimulateStockSwitchClick` | 300 s | the LoadGame size, for its TWO-PHASE `site=ts` / `site=ksc`: stock's Fly saves `persistent` and loads FLIGHT from it, then the completion waits for the consume to spend the intent; the single-phase map site only spends it on a `not-in-flight` defer |
 | `EvaSeatBoard` / `EvaSeatLeave` | (default) 60 s | TWO-PHASE: stock's board and leave land within a frame and the completion holds 10 polls past Parsek's dock merge; each ends ERROR `-timeout` rather than letting the pump convert it |
 | `NewGame` | 300 s | TWO-PHASE, the `ReFlyRevert` size: the pause menu's save and the main menu load, a 5-poll menu settle, the delete and stock's create, then the Space Center load from the new `persistent.sfs`; a `DEFERRED_SEAM_VERB` |
+| `RaceSetup` | 300 s | TWO-PHASE: `NewGame`'s path and size, plus the race's few small files and a second save write; a `DEFERRED_SEAM_VERB` |
 | `LaunchSiteProbe` | (default) 60 s | TWO-PHASE: no scene load on the designed path; the picker list wait, the dialog wait (each up to 10 s) and a 1 s settle; a settle that never ends is ERROR `-not-settled` |
 | `PartParitySweep` | 540 s | TWO-PHASE, the `WarpToUT` size: the engine time-boxes a step to `maxSeconds` (at most 480 s) and starts a wave only when it expects to finish inside the box, so the 60 s over the box covers the last wave's teardown and the case files' write; a `DEFERRED_SEAM_VERB` |
 | `ReFlyRevert` | 300 s | TWO-PHASE, the `InvokeRewind` / `InvokeRewindToLaunch` size: the resume settle (up to 30 s) and the stock menus, then Discard's quicksave `LoadGame` plus the Space Center / editor load or Retry's flight reload; a `DEFERRED_SEAM_VERB` |

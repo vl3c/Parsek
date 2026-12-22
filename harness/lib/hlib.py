@@ -1160,6 +1160,11 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     the race gate (`mark= active= reason=`), the race session and the seats of the
     #     race's shared folder. OK also in a save that is no race (`mark=false`).
     "RaceCommand",
+    # ADDITIVE (77 -> 78 implemented, reserved unchanged at 4), multiplayer plan R1-10:
+    #   RaceSetup action=create race= name= folder= mode= preset= [look= sites= noRetakes=
+    #     parts= endDate= as=], Space Center only, TWO-PHASE like NewGame: a multiplayer race
+    #     made in the shared folder and the save it is played in, entered.
+    "RaceSetup",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1451,7 +1456,7 @@ STEP_WAIT_MARGIN_SECONDS = 60
 DEFERRED_SEAM_VERBS: Tuple[str, ...] = ("RunTests", "LoadGame", "InvokeRewind", "TimeJump",
                                         "EvaChuteDeploy", "StartLoopPlayback",
                                         "InvokeRewindToLaunch", "WarpToUT", "ReFlyRevert",
-                                        "NewGame", "PartParitySweep")
+                                        "NewGame", "PartParitySweep", "RaceSetup")
 
 # Per-verb seam-side DISPATCH deferral budgets (seconds), mirroring the C#
 # DeferralBudget.BudgetSeconds table (TestCommands/TestCommandDispatcher.cs). A verb
@@ -1565,6 +1570,8 @@ DISPATCH_DEFERRAL_BUDGET_SECONDS: Dict[str, float] = {
     # delete, CreateNewGame's persistent.sfs and the Space Center bootstrap that re-reads it.
     # The LoadGame size.
     "NewGame": 300.0,
+    # DeferralBudget.RaceSetupSeconds: NewGame's path plus the race's few small files.
+    "RaceSetup": 300.0,
     # DeferralBudget.RevertToLaunchSeconds: stock's flight reload from the post-init state,
     # a FLIGHT bootstrap that reads no save off disk (the LaunchFromEditor size). Not a
     # DEFERRED_SEAM_VERB: no spec declares a budget over the cap for it.
@@ -1855,6 +1862,8 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     # RaceCommand has only `status`, which reads the race's files and logs one line. The first
     # action that changes anything (set-folder) turns this row world-mutating.
     "RaceCommand": TAIL_ROLE_INERT,
+    # RaceSetup writes the shared folder and a new save and leaves the loaded world.
+    "RaceSetup": TAIL_ROLE_WORLD_MUTATING,
     # CycleVessel switches the active vessel (stock state a save captures).
     "CycleVessel": TAIL_ROLE_WORLD_MUTATING,
     # The seat pair couples / undocks a kerbal's part (stock state a save captures).
@@ -2131,6 +2140,8 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # RaceCommand is `recording` for MemoryProbe's reason: its OK says what Parsek knows of the
     # race, never a mission outcome.
     "RaceCommand": POST_MISSION_ROLE_RECORDING,
+    # RaceSetup is `recording` for NewGame's reason: it makes the game a lane goes on in.
+    "RaceSetup": POST_MISSION_ROLE_RECORDING,
     # CycleVessel is `recording`: its OK is a statement about Parsek's cycle filter (which
     # candidates it dropped, where the press landed), a Parsek claim, never a kerbal's state.
     "CycleVessel": POST_MISSION_ROLE_RECORDING,
@@ -6480,6 +6491,91 @@ def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
     return errors
 
 
+# RaceSetup: mirrored from TestCommands/TestCommandRaceSetup.cs (RaceSetupSourceSyncTests). `mode`
+# is read by validate_race_setup_step and not by UiAction's closed-arg row, as for NewGame.
+RACESETUP_VERB = "RaceSetup"
+RACESETUP_ACTIONS: Tuple[str, ...] = ("create",)
+RACESETUP_REQUIRED_KEYS: Tuple[str, ...] = ("race", "name", "folder", "mode", "preset")
+RACESETUP_OPTIONAL_KEYS: Tuple[str, ...] = ("look", "sites", "noRetakes", "parts", "endDate", "as")
+RACESETUP_ARG_KEYS: Tuple[str, ...] = (("action",) + RACESETUP_REQUIRED_KEYS
+                                       + RACESETUP_OPTIONAL_KEYS)
+RACESETUP_SWITCH_VALUES: Tuple[str, ...] = ("off", "on")
+RACESETUP_PART_TOKENS: Tuple[str, ...] = ("mh", "bg", "rsp")
+RACESETUP_PARTS_INSTALLED = "installed"
+RACESETUP_ARG_INVALID_REASON = "racesetup-arg-invalid"
+RACESETUP_NOT_ACTIVE_REASON = "racesetup-not-active"
+# RaceSetupReasons.All (RaceCore/RaceSetupReasons.cs), the setup dialog's own words, in order.
+RACESETUP_CREATE_REASONS: Tuple[str, ...] = (
+    "race-name-empty", "race-name-too-long", "race-name-characters",
+    "display-name-empty", "display-name-too-long", "display-name-characters",
+    "look-invalid", "mode-unsupported", "end-date-past", "part-set-unknown",
+    "making-history-missing", "date-unit-not-second", "file-not-readable",
+    "folder-path-unsafe", "folder-characters", "folder-path-too-long", "folder-missing",
+    "folder-not-writable", "folder-unreadable", "folder-has-race", "folder-has-players",
+    "install-unreadable", "save-path-too-long", "save-name-unusable", "save-exists",
+    "race-frozen",
+    "save-not-created", "save-not-written", "folder-not-written", "start-failed",
+)
+# The last four come after the first write, as ERROR; every other one can be a REJECTED.
+RACESETUP_ERROR_ONLY_REASONS: Tuple[str, ...] = RACESETUP_CREATE_REASONS[-4:]
+
+
+def validate_race_setup_step(index: int, step_args: Dict, run_save_name: Optional[str],
+                             snapshot_saves: Iterable[str] = ()) -> List[str]:
+    """Pre-launch shape check for one ``RaceSetup`` step. What the race itself refuses (a name, the
+    look's range, the date, the folder) is left alone: a lane may drive each refusal. ``as=`` is
+    REQUIRED of a lane, in ``<runSaveName>-<suffix>`` form and listed in ``[fixture]
+    snapshotSaves``: the verb refuses a save that exists, and that list is what removes the one an
+    earlier flight left."""
+    where = "driver.steps[%d].args" % index
+    errors: List[str] = []
+    action = step_args.get("action")
+    if action is None or str(action) == "":
+        errors.append("%s.action: %s REQUIRES it; the seam answers REJECTED missing-arg"
+                      % (where, RACESETUP_VERB))
+    elif action not in RACESETUP_ACTIONS:
+        errors.append("%s.action: %r must be one of %s; the seam answers REJECTED unknown-action"
+                      % (where, action, " or ".join(repr(v) for v in RACESETUP_ACTIONS)))
+    for key in RACESETUP_REQUIRED_KEYS:
+        if step_args.get(key) is None:
+            errors.append("%s.%s: %s REQUIRES it; the seam answers REJECTED missing-arg"
+                          % (where, key, RACESETUP_VERB))
+    for key, values in (("mode", NEWGAME_MODE_VALUES), ("preset", NEWGAME_PRESET_VALUES),
+                        ("sites", RACESETUP_SWITCH_VALUES), ("noRetakes", RACESETUP_SWITCH_VALUES)):
+        raw = step_args.get(key)
+        if raw is not None and raw not in values:
+            errors.append("%s.%s: %r must be one of %s (case-sensitive); the seam answers REJECTED "
+                          "%s" % (where, key, raw, " or ".join(repr(v) for v in values),
+                                  RACESETUP_ARG_INVALID_REASON))
+    look = step_args.get("look")
+    if look is not None and not re.match(r"^[0-9]+$", str(look)):
+        errors.append("%s.look: %r is not a whole number; the seam answers REJECTED %s"
+                      % (where, look, RACESETUP_ARG_INVALID_REASON))
+    parts = step_args.get("parts")
+    if parts is not None and parts != RACESETUP_PARTS_INSTALLED \
+            and any(t not in RACESETUP_PART_TOKENS for t in str(parts).split(",")):
+        errors.append("%s.parts: %r must be %r or a comma list of %s; the seam answers REJECTED %s"
+                      % (where, parts, RACESETUP_PARTS_INSTALLED, ", ".join(RACESETUP_PART_TOKENS),
+                         RACESETUP_ARG_INVALID_REASON))
+    end = step_args.get("endDate")
+    if end is not None and not re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", str(end)):
+        errors.append("%s.endDate: %r must read yyyy-MM-ddTHH:mm:ssZ; the seam answers REJECTED %s"
+                      % (where, end, RACESETUP_ARG_INVALID_REASON))
+    save = str(step_args.get("as") or "")
+    prefix = (run_save_name or "") + "-"
+    if not run_save_name or not save.startswith(prefix) \
+            or not NEWGAME_AS_SUFFIX_RE.match(save[len(prefix):]):
+        errors.append("%s.as: %r must be runSaveName plus '-' and a [A-Za-z0-9_] suffix (%r), so "
+                      "the lane knows the save's name" % (where, step_args.get("as"), prefix + "b"))
+    elif save not in snapshot_saves:
+        errors.append("%s.as: %r must be listed in fixture.%s, which removes the one an earlier "
+                      "flight left (the seam answers REJECTED save-exists)"
+                      % (where, save, SNAPSHOT_SAVES_KEY))
+    for key in sorted(str(k) for k in step_args if k not in RACESETUP_ARG_KEYS):
+        errors.append("%s.%s: %s does not read it" % (where, key, RACESETUP_VERB))
+    return errors
+
+
 def _set_vessel_orbit_delta(raw, max_abs: float) -> Optional[float]:
     """The parsed delta, 0.0 for an absent one, None when the seam would refuse it."""
     if raw is None or str(raw) == "":
@@ -10588,6 +10684,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # is checked by validate_new_game_step.
             if cmd == NEWGAME_VERB and arg_key in NEWGAME_ARG_KEYS:
                 continue
+            # RaceSetup reads NewGame's `mode=`; validate_race_setup_step checks it.
+            if cmd == RACESETUP_VERB and arg_key in RACESETUP_ARG_KEYS:
+                continue
             # MapCamera reads its own `focus=` (a body name; UiAction owns the table row
             # for op=pointer's true/false); validate_map_camera_step checks it.
             if cmd == MAPCAMERA_VERB and arg_key in MAPCAMERA_KEYS:
@@ -10700,6 +10799,10 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_set_vessel_orbit_step(i, step_args))
         elif cmd == RACECOMMAND_VERB:
             errors.extend(validate_race_command_step(i, step_args))
+        elif cmd == RACESETUP_VERB:
+            errors.extend(validate_race_setup_step(
+                i, step_args, run_save_name,
+                [name for name, _ in spec_snapshot_saves(spec, run_save_name or "")]))
         elif cmd in (EVASEAT_BOARD_VERB, EVASEAT_LEAVE_VERB):
             errors.extend(validate_eva_seat_step(i, cmd, step_args))
         elif cmd == PICKUPFLAG_VERB:
@@ -16500,6 +16603,35 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "newgame-switch-segment-session": "driver-gate",
     "newgame-merge-journal": "driver-gate",
     "newgame-as-arg-invalid": "driver-arg",
+    # RaceSetup (RACESETUP_CREATE_REASONS less the four that come after the first write). A choice
+    # the spec makes is the arg's fault; the folder, the install and the saves are the state's.
+    "racesetup-arg-invalid": "driver-arg",
+    "race-name-empty": "driver-arg",
+    "race-name-too-long": "driver-arg",
+    "race-name-characters": "driver-arg",
+    "display-name-empty": "driver-arg",
+    "display-name-too-long": "driver-arg",
+    "display-name-characters": "driver-arg",
+    "look-invalid": "driver-arg",
+    "mode-unsupported": "driver-arg",
+    "end-date-past": "driver-arg",
+    "part-set-unknown": "driver-arg",
+    "making-history-missing": "driver-gate",
+    "date-unit-not-second": "driver-gate",
+    "file-not-readable": "driver-gate",
+    "folder-path-unsafe": "driver-arg",
+    "folder-characters": "driver-arg",
+    "folder-path-too-long": "driver-gate",
+    "folder-missing": "driver-gate",
+    "folder-not-writable": "driver-gate",
+    "folder-unreadable": "driver-gate",
+    "folder-has-race": "driver-gate",
+    "folder-has-players": "driver-gate",
+    "install-unreadable": "driver-gate",
+    "save-path-too-long": "driver-gate",
+    "save-name-unusable": "driver-arg",
+    "save-exists": "driver-gate",
+    "race-frozen": "driver-gate",
     # AlarmJump: an arg the spec misspelled or a target it misnamed is the SPEC's fault; no
     # running Alarm Clock scenario is a live state the verb would not act in
     # (AlarmJumpSourceSyncTests).

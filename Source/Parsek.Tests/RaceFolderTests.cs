@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Parsek.Tests
 {
-    /// <summary>The two folder adapters over real files (multiplayer R1-08, R1-09): they read, and only read.</summary>
+    /// <summary>The two folder adapters over real files, reading (multiplayer R1-08, R1-09): a read changes nothing.</summary>
     public class RaceFolderTests : IDisposable
     {
         private readonly string root = Path.Combine(Path.GetTempPath(), "parsek-race-" + Guid.NewGuid().ToString("N"));
@@ -110,6 +110,126 @@ namespace Parsek.Tests
             string reason;
             RaceSharedFolder.Open(root).TryList("players", 9, out names, out reason);
             Assert.Equal(before, state());
+        }
+    }
+
+    /// <summary>The two adapters' writes over real files (multiplayer R1-10): whole, new, and only their own taken back.</summary>
+    [Collection("Sequential")]
+    public class RaceFolderWriteTests : IDisposable
+    {
+        private static readonly byte[] Bytes = { 1, 2, 3 };
+
+        private readonly string root = Path.Combine(Path.GetTempPath(), "parsek-race-" + Guid.NewGuid().ToString("N"));
+        private bool rewatching;
+
+        public RaceFolderWriteTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = line => { };
+            RaceGate.Clear(out _);
+            RaceFreeze.ResetForTesting();
+            RaceFreeze.Install(() => rewatching);
+            Directory.CreateDirectory(root);
+        }
+
+        public void Dispose()
+        {
+            RaceFreeze.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
+
+        private string[] Entries()
+        {
+            return Directory.GetFileSystemEntries(root, "*", SearchOption.AllDirectories)
+                .Select(p => p.Substring(root.Length + 1).Replace('\\', '/')).OrderBy(p => p, StringComparer.Ordinal).ToArray();
+        }
+
+        [Fact]
+        public void ALocalWrite_MakesItsFolders_AndLeavesNoTemporaryFile()
+        {
+            RaceFolder folder = RaceFolder.ForSave(Path.Combine(root, "save"));
+            string reason;
+            Assert.True(folder.SafeWriteNew("own/player.cfg", Bytes, out reason), reason);
+            Assert.Null(reason);
+            Assert.Equal(new[] { "save", "save/Parsek", "save/Parsek/Race", "save/Parsek/Race/own",
+                "save/Parsek/Race/own/player.cfg" }, Entries());
+            byte[] back;
+            Assert.True(folder.TryRead("own/player.cfg", 10, out back, out reason), reason);
+            Assert.Equal(Bytes, back);
+        }
+
+        [Fact]
+        public void AFileThatIsThere_IsNeverReplaced()
+        {
+            File.WriteAllText(Path.Combine(root, "race.cfg"), "theirs");
+            RaceSharedFolder shared = RaceSharedFolder.Open(root);
+            string reason;
+            Assert.False(shared.SafeWriteNew("race.cfg", Bytes, out reason));
+            Assert.Equal("already-exists", reason);
+            Directory.CreateDirectory(Path.Combine(root, "local.cfg"));
+            Assert.False(new RaceFolder(root).SafeWriteNew("local.cfg", Bytes, out reason));
+            Assert.Equal("already-exists", reason);
+            Assert.True(shared.UndoWrites());
+            Assert.Equal("theirs", File.ReadAllText(Path.Combine(root, "race.cfg")));
+            Assert.Equal(new[] { "local.cfg", "race.cfg" }, Entries());
+        }
+
+        [Fact]
+        public void NothingIsWritten_WhileFrozen_OrOutsideTheFolder()
+        {
+            RaceSharedFolder shared = RaceSharedFolder.Open(root);
+            string reason;
+            Assert.False(shared.SafeWriteNew("../race.cfg", Bytes, out reason));
+            Assert.Equal("unsafe-path", reason);
+            rewatching = true;
+            Assert.False(shared.SafeWriteNew("race.cfg", Bytes, out reason));
+            Assert.StartsWith("frozen:", reason);
+            Assert.False(new RaceFolder(root).SafeWriteNew("race.cfg", Bytes, out reason));
+            Assert.StartsWith("frozen:", reason);
+            Assert.False(shared.CanWrite(out reason));
+            Assert.StartsWith("frozen:", reason);
+            Assert.Empty(Entries());
+        }
+
+        [Fact]
+        public void ASharedFolderThatIsNotThere_IsNotMade()
+        {
+            string gone = Path.Combine(root, "gone");
+            RaceSharedFolder shared = RaceSharedFolder.Open(gone);
+            string reason;
+            Assert.False(shared.CanWrite(out reason));
+            Assert.Equal("not-found", reason);
+            Assert.False(shared.SafeWriteNew("race.cfg", Bytes, out reason));
+            Assert.Equal("not-found", reason);
+            Assert.Empty(Entries());
+        }
+
+        [Fact]
+        public void CanWrite_LeavesNothing()
+        {
+            string reason;
+            Assert.True(RaceSharedFolder.Open(root).CanWrite(out reason), reason);
+            Assert.Null(reason);
+            Assert.Empty(Entries());
+        }
+
+        [Fact]
+        public void Undo_TakesBackItsOwnOnly()
+        {
+            RaceSharedFolder shared = RaceSharedFolder.Open(root);
+            string reason;
+            Assert.True(shared.SafeWriteNew("players/p_1/player.cfg", Bytes, out reason), reason);
+            Assert.True(shared.SafeWriteNew("race.cfg", Bytes, out reason), reason);
+            Directory.CreateDirectory(Path.Combine(root, "players", "p_2"));
+            File.WriteAllText(Path.Combine(root, "players", "p_2", "player.cfg"), "x");
+            rewatching = true;
+            Assert.False(shared.UndoWrites());
+            Assert.True(File.Exists(Path.Combine(root, "race.cfg")));
+            rewatching = false;
+            Assert.True(shared.UndoWrites());
+            Assert.Equal(new[] { "players", "players/p_2", "players/p_2/player.cfg" }, Entries());
         }
     }
 }

@@ -1806,6 +1806,8 @@ namespace Parsek.Tests
                 "RaceCommand action=status prints both answers for a lane to read"),
             new RaceGateReader("Source/Parsek/TestCommands/ParsekTestCommandAddon.RaceCommand.cs", "IsRaceActive",
                 "the same payload"),
+            new RaceGateReader("Source/Parsek/TestCommands/ParsekTestCommandAddon.RaceSetup.cs", "IsRaceActive",
+                "RaceSetup action=create answers OK only when the race it made is the one running"),
             new RaceGateReader("Source/Parsek/RaceCore/RaceFreeze.cs", "HasRaceMark",
                 "the freeze's inert reason is a race save whose race is not active, so it needs both answers"),
             new RaceGateReader("Source/Parsek/RaceCore/RaceFreeze.cs", "IsRaceActive",

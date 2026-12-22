@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 
 namespace Parsek
@@ -38,19 +40,118 @@ namespace Parsek
             return new RaceFolder(root);
         }
 
+        /// <summary>The race directory inside a save folder. Touches no file.</summary>
+        internal static RaceFolder ForSave(string saveDirectory)
+        {
+            return new RaceFolder(Path.Combine(Path.Combine(saveDirectory, "Parsek"), DirectoryName));
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static string ReadRootCore()
         {
             string save = HighLogic.SaveFolder;
             if (string.IsNullOrEmpty(save))
                 return null;
-            return Path.Combine(Path.Combine(Path.Combine(Path.Combine(
-                KSPUtil.ApplicationRootPath, "saves"), save), "Parsek"), DirectoryName);
+            return ForSave(Path.Combine(Path.Combine(KSPUtil.ApplicationRootPath, "saves"), save)).root;
         }
 
         public bool TryRead(string relativePath, int maxBytes, out byte[] bytes, out string reason)
         {
             return TryReadFile(root, relativePath, maxBytes, out bytes, out reason);
+        }
+
+        public bool SafeWriteNew(string relativePath, byte[] bytes, out string reason)
+        {
+            string path;
+            return TryResolve(root, relativePath, out path, out reason)
+                && TryWriteNewFile(path, bytes, null, out reason);
+        }
+
+        /// <summary>
+        /// Writes a file that must not exist yet, for both race folders: a temporary file beside it,
+        /// flushed to the disk, then a rename, which the file system refuses when the name is taken
+        /// meanwhile. The folders it makes go to <paramref name="madeDirectories"/>, outermost first.
+        /// </summary>
+        internal static bool TryWriteNewFile(string path, byte[] bytes, List<string> madeDirectories, out string reason)
+        {
+            string frozen;
+            if (!RaceFreeze.WritesAllowed(out frozen))
+            {
+                reason = RaceReadReasons.FrozenPrefix + frozen;
+                return false;
+            }
+            string temporary = path + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + FileIOUtils.SafeWriteTempSuffix;
+            try
+            {
+                if (File.Exists(path) || Directory.Exists(path))
+                {
+                    reason = RaceReadReasons.AlreadyExists;
+                    return false;
+                }
+                MakeDirectories(Path.GetDirectoryName(path), madeDirectories);
+                using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    stream.Write(bytes, 0, bytes.Length);
+                    stream.Flush(true);
+                }
+                File.Move(temporary, path);
+                reason = null;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                TryDeleteFile(temporary);
+                // A network folder can report a failure for a rename that happened. The bytes hold
+                // this race's or player's own id, so the same bytes are this very write.
+                byte[] there = ReadIfAny(path);
+                if (there != null && there.SequenceEqual(bytes))
+                {
+                    reason = null;
+                    return true;
+                }
+                reason = there != null ? RaceReadReasons.AlreadyExists : ReasonOf(ex);
+                return false;
+            }
+        }
+
+        private static byte[] ReadIfAny(string path)
+        {
+            try
+            {
+                return File.Exists(path) ? File.ReadAllBytes(path) : null;
+            }
+            catch (Exception)
+            {
+                return new byte[0];
+            }
+        }
+
+        private static void MakeDirectories(string directory, List<string> made)
+        {
+            if (Directory.Exists(directory))
+                return;
+            MakeDirectories(Path.GetDirectoryName(directory), made);
+            Directory.CreateDirectory(directory);
+            made?.Add(directory);
+        }
+
+        /// <summary>True when the file is not there afterwards.</summary>
+        internal static bool TryDeleteFile(string path)
+        {
+            try
+            {
+                File.Delete(path);
+                return true;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("Race", "A race file could not be removed: " + ex.GetType().Name);
+                return false;
+            }
         }
 
         /// <summary>

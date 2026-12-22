@@ -4119,7 +4119,7 @@ Gates: `RivalFlightTests`; `TrajectoryRecordingCastGateTests` lists every produc
 over from an earlier piece of the flight, a placed ground part before its first sample). In-game
 cell `RaceRivalLane.RivalFlightFromOwnRecording`, never flown.
 
-## MP-RACE-READ-SIDE: Parsek reads a race's files and its four seats [BUILT 2026-12-22, branch `mp/r1-08-race-read-side`; multiplayer R1-08 and R1-09, design 6.1, 7.3, 7.4, 15.3, 15.7; no player-visible change, nothing writes a race file until R1-10]
+## MP-RACE-READ-SIDE: Parsek reads a race's files and its four seats [BUILT 2026-12-22, branch `mp/r1-08-race-read-side`; multiplayer R1-08 and R1-09, design 6.1, 7.3, 7.4, 15.3, 15.7; no player-visible change]
 
 What: a save with an active race mark gets a `RaceSession` per scene (`RaceWorld/RaceSession.cs`),
 attached by `ParsekRaceScenario.OnLoad` and detached in its `OnDestroy`. It reads this PC's
@@ -4140,14 +4140,38 @@ Decided in it:
   `SafeFileId`), and only a folder named exactly like a player id is opened.
 - **No path is logged or sent over the seam.**
 
-Owed by the writers (R1-10, R1-15): refuse braces, `//`, control characters and more than 64
-characters in a race or display name, and `//` in the shared folder's path (a network share is
-written with backslashes); end every file with a line end, as `ConfigNode.Save` does. By R1-11: a
-refused player folder may be a record still arriving, so its site and look are not free yet.
+Owed by R1-11: a refused player folder may be a record still arriving, so its site and look are not
+free yet. (What the writers owed is in MP-RACE-CREATE below.)
 
 Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `RaceSlotsTests`,
 `RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
 `RaceCommandSourceSyncTests`. The in-game proof rides on lane RACE-1 (T-13).
+
+## MP-RACE-CREATE: Parsek creates a race and the save it is played in [BUILT 2026-12-22, branch `mp/r1-10-create-race`; multiplayer R1-10, design 6.1 to 6.5, 7.2 to 7.4; no player-visible change: only the seam verb `RaceSetup action=create` reaches it until the setup dialog (R1-15)]
+
+What: `Controllers/ParsekRaceSetup.cs` makes a race from a `RaceCreateRequest`, a game mode and the
+difficulty panel's `GameParameters`. `RaceCreatePlan` (pure) checks everything and builds the bytes
+of `race.cfg`, `player.cfg` and `local.cfg`; `Run` writes them.
+
+Decided in it:
+
+- **All or nothing.** The new save first (stock's `GamePersistence.CreateNewGame`, the three local
+  files, the race mark, `persistent.sfs` read back), then the shared folder, `race.cfg` last because
+  it is what makes the folder a race. A step that fails removes the save and this create's own shared
+  files; `left-behind` is added to the reason when it could not. Only a crash of the game between
+  stock's first write of `persistent.sfs` and ours leaves something: an ordinary save with no race.
+- **Nothing existing is touched.** A save folder or a race that is there is refused, shared files are
+  created and never replaced, and an undo removes only what the same call wrote.
+- **Every write asks `RaceFreeze`.**
+- **Forty-three stock settings are the race's difficulty** (`RaceDifficulty`), quickload, revert to
+  launch and revert to editor among them; a test compares the list with the stock classes.
+- **The part sets offered are the creator's installed ones** (owner, 2026-12-22): a request that
+  names none gets them.
+- **No path is logged or sent over the seam.**
+
+Gates: `RaceCreatePlanTests`, `RaceSetupRunTests`, `RaceFolderCheckTests`, `RaceInstallCheckTests`,
+`RaceManifestWriteTests`, `RaceDifficultyTests`, `RaceFolderWriteTests`, `TestCommandRaceSetupTests`,
+harness `RaceSetupSourceSyncTests`. Owed: the in-game proof, lane RACE-1 (T-13).
 
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 

@@ -4,7 +4,7 @@ using System.Text;
 namespace Parsek
 {
     /// <summary>
-    /// Turns the bytes of a race cfg file into a <c>ConfigNode</c>, or says why not.
+    /// Turns the bytes of a race cfg file into a <c>ConfigNode</c>, or says why not, and back.
     ///
     /// <para>Stock's reader cannot be handed another player's file as it is (decompiled
     /// <c>ConfigNode.Parse</c>, <c>PreFormatConfig</c>, <c>RecurseFormat</c>, KSP 1.12.5): it takes
@@ -71,6 +71,47 @@ namespace Parsek
                 return false;
             }
             return true;
+        }
+
+        /// <summary>
+        /// The text <c>ConfigNode.Save</c> writes for the node's contents, as UTF-8 bytes. False with
+        /// a reason of <see cref="TryParse"/> when that text would not read back here.
+        /// </summary>
+        internal static bool TryFormat(ConfigNode contents, out byte[] bytes, out string reason)
+        {
+            var text = new StringBuilder();
+            AppendContents(contents, "", text);
+            bytes = Encoding.UTF8.GetBytes(text.ToString());
+            ConfigNode back;
+            if (TryParse(bytes, out back, out reason) && bytes.Length > MaxBytes)
+                reason = RaceReadReasons.TooLarge;
+            if (reason != null)
+                bytes = null;
+            return reason == null;
+        }
+
+        private static void AppendContents(ConfigNode node, string indent, StringBuilder text)
+        {
+            foreach (ConfigNode.Value value in node.values)
+                text.Append(indent).Append(value.name).Append(" = ").Append(value.value).Append("\r\n");
+            foreach (ConfigNode child in node.nodes)
+            {
+                text.Append(indent).Append(child.name).Append("\r\n").Append(indent).Append("{\r\n");
+                AppendContents(child, indent + "\t", text);
+                text.Append(indent).Append("}\r\n");
+            }
+        }
+
+        /// <summary>
+        /// Text from outside Parsek (a mod's name) made safe for a value: control characters, braces
+        /// and slashes become <c>_</c>.
+        /// </summary>
+        internal static string CleanValue(string value)
+        {
+            var clean = new StringBuilder(value.Length);
+            foreach (char c in value)
+                clean.Append(char.IsControl(c) || char.IsSurrogate(c) || c == '{' || c == '}' || c == '/' ? '_' : c);
+            return clean.ToString().Trim();
         }
 
         /// <summary>Pure: null when <paramref name="text"/> has the layout above, else the reason.</summary>

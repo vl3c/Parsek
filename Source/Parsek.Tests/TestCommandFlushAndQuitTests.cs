@@ -105,6 +105,8 @@ namespace Parsek.Tests
         [InlineData("SetVesselOrbit", true)]
         // RaceCommand action=status reads the race and logs.
         [InlineData("RaceCommand", false)]
+        // RaceSetup creates a save and a race.
+        [InlineData("RaceSetup", true)]
         // PartParitySweep spawns and removes vessels.
         [InlineData("PartParitySweep", true)]
         public void IsStateMutatingVerb_ClassifiesTheSeamVerbs(string verb, bool expected)

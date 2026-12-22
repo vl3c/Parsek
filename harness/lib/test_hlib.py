@@ -1293,7 +1293,9 @@ class SpecValidationRejectTests(unittest.TestCase):
         # off its orbit on rails and back (LSD-5, todo LSD5-SEPRATRON-NO-PUSH).
         # 77 / 4 after RaceCommand, an ADDITION by one: the multiplayer race of the loaded save
         # (action=status, plan R1-08 / R1-09).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 77)
+        # 78 / 4 after RaceSetup, an ADDITION by one: a multiplayer race created with the save
+        # it is played in (action=create, plan R1-10).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 78)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -20480,6 +20482,105 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
         self.assertIn("missing-arg", check(3, {})[0])
         self.assertIn("unknown-action", check(3, {"action": "Status"})[0])
         self.assertIn("args.folder", check(3, {"action": "status", "folder": "x"})[0])
+
+
+class RaceSetupSourceSyncTests(unittest.TestCase):
+    """`RaceSetup`. Reads OUTSIDE harness/: the verb, its keys and tokens of the comment-stripped
+    TestCommands/TestCommandRaceSetup.cs, RaceCore/RaceSetupReasons.cs (the dialog's own words,
+    which the verb answers with) and the budget in TestCommands/TestCommandDispatcher.cs."""
+
+    OK = {"action": "create", "race": "Mun or Bust", "name": "Vera", "folder": "${raceShared}",
+          "mode": "CAREER", "preset": "Normal", "as": "camp-r"}
+
+    def _source(self, *parts):
+        path = os.path.join(PARSEK_SOURCE_DIR, *parts)
+        self.assertTrue(os.path.isfile(path), "the C# RaceSetup half moved: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            return _strip_cs_comment_lines(fh.read())
+
+    @staticmethod
+    def _consts(text):
+        return dict(re.findall(r'internal const string (\w+) = "([^"]*)";', text))
+
+    def test_the_vocabulary_mirrors_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandRaceSetup.cs")
+        consts = self._consts(text)
+        self.assertEqual(consts["Verb"], hlib.RACESETUP_VERB)
+        self.assertEqual({v for k, v in consts.items() if k.endswith("Key")},
+                         set(hlib.RACESETUP_ARG_KEYS))
+        sync = StockScreenSourceSyncTests._cs_string_array
+        self.assertEqual(list(hlib.RACESETUP_ACTIONS), sync(text, "KnownActions"))
+        self.assertEqual(list(hlib.RACESETUP_SWITCH_VALUES), sync(text, "SwitchTokens"))
+        self.assertEqual(list(hlib.RACESETUP_PART_TOKENS), sync(text, "PartTokens"))
+        self.assertEqual(consts["PartsInstalled"], hlib.RACESETUP_PARTS_INSTALLED)
+        self.assertEqual(consts["ArgInvalidReason"], hlib.RACESETUP_ARG_INVALID_REASON)
+        self.assertEqual(consts["NotActiveReason"], hlib.RACESETUP_NOT_ACTIVE_REASON)
+        required = re.search(r"foreach \(string key in new\[\] \{([^}]*)\}\)", text).group(1)
+        self.assertEqual([consts[n.strip()] for n in required.split(",")],
+                         list(hlib.RACESETUP_REQUIRED_KEYS))
+
+    def test_the_reasons_mirror_the_c_sharp(self):
+        text = self._source("RaceCore", "RaceSetupReasons.cs")
+        consts = self._consts(text)
+        table = re.search(r"string\[\] All =\s*\{([^}]*)\}", text).group(1)
+        entries = [e.strip() for e in table.split(",") if e.strip()]
+        self.assertEqual([e.strip('"') if e.startswith('"') else consts[e] for e in entries],
+                         list(hlib.RACESETUP_CREATE_REASONS))
+        self.assertEqual(("save-not-created", "save-not-written", "folder-not-written", "start-failed"),
+                         hlib.RACESETUP_ERROR_ONLY_REASONS)
+        for reason in hlib.RACESETUP_CREATE_REASONS + (hlib.RACESETUP_ARG_INVALID_REASON,):
+            subkind = hlib.classify_seam_refusal_subkind(reason)
+            if reason in hlib.RACESETUP_ERROR_ONLY_REASONS:
+                self.assertEqual("", subkind, reason)
+            else:
+                self.assertIn(subkind, ("driver-arg", "driver-gate"), reason)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.RACESETUP_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        text = self._source("TestCommands", "TestCommandDispatcher.cs")
+        budget = re.search(r"internal const double RaceSetupSeconds = ([0-9.]+);", text)
+        self.assertEqual(float(budget.group(1)), hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_check(self):
+        def check(args):
+            return hlib.validate_race_setup_step(3, args, "camp", ("camp-r",))
+        self.assertEqual([], check(self.OK))
+        self.assertEqual([], check(dict(self.OK, look="3", sites="on", noRetakes="off",
+                                        parts="mh,rsp", endDate="2026-12-24T00:00:00Z")))
+        self.assertEqual([], check(dict(self.OK, parts="installed")))
+        # What the race refuses is a lane's to drive.
+        self.assertEqual([], check(dict(self.OK, race="a{b", look="9")))
+        for key in ("action",) + hlib.RACESETUP_REQUIRED_KEYS:
+            errs = check({k: v for k, v in self.OK.items() if k != key})
+            self.assertEqual(1, len(errs), errs)
+            self.assertIn("args.%s: RaceSetup REQUIRES it" % key, errs[0])
+        for change, needle in (({"action": "join"}, "unknown-action"),
+                               ({"mode": "MISSION"}, "racesetup-arg-invalid"),
+                               ({"preset": "Custom"}, "racesetup-arg-invalid"),
+                               ({"sites": "true"}, "racesetup-arg-invalid"),
+                               ({"look": "-1"}, "racesetup-arg-invalid"),
+                               ({"parts": "mh,"}, "racesetup-arg-invalid"),
+                               ({"endDate": "2026-12-24"}, "racesetup-arg-invalid"),
+                               ({"as": "camp"}, "runSaveName plus"),
+                               ({"as": "camp-x"}, "fixture.snapshotSaves"),
+                               ({"save": "camp"}, "does not read it")):
+            with self.subTest(change=change):
+                errs = check(dict(self.OK, **change))
+                self.assertEqual(1, len(errs), errs)
+                self.assertIn(needle, errs[0])
+
+    def test_validate_spec_admits_a_race_setup_step(self):
+        spec = load_spec("L1-research-node-science.toml")
+        leaf = spec["fixture"]["saveTemplate"].rsplit("/", 1)[-1]
+        spec["fixture"]["race"] = {"sharedFolder": "empty"}
+        spec["fixture"]["snapshotSaves"] = ["${runSave}-r"]
+        spec["driver"]["steps"].insert(1, {"cmd": "RaceSetup", "expect": "OK", "budget": 300,
+                                           "args": dict(self.OK, **{"as": leaf + "-r"})})
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
 
 
 class MemoryProbeSourceSyncTests(unittest.TestCase):

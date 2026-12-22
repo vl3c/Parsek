@@ -1,0 +1,435 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Parsek.Tests.Generators;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>What a race's creator may choose, and what is made of it (multiplayer R1-10).</summary>
+    public class RaceCreatePlanTests
+    {
+        internal static readonly DateTime Now = new DateTime(2026, 12, 22, 18, 30, 5, DateTimeKind.Utc);
+
+        internal static RaceCreateRequest Request()
+        {
+            return new RaceCreateRequest
+            {
+                RaceName = " Mun or Bust ",
+                DisplayName = "Vera",
+                Look = 2,
+                SharedFolderPath = "C:\\Sync\\Race",
+            };
+        }
+
+        internal static RaceInstall Install()
+        {
+            var difficulty = new ConfigNode("DIFFICULTY");
+            difficulty.AddValue("CanQuickLoad", "True");
+            difficulty.AddValue("ReentryHeatScale", "0.5");
+            var mods = new ConfigNode("MOD_LIST");
+            ConfigNode mod = mods.AddNode("MOD");
+            mod.AddValue("id", "Parsek");
+            mod.AddValue("version", "1.0.3.0");
+            return new RaceInstall
+            {
+                UtcNow = Now,
+                GameMode = "CAREER",
+                Difficulty = difficulty,
+                PartSets = new[] { "making-history", "restock-plus" },
+                KerbinDays = true,
+                ParsekVersion = "1.0.3",
+                ModList = mods,
+                SavesRootLength = 40,
+            };
+        }
+
+        internal static RaceCreatePlan Plan()
+        {
+            RaceCreatePlan plan;
+            string reason;
+            Assert.True(RaceCreatePlan.TryBuild(Request(), Install(), out plan, out reason), reason);
+            return plan;
+        }
+
+        private static string Refused(Action<RaceCreateRequest> change, Action<RaceInstall> install = null)
+        {
+            RaceCreateRequest request = Request();
+            change(request);
+            RaceInstall facts = Install();
+            install?.Invoke(facts);
+            RaceCreatePlan plan;
+            string reason;
+            bool ok = RaceCreatePlan.TryBuild(request, facts, out plan, out reason);
+            Assert.Equal(ok, plan != null);
+            Assert.Equal(ok, reason == null);
+            if (!ok)
+                Assert.Contains(reason.Split(' ')[0], RaceSetupReasons.All);
+            return reason;
+        }
+
+        internal static ConfigNode Parse(byte[] bytes)
+        {
+            ConfigNode node;
+            string reason;
+            Assert.True(RaceCfgText.TryParse(bytes, out node, out reason), reason);
+            return node;
+        }
+
+        [Fact]
+        public void TheFilesAndTheMarkSayOneThing()
+        {
+            RaceCreatePlan plan = Plan();
+            RaceManifest race;
+            PlayerManifest player;
+            RaceLocal local;
+            string reason;
+            Assert.True(RaceManifestCodec.TryReadRace(Parse(plan.RaceFile), out race, out reason), reason);
+            Assert.True(RaceManifestCodec.TryReadPlayer(Parse(plan.PlayerFile), out player, out reason), reason);
+            Assert.True(RaceManifestCodec.TryReadLocal(Parse(plan.LocalFile), out local, out reason), reason);
+
+            Assert.True(RaceIds.IsRaceId(plan.Link.RaceId));
+            Assert.True(RaceIds.IsPlayerId(plan.Link.PlayerId));
+            Assert.Equal(plan.Link.RaceId, race.RaceId);
+            Assert.Equal("Mun or Bust", race.Name);
+            Assert.Equal(Now, race.CreatedRealTime);
+            Assert.Equal("KERBIN", race.Calendar);
+            Assert.Equal("CAREER", plan.Link.GameMode);
+            Assert.Equal(RaceDifficulty.Digest(race.Difficulty), race.DifficultyDigest);
+            Assert.Equal(race.DifficultyDigest, plan.Link.DifficultyDigest);
+            // Nothing chosen: the sets the creator has.
+            Assert.Equal(new[] { "making-history", "restock-plus" }, race.PartSets);
+            Assert.Equal(race.PartSets, plan.Link.PartSets);
+            Assert.Null(race.EndRealTime);
+
+            Assert.Equal(plan.Link.PlayerId, player.PlayerId);
+            Assert.Equal("Vera", player.DisplayName);
+            Assert.Equal(2, player.Look);
+            Assert.Equal(0, player.SiteSlot);
+            Assert.Equal(0, plan.Link.SiteSlot);
+            Assert.Equal("C:\\Sync\\Race", local.SharedFolderPath);
+            Assert.Null(local.FirstImportDone);
+            Assert.Equal("players/" + player.PlayerId + "/player.cfg", plan.SharedPlayerPath);
+            Assert.Equal("Mun or Bust - Vera", plan.SaveName);
+            Assert.NotEqual(plan.Link.RaceId, Plan().Link.RaceId);
+        }
+
+        [Fact]
+        public void ChoicesAreKept()
+        {
+            RaceCreateRequest request = Request();
+            request.AlternateSites = true;
+            request.NoRetakes = true;
+            request.EndRealTime = Now.AddDays(3);
+            request.PartSets = new[] { "restock-plus", "breaking-ground" };
+            request.SaveName = "camp-b";
+            RaceCreatePlan plan;
+            string reason;
+            Assert.True(RaceCreatePlan.TryBuild(request, Install(), out plan, out reason), reason);
+            RaceManifest race;
+            Assert.True(RaceManifestCodec.TryReadRace(Parse(plan.RaceFile), out race, out reason), reason);
+            Assert.True(race.AlternateSites && race.NoRetakes && plan.Link.AlternateSites);
+            Assert.Equal(Now.AddDays(3), race.EndRealTime);
+            Assert.Equal(new[] { "breaking-ground", "restock-plus" }, race.PartSets);
+            Assert.Equal("camp-b", plan.SaveName);
+        }
+
+        [Fact]
+        public void Refusals()
+        {
+            Assert.Null(Refused(r => { }));
+            Assert.Equal("race-name-empty", Refused(r => r.RaceName = " "));
+            Assert.Equal("display-name-empty", Refused(r => r.DisplayName = null));
+            Assert.Equal("race-name-too-long", Refused(r => r.RaceName = new string('a', 65)));
+            Assert.Null(Refused(r => r.RaceName = r.DisplayName = new string('a', 64)));
+            Assert.Null(Refused(r => r.RaceName = "a=b / c <3"));
+            foreach (string bad in new[] { "a{b", "a}b", "http://x", "a\tb", "a\nb", "a\0b", "a\ud83d" })
+            {
+                Assert.Equal("race-name-characters", Refused(r => r.RaceName = bad));
+                Assert.Equal("display-name-characters", Refused(r => r.DisplayName = bad));
+            }
+            Assert.Equal("look-invalid", Refused(r => r.Look = -1));
+            Assert.Equal("look-invalid", Refused(r => r.Look = RaceSlots.LookCount));
+            Assert.Equal("end-date-past", Refused(r => r.EndRealTime = Now));
+            Assert.Equal("part-set-unknown", Refused(r => r.PartSets = new[] { "near-future" }));
+            Assert.Equal("folder-path-unsafe", Refused(r => r.SharedFolderPath = "Sync\\Race"));
+            Assert.Equal("folder-path-unsafe", Refused(r => r.SharedFolderPath = null));
+            Assert.Equal("folder-characters", Refused(r => r.SharedFolderPath = "//server/race"));
+            Assert.Equal("folder-characters", Refused(r => r.SharedFolderPath = "C:\\Sync {1}\\Race"));
+            Assert.Null(Refused(r => r.SharedFolderPath = "\\\\server\\share\\race"));
+            Assert.Null(Refused(r => r.AlternateSites = true));
+            Assert.Equal("making-history-missing",
+                Refused(r => r.AlternateSites = true, i => i.PartSets = new[] { "breaking-ground" }));
+            Assert.Equal("save-path-too-long", Refused(r => { }, i => i.SavesRootLength = 120));
+            Assert.Equal("save-path-too-long",
+                Refused(r => r.SaveName = new string('a', 31), i => i.SavesRootLength = 101));
+            Assert.StartsWith("file-not-readable race.cfg:", Refused(r => { }, i => i.ParsekVersion = "1//2"));
+        }
+
+        [Fact]
+        public void SaveName_IsASafeFolderNameWithinItsBudget()
+        {
+            Assert.Equal("a_b_ - #".Replace('#', '_'), RaceNames.BuildSaveName("a/b.", "#", 80));
+            string both = RaceNames.BuildSaveName(new string('r', 64), new string('p', 64), 30);
+            Assert.Equal(30, both.Length);
+            Assert.Equal(new string('r', 14) + " - " + new string('p', 13), both);
+            // A short name leaves its room to the other, and the player stays whole.
+            Assert.Equal(new string('r', 23) + " - Vera", RaceNames.BuildSaveName(new string('r', 64), "Vera", 30));
+            foreach (char bad in System.IO.Path.GetInvalidFileNameChars())
+                Assert.DoesNotContain(bad, RaceNames.BuildSaveName("a" + bad, "b", 80));
+        }
+
+        [Fact]
+        public void Reasons_AreDistinct_AndLeftBehindIsOnlyEverAdded()
+        {
+            Assert.Equal(RaceSetupReasons.All.Length, RaceSetupReasons.All.Distinct().Count());
+            Assert.DoesNotContain(RaceSetupReasons.LeftBehind, RaceSetupReasons.All);
+            foreach (System.Reflection.FieldInfo field in typeof(RaceSetupReasons).GetFields(
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic))
+            {
+                if (field.IsLiteral && !field.Name.EndsWith("Prefix") && field.Name != nameof(RaceSetupReasons.LeftBehind))
+                    Assert.Contains((string)field.GetRawConstantValue(), RaceSetupReasons.All);
+            }
+        }
+    }
+
+    /// <summary>The order of the writes, and that a create which fails leaves nothing (<see cref="ParsekRaceSetup.Run"/>).</summary>
+    [Collection("Sequential")]
+    public class RaceSetupRunTests : IDisposable
+    {
+        private readonly List<string> log = new List<string>();
+
+        public RaceSetupRunTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = log.Add;
+        }
+
+        public void Dispose()
+        {
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private sealed class FakeSave : IRaceNewSave
+        {
+            internal readonly List<string> Steps = new List<string>();
+            internal readonly InMemoryRaceFolder Folder = new InMemoryRaceFolder();
+            internal string FailAt;
+            internal bool Throws, DiscardSucceeds = true;
+            internal Action BeforeStart;
+
+            public bool Exists { get; set; }
+            public IRaceFolder RaceFolder => Folder;
+            public bool Create(out string detail) => Step("create", out detail);
+            public bool Mark(RaceLink link, out string detail) => Step("mark", out detail);
+
+            public void Start()
+            {
+                BeforeStart?.Invoke();
+                Steps.Add("start");
+                if (FailAt == "start")
+                    throw new InvalidOperationException();
+            }
+
+            public bool Discard()
+            {
+                Steps.Add("discard");
+                return DiscardSucceeds;
+            }
+
+            private bool Step(string name, out string detail)
+            {
+                Steps.Add(name);
+                bool fails = FailAt == name;
+                detail = fails ? "why" : null;
+                if (fails && Throws)
+                    throw new InvalidOperationException();
+                return !fails;
+            }
+        }
+
+        private static string Run(FakeSave save, InMemoryRaceFolder shared)
+        {
+            string reason;
+            bool ok = ParsekRaceSetup.Run(RaceCreatePlanTests.Plan(), save, shared, out reason);
+            Assert.Equal(ok, reason == null);
+            return reason;
+        }
+
+        [Fact]
+        public void TheSaveIsWholeBeforeTheSharedFolder_AndTheRaceFileIsLast()
+        {
+            var shared = new InMemoryRaceFolder();
+            var save = new FakeSave();
+            save.BeforeStart = () =>
+            {
+                Assert.Equal(new[] { "local.cfg", "race.cfg", "own/player.cfg" }, save.Folder.Writes);
+                Assert.Equal(2, shared.Writes.Count);
+                Assert.Matches("^players/p_[0-9a-f]{32}/player.cfg$", shared.Writes[0]);
+                Assert.Equal("race.cfg", shared.Writes[1]);
+            };
+            Assert.Null(Run(save, shared));
+            Assert.Equal(new[] { "create", "mark", "start" }, save.Steps);
+            Assert.Equal(save.Folder.Files["race.cfg"], shared.Files["race.cfg"]);
+            Assert.Equal(save.Folder.Files["own/player.cfg"], shared.Files[shared.Writes[0]]);
+            Assert.False(shared.Files.ContainsKey("local.cfg"));
+            Assert.Contains(log, l => l.Contains("[Race]") && l.Contains("Create: raceId=race_") && l.Contains(" slot=0 look=2"));
+            // The folder's path can hold the player's PC user name.
+            Assert.DoesNotContain(log, l => l.Contains("Sync"));
+        }
+
+        [Fact]
+        public void AnExistingSave_IsNeverTouched()
+        {
+            var shared = new InMemoryRaceFolder();
+            var save = new FakeSave { Exists = true };
+            Assert.Equal("save-exists", Run(save, shared));
+            Assert.Empty(save.Steps);
+            Assert.Empty(save.Folder.Writes);
+            Assert.Empty(shared.Writes);
+        }
+
+        [Theory]
+        [InlineData("create", false, "save-not-created why")]
+        [InlineData("create", true, "save-not-created InvalidOperationException")]
+        [InlineData("mark", false, "save-not-written why")]
+        [InlineData("mark", true, "save-not-written InvalidOperationException")]
+        public void AFailedSaveStep_LeavesNothing(string step, bool throws, string expected)
+        {
+            var shared = new InMemoryRaceFolder();
+            var save = new FakeSave { FailAt = step, Throws = throws };
+            Assert.Equal(expected, Run(save, shared));
+            Assert.Equal("discard", save.Steps.Last());
+            Assert.DoesNotContain("start", save.Steps);
+            Assert.Empty(shared.Writes);
+            Assert.Contains(log, l => l.Contains("[Race]") && l.Contains("Create undone: reason=" + expected));
+        }
+
+        [Theory]
+        [InlineData("local.cfg")]
+        [InlineData("race.cfg")]
+        [InlineData("own/player.cfg")]
+        public void AFailedLocalFile_LeavesNothing(string file)
+        {
+            var shared = new InMemoryRaceFolder();
+            var save = new FakeSave();
+            save.Folder.FailWriteTo = file;
+            Assert.Equal("save-not-written io:IOException", Run(save, shared));
+            Assert.Equal(new[] { "create", "discard" }, save.Steps);
+            Assert.Empty(shared.Writes);
+        }
+
+        [Fact]
+        public void AFailedSharedWrite_TakesTheSaveAndThePlayerFileBack()
+        {
+            var shared = new InMemoryRaceFolder { FailWriteTo = "race.cfg" }.With("notes.txt", "mine");
+            var save = new FakeSave();
+            Assert.Equal("folder-not-written io:IOException", Run(save, shared));
+            Assert.Equal(new[] { "create", "mark", "discard" }, save.Steps);
+            Assert.Equal(new[] { "notes.txt" }, shared.Files.Keys);
+        }
+
+        [Fact]
+        public void ARaceThatArrivedMeanwhile_IsKeptAndNamed()
+        {
+            var shared = new InMemoryRaceFolder().With("race.cfg", "theirs");
+            var save = new FakeSave();
+            Assert.Equal("folder-has-race already-exists", Run(save, shared));
+            Assert.Equal("discard", save.Steps.Last());
+            Assert.Equal("theirs", System.Text.Encoding.UTF8.GetString(shared.Files["race.cfg"]));
+            Assert.Single(shared.Files);
+        }
+
+        [Theory]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        public void WhatCannotBeRemoved_IsSaid(bool folderClean, bool saveClean)
+        {
+            var shared = new InMemoryRaceFolder { FailWriteTo = "race.cfg", UndoSucceeds = folderClean };
+            var save = new FakeSave { DiscardSucceeds = saveClean };
+            Assert.Equal("folder-not-written io:IOException left-behind", Run(save, shared));
+            Assert.True(shared.Undone);
+            Assert.Equal("discard", save.Steps.Last());
+        }
+
+        [Fact]
+        public void AGameThatDoesNotStart_KeepsTheRaceAndItsSave()
+        {
+            var shared = new InMemoryRaceFolder();
+            var save = new FakeSave { FailAt = "start" };
+            Assert.Equal("start-failed InvalidOperationException", Run(save, shared));
+            Assert.DoesNotContain("discard", save.Steps);
+            Assert.False(shared.Undone);
+            Assert.True(shared.Files.ContainsKey("race.cfg"));
+        }
+    }
+
+    /// <summary>The shared folder's checks before a create.</summary>
+    public class RaceFolderCheckTests
+    {
+        private static string Check(InMemoryRaceFolder folder, int rootLength = 20)
+        {
+            return RaceFolderCheck.CheckForCreate(folder, rootLength);
+        }
+
+        [Fact]
+        public void AnEmptyFolder_AndOneWithOtherFiles_WillDo()
+        {
+            Assert.Null(Check(new InMemoryRaceFolder()));
+            Assert.Null(Check(new InMemoryRaceFolder().With("notes.txt", "x").With("players/readme.txt", "x")));
+        }
+
+        [Fact]
+        public void Refusals()
+        {
+            Assert.Equal("folder-missing", Check(new InMemoryRaceFolder { CannotWrite = "not-found" }));
+            Assert.Equal("folder-not-writable io:UnauthorizedAccessException",
+                Check(new InMemoryRaceFolder { CannotWrite = "io:UnauthorizedAccessException" }));
+            Assert.Equal("folder-unreadable io:IOException", Check(new InMemoryRaceFolder { FailWith = "io:IOException" }));
+            Assert.Equal("folder-has-race", Check(new InMemoryRaceFolder().With("race.cfg", InMemoryRaceFolder.RaceCfg())));
+            // Half arrived, damaged or huge: still somebody's race.
+            Assert.Equal("folder-has-race", Check(new InMemoryRaceFolder().With("race.cfg", "{")));
+            Assert.Equal("folder-has-race",
+                Check(new InMemoryRaceFolder().With("race.cfg", new string(' ', RaceCfgText.MaxBytes + 1))));
+            Assert.Equal("folder-has-players",
+                Check(new InMemoryRaceFolder().WithPlayer(InMemoryRaceFolder.PlayerCfg())));
+        }
+
+        [Fact]
+        public void PathLengths()
+        {
+            int longest = RaceFolderCheck.MaxPathLength - RaceFolderCheck.LongestSharedPath;
+            Assert.Null(Check(new InMemoryRaceFolder(), longest));
+            Assert.Equal("folder-path-too-long", Check(new InMemoryRaceFolder(), longest + 1));
+            Assert.Equal(RaceFolderCheck.MaxSaveNameLength, RaceFolderCheck.SaveNameBudget(20));
+            Assert.Equal(30, RaceFolderCheck.SaveNameBudget(101));
+
+            // The constants against names of the shape they stand for.
+            const string payload = "01234567-89ab-cdef-0123-456789abcdef.0123456789abcdef_ghost.craft.12345678";
+            string temp = payload + FileIOUtils.SafeWriteTempSuffix;
+            Assert.True(("/players/" + InMemoryRaceFolder.LocalPlayerId + "/payload/" + temp).Length
+                <= RaceFolderCheck.LongestSharedPath);
+            Assert.True(("/Parsek/Race/rivals/p_01234567/payload/" + temp).Length <= RaceFolderCheck.LongestLocalPath);
+        }
+    }
+
+    /// <summary>The rules a race has to meet on an install.</summary>
+    public class RaceInstallCheckTests
+    {
+        [Fact]
+        public void DateRuleAndMakingHistory()
+        {
+            var race = new RaceManifest { DateUnit = "SECOND" };
+            Assert.Null(RaceInstallCheck.Check(race, false));
+            race.AlternateSites = true;
+            Assert.Equal("making-history-missing", RaceInstallCheck.Check(race, false));
+            Assert.Null(RaceInstallCheck.Check(race, true));
+            race.DateUnit = "DAY";
+            Assert.Equal("date-unit-not-second", RaceInstallCheck.Check(race, true));
+            string reason;
+            Assert.False(RaceCalendar.TryAcceptDateRule("second", out reason));
+            Assert.True(RaceCalendar.TryAcceptDateRule("SECOND", out reason));
+            Assert.Null(reason);
+        }
+    }
+}

@@ -4,7 +4,7 @@ namespace Parsek
     /// The LOCAL race directory beside the save, <c>Parsek/Race/</c> (design 15.3): the only race
     /// files the game reads on its own. Paths are relative, <c>/</c>-separated, and an
     /// implementation refuses one <see cref="RacePathRules.CheckRelative"/> refuses. No member
-    /// throws. The write members land with their first callers (R1-10, R3E-01).
+    /// throws. A write asks <see cref="RaceFreeze"/> first.
     /// </summary>
     internal interface IRaceFolder
     {
@@ -13,6 +13,14 @@ namespace Parsek
         /// <see cref="RaceReadReasons"/> otherwise, and <paramref name="bytes"/> is then null.
         /// </summary>
         bool TryRead(string relativePath, int maxBytes, out byte[] bytes, out string reason);
+
+        /// <summary>
+        /// Writes a file that is not there yet, whole or not at all (a temporary file, then a
+        /// rename), making its folders. False with a reason of <see cref="RaceReadReasons"/>
+        /// otherwise; a file already there is never touched
+        /// (<see cref="RaceReadReasons.AlreadyExists"/>).
+        /// </summary>
+        bool SafeWriteNew(string relativePath, byte[] bytes, out string reason);
     }
 
     /// <summary>
@@ -31,9 +39,24 @@ namespace Parsek
         bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason);
 
         bool TryRead(string relativePath, int maxBytes, out byte[] bytes, out string reason);
+
+        /// <summary><see cref="IRaceFolder.SafeWriteNew"/>, in the shared folder; the folder itself is never made.</summary>
+        bool SafeWriteNew(string relativePath, byte[] bytes, out string reason);
+
+        /// <summary>
+        /// Whether a file can be written and removed directly in the folder, by doing it once.
+        /// <see cref="RaceReadReasons.NotFound"/>: there is no such folder.
+        /// </summary>
+        bool CanWrite(out string reason);
+
+        /// <summary>
+        /// Removes the files this object wrote and the folders it made for them, if they are empty.
+        /// Nothing else is ever removed. False when something of its own is still there.
+        /// </summary>
+        bool UndoWrites();
     }
 
-    /// <summary>Why a race file or folder could not be read; one plain token each.</summary>
+    /// <summary>Why a race file or folder could not be read or written; one plain token each.</summary>
     internal static class RaceReadReasons
     {
         internal const string NoRoot = "no-root";
@@ -41,6 +64,10 @@ namespace Parsek
         internal const string NotFound = "not-found";
         internal const string TooLarge = "too-large";
         internal const string TooManyEntries = "too-many-entries";
+        internal const string AlreadyExists = "already-exists";
+        internal const string CannotDelete = "cannot-delete";
+        /// <summary>Followed by the reason of <see cref="RaceFreeze"/>.</summary>
+        internal const string FrozenPrefix = "frozen:";
         /// <summary>Followed by the exception's type name.</summary>
         internal const string IoPrefix = "io:";
     }

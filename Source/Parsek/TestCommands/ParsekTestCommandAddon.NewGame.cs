@@ -29,6 +29,10 @@ namespace Parsek.TestCommands
             internal int MenuPolls;
             internal int ReadyPolls;
             internal string FlagUrl;
+            /// <summary>The race to create instead of a plain new game (<c>RaceSetup</c>); null for <c>NewGame</c>.</summary>
+            internal RaceCreateRequest Race;
+            /// <summary>The created race's mark.</summary>
+            internal RaceLink RaceLink;
         }
 
         private NewGamePending newGamePending;
@@ -58,21 +62,26 @@ namespace Parsek.TestCommands
 
         // ----- NewGame (two-phase) -----
 
+        // GUI state gallery: the SaveGame / LoadGame rule, uniform across every verb that
+        // saves or loads (a mock scope cannot survive the scene loads this verb drives).
+        private bool RefuseNewGameInGuiMock()
+        {
+            if (!Parsek.UI.Gallery.GuiMockSession.IsLive)
+                return false;
+            ParsekLog.Warn(Tag,
+                "newgame refused reason=" + TestCommandSaveGame.RefusedGuiMockReason
+                + " mockState=" + Parsek.UI.Gallery.GuiMockSession.StateId);
+            SetExecResult("REJECTED", null,
+                TestCommandSaveGame.RefusedGuiMockReason
+                + " mockState=" + Parsek.UI.Gallery.GuiMockSession.StateId
+                + " (clear it with UiAction op=mock mockState=none first)");
+            return true;
+        }
+
         private void NewGameImpl(ParsedCommand cmd)
         {
-            // GUI state gallery: the SaveGame / LoadGame rule, uniform across every verb that
-            // saves or loads (a mock scope cannot survive the scene loads this verb drives).
-            if (Parsek.UI.Gallery.GuiMockSession.IsLive)
-            {
-                ParsekLog.Warn(Tag,
-                    "newgame refused reason=" + TestCommandSaveGame.RefusedGuiMockReason
-                    + " mockState=" + Parsek.UI.Gallery.GuiMockSession.StateId);
-                SetExecResult("REJECTED", null,
-                    TestCommandSaveGame.RefusedGuiMockReason
-                    + " mockState=" + Parsek.UI.Gallery.GuiMockSession.StateId
-                    + " (clear it with UiAction op=mock mockState=none first)");
+            if (RefuseNewGameInGuiMock())
                 return;
-            }
 
             if (!TestCommandNewGame.TryParse(
                     ArgOrNull(cmd, TestCommandNewGame.ModeArg),
@@ -94,7 +103,22 @@ namespace Parsek.TestCommands
                 SetExecResult("REJECTED", null, asReject + " as=" + ArgOrNull(cmd, TestCommandNewGame.AsArg));
                 return;
             }
-            bool switchesSave = !string.Equals(target, save, StringComparison.Ordinal);
+            // as=: the game is created (and its folder overwritten) in the other folder; the loaded
+            // save is persisted on the way out and is left as it is.
+            LeaveForNewGame(new NewGamePending
+            {
+                Mode = mode,
+                Preset = preset,
+                Save = target,
+                Phase = NewGamePhase.Exiting,
+            }, save);
+        }
+
+        // The gate, then stock's quit to the main menu; the rest runs in TryCompleteNewGame.
+        // save: the loaded save, as the command names it.
+        private void LeaveForNewGame(NewGamePending pending, string save)
+        {
+            bool switchesSave = !string.Equals(pending.Save, save, StringComparison.Ordinal);
 
             ParsekScenario scenario = ParsekScenario.Instance;
             ParsekFlight flight = ParsekFlight.Instance;
@@ -127,8 +151,8 @@ namespace Parsek.TestCommands
                 return;
             }
 
-            ParsekLog.Info(Tag, TestCommandNewGame.FormatStartLine(mode, preset, save, sceneName,
-                switchesSave ? target : null));
+            ParsekLog.Info(Tag, TestCommandNewGame.FormatStartLine(pending.Mode, pending.Preset, save, sceneName,
+                switchesSave ? pending.Save : null));
 
             // Stock's Space Center "Quit to Main Menu" (KSCPauseMenu): save persistent, the
             // analytics close call (internal to Assembly-CSharp, so not callable here; it has
@@ -147,15 +171,7 @@ namespace Parsek.TestCommands
                 $"newgame quit to main menu: persisted={Bool(!string.IsNullOrEmpty(saved))} save={HighLogic.SaveFolder} " +
                 "analytics=skipped(internal) - requesting MAINMENU");
 
-            newGamePending = new NewGamePending
-            {
-                Mode = mode,
-                Preset = preset,
-                // as=: the game is created (and its folder overwritten) in the other folder;
-                // the loaded save was persisted above and is left as it is.
-                Save = target,
-                Phase = NewGamePhase.Exiting,
-            };
+            newGamePending = pending;
             HighLogic.LoadScene(GameScenes.MAINMENU);
             SetExecResult(PendingVerdict, null, null);
         }
@@ -164,7 +180,7 @@ namespace Parsek.TestCommands
         {
             NewGamePending p = newGamePending;
             double elapsed = now - completionStartedAt;
-            double budget = DeferralBudget.BudgetSeconds(TestCommandNewGame.Verb);
+            double budget = DeferralBudget.BudgetSeconds(completionVerb);
             bool expired = DeferralBudget.ShouldTimeout(completionStartedAt, now, budget);
             if (p == null)
             {
@@ -215,10 +231,14 @@ namespace Parsek.TestCommands
                         $"readyPolls={Int(p.ReadyPolls)}");
                     return;
                 case NewGamePollOutcome.CreateNow:
-                    CreateAndStartNewGame(p, elapsed);
+                    if (p.Race != null)
+                        CreateRaceGame(p, elapsed);
+                    else
+                        CreateAndStartNewGame(p, elapsed);
                     return;
                 case NewGamePollOutcome.Ready:
-                    FinishNewGame("OK", p, null, elapsed);
+                    string raceProblem = p.Race != null ? CheckRaceRuns(p.RaceLink) : null;
+                    FinishNewGame(raceProblem == null ? "OK" : "ERROR", p, raceProblem, elapsed);
                     return;
                 case NewGamePollOutcome.Mismatch:
                     FinishNewGame("ERROR", p, TestCommandNewGame.MismatchReason
@@ -319,6 +339,8 @@ namespace Parsek.TestCommands
             List<KeyValuePair<string, string>> payload = TestCommandNewGame.BuildCompletePayload(
                 p.Mode, p.Preset, p.Save, HighLogic.LoadedScene.ToString(),
                 game != null ? game.Seed : -1, funds, science, rep);
+            if (p.RaceLink != null)
+                payload = TestCommandRaceSetup.BuildCompletePayload(p.RaceLink, payload);
             ParsekLog.Info(Tag, TestCommandNewGame.FormatCompleteLine(payload, elapsed));
             EmitExecutedTerminal(id, seq, verb, "OK", payload, null, dequeueHead: true);
         }
