@@ -97,9 +97,7 @@ namespace Parsek.Logistics
         /// deliberately refuses: for <see cref="RouteWindowBasis.ZeroDriftSchedule"/>
         /// the next scheduled launch (<c>RelaunchSchedule.NextLaunchAfter</c>);
         /// for <see cref="RouteWindowBasis.ReaimWindows"/> the launch of the next
-        /// DELIVERABLE window - the smallest k with
-        /// <c>unit.PhaseAnchorUT + k * unit.CadenceSeconds &gt; nowUT</c> that the
-        /// residual modulo (anchor + N, D2/D3) admits. The countdown targets the
+        /// DELIVERABLE window (<see cref="TryResolveNextReaimLaunch"/>). The countdown targets the
         /// window LAUNCH, not the dock instant (per-launch knob timings / loiter
         /// cuts make the exact dock offset builder-internal; the launch is the
         /// honest, stable number - label it so, D8).
@@ -201,40 +199,15 @@ namespace Parsek.Logistics
 
                 case RouteWindowBasis.ReaimWindows:
                 {
-                    // Field-source pin: unit anchor + unit cadence ONLY.
-                    double anchorUT = unit.PhaseAnchorUT;
-                    double cadence = unit.CadenceSeconds;
-                    if (double.IsNaN(cadence) || cadence <= 0.0)
-                        return false;
-
-                    // Smallest window k whose launch is strictly after now.
-                    long k = (long)Math.Floor((nowUT - anchorUT) / cadence) + 1;
-                    if (k < 0)
-                        k = 0;
-
-                    // Advance to the next DELIVERABLE window under the residual
-                    // modulo. An unset anchor (-1) means the next crossing
-                    // adopts and delivers (D3), so k stands as-is.
-                    int nResidual = RouteLoopClock.ResolveResidualCadence(
-                        basis, route.CadenceMultiplier);
-                    if (nResidual > 1 && route.WindowAnchorCycleIndex >= 0)
-                    {
-                        long m = (k - route.WindowAnchorCycleIndex) % nResidual;
-                        if (m < 0)
-                            m += nResidual;
-                        if (m != 0)
-                            k += nResidual - m;
-                    }
-
-                    double launchUT = anchorUT + k * cadence;
-                    if (launchUT <= nowUT)
+                    if (!TryResolveNextReaimLaunch(route, unit, nowUT,
+                            out long k, out double launchUT, out double earlySeconds))
                         return false;
                     seconds = launchUT - nowUT;
                     ParsekLog.VerboseRateLimited(Tag, "next-window-" + route.Id,
                         $"NextDispatchWindow: route {ShortIdForLog(route)} basis=ReaimWindows " +
                         $"window={k.ToString(IC)} launchUT={launchUT.ToString("R", IC)} " +
-                        $"seconds={seconds.ToString("R", IC)} " +
-                        $"(N={nResidual.ToString(IC)} anchor={route.WindowAnchorCycleIndex.ToString(IC)} " +
+                        $"seconds={seconds.ToString("R", IC)} earlySeconds={earlySeconds.ToString("R", IC)} " +
+                        $"(N={RouteLoopClock.ResolveResidualCadence(basis, route.CadenceMultiplier).ToString(IC)} anchor={route.WindowAnchorCycleIndex.ToString(IC)} " +
                         $"target={targetBody ?? "<none>"}) at ut={nowUT.ToString("R", IC)}", 5.0);
                     return true;
                 }
@@ -246,9 +219,61 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// The next deliverable window of a re-aimed route: the smallest window
+        /// <paramref name="window"/> whose LAUNCH is after now and that the residual modulo
+        /// (anchor + N, D2/D3) admits. A re-aimed ship can leave the pad up to one turn of the
+        /// launch body before its window (<paramref name="earlySeconds"/>), so the launch, not
+        /// the window, is compared: past it the run is under way and the next window counts.
+        /// Reads <c>unit.PhaseAnchorUT</c> / <c>unit.CadenceSeconds</c> only (field-source pin,
+        /// see <see cref="TryComputeSecondsToNextDispatchWindow(Route, double, out double, out RouteWindowBasis, out string)"/>). Pure.
+        /// </summary>
+        private static bool TryResolveNextReaimLaunch(
+            Route route, in GhostPlaybackLogic.LoopUnit unit, double nowUT,
+            out long window, out double launchUT, out double earlySeconds)
+        {
+            window = 0;
+            launchUT = double.NaN;
+            earlySeconds = 0.0;
+            double anchorUT = unit.PhaseAnchorUT;
+            double cadence = unit.CadenceSeconds;
+            if (double.IsNaN(cadence) || cadence <= 0.0)
+                return false;
+
+            long k = Math.Max(0L, (long)Math.Floor((nowUT - anchorUT) / cadence) + 1);
+            if (ReaimLaunchUT(unit, k) <= nowUT)
+                k++;
+
+            // Advance to the next DELIVERABLE window under the residual modulo. An unset
+            // anchor (-1) means the next crossing adopts and delivers (D3), so k stands as-is.
+            int nResidual = RouteLoopClock.ResolveResidualCadence(
+                RouteWindowBasis.ReaimWindows, route.CadenceMultiplier);
+            if (nResidual > 1 && route.WindowAnchorCycleIndex >= 0)
+            {
+                long m = (k - route.WindowAnchorCycleIndex) % nResidual;
+                if (m < 0)
+                    m += nResidual;
+                if (m != 0)
+                    k += nResidual - m;
+            }
+
+            window = k;
+            launchUT = ReaimLaunchUT(unit, k);
+            earlySeconds = anchorUT + k * cadence - launchUT;
+            return launchUT > nowUT;
+        }
+
+        private static double ReaimLaunchUT(in GhostPlaybackLogic.LoopUnit unit, long window)
+            => window == 0
+                ? GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(unit)
+                : unit.PhaseAnchorUT + window * unit.CadenceSeconds
+                    - GhostPlaybackLogic.ComputeLoopInstanceLaunchAdvanceSeconds(unit, window, unit.CadenceSeconds);
+
+        /// <summary>
         /// The seconds from the next launch to its dock: the route's run length plus the
-        /// extra (or minus the dropped) coast laps the station ladder announced for that launch.
-        /// The plain run length for every other route and before a launch is scheduled. Read-only.
+        /// extra (or minus the dropped) coast laps the station ladder announced for that launch,
+        /// or plus the time a re-aimed ship launches before its window (it waits that time out
+        /// on the way, so the dock keeps its date). The plain run length for every other route and
+        /// before a launch is scheduled. Read-only.
         /// </summary>
         internal static double NextRunTransitSeconds(Route route, double nowUT)
         {
@@ -256,7 +281,11 @@ namespace Parsek.Logistics
                 return 0.0;
             if (!RouteStatusPolicy.GhostDriving(route.Status))
                 return route.RunSeconds;
-            MissionRelaunchSchedule schedule = ResolveLoopUnit(route, nowUT)?.RelaunchSchedule;
+            GhostPlaybackLogic.LoopUnit? unit = ResolveLoopUnit(route, nowUT);
+            if (unit.HasValue && RouteLoopClock.DeriveWindowBasis(unit.Value) == RouteWindowBasis.ReaimWindows
+                && TryResolveNextReaimLaunch(route, unit.Value, nowUT, out _, out _, out double earlySeconds))
+                return route.RunSeconds + earlySeconds;
+            MissionRelaunchSchedule schedule = unit?.RelaunchSchedule;
             return schedule != null && schedule.IsStationLadder
                 && schedule.TryGetLadderLaunchAfter(nowUT, out LadderLaunch next)
                 ? route.RunSeconds + schedule.LadderExtraSeconds(next.Cycle)

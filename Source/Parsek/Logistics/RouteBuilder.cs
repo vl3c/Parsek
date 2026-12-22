@@ -1438,49 +1438,6 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// The span <see cref="BuildRoute"/> builds for <paramref name="analysis"/>: the last
-        /// stop's dock minus the span start (the origin undock on a mid-tree or stop-start
-        /// run, else the tree root's start, else the source's start). NaN when the analysis
-        /// is not eligible or has no stop. A trim and a creation with a trim choice size the
-        /// interval they hand the builder from it, so the builder keeps the cadence
-        /// multiplier N they ask for.
-        /// </summary>
-        internal static double ResolveRunSpanSeconds(RouteAnalysisResult analysis, RecordingTree tree)
-        {
-            if (analysis == null || !analysis.IsEligible || analysis.SourceRecording == null)
-                return double.NaN;
-            List<RouteAnalysisStop> stops = ResolveAnalysisStops(analysis);
-            RouteConnectionWindow last = stops[stops.Count - 1].ConnectionWindow;
-            if (last == null)
-                return double.NaN;
-            double spanStartUT;
-            if (analysis.StartKind == RouteStartKind.Harvest)
-            {
-                if (!(analysis.HarvestStartUT > 0.0))
-                    return double.NaN;
-                spanStartUT = analysis.HarvestStartUT;
-            }
-            else if (analysis.IsMidTreeDockedOrigin)
-            {
-                if (analysis.OriginConnectionWindow == null)
-                    return double.NaN;
-                spanStartUT = analysis.OriginConnectionWindow.UndockUT;
-            }
-            else if (tree?.Recordings != null
-                && !string.IsNullOrEmpty(tree.RootRecordingId)
-                && tree.Recordings.TryGetValue(tree.RootRecordingId, out Recording root)
-                && root != null)
-            {
-                spanStartUT = root.StartUT;
-            }
-            else
-            {
-                spanStartUT = analysis.SourceRecording.StartUT;
-            }
-            return last.DockUT - spanStartUT;
-        }
-
-        /// <summary>
         /// M4a (plan D4): resolve the ordered per-stop analysis collection. A1
         /// fills <see cref="RouteAnalysisResult.Stops"/> ascending by DockUT for
         /// every Eligible production result. When the list is null/empty (the

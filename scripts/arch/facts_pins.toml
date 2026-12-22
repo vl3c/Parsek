@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 397
+bound = 400
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -347,8 +347,11 @@ keys = [
     "Parsek.ReFlyAutoSealPreviewResult::FormatHumanReadable()",
     "Parsek.ReFlyInvokeHold::Classify(System.Collections.Generic.IReadOnlyList`1<System.ValueTuple`2<uint32,string>>,System.Collections.Generic.ICollection`1<uint32>,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyList`1<Parsek.GameAction>,float64,int32&)",
     "Parsek.ReFlyRevertDialog::Show(Parsek.ReFlySessionMarker,System.Action,System.Action,System.Action)",
+    "Parsek.Reaim.OrbitDepartureTurn::AngleDeg(Vector3d,Vector3d)",
+    "Parsek.Reaim.OrbitDepartureTurn::Solve(Parsek.Reaim.OrbitDepartureTurn/Inputs&)",
+    "Parsek.Reaim.OrbitDepartureTurn::SolveLeg(Parsek.Reaim.OrbitDepartureTurn/Inputs&,Vector3d,Vector3d,Vector3d&,Vector3d&,Parsek.BallisticExtrapolator/TwoBodyOrbit&,string&)",
+    "Parsek.Reaim.OrbitDepartureTurn::TurnedLaunchAdvanceSeconds(float64,float64,float64)",
     "Parsek.Reaim.ReaimTransferSynthesizer::ProjectOntoPlane(Vector3d,Vector3d)",
-    "Parsek.Reaim.ReaimedPieceTrajectory::get_Inner()",
     "Parsek.Reaim.ReaimedPieceTrajectory::get_TurnDeg()",
     "Parsek.Recording::ApplyParentAnchorContract(Parsek.Recording,Parsek.Recording)",
     "Parsek.Recording::CapturePreReFlyAnchorTrajectory(string)",
@@ -492,6 +495,7 @@ keys = [
     "Parsek.GhostPlaybackEngine::TryUpdateLoopSyncedDebris",
     "Parsek.GhostPlaybackEngine::UpdatePlaybackEntry",
     "Parsek.GhostPlaybackEngine::UpdateUnitMemberPlayback",
+    "Parsek.GhostPlaybackLogic::ApplyOnePartEvent",
     "Parsek.GhostPlaybackLogic::FindNextWatchTarget",
     "Parsek.GhostPlaybackLogic::TryGetPendingWatchActivationUT",
     "Parsek.GhostVisualBuilder::AddPartVisuals",

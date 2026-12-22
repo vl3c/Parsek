@@ -21,6 +21,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -181,6 +182,8 @@ call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -212,6 +215,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -287,6 +291,8 @@ phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
 call DiagnosticsComputation.EmitSceneLoadSnapshot
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -318,6 +324,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -461,6 +468,8 @@ phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
 call ParsekScenario.RememberFlightEntryLedgerRows
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -492,6 +501,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -640,6 +650,8 @@ call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -671,6 +683,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -831,6 +844,8 @@ call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -862,6 +877,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -1006,6 +1022,8 @@ phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
 call ParsekScenario.RememberFlightEntryLedgerRows
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -1037,6 +1055,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -1179,6 +1198,8 @@ call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount

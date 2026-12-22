@@ -11604,13 +11604,15 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FW-15-far-watch-ghost-ends-no-loop.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 17.4 (branch far-watch-lanes) on `refly-a-recorded-replay-scope` (FW-9's host `refly-a-recorded` unlooped plus the replay-scope latch on the pod tip, harness/tools/build_refly_a_recorded_replay_scope.py; the first flight `2026-11-28_1741` on the source was INVALID ghost-not-resolvable): a far watch on the Kerbal X member to its Destroyed end, the watch hold and the WatchExit hand-back; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_2125`); owed: the ordinary promotion call",
         "FW-16-far-watch-end-spawn-switch.toml": "tier=operator by the calibration discipline (authored 2026-11-28, tag `flown`), NOT debt; design-far-watch.md 13 #17 / 17.4 (branch far-watch-fix2) on `refly-a-recorded-end-spawn` (FW-9's host `refly-a-recorded` with the probe recording put back to not yet spawned and latched into replay scope, harness/tools/build_refly_a_recorded_end_spawn.py): a far watch on the probe to its Orbiting end at 1x, where the end spawn ends the far watch by a switch from the drone to the spawned vessel (EndSpawnSwitch), no hand-back; FIRST GREEN FLIGHT 2026-11-28 (`2026-11-28_2128`, also the Inertial end-spawn hold, todo FAR-WATCH-END-SPAWN-ORBIT-HOLD); owed: the ordinary promotion call",
         "FW-23-far-watch-predicted-tail-rendered.toml": "tier=operator by the calibration discipline, NOT debt: V's 2026-11-30 request (a far watch through the scene-exit finalizer's predicted tail, the ghost rendered throughout) on FW-15's host `refly-a-recorded-replay-scope`, a direct far start on the Kerbal X pod tip before its last recorded point through both predicted segments to the impact, map view over the predicted span; AUTHORED 2026-11-30, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_1802`); owed: the ordinary promotion call",
-        "FW-30-far-watch-w-overlap-copies.toml": "tier=operator by the calibration discipline (authored 2026-12-01, first flight `2026-12-01_2108` INVALID on a host the load sweep un-looped, re-hosted, tag `pending-flight`), NOT debt; design-far-watch.md 13 #30 / 17.4 (branch far-watch-w-overlap, todo FAR-WATCH-W-OVERLAP-COPIES) on `kerbin-splashdown-overlap-loop` (FW-2's host `kerbin-splashdown-recorded` with W1's Kerbal X looping alone every 600 s, harness/tools/build_kerbin_splashdown_overlap_loop.py): W during a far watch offers the newer copy of the plain overlap loop, followed when far, a hand-back to the near watch on it when it flies beside the ship; owed: the first green flight, then the ordinary promotion call",
+        "FW-30-far-watch-w-overlap-copies.toml": "tier=operator by the calibration discipline (authored 2026-12-01, first green flight `2026-12-02_1627`, tag `pending-flight` again since the 2026-12-22 re-timing), NOT debt; design-far-watch.md 13 #30 / 17.4 (todo FAR-WATCH-W-OVERLAP-COPIES) on `kerbin-splashdown-overlap-loop` (FW-2's host `kerbin-splashdown-recorded` with W1's Kerbal X looping alone every 300 s, harness/tools/build_kerbin_splashdown_overlap_loop.py): W during a far watch offers the newer copy of the plain overlap loop, followed when far, a hand-back to the near watch on it when it flies near the ship; PR 3098's loop turn-back moved the copies (84.4 km where 313.5 km was read), so the start and both W presses moved to the first copies after the load; owed: the re-flight, then the ordinary promotion call",
+        "FW-38-far-watch-clamped-pad-rocket.toml": "tier=operator by the calibration discipline (LIVE-PROVEN 2026-12-22), NOT debt; todo FAR-WATCH-PULLS-A-CLAMPED-SHIP on FW-6's host `mun-landing-recorded` without its three pad clamps: a fresh Kerbal X on its launch clamps on the pad, a far watch in hold mode that keeps it loaded and hands back at once, the rocket within 2 m of its place with every part; red on 980497856",
         "FW-31-far-watch-w-mission-copies.toml": "tier=operator by the calibration discipline (authored 2026-12-01, first green flight `2026-12-02_1903`, re-pinned 2026-12-22 on the copies' own clock and green, `2026-12-22_0952`), NOT debt; owner request 2026-12-01 (design-far-watch.md 13 #30 for a looped mission) on FW-22's host `eva2-lko-crewed`: the lane records an orbit-only Kerbal X mission (one recording, its dish retracted near the end so the boring-tail trim keeps the coast), loops it every 490 s (unconstrained, so it overlaps), and W during a far watch moves to the mission's newest copy far from the watched one (the drone follows) and beside the ship (the 150 km hand-back); `2026-12-22_0427` INVALID (the Probe beside the ship locked the loop to it; now removed before the load, as FW-37 does); owed: the refly, then the ordinary promotion call",
         "FW-37-watch-hold-end-orbit-and-limit.toml": "tier=operator by the calibration discipline, NOT debt: todos LOOP-WATCH-HOLD-HAS-NO-LIMIT and WATCH-HOLD-FAMILY-LEFTOVERS on FW-24's host `eva2-lko-crewed` without the Probe (its road: Kerbal X recorded twice with a gap, one mission ending in orbit): a loop with one copy at a time whose watched end coasts on its end orbit, then an overlapping loop with no copy drawn for 180 s after the watched end, whose hold must end by itself after 45 s. LIVE-PROVEN 2026-12-22 `2026-12-22_0512` PASS on its second flight, tag `flown`; owed: the ordinary promotion call",
         "FW-22-watch-coasts-to-later-recording.toml": "tier=operator by the calibration discipline, NOT debt: todo WATCH-END-CONTINUATION-COAST on SPW-4's host `eva2-lko-crewed`, which the lane builds into two recordings of Kerbal X with a gap (A ends in orbit, B's commit supersedes A's end spawn), rewinds and reloads four times (near watch, far watch, nobody watching, a far watch left mid-gap then 100x); AUTHORED 2026-11-29, tag `flown`; FIRST GREEN FLIGHT 2026-11-30 (`2026-11-30_1109`, its third flight); owed: the ordinary promotion call",
         "MRW-1-rewatch-the-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 1, the step 1 Rewatch seam verb on B1's host `b1-pad-craft`: B1's pad hop then a Mission Rewatch from the Space Center (the return point, the rewind, the drone flight start at the countdown, the restore and the cold return); FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1159`, 476 s, on 698570a02); owed: the re-flight on the save-safety fix build (branch rewatch-step1-fix), then the ordinary promotion call",
         "MRW-2-rewatch-ends-by-itself.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 4 / 6.1 / 11.16 on MRW-1's host `b1-pad-craft` and setup: no seam stop, the root's end (the warp-deferred end spawn's flush) starts the Ending countdown and its spawn is refused, a warp re-engaged during the count is dropped to 1x by the countdown, 5 to 1 at 1x, the leave MissionEnded, the verified restore and cold return, careerCompare; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1836`, its second flight); owed: the ordinary promotion call",
         "MRW-3-rewatch-mission-only.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 2 (step 2, mission-only) on MRW-1's host `b1-pad-craft`: in the visit the W cycle, a watch exit, a map focus off the mission, the stock map menu Focus, a switch and an alarm Jump are refused and Parsek's time actions read the rewatch text; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1858`, 482 s)",
+        "MRW-20-rewatch-played-on-keeps-both.toml": "tier=operator by the calibration discipline (LIVE-PROVEN 2026-12-22), NOT debt; design-mission-rewatch.md 6.4 on MRW-4's two-boot host `b1-pad-craft` with `relaunchAddSeconds`: the save was played on without Parsek after a crashed rewatch, so it stays and the copy becomes a save of its own; owed: the ordinary promotion call",
         "MRW-19-rewatch-put-back-held-file.toml": "tier=operator by the calibration discipline (authored 2026-12-22, tag `flown`), NOT debt; design-mission-rewatch.md 6.4 on MRW-4's two-boot host `b1-pad-craft` with `relaunchHoldFile`: a file of the save is in use at the next start, so the main menu's Load is refused until the save is back; FIRST GREEN FLIGHT 2026-12-22 (1130ec69b); owed: the ordinary promotion call",
         "MRW-4-rewatch-crash-recovery.toml": "tier=operator by the calibration discipline (authored 2026-12-01 on branch rewatch-twoboot), NOT debt; design-mission-rewatch.md 6.4, the first two-boot lane (relaunchAfter, design-autotest-harness-core.md Two-boot lanes) on MRW-1's host `b1-pad-craft`: B1's pad hop, a Mission Rewatch from the Space Center, Rewatch op=abandon quits mid-rewatch, boot 2's main-menu recovery puts the save back; owed: the ordinary promotion call after its first flights",
         "MAPBR-1-rewatch-seam-bridge-later-piece.toml": "tier=operator by the calibration discipline (authored 2026-12-09, todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE), NOT debt; MRW-5's B4 flight, then a Mission Rewatch in map view jumping to the next moments, proving the seam bridge is drawn from the burn leg of a later chain piece; owed: the ordinary promotion call after its first flights",
@@ -11637,6 +11639,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "DKN-2-two-other-ships-dock.toml": "tier=operator by the calibration discipline (authored and LIVE-PROVEN 2026-12-22, PASS attempt 1 on the fix d9665771b, tag `flown`), NOT debt; todo TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING on dkn-drift-dock-lko: an unflown tug drifts into a station's port 100 m from the recorded watcher, whose recording must go on as its own; red on 7efd68940 without the fix; owed: the ordinary promotion call",
         "DKN-3-undocked-half-enters-atmosphere.toml": "tier=operator by the calibration discipline (authored and LIVE-PROVEN 2026-12-22, PASS attempt 1 on the fix d9665771b, tag `flown`), NOT debt; todo BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE on dkn-drift-dock-descent: a docked pair undocks at about 74 km and both halves cross 70 km side by side, the background half stored as metres on both sides of the crossing; red on 7efd68940 without the fix; owed: the ordinary promotion call",
         "LSD-11-route-extra-laps.toml": "tier=operator by the calibration discipline (authored 2026-12-21, LIVE-PROVEN 2026-12-22 `2026-12-22_0045` PASS attempt 1, 303 s, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (lock plan step 4) on station-phasing-recorded: Station B 78 degrees back on its own orbit, the first run on rung 2 at 14695.34 with one extra lap of the recorded coast, a save and a player's load inside that lap, the dock at 22063.15 next to the player; owed: the ordinary promotion call",
+        "LSD-12-route-direct-hop-laps.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch claude/route-direct-hop-local, never flown, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (lock plan step 5) on station-direct-recorded, whose coast is 0.45 of a lap: Station B 54 degrees back on its own orbit, the first run on rung 2 at 8874.01 with one extra lap flown while the recorded clock waits at 1587.73, the icon on that orbit in the Tracking Station, a save and a player's load inside the lap, the dock at 12429.27 next to the player; owed: the first flight",
         "PHC-0-station-phasing-coast-record.toml": "tier=operator by the calibration discipline (authored 2026-12-20 on branch claude/route-fixture-t50f, LIVE-PROVEN 2026-12-20 `2026-12-20_1335` PASS attempt 1, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 T5.0f (plan-route-destination-lock step 4) on station-pair-lko: the fixture producer for station-phasing-recorded, a tug that loads 75 Ore at Station A, flies a phasing transfer with a 2.5-lap on-rails coast to Station B (phased 0.262 rad ahead by the seam SetVesselOrbit op=shift) and delivers 75 there; harvested into station-phasing-recorded; owed: the ordinary promotion call",
         "PHC-1-station-direct-coast-record.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch claude/project-thread-3n1blr, LIVE-PROVEN 2026-12-22 `2026-12-22_0559` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 T5.0f (plan-route-destination-lock step 5) on station-pair-lko: the fixture producer for station-direct-recorded, PHC-0's mission with phasingCoastLaps = 0, a tug that loads 75 Ore at Station A, flies a direct transfer whose on-rails coast is 0.45 of a lap to Station B (phased 0.061 rad ahead by the seam) and delivers 75 there; harvested into station-direct-recorded",
         "RDK-0-redock-transfer-record.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2039` PASS on its fifth flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5) on station-pair-lko: the fixture producer for bdock-redock-transfer-recorded, a tug that loads 75 Ore at Station A, delivers 75 to Station B, re-docks with B and takes 30 back (seam PartAction transfer amount=30); harvested into bdock-redock-transfer-recorded",
@@ -11991,6 +11994,10 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
             "duna-park-recorded, the launch-held loop's first copy on the pad at relaunchUt "
             "+ 5 s and EnterWatchMode on the tree OK. Owes the tier call by measured "
             "p50, not a human call",
+        "RF-23-second-refly-hides-first-attempt.toml":
+            "operator by the reading-run discipline; LIVE-PROVEN 2026-12-22 on its first flight "
+            "(todo SECOND-REFLY-SHOWS-FIRST-ATTEMPT): a second Re-Fly of slot 0 of "
+            "refly-autopilot-recorded hides the merged first attempt; red on 1130ec69b",
         "RF-22-sealed-slot-refused.toml":
             "operator by the reading-run discipline; AUTHORED 2026-11-30, NEVER FLOWN "
             "(todo REFLY-ACTIVE-VESSEL-DESPAWNED-BY-GHOSTER): the interaction seal at the "
@@ -16377,7 +16384,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # the contract - the membership is.
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:584"),
-             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:849"),
+             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
              ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2975")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
@@ -22586,7 +22593,11 @@ class NewGameSourceSyncTests(unittest.TestCase):
         f = hlib.is_run_save_backup_entry
         self.assertTrue(f("camp (pre-Parsek 2026-10-31_1200)", "camp"))
         self.assertTrue(f("camp-b (pre-Parsek 2026-10-31_1200)", "camp"))
-        for entry in ("camp", "camp-b", "campx (pre-Parsek 1)", "camp-../x (pre-Parsek 1)",
+        self.assertTrue(f("camp (before rewatch 2026-12-22 0433)", "camp"))
+        self.assertTrue(f("camp (before rewatch 2026-12-22 0433) 2", "camp"))
+        self.assertTrue(f("camp (before rewatch 2026-12-22 0433).unfinished", "camp"))
+        self.assertTrue(f("camp (after rewatch 2026-12-22 0433)", "camp"))
+        for entry in ("camp", "camp-b", "campx (before rewatch 1)", "campx (pre-Parsek 1)", "camp-../x (pre-Parsek 1)",
                       "other (pre-Parsek 1)", "camp- (pre-Parsek 1)"):
             with self.subTest(entry=entry):
                 self.assertFalse(f(entry, "camp"))
@@ -32496,6 +32507,64 @@ class RelaunchStepTests(unittest.TestCase):
                             for e in errs), errs)
         errs = self._errors([dict(self.LOAD, relaunchHoldFile="x.txt"), self.QUIT])
         self.assertTrue(any("only a relaunchAfter step" in e for e in errs), errs)
+
+    def test_the_add_seconds_key_is_a_positive_number_on_a_relaunch_step(self):
+        for good in (600, 0.5):
+            self.assertEqual([], self._errors([self.LOAD, self._abandon(relaunchAddSeconds=good),
+                                               self.LOAD, self.QUIT]))
+        for bad in (0, -5, True, "600", None, float("nan"), float("inf")):
+            errs = self._errors([self.LOAD, self._abandon(relaunchAddSeconds=bad), self.LOAD,
+                                 self.QUIT])
+            self.assertTrue(any("must be a number of seconds above 0" in e for e in errs),
+                            (bad, errs))
+        errs = self._errors([dict(self.LOAD, relaunchAddSeconds=600), self.QUIT])
+        self.assertTrue(any("only a relaunchAfter step" in e for e in errs), errs)
+
+    def test_only_the_flight_states_own_clock_is_raised(self):
+        sfs = ("GAME\r\n{\r\n\tSCENARIO\r\n\t{\r\n\t\tname = ParsekScenario\r\n\t\tsavedAtUT = 3.6\r\n"
+               "\t\tROW\r\n\t\t{\r\n\t\t\tUT = 1\r\n\t\t}\r\n\t}\r\n\tFLIGHTSTATE\r\n\t{\r\n"
+               "\t\tversion = 1.12.5\r\n\t\tUT = 3.6000000000000001\r\n\t\tactiveVessel = 0\r\n"
+               "\t\tVESSEL\r\n\t\t{\r\n\t\t\tUT = 2\r\n\t\t}\r\n\t}\r\n}\r\n")
+        text, old, new = hlib.raise_save_clock(sfs, 600)
+        self.assertEqual((3.6, 603.6), (old, new))
+        self.assertEqual(sfs.replace("UT = 3.6000000000000001", "UT = 603.6"), text)
+        # A vessel's own values are not the clock, and a save with no clock is left alone.
+        self.assertIsNone(hlib.raise_save_clock(sfs.replace("\t\tUT = 3.6000000000000001\r\n", ""), 600))
+        self.assertIsNone(hlib.raise_save_clock("GAME\n{\n}\n", 600))
+
+    def _hold_errors(self, steps):
+        labels = {s["label"]: i for i, s in enumerate(steps) if "label" in s}
+        return hlib.validate_hold_file_steps(steps, labels)
+
+    def test_the_step_hold_takes_a_plain_path_and_an_earlier_handle(self):
+        listing = {"cmd": "ListHandles", "args": {"kind": "active"}, "label": "a",
+                   "expect": "OK"}
+        save = {"cmd": "SaveGame", "args": {"name": "quicksave"}, "expect": "OK"}
+        held = dict(save, holdFile="Parsek/Recordings/${a.bg0rec}.prec")
+        self.assertEqual([], self._hold_errors([self.LOAD, listing, held, self.QUIT]))
+        self.assertEqual([], self._hold_errors([dict(self.LOAD, holdFile="persistent.sfs")]))
+        for bad in ("", "/abs", "../up", "a\\b", "../${a.bg0rec}", "${a.}", "${runSave}", 3,
+                    None):
+            errs = self._hold_errors([self.LOAD, listing, dict(save, holdFile=bad)])
+            self.assertTrue(any("plain relative path" in e for e in errs), (bad, errs))
+        errs = self._hold_errors([self.LOAD, held, listing, self.QUIT])
+        self.assertTrue(any("not EARLIER" in e for e in errs), errs)
+        errs = self._hold_errors([{"phase": "mission", "holdFile": "a.txt"}])
+        self.assertTrue(any("mission-phase step" in e for e in errs), errs)
+
+    def test_the_step_hold_never_overlaps_a_hold_between_the_boots(self):
+        steps = [self.LOAD, self._abandon(relaunchHoldFile="a.txt"),
+                 dict(self.LOAD, holdFile="b.txt"), self.QUIT]
+        self.assertTrue(any("one file is held at a time" in e
+                            for e in self._hold_errors(steps)))
+        steps[1] = self._abandon()
+        self.assertEqual([], self._hold_errors(steps))
+
+    def test_validate_spec_reads_the_step_hold(self):
+        spec = load_spec("MRW-4-rewatch-crash-recovery.toml")
+        spec["driver"]["steps"][0]["holdFile"] = "../persistent.sfs"
+        res = hlib.validate_spec(spec, load_registry())
+        self.assertTrue(any("holdFile" in e for e in res.errors), res.errors)
 
     def test_mission_steps_and_autorun_are_refused(self):
         mission = {"phase": "mission", "expect": "MISSION-OK", "relaunchAfter": "kill"}

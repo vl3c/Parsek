@@ -392,7 +392,7 @@ namespace Parsek.Tests.Logistics
                 RouteTrimService.BuildSections(new RecordingTree { Id = "empty" }, null, null).Refusal);
             Assert.Equal(RouteTrimRefusals.SourceMissing,
                 RouteTrimService.BuildSections(new Route { Id = "r", BackingMissionTreeId = "no-such-tree" }).Refusal);
-            Assert.Empty(RouteTrimService.CargoWindowIds(null));
+            Assert.Empty(RouteTrimService.CargoWindowIds(null, null));
         }
 
         // -----------------------------------------------------------------
@@ -1017,6 +1017,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.LastPartialDeliveryUT):
                 case nameof(Route.LastPartialDeliveryCycleId):
                 case nameof(Route.AdoptedEndpointParts):
+                case nameof(Route.OldLaunchCapChecked):
                     return RouteTrimFieldClass.Runtime;
                 case nameof(Route.LastHoldKind):
                 case nameof(Route.LastHoldDetail):
@@ -1244,14 +1245,14 @@ namespace Parsek.Tests.Logistics
             RecordingTree tree = F.BuildKscShuttleTree();
             RouteAnalysisResult def = DefaultAnalysis(tree);
             RouteAnalysisResult stop = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, F.StopAt("w-b"));
-            double defaultSpan = RouteBuilder.ResolveRunSpanSeconds(def, tree);
-            double stopSpan = RouteBuilder.ResolveRunSpanSeconds(stop, tree);
+            double defaultSpan = RouteAnalysisEngine.ResolveRunSpanSeconds(def, tree);
+            double stopSpan = RouteAnalysisEngine.ResolveRunSpanSeconds(stop, tree);
 
             Assert.Equal(F.DeliveryDockUT, defaultSpan, 6);
             Assert.Equal(F.DeliveryDockUT - F.StartUndockUT, stopSpan, 6);
             Assert.Equal(stopSpan, RouteCreationService.TrimmedInterval(def, stop, tree, 1000.0), 6);
             Assert.Equal(2 * stopSpan, RouteCreationService.TrimmedInterval(def, stop, tree, 2 * defaultSpan), 6);
-            Assert.True(double.IsNaN(RouteBuilder.ResolveRunSpanSeconds(null, tree)));
+            Assert.True(double.IsNaN(RouteAnalysisEngine.ResolveRunSpanSeconds(null, tree)));
         }
 
         // -----------------------------------------------------------------

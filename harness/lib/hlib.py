@@ -1397,7 +1397,9 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # same todo landed above it.
     # The two probe pointers moved 577 -> 584 and 2855 -> 2956 on 2026-12-22: the seam
     # census's per-ghost accounting and next-recording lookup landed above them.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:849"),
+    # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
+    # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
     ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2975"),
 )
 
@@ -5271,15 +5273,23 @@ NEWGAME_ERROR_REASONS: Tuple[str, ...] = (
 )
 
 
+# What Parsek names a save it makes beside the run save: PreParsekBackup's copy, and the copy
+# of a rewatch's return point as a save of its own (RewatchOwnSave.NameFor, lane MRW-20), or what an
+# older build's marker put back over (RewatchOwnSave.KeepReplaced).
+RUN_SAVE_SIBLING_MARKERS: Tuple[str, ...] = (" (pre-Parsek ", " (before rewatch ",
+                                        " (after rewatch ")
+
+
 def is_run_save_backup_entry(entry: str, run_save_name: str) -> bool:
-    """True for a saves-root entry that is a PreParsekBackup sibling of the run save, or of a
-    NewGame ``as=<runSave>-<suffix>`` save: ``<runSave> (pre-Parsek <ts>)`` or
-    ``<runSave>-<suffix> (pre-Parsek <ts>)``. Never the run save, a second save, or another
-    fixture's backup whose name merely starts with the run save's (``<runSave>x (pre-Parsek``)."""
+    """True for a saves-root entry Parsek made beside the run save, or beside a NewGame
+    ``as=<runSave>-<suffix>`` save: ``<runSave> (pre-Parsek <ts>)``, ``<runSave>-<suffix>
+    (pre-Parsek <ts>)``, or the same with ``(before rewatch <ts>)`` or
+    ``(after rewatch <ts>)``. Never the run save, a
+    second save, or another fixture's sibling whose name merely starts with the run save's
+    (``<runSave>x (pre-Parsek``)."""
     if not run_save_name:
         return False
-    marker = " (pre-Parsek"
-    i = entry.find(marker)
+    i = max(entry.find(marker) for marker in RUN_SAVE_SIBLING_MARKERS)
     if i < 0:
         return False
     owner = entry[:i]
@@ -5894,8 +5904,16 @@ RELAUNCH_OLD_FILE_TEXT = "written by run.py between two boots (relaunchOldFile)\
 # in the player's case), and lets go once the next boot's LoadGame has answered. The file
 # must exist when the boot ended.
 RELAUNCH_HOLD_FILE_KEY = "relaunchHoldFile"
+# The third companion (lane MRW-20): seconds run.py adds to the clock of the run save's
+# persistent.sfs between the two boots, what play without Parsek leaves: stock writes its own
+# FLIGHTSTATE/UT and carries the PARSEK node, with its savedAtUT, along unread.
+RELAUNCH_ADD_SECONDS_KEY = "relaunchAddSeconds"
 _RELAUNCH_FILE_KEYS: Tuple[str, ...] = (RELAUNCH_OLD_FILE_KEY, RELAUNCH_HOLD_FILE_KEY)
 _RELAUNCH_FILE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$")
+# The same hold for ONE step of a running game (lane QL-20): run.py opens the file before it
+# writes the step's command and lets it go once the step has answered. The path may name a
+# captured handle (a recording's file is named by its fresh id).
+HOLD_FILE_KEY = "holdFile"
 # One line in front of every boot after the first in a stitched log. No `[Parsek]` in it,
 # so the C# log validator never parses it as a Parsek line; a logContract may pin it to
 # order a boot's lines (`\[harness\] ---- relaunch: boot 2 `).
@@ -5923,6 +5941,34 @@ def step_relaunch_mode(step: Dict) -> Optional[str]:
         return None
     value = step.get(RELAUNCH_AFTER_KEY)
     return value if value in RELAUNCH_VALUES else None
+
+
+def raise_save_clock(text: str, seconds: float) -> Optional[Tuple[str, float, float]]:
+    """``relaunchAddSeconds`` on a persistent.sfs: (new text, old UT, new UT) with only the
+    value of FLIGHTSTATE's own ``UT`` changed, or None when there is no such line."""
+    lines = text.split("\n")
+    depth = 0
+    inside = 0  # the brace depth of FLIGHTSTATE's own values, 0 outside it
+    for i, line in enumerate(lines):
+        bare = line.strip()
+        if bare == "{":
+            depth += 1
+            if not inside and i > 0 and lines[i - 1].strip() == "FLIGHTSTATE":
+                inside = depth
+        elif bare == "}":
+            if inside == depth and inside:
+                return None
+            depth -= 1
+        elif inside == depth and inside and re.match(r"UT = ", bare):
+            try:
+                old = float(bare[len("UT = "):])
+            except ValueError:
+                return None
+            new = old + seconds
+            tail = "\r" if line.endswith("\r") else ""
+            lines[i] = line[:line.index("UT = ")] + "UT = " + repr(new) + tail
+            return "\n".join(lines), old, new
+    return None
 
 
 def spec_boot_count(spec: Dict) -> int:
@@ -5990,6 +6036,36 @@ def validate_load_fault_steps(steps: Sequence[Dict]) -> List[str]:
     return errors
 
 
+def validate_hold_file_steps(steps: Sequence[Dict], step_labels: Dict) -> List[str]:
+    """The `holdFile` rules: only on a seam step; a plain relative path inside the save folder,
+    judged with every ``${ref.field}`` standing for one file name part; each reference names an
+    earlier step that expects OK; and never while a `relaunchHoldFile` is still held, because
+    the drive holds one file at a time."""
+    errors: List[str] = []
+    for i, step in enumerate(steps or []):
+        if not isinstance(step, dict) or HOLD_FILE_KEY not in step:
+            continue
+        where = "driver.steps[%d].%s" % (i, HOLD_FILE_KEY)
+        if step.get("phase") == "mission":
+            errors.append("%s: a mission-phase step writes nothing to the seam, so nothing "
+                          "would release the file" % where)
+        rel = step.get(HOLD_FILE_KEY)
+        if (not isinstance(rel, str)
+                or not _RELAUNCH_FILE_RE.match(HANDLE_REF_RE.sub("x", rel))):
+            errors.append("%s: %r must be a plain relative path inside the save folder "
+                          "('/' separators, no '..')" % (where, rel))
+            continue
+        for _token, ref, _field in find_handle_refs(rel):
+            fault = handle_ref_fault(ref, i, steps, step_labels)
+            if fault:
+                errors.append("%s: %s" % (where, fault))
+        prev = steps[i - 1] if i > 0 else None
+        if isinstance(prev, dict) and RELAUNCH_HOLD_FILE_KEY in prev:
+            errors.append("%s: the step before it holds a %s until this step answers; one "
+                          "file is held at a time" % (where, RELAUNCH_HOLD_FILE_KEY))
+    return errors
+
+
 def validate_relaunch_steps(steps: Sequence[Dict], driver: Dict,
                             run_save_name: Optional[str] = None) -> List[str]:
     """The `relaunchAfter` rules: one of "exit" / "kill"; never on a mission-phase step;
@@ -6012,6 +6088,14 @@ def validate_relaunch_steps(steps: Sequence[Dict], driver: Dict,
             if RELAUNCH_AFTER_KEY not in step:
                 errors.append("driver.steps[%d].%s: only a %s step has a gap between two boots"
                               % (i, key, RELAUNCH_AFTER_KEY))
+        if RELAUNCH_ADD_SECONDS_KEY in step:
+            add = step.get(RELAUNCH_ADD_SECONDS_KEY)
+            if isinstance(add, bool) or not isinstance(add, (int, float)) or not 0 < add < 1e9:
+                errors.append("driver.steps[%d].%s: %r must be a number of seconds above 0"
+                              % (i, RELAUNCH_ADD_SECONDS_KEY, add))
+            if RELAUNCH_AFTER_KEY not in step:
+                errors.append("driver.steps[%d].%s: only a %s step has a gap between two boots"
+                              % (i, RELAUNCH_ADD_SECONDS_KEY, RELAUNCH_AFTER_KEY))
         if RELAUNCH_AFTER_KEY not in step:
             continue
         where = "driver.steps[%d].%s" % (i, RELAUNCH_AFTER_KEY)
@@ -10333,6 +10417,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # `trackingStationIntroDone = true` - sets stock's `tsComplete` so the Tracking
     # Station's first-visit intro lock (intro_TS, which holds TIMEWARP) is never set.
     errors.extend(savepatch.validate_ts_intro_done(fixture))
+    # `[fixture.rewindPointClock]` - moves a rewind point quicksave's clock later, so a
+    # Re-Fly of it starts as after a slower load.
+    errors.extend(savepatch.validate_rewind_point_clock(fixture))
 
     driver = spec.get("driver", {}) or {}
     kind = driver.get("kind")
@@ -11016,6 +11103,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
 
     # Two-boot lanes: the `relaunchAfter` step key (validate_relaunch_steps).
     errors.extend(validate_relaunch_steps(steps, driver, run_save_name))
+    errors.extend(validate_hold_file_steps(steps, step_labels))
     # LoadGame loadFault= only on a load from the main menu (validate_load_fault_steps).
     errors.extend(validate_load_fault_steps(steps))
 

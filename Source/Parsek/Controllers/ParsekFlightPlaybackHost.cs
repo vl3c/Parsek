@@ -2578,6 +2578,7 @@ namespace Parsek
         // no further wiring is needed here - route members simply never appear in the re-aim substitution.
         private void SubstituteReaimTrajectories(double currentUT)
         {
+            reaimSubstitutionUT = currentUT;
             if (host.cachedLoopUnits == null || host.cachedLoopUnits.Count == 0)
                 return;
 
@@ -2587,6 +2588,14 @@ namespace Parsek
                 GhostPlaybackLogic.LoopUnit unit = kv.Value;
                 if (!unit.IsReaim || unit.MemberIndices == null)
                     continue;
+                long window = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, currentUT);
+                if (window < 0 && GhostPlaybackLogic.DrawsRecordedLaunchBeforeAnchor(unit, currentUT)
+                    && GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT) >= 0)
+                    ParsekLog.VerboseRateLimited("Reaim",
+                        "first-copy-" + unit.OwnerIndex.ToString(CultureInfo.InvariantCulture),
+                        "re-aim unit owner=" + unit.OwnerIndex.ToString(CultureInfo.InvariantCulture)
+                            + " window=0 drawn from the recording: the first copy launched before the loop anchor, untilAnchor="
+                            + (unit.PhaseAnchorUT - currentUT).ToString("F0", CultureInfo.InvariantCulture) + "s", 5.0);
 
                 for (int m = 0; m < unit.MemberIndices.Length; m++)
                 {
@@ -2600,9 +2609,7 @@ namespace Parsek
                     // The unit's own token for this member (computed once at the unit build).
                     IPlaybackTrajectory sub = Parsek.Reaim.ReaimPlaybackResolver.Shared.ResolveForFrame(
                         unit.ResolveReaimMemberKey(inner.RecordingId, inner.OrbitSegments),
-                        inner, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
-                        unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                        currentUT, out long windowIndex);
+                        inner, unit.ReaimPlan.Value, unit.ReaimSchedule.Value, window, out long windowIndex);
 
                     if (!ReferenceEquals(sub, inner))
                     {
@@ -2619,6 +2626,70 @@ namespace Parsek
                     $"re-aim substituted {substituted} member trajectory(ies) this frame");
         }
 
+        // The live UT the frame's substitution ran at: every copy of a slot is asked at the same one.
+        private double reaimSubstitutionUT = double.NaN;
+
+        /// <summary>
+        /// The trajectory one copy of committed index <paramref name="index"/> plays
+        /// (<see cref="GhostPlaybackEngine.ResolveCopyTrajectory"/>): <paramref name="slotTraj"/> unless
+        /// the index is a re-aim loop member and the copy flies another window than the slot's.
+        /// </summary>
+        internal IPlaybackTrajectory ResolveCopyTrajectory(int index, IPlaybackTrajectory slotTraj, long copyCycle)
+        {
+            if (slotTraj == null || host.cachedLoopUnits == null || host.cachedLoopUnits.Count == 0
+                || double.IsNaN(reaimSubstitutionUT)
+                || !host.cachedLoopUnits.TryGetUnitForMember(index, out GhostPlaybackLogic.LoopUnit unit))
+                return slotTraj;
+            return SelectReaimCopyTrajectory(unit, index, slotTraj, reaimSubstitutionUT, copyCycle);
+        }
+
+        /// <summary>
+        /// Pick for <see cref="ResolveCopyTrajectory"/>. The copy's window comes from its own cycle
+        /// (<see cref="GhostPlaybackLogic.ResolveDrawnReaimWindow"/>); the same window as the slot's
+        /// hands the slot's object back, a copy of no window (the first run's kept fall) the recording.
+        /// </summary>
+        internal static IPlaybackTrajectory SelectReaimCopyTrajectory(
+            in GhostPlaybackLogic.LoopUnit unit, int index, IPlaybackTrajectory slotTraj, double currentUT, long copyCycle)
+        {
+            if (slotTraj == null || !unit.IsReaim)
+                return slotTraj;
+            long slotWindow = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, currentUT);
+            long window = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, currentUT, copyCycle);
+            if (window == slotWindow)
+                return slotTraj;
+
+            IPlaybackTrajectory recorded = Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(slotTraj);
+            IPlaybackTrajectory own = Parsek.Reaim.ReaimPlaybackResolver.Shared.ResolveForFrame(
+                unit.ResolveReaimMemberKey(recorded.RecordingId, recorded.OrbitSegments),
+                recorded, unit.ReaimPlan.Value, unit.ReaimSchedule.Value, window, out long _);
+            if (ReferenceEquals(own, recorded))
+                own = ResolveLaterPieceWindow(unit, recorded, window, out long _);
+            if (!ReferenceEquals(own, recorded) || !ReferenceEquals(slotTraj, recorded))
+                ParsekLog.VerboseRateLimited("Reaim", "copy-" + index.ToString(CultureInfo.InvariantCulture),
+                    "re-aim copy member=" + index.ToString(CultureInfo.InvariantCulture)
+                        + " id=" + recorded.RecordingId
+                        + " cycle=" + copyCycle.ToString(CultureInfo.InvariantCulture)
+                        + " window=" + window.ToString(CultureInfo.InvariantCulture)
+                        + " slotWindow=" + slotWindow.ToString(CultureInfo.InvariantCulture)
+                        + " surface=" + (ReferenceEquals(own, recorded) ? "recorded" : "window"));
+            return own;
+        }
+
+        // One later piece on a window's turn, or the piece itself (not a switched-on piece of the unit).
+        private static IPlaybackTrajectory ResolveLaterPieceWindow(
+            in GhostPlaybackLogic.LoopUnit unit, IPlaybackTrajectory piece, long window, out long windowIndex)
+        {
+            windowIndex = -1;
+            Parsek.Reaim.LaterPieceSet set = unit.ReaimPlan.HasValue ? unit.ReaimPlan.Value.LaterPieces : null;
+            if (set == null || !set.SwitchOn || !unit.ReaimSchedule.HasValue
+                || unit.LaterPieceTransferSegments == null || string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId))
+                return piece;
+            return Parsek.Reaim.ReaimPlaybackResolver.Shared.ResolvePieceForFrame(
+                unit.ResolveReaimMemberKey(unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments),
+                unit.LaterPieceTransferSegments, piece, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
+                window, out windowIndex);
+        }
+
         // The later pieces of a turned arrival's vessel line (W1 step D, todo REAIM-LATER-PIECE-TURN):
         // only on a unit whose piece set is switched on (any other returns 0 without touching a
         // trajectory); each turned piece takes the transfer member's window psi through the pieces'
@@ -2632,6 +2703,7 @@ namespace Parsek
                 return 0;
             Parsek.Reaim.ReaimMemberKey transferKey = unit.ResolveReaimMemberKey(
                 unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments);
+            long window = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, currentUT);
             int substituted = 0;
             for (int k = 0; k < set.TurnedIndices.Length; k++)
             {
@@ -2641,8 +2713,7 @@ namespace Parsek
                 IPlaybackTrajectory inner = trajectories[idx];
                 IPlaybackTrajectory sub = Parsek.Reaim.ReaimPlaybackResolver.Shared.ResolvePieceForFrame(
                     transferKey, unit.LaterPieceTransferSegments, inner, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
-                    unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                    currentUT, out long windowIndex);
+                    window, out long windowIndex);
                 if (ReferenceEquals(sub, inner))
                     continue;
                 trajectories[idx] = sub;
@@ -2941,16 +3012,15 @@ namespace Parsek
 
             if (recIdx >= 0)
             {
-                cachedTrajectories.Clear();
-                var committed = RecordingStore.CommittedRecordings;
-                for (int i = 0; i < committed.Count; i++)
-                    cachedTrajectories.Add(committed[i]);
-
+                // The queue the engine draws: without the members of a looped mission, which their
+                // unit schedules. Read off the committed list, never through this frame's
+                // cachedTrajectories, which hold the re-aimed members.
                 if (GhostPlaybackLogic.TryResolveAutoLoopLaunchSchedule(
-                        cachedTrajectories,
+                        RecordingStore.CommittedRecordings,
                         recIdx,
                         baseIntervalSeconds,
-                        out var autoSchedule))
+                        out var autoSchedule,
+                        host.cachedLoopUnits?.OwnerByIndex))
                 {
                     scheduleStartUT = autoSchedule.LaunchStartUT;
                     intervalSeconds = autoSchedule.LaunchCadenceSeconds;

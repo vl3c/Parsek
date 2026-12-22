@@ -672,6 +672,8 @@ namespace Parsek
                 // saved the game on while Parsek was uninstalled (UninstallGapDetector).
                 savePhase = "saved-at-ut";
                 SavedAtUTStamp.Write(node, ReadLoadedFlightStateUTRaw());
+                // Only a save written inside a Mission Rewatch says so (design-mission-rewatch.md 6.4).
+                RewatchVisitStamp.Write(node, RewatchHooks.CallVisitStampTicks());
                 // The save-wide format (SaveFormat.CurrentSaveFormat) and the writer's version.
                 savePhase = "save-format";
                 SaveFormat.StampScenarioNode(node);
@@ -1229,6 +1231,9 @@ namespace Parsek
             // A new game state is loading: the scene-entry initial focus that follows
             // must not arm the vessel-switch flag (FRESH-LAUNCH-JOINS-RESTORED-COMMITTED-TREE).
             ClearFlightSceneReadyForVesselSwitchFlag();
+            // Every sidecar read and write of this load shares one wait budget for a file
+            // another program holds for a moment (SidecarLockRetry); closed in finally.
+            SidecarLockRetry.BeginScope("load");
             try
             {
                 OnLoadFlowPrologue(ctx);
@@ -1264,6 +1269,7 @@ namespace Parsek
             finally
             {
                 onLoadInProgress = false;
+                LogSidecarLockSummary(SidecarLockRetry.EndScope());
                 SidecarVersionResolution.End("cold-onload");
                 KerbalLoadRepairDiagnostics.Reset();
                 // Always capture timing exactly once, even on exception.

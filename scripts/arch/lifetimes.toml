@@ -253,6 +253,11 @@ SkipSidecarCurrencyCheckForTesting = "test-hook"
 WriteReadableSidecarMirrorsOverrideForTesting = "test-hook"
 
 [[type]]
+name = "Parsek.SidecarLockRetry"
+default = "scoped"
+reason = "the shared lock-wait budget of one save (SaveTreeRecordings) or one load (OnLoad): opened by BeginScope and closed by EndScope in the finally of OnLoad and of SaveTreeRecordings; 0 between them"
+
+[[type]]
 name = "Parsek.SidecarVerifiedStamps"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); the save gate's verified stamps, also cleared by a save-folder change"
@@ -933,6 +938,13 @@ ic = "process: constant culture"
 SeamStepPendingProvider = "process: installed once by the armed command seam's Awake, null in every player build"
 
 [[type]]
+name = "Parsek.ClaimedVesselHoldGhost"
+default = "save"
+reason = "the stand-in ghosts of vessels a rewind or Re-Fly holds back"
+[type.fields]
+rewindSaveVessels = "save: the last Rewind-to-Launch's vessel copies; dropped by the Cold reset (ResetSaveScopedSessionState) and at a Re-Fly's load"
+
+[[type]]
 name = "Parsek.Rendering.TerrainCacheBuckets"
 reason = "the terrain height cache"
 [type.fields]
@@ -1103,6 +1115,17 @@ name = "Parsek.RewatchReturnPoint"
 reason = "the Mission Rewatch return point I/O; only the static below is tagged"
 [type.fields]
 RootOverrideForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.RewatchInUseLock"
+default = "process"
+reason = "the open handle on the running rewatch's return point (design-mission-rewatch.md 6.4), taken at the entry and let go wherever the point is deleted or moved; never of a loaded save"
+
+[[type]]
+name = "Parsek.RewatchOwnSave"
+reason = "the return point's copy as a save of its own; only the static below is tagged"
+[type.fields]
+StepForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.FarWatchAwardScope"

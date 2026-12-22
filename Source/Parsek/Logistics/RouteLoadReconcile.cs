@@ -527,6 +527,9 @@ namespace Parsek.Logistics
                 }
 
                 kept.LastObservedLoopCycleIndex = saved.LastObservedLoopCycleIndex;
+                // A save written while the loop stood at the old launch cap brings its parked
+                // cursor back, so the next tick looks for it again.
+                kept.OldLaunchCapChecked = false;
                 kept.WindowAnchorCycleIndex = saved.WindowAnchorCycleIndex;
                 // The save's warp catch-up seed request goes with the save's cursors.
                 kept.CursorSeedPending = saved.CursorSeedPending;

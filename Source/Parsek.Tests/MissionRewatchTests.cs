@@ -656,8 +656,8 @@ namespace Parsek.Tests
             Assert.Equal(stillVisits, RewatchRecovery.IsFolderStillTheVisits(plan, current, 100, RewatchMarker.CurrentRecoveryRule));
         }
 
-        // The table's last row by the marker's rule (6.4): a marker of 1.0.5 (2) or of this build
-        // may ignore an old file that is not in the return point. 0 is a marker with no key
+        // The table's last row by the marker's rule (6.4): a marker of 1.0.5 (2), of the builds after it
+        // (3) or of this build may ignore an old file that is not in the return point. 0 is a marker with no key
         // (1.0.4), the others are numbers this build does not know.
         [Theory]
         [InlineData(RewatchMarker.CurrentRecoveryRule, 99L, true)]
@@ -666,7 +666,8 @@ namespace Parsek.Tests
         [InlineData(0, 100L, true)]
         [InlineData(1, 99L, false)]
         [InlineData(2, 99L, true)]
-        [InlineData(4, 99L, false)]
+        [InlineData(3, 99L, true)]
+        [InlineData(5, 99L, false)]
         [InlineData(-1, 99L, false)]
         public void Recovery_AnOldExtraCountsByTheMarkersRule(int rule, long extraTime, bool stillVisits)
         {
@@ -779,7 +780,7 @@ namespace Parsek.Tests
                 StartedUtcTicks = DateTime.UtcNow.AddMinutes(-5).Ticks,
             };
             Assert.Null(RewatchReturnPoint.Prepare(save, point, marker, null));
-            File.WriteAllText(Path.Combine(save, "persistent.sfs"), "GAME { UT = 5 }");
+            File.WriteAllText(Path.Combine(save, "persistent.sfs"), Rewound(marker.StartedUtcTicks));
             var restoredFolders = new List<string>();
             int restored = RewatchRecoveryAddon.RunRecovery(root, "this-process", false,
                 f => Path.Combine(tempDir, "saves", f), restoredFolders);
@@ -795,6 +796,24 @@ namespace Parsek.Tests
             // The message is logged with its posted flag (lane MRW-4 pins it).
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Recovery message shown folder=c4 posted=True frames=2"));
         }
+
+        // What the game writes inside a visit, as far as the recovery reads it: the visit's stamp and
+        // a clock that is still savedAtUT.
+        private static string Rewound(long startedUtcTicks) => "GAME\n{\n\tSCENARIO\n\t{\n\t\tname = ParsekScenario\n\t\tsavedAtUT = 5\n\t\trewatchVisit = "
+            + startedUtcTicks.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            + "\n\t}\n\tFLIGHTSTATE\n\t{\n\t\tUT = 5\n\t}\n}\n";
+
+        // A marker as the builds between 1.0.5 and the stamp left it: the dates alone decide.
+        private static void JudgeByDates(string point)
+        {
+            RewatchMarker m = RewatchReturnPoint.ReadMarker(point);
+            m.RecoveryRule = RewatchMarker.RecoveryRuleDates;
+            RewatchReturnPoint.WriteMarker(point, m);
+        }
+
+        // The copy as a save of its own beside the save.
+        private string OwnSave(string name, DateTime started) =>
+            Path.Combine(tempDir, "saves", RewatchOwnSave.NameFor(name, started.Ticks));
 
         // A crashed visit's save on disk: entered 5 minutes ago, every entry file older than that.
         private string MakeCrashedVisit(string name, out string root, out DateTime started)
@@ -812,7 +831,7 @@ namespace Parsek.Tests
             };
             Assert.Null(RewatchReturnPoint.Prepare(save, Path.Combine(root, name), marker, null));
             // The visit's own writes: the rewound game, and a new sidecar.
-            File.WriteAllText(Path.Combine(save, "persistent.sfs"), "GAME { UT = 5 }");
+            File.WriteAllText(Path.Combine(save, "persistent.sfs"), Rewound(started.Ticks));
             File.WriteAllText(Path.Combine(save, "Parsek", "Recordings", "visit.prec"), "visit");
             return save;
         }
@@ -853,13 +872,15 @@ namespace Parsek.Tests
         }
 
         // catches: the relaxed rule letting a listed file that another tool put there with an
-        // older date be overwritten: that folder is not the visit's, nothing is touched.
+        // older date be overwritten: that folder is not the visit's, nothing is touched. (A marker of
+        // this build asks the career file instead: RewatchPutBackTests.)
         [Fact]
         public void Recovery_AListedFileChangedBeforeTheVisitStillSkipsAndTouchesNothing()
         {
             string root;
             DateTime started;
             string save = MakeCrashedVisit("c8", out root, out started);
+            JudgeByDates(Path.Combine(root, "c8"));
             string listed = Path.Combine(save, "Parsek", "Recordings", "r1.prec");
             File.WriteAllText(listed, "from a backup");
             File.SetLastWriteTimeUtc(listed, started.AddDays(-2));
@@ -869,10 +890,9 @@ namespace Parsek.Tests
 
             Assert.Equal(0, restored);
             Assert.Equal("from a backup", File.ReadAllText(listed));
-            Assert.Equal("GAME { UT = 5 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.Equal(Rewound(started.Ticks), File.ReadAllText(Path.Combine(save, "persistent.sfs")));
             Assert.True(File.Exists(Path.Combine(save, "Parsek", "Recordings", "visit.prec")));
-            Assert.True(Directory.Exists(Path.Combine(tempDir, RewatchReturnPoint.KeptDirName,
-                RewatchReturnPoint.KeptNameFor("c8", started.Ticks), "copy")));
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(OwnSave("c8", started), "persistent.sfs")));
             Assert.Contains(logLines, l => l.Contains("recovery: folder=c8 changed before the visit started"));
         }
 
@@ -911,14 +931,13 @@ namespace Parsek.Tests
 
             Assert.Equal("GAME { UT = 999 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
             Assert.True(File.Exists(Path.Combine(recordings, "newflight.prec")));
-            // The point is kept whole under its own name, and Rewatch works again in that save.
-            string kept = Path.Combine(tempDir, RewatchReturnPoint.KeptDirName, RewatchReturnPoint.KeptNameFor("rv1", started.Ticks));
-            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(kept, "copy", "persistent.sfs")));
-            Assert.Equal("trajectory", File.ReadAllText(Path.Combine(kept, "copy", "Parsek", "Recordings", "r1.prec")));
-            Assert.Equal(RewatchMarkerPhase.Skipped, RewatchReturnPoint.ReadMarker(kept).Phase);
+            // The copy is whole as a save of its own, and Rewatch works again in that save.
+            string own = OwnSave("rv1", started);
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(own, "persistent.sfs")));
+            Assert.Equal("trajectory", File.ReadAllText(Path.Combine(own, "Parsek", "Recordings", "r1.prec")));
             Assert.False(RewatchReturnPoint.MarkerExists(root, "rv1"));
             Assert.Contains(logLines, l => l.Contains("[INFO][Rewatch]")
-                && l.Contains("recovery: skip is final folder=rv1 reason=folder-changed recorded=marker keptAs=rv1-"));
+                && l.Contains("recovery: skip is final folder=rv1 reason=folder-changed recorded=marker keptAs=- ownSave=rv1 (before rewatch "));
         }
 
         // A marker with no key whose folder has no old extra is still an unfinished visit.
@@ -970,8 +989,9 @@ namespace Parsek.Tests
             File.WriteAllText(persistent, "played on");
             Assert.Equal(0, RunRecoveryAs("later", root));
             Assert.Equal("played on", File.ReadAllText(persistent));
-            string kept = Path.Combine(tempDir, RewatchReturnPoint.KeptDirName, RewatchReturnPoint.KeptNameFor(name, started.Ticks));
-            string copy = Path.Combine(Directory.Exists(kept) ? kept : Path.Combine(root, name), "copy", "persistent.sfs");
+            string copy = Path.Combine(OwnSave(name, started), "persistent.sfs");
+            if (!File.Exists(copy))
+                copy = Path.Combine(root, name, "copy", "persistent.sfs");
             Assert.Equal("GAME { UT = 1 }", File.ReadAllText(copy));
         }
 
@@ -987,7 +1007,7 @@ namespace Parsek.Tests
             Assert.True(RewatchReturnPoint.MarkerExists(root, "sc1"));
             AssertPlayedOnSurvivesTheNextStart("sc1", save, root, started);
             Assert.False(Directory.Exists(point));
-            Assert.Contains(logLines, l => l.Contains("skip is final folder=sc1 reason=skipped-earlier recorded=marker keptAs=sc1-"));
+            Assert.Contains(logLines, l => l.Contains("skip is final folder=sc1 reason=skipped-earlier recorded=marker keptAs=- ownSave=sc1 (before rewatch "));
         }
 
         // catches: a crash inside the marker's write read as "no marker", whose sweep deleted the
@@ -1063,7 +1083,7 @@ namespace Parsek.Tests
             }
             Assert.Equal(0, RunRecoveryAs("next", root));
             Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(point, "copy", "persistent.sfs")));
-            Assert.Equal("GAME { UT = 5 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.Equal(Rewound(started.Ticks), File.ReadAllText(Path.Combine(save, "persistent.sfs")));
             Assert.True(RewatchReturnPoint.MarkerExists(root, "sc5"));
             Assert.Contains(logLines, l => l.Contains("recovery: folder=sc5 marker not put back"));
         }
@@ -1081,11 +1101,15 @@ namespace Parsek.Tests
             Directory.CreateDirectory(Path.Combine(point, RewatchReturnPoint.MarkerFileName + ".tmp"));
             string keptRoot = Path.Combine(tempDir, RewatchReturnPoint.KeptDirName);
             if (moveFailsToo)
+            {
                 File.WriteAllText(keptRoot, "");
+                RewatchOwnSave.StepForTesting = step => throw new IOException("refused");
+            }
             Assert.Equal(0, RunRecoveryAs("next", root));
             Assert.True(File.Exists(RewatchReturnPoint.SkipNotePath(save, started.Ticks)));
             Assert.Equal(moveFailsToo, Directory.Exists(point));
-            Assert.Contains(logLines, l => l.Contains("skip is final folder=sc6 reason=folder-changed recorded=note keptAs=" + (moveFailsToo ? "-" : "sc6-")));
+            Assert.Contains(logLines, l => l.Contains("skip is final folder=sc6 reason=folder-changed recorded=note keptAs=- ownSave="
+                + (moveFailsToo ? "-" : "sc6 (before rewatch ")));
             if (moveFailsToo)
             {
                 Assert.Equal(RewatchMarkerPhase.Ready, RewatchReturnPoint.ReadMarker(point).Phase);
@@ -1097,6 +1121,7 @@ namespace Parsek.Tests
             if (moveFailsToo)
             {
                 File.Delete(keptRoot);
+                RewatchOwnSave.StepForTesting = null;
                 Directory.Delete(Path.Combine(point, RewatchReturnPoint.MarkerFileName + ".tmp"));
                 AssertPlayedOnSurvivesTheNextStart("sc6", save, root, started);
                 Assert.False(RewatchReturnPoint.MarkerExists(root, "sc6"));
@@ -1112,15 +1137,16 @@ namespace Parsek.Tests
             string save = MakeSkippedCase("sc7", out root, out point, out started);
             Directory.CreateDirectory(Path.Combine(point, RewatchReturnPoint.MarkerFileName + ".tmp"));
             File.WriteAllText(Path.Combine(tempDir, RewatchReturnPoint.KeptDirName), "");
+            RewatchOwnSave.StepForTesting = step => throw new IOException("refused");
             Directory.CreateDirectory(RewatchReturnPoint.SkipNotePath(save, started.Ticks));
             Assert.Equal(0, RunRecoveryAs("next", root));
             Assert.Contains(logLines, l => l.Contains("[WARN][Rewatch]") && l.Contains("skip is final folder=sc7")
-                && l.Contains("recorded=none keptAs=-: nothing could be written"));
+                && l.Contains("recorded=none keptAs=- ownSave=-: nothing could be written"));
             AssertPlayedOnSurvivesTheNextStart("sc7", save, root, started);
         }
 
-        // A second skip of the same visit start never lands on the first one's kept point, and a
-        // new visit after a skip leaves the kept one alone.
+        // The copy that cannot become a save of its own: a second skip of the same visit start never
+        // lands on the first one's kept point, and a new visit after a skip leaves the kept one alone.
         [Fact]
         public void Skip_KeptNamesNeverCollideAndANewVisitStartsClean()
         {
@@ -1128,6 +1154,7 @@ namespace Parsek.Tests
             string save = MakeSkippedCase("sc8", out root, out point, out started);
             string kept = Path.Combine(tempDir, RewatchReturnPoint.KeptDirName, RewatchReturnPoint.KeptNameFor("sc8", started.Ticks));
             Directory.CreateDirectory(kept);
+            RewatchOwnSave.StepForTesting = step => throw new IOException("refused");
             Assert.Equal(0, RunRecoveryAs("next", root));
             Assert.Empty(Directory.GetFileSystemEntries(kept));
             Assert.True(File.Exists(Path.Combine(kept + "-2", "copy", "persistent.sfs")));
@@ -1206,17 +1233,9 @@ namespace Parsek.Tests
             using (FileStream held = HoldOpen(holdTheCopy ? Path.Combine(root, "lk2", "copy", "persistent.sfs") : persistent))
             {
                 if (held == null) return;
-                int restored = RunRecoveryAs("p2", root);
-                // Off Windows a rename replaces a file someone holds open, so nothing has to wait.
-                if (!holdTheCopy && Path.DirectorySeparatorChar == '/')
-                {
-                    Assert.Equal(1, restored);
-                    Assert.Equal("GAME { UT = 1 }", File.ReadAllText(persistent));
-                    return;
-                }
-                Assert.Equal(0, restored);
+                Assert.Equal(0, RunRecoveryAs("p2", root));
             }
-            Assert.Equal("GAME { UT = 5 }", File.ReadAllText(persistent));
+            Assert.Equal(Rewound(started.Ticks), File.ReadAllText(persistent));
             Assert.True(RewatchReturnPoint.MarkerExists(root, "lk2"));
             Assert.DoesNotContain(logLines, l => l.Contains("skip is final"));
             Assert.Equal(1, RunRecoveryAs("p3", root));
@@ -1253,16 +1272,18 @@ namespace Parsek.Tests
         public void Recovery_AnOlderListedFileSomeoneHoldsOpenStillSkips()
         {
             string root; DateTime started;
-            string save = MakeSkippedCase("lk4", out root, out _, out started);
-            string persistent = Path.Combine(save, "persistent.sfs");
-            File.WriteAllText(persistent, "GAME { UT = 7 }");
-            File.SetLastWriteTimeUtc(persistent, started.AddDays(-2));
-            using (FileStream held = HoldOpen(persistent))
+            string save = MakeCrashedVisit("lk4", out root, out started);
+            JudgeByDates(Path.Combine(root, "lk4"));
+            string listed = Path.Combine(save, "Parsek", "Recordings", "r1.prec");
+            File.WriteAllText(listed, "from a backup");
+            File.SetLastWriteTimeUtc(listed, started.AddDays(-2));
+            using (FileStream held = HoldOpen(listed))
             {
                 if (held == null) return;
                 Assert.Equal(0, RunRecoveryAs("p2", root));
             }
-            Assert.Equal("GAME { UT = 7 }", File.ReadAllText(persistent));
+            Assert.Equal("from a backup", File.ReadAllText(listed));
+            Assert.Equal(Rewound(started.Ticks), File.ReadAllText(Path.Combine(save, "persistent.sfs")));
             Assert.Contains(logLines, l => l.Contains("skip is final folder=lk4 reason=folder-changed"));
         }
 
@@ -1305,8 +1326,8 @@ namespace Parsek.Tests
         }
 
         // catches: 1.0.4 skipped on a LISTED old file, the player went on, and every file is newer
-        // than the visit by now: only what they made since tells. A marker of this build is never
-        // judged by it.
+        // than the visit by now: only what they made since tells. A marker of a build that kept the
+        // save closed is never judged by it.
         [Theory]
         [InlineData("Parsek/Recordings/newflight.prec", true, false)]
         [InlineData("quicksave.sfs", true, false)]
@@ -1320,6 +1341,8 @@ namespace Parsek.Tests
             File.Delete(Path.Combine(save, "Parsek", "Recordings", "visit.prec"));
             if (olderMarker)
                 StripRecoveryRule(Path.Combine(root, "rv3"));
+            else
+                JudgeByDates(Path.Combine(root, "rv3"));
             string persistent = Path.Combine(save, "persistent.sfs");
             File.WriteAllText(persistent, "GAME { UT = 999 }");
             File.WriteAllText(Path.Combine(save, made), "played on");
@@ -1941,7 +1964,7 @@ namespace Parsek.Tests
             string src = ReadSource("Controllers", "RewatchSession.cs");
             int start = src.IndexOf("internal static bool TryStart(", StringComparison.Ordinal);
             int token = src.IndexOf("ownSceneLoadExpected = GameScenes.SPACECENTER.ToString();", start, StringComparison.Ordinal);
-            int rewind = src.IndexOf("RewindLauncher.InitiateRewind(root, out damagedSaveAnnounced, allowBeforeReinstall: true)", start, StringComparison.Ordinal);
+            int rewind = src.IndexOf("RewindLauncher.InitiateRewind(root, out refusalAnnounced, allowBeforeReinstall: true)", start, StringComparison.Ordinal);
             int clear = src.IndexOf("ownSceneLoadExpected = null;", rewind, StringComparison.Ordinal);
             int refused = src.IndexOf("if (!loaded)", rewind, StringComparison.Ordinal);
             Assert.True(start > 0 && token > start && rewind > token && clear > rewind && refused > clear);
@@ -1952,9 +1975,9 @@ namespace Parsek.Tests
         {
             string src = ReadSource("Controllers", "RewatchSession.cs");
             int start = src.IndexOf("internal static bool TryStart(", StringComparison.Ordinal);
-            int rewind = src.IndexOf("RewindLauncher.InitiateRewind(root, out damagedSaveAnnounced, allowBeforeReinstall: true)", start, StringComparison.Ordinal);
+            int rewind = src.IndexOf("RewindLauncher.InitiateRewind(root, out refusalAnnounced, allowBeforeReinstall: true)", start, StringComparison.Ordinal);
             int refused = src.IndexOf("if (!loaded)", rewind, StringComparison.Ordinal);
-            int gate = src.IndexOf("if (ShouldPostRewindRefusedMessage(damagedSaveAnnounced))", refused, StringComparison.Ordinal);
+            int gate = src.IndexOf("if (ShouldPostRewindRefusedMessage(refusalAnnounced))", refused, StringComparison.Ordinal);
             int post = src.IndexOf("ParsekLog.ScreenMessage(RewindRefusedMessage, 5f);", gate, StringComparison.Ordinal);
             int end = src.IndexOf("return true;", refused, StringComparison.Ordinal);
             Assert.True(start > 0 && rewind > start && refused > rewind && gate > refused && post > gate && end > post);

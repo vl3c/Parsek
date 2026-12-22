@@ -679,11 +679,11 @@ namespace Parsek.Tests
             File.WriteAllBytes(gz, bytes);
             var rec = new Recording { RecordingId = "own", VesselName = "Owner", RewindSaveFileName = "parsek_rw_f2" };
 
-            bool loaded = RewindLauncher.InitiateRewind(rec, out bool damagedSaveAnnounced);
+            bool loaded = RewindLauncher.InitiateRewind(rec, out bool refusalAnnounced);
 
             Assert.False(loaded);
-            Assert.True(damagedSaveAnnounced);
-            Assert.False(RewatchSession.ShouldPostRewindRefusedMessage(damagedSaveAnnounced));
+            Assert.True(refusalAnnounced);
+            Assert.False(RewatchSession.ShouldPostRewindRefusedMessage(refusalAnnounced));
             Assert.False(RewindContext.IsRewinding);
             string message = Assert.Single(screenMessages);
             Assert.Equal(RewindLauncher.RewindSaveDamagedMessage, message);
@@ -701,10 +701,10 @@ namespace Parsek.Tests
             SaveDir();
             var rec = new Recording { RecordingId = "own", VesselName = "Owner", RewindSaveFileName = "parsek_rw_f3" };
 
-            Assert.False(RewindLauncher.InitiateRewind(rec, out bool damagedSaveAnnounced));
+            Assert.False(RewindLauncher.InitiateRewind(rec, out bool refusalAnnounced));
 
-            Assert.False(damagedSaveAnnounced);
-            Assert.True(RewatchSession.ShouldPostRewindRefusedMessage(damagedSaveAnnounced));
+            Assert.False(refusalAnnounced);
+            Assert.True(RewatchSession.ShouldPostRewindRefusedMessage(refusalAnnounced));
             Assert.Empty(screenMessages);
             Assert.Contains(logLines, l => l.Contains("[ERROR][Rewind]") && l.Contains("Rewind failed:"));
         }

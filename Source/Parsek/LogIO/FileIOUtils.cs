@@ -507,6 +507,39 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Whether a file can be overwritten in place, waiting out another program's short hold
+        /// (<see cref="RetryWhileHeld"/>, at most about a quarter of a second). Opens it with the
+        /// access and sharing <c>ConfigNode.Save</c> uses, but writes nothing and does not
+        /// truncate it. False only while the file is held to the end (<see cref="IsHeldFile"/>);
+        /// a missing file, or one that fails for another reason, is left to the write to judge.
+        /// </summary>
+        internal static bool WaitUntilWritable(string path, string tag)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return true;
+            int tries = 0;
+            try
+            {
+                RetryWhileHeld(last =>
+                {
+                    tries++;
+                    using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+                }, new HeldFileBudget());
+            }
+            catch (Exception ex)
+            {
+                bool held = IsHeldFile(ex);
+                ParsekLog.Warn(tag,
+                    $"Save file cannot be opened for writing after {tries} tries (held={held}): " +
+                    $"'{path}' {ex.GetType().Name}: {ex.Message}");
+                return !held;
+            }
+            if (tries > 1)
+                ParsekLog.Info(tag, $"Save file was locked by another program, free on attempt {tries}: '{path}'");
+            return true;
+        }
+
         /// <summary>A sharing or lock violation, or a refused access (what a file being deleted by
         /// another program, or a read-only one, gives).</summary>
         internal static bool IsHeldFile(Exception ex)

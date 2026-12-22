@@ -529,7 +529,7 @@ namespace Parsek
             bool autoOverlap = false;
             if (recLoopPlayback && !double.IsNaN(autoDuration) && autoDuration > LoopTiming.MinLoopDurationSeconds)
             {
-                autoInterval = ResolveOverlapLoopIntervalSeconds(rec, recIdx, committed);
+                autoInterval = ResolveOverlapLoopIntervalSeconds(rec, recIdx, committed, loopUnits);
                 autoOverlap = GhostPlaybackLogic.IsOverlapLoop(autoInterval, autoDuration);
             }
 
@@ -800,6 +800,9 @@ namespace Parsek
 
             if (vessel != null)
             {
+                // As RemoveGhostVesselForRecording: a map camera centred on the copy moves on before
+                // Die() destroys its map object.
+                RetargetPlanetariumCameraOffDyingGhost(vessel, reason);
                 BeginGhostTeardown();
                 try { vessel.Die(); }
                 catch (Exception ex)

@@ -369,14 +369,10 @@ namespace Parsek.Tests
             "ResolveSpanLoopFrameArrivalHold", "ResolvePerLoopArrivalHold", "LogSpanLoopLaunchAdvance",
         };
 
-        // Calls that deliberately take no hold: the re-aim resolver maps the live UT to its synodic window
-        // index on the plain cadence (schedule: null, no hold argument), and the turn is read from that
-        // resolver, so forwarding the source there would be circular. file -> function -> count.
+        // Calls that deliberately take no hold: file -> function -> count. None: the re-aim resolver is
+        // asked by window (GhostPlaybackLogic.ResolveReaimWindow) and calls no clock itself.
         private static readonly Dictionary<string, Dictionary<string, int>> Exempt =
-            new Dictionary<string, Dictionary<string, int>>
-            {
-                ["Reaim/ReaimPlaybackResolver.cs"] = new Dictionary<string, int> { ["TryComputeSpanLoopUT"] = 1 },
-            };
+            new Dictionary<string, Dictionary<string, int>>();
 
         private static readonly HashSet<string> DeclarationReturnTypes = new HashSet<string>
         {
@@ -421,7 +417,7 @@ namespace Parsek.Tests
             }
             Assert.True(offenders.Count == 0,
                 "clock calls that do not forward the arrival turn source:\n" + string.Join("\n", offenders));
-            Assert.True(calls >= 40, "the gate found only " + calls + " clock calls; it is not reading the source");
+            Assert.True(calls >= 35, "the gate found only " + calls + " clock calls; it is not reading the source");
             foreach (var file in Exempt)
                 foreach (var fn in file.Value)
                 {

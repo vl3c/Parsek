@@ -73,6 +73,8 @@ namespace Parsek
                 // moment (CrewInventorySnapshot). Keyed by live names; the reverse map below
                 // renames the keys together with the PART crew values.
                 CrewInventorySnapshot.CaptureFromLiveVessel(vessel, node);
+                // The crew's open flight log is on the roster too; its keys keep the live names.
+                CrewFlightLogSnapshot.CaptureFromLiveVessel(vessel, node);
                 cost.crewInventoryMs = LapMs(ref mark, ticksPerSecond);
                 // Live PART/crew= reflects whichever kerbal is physically seated, which
                 // after a SwapReservedCrewInFlight pass is a stand-in. Persisting the

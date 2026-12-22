@@ -408,30 +408,12 @@ namespace Parsek
             if (unit.LaunchHoldEngaged)
             {
                 long win = (long)System.Math.Round((next - anchor) / interval);
-                // Window 0 borrows from before the anchor, floored at the recorded span's end
-                // (ComputeFirstInstanceLaunchAdvanceSeconds), the same advance the clock launches instance 0 with.
-                double delta = win == 0
-                    ? GhostPlaybackLogic.ComputeFirstInstanceLaunchAdvanceSeconds(
-                        anchor, unit.SpanStartUT, unit.SpanEndUT, interval,
-                        unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
-                        unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
-                        out _, unit.ArrivalHoldAtUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                        unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource)
-                    : GhostPlaybackLogic.ComputeBoundaryOverlapAdvanceSeconds(
-                        anchor, unit.SpanStartUT, unit.SpanEndUT, interval, win,
-                        unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
-                        unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
-                        unit.ArrivalHoldAtUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                        unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
-                next = next - delta;
+                // Window 0 borrows from before the anchor, floored at the recorded span's end, the same
+                // advance the clock launches instance 0 with.
+                next -= GhostPlaybackLogic.ComputeLoopInstanceLaunchAdvanceSeconds(unit, win, interval);
                 if (next < nowUT - 1e-6)
                 {
-                    double deltaNext = GhostPlaybackLogic.ComputeBoundaryOverlapAdvanceSeconds(
-                        anchor, unit.SpanStartUT, unit.SpanEndUT, interval, win + 1,
-                        unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
-                        unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
-                        unit.ArrivalHoldAtUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                        unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
+                    double deltaNext = GhostPlaybackLogic.ComputeLoopInstanceLaunchAdvanceSeconds(unit, win + 1, interval);
                     next = anchor + (win + 1) * interval - deltaNext;
                 }
             }
