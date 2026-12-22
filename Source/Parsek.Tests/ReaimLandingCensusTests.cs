@@ -71,7 +71,8 @@ namespace Parsek.Tests
             "jool-laythe-recorded 6ec68e87 direct trig=False T=52980.879 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-orbit-recorded 6ec68e87 direct trig=False T=none fence=- cad=30272707 reserved=False landingTurn=-",
             "jool-pol-recorded 6ec68e87 direct trig=False T=901902.62 fence=- cad=30272707 reserved=False landingTurn=not-landing",
-            "jool-tour-recorded 6ec68e87 direct trig=False T=211923.516 fence=- cad=30272707 reserved=False landingTurn=not-landing",
+            // The hold's shared period, with each moon's tolerance from its real orbital speed as in the game.
+            "jool-tour-recorded 6ec68e87 direct trig=False T=211924.18 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-tylo-recorded 6ec68e87 direct trig=False T=211926.36 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-vall-recorded 6ec68e87 direct trig=False T=105962.09 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             // The three flights that start at a moon leave when it is back in place, on the exact window
@@ -296,7 +297,11 @@ namespace Parsek.Tests
             // 129 units since the committed fixture moho2-landing-stock (a faithful unit: its
             // transfer leaves a five-revolution solar park); the other 128 read the earlier digest
             // unchanged, and the landing piece switch moves nothing here (same digest off and on).
-            Assert.Equal("129 units digest=b4ad9adfe13b5649", Got(0));
+            // Until 2026-12-22 the stock table gave no orbital speed, so a moon's tolerance was a
+            // fraction of its period and not its sphere over its speed: b4ad9adfe13b5649. The game's
+            // own values move 19 loops that wait for a moon (a Mun trip repeats every 280,143 s, not
+            // every 15,149,246 s); the other 110 read the same bits.
+            Assert.Equal("129 units digest=3886e9a478bfbac6", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch).
             Assert.Equal("3 units digest=9c8970cf06b233d2", Got(1));
