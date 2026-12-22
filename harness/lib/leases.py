@@ -23,8 +23,11 @@ How the pieces fit (I/O lives in ``provision/leaseio.py`` and
   holder (a serial run.py, a plain provision.py, the parallel runner) refuses
   while any live lease exists, checked AFTER it took the machine lock. So a
   lease and a machine owner can never both hold the PC.
-- At most ``cap`` live leases at once (default 2: the owner's "two KSPs while I
-  use the PC" rule; 3 when the owner is away).
+- At most ``cap`` copies in use at once (default 2: the owner's "two KSPs while I
+  use the PC" rule; 3 when the owner is away). A copy is in use when it has a
+  live lease OR a KSP is running from it, so a game no lease accounts for still
+  takes its place. Only installs under ``automation/`` count: a KSP anywhere
+  else (the owner's own Steam game) is never counted.
 - A lane that moves the cursor or takes the foreground (``parallel.exclusive_reason``)
   cannot fly under a lease; it needs the machine (no live lease).
 - The DLL pin: a claim pins the copy's deployed Parsek.dll (when it has one),
@@ -63,6 +66,7 @@ CLAIM_NEW = "claimed"
 CLAIM_ALREADY_HELD = "already-held"
 CLAIM_CAP_REACHED = "cap-reached"
 CLAIM_SLOT_LEASED = "slot-leased"
+CLAIM_SLOT_FLYING = "slot-flying"
 CLAIM_NO_FREE_COPY = "no-free-copy"
 CLAIM_HOLDS_OTHER_SLOT = "holds-another-slot"
 
@@ -258,7 +262,8 @@ class ClaimDecision:
 
 def decide_claim(leases: Mapping[str, Optional[Mapping]], now: float, profile: str,
                  worktree: str, cap: int = DEFAULT_CAP, copy: Optional[int] = None,
-                 provisioned_slots: Iterable[str] = ()) -> ClaimDecision:
+                 provisioned_slots: Iterable[str] = (),
+                 flying_slots: Iterable[str] = ()) -> ClaimDecision:
     """Which slot this worktree gets, or why not.
 
     - A worktree holds at most one lease: claiming again returns the slot it
@@ -266,8 +271,11 @@ def decide_claim(leases: Mapping[str, Optional[Mapping]], now: float, profile: s
     - ``copy`` asks for one copy; without it the lowest-numbered free copy of
       ``profile`` is chosen, provisioned copies first (so a thread that wants to
       provision its own may still pass ``--copy``).
-    - At most ``cap`` live leases machine-wide."""
+    - At most ``cap`` copies in use machine-wide: live leases plus
+      ``flying_slots``, the ``automation/`` copies a KSP is running from now
+      (``slotrun.automation_slots_flying``)."""
     live = live_leases(leases, now)
+    unleased = sorted(set(flying_slots) - set(live))
     wanted = slots.slot_name(profile, copy) if copy is not None else None
     for slot, lease in sorted(live.items()):
         if same_worktree(lease.get("worktree"), worktree):
@@ -284,16 +292,22 @@ def decide_claim(leases: Mapping[str, Optional[Mapping]], now: float, profile: s
     if wanted is not None and wanted in live:
         return ClaimDecision(False, CLAIM_SLOT_LEASED, wanted,
                              describe_lease(live[wanted], now))
-    if len(live) >= cap:
+    if wanted is not None and wanted in unleased:
+        return ClaimDecision(False, CLAIM_SLOT_FLYING, wanted,
+                             "a KSP is running from %s with no live lease" % wanted)
+    if len(live) + len(unleased) >= cap:
         return ClaimDecision(False, CLAIM_CAP_REACHED, None,
-                             "%d live lease(s), cap %d: %s" % (
-                                 len(live), cap,
-                                 "; ".join(describe_lease(l, now) for _s, l in sorted(live.items()))))
+                             "%d copies in use (%d live lease(s), %d running KSP(s) with no "
+                             "lease), cap %d: %s" % (
+                                 len(live) + len(unleased), len(live), len(unleased), cap,
+                                 "; ".join([describe_lease(l, now) for _s, l in sorted(live.items())]
+                                           + ["slot=%s KSP running, no lease" % s
+                                              for s in unleased])))
     if wanted is not None:
         return ClaimDecision(True, CLAIM_NEW, wanted, "requested copy %d" % copy)
     provisioned = set(provisioned_slots)
     candidates = [slots.slot_name(profile, k) for k in range(1, slots.MAX_COPIES + 1)]
-    free = [s for s in candidates if s not in live]
+    free = [s for s in candidates if s not in live and s not in unleased]
     ready = [s for s in free if s in provisioned]
     if ready:
         return ClaimDecision(True, CLAIM_NEW, ready[0], "lowest free provisioned copy")

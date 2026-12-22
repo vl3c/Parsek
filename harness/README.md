@@ -1898,9 +1898,14 @@ python tools/ksp_lease.py release                               # when the threa
   lease left behind simply expires.
 - **Claim.** Made while holding the machine lock for a moment (exit 3 when a
   serial run, a plain provision or the parallel runner owns the PC), refused
-  `cap-reached` beyond `--cap` live leases (default 2 while the owner uses the
+  `cap-reached` beyond `--cap` copies in use (default 2 while the owner uses the
   PC; `--cap 3` when the owner is away), `slot-leased` when the asked copy is
-  another thread's, `slot-locked` while a run still flies in it. Without
+  another thread's, `slot-flying` when a KSP runs from it with no lease,
+  `slot-locked` while a run still flies in it. A copy is in use when it has a
+  live lease or a KSP is running from it, told by the exe's install folder
+  under `automation/`; the owner's own game (Steam, or any other folder) is
+  never counted. `status` prints the same count. A worktree runs the claim code
+  of its own commit, so merge `origin/main` before claiming. Without
   `--copy` the lowest free copy is chosen, provisioned copies first; an
   unprovisioned one is named and must be provisioned under the lease. The
   claim pins the copy's deployed Parsek.dll sha256 (when it has one).

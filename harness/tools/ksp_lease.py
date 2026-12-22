@@ -49,6 +49,7 @@ import leaseio  # noqa: E402
 import leases  # noqa: E402
 import machinelock  # noqa: E402
 import provlib  # noqa: E402
+import slotrun  # noqa: E402
 import slots  # noqa: E402
 
 EXIT_OK = 0
@@ -118,6 +119,7 @@ class Context:
                  prefs_begin_fn: Optional[Callable[[str, Callable], str]] = None,
                  prefs_end_fn: Optional[Callable[[str, Callable], str]] = None,
                  sleep_fn: Callable[[float], None] = time.sleep,
+                 ksp_processes_fn: Optional[Callable[[], List]] = None,
                  out=None):
         self.umbrella_root = os.path.abspath(umbrella_root)
         self.worktree_root = os.path.abspath(worktree_root)
@@ -126,6 +128,7 @@ class Context:
         self.prefs_begin_fn = prefs_begin_fn
         self.prefs_end_fn = prefs_end_fn
         self.sleep_fn = sleep_fn
+        self.ksp_processes_fn = ksp_processes_fn
         self.out = out or sys.stdout
 
     def say(self, text: str) -> None:
@@ -146,6 +149,20 @@ class Context:
             return []
         return [n for n in names
                 if os.path.isfile(os.path.join(self.automation_dir(), n, KSP_EXE))]
+
+    def flying_slots(self) -> List[str]:
+        """The ``automation/`` copies a KSP is running from right now. The
+        owner's own game (Steam, or anywhere else) is never in the list."""
+        fn = self.ksp_processes_fn
+        try:
+            if fn is None:
+                import provision  # provision/provision.py: the EC-1 process probe
+                fn = provision._list_ksp_processes
+            return slotrun.automation_slots_flying(fn(), self.umbrella_root)
+        except Exception as exc:  # noqa: BLE001 - the leases still bound the claim
+            self.say("[WARN] could not list the running KSPs (%s: %s); counting leases only"
+                     % (type(exc).__name__, exc))
+            return []
 
     def _prefs(self, begin: bool) -> None:
         fn = self.prefs_begin_fn if begin else self.prefs_end_fn
@@ -212,7 +229,8 @@ def cmd_claim(ctx: Context, owner: str, profile: str, copy: Optional[int], ttl: 
         registry = leaseio.effective_leases(ctx.umbrella_root, now, ctx.pid_alive_fn)
         provisioned = leases.provisioned_slot_names(ctx.provisioned_dirs(), profile)
         decision = leases.decide_claim(registry, now, profile, ctx.worktree_root, cap=cap,
-                                       copy=copy, provisioned_slots=provisioned)
+                                       copy=copy, provisioned_slots=provisioned,
+                                       flying_slots=ctx.flying_slots())
         if not decision.ok:
             ctx.say("REFUSED (%s): %s" % (decision.reason, decision.detail))
             return EXIT_REFUSED
@@ -325,8 +343,11 @@ def cmd_status(ctx: Context, as_json: bool) -> int:
                      and lease.get("slot") == slot,
                      "mine": bool(ref and lease and ref.get("token") == lease.get("token")),
                      "lease": lease})
+    live = {row["slot"] for row in rows if row["live"]}
+    unleased = [s for s in ctx.flying_slots() if s not in live]
     if as_json:
         ctx.say(json.dumps({"leases": rows, "machineLock": machine,
+                            "flyingWithoutLease": unleased,
                             "worktreeLease": ref}, indent=1, sort_keys=True))
         return EXIT_OK
     ctx.say("machine lock: %s" % (machinelock.describe_holder(machine) if machine else "free"))
@@ -337,6 +358,9 @@ def cmd_status(ctx: Context, as_json: bool) -> int:
         state = "LIVE" if row["live"] else "stale"
         desc = leases.describe_lease(lease, now) if lease else "slot=%s (unreadable)" % row["slot"]
         ctx.say("lease %s%s %s" % (state, " (this worktree)" if row["mine"] else "", desc))
+    for slot in unleased:
+        ctx.say("KSP running from %s with no live lease (counts against the cap)" % slot)
+    ctx.say("copies in use: %d" % (len(live) + len(unleased)))
     if ref is not None and not any(r["mine"] for r in rows):
         ctx.say("this worktree's reference names %s, but the registry no longer has it"
                 % ref.get("slot"))
@@ -361,7 +385,7 @@ def main(argv=None, ctx: Optional[Context] = None) -> int:
                        help="time to live after the last renew (default 3; every leased run "
                             "renews at each attempt)")
     claim.add_argument("--cap", type=int, default=leases.DEFAULT_CAP,
-                       help="most live leases on the machine (default 2 while the owner uses "
+                       help="most copies in use on the machine, leased or running (default 2 while the owner uses "
                             "the PC; 3 when away)")
     renew = sub.add_parser("renew", help="push this worktree's lease expiry out")
     renew.add_argument("--ttl-hours", type=float)
