@@ -92,6 +92,56 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Remaining gap: a copy with no visible stock icon on an orbit checkpoint stretch that has no recorded samples has a marker only while the line is drawn there. In the Tracking Station the re-seed runs with the lifecycle sweep, so a copy's line can follow its new orbit up to 0.25 s late.
 - Lane: FW-31 loops a mission with overlapping copies in one orbit and gates the clock (2026-12-22; both clock patterns matched on `2026-12-22_0939`, which failed on todo FAR-WATCH-DROPS-COPY-AT-A-LAUNCH; green with its fix, `2026-12-22_0952`): the frame summary counts own-clock copies, and copy 1's `shadow pid=` line, which for a copy also names its cycle and the head's instant (`copyCycle= headUT=`), reads its own instant and not the head's. FW-31's copies never leave Kerbin; `OC-2-mission-copies-cross-soi-apart` (green on its first flight, `2026-12-22_0936`) is the lane whose two copies cross into another body's sphere at different times. V8F and V20M also loop 20 such copies, but read only the census totals.
 
+## ~~LOOP-SCHEDULE-STOPS-AT-8192: a looped mission or supply route stopped for good after its 8192nd launch, and a late career hitched while its loops were worked out~~ FIXED 2026-12-22 (branch `claude/s10-horizons-1797933853`, 1.0.6; loop solver weakness W11, step S10; xUnit `ScheduleWindowScanTests`; no flight needed, launches bit-identical; loops, medium)
+
+- What: a drifting loop (one whose launches are found one by one) kept its 8192nd launch as the last one: the ghost never flew again. A looped trip between two Jool moons got there in year 189 (149 at 2.5x scale), a Kerbin pad to station loop or route about year 76 at the earliest shape sampled (median 103).
+- Also: where no launch in the 4096-step look-ahead fits, every launch scored the same 4096 steps again, in one frame at each rebuild: 16.7 million steps by year 100, 87 million by year 500. Vall to Tylo at year 100, under mono: about 410 ms.
+- Built: `MissionRelaunchSchedule.WindowScan.cs` scores each step once and keeps the best of the moving window, so Vall to Tylo at year 100 is 10,329 steps and 2 ms. Every launch, residual and lap count equals the old scan's bit for bit, for any number of periods, a phasing knob and a locked station (104 stock moon shapes, 150 random shapes). `MaxScheduleSteps` is 262,144 (one launch a day for 615 years), with `MaxScheduleScoredSteps` = 2^25 as the work cap.
+- In a log: `MissionRelaunchSchedule: reached MaxScheduleSteps` must no longer appear.
+- Routes: a supply route saved while its loop stood at the old last launch (cursor 8191) would have owed every launch since then, and warp catch-up would have booked them in one burst (review of the first commit: 4149 deliveries at one instant in year 150). Its first scheduled tick after the load clamps the cursors into the current launch (`RouteOrchestrator.ReleaseCursorsParkedAtOldLaunchCap`, one Info line `was parked at the old last launch`), so only the current run is owed; the launches between never flew. Looked at once per set of loaded cursors (a load, or a rewind that copies an old save's cursors into the route in memory), so a route that reaches launch 8191 by flying keeps the runs it owes. xUnit `RewindToASaveParkedAtTheOldCap_OwesOnlyTheCurrentRun` and `RouteStationLadderTests.ScheduledUnit_CursorParkedAtTheOldCap_OwesOnlyTheCurrentRun`.
+
+---
+
+## ~~LOOP-LAUNCH-SEARCH-HORIZON: does the fixed look-ahead of the launch search lose aligned launches~~ CLOSED 2026-12-22, not worth building (loop solver weakness W11, step S10; measured, no code; loops)
+
+- Measured over 500 years with the code's tolerances, at stock scale, 2.5x and 10x. The repo has no Outer Planets Mod moon numbers, so those were not measured.
+- Two periods (113 stock shapes): only the resonant Jool moons (Laythe, Vall, Tylo) ever run out of aligned launches, first in years 6 to 56. The next aligned one is 342 years later or more (541 at 2.5x, 1083 at 10x). An exact search (continued fractions) would find it, and the loop would stand still for centuries instead of launching slightly off. Not built.
+- Three or more periods: only trips with a rotating pad, a moon and that moon's own turn lose something nearer. Kerbin pad to a Minmus landing: 40 of 60 launches in 100 years are best effort, up to about 50 degrees of Minmus turn off, with the next aligned launch about 17.9 years after the first. A longer look-ahead gives 21 launches, all aligned, with gaps up to 17.6 years: a worse trade, and it would move existing loops. Kerbin pad to Mun and Minmus fly-by 11 of 53; Minmus pad to Mun landing 4 of 14.
+- The cure for those is a wait on the way, not a longer search: one spare parking lap at Kerbin (the phasing knob) gives 194 launches in 100 years, all aligned. Belongs to step S6 (one schedule over every wait), as does a wait in the target's orbit.
+- `JointLatticeScanHorizon` (a landing plus a station at another planet): 0 to 0.6 percent of feasible station orbits miss some of their first 100 windows. `MaxJointMultiples` feeds only the fixed-cadence fallback, no loss.
+
+---
+
+## REAIM-PAD-ALIGNED-WINDOWS-DRIFT: a looped trip to another planet leaves further from the true transfer window every time [FILED 2026-12-22, loop solver weakness W12, step S10; measured and designed, not built; re-aim, loops, low before about year 80, then medium]
+
+- Cause: `ReaimWindowPlanner.PadAlignLaunch` rounds the window spacing to whole launch-body days and uses it as the cadence, so window k leaves k rounding errors off. Only loops that fly every window are hit; from Kerbin that is Moho, Eve and Duna. Dres, Jool and Eeloo fly every Nth window on the launch hold and do not drift.
+- Measured headless over 100 windows (`ReaimEccentricWindowMeasurementTests.PadAlignedDrift_PerStockPair_Printed`; two-body model, product solver, tilt and time-of-flight search). Off = phase angle against the true window at 10 / 50 / 100 windows; speeds = highest over windows 51 to 100 in m/s, leaving / arriving, today against no drift.
+
+| Trip | Window every | Off, degrees | Today | No drift | Recorded window |
+|---|---|---|---|---|---|
+| Kerbin to Duna | 2.13 y | 1.4 / 6.8 / 13.5 | 1781 / 1191 | 1152 / 976 | 960 / 783 |
+| Kerbin to Eve | 1.60 y | 2.4 / 11.9 / 23.7 | 1050 / 1858 | 1082 / 1270 | 1030 / 1190 |
+| Kerbin to Moho | 0.32 y | -11.3 / -56.6 / -113 | 6898 / 14942 | 11573 / 23957 | 3727 / 2597 |
+| Duna to Kerbin | 2.13 y | 1.8 / 8.9 / 17.7 | 1444 / 1551 | 1056 / 1072 | 882 / 868 |
+| Eve to Kerbin | 1.60 y | -8.8 / -44 / -88 | 4541 / 2392 | 1289 / 1067 | 1232 / 990 |
+| Eve to Duna | 0.91 y | -13.8 / -69 / -138 | 7669 / 3143 | 2569 / 1766 | 2188 / 1603 |
+| Duna to Eve | 0.91 y | -7.6 / -38 / -76 | 3265 / 5329 | 2166 / 2381 | 1591 / 2188 |
+| Moho to Kerbin | 0.32 y | -61 per window | 26336 / 10103 | 11894 / 4968 | 7651 / 3478 |
+
+- No window in 100 fell back to the faithful look, for any of the 18 pairs; one (Dres to Eeloo, window 52) used another time of flight. The transfer always reaches the planet: what grows is the burn and arrival speed the ghost shows. For trips to Moho, and Moho to Eve, Moho's own eccentricity hides the drift (Moho to Eve 119 degrees off at window 100, Eve to Moho 193). The pairs among Dres, Jool and Eeloo, and Duna to Dres, drift 0.3 to 7 degrees in 100 windows; Dres to Duna 15.
+- Not built, by the step's own limit: keeping the remainder (window k at round(k * synodic / day) * day) moves the launch of window 2 (Kerbin to Moho, Eve, Duna) or 4 (Duna to Kerbin) by a whole day, so an existing loop would jump on load.
+- Way round for a player: switching the loop off and on starts it again at a window near the true one.
+
+Design, two ways to launch on whole days without drift:
+
+- A (recommended): the launch hold that already flies Dres, Jool and Eeloo. The cadence stays exactly synodic; each loop starts up to one launch-body day early and waits that time at the sphere-of-influence exit (`GhostPlaybackLogic.ComputeCappedLaunchAdvanceSeconds`). Every clock reader already carries it (engine, Space Center, Tracking Station and map overlap copies, Missions window, `RouteLoopClock`, the resolver through `DepartureUTForWindow`). Cost to the player: a wait of up to a day at the exit, which these loops do not have today. For Moho, whose day is 56 Kerbin days, the start can be capped by the idle time between loops.
+- B: per-window launch times, D_k = D_0 + round(k * synodic / day) * day. No wait at the exit, but the loop index is `(now - anchor) / cadence` in every reader above, in the arrival and landing holds (`N * cadence`), in `ReaimWindowDigest` and in the route cursors. Each needs a `launchOf(k)` / `indexAt(ut)` pair. Take it only if S6 / R7's one schedule brings that pair anyway.
+- Saves: an existing loop keeps today's clock. A new additive key on the mission (written when the player switches the loop on, where `LoopAnchorUT` is set) selects the new clock; no key reads as today's, no format bump. A supply route needs the same key on its own record (`Logistics/`).
+- Steps for A: (1) the key, its save / load and copy; (2) the builder skips `PadAlignLaunch` when the key is set and `launchHoldPossible`, else keeps today's clock with a logged reason, in both the unit build and the landing room reserve, which must add the launch-day term; (3) xUnit: digests of keyless missions unmoved, speeds of the no-drift grid with the key, the exit wait under one day; (4) the route key with the Logistics owner; (5) a lane: a new Duna loop started with the key, reading `LAUNCH HOLD engaged`, no `PAD-ALIGN` line, and no exit-seam jump in windows 0 to 2.
+- Open for the owner: whether new loops should trade a wait of up to a day at the planet's edge for windows that never drift.
+
+---
+
 ## HARNESS-LANE-BOOT-COST: every lane pays about 60 s outside its own work [FILED 2026-12-21; three parts built and flown 2026-12-22, no tier uses the shared boot yet; test harness, medium]
 
 - Measured (December 2026 runs): KSP boot 31 s, each verifier `dotnet test` 18 s, an injected or ledger-seeded lane 15 to 19 s more before launch.
@@ -145,7 +195,7 @@ Small items, listed only here ("once" = read once, not checked again):
   - LED2-3: `SuppressionGuard` does not restore the outer guard; Test. LED2-5: a mod contract parameter's failure penalty is not recorded. LED2-6: the facility poll at subscribe never finds a change.
   - RWD2-5: the merge balance check is quadratic. PERF-4 (once): a re-flyable separation writes and checks a whole save in one frame.
   - The eight route findings LOG1-1 to LOG1-4 and LOG2-1 to LOG2-4 are filed by the supply route PRs that fix them. GAP4-1 (once): the window never shows "station off its recorded orbit"; `ApplyStationOffOrbitHold` writes to a struct copy, pass it by `ref`.
-  - W11 of `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`: a drifting mission loop stops for good after launch 8192; `MissionPeriodicity.MaxScheduleSteps`.
+  - ~~W11 of `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`: a drifting mission loop stops for good after launch 8192; `MissionPeriodicity.MaxScheduleSteps`.~~ DONE 2026-12-22, see LOOP-SCHEDULE-STOPS-AT-8192.
 - Windows and upkeep
   - Done 2026-12-22 (reads checked first): GUI-6, windows open no taller than the room under their top edge (Test Runner, Logistics and Settings keep their minimum height); GUI-11, the greyed "Warp to Next Spawn" says why; GUI-12, folders sort by Launch site and # (not by Phase: a folder has no phase, its cell is blank); GUI-13, a second Diagnostics Report measures the sizes again; GAP4-4, a kerbal stock lists as dead or missing reads `Lost` in the Kerbals window.
   - GUI-7 (once): Recordings, Timeline and Missions redo all work on every GUI event. GUI-14 (once): leftovers.

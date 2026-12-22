@@ -103,7 +103,7 @@ landings (#3357).
 | S7 | W2, overlapping copies (every window; in 1.0.6, owner 2026-12-20) | outer-planet routes deliver every window | S6 (a large map-render build in all three scenes) |
 | S8 | W6 and W7 (Lambert limits, the transfer plane) | fewer windows drawn off the planet | nothing |
 | S9 | W8 moon tours | moon systems loop aimed | the moon-mission gate of S5 |
-| S10 | W11, W12 (fixed search horizons, slow drift) | long careers keep their windows | nothing |
+| S10 | W11, W12 (fixed search horizons, slow drift), MEASURED 2026-12-22. W11 done: loops no longer stop at launch 8192 (`LOOP-SCHEDULE-STOPS-AT-8192`), a longer or exact search closed as not worth it (`LOOP-LAUNCH-SEARCH-HORIZON`). W12 designed, not built (`REAIM-PAD-ALIGNED-WINDOWS-DRIFT`) | long careers keep their windows | W12: an owner choice (a wait of up to a day at the planet's edge, new loops only) |
 | S11 | W13 (what is proven only in a model) | lanes for the model-only proofs | each step it covers |
 | S12 | `MAP-LINE-BLINK-CHAIN-HANDOFF-PREVIOUS-ORBIT`, `V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP` (in flight) | no blink or icon jump on looped interplanetary ghosts | nothing |
 
