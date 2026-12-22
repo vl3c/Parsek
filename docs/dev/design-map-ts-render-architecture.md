@@ -1830,6 +1830,10 @@ knob's shift (`LoopTurnBack.KnobShiftSeconds`, the only part a fall's own body t
 So the conics, the markers, the polyline fill and the flight mesh agree. A surface that takes the
 knob by parameter (the markers' samples) must not add the struct's. Stored segments,
 seeds and every identity comparison stay raw. Orbiting tails are unchanged.
+A leg flown past a moon between two turned legs takes the same turn, and the fall body's shift,
+when that moon stands over the planet's ground (`ResolveTailTurnBody`, Ike over Duna;
+2026-12-22, todo ABANDONED-STAGE-ASTEROID-AND-MULTI-SOI-LOOP): the turned legs meet the moon where
+it is now. Any other leg around another body stays unturned.
 
 **The coast lead (a direct hop's extra laps, todo ROUTES-FINISH-1-0-6 C3).** During such a run the
 loop clock waits at one recorded instant of a coast while the ship flies whole laps of its orbit.
