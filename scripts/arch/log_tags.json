@@ -2761,16 +2761,25 @@
   "Race": {
    "levels": {
     "ERROR": 6,
-    "INFO": 16,
+    "INFO": 17,
     "VERBOSE": 3,
     "WARN": 5
    },
    "modules": {
     "Controllers": 19,
-    "RaceCore": 2,
+    "RaceCore": 3,
     "RaceWorld": 9
    },
-   "sites": 30
+   "sites": 31
+  },
+  "RaceDevInGame": {
+   "levels": {
+    "INFO": 3
+   },
+   "modules": {
+    "InGameTests": 3
+   },
+   "sites": 3
   },
   "RaceLooks": {
    "levels": {
@@ -4256,7 +4265,7 @@
  "totals": {
   "forwarders": 75,
   "nonLiteralSites": 235,
-  "sites": 12644,
-  "tags": 362
+  "sites": 12648,
+  "tags": 363
  }
 }
