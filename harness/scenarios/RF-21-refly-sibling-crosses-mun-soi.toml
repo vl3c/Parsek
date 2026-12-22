@@ -318,7 +318,11 @@ allowedAnomalies = []
 # RE-PINNED 5 (2026-11-22, run 2026-11-22_0223): split rule version 3 adds departure-burn and capture-burn rows
 # to this flight (burn cuts at orbit-kind changes, design section 14.1). The
 # ascent and debris population above is unchanged; this was `count = { min = 3, max = 3 }`.
-count = { min = 5, max = 5 }
+# RE-PINNED 2026-12-22 from the lane's first flight on split rules version 4,
+# `2026-12-22_0516` (6 rows, every other gate green): version 4 also cuts the coast to the Mun
+# at the course correction when it lowers the arrival to an impact (rule L2, UT 10060). A flight
+# whose correction does not cross that line keeps 5.
+count = { min = 5, max = 6 }
 
 [expectations.logContracts]
 required = [
