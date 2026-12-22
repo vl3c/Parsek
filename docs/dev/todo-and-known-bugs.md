@@ -50,7 +50,7 @@ Small items, listed only here ("once" = read once, not checked again):
   - ARC-1: the Tracking Station lifts the historical gate for every mission during a Re-Fly; `GhostMapPresence.SourceResolution.cs` 2565, use `IsInReFlySessionTree`. Test, reach not shown.
   - PAT-2: a Space Center ghost beyond 25 km is toggled every frame. PAT-4: a loop whose parts are all missing is rebuilt and logged every frame. Both `ParsekKSC.cs`.
   - PAT-5: map Switch-To through the dialog skips `SetNeutralControls`; `MapFocusObjectOnSelectPatch.ArmIntentAndSwitchTo`. PAT-7: the crash check does not wait 10 s after an error; `PredictedCrashReconcilerHost`.
-  - STA-2: docking mode on the map drops the watch control lock; add FLIGHTUIMODE to both `WatchModeController` masks. STA-3: Esc does not close the Tracking Station ghost popup; `UpdateSelectedGhostPopup`.
+  - ~~STA-2: docking mode on the map drops the watch control lock.~~ DONE 2026-12-22: both watches put their lock back on the next frame (`ReassertWatchModeControlLock`, `FarWatchController.ReassertInputLock`); FLIGHTUIMODE was not added to the masks because it also blocks the maneuver editor. Owed: CN-2, line `WatchMapFocusRestore: docking mode on the map`. ~~STA-3: Esc does not close the Tracking Station ghost popup.~~ DONE 2026-12-22: `ParsekTrackingStation.WasGhostPopupClosedByStock` clears the selection. Owed: H23, `escClosed=true`.
   - Log noise and garbage: GPE1-1, GPE1-4, MAP2-5, REC2-7, PERF-8, and once: GPE1-7, GPE2-3, GPE2-4, MAP1-6.
 - Career, rewind and routes
   - GAP1-3: a one-shot strategy can count as active for good after a rewind and block a slot; `StrategyReservationPredicates.EvaluateActivation`. Test.
@@ -361,13 +361,13 @@ Small items, listed only here ("once" = read once, not checked again):
 - What: it stays locked until Logistics is opened again and the mouse leaves it.
 - Cause: `ParsekUI.Cleanup` (about 2033) releases every window's lock except those of Logistics and the Test Runner.
 - Proof: test `GUI-3`. Fix (S): loop over `ParsekWindowSet`.
+- Built: `ParsekUI.Cleanup` releases the Logistics and Test Runner locks too; `ParsekUIWindowSetCharacterizationTests` holds it to every window of `ParsekWindowSet` that has a lock (red on main for these two).
+- Real trigger: a window lying over Logistics (Recordings, Timeline) with the pointer inside both, then Rewind. Leaving with Esc does not do it (Esc closes the windows first), nor F9 (blocked while the mouse is over a window).
 
 ---
 
 ## TIMELINE-ROWS-NOT-FOUND: Timeline range presets hide Space Center actions, and the jump from Kerbals does not find flights with several legs [FILED 2026-12-22 from the project review, findings GUI-4 and GUI-5; Timeline, medium]
 
-- Built: `ParsekUI.Cleanup` releases the Logistics and Test Runner locks too; `ParsekUIWindowSetCharacterizationTests` holds it to every window of `ParsekWindowSet` that has a lock (red on main for these two).
-- Real trigger: a window lying over Logistics (Recordings, Timeline) with the pointer inside both, then Rewind. Leaving with Esc does not do it (Esc closes the windows first), nor F9 (blocked while the mouse is over a window).
 - Cause: `TimelineWindowUI.ApplyTimeRangePreset` clamps to bounds taken from recordings only. Kerbals rows pass the last leg's id, but the Timeline has a row for the first leg only; filters and ranges hide it too.
 - Proof: tests `GUI-4`, `GUI-5`. Fix (S-M): do not clamp presets; for the jump resolve the mission's launch row, go to Overview with Recordings on and no range, scroll by measured rows.
 

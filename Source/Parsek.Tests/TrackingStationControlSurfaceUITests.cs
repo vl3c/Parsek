@@ -141,6 +141,18 @@ namespace Parsek.Tests
             Assert.Contains("source=atmospheric marker", line);
         }
 
+        // Every close of Parsek's own clears the key first, so an open key with no popup is
+        // stock's Esc. Without this the next frame opened the popup again.
+        [Theory]
+        [InlineData("ghost:42:before-end", false, true)]
+        [InlineData("ghost:42:before-end", true, false)]
+        [InlineData(null, false, false)]
+        [InlineData(null, true, false)]
+        public void WasGhostPopupClosedByStock_ReadsAnOpenKeyWithNoPopup(string key, bool popupOpen, bool expected)
+        {
+            Assert.Equal(expected, ParsekTrackingStation.WasGhostPopupClosedByStock(key, popupOpen));
+        }
+
         [Fact]
         public void ShouldOpenSelectedGhostPopup_UsesSelectionIntent()
         {

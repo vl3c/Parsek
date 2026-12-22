@@ -59,6 +59,8 @@ Not released yet.
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
 - **A big ship's ghost no longer vanishes as a load or staging finishes,** and its undocks show as
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
+- **Esc now closes the ghost popup in the Tracking Station,** which came straight back.
+- **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
 
 ### Mission Rewatch
 
@@ -121,12 +123,12 @@ Not released yet.
   discarded flight.** (VESSEL-NAME-STALE-COVERED-IDS)
 - **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
   to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
-
-### Installing Parsek into a running career
 - **Esc on a Re-Fly's revert question, or on the Seal question, no longer locks every control,**
   and Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
 - **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**
   for the rest of that flight. (MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS)
+
+### Installing Parsek into a running career
 
 - **Installing Parsek mid-career keeps what you had:** accepted contracts, building levels,
   researched tech and the science from each experiment, also after a rewind. (MID-CAREER-INSTALL)
@@ -191,14 +193,14 @@ Not released yet.
 - **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
 - **A route whose ship refines cargo on the way now takes the ore it used from its depot.** Only
   flights recorded from 1.0.6 on are charged, and a fuel cell powering a drill never is.
+- **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**
+  (LOGISTICS-LOCKS-CAMERA)
 
 ### Performance
 
 - **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
   every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
 - **Flight runs faster in a big career with flights stored in many pieces.**
-- **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**
-  (LOGISTICS-LOCKS-CAMERA)
   (PLAYBACK-FLAGS-CHAIN-QUERIES-QUADRATIC)
 - **Recovering a ship that brings back a lot of science no longer freezes the game for seconds;**
   its results are booked in one go. (LEDGER-RECOVERY-RECALC-PER-SUBJECT)

@@ -3873,6 +3873,7 @@ namespace Parsek
                 return;
             }
 
+            ReassertWatchModeControlLock();
             HandleRewatchTabRecenter();
             UpdateMapFocusRestore();
             TrackWatchMapViewCamera();
