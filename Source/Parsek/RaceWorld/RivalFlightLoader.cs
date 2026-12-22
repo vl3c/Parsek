@@ -194,15 +194,15 @@ namespace Parsek
                     row.Refuse(ReasonDuplicate, null);
                     continue;
                 }
-                var cut = new ConfigNode(RaceTreeFile.NodeRecording);
-                RaceTreeFile.Cut(node, cut);
-                // The reader takes the first of a key and passes over the rest. No writer repeats one, and
-                // thousands of them would each cost a move of all the others when it is taken out.
-                if (HasRepeats(cut))
+                // Asked before the cut: the save's reader would take the first and pass over the rest, no
+                // writer repeats a key, and stock's list copies itself for every ten values it is given.
+                if (HasRepeats(node))
                 {
                     row.Refuse(ReasonUnreadable, "a key twice");
                     continue;
                 }
+                var cut = new ConfigNode(RaceTreeFile.NodeRecording);
+                RaceTreeFile.Cut(node, cut);
                 row.Node = load.AddNode(cut);
                 row.RecordedName = row.Node.GetValue("vesselName");
                 row.Node.RemoveValues("vesselName");
@@ -210,14 +210,16 @@ namespace Parsek
             return withoutRow;
         }
 
+        /// <summary>Whether what is shared of the node holds a key or a child node twice.</summary>
         private static bool HasRepeats(ConfigNode node)
         {
+            HashSet<string> shared = RaceTreeFile.Shared[node.name];
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (ConfigNode.Value value in node.values)
-                if (!seen.Add(value.name))
+                if (shared.Contains(value.name) && !seen.Add(value.name))
                     return true;
             foreach (ConfigNode child in node.nodes)
-                if (!seen.Add(child.name) || HasRepeats(child))
+                if (shared.Contains(child.name) && (!seen.Add(child.name) || HasRepeats(child)))
                     return true;
             return false;
         }
