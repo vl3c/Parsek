@@ -437,16 +437,18 @@ namespace Parsek.Display
         /// Shared builder for a stock-orbit-styled <c>LineType.Continuous</c> map line with
         /// <paramref name="pointCount"/> zero points (width 5f, <see cref="ApplyStockOrbitLineStyle"/>).
         /// Backs <see cref="BuildLegVectorLine"/>, <see cref="BuildForwardArcVectorLine"/>, and the Bug 1
-        /// <see cref="RebuildLineForMode"/> rebuild (which preserves the prior line's name).
+        /// <see cref="RebuildLineForMode"/> rebuild (which preserves the prior line's name). A null
+        /// <paramref name="style"/>, every own ghost's, is the stock grey.
         /// </summary>
-        internal static VectorLine BuildContinuousMapLine(string name, int pointCount)
+        internal static VectorLine BuildContinuousMapLine(
+            string name, int pointCount, PlaybackTrajectoryStyle style = null)
         {
             if (pointCount <= 0) return null;
             var points = new List<Vector3>(pointCount);
             for (int i = 0; i < pointCount; i++)
                 points.Add(Vector3.zero);
             var line = new VectorLine(name, points, 5f, LineType.Continuous);
-            ApplyStockOrbitLineStyle(line);
+            ApplyStockOrbitLineStyle(line, style);
             return line;
         }
 
@@ -457,9 +459,11 @@ namespace Parsek.Display
         /// <c>Draw()</c> on ONE line at the far-zoom 2D flip) leaves the 2D canvas Graphic non-rendering, so
         /// the line vanishes past the threshold; stock sidesteps this by rebuilding the line on every mode
         /// flip (<c>OrbitRendererBase</c> calls <c>MakeLine</c>), which this mirrors. The caller re-copies
-        /// the points into the fresh line the same frame, so no geometry is lost.
+        /// the points into the fresh line the same frame, so no geometry is lost. The color is not read
+        /// back from the old line: a caller that built it with a <paramref name="style"/> passes it again.
         /// </summary>
-        internal static VectorLine RebuildLineForMode(VectorLine existing, int pointCount)
+        internal static VectorLine RebuildLineForMode(
+            VectorLine existing, int pointCount, PlaybackTrajectoryStyle style = null)
         {
             string name = existing != null ? existing.name : "ParsekGhostMapLine";
             if (existing != null)
@@ -467,7 +471,7 @@ namespace Parsek.Display
                 var old = existing;
                 VectorLine.Destroy(ref old);
             }
-            return BuildContinuousMapLine(name, pointCount);
+            return BuildContinuousMapLine(name, pointCount, style);
         }
 
         /// <summary>
@@ -480,9 +484,10 @@ namespace Parsek.Display
         /// (<see cref="BuildForwardArcVectorLine"/>) so current + future read as one continuous line, the
         /// uniform style the plan requires. _FadeStrength / _FadeSign are global GameSettings values set on
         /// the SHARED material (idempotent: stock sets the same values every orbit line), so this does not
-        /// disturb real orbit lines.
+        /// disturb real orbit lines. A <paramref name="style"/> changes the vertex colour only
+        /// (<see cref="ResolveOrbitLineColor"/>), so two lines on the one material keep their own colours.
         /// </summary>
-        private static void ApplyStockOrbitLineStyle(VectorLine line)
+        private static void ApplyStockOrbitLineStyle(VectorLine line, PlaybackTrajectoryStyle style)
         {
             if (line == null) return;
             Material orbitMat = MapView.OrbitLinesMaterial;
@@ -496,14 +501,24 @@ namespace Parsek.Display
             }
             line.continuousTexture = true;
             line.UpdateImmediate = true;
-            // EXACT stock vessel orbit-line colour: KSP's OrbitRenderer seeds an unfocused vessel with
-            // SetColor(new Color(0.71,0.71,0.71,1)) and draws the line at orbitColor = nodeColor * 0.5
-            // (alpha preserved) with lineOpacity 1 (OrbitRenderer.GetOrbitColour / OrbitRendererBase),
-            // i.e. the mid-grey below. Per-line vertex colour, so the shared OrbitLinesMaterial is untouched.
-            Color stockNode = new Color(0.71f, 0.71f, 0.71f, 1f);
-            Color stockOrbit = stockNode * 0.5f;
-            stockOrbit.a = stockNode.a;
-            line.SetColor(stockOrbit);
+            // Per-line vertex colour, so the shared OrbitLinesMaterial is untouched.
+            line.SetColor(ResolveOrbitLineColor(style));
+        }
+
+        /// <summary>
+        /// The colour of a Parsek-drawn map line, EXACTLY what stock gives a vessel's orbit line: KSP's
+        /// OrbitRenderer seeds an unfocused vessel with SetColor(new Color(0.71,0.71,0.71,1)) and draws the
+        /// line at orbitColor = nodeColor * 0.5 (alpha preserved) with lineOpacity 1
+        /// (OrbitRenderer.GetOrbitColour / OrbitRendererBase). A style's colour takes the place of the
+        /// node colour, so it is halved the same way and the line matches the styled vessel's own orbit
+        /// line. Pure.
+        /// </summary>
+        internal static Color ResolveOrbitLineColor(PlaybackTrajectoryStyle style)
+        {
+            Color node = style == null ? new Color(0.71f, 0.71f, 0.71f, 1f) : style.Color;
+            Color line = node * 0.5f;
+            line.a = node.a;
+            return line;
         }
 
         /// <summary>
