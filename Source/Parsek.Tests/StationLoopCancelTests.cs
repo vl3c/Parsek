@@ -40,6 +40,7 @@ namespace Parsek.Tests
             StationLoopCancel.ResetForTesting();
             VesselNameStore.ResetForTesting();
             ResetRouteState();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
         }
 
         public void Dispose()
