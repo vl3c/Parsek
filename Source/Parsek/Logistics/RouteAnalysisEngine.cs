@@ -445,6 +445,10 @@ namespace Parsek.Logistics
                     out List<WindowOnRecording> ordered, out RouteAnalysisResult unorderable))
                 return unorderable;
 
+            RouteAnalysisResult unclosed = CheckUnclosedWindows(tree, sourcePathIds, ordered, logMode);
+            if (unclosed != null)
+                return unclosed;
+
             // Resolve the ORIGIN recording for the workflow gate: the tree ROOT
             // (the launch carries LaunchSiteName / StartBodyName / the
             // RouteOriginProof) when it resolves, else the anchor source (the
@@ -465,6 +469,79 @@ namespace Parsek.Logistics
                 return AnalyzeTrimmed(ordered, originRec, tree, sourcePathIds, trim, logMode);
 
             return AnalyzeWindows(ordered, originRec, tree, sourcePathIds, logMode);
+        }
+
+        /// <summary>
+        /// Refuses a flight that left an earlier dock without the undock being recorded on
+        /// that dock's window. A window is completed only on the recording that ends at the
+        /// undock, so a stay another event split (an EVA, another ship leaving the same
+        /// station) leaves it open, and the stop would silently drop out of the route: cargo
+        /// taken on there would read as aboard from the start and cost nothing. Reads
+        /// <see cref="RouteAnalysisStatus.UntrackedCargoGain"/> with its own detail.
+        /// <para>An open window stays legal when no completed dock follows it (the ship is
+        /// still docked at the end of the flight), and when no later transport is a ship that
+        /// left it (<see cref="CameFromOpenDock"/>).</para>
+        /// </summary>
+        private static RouteAnalysisResult CheckUnclosedWindows(
+            RecordingTree tree, HashSet<string> sourcePathIds,
+            List<WindowOnRecording> ordered, RouteAnalysisLogMode logMode)
+        {
+            foreach (string recordingId in sourcePathIds)
+            {
+                if (!tree.Recordings.TryGetValue(recordingId, out Recording rec)
+                    || rec?.RouteConnectionWindows == null)
+                    continue;
+                for (int i = 0; i < rec.RouteConnectionWindows.Count; i++)
+                {
+                    RouteConnectionWindow open = rec.RouteConnectionWindows[i];
+                    if (open == null || open.IsComplete)
+                        continue;
+                    for (int w = 0; w < ordered.Count; w++)
+                    {
+                        RouteConnectionWindow later = ordered[w].Window;
+                        if (!(later.DockUT > open.DockUT) || !CameFromOpenDock(open, later))
+                            continue;
+                        Diag(logMode,
+                            $"RouteAnalysis rejected: dock with no recorded undock tree={tree.Id ?? "<none>"} " +
+                            $"source={rec.RecordingId ?? "<none>"} window={open.WindowId ?? "<none>"} " +
+                            $"dockUT={open.DockUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                            $"laterWindow={later.WindowId ?? "<none>"} " +
+                            $"laterDockUT={later.DockUT.ToString("R", CultureInfo.InvariantCulture)}");
+                        return new RouteAnalysisResult
+                        {
+                            Status = RouteAnalysisStatus.UntrackedCargoGain,
+                            SourceRecording = rec,
+                            ConnectionWindow = open,
+                            RejectDetail = "an earlier dock has no recorded undocking"
+                        };
+                    }
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// True when the transport of the dock <paramref name="later"/> is one of the two
+        /// vessels of the open window <paramref name="open"/> after they parted, read from the
+        /// part ids. False when it is another ship (none of its parts were in that dock), and
+        /// when the pair never parted: it holds the whole docked-to vessel together with the
+        /// ship that docked to it (a payload picked up by docking and carried on; the ship may
+        /// have dropped stages since). A part list missing on either window reads true: it
+        /// cannot be ruled out. Pure.
+        /// </summary>
+        internal static bool CameFromOpenDock(RouteConnectionWindow open, RouteConnectionWindow later)
+        {
+            List<uint> ship = open?.TransportPartPersistentIds;
+            List<uint> far = open?.EndpointPartPersistentIds;
+            List<uint> carrier = later?.TransportPartPersistentIds;
+            if (ship == null || ship.Count == 0 || far == null || far.Count == 0
+                || carrier == null || carrier.Count == 0)
+                return true;
+            var parts = new HashSet<uint>(carrier);
+            bool holdsShip = parts.Overlaps(ship);
+            if (!holdsShip && !parts.Overlaps(far))
+                return false;
+            return !(holdsShip && parts.IsSupersetOf(far));
         }
 
         /// <summary>
@@ -705,14 +782,18 @@ namespace Parsek.Logistics
             // against the GAIN anchor, with the covered-load term SUMMED across
             // every window (D3: a legit multi-pickup run whose accumulated dock
             // cargo exceeds any single window's load must not false-reject as
-            // UntrackedCargoGain). ENGAGED only when every lineage leg carries a
+            // UntrackedCargoGain). Only windows from the anchor leg on count
+            // (IsFromGainAnchor): an earlier stop's load is already in the anchor
+            // leg's start amounts, and counting it again would hide a later gain
+            // nobody witnessed. ENGAGED only when every lineage leg carries a
             // COMPLETE run manifest; otherwise LegacyFallback and the pre-M2 path
             // runs byte-identically (the summed-load is the only multi-window
             // delta, and it equals the single load for a one-window run).
-            Dictionary<string, double> summedLoad = SumManifestList(built);
+            Dictionary<string, double> summedLoad = SumManifestList(built, null);
             HarvestGainCheckResult gainCheck =
                 RouteHarvestAnalysis.CheckTransportGains(
-                    tree, gainAnchor.Source, gainAnchor.Window, logMode, summedLoad);
+                    tree, gainAnchor.Source, gainAnchor.Window, logMode,
+                    anchorLeg => SumManifestList(built, anchorLeg));
             bool harvestEngaged = gainCheck.Outcome != HarvestGainOutcome.LegacyFallback;
 
             // Claw producer review fix 2: a skipped structural grapple window
@@ -1220,7 +1301,9 @@ namespace Parsek.Logistics
         /// Run-level flow closure (plan D3; pre-M4 step 8). Feeds
         /// ComputeFlowClosure the FULL per-window lists: launched = the anchor
         /// leg's StartTransportResources; loaded / delivered sum over every
-        /// window; residual = the LAST (max-DockUT) window's
+        /// window from that leg on (<see cref="IsFromGainAnchor"/>: what an earlier
+        /// stop gave or took is already in the leg's start amounts, so a flight with
+        /// one leg per hop closes over its last hop); residual = the LAST (max-DockUT) window's
         /// UndockTransportResources (run-end transport state - a SUM would
         /// double-count cargo still aboard). For one window this is exactly the
         /// pre-M4 length-1 call. Returns the FlowDoesNotClose reject, else null.
@@ -1238,6 +1321,8 @@ namespace Parsek.Logistics
             var deliveredWindows = new List<Dictionary<string, double>>(built.Count);
             for (int i = 0; i < built.Count; i++)
             {
+                if (!IsFromGainAnchor(built[i], gainCheck.AnchorLeg))
+                    continue;
                 loadedWindows.Add(built[i].LoadResources);
                 deliveredWindows.Add(built[i].Resources);
             }
@@ -1601,19 +1686,35 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// M4a (plan D3): sums every window's resource LOAD manifest into one
-        /// dict, so the run-level harvest "covered" term credits all N witnessed
-        /// pickups (today the per-window call folded one). Null/empty manifests
+        /// True when <paramref name="window"/>'s cargo moved at or after the start of
+        /// <paramref name="anchorLeg"/>, the leg the run-level gain check and flow closure
+        /// measure from. Judged by dock time, or by the leg carrying the window itself (a
+        /// held leg's first sample can come a frame after its grab). True for a dock with no
+        /// time, which only a single-window run can have.
+        /// </summary>
+        private static bool IsFromGainAnchor(PerWindowManifests window, Recording anchorLeg)
+        {
+            return anchorLeg == null
+                || ReferenceEquals(window.Source, anchorLeg)
+                || !(window.Window.DockUT < anchorLeg.StartUT);
+        }
+
+        /// <summary>
+        /// M4a (plan D3): sums the resource LOAD manifests of the windows from
+        /// <paramref name="anchorLeg"/> on (null: every window) into one
+        /// dict, so the run-level harvest "covered" term credits every witnessed
+        /// pickup it measures over. Null/empty manifests
         /// are skipped; returns null when no window loads anything (so the harvest
         /// check sees the same null a delivery-only run passed pre-M4).
         /// </summary>
-        private static Dictionary<string, double> SumManifestList(List<PerWindowManifests> built)
+        private static Dictionary<string, double> SumManifestList(
+            List<PerWindowManifests> built, Recording anchorLeg)
         {
             Dictionary<string, double> summed = null;
             for (int i = 0; i < built.Count; i++)
             {
                 Dictionary<string, double> load = built[i].LoadResources;
-                if (load == null || load.Count == 0)
+                if (load == null || load.Count == 0 || !IsFromGainAnchor(built[i], anchorLeg))
                     continue;
                 if (summed == null)
                     summed = new Dictionary<string, double>(StringComparer.Ordinal);

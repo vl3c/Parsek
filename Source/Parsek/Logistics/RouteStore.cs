@@ -74,9 +74,8 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Tree ids the player dismissed as route candidates (M6 candidate
-        /// intent helper). A dismissed tree is skipped by BOTH
-        /// <see cref="RouteCandidateFinder.DeriveCandidates()"/> and
-        /// <see cref="RouteCandidateFinder.DeriveNearMisses()"/> - the tree
+        /// intent helper). A dismissed tree is skipped by both
+        /// lists of <see cref="RouteCandidateFinder.DeriveCandidatesAndNearMisses(out List{RouteCandidate}, out List{RouteNearMiss})"/> - the tree
         /// disappears from the whole Candidates section - until restored from
         /// the Logistics window's Dismissed subsection. UI-intent state only:
         /// dismissing has no route / ledger effect and is always reversible.

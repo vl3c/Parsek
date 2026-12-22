@@ -212,7 +212,7 @@ namespace Parsek.Logistics
             RouteConnectionWindow window,
             RouteAnalysisLogMode logMode)
         {
-            return CheckTransportGains(tree, source, window, logMode, null);
+            return CheckTransportGains(tree, source, window, logMode, (Dictionary<string, double>)null);
         }
 
         /// <summary>
@@ -227,6 +227,22 @@ namespace Parsek.Logistics
             RouteConnectionWindow window,
             RouteAnalysisLogMode logMode,
             Dictionary<string, double> loadedManifest)
+        {
+            return CheckTransportGains(tree, source, window, logMode, anchorLeg => loadedManifest);
+        }
+
+        /// <summary>
+        /// Multi-window overload: the gain is measured from the anchor leg's start, so only
+        /// cargo loaded at or after that leg can explain it, and which leg that is comes out
+        /// of the lineage walk here. <paramref name="loadedFromAnchor"/> is asked for the
+        /// load to cover once the anchor leg is known (null answer: nothing loaded).
+        /// </summary>
+        internal static HarvestGainCheckResult CheckTransportGains(
+            RecordingTree tree,
+            Recording source,
+            RouteConnectionWindow window,
+            RouteAnalysisLogMode logMode,
+            Func<Recording, Dictionary<string, double>> loadedFromAnchor)
         {
             if (!TryResolveHarvestLineage(tree, source, window, logMode,
                     out HarvestLineageResolution resolution, out HarvestGainCheckResult fallback))
@@ -258,7 +274,7 @@ namespace Parsek.Logistics
 
             HarvestGainCheckResult result = EvaluateGainVerdict(
                 source, logMode, lineage, anchorLeg, harvested, gains, firstWindow,
-                loadedManifest, edgeSlack, freeInputsCheatSkipped);
+                loadedFromAnchor?.Invoke(anchorLeg), edgeSlack, freeInputsCheatSkipped);
             result.FreeInputsCheatSkipped = freeInputsCheatSkipped;
             result.PlausibleHarvestedManifest = plausible;
             result.ConvertedInputManifest = converted;

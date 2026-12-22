@@ -266,12 +266,10 @@ namespace Parsek
         private const float CandidateRecomputeIntervalSeconds = 1.0f;
 
         // M3 near-miss cache: the "recently committed trees not yet eligible" list
-        // (DeriveNearMisses walks every committed tree through RouteAnalysisEngine,
-        // exactly like DeriveCandidates), throttled on the SAME ~1 Hz timer as the
-        // candidate cache so the subsection never scans live on the IMGUI draw path.
+        // filled by the candidate refresh's one sweep (GetCandidates), so the
+        // subsection never scans live on the IMGUI draw path.
         // The draw path only READS this cached list.
         private List<RouteNearMiss> cachedNearMisses = new List<RouteNearMiss>();
-        private float lastNearMissComputeRealtime = -1f;
         // The near-miss list folded into one group per reason, rebuilt with the list above
         // (names numbered, header previews and hovers composed there, never on the draw path).
         private List<NearMissGroup> cachedNearMissGroups = new List<NearMissGroup>();
@@ -790,9 +788,9 @@ namespace Parsek
             double currentUT = TryGetCurrentUT();
             IReadOnlyList<Route> routes = RouteStore.CommittedRoutes;
             List<RouteCandidate> candidates = GetCandidates();
-            // M3: committed-but-not-yet-eligible trees, throttled on the same ~1 Hz
-            // timer as the candidates above (never derived on the draw path).
-            List<RouteNearMiss> nearMisses = GetNearMisses();
+            // M3: committed-but-not-yet-eligible trees, filled by the candidate refresh
+            // above (never derived on the draw path).
+            List<RouteNearMiss> nearMisses = cachedNearMisses;
 
             // A Route press from the Missions tab: expand its section and row on this
             // window's Layout pass (both passes of the frame then draw the same controls).

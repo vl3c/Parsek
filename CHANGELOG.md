@@ -187,6 +187,12 @@ Not released yet.
 - **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
 - **A route whose ship refines cargo on the way now takes the ore it used from its depot.** Only
   flights recorded from 1.0.6 on are charged, and a fuel cell powering a drill never is.
+- **A route with several stops no longer skips its last stop after a long stay docked there.**
+  Delete an affected route and create it again. (ROUTE-LONG-LAST-STAY-CUTS-HOP)
+- **A flight with an EVA while docked at an earlier stop no longer makes a route with free cargo;**
+  it is refused until Parsek can record such a stop whole. (ROUTE-SPLIT-STAY-FREE-CARGO)
+- **A flight that drops cargo at two bases in turn is no longer refused as over-delivered.**
+  (ROUTE-TWO-DROPS-REFUSED)
 
 ### Performance
 

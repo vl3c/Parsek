@@ -401,6 +401,34 @@ namespace Parsek.Logistics
                 }
             }
 
+            // The two checks above hold the span to both ends. A launch-rooted run keeps
+            // whatever its dropped stages recorded, so its span may run past the last dock;
+            // with two or more stops it must still reach every dock, because a stop outside
+            // the span owes nothing and the run counts as complete without it: cargo taken
+            // on at an earlier stop would never arrive. A tree the composition cannot
+            // describe has no excluded keys and renders whole.
+            if (!isMidTreeOrigin && !isHarvestStart && analysisStopCount > 1
+                && excludedIntervalKeys.Count > 0)
+            {
+                bool spanResolved = RouteBackingMission.TryComputeSelectionSpan(
+                    committedTree, excludedIntervalKeys,
+                    out double selectionStartUT, out double selectionEndUT);
+                if (!spanResolved
+                    || selectionStartUT > analysisStops[0].DockUT + OriginSpanMatchToleranceSeconds
+                    || selectionEndUT < recordedDockUT - OriginSpanMatchToleranceSeconds)
+                {
+                    ParsekLog.Info(Tag,
+                        $"BuildRoute rejected: origin-span-mismatch (a stop is outside the loop) " +
+                        $"source={source.RecordingId ?? "<none>"} tree={committedTree.Id ?? "<none>"} " +
+                        $"stops={analysisStopCount.ToString(ic)} " +
+                        $"firstDock={analysisStops[0].DockUT.ToString("R", ic)} lastDock={recordedDockUT.ToString("R", ic)} " +
+                        $"derivedStart={(spanResolved ? selectionStartUT.ToString("R", ic) : "<none>")} " +
+                        $"derivedEnd={(spanResolved ? selectionEndUT.ToString("R", ic) : "<none>")} " +
+                        $"excludedKeys={excludedIntervalKeys.Count.ToString(ic)}");
+                    return new RouteBuildOutcome { RejectReason = "origin-span-mismatch" };
+                }
+            }
+
             if (TryResolveRouteOrigin(analysis, source, originRec, isStopStart || isHarvestStart,
                     out RouteEndpoint origin, out string originLabel,
                     out bool isKscOrigin, out bool isHarvestOrigin,

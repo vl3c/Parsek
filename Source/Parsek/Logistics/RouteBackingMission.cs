@@ -149,7 +149,7 @@ namespace Parsek.Logistics
             }
 
             // Collect the recording ids that separated at the route's TERMINAL
-            // Undock branch point (the one at/nearest segmentEndUT). Keying the trim on
+            // Undock branch point (the first one at or after segmentEndUT). Keying the trim on
             // these (rather than a pure StartUT scan) is robust against
             // structural-peel edge clamping: MissionComposition clamps a peel UT
             // into [runStart, runEnd], so a leg's StartUT can drift; the
@@ -160,13 +160,14 @@ namespace Parsek.Logistics
             // Scoped to the terminal undock (Phase 1 review carry-forward): an
             // earlier in-flight undock (a mid-mission separation BEFORE the route's
             // dock cycle) must NOT trim the survivor that continues on to the dock.
-            // We pick the Undock branch point whose UT is closest to segmentEndUT.
+            // An undock before segmentEndUT is therefore never picked, however short the
+            // hop from it to the last dock was beside the stay that follows the dock.
             // WalkAndClassify excludes on StartUT >= boundary OR roots-at-undock-
             // child (the disjunction is deliberate: the undock-child disjunct is
             // belt-and-suspenders for post-undock survivor legs whose StartUT
             // drifted before the boundary; member through-line keys base at the
             // head leg and never at undock children, so it cannot drop them).
-            var undockChildLegIds = CollectTerminalUndockChildLegIds(tree, segmentEndUT);
+            var undockChildLegIds = CollectUndockChildLegIdsFrom(tree, segmentEndUT, segmentEndUT - BoundaryEpsilonSeconds);
 
             // --- Walk every selectable interval; exclude post-undock ones. ---
             int scanned = 0;
@@ -352,8 +353,8 @@ namespace Parsek.Logistics
             }
 
             // The legs that separated at the ORIGIN undock (the Undock branch point
-            // nearest segmentStartUT — the same nearest-UT picker the end trim uses
-            // for its terminal undock). Through-line intervals key off the run HEAD
+            // nearest segmentStartUT, none earlier than the edge slack: the picker the
+            // end trim uses for its terminal undock). Through-line intervals key off the run HEAD
             // and are never caught by this set, so the transport's own post-undock
             // transit leg stays kept; what it catches is the depot-side offshoot
             // line, which starts AT the origin undock (EndUT past the boundary) and
@@ -361,7 +362,8 @@ namespace Parsek.Logistics
             // where the window-carrying transit leg itself is the offshoot line
             // (the recorder followed the depot) gets over-excluded here and is
             // rejected by the RouteBuilder span check — fail closed.
-            var originUndockChildLegIds = CollectTerminalUndockChildLegIds(tree, segmentStartUT);
+            var originUndockChildLegIds = CollectUndockChildLegIdsFrom(
+                tree, segmentStartUT, segmentStartUT - OriginUndockEdgeSlackSeconds);
 
             // The composition's origin-undock edge sits at the peeled child's
             // StartUT, which is its first committed sample: a background child
@@ -506,7 +508,8 @@ namespace Parsek.Logistics
                 return excluded;
             }
 
-            HashSet<string> originUndockChildLegIds = CollectTerminalUndockChildLegIds(tree, segmentStartUT);
+            HashSet<string> originUndockChildLegIds = CollectUndockChildLegIdsFrom(
+                tree, segmentStartUT, segmentStartUT - OriginUndockEdgeSlackSeconds);
             double edgeUT = ResolveOriginUndockEdgeUT(tree, originUndockChildLegIds, segmentStartUT);
 
             // The start undock's depot side. With the transporter's line known (the
@@ -1336,7 +1339,7 @@ namespace Parsek.Logistics
                 return members;
             }
 
-            var undockChildLegIds = CollectTerminalUndockChildLegIds(tree, segmentEndUT);
+            var undockChildLegIds = CollectUndockChildLegIdsFrom(tree, segmentEndUT, segmentEndUT - BoundaryEpsilonSeconds);
             double boundary = segmentEndUT - BoundaryEpsilonSeconds;
             int kept = 0;
             for (int i = 0; i < roots.Count; i++)
@@ -1746,36 +1749,35 @@ namespace Parsek.Logistics
             return undockChildLegIds.Contains(StripSegMarker(headLegId));
         }
 
-        // The child recording ids of the route's TERMINAL Undock branch point: the
-        // Undock branch point whose UT is at/nearest <paramref name="segmentEndUT"/>.
-        // These are the legs that separated at the route's undock — both the
-        // survivor continuation and the undocked offshoot — so both end up
-        // post-undock-excluded.
+        // The child recording ids of the Undock branch point nearest <paramref name="ut"/>
+        // among those at or after <paramref name="earliestUT"/>: the survivor continuation
+        // and the undocked offshoot. Empty when there is none.
         //
-        // Scoping to the single terminal undock (Phase 1 review carry-forward)
-        // prevents an EARLIER in-flight undock (a mid-mission separation before the
-        // route's dock cycle) from wrongly trimming a survivor that continues on to
-        // the dock. The terminal undock's children start at/after segmentEndUT by
-        // construction, so the StartUT>=boundary OR in WalkAndClassify still catches
-        // them even when MissionComposition clamps a child's StartUT slightly below
-        // the boundary.
-        private static HashSet<string> CollectTerminalUndockChildLegIds(
-            RecordingTree tree, double segmentEndUT)
+        // The end trim passes the route's last DOCK and accepts nothing before it. The
+        // undock that ends the last stay comes after that dock, while the undock the last
+        // hop started from comes before it and is the nearer of the two whenever the stay
+        // is longer than the hop; cutting its children would cut the hop itself and leave
+        // the last stop outside the loop. With no undock after the dock the StartUT
+        // boundary in WalkAndClassify trims alone. The start trims pass the origin
+        // window's UNDOCK UT, which is that branch point's own UT, with the edge slack.
+        private static HashSet<string> CollectUndockChildLegIdsFrom(
+            RecordingTree tree, double ut, double earliestUT)
         {
             var ids = new HashSet<string>();
             if (tree.BranchPoints == null)
                 return ids;
 
-            // Pick the Undock branch point closest to segmentEndUT. Ties (exact-UT
-            // duplicates, which a well-formed tree should not have) keep the first.
+            // Ties (exact-UT duplicates, which a well-formed tree should not have) keep
+            // the first.
             BranchPoint terminal = null;
             double bestDelta = double.PositiveInfinity;
             for (int i = 0; i < tree.BranchPoints.Count; i++)
             {
                 BranchPoint bp = tree.BranchPoints[i];
-                if (bp == null || bp.Type != BranchPointType.Undock || bp.ChildRecordingIds == null)
+                if (bp == null || bp.Type != BranchPointType.Undock || bp.ChildRecordingIds == null
+                    || !(bp.UT >= earliestUT))
                     continue;
-                double delta = Math.Abs(bp.UT - segmentEndUT);
+                double delta = Math.Abs(bp.UT - ut);
                 if (delta < bestDelta)
                 {
                     bestDelta = delta;
