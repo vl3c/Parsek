@@ -266,16 +266,16 @@ namespace Parsek.Tests
             // far-watch belt before it records, and both stock events reach it.
             string dir = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "GameActions");
-            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "GameStateRecorder.RecordReach.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(dir, "GameStateRecorder.RecordReach.cs")));
             int start = src.IndexOf("internal static bool CaptureRecordReach(ProgressNode node, double ut)", StringComparison.Ordinal);
             Assert.True(start >= 0, "CaptureRecordReach not found");
-            int end = src.IndexOf("/// <summary>", start, StringComparison.Ordinal);
+            int end = src.IndexOf("\n        }\n", start, StringComparison.Ordinal);
             string body = src.Substring(start, end - start);
             int refuse = body.IndexOf("FarWatchAwardScope.ShouldRefuseAward(node, \"MilestoneRecordReached\", milestoneId)", StringComparison.Ordinal);
             int register = body.IndexOf("RegisterRecordReach(milestoneId, record, ut)", StringComparison.Ordinal);
             Assert.True(refuse >= 0 && register > refuse, "the far-watch refusal must run before the reach is recorded");
 
-            string recorder = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "GameStateRecorder.cs"));
+            string recorder = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(dir, "GameStateRecorder.cs")));
             Assert.Contains("GameEvents.OnProgressReached.Add(OnProgressReachedForRecord);", recorder);
             Assert.Contains("GameEvents.OnProgressAchieved.Add(OnProgressAchievedForRecord);", recorder);
             Assert.Contains("GameEvents.OnProgressReached.Remove(OnProgressReachedForRecord);", recorder);

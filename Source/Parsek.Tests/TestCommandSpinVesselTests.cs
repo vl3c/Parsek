@@ -53,6 +53,7 @@ namespace Parsek.Tests
         [Fact]
         public void EveryRefusalReasonIsPrefixed()
         {
+            Assert.NotEmpty(TestCommandSpinVessel.Reasons);
             foreach (string reason in TestCommandSpinVessel.Reasons)
                 Assert.StartsWith("spinvessel-", reason);
         }

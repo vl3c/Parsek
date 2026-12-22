@@ -184,10 +184,10 @@ namespace Parsek.Tests
             // because OnProgressComplete consumes the kind CrewSensitiveComplete held.
             string path = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "GameActions", "GameStateRecorder.Handlers.cs");
-            string src = System.IO.File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             int start = src.IndexOf("private void OnProgressComplete(ProgressNode node)", StringComparison.Ordinal);
             Assert.True(start >= 0, "OnProgressComplete not found");
-            int end = src.IndexOf("/// <summary>", start, StringComparison.Ordinal);
+            int end = src.IndexOf("internal static void OnMilestoneKindsChanged(", start, StringComparison.Ordinal);
             string body = src.Substring(start, end - start);
             Assert.Contains("EmitFirstCompletionKinds(node, milestoneId, completionUT);", body);
         }

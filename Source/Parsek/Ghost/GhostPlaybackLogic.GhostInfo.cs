@@ -188,7 +188,18 @@ namespace Parsek
                 var evt = new PartEvent { partPersistentId = pid };
                 SnapshotBaselineActions actions = ResolveSnapshotBaselineActions(baseline);
 
-                if (actions.deployableTarget.HasValue)
+                if (baseline.deployModuleStates != null
+                    && HasSeveralDeployClips(state, pid))
+                {
+                    // Several deploy modules: each clip starts where its own module was saved.
+                    for (int m = 0; m < baseline.deployModuleStates.Count; m++)
+                    {
+                        evt.moduleIndex = baseline.deployModuleStates[m].Key;
+                        if (ApplyDeployableState(state, evt, baseline.deployModuleStates[m].Value))
+                            deployableApplied++;
+                    }
+                }
+                else if (actions.deployableTarget.HasValue)
                 {
                     bool applied = actions.deployableThroughCargoBayCascade
                         ? ApplyCargoBayState(state, evt, actions.deployableTarget.Value)
@@ -207,6 +218,14 @@ namespace Parsek
                 {
                     loopsApplied++;
                 }
+
+                if (baseline.modSpinning.HasValue
+                    && ApplyModSpinBaseline(state, pid, baseline.modSpinning.Value))
+                {
+                    loopsApplied++;
+                }
+
+                loopsApplied += ApplyModClipBaseline(state, pid, baseline);
 
                 // S6, applied AFTER any pose so the hide is not undone by ApplyDeployableState's
                 // own un-hide. The two are mutually exclusive on a well-formed snapshot (the
@@ -648,8 +667,10 @@ namespace Parsek
             foreach (var kvp in state.deployableInfos)
             {
                 var stowedEvt = new PartEvent { partPersistentId = kvp.Key };
+                if (kvp.Value != null) stowedEvt.moduleIndex = kvp.Value.moduleIndex;
                 if (ApplyDeployableState(state, stowedEvt, deployed: false))
                     stowedCount++;
+                StowSiblingDeployClips(state, kvp.Value);
             }
 
             if (state.deployableInfos.Count > 0)

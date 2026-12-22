@@ -2248,7 +2248,7 @@ namespace Parsek.Tests
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string src = System.IO.Path.Combine(root, "Source", "Parsek");
             string commitPath = System.IO.Path.Combine(src, "Rewind", "MergeDialog.Commit.cs");
-            string commit = System.IO.File.ReadAllText(commitPath);
+            string commit = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(commitPath));
             int pass = commit.IndexOf("CommittedListOptimizer.RunOptimizationPass();", StringComparison.Ordinal);
             int supersede = commit.IndexOf("TryCommitReFlySupersede(activeReFlyTargetHint", StringComparison.Ordinal);
             Assert.True(pass > 0, "the merge commit's pass not found");
@@ -2259,7 +2259,7 @@ namespace Parsek.Tests
                 if (rel.StartsWith("InGameTests/", StringComparison.Ordinal) || rel == "Rewind/MergeJournalOrchestrator.cs"
                     || rel == "Rewind/MergeDialog.Commit.cs")
                     continue;
-                string text = SourceTextCache.ReadAllText(path);
+                string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
                 Assert.True(text.IndexOf("MergeJournalOrchestrator.RunMerge(", StringComparison.Ordinal) < 0, rel + " runs the journal merge");
                 Assert.True(text.IndexOf("TryCommitReFlySupersede(", StringComparison.Ordinal) < 0, rel + " commits a supersede");
             }

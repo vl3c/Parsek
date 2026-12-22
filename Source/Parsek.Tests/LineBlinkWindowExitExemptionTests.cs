@@ -698,7 +698,7 @@ namespace Parsek.Tests
                 // write path (RecordLineIntent) is pinned to one call site by the sibling cell below.
                 if (string.Equals(Path.GetFileName(file), "MapRenderTrace.cs", StringComparison.Ordinal))
                     continue;
-                MatchCollection hits = stampRe.Matches(SourceTextCache.ReadAllText(file));
+                MatchCollection hits = stampRe.Matches(SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(file)));
                 if (hits.Count == 0)
                     continue;
                 Assert.True(
@@ -760,7 +760,7 @@ namespace Parsek.Tests
                 // one channel.
                 if (string.Equals(Path.GetFileName(file), "MapRenderTrace.cs", StringComparison.Ordinal))
                     continue;
-                MatchCollection hits = stampRe.Matches(SourceTextCache.ReadAllText(file));
+                MatchCollection hits = stampRe.Matches(SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(file)));
                 if (hits.Count == 0)
                     continue;
                 Assert.True(
@@ -797,8 +797,8 @@ namespace Parsek.Tests
         public void PublishSurfaceRanSignal_ReusesTheExistingWalkCompletedStamp()
         {
             string repoRoot = ResolveRepoRoot();
-            string renderer = File.ReadAllText(Path.Combine(
-                repoRoot, "Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.cs"));
+            string renderer = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                repoRoot, "Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.cs")));
 
             Assert.Contains("internal static bool DidOwnershipPublishRunOnFrame(int frame)", renderer);
             Assert.Contains("d.PendingDrawsFrame == frame", renderer);
@@ -849,9 +849,9 @@ namespace Parsek.Tests
             string repoRoot = ResolveRepoRoot();
             string sourceDir = Path.Combine(repoRoot, "Source", "Parsek");
 
-            string patch = File.ReadAllText(
-                Path.Combine(sourceDir, "Patches", "GhostOrbitLinePatch.cs"));
-            string trace = File.ReadAllText(Path.Combine(sourceDir, "MapRender/MapRenderTrace.cs"));
+            string patch = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(
+                Path.Combine(sourceDir, "Patches", "GhostOrbitLinePatch.cs")));
+            string trace = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(sourceDir, "MapRender/MapRenderTrace.cs")));
             Assert.Contains("RenderWindowCoverage.Unknown", patch);
             Assert.Contains("RenderWindowCoverage windowCoverage = RenderWindowCoverage.Unknown", trace);
             // The handoff stamp rides the SAME channel and must be opt-in the same way: both seams
@@ -865,7 +865,7 @@ namespace Parsek.Tests
             {
                 if (string.Equals(Path.GetFileName(file), "MapRenderTrace.cs", StringComparison.Ordinal))
                     continue;   // the declaration itself
-                callSites += callRe.Matches(SourceTextCache.ReadAllText(file)).Count;
+                callSites += callRe.Matches(SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(file))).Count;
             }
             Assert.True(callSites == 1,
                 "RecordLineIntent must have EXACTLY one production call site (GhostOrbitLinePatch's "

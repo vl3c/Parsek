@@ -103,6 +103,14 @@ namespace Parsek.Tests
             }, tags.ToArray());
         }
 
+        /// <summary>A resize module changes what the part looks like, so it is not an inert one.</summary>
+        [Fact]
+        public void Tags_AResizeModuleIsNamedAndNotInert()
+        {
+            Assert.DoesNotContain(GhostPartScaleFields.ModuleName, PartParityCaseRules.InertModules);
+            Assert.Equal(PartParityCaseRules.TagPartScale, PartParityCaseRules.ModuleTag(GhostPartScaleFields.ModuleName, false));
+        }
+
         [Fact]
         public void Tags_PlainStockPartHasNone()
         {

@@ -300,6 +300,12 @@ class GroupTests(unittest.TestCase):
         self.assertEqual([ppv.SKIN_BASE, ppv.SKIN_VARIANT, ppv.SKIN_B9],
                          [self.rows[i]["skinKind"] for i in tank["cases"]])
 
+    def test_a_scaled_case_is_its_own_kind_even_when_it_comes_first(self):
+        row = {"skinProof": {"module": ppv.PART_SCALE_MODULE, "requested": "0.5"}}
+        self.assertEqual(ppv.SKIN_SCALED, ppv.skin_kind(row, True))
+        self.assertEqual(ppv.SKIN_SCALED, ppv.skin_kind(row, False))
+        self.assertIn(ppv.SKIN_SCALED, ppv._SKIN_KIND_ORDER)
+
     def test_group_verdict_is_the_worst_skin_and_its_trigger_names_the_skin(self):
         tank = self.groups["Tank"]
         self.assertEqual(pp.VERDICT_WARN, tank["verdict"])

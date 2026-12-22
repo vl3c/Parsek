@@ -263,7 +263,7 @@ namespace Parsek.Tests
             string path = Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Controllers", "ParsekScenario.LoadSteps.cs");
-            string src = File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             int start = src.IndexOf("private void DetectSaveFolderChange()", StringComparison.Ordinal);
             Assert.True(start >= 0);
             int end = src.IndexOf("\n        }", start, StringComparison.Ordinal);

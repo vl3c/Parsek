@@ -548,4 +548,5 @@ keys = [
     "Parsek.UnfinishedFlightClassifier::TryQualify",
     "Parsek.VesselIdentity::Resolve",
     "Parsek.VesselSpawner::SpawnOrRecoverIfTooClose",
+    "Parsek.WatchModeController::EnterWatchMode",
 ]

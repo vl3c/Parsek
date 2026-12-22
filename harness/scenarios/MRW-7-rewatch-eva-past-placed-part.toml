@@ -187,6 +187,8 @@ required = [
   "(?s)\\[Rewatch\\] Adopted drone=.*?\\[Rewatch\\] Step from=.*?rewatch status state=Watching.*?\\[Rewatch\\] Leave reason=Seam.*?\\[Rewatch\\] Return restore .*?\\[Rewatch\\] Returned scene=SPACECENTER",
 ]
 forbidden = [
+  # The pod Jebediah leaves is not taken for debris out of its coverage (todo WATCH-LOST-IN-ROW-END-HOLE).
+  "coverage-retired: exiting direct debris watch",
   "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
   "evagroundscience failed",
   "evagroundscience refused",

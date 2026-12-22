@@ -245,7 +245,8 @@ namespace Parsek.Tests
                 ParsekLog.SuppressLogging = true;
                 foreach (string dir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
                 {
-                    if (!SplitRuleV4Phase0Tests.Load(dir, 0)) continue;
+                    // The snapshots are compared whole, so with their parts.
+                    if (!SplitRuleV4Phase0Tests.Load(dir, 0, withoutParts: false)) continue;
                     foreach (Recording rec in RecordingStore.CommittedRecordings)
                     {
                         Recording pred = RecordingChainQueries.GetChainPredecessor(rec);
@@ -703,7 +704,7 @@ namespace Parsek.Tests
         public void Wiring()
         {
             string root = OptimizerRepeatPassSweepTests.RepoRoot();
-            Func<string, string> read = f => SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", f)).Replace("\r\n", "\n");
+            Func<string, string> read = f => SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", f))).Replace("\r\n", "\n");
             string visuals = read("Ghost/GhostPlaybackEngine.GhostVisuals.cs");
             int attempt = visuals.IndexOf("if (forceImmediateBuild && state.spawnedAtChainSeam && state.pendingVisualBuild == null\n"
                 + "                && TryHandOverSeamGhost(index, traj, state, playbackUT))", StringComparison.Ordinal);

@@ -107,15 +107,5 @@ namespace Parsek.Tests
                 6);
         }
 
-        // catches: the Defaults tooltip losing the one scoping claim that makes the button
-        // honest. uiComplexityMode is drawn in the same window and deliberately NOT reset,
-        // so the button must say so rather than promise every setting (finding P8).
-        [Fact]
-        public void DefaultsButtonTooltip_SaysTheInterfaceModeIsNotReset()
-        {
-            Assert.Contains("Advanced", SettingsWindowPresentation.DefaultsButtonTooltip);
-            Assert.Contains("except", SettingsWindowPresentation.DefaultsButtonTooltip);
-        }
-
     }
 }

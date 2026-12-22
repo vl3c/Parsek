@@ -818,11 +818,11 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_FIsPolledBesideWAndTheProfileDrawsAlone()
         {
-            string src = ParsekFlightSourceFiles.ReadAll(SourceRoot());
+            string src = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadAll(SourceRoot()));
             Assert.Contains("bool fKey = Input.GetKeyDown(KeyCode.F);", src);
             Assert.Contains("RewatchJumpDrive.FKeyTogglesProfile(RewatchSession.State, InputFocusGuard.IsTextFieldFocused())", src);
             Assert.Contains("ui.DrawMissionProfileWindowIfOpen(windowRect);", src);
-            string far = File.ReadAllText(Path.Combine(SourceRoot(), "Controllers", "FarWatchController.cs"));
+            string far = SourceScanText.StripCSharpComments(File.ReadAllText(Path.Combine(SourceRoot(), "Controllers", "FarWatchController.cs")));
             Assert.Contains("ControlTypes mask = InputLockMaskFor(rewatch);", far);
         }
 
@@ -1632,7 +1632,7 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_TheKeyAndTheSeamShareOneProfileBody()
         {
-            string flight = ParsekFlightSourceFiles.ReadAll(SourceRoot());
+            string flight = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadAll(SourceRoot()));
             string key = Body(flight, "internal bool ToggleRewatchProfileFromKey()");
             Assert.Contains("RewatchJumpDrive.FKeyTogglesProfile(RewatchSession.State, InputFocusGuard.IsTextFieldFocused())", key);
             Assert.Contains("return ToggleRewatchProfile(\"F\",", key);
@@ -1640,7 +1640,7 @@ namespace Parsek.Tests
             string shared = Body(flight, "internal bool ToggleRewatchProfile(string source,");
             Assert.Contains("ui.ToggleProfileWindowForRewatch(", shared);
             Assert.Single(System.Text.RegularExpressions.Regex.Matches(flight, @"\.ToggleProfileWindowForRewatch\(").Cast<object>());
-            string applier = File.ReadAllText(Path.Combine(SourceRoot(), "TestCommands", "ParsekTestCommandAddon.Rewatch.cs"));
+            string applier = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(SourceRoot(), "TestCommands", "ParsekTestCommandAddon.Rewatch.cs")));
             string op = Body(applier, "private void RewatchProfile(TestCommandRewatch.Args args)");
             Assert.Contains("TestCommandRewatch.ProfileRefusal(RewatchSession.State)", op);
             Assert.Contains("flight.ToggleRewatchProfile(\"seam\",", op);
@@ -1652,11 +1652,11 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_TheWindowsXAndTheSeamShareOneStop()
         {
-            string window = File.ReadAllText(Path.Combine(SourceRoot(), "UI", "MissionProfileWindowUI.cs"));
+            string window = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(SourceRoot(), "UI", "MissionProfileWindowUI.cs")));
             string press = Body(window, "private void PressJumpCell(MissionProfileRow row, RewatchJumpRowState state)");
             Assert.Contains("RewatchJumpRows.PressStop();", press);
             Assert.DoesNotContain("CallRequestCancelJump", window);
-            string applier = File.ReadAllText(Path.Combine(SourceRoot(), "TestCommands", "ParsekTestCommandAddon.Rewatch.cs"));
+            string applier = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(SourceRoot(), "TestCommands", "ParsekTestCommandAddon.Rewatch.cs")));
             Assert.Contains("TestCommandRewatch.TryPressJumpStop(facts)", applier);
             Assert.Contains("RewatchHooks.CallJumpFacts(RewatchSession.MissionTreeId)", applier);
             Assert.DoesNotContain("CallRequestCancelJump", applier);

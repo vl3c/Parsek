@@ -119,10 +119,15 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # copy of the owner's Steam install with all its mods (Scatterer, EVE and the
 # rest), the host of the render lanes for todo RENDER-PROBE-WHITE-MASK;
 # modded-realchute is modded-restock plus RealChute with its patches, the host of
-# the RealChute part ghost parity lane PP-16 (todo REALCHUTE-SUPPORT).
+# the RealChute part ghost parity lane PP-16 (todo REALCHUTE-SUPPORT);
+# modded-planets is modded-compat plus Outer Planets Mod, the host of the planet
+# pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
+# modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
+# Redux, SystemHeat, the Near Future packs and DMagic Orbital Science, the host of the
+# mod part parity lanes PP-20 to PP-27 (todo PART-MOD-SUPPORT-PRIORITY).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
-                                      "modded-realchute")
+                                      "modded-realchute", "modded-parts", "modded-planets")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -534,6 +539,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # No RP. Consumer:
                                         # FRM-4-measured-stay-ellipse.
                                         "measured-stay-map",
+                                        # eva-coast-map: ONE committed,
+                                        # NON-looped tree of four recordings
+                                        # opening 60 s after the save's
+                                        # clock: profile-sections-map's Mun
+                                        # flight with a kerbal out and back
+                                        # in during the Kerbin transfer (the
+                                        # ship before, during and after the
+                                        # EVA, and the kerbal).
+                                        # `--filter InjectEvaCoastMap`.
+                                        # No RP. Consumer:
+                                        # FRM-5-map-line-across-eva.
+                                        "eva-coast-map",
                                         # placed-part-hold: ONE committed
                                         # tree, an EVA kerbal and the
                                         # DeployedSeismicSensor he places
@@ -555,7 +572,20 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # `--filter InjectPlacedPartSpawn`.
                                         # No RP. Consumer:
                                         # PLH-2-placed-part-spawns-on-ground.
-                                        "placed-part-spawn")
+                                        "placed-part-spawn",
+                                        # outer-planets: THREE committed
+                                        # single-recording trees, one craft in
+                                        # orbit of Sarnus, Urlum and Eeloo
+                                        # each (bodies only the modded-planets
+                                        # install has; Eeloo is a moon of
+                                        # Sarnus there), opening 15 s after
+                                        # the save's clock. The Sarnus one
+                                        # carries a launch save, so a Mission
+                                        # Rewatch can open it.
+                                        # `--filter InjectOuterPlanets`.
+                                        # No RP. Consumer:
+                                        # OPM-1-outer-planets-replays.
+                                        "outer-planets")
 
 # Retry policies (design [retry].policy).
 RETRY_POLICIES: Tuple[str, ...] = ("once", "none")
@@ -5619,7 +5649,8 @@ REWATCH_VESSEL_AMBIGUOUS_REASON = "vessel-ambiguous"
 REWATCH_PROBE_OP = "probe"
 REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab",
                                           "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel",
-                                          "leaveconfirm", "part-menu-blocked", "vkey", "mod-notice")
+                                          "leaveconfirm", "part-menu-blocked", "vkey", "mod-notice",
+                                          "science-notice")
 REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch")
 # op=abandon (test-only) answers OK and then quits the game without leaving the rewatch.
 REWATCH_ABANDON_OP = "abandon"
@@ -6955,7 +6986,7 @@ PARTPARITY_ARG_KEYS: Tuple[str, ...] = (
     "views", "tile", "shard", "limit", "controls", "maxSeconds",
 )
 PARTPARITY_OP_VALUES: Tuple[str, ...] = ("reset", "run")
-PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all")
+PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all", "scaled")
 PARTPARITY_CONTROLS_VALUES: Tuple[str, ...] = ("true", "false")
 PARTPARITY_VIEWS_TOKENS: Tuple[str, ...] = ("required", "all")
 # states= / contexts= (design-part-ghost-parity.md D.2; TryParseStates / TryParseContexts
@@ -7275,7 +7306,7 @@ def validate_part_parity_sweep_step(index: int, step_args: Dict,
     delegates to); every other arg is optional and, when present, must parse exactly as
     ``TestCommandPartParitySweep.TryParseArgs`` parses it: ``op`` reset|run, ``filter`` a
     1..128-char glob of ``[A-Za-z0-9._-*?]``, ``source`` a csv of ``[A-Za-z0-9._-]`` names,
-    ``skins`` default|all, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
+    ``skins`` default|all|scaled, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
     of contexts (``air`` alone), ``fx`` none|all|a csv of FX words (no ``states`` and at most
     ``contexts=air`` beside it; a burst csv with exactly ``contexts=air`` and ``fx=dust`` with
     exactly ``contexts=ground``, the one context only a dust run names; a well-formed burst or

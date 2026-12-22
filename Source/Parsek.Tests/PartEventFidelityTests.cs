@@ -50,17 +50,18 @@ namespace Parsek.Tests
             Assert.Equal(35, (int)PartEventType.ParachuteRepacked);
 
             // The wheel damage pair appended at 45-46 (WheelDamageRecordingTests pins them), the
-            // experiment run at 47 and the RCS nozzle mask at 48, so 48 is now the highest member
-            // and the next wave appends at 49.
+            // experiment run at 47, the RCS nozzle mask at 48 and the mod part spin pair at 49-50,
+            // the mod part clip at 51, so 51 is now the highest member and the next wave appends at 52.
             Assert.Equal(47, (int)PartEventType.ScienceExperimentRun);
             Assert.Equal(48, (int)PartEventType.RCSNozzles);
             int[] all = Enum.GetValues(typeof(PartEventType)).Cast<int>().ToArray();
-            Assert.Equal(48, all.Max());
+            Assert.Equal(51, (int)PartEventType.ModuleClipPlayed);
+            Assert.Equal(51, all.Max());
 
-            // Contiguous 0..48 with no gaps and no duplicates - the property that makes
+            // Contiguous 0..51 with no gaps and no duplicates - the property that makes
             // "append at max+1" a safe rule for the next wave.
-            Assert.Equal(49, all.Distinct().Count());
-            for (int i = 0; i <= 48; i++)
+            Assert.Equal(52, all.Distinct().Count());
+            for (int i = 0; i <= 51; i++)
                 Assert.True(Enum.IsDefined(typeof(PartEventType), i), $"PartEventType {i} must be defined");
         }
 
@@ -1215,8 +1216,8 @@ namespace Parsek.Tests
             // start could land before its recording's StartUT.
             foreach (string file in new[] { "FlightRecorder.cs", "FlightRecorder.PartEvents.cs" })
             {
-                string text = SourceTextCache.ReadAllText(System.IO.Path.Combine(
-                    RepoRootForSource(), "Source", "Parsek", "Recording", file));
+                string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                    RepoRootForSource(), "Source", "Parsek", "Recording", file)));
                 int counts = CountOccurrences(text, "evaThrustFrameCounts.Clear();");
                 int starts = CountOccurrences(text, "evaThrustRunStartUTs.Clear();");
                 Assert.True(counts > 0, file + " no longer clears the frame counts");
@@ -1697,8 +1698,8 @@ namespace Parsek.Tests
         {
             // Source pin: the puff gate reads state.visualFxSuppressed during the walk, so
             // ApplyFrameVisuals and the hidden prime must write it before ApplyPartStateForFrame.
-            string text = SourceTextCache.ReadAllText(System.IO.Path.Combine(
-                RepoRootForSource(), "Source", "Parsek", "Ghost", "GhostPlaybackEngine.InRangeRender.cs"));
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                RepoRootForSource(), "Source", "Parsek", "Ghost", "GhostPlaybackEngine.InRangeRender.cs")));
             int frame = text.IndexOf("private void ApplyFrameVisuals(", StringComparison.Ordinal);
             Assert.True(frame > 0);
             int write = text.IndexOf("state.visualFxSuppressed = suppressVisualFx;", frame, StringComparison.Ordinal);
@@ -1765,8 +1766,8 @@ namespace Parsek.Tests
             // Both the state's own clear and the loop cycle's flag reset.
             foreach (string file in new[] { "GhostPlaybackState.cs", "GhostPlaybackLogic.Visibility.cs" })
             {
-                string text = SourceTextCache.ReadAllText(System.IO.Path.Combine(
-                    RepoRootForSource(), "Source", "Parsek", "Ghost", file));
+                string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                    RepoRootForSource(), "Source", "Parsek", "Ghost", file)));
                 Assert.Contains("evaJetpackPuffBurstWalkUT = double.NaN;", text);
             }
         }
@@ -1817,8 +1818,8 @@ namespace Parsek.Tests
         {
             // Source pin: the EVA arm of ApplyOnePartEvent hands on the walk's transient flag, the
             // event's UT and the playback UT, which the puff burst's catch-up checks need.
-            string text = SourceTextCache.ReadAllText(System.IO.Path.Combine(
-                RepoRootForSource(), "Source", "Parsek", "Ghost", "GhostPlaybackLogic.PartEvents.cs"));
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                RepoRootForSource(), "Source", "Parsek", "Ghost", "GhostPlaybackLogic.PartEvents.cs")));
             Assert.Contains("state, evt.eventType, allowTransientEffects, evt.ut, currentUT,", text);
             Assert.Contains("trajectoryStartUT = rec.StartUT;", text);
         }

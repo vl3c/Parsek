@@ -9000,6 +9000,44 @@ namespace Parsek.Tests
                 .WithRecordingGroup("Synthetic")
                 .WithLaunchIdentity("LaunchPad");
 
+            var sections = new List<TrackSection>();
+            AddProfileSectionsMapFlightToTransfer(b, sections, c, t0);
+            AddProfileSectionsMapBurn(b, sections, c[3], c[4], t0 + ProfileSectionsMapCaptureStart, t0 + ProfileSectionsMapCaptureEnd);
+
+            // The conics as on-rails checkpoint sections; the flat points and orbit segments are
+            // rebuilt from the sections at load, as from a recorder's.
+            foreach (OrbitSegment s in c)
+                sections.Add(ProfileSectionsMapOnRails(s));
+            sections.Sort((x, y) => x.startUT.CompareTo(y.startUT));
+            foreach (TrackSection sec in sections)
+                b.AddTrackSection(sec);
+
+            OrbitSegment last = c[c.Length - 1];
+            b.AddSegmentEvent(SegmentEventType.ControllerChange, last.endUT, "frm3-keep-orbit-tail");
+            b.WithTerminalState((int)TerminalState.Orbiting);
+            b.WithTerminalOrbit("Mun", last.semiMajorAxis, last.eccentricity, last.inclination,
+                last.longitudeOfAscendingNode, last.argumentOfPeriapsis, last.meanAnomalyAtEpoch, last.epoch);
+
+            uint pid = ScenarioWriter.DeriveVesselPersistentId(id);
+            string guid = ScenarioWriter.DeriveVesselLaunchGuid(id);
+            for (int k = 0; k < 2; k++)
+            {
+                VesselSnapshotBuilder snap = VesselSnapshotBuilder.FlatProbeLander(name, pid: pid)
+                    .WithLaunchGuid(guid)
+                    .AsOrbiting(sma: last.semiMajorAxis, ecc: last.eccentricity, inc: last.inclination,
+                        lan: last.longitudeOfAscendingNode, argPe: last.argumentOfPeriapsis,
+                        mna: last.meanAnomalyAtEpoch, epoch: last.epoch, refBody: 2);
+                if (k == 0) b.WithGhostVisualSnapshot(snap);
+                else b.WithVesselSnapshot(snap);
+            }
+            return b;
+        }
+
+        /// <summary>The flown (physics) part from the pad to the transfer burn's end: the ascent,
+        /// the circularization, the plane change and the transfer burn.</summary>
+        private static void AddProfileSectionsMapFlightToTransfer(
+            RecordingBuilder b, List<TrackSection> sections, OrbitSegment[] c, double t0)
+        {
             // Ascent: from the pad to the first parking conic's ground track at 80 km.
             TrajectoryPoint top = ProfileSectionsMapConicPoint(c[0], t0 + ProfileSectionsMapAscentEnd);
             double lat0 = -0.0972, lon0 = -74.5575;
@@ -9029,7 +9067,6 @@ namespace Parsek.Tests
                 return ProfileSectionsMapInertialPosition(lat0 + (top.latitude - lat0) * ff, lon0 + dLon * ff,
                     altAt(tc), ProfileSectionsMapKerbin, t0 + t);
             };
-            var sections = new List<TrackSection>();
             var atmo = new List<TrajectoryPoint>();
             var exo = new List<TrajectoryPoint>();
             for (double rel = 0; rel <= ProfileSectionsMapAscentEnd + 1e-6; rel += 5.0)
@@ -9067,44 +9104,17 @@ namespace Parsek.Tests
             AddProfileSectionsMapBurn(b, sections, c[0], c[0], t0 + ProfileSectionsMapAscentEnd, t0 + ProfileSectionsMapCircEnd);
             AddProfileSectionsMapBurn(b, sections, c[0], c[1], t0 + ProfileSectionsMapPlaneStart, t0 + ProfileSectionsMapPlaneEnd);
             AddProfileSectionsMapBurn(b, sections, c[1], c[2], t0 + ProfileSectionsMapTransferStart, t0 + ProfileSectionsMapTransferEnd);
-            AddProfileSectionsMapBurn(b, sections, c[3], c[4], t0 + ProfileSectionsMapCaptureStart, t0 + ProfileSectionsMapCaptureEnd);
-
-            // The conics as on-rails checkpoint sections; the flat points and orbit segments are
-            // rebuilt from the sections at load, as from a recorder's.
-            foreach (OrbitSegment s in c)
-            {
-                sections.Add(new TrackSection
-                {
-                    environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.OrbitalCheckpoint,
-                    source = TrackSectionSource.Checkpoint, startUT = s.startUT, endUT = s.endUT,
-                    frames = new List<TrajectoryPoint>(), checkpoints = new List<OrbitSegment> { s },
-                    minAltitude = float.NaN, maxAltitude = float.NaN, sampleRateHz = 0.1f,
-                });
-            }
-            sections.Sort((x, y) => x.startUT.CompareTo(y.startUT));
-            foreach (TrackSection sec in sections)
-                b.AddTrackSection(sec);
-
-            OrbitSegment last = c[c.Length - 1];
-            b.AddSegmentEvent(SegmentEventType.ControllerChange, last.endUT, "frm3-keep-orbit-tail");
-            b.WithTerminalState((int)TerminalState.Orbiting);
-            b.WithTerminalOrbit("Mun", last.semiMajorAxis, last.eccentricity, last.inclination,
-                last.longitudeOfAscendingNode, last.argumentOfPeriapsis, last.meanAnomalyAtEpoch, last.epoch);
-
-            uint pid = ScenarioWriter.DeriveVesselPersistentId(id);
-            string guid = ScenarioWriter.DeriveVesselLaunchGuid(id);
-            for (int k = 0; k < 2; k++)
-            {
-                VesselSnapshotBuilder snap = VesselSnapshotBuilder.FlatProbeLander(name, pid: pid)
-                    .WithLaunchGuid(guid)
-                    .AsOrbiting(sma: last.semiMajorAxis, ecc: last.eccentricity, inc: last.inclination,
-                        lan: last.longitudeOfAscendingNode, argPe: last.argumentOfPeriapsis,
-                        mna: last.meanAnomalyAtEpoch, epoch: last.epoch, refBody: 2);
-                if (k == 0) b.WithGhostVisualSnapshot(snap);
-                else b.WithVesselSnapshot(snap);
-            }
-            return b;
         }
+
+        /// <summary>A conic flown on rails, as its checkpoint section.</summary>
+        private static TrackSection ProfileSectionsMapOnRails(OrbitSegment s)
+            => new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                source = TrackSectionSource.Checkpoint, startUT = s.startUT, endUT = s.endUT,
+                frames = new List<TrajectoryPoint>(), checkpoints = new List<OrbitSegment> { s },
+                minAltitude = float.NaN, maxAltitude = float.NaN, sampleRateHz = 0.1f,
+            };
 
         private static TrackSection ProfileSectionsMapSection(SegmentEnvironment env, List<TrajectoryPoint> frames)
         {
@@ -9320,6 +9330,175 @@ namespace Parsek.Tests
                 {
                     Assert.Contains("vesselName = " + ProfileSectionsMapVesselName, content);
                     Assert.Contains(ProfileSectionsMapRecordingId, content);
+                });
+        }
+
+        // ----- eva-coast-map: the profile-sections-map flight with an EVA in its transfer coast -----
+        //
+        // The subject of FRM-5-map-line-across-eva (design-map-lines-by-section.md 2.6 / 3.8, todo
+        // MAP-LINE-ENDS-AT-EVA). ONE committed, NON-looped four-recording tree, FRM-3's Mun flight
+        // on FRM-3's host with a kerbal out and back in half way down the Kerbin transfer, cut as
+        // the recorder cuts it: the ship before the EVA (the ascent to the transfer burn, the
+        // transfer on rails, then physics points with the ship off rails for the EVA), the ship
+        // during it and the kerbal (physics points only, no orbit segment in either), and the ship
+        // after he boarded (a few physics points, the same transfer on rails to the Mun's sphere of
+        // influence, and FRM-3's Mun half). Every physics point of the four lies on the one
+        // transfer conic (nobody thrusts), body-fixed at its own instant.
+
+        internal const string EvaCoastMapVesselName = "FRM Eva Coast";
+        internal const string EvaCoastMapKerbalName = "Bob Kerman";
+        internal const string EvaCoastMapBeforeId = "frm-eva-before";
+        internal const string EvaCoastMapDuringId = "frm-eva-during";
+        internal const string EvaCoastMapKerbalId = "frm-eva-kerbal";
+        internal const string EvaCoastMapAfterId = "frm-eva-after";
+        internal const uint EvaCoastMapKerbalPid = 71000905u;
+        // Seconds after the first recording's start.
+        internal const double EvaCoastMapOffRails = 8000.0;
+        internal const double EvaCoastMapEvaStart = 8020.0;
+        internal const double EvaCoastMapBoard = 8050.0;
+        internal const double EvaCoastMapOnRailsAgain = 8056.0;
+        /// <summary>The physics frames a branch point leaves between its two sides.</summary>
+        internal const double EvaCoastMapBranchGap = 0.04;
+
+        internal static (RecordingBuilder[] builders, BranchPoint[] branchPoints) EvaCoastMapPreset(double baseUT)
+        {
+            double t0 = baseUT + ProfileSectionsMapStartOffsetSeconds;
+            OrbitSegment[] c = ProfileSectionsMapConics(t0);
+            OrbitSegment transfer = c[2];
+            OrbitSegment last = c[c.Length - 1];
+            uint pid = ScenarioWriter.DeriveVesselPersistentId(EvaCoastMapBeforeId);
+            string guid = ScenarioWriter.DeriveVesselLaunchGuid(EvaCoastMapBeforeId);
+            double eva = t0 + EvaCoastMapEvaStart, board = t0 + EvaCoastMapBoard;
+
+            Func<string, RecordingBuilder> ship = id => new RecordingBuilder(EvaCoastMapVesselName)
+                .WithRecordingId(id).WithVesselPersistentId(pid).WithRecordedVesselGuid(guid)
+                .WithSplitRuleVersion(SplitRuleV4.Version).WithRecordingGroup("Synthetic");
+            Func<double, double, TrackSection> physics = (from, to) =>
+            {
+                var pts = new List<TrajectoryPoint>();
+                for (double ut = from; ut < to - 1e-6; ut += 1.0) pts.Add(ProfileSectionsMapConicPoint(transfer, ut));
+                pts.Add(ProfileSectionsMapConicPoint(transfer, to));
+                return ProfileSectionsMapSection(SegmentEnvironment.ExoBallistic, pts);
+            };
+            Func<OrbitSegment, VesselSnapshotBuilder> shipSnapshot = o =>
+                VesselSnapshotBuilder.FlatProbeLander(EvaCoastMapVesselName, pid: pid).WithLaunchGuid(guid)
+                    .AsOrbiting(sma: o.semiMajorAxis, ecc: o.eccentricity, inc: o.inclination,
+                        lan: o.longitudeOfAscendingNode, argPe: o.argumentOfPeriapsis,
+                        mna: o.meanAnomalyAtEpoch, epoch: o.epoch, refBody: o.bodyName == "Mun" ? 2 : 1);
+
+            RecordingBuilder before = ship(EvaCoastMapBeforeId).WithLaunchIdentity("LaunchPad");
+            var sections = new List<TrackSection>();
+            AddProfileSectionsMapFlightToTransfer(before, sections, c, t0);
+            sections.Add(ProfileSectionsMapOnRails(c[0]));
+            sections.Add(ProfileSectionsMapOnRails(c[1]));
+            OrbitSegment toEva = transfer;
+            toEva.endUT = t0 + EvaCoastMapOffRails;
+            sections.Add(ProfileSectionsMapOnRails(toEva));
+            sections.Add(physics(toEva.endUT, eva));
+            AddProfileSectionsMapSorted(before, sections);
+            before.WithGhostVisualSnapshot(shipSnapshot(transfer));
+
+            RecordingBuilder during = ship(EvaCoastMapDuringId);
+            during.AddTrackSection(physics(eva + EvaCoastMapBranchGap, board));
+            during.WithGhostVisualSnapshot(shipSnapshot(transfer));
+
+            RecordingBuilder kerbal = new RecordingBuilder(EvaCoastMapKerbalName)
+                .WithRecordingId(EvaCoastMapKerbalId).WithVesselPersistentId(EvaCoastMapKerbalPid)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(EvaCoastMapKerbalId))
+                .WithSplitRuleVersion(SplitRuleV4.Version).WithRecordingGroup("Synthetic")
+                .WithEvaCrewName(EvaCoastMapKerbalName).WithParentRecordingId(EvaCoastMapDuringId);
+            kerbal.AddTrackSection(physics(eva + EvaCoastMapBranchGap, board));
+            kerbal.WithTerminalState((int)TerminalState.Boarded);
+            kerbal.WithGhostVisualSnapshot(VesselSnapshotBuilder.EvaKerbal(EvaCoastMapKerbalName, EvaCoastMapKerbalPid)
+                .AsOrbiting(sma: transfer.semiMajorAxis, ecc: transfer.eccentricity, inc: transfer.inclination,
+                    lan: transfer.longitudeOfAscendingNode, argPe: transfer.argumentOfPeriapsis,
+                    mna: transfer.meanAnomalyAtEpoch, epoch: transfer.epoch, refBody: 1));
+
+            RecordingBuilder after = ship(EvaCoastMapAfterId);
+            sections = new List<TrackSection>();
+            OrbitSegment fromEva = transfer;
+            fromEva.startUT = t0 + EvaCoastMapOnRailsAgain;
+            sections.Add(physics(board + EvaCoastMapBranchGap, fromEva.startUT));
+            sections.Add(ProfileSectionsMapOnRails(fromEva));
+            sections.Add(ProfileSectionsMapOnRails(c[3]));
+            sections.Add(ProfileSectionsMapOnRails(c[4]));
+            AddProfileSectionsMapBurn(after, sections, c[3], c[4], t0 + ProfileSectionsMapCaptureStart, t0 + ProfileSectionsMapCaptureEnd);
+            AddProfileSectionsMapSorted(after, sections);
+            after.AddSegmentEvent(SegmentEventType.ControllerChange, last.endUT, "frm5-keep-orbit-tail");
+            after.WithTerminalState((int)TerminalState.Orbiting);
+            after.WithTerminalOrbit("Mun", last.semiMajorAxis, last.eccentricity, last.inclination,
+                last.longitudeOfAscendingNode, last.argumentOfPeriapsis, last.meanAnomalyAtEpoch, last.epoch);
+            after.WithGhostVisualSnapshot(shipSnapshot(transfer));
+            after.WithVesselSnapshot(shipSnapshot(last));
+
+            return (new[] { before, during, kerbal, after }, new[]
+            {
+                ScenarioWriter.EvaBranch("bp-frm-eva", EvaCoastMapBeforeId, EvaCoastMapDuringId, EvaCoastMapKerbalId, eva),
+                ScenarioWriter.BoardBranch("bp-frm-board", EvaCoastMapKerbalId, EvaCoastMapDuringId, EvaCoastMapAfterId, board),
+            });
+        }
+
+        private static void AddProfileSectionsMapSorted(RecordingBuilder b, List<TrackSection> sections)
+        {
+            sections.Sort((x, y) => x.startUT.CompareTo(y.startUT));
+            foreach (TrackSection sec in sections) b.AddTrackSection(sec);
+        }
+
+        /// <summary>The preset's tree as a load gives it (checkpoint sections bridged), at the host
+        /// save's clock; <paramref name="t0"/> is the first recording's start.</summary>
+        internal static RecordingTree LoadedEvaCoastMapForTests(out double t0)
+        {
+            const double saveUT = 21.16;
+            t0 = saveUT + ProfileSectionsMapStartOffsetSeconds;
+            var (builders, branchPoints) = EvaCoastMapPreset(saveUT);
+            RecordingTree tree = ScenarioWriter.MaterializeTree(builders, branchPoints: branchPoints);
+            foreach (RecordingBuilder b in builders)
+            {
+                Recording rec = tree.Recordings[b.GetRecordingId()];
+                TrajectoryTextSidecarCodec.DeserializeTrajectoryFrom(b.BuildTrajectoryNode(), rec);
+                OrbitSegmentCheckpointBridge.EnsureCheckpointSectionsForTopLevelOrbitSegments(rec, markDirty: false);
+            }
+            return tree;
+        }
+
+        // The load passes leave the lane's four recordings as authored: nothing to split (the
+        // lane's rec= pins and its recordings count), no tail trimmed.
+        [Fact]
+        public void EvaCoastMap_LoadsAsFourRecordings()
+        {
+            RecordingTree tree = LoadedEvaCoastMapForTests(out _);
+            List<Recording> all = new List<Recording>(tree.Recordings.Values);
+            Assert.Equal(4, all.Count);
+            Assert.Empty(RecordingOptimizer.FindSplitCandidatesForOptimizer(all));
+            foreach (Recording rec in all)
+            {
+                double end = rec.EndUT;
+                Assert.False(RecordingOptimizer.TrimBoringTail(rec, all), rec.RecordingId);
+                Assert.Equal(end, rec.EndUT, 6);
+            }
+            Assert.Empty(tree.Recordings[EvaCoastMapDuringId].OrbitSegments);
+            Assert.Empty(tree.Recordings[EvaCoastMapKerbalId].OrbitSegments);
+        }
+
+        /// <summary>
+        /// Injects the <c>eva-coast-map</c> preset behind <c>FRM-5-map-line-across-eva</c>:
+        /// <see cref="EvaCoastMapPreset"/> as one committed tree of four recordings, no RewindPoint
+        /// sidecar. The clock is read off the target save (<c>gloops-airshow</c>, UT 21.16).
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("eva-coast-map-fixture")]
+        public void InjectEvaCoastMap()
+        {
+            InjectSingleSubjectPreset("eva-coast-map-fixture",
+                (writer, baseUT) =>
+                {
+                    var (builders, branchPoints) = EvaCoastMapPreset(baseUT);
+                    writer.AddRecordingsAsTree(builders, branchPoints: branchPoints);
+                },
+                content =>
+                {
+                    Assert.Contains("vesselName = " + EvaCoastMapVesselName, content);
+                    Assert.Contains(EvaCoastMapAfterId, content);
                 });
         }
 
@@ -10843,6 +11022,35 @@ namespace Parsek.Tests
                     Assert.Contains("tree-drill-harvest-m2", content);
                     Assert.Contains("m2-drill-root", content);
                     Assert.Contains("m2-drill-dock", content);
+                });
+        }
+
+        /// <summary>
+        /// Injects ONLY <see cref="OuterPlanetsFixture"/> (the <c>outer-planets</c> preset behind
+        /// <c>OPM-1-outer-planets-replays</c>, modded-planets install only): three committed
+        /// single-recording trees, no RewindPoint sidecar. The lane's warp targets are literals
+        /// against gloops-airshow's clock, so any other clock is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("outer-planets-fixture")]
+        public void InjectOuterPlanets()
+        {
+            InjectSingleSubjectPreset("outer-planets-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - OuterPlanetsFixture.HostSaveUT) < 1e-3,
+                        "outer-planets is clocked against gloops-airshow at UT "
+                        + OuterPlanetsFixture.HostSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                        + "; the target save reads UT=" + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    OuterPlanetsFixture.PopulateWriter(writer, baseUT);
+                },
+                content =>
+                {
+                    foreach (var e in Parsek.InGameTests.OuterPlanetsReplayPreset.Entries)
+                    {
+                        Assert.Contains(e.RecordingId, content);
+                        Assert.Contains("vesselName = " + e.VesselName, content);
+                    }
                 });
         }
 
