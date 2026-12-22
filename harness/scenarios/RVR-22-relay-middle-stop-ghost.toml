@@ -87,7 +87,7 @@ steps = [
   { cmd = "RouteCommand", args = { action = "activate", route = "relay-c" },   expect = "OK", budget = 120 },
   { cmd = "MissionMark",  args = { label = "rvr22-active" }, label = "act",    expect = "OK" },
   # Inside the docked stretch at B (header): P + 44.34 .. P + 101.06.
-  { cmd = "WarpToUT",     args = { ut = "500", maxRate = "1" },               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",     args = { ut = "475", maxRate = "1" },               expect = "OK", budget = 180 },
   # The second half (header): four windows, then short of run 3's first dock.
   { cmd = "MissionMark",  args = { label = "rvr22-warp" },                    expect = "OK" },
   { cmd = "WarpToUT",     args = { ut = "${act.ut+345}", maxRate = "50" },    expect = "OK", budget = 300 },
