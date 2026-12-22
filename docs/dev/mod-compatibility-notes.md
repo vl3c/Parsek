@@ -198,6 +198,7 @@ Parts whose motion or glow runs on the mod's own PartModule (todo MOD-PART-MODUL
 | `ModuleDeployableEngine` | nothing | clip `ShroudOpen` opens on the recorded ignition, closes on the shutdown |
 | `ModuleMultiStateEngine` | nothing | clip `OpenJet` / `ReverseThrust` moves when the other engine mode starts |
 | `WBIPropSpinner` | nothing | rotor and disc turn while the engine runs; the disc replaces the blades from 30% recorded power |
+| `ModuleSystemHeatResourceAnimator`, `RadioactiveStorageContainer` (nuclear fuel containers) | nothing | fuel and waste lamps coloured by the amounts in the snapshot; a transfer during the recording is not followed |
 | `ModuleAdjustableLeg` | nothing | each leg stands at its saved `LegExtension` |
 
 Recording. Both recorders cache the table's modules where they cache engines (`ModPartModulePoll.Cache`) and poll them each physics frame; a vessel without one has no cache and pays one null check, so stock recordings are unchanged. A state between the two ends (EXTENDING, BROKEN) writes nothing. A family is a stock module's where the part has one. Otherwise every deploy module is recorded under its own module index, and of the other families (shroud, light, glow, and the spin) the part's first module. A habitat's own state replaces a `ModuleAnimateGeneric` on the same part. A module without the expected field logs `Mod part module <name> on '<part>' ... has no <field>` once (Warn, rate-limited) and is not recorded.

@@ -1586,6 +1586,8 @@ namespace Parsek
             BuildNozzleGlows(prefab, partNode, modelRoot, modelNode.transform, cloneMap,
                 ref heatInfo, lightInfo, colorChangerInfos, throttleGlowDrivers, persistentId, partName);
 
+            ApplyResourceLamps(prefab.partInfo?.partConfig, partNode, modelNode.transform, persistentId, partName);
+
             // A mod module's other clips and hidden objects, after everything whose material clones
             // they reuse.
             if (hasModPartModules)
