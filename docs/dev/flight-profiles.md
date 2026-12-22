@@ -29,7 +29,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 ## Never used by any lane
 
-- Seam verbs (of 77 implemented): `CleanVessel`, `RaceCommand`
+- Seam verbs (of 78 implemented): `CleanVessel`, `RaceCommand`, `RaceSetup`
 - Dimension values (2 of 255 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
 - In-game test categories (8 of 171 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`, `RaceMode`, `RaceRivalLane`
 
@@ -463,7 +463,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 ## Lanes per timeline operation
 
-Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `InvokeRewind` / `ReFlyRevert`; revert `RevertToLaunch` / `ReFlyRevert`; reload a non-boot `LoadGame`; save `SaveGame`; warp `WarpToUT` (physics-warp with `ladder`); time-jump `TimeJump`; scene-change `ExitToSpaceCenter` / `GoToEditor` / `LaunchFromEditor` / a reload with `scene`; vessel-switch `SimulateStockSwitchClick` / `CycleVessel` / `AlarmJump`; new-game `NewGame`.
+Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `InvokeRewind` / `ReFlyRevert`; revert `RevertToLaunch` / `ReFlyRevert`; reload a non-boot `LoadGame`; save `SaveGame`; warp `WarpToUT` (physics-warp with `ladder`); time-jump `TimeJump`; scene-change `ExitToSpaceCenter` / `GoToEditor` / `LaunchFromEditor` / a reload with `scene`; vessel-switch `SimulateStockSwitchClick` / `CycleVessel` / `AlarmJump`; new-game `NewGame` / `RaceSetup`.
 
 | operation | lanes | families |
 |---|---|---|
@@ -833,6 +833,7 @@ Lanes per family (rows) per timeline operation (columns).
 | SafeWriteCrash | 1 | ST 1 |
 | CleanVessel | - | - |
 | RaceCommand | - | - |
+| RaceSetup | - | - |
 
 ## Lanes per in-game test category
 
