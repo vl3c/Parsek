@@ -182,8 +182,18 @@ namespace Parsek
                 return true;
             if (double.IsNaN(adjustedUT) || double.IsInfinity(adjustedUT))
                 return true;
-            double activationStartUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(holder);
-            return adjustedUT <= activationStartUT + PlaybackScopeTracker.ActivationToleranceSeconds;
+            return RewindLandsBeforeFlight(holder, adjustedUT);
+        }
+
+        /// <summary>
+        /// True when a rewind whose playhead lands on <paramref name="adjustedUT"/> lands at or
+        /// before the start of <paramref name="rec"/>'s flight (activation start, within the scope
+        /// tolerance). False for an unknown landing UT.
+        /// </summary>
+        internal static bool RewindLandsBeforeFlight(Recording rec, double adjustedUT)
+        {
+            return rec != null && adjustedUT <= PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(rec)
+                + PlaybackScopeTracker.ActivationToleranceSeconds;
         }
 
         /// <summary>

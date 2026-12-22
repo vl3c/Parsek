@@ -2074,6 +2074,10 @@ namespace Parsek
                 }
             }
 
+            // The dock marks of a docking this load undid go with it, before the holds below read
+            // which vessel each recording hands on.
+            ClearDockMarksUndoneByLoad(refinedLoadKind, node, recordings);
+
             // Reconcile spawn state after all restore + strip operations (#168).
             // If a recording's SpawnedVesselPersistentId points to a vessel that was
             // stripped, reset the PID so the vessel can be re-spawned at the correct time.

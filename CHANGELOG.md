@@ -158,6 +158,8 @@ Not released yet.
   even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
 - **A ship you switched back to and flew on now ends its old recording where you took over,**
   keeps its crew alive and comes back after a rewind. (PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE)
+- **A ship you docked with in a flight you then reverted comes back after a later rewind,** also in
+  saves where it was already missing. (DOCK-MARK-SURVIVES-UNDONE-DOCK)
 - **A nearby ship you only switched to for a look goes on being recorded** after a quickload or a
   scene change, so its later landing is in the replay. (LOOK-AT-SHIP-STOPS-ITS-RECORDING)
 - **Flying a ship from the Tracking Station or Space Center now keeps the timeline's rules:** a

@@ -416,6 +416,7 @@ C:int.TryParse
 A:LastAppliedResourceIndex
 C:RestorePersistedTerminalAbandon
 C:RestorePersistedSpawnedDebrisGone
+C:ClearDockMarksUndoneByLoad
 A:flightStateForReconcile
 C:ReconcileSpawnStateAfterStrip
 C:CollectSurvivingVesselIdentities

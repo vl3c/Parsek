@@ -74,11 +74,12 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## DOCK-MARK-SURVIVES-UNDONE-DOCK: dock with an earlier mission's ship, undo it with a revert or F9, and after a later rewind that ship never comes back [FILED 2026-12-22 from the project review, finding GAP1-2; rewind, docking, high]
+## ~~DOCK-MARK-SURVIVES-UNDONE-DOCK: dock with an earlier mission's ship, undo it with a revert, and after a later rewind that ship never comes back~~ DONE 2026-12-22 (project review GAP1-2; rewind, docking; xUnit `ParsekScenarioOnLoadStepOrderTests.UndoneDocking`, `OptimizerMergeAnchorRetagTests`; OWES a flight)
 
-- Cause: the dock writes `TerminalSpawnSupersededByRecordingId` on the committed ship at once. The in-session load restores the other spawn fields from the save but not this one (`ParsekScenario.cs`, about 1965-2070), so the mark names a recording that is gone, and the next save keeps it.
-- Proof: test `GAP1-2` (revert and F9, both red).
-- Fix (S): read a mark whose recording no longer exists as no mark (do not rewrite the committed row; a held or unreadable recording still counts as existing), and add the `LoadReconcilePolicy` row. Trap: when the save has no mark but the recording it names is still committed, keep it, or two ships appear.
+- Correction: F9 and the pause-menu Load never had the bug (they load cold and rebuild the rows from the save). A stock revert, a Re-Fly start and a Discard Re-fly had it.
+- Built: `TreeCommitService.ClearDanglingTerminalSpawnSupersedeMarks` drops a mark whose recording exists nowhere (committed or inert) when the loaded world is older than the docking. The in-session loads read that from the save's own row carrying no mark (`ParsekScenario.ClearDockMarksUndoneByLoad`), a plain rewind from landing before the marked ship's flight (`ClearDockMarksUndoneByRewind`), which also heals a mark a save already holds. Log: `is no longer superseded by`.
+- Not built as filed ("a mark whose recording is gone is no mark"): a Discard in flight does not undo the docking, the joined ship stays in the world, and that rule would put a second ship beside it. The optimizer's merge now re-points a mark to the recording that absorbed the one it named, so a merge never looks like an undone docking.
+- Owed: dock to an earlier mission's ship, Revert to Launch, rewind to that earlier mission, and expect the ship back at the end of its flight.
 
 ---
 

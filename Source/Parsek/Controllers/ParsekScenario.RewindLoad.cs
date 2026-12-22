@@ -132,6 +132,56 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Drops the dock marks of a docking this load undid (todo DOCK-MARK-SURVIVES-UNDONE-DOCK).
+        /// A docking marks the committed ship it absorbs in memory at once, and these loads keep
+        /// the committed rows from memory, so the mark outlived the docking and the ship never
+        /// spawned again. A docking is undone when the loaded save's own rows do not carry the mark
+        /// yet. The undone flight's stashed tree does not count as holding the marking recording:
+        /// the load drops it. A Discard Re-fly reads the rewind point's save (its node is the
+        /// session's last persistent one). Other kinds do nothing: a cold load rebuilds the rows
+        /// from the save, and an in-session scene change undoes nothing.
+        /// </summary>
+        internal static int ClearDockMarksUndoneByLoad(
+            LoadKind kind, ConfigNode node, IReadOnlyList<Recording> recordings)
+        {
+            if (kind != LoadKind.StockRevert && kind != LoadKind.QuickloadFlight
+                && kind != LoadKind.ReFlyStart && kind != LoadKind.DiscardReFly)
+                return 0;
+            RewindSpawnScope.RewindSaveInventory saved = kind == LoadKind.DiscardReFly
+                ? RewindContext.PeekPendingRestoredWorldInventory(RewindSpawnScope.RestoredWorldContextDiscardReFly)
+                : null;
+            if (saved == null)
+                saved = RewindSpawnScope.RewindSaveInventory.FromScenarioNode(node, null);
+            if (!saved.HasParsekScenario)
+                return 0;
+            return TreeCommitService.ClearDanglingTerminalSpawnSupersedeMarks(
+                recordings, IsRecordingHeldByCommittedHistory,
+                rec => !saved.SupersedeMarkedRecordingIds.Contains(rec.RecordingId),
+                "OnLoad " + kind);
+        }
+
+        /// <summary>
+        /// The plain rewind's pass of <see cref="ClearDockMarksUndoneByLoad"/>: its node is the
+        /// persistent save, so the clock decides. A ship whose flight starts at or after
+        /// <paramref name="adjustedUT"/> is flown again from its start, before any docking with it.
+        /// This also heals a mark an earlier version left behind in the save.
+        /// </summary>
+        internal static int ClearDockMarksUndoneByRewind(IReadOnlyList<Recording> recordings, double adjustedUT)
+        {
+            return TreeCommitService.ClearDanglingTerminalSpawnSupersedeMarks(
+                recordings,
+                id => IsRecordingHeldByCommittedHistory(id) || SwitchSegmentAttempts.IsRecordingHeldByLiveTree(id),
+                rec => RewindSpawnScope.RewindLandsBeforeFlight(rec, adjustedUT),
+                "OnLoad PlainRewind");
+        }
+
+        private static bool IsRecordingHeldByCommittedHistory(string recordingId)
+        {
+            return RecordingStore.IsCommittedRecordingId(recordingId)
+                || InertRecordingTrees.ContainsRecordingId(recordingId);
+        }
+
+        /// <summary>
         /// Puts the committed history the rewind save does not hold
         /// (<see cref="RewindContext.RewindMaterializeRecordingIds"/>, planned before the load by
         /// <see cref="RewindSpawnScope.ResolveRewindMaterializePlan"/>) into replay scope, after
@@ -427,6 +477,8 @@ namespace Parsek
             HandleRewindOnLoadPhaseCollectCleanupData();
 
             HandleRewindOnLoadPhaseResetPlaybackAndProtectSource(recordings);
+
+            ClearDockMarksUndoneByRewind(recordings, RewindContext.RewindAdjustedUT);
 
             HandleRewindOnLoadPhaseStripFutureVessels();
 

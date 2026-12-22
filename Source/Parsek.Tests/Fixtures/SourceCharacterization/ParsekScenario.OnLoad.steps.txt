@@ -413,6 +413,7 @@ call RecorderStateLog.RecState
 phase tree-mutable-state
 call ParsekScenario.ResetTreeRecordingMutableStateForLoad
 phase tree-state-restore
+call ParsekScenario.ClearDockMarksUndoneByLoad
 phase scene-milestones
 call MilestoneStore.RestoreMutableState
 phase limbo-dispatch
@@ -587,6 +588,7 @@ call RecorderStateLog.RecState
 phase tree-mutable-state
 call ParsekScenario.ResetTreeRecordingMutableStateForLoad
 phase tree-state-restore
+call ParsekScenario.ClearDockMarksUndoneByLoad
 phase discard-refly-vessel-holds
 call KerbalsModule.ReadLoadedSaveUT
 call ParsekScenario.ApplyDiscardReFlyVesselHolds
@@ -769,6 +771,7 @@ call ParsekScenario.ResetTreeRecordingMutableStateForLoad
 phase revert-strip
 call ParsekScenario.ReleaseRevertCleanupOutsideFlight
 phase tree-state-restore
+call ParsekScenario.ClearDockMarksUndoneByLoad
 phase revert-vessel-holds
 call KerbalsModule.ReadLoadedSaveUT
 call ParsekScenario.ApplyStockRevertVesselHolds
@@ -952,6 +955,7 @@ call RecorderStateLog.RecState
 phase tree-mutable-state
 call ParsekScenario.ResetTreeRecordingMutableStateForLoad
 phase tree-state-restore
+call ParsekScenario.ClearDockMarksUndoneByLoad
 phase scene-milestones
 call MilestoneStore.RestoreMutableState
 phase limbo-dispatch
@@ -1123,6 +1127,7 @@ call RecorderStateLog.RecState
 phase tree-mutable-state
 call ParsekScenario.ResetTreeRecordingMutableStateForLoad
 phase tree-state-restore
+call ParsekScenario.ClearDockMarksUndoneByLoad
 phase scene-milestones
 call MilestoneStore.RestoreMutableState
 phase limbo-dispatch
