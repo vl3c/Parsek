@@ -260,8 +260,14 @@ namespace Parsek
                     SamplePosition(v);
                 }
 
+                // A surface vessel's orbit runs through the ground, also on an airless body (REC1-5)
+                if (RecordingFinalizationCacheProducer.IsSurfaceTerminalSituation(v.situation))
+                {
+                    ParsekLog.Info("Recorder",
+                        $"Recording started on rails on the surface (sit={v.situation}) - skipping orbit segment");
+                }
                 // Skip orbit segment if below atmosphere — Keplerian orbit ignores drag
-                if (ShouldSkipOrbitSegmentForAtmosphere(v.mainBody.atmosphere, v.altitude, v.mainBody.atmosphereDepth))
+                else if (ShouldSkipOrbitSegmentForAtmosphere(v.mainBody.atmosphere, v.altitude, v.mainBody.atmosphereDepth))
                 {
                     ParsekLog.Info("Recorder",
                         $"Recording started on rails in atmosphere — skipping orbit segment " +

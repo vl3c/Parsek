@@ -1533,6 +1533,7 @@ namespace Parsek
             // Dock target PID: absorbed wins if non-zero (dock may be in later segment)
             if (absorbed.DockTargetVesselPid != 0)
                 target.DockTargetVesselPid = absorbed.DockTargetVesselPid;
+            CarryAbsorbedEndFields(target, absorbed);
 
             // 8. TerminalState: absorbed is the later segment, inherit its terminal state.
             // Routed through the stamp seam: unlike the split/merge sites that build a
@@ -1627,6 +1628,39 @@ namespace Parsek
                 $"(target now has {target.Points.Count} points, {target.TrackSections.Count} sections)");
 
             return absorbed.RecordingId;
+        }
+
+        /// <summary>
+        /// The end-of-flight fields <see cref="MergeInto"/> takes from the absorbed (later) row,
+        /// the mirror of what a split moves to its second half
+        /// (<see cref="TransferTerminalFieldsToSecondHalf"/>,
+        /// <see cref="Recording.MoveEndOfFlightFieldsTo"/>). The end biome and situation text
+        /// name the end itself, so the absorbed row's value replaces the target's even when it
+        /// is blank: the target's own describes the seam.
+        /// </summary>
+        private static void CarryAbsorbedEndFields(Recording target, Recording absorbed)
+        {
+            target.EndBiome = absorbed.EndBiome;
+            target.VesselSituation = absorbed.VesselSituation;
+            if (absorbed.VesselDestroyed)
+                target.VesselDestroyed = true;
+            if (absorbed.SceneExitSituation != -1)
+                target.SceneExitSituation = absorbed.SceneExitSituation;
+            target.MaxDistanceFromLaunch = Math.Max(target.MaxDistanceFromLaunch, absorbed.MaxDistanceFromLaunch);
+            if (!string.IsNullOrEmpty(absorbed.TerminalSpawnSupersededByRecordingId))
+                target.TerminalSpawnSupersededByRecordingId = absorbed.TerminalSpawnSupersededByRecordingId;
+            if (absorbed.TransferTargetVesselPid != 0)
+            {
+                target.TransferTargetVesselPid = absorbed.TransferTargetVesselPid;
+                target.TransferKind = absorbed.TransferKind;
+            }
+            int windows = target.AppendRouteConnectionWindowsFrom(absorbed);
+            ParsekLog.Verbose("Optimizer",
+                $"MergeInto: end fields carried target={target.RecordingId} absorbed={absorbed.RecordingId} " +
+                $"endBiome='{target.EndBiome ?? "<none>"}' situation='{target.VesselSituation ?? "<none>"}' " +
+                $"destroyed={target.VesselDestroyed} " +
+                $"transferTarget={absorbed.TransferTargetVesselPid.ToString(CultureInfo.InvariantCulture)} " +
+                $"routeWindows=+{windows.ToString(CultureInfo.InvariantCulture)}");
         }
 
         /// <summary>
@@ -1797,14 +1831,17 @@ namespace Parsek
                 {
                     double t = (splitUT - before.ut) / (after.ut - before.ut);
                     float tf = (float)t;
-                    // NOTE: Longitude is linearly lerped here. This does not handle the 360/0
-                    // wraparound edge case, but adjacent adaptive-sampled points should never
-                    // straddle the antimeridian — the sampling interval is far too short.
+                    // A Relative section's flat point holds metres, not degrees: no wrap there.
+                    bool relative = original.TrackSections[sectionIndex].referenceFrame == ReferenceFrame.Relative
+                        || (sectionIndex > 0
+                            && original.TrackSections[sectionIndex - 1].referenceFrame == ReferenceFrame.Relative);
                     boundaryPoint = new TrajectoryPoint
                     {
                         ut = splitUT,
                         latitude = before.latitude + (after.latitude - before.latitude) * t,
-                        longitude = before.longitude + (after.longitude - before.longitude) * t,
+                        longitude = relative
+                            ? before.longitude + (after.longitude - before.longitude) * t
+                            : TrajectoryMath.LerpLongitudeDegrees(before.longitude, after.longitude, t),
                         altitude = before.altitude + (after.altitude - before.altitude) * t,
                         rotation = UnityEngine.Quaternion.Slerp(before.rotation, after.rotation, tf),
                         velocity = UnityEngine.Vector3.Lerp(before.velocity, after.velocity, tf),
@@ -1850,6 +1887,7 @@ namespace Parsek
             // transient insertion to preserve permanent -> transient seed order.
             InsertTransientStateSeeds(transientStateSeeds, second.PartEvents, splitUT);
             ForwardPermanentStateEvents(original.PartEvents, second.PartEvents, splitUT);
+            SeedRemovedInventoryParts(original.PartEvents, second.PartEvents, splitUT);
 
             // 4. Partition SegmentEvents by UT. A part the kerbal still holds at the cut is
             // re-stated at the cut on the second piece (HeldPartTrack, design section 4.14).
