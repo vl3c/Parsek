@@ -580,6 +580,64 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(expected, RouteAnalysisEngine.CameFromOpenDock(open, Sides(carrier, new uint[] { 7 })));
         }
 
+        // catches: a pair read as never parted although a part of the ship is on the other side of
+        // the later dock (it left a module on the station and the station was flown back to it).
+        [Theory]
+        [InlineData(new uint[] { 2, 5, 6 }, new uint[] { 1 }, true)]
+        [InlineData(new uint[] { 1, 5, 6 }, new uint[] { 7 }, false)]   // the control: another vessel
+        [InlineData(new uint[] { 1, 5, 6 }, null, false)]               // the later dock's far side unread
+        public void CameFromOpenDock_PartOfTheShipOnTheOtherSide_Parted(uint[] carrier, uint[] far, bool expected)
+        {
+            RouteConnectionWindow open = Sides(new uint[] { 1, 2 }, new uint[] { 5, 6 });
+            Assert.Equal(expected, RouteAnalysisEngine.CameFromOpenDock(open, Sides(carrier, far)));
+        }
+
+        // The ship (T and a module) docks at the station and leaves the module there, so its undock
+        // cannot be booked: the module is on the station's side. The station then flies the re-dock.
+        // catches: the route offered with its one stop at the player's own ship, paid by the station.
+        [Fact]
+        public void ModuleLeftOnTheStation_StationFliesTheRedock_IsRefusedNotAStopAtTheShip()
+        {
+            const uint module = 101u;
+            const uint shipPid = 7000u;
+            RouteConnectionWindow a = Window("w-a", 9001u, 201u, 100.0, double.NaN, 500.0, 0.0, 0.0, 500.0);
+            a.TransportPartPersistentIds = new List<uint> { T, module };
+            ConfigNode ship = Snapshot(T);
+            ConfigNode station = Snapshot(201u, module);
+            Assert.False(RouteProofCapture.CompleteRouteConnectionWindowAtUndock(a, 200.0, ship, station));
+            Assert.False(a.IsComplete);
+
+            RouteConnectionWindow b = Window("w-b", shipPid, T, 300.0, 400.0, 500.0, 400.0, 0.0, 100.0);
+            b.TransportPartPersistentIds = new List<uint> { 201u, module };
+            BranchPoint redock = Bp("bp-dockB", BranchPointType.Dock, 300.0, "stationLeg", "dockedB");
+            redock.ParentRecordingIds.Add("shipLeg");
+            RecordingTree tree = Tree("dockedB", new[]
+                {
+                    Rec("root", 0.0, 100.0),
+                    Rec("dockedA", 100.0, 200.0, "bp-dockA", window: a),
+                    Rec("shipLeg", 200.0, 300.0, "bp-undockA"),
+                    Rec("stationLeg", 200.0, 300.0, "bp-undockA"),
+                    Rec("dockedB", 300.0, 400.0, "bp-dockB", window: b),
+                },
+                Bp("bp-dockA", BranchPointType.Dock, 100.0, "root", "dockedA"),
+                Bp("bp-undockA", BranchPointType.Undock, 200.0, "dockedA", "shipLeg", "stationLeg"),
+                redock);
+
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
+
+            Assert.True(r.Status == RouteAnalysisStatus.UntrackedCargoGain,
+                $"{r.Status} stop at {r.Stops?[0].EndpointAtDock.VesselPersistentId}");
+            Assert.Equal("w-a", r.ConnectionWindow.WindowId);
+        }
+
+        private static ConfigNode Snapshot(params uint[] parts)
+        {
+            var vessel = new ConfigNode("VESSEL");
+            foreach (uint part in parts)
+                vessel.AddNode("PART").AddValue("persistentId", part.ToString());
+            return vessel;
+        }
+
         // catches: an open window with no part lists of its own read as proof of anything.
         [Fact]
         public void CameFromOpenDock_OpenWindowWithoutParts_CannotBeRuledOut()
