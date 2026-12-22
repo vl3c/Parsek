@@ -388,9 +388,16 @@ namespace Parsek.Tests
         [InlineData("C:\\Sync\\.\\x", false)]
         [InlineData("\\\\?\\C:\\Sync", false)]
         [InlineData("C:\\Sync\\a:b", false)]
+        [InlineData("C:\\Sync\\{race", false)]
+        [InlineData("C:\\Sync\\race}", false)]
+        [InlineData("/home/{vera}/race", false)]
         public void SharedFolderLocations(string path, bool ok)
         {
             Assert.Equal(ok, RacePathRules.CheckRoot(path));
+            // A folder the setup accepts must survive its own settings file.
+            if (ok)
+                Assert.True(RaceCfgText.TryParse(System.Text.Encoding.UTF8.GetBytes(
+                    RaceManifestCodec.KeySharedFolderPath + " = " + path + "\n"), out _, out string reason), reason);
         }
     }
 }

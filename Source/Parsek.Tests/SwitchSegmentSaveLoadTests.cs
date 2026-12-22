@@ -192,7 +192,7 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", ".."));
             string scenarioPath = Path.Combine(projectRoot,
                 "Source", "Parsek", "Controllers", "ParsekScenario.cs");
-            string source = ParsekScenarioSourceFiles.ReadText(scenarioPath);
+            string source = SourceScanText.StripCSharpComments(ParsekScenarioSourceFiles.ReadText(scenarioPath));
 
             // Save: SWITCH_SEGMENT_SESSION removed and re-emitted.
             Assert.Contains(

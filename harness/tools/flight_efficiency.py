@@ -220,6 +220,11 @@ def collect(dirs: List[str], since: Optional[str], scenarios: List[str],
             result = None
         if result is None:
             notes.append("no result json: overhead rows unknown")
+        elif result.get("sharedBoot"):
+            # Its KSP.log opens with a boot this lane may not have paid for.
+            skipped.append({"runId": rid, "dir": c["dir"],
+                            "reason": "flew in a shared boot (run.py --shared-boot)"})
+            continue
         mjson = _read_json(c["missionJson"]) if c.get("missionJson") else None
         if c.get("missionJson") and not isinstance(mjson, dict):
             notes.append("mission.json unreadable")

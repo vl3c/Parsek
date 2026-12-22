@@ -62,6 +62,19 @@ namespace Parsek
             return Directory.Exists(dir) && Directory.GetFiles(dir, MarkerFileName + "*").Length > 0;
         }
 
+        /// <summary>
+        /// A later start may still put the save back from this folder's return point: its marker is
+        /// in phase Ready or Restoring and no recovery gave it up (6.4). An unreadable marker is no:
+        /// the recovery keeps it and restores nothing from it.
+        /// </summary>
+        internal static bool WillBePutBack(string root, string folder, string saveDir)
+        {
+            RewatchMarker marker = string.IsNullOrEmpty(folder) ? null : ReadMarker(PointDirFor(root, folder));
+            return marker != null
+                && (marker.Phase == RewatchMarkerPhase.Ready || marker.Phase == RewatchMarkerPhase.Restoring)
+                && !IsSkipped(saveDir, marker);
+        }
+
         // ------------------------------------------------------------------ marker I/O
 
         internal static void WriteMarker(string pointDir, RewatchMarker marker)

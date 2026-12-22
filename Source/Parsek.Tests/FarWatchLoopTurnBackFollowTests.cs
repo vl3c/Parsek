@@ -18,7 +18,7 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            return File.ReadAllText(Path.Combine(root, Path.Combine(parts)));
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, Path.Combine(parts))));
         }
 
         private static string Body(string src, string signature)

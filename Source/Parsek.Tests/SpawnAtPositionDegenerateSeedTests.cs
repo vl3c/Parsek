@@ -140,8 +140,8 @@ namespace Parsek.Tests
         {
             string repoRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string text = System.IO.File.ReadAllText(System.IO.Path.Combine(
-                repoRoot, "Source", "Parsek", "Controllers", "VesselSpawner.cs"));
+            string text = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(
+                repoRoot, "Source", "Parsek", "Controllers", "VesselSpawner.cs")));
             int start = text.IndexOf("public static uint SpawnAtPosition(", StringComparison.Ordinal);
             Assert.True(start >= 0, "SpawnAtPosition not found");
             int reseed = text.IndexOf("OrbitReseed.FromWorldPosAndRecordedVelocity(", start, StringComparison.Ordinal);

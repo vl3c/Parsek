@@ -143,7 +143,7 @@ namespace Parsek
         /// <para>
         /// Tested via <c>LateUpdateSplineDispatchTests</c> — every gate's
         /// failure branch and both successful FrameTag paths are exercised
-        /// without standing up a real <see cref="GhostPosEntry"/> or Unity's
+        /// without standing up a real <see cref="ParsekFlightPlaybackLane.GhostPosEntry"/> or Unity's
         /// LateUpdate (which xUnit cannot drive).
         /// </para>
         /// </summary>

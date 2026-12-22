@@ -85,7 +85,7 @@ namespace Parsek.Tests
             foreach (string path in files)
             {
                 Assert.True(File.Exists(path), "capture-path file missing: " + path);
-                string code = StripComments(File.ReadAllText(path));
+                string code = StripComments(SourceTextCache.ReadAllText(path));
                 foreach (string token in Forbidden)
                     if (code.IndexOf(token, StringComparison.Ordinal) >= 0)
                         hits.Add(Path.GetFileName(path) + ": " + token);

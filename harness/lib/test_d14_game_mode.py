@@ -44,7 +44,6 @@ Stdlib only; no KSP, no network. ASCII only. Runnable with::
 import glob
 import os
 import sys
-import tomllib
 import unittest
 
 import hlib
@@ -62,6 +61,7 @@ import harvest_bdock_station as harvest  # noqa: E402
 # A module import, not `from test_hlib import ...`: binding the TestCase class here
 # would make discovery run its cells a second time under this module.
 import test_hlib  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 PENDING_FIXTURE_LANES = test_hlib.SharedShipsManifestTests.PENDING_FIXTURE_LANES
 
@@ -70,8 +70,7 @@ def _load_specs():
     """Every committed scenario spec as (path, parsed dict), sorted by path."""
     out = []
     for path in sorted(glob.glob(os.path.join(SCENARIOS_DIR, "*.toml"))):
-        with open(path, "rb") as fh:
-            out.append((path, tomllib.load(fh)))
+        out.append((path, load_toml(path)))
     return out
 
 
@@ -160,9 +159,7 @@ class D14GameModeTableIsHonest(unittest.TestCase):
     """The mapping itself: the three registry values, and no guessing."""
 
     def test_the_table_covers_exactly_the_registry_game_mode_values(self):
-        with open(os.path.join(HARNESS_ROOT, "coverage", "registry.toml"),
-                  "rb") as fh:
-            registry = tomllib.load(fh)
+        registry = load_toml(os.path.join(HARNESS_ROOT, "coverage", "registry.toml"))
         d14 = set(registry["D14"]["values"])
         self.assertEqual(hlib.D14_GAME_MODE_VALUES, d14 & hlib.D14_GAME_MODE_VALUES)
         self.assertEqual({"sandbox", "career", "science-mode"},

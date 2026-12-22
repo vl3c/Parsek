@@ -103,12 +103,13 @@ namespace Parsek.Tests
             int earlyUpdate = walk.IndexOf("UpdateNozzleGlows(state, currentUT);", StringComparison.Ordinal);
             Assert.True(early > 0 && earlyUpdate > early && earlyUpdate < loop);
             string loopReset = Source("GhostPlaybackLogic.Visibility.cs");
-            Assert.True(loopReset.IndexOf("RestartNozzleGlows(state);", StringComparison.Ordinal)
-                > loopReset.IndexOf("ApplyHeatState(state, coldEvt, HeatLevel.Cold);", StringComparison.Ordinal));
+            int coldHeat = loopReset.IndexOf("ApplyHeatState(state, coldEvt, HeatLevel.Cold);", StringComparison.Ordinal);
+            Assert.True(coldHeat >= 0
+                && loopReset.IndexOf("RestartNozzleGlows(state);", StringComparison.Ordinal) > coldHeat);
         }
 
-        private static string Source(string file) => System.IO.File.ReadAllText(System.IO.Path.Combine(
-            AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", file));
+        private static string Source(string file) => SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
+            AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", file)));
 
         #region Rate and level
 

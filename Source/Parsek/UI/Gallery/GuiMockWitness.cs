@@ -407,10 +407,7 @@ namespace Parsek.UI.Gallery
             List<MissionProfileRow> rows = mock.Profile != null ? mock.Profile.Rows : null;
             if (rows == null) return;
             for (int i = rows.Count - 1; i >= 0 && into.Count < MaxWitnesses; i--)
-            {
                 Add(into, rows[i].Element);
-                Add(into, rows[i].Result);
-            }
         }
 
         // ----- shared -----

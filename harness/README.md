@@ -482,6 +482,13 @@ in `docs/dev/todo-and-known-bugs.md`), and what `run.py` does about them:
   `instance-locked`): the verifiers never judge a flight with stale rules. Log:
   `[Build] tests prebuild ok wall=...` or `tests prebuild REFUSED ...` with the
   build output tail.
+- **Focused discovery.** `dotnet test --filter` still discovers every test of
+  `Parsek.Tests` (52,500 of them, most of the 17 to 18 s a verifier took in December
+  2026). `analyze-recordings.ps1`, `validate-ksp-log.ps1` and `inject-recordings.ps1`
+  therefore set `PARSEK_TEST_ONLY_CLASS` to the one class they run, and
+  `Source/Parsek.Tests/TestShardFramework.cs` discovers only that class (an unknown
+  name fails the run). They also pass `RunConfiguration.TreatNoTestsAsError=true`: a
+  filter that matches nothing used to exit 0.
 - **Analyzer and log validation run concurrently** once prebuilt
   (`hlib.verifiers_may_overlap`): with `-NoBuild` the two `dotnet test` runs share
   no build outputs, and the analyzer writes only under the produced save's
@@ -1835,7 +1842,7 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 
 **kRPC ports.** Each profile owns a block of 20 ports: stock-minimal 50000,
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
-50100, modded-realchute 50120; copy k uses
+50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2140,7 +2147,9 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-compat`, then `modded-restock`, then `c1-career` (V's career mirror, whose
   only lanes sit on an operator-local fixture), then `steam-mirror` (a permanent copy of V's
   Steam install with all its mods), then `modded-realchute` (modded-restock plus RealChute,
-  operator lane PP-16 only); inside that, spec file order. A test pins that every
+  operator lanes PP-16 / PP-17 only), then `modded-parts` (modded-restock plus the pinned part
+  mods, operator part parity lanes only), then `modded-planets` (modded-compat plus Outer Planets
+  Mod, operator lane OPM-1 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
@@ -2195,6 +2204,29 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   ends with `plan=<file> whole-run=[...]`: the latest verdict per plan lane
   across every invocation of that plan, plus `pending=N of M`. That last field
   is the one to read after a resume.
+
+### Several lanes in one KSP process (`run.py --shared-boot`)
+
+`run.py --shared-boot[=N]` (default off; N is the most lanes per boot, default 8, 2 to 20) flies
+eligible lanes that need the same boot in one KSP process, so only the first pays the boot. It
+works with `--lease`; it is refused with `--slot`, `--hold` and `--serial-verify`.
+
+- **Which lanes.** `python tools/shared_boot_plan.py [--per-boot N] [--tier T] [--list]` prints the
+  lanes that may share, why each other lane may not, and the boots saved. The rules are
+  `lib/sharedboot.py` (`ineligible_reason`, `boot_key`). A new seam verb makes its lanes
+  `verb-undecided` (they fly alone and a unit cell reds) until it is put in `SHARED_VERBS` or
+  `SOLO_VERBS` there.
+- **Order.** The eligible lanes fly first, grouped by boot; every other lane follows, alone.
+- **Reading a result.** A `PASS` row that carries `sharedBoot` (`boot`, `index`, `after`) counts like
+  any other. Anything else from a shared boot is written as `INVALID` subkind `shared-boot-refly`,
+  `mode = "shared-boot-provisional"`: no counter, index or coverage reader takes it, and the lane
+  flies again alone at the end of the selection. The flight alone is the lane's verdict. The log
+  line `shared-boot re-flight ... LEAK SUSPECT` names a lane that was red only in the shared boot:
+  read its `sharedBoot.after` list, and file what leaked.
+- **Its KSP.log** is the boot, one `[harness-shared-boot]` line, then only that lane's part.
+- `flight_efficiency.py` leaves these runs out, and their `wallSeconds` holds no boot.
+
+Design, traced scenarios and risks: `docs/dev/plans/plan-harness-shared-boot.md`.
 
 ### Parallel runs (`tools/parallel_runner.py`)
 
@@ -2907,6 +2939,8 @@ python tools/run_index.py trend <LANE> [--last 10]    # verdict, wall, warnings,
 python tools/run_index.py health-regressions          # report-only, see below
 python tools/run_index.py health-build                # lane-health.json from an existing index
 python tools/run_index.py lanes-for (--module M | --subsystem TAG) [--min-lines 5]
+python tools/run_index.py race-leaks                  # exit 1 when a single-player lane logs a race line,
+                                                      # or when no such lane was read
 python tools/run_index.py publish --index F [--health F] --repo DIR --remote R --branch metrics [--dir flights]
 python tools/run_index.py fetch --repo DIR --remote R --branch metrics [--dir flights] --out F [--health-out F]
 ```
@@ -2923,6 +2957,18 @@ error of it: one boot or scene load writes a few one-shot lines of most modules,
 so without a floor every lane matches (all 578 for Logistics on the real
 archive). It prints how many lanes fell under the floor; `--min-lines 0` lists
 them all. The default is a guess, not yet calibrated on the real archive.
+
+`race-leaks` holds single player to its contract with the multiplayer race
+(`design-competitive-multiplayer.md` 15.8): a lane without the tag `race` logs no
+race line but the gate's `Gate: not a race save reason=no-mark ...`, which every
+save with no race mark writes once per scene. It reads `lane-health.json` (each
+lane's latest PASS), prints how many single-player lanes it read, and exits 1 naming
+each lane that logged another, or when it read none. The race
+tags are the ones a race folder (`RaceCore`, `RaceExport`, `RaceWorld`) writes and
+the `Race...` ones other mod code writes, from `scripts/arch/log_tags.json`; the
+in-game tests' own tags do not count. A single-player lane therefore hosts no race
+test category: RACE-20 does. A health file an older tool wrote does not count the
+gate's lines apart and reads every one as a leak: run `health-build` first.
 
 Where it is published (owner ruling 2026-11-12): the `metrics` branch, the one
 CI's `metrics` job appends `metrics.jsonl` to, with the flight results kept apart
@@ -3752,7 +3798,9 @@ inventory = "clear"                  # and empty both containers
   would mean two different things and the tokens derived from it would be
   underivable). An amount above `maxAmount` is a SPEC ERROR and aborts; it is never
   clamped, because a silent cap makes every derived token wrong while the run stays
-  green.
+  green. The words `"full"` and `"empty"` in place of a number write EVERY tank of that
+  resource (to its own `maxAmount`, or 0), so they also serve a multi-tank vessel
+  (IR-6b's two stations).
 * `partResources` - the per-tank form for a vessel carrying a resource in more than
   one tank: an array of `{ part = "<PART name>", resources = { <Resource> = <amount> } }`.
   `part` is the PART node's `name =` exactly as the save writes it (dot form) and must
@@ -3768,7 +3816,9 @@ inventory = "clear"                  # and empty both containers
   bytes).
 * `fill = { part = "<partName>", slots = N }` - CLONE a `STOREDPART` node ALREADY
   PRESENT IN THIS SAVE into EVERY FREE SLOT of every `ModuleInventoryPart` on the
-  vessel. See the section below; it is a separate key, composable with `inventory`.
+  vessel. `part` may list several names separated by bare commas, dealt in turn over
+  the free slots (RVR-22). See the section below; it is a separate key, composable
+  with `inventory`.
 * `situation = "LANDED"` - rewrite a PRELAUNCH vessel's own `sit` to LANDED and
   nothing else, so `DriveVessel` (which drives only a LANDED or SPLASHED vessel) can
   drive a rover a rollout left PRELAUNCH. "LANDED" is the only value and PRELAUNCH
@@ -4177,6 +4227,8 @@ added here in the same commit.
 
 `CommittedBatchTallySourceSyncTests` walks `Source/Parsek` to keep each spec's pinned `BATCH_COMPLETE v1 total=N ... skipped=S` tally in step with the C# `[InGameTest]` attributes it counts - adding an in-game test to ANY category a committed spec pins reds locally (since the 2026-09-07 multi-category lanes LT-1 / LT-2 that is nearly every category, `MultiCategoryBatchWiringGroupTests` reds alongside for a constituent of those two), and an attribute spelling the parse does not model also reds.
 
+`test_shared_boot.SeamLiteralTests` reads four files under `Source/Parsek/TestCommands/` for the `FlushAndQuit stay=` argument and the three log lines the shared boot cuts KSP.log at (`recv id=`, `flushandquit: saved=`, `flushandquit stay=menu: main menu settled`).
+
 `test_doc_spec_sync.py` reads `docs/dev`.
 
 `test_the_c_sharp_writer_still_emits_pointcount` reads `Source/Parsek/Recording/RecordingTreeRecordCodec.cs` (the `pointCount` key it writes is the ONLY source for `[expectations.recordings.points]`).
@@ -4192,6 +4244,8 @@ added here in the same commit.
 `BootStallWatchdogTests.test_receipt_marker_is_the_csharp_receipt_literal` reads `Source/Parsek/TestCommands/TestCommandDiagnostics.cs` so `hlib.SEAM_RECEIPT_MARKER` stays the seam's `recv id=` receipt line the boot watchdog's main-menu phase waits for (reword it and every healthy boot reads as a main-menu hang).
 
 `test_ledger_optional.MilestoneCaptureParseTests.test_the_pattern_tracks_the_csharp_literal` reads `Source/Parsek/GameActions/GameStateRecorder.Handlers.cs` so `hlib.MILESTONE_AWARD_LINE_RE` stays the `Milestone enriched:` line an optional ledger award's capture side reads (reword it and every optional award reds as booked on one side only).
+
+`test_runindex.RaceLeakTests.test_the_idle_line_is_the_one_the_gate_writes` reads `Source/Parsek/Controllers/ParsekRaceBoot.cs` and `Source/Parsek/RaceCore/RaceGate.cs` for the race gate's `Gate: not a race save reason=no-mark ...` line (reword it and `race-leaks` names every single-player lane). RACE-20 pins the same line; xUnit `SinglePlayerInertnessTests` matches that lane's patterns against it.
 
 `UnityStackScanTests.test_quit_markers_are_the_literals_the_mod_writes` reads `Source/Parsek/TestCommands/ParsekTestCommandAddon.cs` and `Source/Parsek/InGameTests/InGameTestRunner.cs` for the `flushandquit: Application.Quit` / `autorun exit: teardown+export complete` literals `hlib.UNITY_QUIT_MARKERS` matches (reword either and `afterQuit` silently reads 0 on every run).
 
@@ -4233,6 +4287,12 @@ python -m unittest discover -s lib -q
 python -m unittest discover -s provision -q
 python -m unittest discover -s missions/lib -q
 ```
+
+A `lib` test that reads a committed spec reads it through `lib/_fixture_corpus.py`
+(`load_toml`, `scenario_names`): the file is parsed once per test process and every
+caller gets its own copy. A module that drives `run.py` or a tool over the whole spec
+set shares the same cache with `share_toml(run)` in its `setUpModule`. A loop over a
+discovered set asserts that the set is not empty.
 
 Stdlib only (no pytest, no third-party deps) on the BASE interpreter: the
 mission shells lazy-import krpc inside their connect function, so all three

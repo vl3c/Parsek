@@ -472,7 +472,7 @@ namespace Parsek.Tests
             var compRoots = MissionCompositionBuilder.Build(structure);
 
             // No exclusions -> every committed member present at its full range.
-            var full = MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+            var full = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, compRoots, committed, new HashSet<string>(), null, out _, out _);
             Assert.Equal(new[] { 0, 1, 2, 3 }, full.Keys.OrderBy(k => k).ToArray());
             Assert.Equal(0.0, full[0].StartUT);
@@ -482,7 +482,7 @@ namespace Parsek.Tests
             // start-trimmed to the decouple (30) - exactly what the loop builder spans, so the
             // period cell / watch target now see the trimmed set too.
             var excluded = new HashSet<string> { "L", "probe", "bob" };
-            var trimmed = MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+            var trimmed = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, compRoots, committed, excluded, null, out _, out int skipped);
             Assert.Equal(new[] { 0, 2 }, trimmed.Keys.OrderBy(k => k).ToArray());
             Assert.Equal(30.0, trimmed[0].StartUT);   // L start-trimmed to the decouple, not 0
@@ -578,7 +578,7 @@ namespace Parsek.Tests
             var structure = MissionStructureBuilder.Build(tree);
             var view = MissionThroughLineBuilder.Build(structure);
             var compRoots = MissionCompositionBuilder.Build(structure);
-            var windows = MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+            var windows = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, compRoots, committed, new HashSet<string>(), null,
                 out int vesselWindowCount, out _);
             Assert.Equal(2, vesselWindowCount); // transport through-line + payload branch

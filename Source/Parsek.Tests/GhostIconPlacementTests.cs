@@ -114,8 +114,8 @@ namespace Parsek.Tests
         [Fact]
         public void BranchTable_CoversEveryClassifierReason()
         {
-            string src = File.ReadAllText(Path.Combine(
-                RepoRoot(), "Source", "Parsek", "Patches", "GhostOrbitLinePatch.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                RepoRoot(), "Source", "Parsek", "Patches", "GhostOrbitLinePatch.cs")));
             int start = src.IndexOf("internal static LineBranchDecision ClassifyLineBranch(", StringComparison.Ordinal);
             int end = src.IndexOf("internal static class GhostOrbitArcCheck", StringComparison.Ordinal);
             Assert.True(start > 0 && end > start);
@@ -682,12 +682,12 @@ namespace Parsek.Tests
         [Fact]
         public void DrivePrefix_ReturnsTrueOnlyForNonGhostsAndTheReverseDriver()
         {
-            string src = File.ReadAllText(Path.Combine(
-                RepoRoot(), "Source", "Parsek", "Patches", "GhostOrbitLinePatch.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                RepoRoot(), "Source", "Parsek", "Patches", "GhostOrbitLinePatch.cs")));
             int start = src.IndexOf("static bool Prefix(OrbitDriver __instance", StringComparison.Ordinal);
             int end = src.IndexOf("internal static bool IsFiniteVector(", StringComparison.Ordinal);
             Assert.True(start > 0 && end > start);
-            string prefix = StripComments(src.Substring(start, end - start));
+            string prefix = src.Substring(start, end - start);
             Assert.Equal(3, Regex.Matches(prefix, @"return\s+true\s*;").Count);
             int reverse = prefix.IndexOf("if (__instance.reverse) return true;", StringComparison.Ordinal);
             int reapply = prefix.IndexOf("GhostIconPlacedWriter.TryReapplyPlaced(", StringComparison.Ordinal);

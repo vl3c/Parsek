@@ -16,8 +16,9 @@ Stdlib only; ASCII only; no em dashes.
 import importlib.util
 import os
 import re
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 HARNESS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILDER = os.path.join(HARNESS_ROOT, "tools", "build_refly_a_recorded_end_spawn.py")
@@ -59,8 +60,7 @@ def _live_pids(text):
 
 
 def _lane_steps():
-    with open(FW16, "rb") as fh:
-        return tomllib.load(fh)
+    return load_toml(FW16)
 
 
 class EndSpawnFixtureTests(unittest.TestCase):

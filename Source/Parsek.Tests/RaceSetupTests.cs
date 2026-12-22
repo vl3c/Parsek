@@ -173,6 +173,17 @@ namespace Parsek.Tests
             Assert.StartsWith("file-not-readable race.cfg:", Refused(r => { }, i => i.ParsekVersion = "1//2"));
         }
 
+        // No accepted name is known to change; the comparison is for one nobody thought of.
+        [Fact]
+        public void ANameThatReadsBackDifferent_IsRefusedByName()
+        {
+            string reason;
+            Assert.True(RaceCreatePlan.IsSame("name", "a b", "a b", out reason));
+            Assert.Null(reason);
+            Assert.False(RaceCreatePlan.IsSame("name", "a\u00a0b", "a b", out reason));
+            Assert.Equal("differs:name", reason);
+        }
+
         [Fact]
         public void EveryAcceptedName_ReadsBackAsTyped()
         {
@@ -376,6 +387,28 @@ namespace Parsek.Tests
             Assert.Equal("folder-not-written io:IOException left-behind", Run(save, shared));
             Assert.True(shared.Undone);
             Assert.Equal("discard", save.Steps.Last());
+        }
+
+        // The game stops dead after the race mark (no shared file yet) or after the shared player.cfg.
+        [Theory]
+        [InlineData(0, null)]
+        [InlineData(1, "folder-has-players")]
+        public void WhatACrashLeaves_IsARaceSaveWithNoRaceInTheFolder(int sharedFiles, string createAgain)
+        {
+            var whole = new InMemoryRaceFolder();
+            var save = new FakeSave();
+            RaceCreatePlan plan = RaceCreatePlanTests.Plan();
+            string reason;
+            Assert.True(ParsekRaceSetup.Run(plan, save, whole, out reason), reason);
+            var crashed = new InMemoryRaceFolder();
+            foreach (string path in whole.Writes.Take(sharedFiles))
+                crashed.Files[path] = whole.Files[path];
+
+            Assert.Equal("no-race:not-found",
+                RaceSession.Open(plan.Link, save.Folder).Runtime.ReadStatus(crashed).Folder);
+            Assert.Equal(createAgain, RaceFolderCheck.CheckForCreate(crashed, 20));
+            crashed.Files.Clear();
+            Assert.Null(RaceFolderCheck.CheckForCreate(crashed, 20));
         }
 
         [Fact]
