@@ -24,8 +24,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 185 |
 | seam-only lanes | 732 |
-| LIVE-PROVEN date in status row | 794 |
-| no LIVE-PROVEN date | 123 |
+| LIVE-PROVEN date in status row | 795 |
+| no LIVE-PROVEN date | 122 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -78,7 +78,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | FFC | 1 | - | - | 1 | - | - | 1 |
 | FGV | 1 | - | - | 1 | - | - | 1 |
 | FLG | 2 | - | 2 | - | - | - | 2 |
-| FLY | 7 | - | 6 | 1 | - | - | 6 |
+| FLY | 7 | - | 6 | 1 | - | - | 7 |
 | FORGE | 10 | - | - | 10 | - | 9 | 5 |
 | FRM | 6 | - | - | 6 | - | - | 6 |
 | FW | 34 | - | - | 34 | - | - | 34 |
@@ -451,7 +451,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 623 | 152 | 549 | RF 31, FW 29, RW 28, V 28, QL 26, B 25, PP 25, EVA 23 +133 |
+| Kerbin | 623 | 152 | 550 | RF 31, FW 29, RW 28, V 28, QL 26, B 25, PP 25, EVA 23 +133 |
 | Mun | 101 | 15 | 91 | RW 24, FW 8, V 8, B 5, CS 5, MRW 5, RSQ 5, SOI 5, CT 4 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -1452,7 +1452,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FLY-4-alarm-jump-from-ts | nightly | eva2-lko-crewed | seam | Kerbin | vessel-switch | - | LIVE-PROVEN 2026-11-20 |
 | FLY-5-alarm-jump-from-ksc | nightly | eva2-lko-crewed | seam | Kerbin | vessel-switch | - | LIVE-PROVEN 2026-11-20 |
 | FLY-6-ts-fly-optimizer-chain | nightly | duna-ike-recorded | seam | Duna, Ike | vessel-switch | - | LIVE-PROVEN 2026-11-30 |
-| FLY-7-ts-fly-slow-load | operator | eva2-lko-crewed | seam | Kerbin | vessel-switch | - | FLOWN RED 2026-12-22 on 6889e9293e, FIXED... |
+| FLY-7-ts-fly-slow-load | operator | eva2-lko-crewed | seam | Kerbin | vessel-switch | - | LIVE-PROVEN 2026-12-22 |
 
 ### FORGE (10)
 

@@ -354,7 +354,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## ~~FLY-INTENT-EXPIRES-ON-SLOW-LOAD: when a load takes over 10 seconds, Fly on a ship no mission owns may record nothing [FILED 2026-12-22 from the project review, finding FLT-4; flight entry, medium on slow installs]~~ DONE 2026-12-22 (branch `claude/review-slow-load-fly`; xUnit; FLY-7 red on the old code, its green flight owed)
+## ~~FLY-INTENT-EXPIRES-ON-SLOW-LOAD: when a load takes over 10 seconds, Fly on a ship no mission owns may record nothing [FILED 2026-12-22 from the project review, finding FLT-4; flight entry, medium on slow installs]~~ DONE 2026-12-22 (branch `claude/review-slow-load-fly`; xUnit; FLY-7 red on the old code, green on the fix)
 
 - Cause: `StockActionIntentMarker` dropped the Fly click after 10 s of real time, and nothing else arms a recording for a ship in orbit.
 - No lane or doc says how long click to flight takes on a real install; `ageS=` on `intent kept-armed on OnLoad` and on `cleared: ... reason=...` prints it.
@@ -363,13 +363,7 @@ Small items, listed only here ("once" = read once, not checked again):
 - What the limit was for: a click that starts no flight (stock's Tracking Station Fly on an object that is not Owned only posts a message) must not be picked up by a later one. Real time was a stand-in for that, wrong both ways: a fast player could still carry such a click into the next load.
 - Built: `StockActionIntentLoadTie` ties a Fly click to the one FLIGHT load it starts. Every stock Fly control starts it in the frame of the click, so a click with no load in its frame, any other scene load after it, and a later flight load all drop it; the load itself has no limit. The 10 s now run from that flight's `onFlightReady`, where only a tree restore is left to wait for. A marker read from a file counts only inside its own load. The map Switch-To is unchanged (consumed inside its click, 2 s). `StockActionIntentLoadTieTests`.
 - First version flown red on 068c145b2 (FLY-7 and FLY-1): it learned that the load ran from `__runOriginal` in a Harmony postfix, which is always false there, so every click was dropped. It now hears it from `HighLogic_LoadScene_Outcome_Patch` (entry MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS).
-- Flight owed: FLY-7 green (`cleared: ... reason=consumed-into-segment ageS=<15 or more>`), with FLY-1 to FLY-6 as guards.
-
-- Cause: `StockActionIntentMarker` (about 85) drops the Fly click after 10 s of real time, and nothing else arms a recording for a ship in orbit.
-- Checked 2026-12-22: the code path is real, but no lane or doc says how long click to flight takes on a real install, so it is not proven that it ever happens. The intent lines now print it: `ageS=` on `intent kept-armed on OnLoad` and on `cleared: ... reason=...`.
-- Read again after PRs 3419 to 3428: still reachable. The age is checked at `ParsekScenario.OnLoad` and again at the consume; only a ship in orbit or in the air is hit (a landed one starts recording at its take-off, click or not).
-- Flight: lane `FLY-7-ts-fly-slow-load` (FLY-3 with the flight load held 15 s by the test command, `loadStallSeconds`), flown RED 2026-12-22 on 6889e9293e as expected: `cleared: ... action=TrackingStationFly ... reason=stale-intent ageS=<over 15>` and 0 recordings. It proves the rule, not that a player's load takes that long: for that, read `ageS=` on `intent kept-armed on OnLoad` in a steam-mirror log.
-- If proven: start the clock at the load (S). Arming the first-change watch at every flight entry would also start recordings on plain loads, so not that.
+- Flown green 2026-12-22 on cf155c340: FLY-7 (`cleared: ... reason=consumed-into-segment ageS=17.9`), with FLY-1 to FLY-6, S0.8, S0.14 and S0.16 as guards.
 
 ---
 
