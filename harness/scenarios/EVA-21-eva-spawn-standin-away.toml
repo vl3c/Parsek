@@ -1,8 +1,15 @@
 schema = 1
 id = "EVA-21-eva-spawn-standin-away"
-# NIGHTLY (seam lane on a recorded fixture). AUTHORED 2026-12-22, NEVER FLOWN: every token
-# below is read from the source and from EVA-7's / RR-1's measured logs, not from a flight of
-# this lane. The flight owed by todo CREWLESS-EVA-SPAWN.
+# NIGHTLY (seam lane on a recorded fixture). FLOWN TWICE 2026-12-22, NOT YET GREEN (todo
+# CREWLESS-EVA-SPAWN), both reds real; the green flight is owed on the snapshot rule below.
+#   b4815247f (no fix): `stand-in 'Mitcal Kerman' for reserved 'Jebediah Kerman' is Assigned`,
+#   the seat left empty in PART[0], then `Vessel spawned for #9 "Jebediah Kerman" ...
+#   sit=LANDED`. The save holds a spacewalk vessel with nobody in it; Jeb is Available.
+#   1e6a1877c (first fix): the seat emptied by the same line, then `Spawn ABANDONED
+#   (RespawnVessel) for EVA rec=...`. That fix asked the recording's evaCrewName, which is set
+#   only when a kerbal leaves a ship already being recorded; here the recording starts on Jeb
+#   outside and has none. The rule now reads the snapshot (every part is a kerbalEVA).
+# The two UTs of ACT 2 and ACT 3 fit on both flights.
 #
 # THE STORY (ordinary play): a kerbal's EVA is recorded and committed, the player rewinds to
 # before it, so the kerbal is held and his stand-in takes his place. The stand-in flies another
@@ -22,7 +29,7 @@ id = "EVA-21-eva-spawn-standin-away"
 #          the SPH: the editor's own auto-assign seats Jeb first and CrewAutoAssignPatch swaps
 #          the held Jeb for his stand-in, who is then Assigned. Back to the Space Center.
 #   ACT 3  warp to UT 1350, then 1x past the EVA's end.
-# If a first flight finds the EVA's end already passed when ACT 2 is over (the kerbal then comes
+# If a flight finds the EVA's end already passed when ACT 2 is over (the kerbal then comes
 # back in FLIGHT and no `Snapshot swap: stand-in ... is Assigned` line prints), raise the two
 # UTs; that is a lane defect, not a Parsek one.
 #
@@ -90,7 +97,7 @@ allowedAnomalies = []
 # placed-part member. The Kerbal X is not recorded.
 count = { min = 11, max = 11 }
 
-# Report-only until the first flight: Jeb once (himself), the placed part, the kept capsule and
+# Report-only until the first green flight: Jeb once (himself), the placed part, the kept capsule and
 # the stand-in's ship.
 [expectations.recordings.structure]
 vesselNames = { "Grand Slam Passive Seismometer" = 1, "Jebediah Kerman" = 1, "#autoLOC_501232" = 1, "Kerbal X" = 1 }

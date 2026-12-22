@@ -373,8 +373,19 @@ namespace Parsek.Tests
             Assert.Equal("Barton Kerman", crew[0]);
         }
 
+        private static ConfigNode EvaSnapshot(string kerbal)
+        {
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddValue("type", "EVA");
+            ConfigNode part = snapshot.AddNode("PART");
+            part.AddValue("name", "kerbalEVA");
+            part.AddValue("crew", kerbal);
+            return snapshot;
+        }
+
         // catches: the one seat of an EVA kerbal emptied because his stand-in is flying another
-        // ship, which left an EVA with nobody in it to load (CREWLESS-EVA-SPAWN).
+        // ship, which left an EVA with nobody in it to load (CREWLESS-EVA-SPAWN). The rule reads
+        // the snapshot alone: lane EVA-21's recording has no EvaCrewName.
         [Theory]
         [InlineData(ProtoCrewMember.RosterStatus.Assigned)]
         [InlineData(ProtoCrewMember.RosterStatus.Dead)]
@@ -382,12 +393,11 @@ namespace Parsek.Tests
         public void SwapReservedCrewInSnapshot_EvaKerbal_KeepsHisSeatWhenTheStandInIsAway(
             ProtoCrewMember.RosterStatus? standIn)
         {
-            var snapshot = new ConfigNode("VESSEL");
-            snapshot.AddNode("PART").AddValue("crew", "Jebediah Kerman");
+            ConfigNode snapshot = EvaSnapshot("Jebediah Kerman");
             var replacements = new Dictionary<string, string> { { "Jebediah Kerman", "Barton Kerman" } };
 
             int result = CrewReservationManager.SwapReservedCrewInSnapshot(
-                snapshot, replacements, name => standIn, out int cleared, keepOriginalWhenStandInBlocked: true);
+                snapshot, replacements, name => standIn, out int cleared);
 
             Assert.Equal(0, result);
             Assert.Equal(0, cleared);
@@ -401,15 +411,29 @@ namespace Parsek.Tests
         [Fact]
         public void SwapReservedCrewInSnapshot_EvaKerbal_AvailableStandInStillSwaps()
         {
-            var snapshot = new ConfigNode("VESSEL");
-            snapshot.AddNode("PART").AddValue("crew", "Jebediah Kerman");
+            ConfigNode snapshot = EvaSnapshot("Jebediah Kerman");
             var replacements = new Dictionary<string, string> { { "Jebediah Kerman", "Barton Kerman" } };
 
             Assert.Equal(1, CrewReservationManager.SwapReservedCrewInSnapshot(
                 snapshot, replacements, name => ProtoCrewMember.RosterStatus.Available,
-                out int cleared, keepOriginalWhenStandInBlocked: true));
+                out int cleared));
             Assert.Equal(0, cleared);
             Assert.Equal("Barton Kerman", Assert.Single(CrewReservationManager.ExtractCrewFromSnapshot(snapshot)));
+        }
+
+        // Mirror: a kerbal in an external seat of a ship is ship crew; his seat is still emptied.
+        [Fact]
+        public void SwapReservedCrewInSnapshot_KerbalInAShipsExternalSeat_IsStillLeftEmpty()
+        {
+            ConfigNode snapshot = EvaSnapshot("Jebediah Kerman");
+            snapshot.AddNode("PART").AddValue("name", "roverBody.v2");
+            var replacements = new Dictionary<string, string> { { "Jebediah Kerman", "Barton Kerman" } };
+
+            CrewReservationManager.SwapReservedCrewInSnapshot(snapshot, replacements,
+                name => ProtoCrewMember.RosterStatus.Assigned, out int cleared);
+
+            Assert.Equal(1, cleared);
+            Assert.Empty(CrewReservationManager.ExtractCrewFromSnapshot(snapshot));
         }
 
         [Fact]

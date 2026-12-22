@@ -181,14 +181,32 @@ namespace Parsek.Tests
                 $"{file}: crew pass={crewPass} refusal={refusal} load={load}");
         }
 
+        // Lane EVA-21's shape, through the crew passes of the Space Center spawn in their order:
+        // the recording started with the kerbal already outside (no EvaCrewName), he is reserved,
+        // and his stand-in is Assigned aboard another ship.
+        // catches: the kerbal's seat emptied because the rule asked the recording, not the snapshot.
         [Fact]
-        public void Wiring_SpaceCenterSpawn_KeepsTheEvaKerbalInHisSeat()
+        public void RecordingStartedOnEva_StandInAway_TheKerbalHimselfReachesTheLoad()
         {
-            string source = ControllerSource("ParsekKSC.cs");
-            int start = source.IndexOf("private static void SpawnAtKscEnd(", StringComparison.Ordinal);
-            int isEva = source.IndexOf("bool isEva = !string.IsNullOrEmpty(rec.EvaCrewName);", start, StringComparison.Ordinal);
-            int keep = source.IndexOf("keepOriginalWhenStandInBlocked: isEva", start, StringComparison.Ordinal);
-            Assert.True(start >= 0 && isEva > start && keep > isEva, "the Space Center crew swap does not pass isEva");
+            Recording eva = Eva("eva-21", null);
+            eva.VesselName = "Jebediah Kerman";
+            Assert.True(string.IsNullOrEmpty(eva.EvaCrewName));
+            ConfigNode node = Snapshot(new[] { "kerbalEVA", "Jebediah Kerman" });
+
+            Assert.Equal(0, CrewReservationManager.SwapReservedCrewInSnapshot(node,
+                new Dictionary<string, string> { ["Jebediah Kerman"] = "Mitcal Kerman" },
+                name => name == "Mitcal Kerman" ? ProtoCrewMember.RosterStatus.Assigned : (ProtoCrewMember.RosterStatus?)null,
+                out int cleared));
+            Assert.Equal(0, cleared);
+            Assert.Equal(0, VesselSpawner.RemoveDuplicateCrewFromSnapshotCore(node,
+                new Dictionary<string, string> { ["Mitcal Kerman"] = "\"Kerbal X\" (pid=7)" }));
+
+            Assert.False(VesselSpawner.TryRefuseCrewlessEvaSpawn(node, eva, "RespawnVessel"));
+            Assert.False(eva.SpawnAbandoned);
+            Assert.Equal("Jebediah Kerman", Assert.Single(CrewReservationManager.ExtractCrewFromSnapshot(node)));
+            // The line lane EVA-21 requires.
+            Assert.Contains(logLines, l => l.Contains("Snapshot swap: stand-in 'Mitcal Kerman' for reserved "
+                + "'Jebediah Kerman' is Assigned - 'Jebediah Kerman' keeps his own seat in PART[0]"));
         }
 
         private static string ControllerSource(string file)

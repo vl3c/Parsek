@@ -3073,9 +3073,8 @@ namespace Parsek
             // Null roster (defensive, not expected at KSC): pass a null
             // resolver to keep the legacy blind swap rather than emptying
             // every reserved seat with a misleading "not in roster" reason.
-            // An EVA vessel is the kerbal himself, so his seat is never left empty: when his
-            // stand-in is away he comes back himself, as the in-flight end spawn brings him.
-            bool isEva = !string.IsNullOrEmpty(rec.EvaCrewName);
+            // An EVA vessel is the kerbal himself, so the swap never leaves his seat empty: when
+            // his stand-in is away he comes back himself, as the in-flight end spawn brings him.
             var replacements = CrewReservationManager.CrewReplacements;
             if (replacements.Count > 0)
             {
@@ -3085,8 +3084,7 @@ namespace Parsek
                         ? (Func<string, ProtoCrewMember.RosterStatus?>)null
                         : name => kscRoster[name]?.rosterStatus;
                 int swapped = CrewReservationManager.SwapReservedCrewInSnapshot(
-                    spawnSnapshot, replacements, statusResolver, out int seatsCleared,
-                    keepOriginalWhenStandInBlocked: isEva);
+                    spawnSnapshot, replacements, statusResolver, out int seatsCleared);
                 if (swapped > 0 || seatsCleared > 0)
                     ParsekLog.Info("KSCSpawn",
                         $"Crew swap applied to snapshot for #{recIdx} \"{rec.VesselName}\": " +
@@ -3094,13 +3092,14 @@ namespace Parsek
                 else
                     ParsekLog.Verbose("KSCSpawn",
                         $"Crew swap: {replacements.Count} reservation(s) exist but " +
-                        $"no matches in snapshot for #{recIdx} \"{rec.VesselName}\"");
+                        $"no seat changed in snapshot for #{recIdx} \"{rec.VesselName}\"");
             }
 
             // Correct unsafe snapshot situation before spawning (#169).
             // Same guard as SpawnOrRecoverIfTooClose - prevents on-rails pressure destruction.
             VesselSnapshotOps.CorrectUnsafeSnapshotSituation(spawnSnapshot, rec.TerminalStateValue);
             HashSet<string> excludeCrew = VesselSpawner.BuildExcludeCrewSet(rec);
+            bool isEva = !string.IsNullOrEmpty(rec.EvaCrewName);
             bool isBreakupContinuous = rec.ChildBranchPointId != null && rec.TerminalStateValue.HasValue;
             bool routeThroughSpawnAtPosition = VesselSpawner.ShouldRouteThroughSpawnAtPosition(rec);
             bool useRecordedTerminalOrbit = VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(rec);

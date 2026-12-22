@@ -1591,13 +1591,12 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: true for the snapshot of an EVA kerbal vessel (every part is a kerbal) with no
-        /// kerbal left in it. Such a vessel must never be loaded: stock
-        /// <c>ProtoPartSnapshot.Load</c> and <c>KerbalEVA.OnStart</c> read the first crew member
-        /// without a check. A ship with a kerbal in an external seat has other parts and is not
-        /// one.
+        /// Pure: true for the snapshot of a kerbal on EVA (every part is a kerbal). Read from the
+        /// snapshot, not from the recording's <c>EvaCrewName</c>, which is empty when the
+        /// recording started with the kerbal already outside. A ship with a kerbal in an external
+        /// seat has other parts and is not one.
         /// </summary>
-        internal static bool IsCrewlessEvaSnapshot(ConfigNode snapshot)
+        internal static bool IsEvaVesselSnapshot(ConfigNode snapshot)
         {
             ConfigNode[] parts = snapshot?.GetNodes("PART");
             if (parts == null || parts.Length == 0)
@@ -1607,10 +1606,24 @@ namespace Parsek
                 string name = parts[i].GetValue("name");
                 if (name == null || !name.StartsWith("kerbalEVA", StringComparison.Ordinal))
                     return false;
-                foreach (string crew in parts[i].GetValues("crew"))
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: true for the snapshot of an EVA kerbal vessel
+        /// (<see cref="IsEvaVesselSnapshot"/>) with no kerbal left in it. Such a vessel must
+        /// never be loaded: stock <c>ProtoPartSnapshot.Load</c> and <c>KerbalEVA.OnStart</c> read
+        /// the first crew member without a check.
+        /// </summary>
+        internal static bool IsCrewlessEvaSnapshot(ConfigNode snapshot)
+        {
+            if (!IsEvaVesselSnapshot(snapshot))
+                return false;
+            foreach (ConfigNode part in snapshot.GetNodes("PART"))
+                foreach (string crew in part.GetValues("crew"))
                     if (!string.IsNullOrEmpty(crew))
                         return false;
-            }
             return true;
         }
 
