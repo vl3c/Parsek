@@ -167,6 +167,10 @@ dockSpeedMetersPerSec  = 0.5
 dockTimeoutSeconds     = 900
 dockNoProgressSeconds  = 120
 settleSeconds          = 5
+# The later warp needs the docked pair above the atmosphere. On `2026-12-22_1623` the dock took
+# 457 s, pushed the periapsis from 85 km to 11 km, and both ships broke up in the warp: a
+# flight that did not go right, not a Parsek result, so the mission ends as a flake there.
+minPeriapsisMeters     = 70000
 
 [dimensionsCovered]
 # claw-producer       <- `OnPartCouple producer classified: kind=Grapple`

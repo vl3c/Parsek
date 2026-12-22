@@ -21090,7 +21090,8 @@ def evaluate_rdock_assertions(frames, params: RDockParams, phases_reached=(),
 #                  nearest vessel named dock_target_name, then hand the pair to
 #                  B-DOCK's DOCK phase (MechJeb's docking autopilot), exactly as
 #                  REDOCK does
-#   KG-SETTLE   -> dwell settle_seconds
+#   KG-SETTLE   -> dwell settle_seconds, then (min_periapsis_meters) refuse an orbit
+#                  left too low for the spec's later warp
 #   KG-TERMINAL -> done; the assertions judge
 #
 # The machine never reads what Parsek recorded; the spec's log contract and save
@@ -21228,6 +21229,10 @@ class KlawParams:
     dock_target_name: str = ""
     bdock: BDockParams = field(default_factory=BDockParams)
     settle_seconds: float = 5.0
+    # KG-SETTLE: the lowest periapsis altitude the finished vessel may be left on
+    # (0 = off). A dock that took too long to line up pushes the pair down with its
+    # RCS, and a pair left inside the atmosphere breaks up in the spec's later warp.
+    min_periapsis_meters: float = 0.0
 
 
 def klaw_params_from_dict(params: Dict) -> KlawParams:
@@ -21264,6 +21269,7 @@ def klaw_params_from_dict(params: Dict) -> KlawParams:
         dock_target_name=str(params.get("dockTargetName", "")),
         bdock=bdock_params_from_dict(params),
         settle_seconds=float(params.get("settleSeconds", 5)),
+        min_periapsis_meters=float(params.get("minPeriapsisMeters", 0)),
     )
 
 
@@ -21554,6 +21560,13 @@ def klaw_decide(state: KlawState,
     if state.phase == KLAW_SETTLE:
         if _klaw_elapsed(state, snapshot) < p.settle_seconds:
             return state, []
+        # Written so an unread (NaN) periapsis fails too.
+        if p.min_periapsis_meters > 0 and not (
+                snapshot.periapsis >= p.min_periapsis_meters):
+            return _klaw_flake(state, (
+                "the orbit is too low to go on: periapsis %s m, under %.0f m (the "
+                "approach or the dock pushed it down)"
+                % (_obs_fmt(snapshot.periapsis), p.min_periapsis_meters))), []
         return _klaw_enter(state, KLAW_TERMINAL, snapshot.ut), [_klaw_stop_translation()]
 
     return _klaw_flake(state, "unknown phase"), []

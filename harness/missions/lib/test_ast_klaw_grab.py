@@ -195,7 +195,8 @@ class KlawParamsTests(unittest.TestCase):
              "drillDeploySeconds": 4, "seamTimeoutSeconds": 50, "release": True,
              "releaseTimeoutSeconds": 25, "backoffSeconds": 8, "backoffTranslation": 0.2,
              "coastSeconds": 12, "dockTargetName": "AST Depot",
-             "dockTimeoutSeconds": 700, "settleSeconds": 6}
+             "dockTimeoutSeconds": 700, "settleSeconds": 6,
+             "minPeriapsisMeters": 70000}
         p = mlib.klaw_params_from_dict(d)
         self.assertEqual(
             (p.rock_name, p.arm_event, p.release_event, p.start_settle_seconds,
@@ -205,10 +206,11 @@ class KlawParamsTests(unittest.TestCase):
              p.approach_abort_extra_meters, p.miss_distance_meters, p.hold_seconds, p.drill_seconds, p.drill_part,
              p.drill_deploy_seconds, p.seam_timeout, p.release, p.release_timeout,
              p.backoff_seconds, p.backoff_translation, p.coast_seconds,
-             p.dock_target_name, p.bdock.dock_timeout, p.settle_seconds),
+             p.dock_target_name, p.bdock.dock_timeout, p.settle_seconds,
+             p.min_periapsis_meters),
             ("UnknownComet", "A|B|C", "D|E|F", 1.0, 2.0, 3.0, 44.0, 0.1, 0.1, 0.5, 0.7,
              0.2, 0.3, 0.01, 400.0, 20.0, 3.3, 9.0, 30.0, "RadialDrill", 4.0, 50.0, True,
-             25.0, 8.0, 0.2, 12.0, "AST Depot", 700.0, 6.0))
+             25.0, 8.0, 0.2, 12.0, "AST Depot", 700.0, 6.0, 70000.0))
 
 
 class KlawMachineTests(unittest.TestCase):
@@ -541,6 +543,31 @@ class KlawDockTests(unittest.TestCase):
         out = mlib.evaluate_klaw_assertions([], DOCK_PARAMS, st.phases_reached, st)
         self.assertEqual([(o.name, o.met) for o in out],
                          [("grabbed", True), ("released", True), ("docked", True)])
+
+    def _docked_then(self, params, **last):
+        st = replace(self._coasting_done(), params=params)
+        for f in (_k(207.0, docking_state="Ready", target_set=True, target_distance=150.0),
+                  _k(208.0, docking_state="Ready", target_set=True, target_distance=150.0),
+                  _k(400.0, part_count=14, docking_state="Docked", target_set=True,
+                     target_distance=0.3)):
+            st, _a = mlib.klaw_decide(st, f)
+        self.assertEqual(st.phase, mlib.KLAW_SETTLE)
+        st, _a = mlib.klaw_decide(st, _k(405.0, part_count=14, **last))
+        self.assertTrue(st.done)
+        return st
+
+    def test_a_dock_that_left_the_orbit_too_low_flakes_named(self):
+        floor = replace(DOCK_PARAMS, min_periapsis_meters=70000.0)
+        self.assertIsNone(self._docked_then(floor, periapsis=70000.0).verdict)
+        for low in (69999.0, 11000.0, NAN):
+            with self.subTest(periapsis=low):
+                st = self._docked_then(floor, periapsis=low)
+                self.assertEqual(st.verdict, mlib.MISSION_FLAKE)
+                self.assertEqual(st.flake_phase, mlib.KLAW_SETTLE)
+                self.assertIn("too low", st.flake_reason)
+
+    def test_without_the_key_the_orbit_is_not_judged(self):
+        self.assertIsNone(self._docked_then(DOCK_PARAMS, periapsis=11000.0).verdict)
 
     def test_no_dock_target_flakes_named(self):
         st = self._coasting_done()

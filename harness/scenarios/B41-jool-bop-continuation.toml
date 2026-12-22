@@ -120,7 +120,9 @@ allowedAnomalies = []
 # first reading.
 # RE-PINNED 2026-12-22 (lane review) from {5, 9}: the last archived PASS
 # `2026-11-24_0313` read 6; this window holds on its last 3 PASS runs.
-count = { min = 6, max = 9 }
+# RE-PINNED 2026-12-22 again: split rule v4 also cuts the hop at its burns (the departure, a
+# second burn, the capture). This lane read 9; a hop with one burn more reads 10 (B38).
+count = { min = 8, max = 10 }
 
 [expectations.logContracts]
 # Tree identity, as B38: the restore took B22's tree back, the seam found the
