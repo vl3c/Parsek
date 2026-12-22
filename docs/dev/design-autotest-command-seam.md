@@ -801,6 +801,11 @@ the updates below record how each verb arrived.
 > orbit without changing it, so two stations fall out of step (lock plan step 3, lane LSD-7).
 > Contract below (`#### SetVesselOrbit`).
 
+> Update (RaceCommand, 2026-12-22): one ADDITIVE verb, `RaceCommand action=status`, taking the
+> table to **77 implemented / 4 reserved**: what Parsek knows of the multiplayer race of the loaded
+> save, and the seats of its shared folder (multiplayer R1-08, R1-09). Full contract below
+> (`#### RaceCommand`).
+
 > Update (MenusKey, 2026-12-14): one ADDITIVE verb, `MenusKey op=press|bind|status`, taking the
 > table to **75 implemented / 4 reserved** (CheatTeleport took it to 74). The Parsek menus key
 > pressed as a real key (a posted WM_KEYDOWN / WM_KEYUP read back through Unity's input),
@@ -6184,6 +6189,50 @@ pid vessel body ut sma inc ecc pe ap posDelta settleUT` (`settleUT = ut + 2`). T
 are driver-gate, the arg reasons driver-arg. Pure half `TestCommandSetVesselOrbit`, applier
 `ParsekTestCommandAddon.SetVesselOrbit.cs`, xUnit `TestCommandSetVesselOrbitTests`, mirrored by
 `SetVesselOrbitSourceSyncTests`.
+
+#### RaceCommand (additive; the multiplayer race of the loaded save)
+
+**Why.** A race lane has to read what Parsek made of the save's race mark, this PC's race settings
+and the shared folder without a window to look at.
+
+**Grammar.** `cmd=RaceCommand action=status`. `action=` required (`missing-arg`), exact and
+case-sensitive (`unknown-action`); both are driver-arg. `status` is the only action; `set-folder`
+(T-12) and `sync`, `offline`, `online` (T-19) are planned. The first action that changes anything
+takes the verb off `NonMutatingVerbs` and makes its hlib tail role world-mutating.
+
+**Behavior.** Read-only and SINGLE-PHASE, `RequiresGameLoaded`, default 60 s budget. It reads the
+shared folder's `race.cfg` and each `players/<player id>/player.cfg` once, on the main thread, and
+writes nothing. A save that is no race answers OK with `mark=false`. No path is printed: a path
+holds the player's PC user name.
+
+OK payload, in this order; a field with nothing to say reads `none`:
+
+| Field | When | Value |
+|---|---|---|
+| `action` | always | `status` |
+| `mark` `active` `reason` | always | the race gate's two answers and its reason (`race`, `no-mark`, `inert`, `inactive-mode`, `link-newer`, `link-invalid:<why>`) |
+| `raceId` `playerId` `slot` | with a readable mark | the race mark's ids and this save's site, 0 to 3 |
+| `session` | always | whether a race session is attached; false ends the payload |
+| `race` | session | the race's name from the local `race.cfg` copy |
+| `name` `look` | session | this player's display name and look (0 to 3, -1 unknown) |
+| `lastSync` | session | the stamp of the last sync |
+| `folder` | session | `ok`, `missing` (none named, or its path is not safe), `other-race`, `no-race:<why>` (its `race.cfg` does not read); `missing` and `other-race` end the payload |
+| `players` | only when `players/` cannot be listed | why; ends the payload |
+| `seats` | folder | how many of the four seats are taken |
+| `seat1` .. `seat4` | one per taken seat, in join order | `<player id>,<site>,<look>,<name>`; the name is last and may hold a comma |
+| `ignored` | folder | ids of players who joined a full race at the same moment |
+| `refused` `firstRefused` | folder | player folders whose record does not read, and the first one's `<player id>:<why>` |
+| `freeSlot` `freeLooks` | folder | the site and looks a joiner would get (-1, `none`: all taken) |
+| `seated` | folder | whether this player has a seat |
+| `sameSiteAs` `laterAtSite` | seated | the player on the same site, and whether this one joined later |
+| `settledLook` `lookChanged` | seated | this player's look once clashes are settled, and whether it is not the chosen one |
+| `nameTaken` | folder | whether another seat has this display name |
+
+This player's own seat shows the save's site and the name and look he has now, not the ones of
+his join record. The log line is `racecommand status:` and the same fields as `key=value`. Pure
+half `TestCommandRaceCommand`, applier `ParsekTestCommandAddon.RaceCommand.cs`, xUnit
+`TestCommandRaceCommandTests` and `RaceSessionTests`, mirrored by `RaceCommandSourceSyncTests`
+(`RACECOMMAND_ACTIONS`, `validate_race_command_step`).
 
 #### EvaSeatBoard / EvaSeatLeave (additive; the external command seat, a dismount is an EVA)
 

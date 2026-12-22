@@ -103,6 +103,8 @@ namespace Parsek.Tests
         [InlineData("MenusKey", true)]
         // SetVesselOrbit moves a vessel onto another orbit.
         [InlineData("SetVesselOrbit", true)]
+        // RaceCommand action=status reads the race and logs.
+        [InlineData("RaceCommand", false)]
         // PartParitySweep spawns and removes vessels.
         [InlineData("PartParitySweep", true)]
         public void IsStateMutatingVerb_ClassifiesTheSeamVerbs(string verb, bool expected)

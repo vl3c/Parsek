@@ -4119,6 +4119,36 @@ Gates: `RivalFlightTests`; `TrajectoryRecordingCastGateTests` lists every produc
 over from an earlier piece of the flight, a placed ground part before its first sample). In-game
 cell `RaceRivalLane.RivalFlightFromOwnRecording`, never flown.
 
+## MP-RACE-READ-SIDE: Parsek reads a race's files and its four seats [BUILT 2026-12-22, branch `mp/r1-08-race-read-side`; multiplayer R1-08 and R1-09, design 6.1, 7.3, 7.4, 15.3, 15.7; no player-visible change, nothing writes a race file until R1-10]
+
+What: a save with an active race mark gets a `RaceSession` per scene (`RaceWorld/RaceSession.cs`),
+attached by `ParsekRaceScenario.OnLoad` and detached in its `OnDestroy`. It reads this PC's
+`local.cfg`, the local `race.cfg` copy and, when `local.cfg` does not read, this player's own
+`own/player.cfg` for the name and look. `RaceRuntime` is the facade; its one reader is the seam
+verb `RaceCommand action=status`, which also reads the shared folder's seats (`RaceSlots`,
+`RacePlayerFolders`). A single-player save opens no session and reads no file.
+
+Decided in it:
+
+- **The session follows the gate.** The race host's correction after the load
+  (`ParsekRaceBoot.ReconcileSession`) opens or drops the session too, because Parsek can turn
+  itself off or on after the race module loaded.
+- **Stock's cfg parser never sees a raw file.** `RaceCfgText` checks size, text, layout and depth
+  first: stock takes half a file for a whole one, cuts a value at `//`, splits it at a brace and
+  recurses once per brace. Every refusal has a reason and is logged once per scene.
+- **No name from a file reaches a path unchecked** (`RacePathRules`, `RaceIds`, both on
+  `SafeFileId`), and only a folder named exactly like a player id is opened.
+- **No path is logged or sent over the seam.**
+
+Owed by the writers (R1-10, R1-15): refuse braces, `//`, control characters and more than 64
+characters in a race or display name, and `//` in the shared folder's path (a network share is
+written with backslashes); end every file with a line end, as `ConfigNode.Save` does. By R1-11: a
+refused player folder may be a record still arriving, so its site and look are not free yet.
+
+Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `RaceSlotsTests`,
+`RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
+`RaceCommandSourceSyncTests`. The in-game proof rides on lane RACE-1 (T-13).
+
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 
 `tools/campaign_runner.py` stages each CS lane from the previous lane's fresh save instead of its
