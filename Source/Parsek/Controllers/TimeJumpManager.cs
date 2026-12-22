@@ -357,6 +357,10 @@ namespace Parsek
                             EpochShiftRotatingFrameUnpackHoldFixedUpdates));
                 }
 
+                // Step 1b: ships outside the bubble keep flying their own orbits across the skipped
+                // time; one that changes sphere on the way is carried through the change.
+                CarryUnloadedShipsAcrossJump("epoch-shift", t0, targetUT);
+
                 // Step 2: Set game clock to target UT
                 Planetarium.SetUniversalTime(targetUT);
                 ArmTimeJumpLaunchAutoRecordSuppression("epoch-shift", t0);
@@ -522,6 +526,10 @@ namespace Parsek
                 // Put in-physics vessels on rails temporarily so SetUniversalTime doesn't
                 // cause physics interactions during the jump.
                 var onRailsVessels = PutLoadedVesselsOnRails();
+
+                // Stock only sees the end of the skipped time: an unloaded ship that changes
+                // sphere on the way is carried through the change first.
+                CarryUnloadedShipsAcrossJump("forward", t0, targetUT);
 
                 // Advance UT — orbits propagate naturally (no epoch shift)
                 Planetarium.SetUniversalTime(targetUT);

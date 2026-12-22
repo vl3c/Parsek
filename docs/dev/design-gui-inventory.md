@@ -3,6 +3,18 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-22, ships lost in a clock jump (owner ruling 2026-12-22, todo
+CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI): one screen message joins (3.14, **108** producers, was 107):
+`Lost on the way: <ship> (hit <body>), <ship> with its crew (hit <body>)`, at most five names, then
+`and N more`, one per jump that lost a ship (`TimeJumpManager.CarryUnloadedShipsAcrossJump`). The
+bodies of three existing confirm dialogs (3.12: `ParsekWarpToTimeConfirm` for a forward warp,
+`ParsekFastForwardConfirm`, `ParsekMissionWarpToWindowConfirm`) start with `Will be lost on the way:
+<ship> (hits <body>).` when the jump would lose one (`TimeJumpManager.LossWarningBeforeJump`).
+Warp to Time saves and leaves the flight first, so from flight it counts the ship you fly too and names it first:
+`<ship> with its crew (your ship, hits <body> on its present course)`. When that save fails it stays in flight and says
+`Warp to Time cancelled: the flight could not be saved` (todo WARP-TO-TIME-LEAVES-FLIGHT-UNSAVED). No new
+window, dialog, overlay or control.
+
 SURFACE CHANGE 2026-12-22, player words (todo PLAYER-TEXTS-DEVELOPER-WORDS): wording only. No
 button label changes: `Stash`, `Seal`, `Fly`, `FF`, `Forward`, `Rewind` and the `STASH` row keep
 their names, and the act of putting a row away is called archive everywhere.
@@ -2007,7 +2019,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (107 producers)
+### 3.14 Screen messages (108 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -2067,7 +2079,8 @@ world that changed while the dialog stood: a preview that changes nothing offers
 One has joined (107, 2026-12-13, owner request, `docs/dev/design-far-watch.md` 8.6): the watch
 warp cap message `Cannot warp faster than 100x while <vessel> is ...`
 (`WatchWarpCapController.PostMessage`), one per warp request the cap refuses or per lowering when
-a capped stretch starts, replacing its previous copy.
+a capped stretch starts, replacing its previous copy. One has joined (108, 2026-12-22, owner
+ruling): `Lost on the way: ...` (`TimeJumpManager`), one per clock jump that lost a ship.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -2076,7 +2089,7 @@ a capped stretch starts, replacing its previous copy.
 | Re-Fly / rewind | 12 (`MergeDialog.ReFlyDiscard` 5, `RecordingStore` 2, `ParsekFlight` 1, `RewindInvoker` 2, `RevertInterceptor` 1, `RewindLauncher` 1) | the `RewindLauncher` one is the damaged compressed launch save and the second `RewindInvoker` one the damaged compressed Re-Fly point (one per click each, 2026-12-09) |
 | Stock switch-to interception | 6 (`Patches/MapFocusObjectOnSelectPatch.cs`) | |
 | Ghost click refusals (map + TS) | 10 (`Patches/GhostVesselLoadPatch.cs` 6, `Patches/GhostTrackingStationPatch.cs` 4) | the main REFUSAL surface that is not log-only |
-| Warp / fast-forward | 12 (`WarpToTimeController` 7, `ParsekFlight` 3, `ParsekTrackingStation` 2) | |
+| Warp / fast-forward | 13 (`WarpToTimeController` 7, `ParsekFlight` 3, `ParsekTrackingStation` 2, `TimeJumpManager` 1) | the `TimeJumpManager` one names the ships a clock jump lost (2026-12-22) |
 | Mission Rewatch | 5 (`RewatchSession`, four through `ParsekLog.ReplaceScreenMessage`) | `Preparing the rewatch...` on the press (11.19), the end countdown at 1x (the mission's end or a pause-menu exit, 11.17), `Restoring your save...` on every leave, `Warping to <row> (<body>), T+<time>` when a jump starts (13), and `Next: <vessel> in N` before the camera moves to the next mission vessel (14); the rewatch's failure notices (copy failed, save not put back) predate this count and are not in it |
 | Watch mode | 7 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1, `WatchWarpCapController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01); the watch warp cap message `Cannot warp faster than 1000x while ...` (2026-12-13) |
 | Logistics | 10 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `RouteEndpointPartAdoption`, `UI/LogisticsWindowUI.cs` 2) | `RouteEndpointPartAdoption`: the `Add docked modules` press notice, one per confirmed `Update`, changed or not (owner request 2026-12-12) |

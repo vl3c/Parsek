@@ -598,6 +598,32 @@ namespace Parsek.Tests
             }
         }
 
+        // "written" says whether persistent.sfs now holds the scene being left; the return value
+        // is true after a failed save too, for every destination but MAINMENU.
+        [Theory]
+        [InlineData(false, false, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        public void SafeWritePersistent_Written_IsTrueOnlyAfterARealWrite(
+            bool saveThrows, bool revertPending, bool expectedWritten)
+        {
+            SceneExitInterceptor.PersistentSaveStepForTesting = _ =>
+            {
+                if (saveThrows) throw new IOException("save volume is full");
+            };
+            try
+            {
+                RevertDetector.SetPendingForTesting(revertPending ? RevertKind.Launch : RevertKind.None);
+
+                Assert.True(SceneExitInterceptor.SafeWritePersistent(GameScenes.SPACECENTER, out bool written));
+                Assert.Equal(expectedWritten, written);
+            }
+            finally
+            {
+                RevertDetector.ResetForTesting();
+            }
+        }
+
         [Fact]
         public void SafeWritePersistent_NoRevertPending_StillWritesForEditor()
         {
