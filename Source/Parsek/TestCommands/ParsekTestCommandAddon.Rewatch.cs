@@ -881,6 +881,43 @@ namespace Parsek.TestCommands
             EmitExecutedTerminal(id, seq, verb, "ERROR", null, TestCommandRewatch.TimeoutReason, dequeueHead: true);
         }
 
+        /// <summary>
+        /// LoadGame at the main menu of a save that waits for a crashed rewatch's put-back: the
+        /// verb's own GamePersistence.LoadGame would walk past the gate the player meets, so the
+        /// step presses stock's own Load callback instead (<c>MainMenu.OnLoadDialogFinished</c>,
+        /// where <see cref="MainMenuLoadRewatchGatePatch"/> sits). True when it handled the step:
+        /// refused, or stock is loading the save. Stock's callback sets the current game before it
+        /// returns, and the main menu holds none.
+        /// </summary>
+        private bool TryPressStockLoadOfAWaitingSave(string save, string name)
+        {
+            if (HighLogic.LoadedScene != GameScenes.MAINMENU || name != "persistent" || !RewatchPutBackGate.IsWaiting(save))
+                return false;
+            MainMenu menu = FindObjectOfType<MainMenu>();
+            MethodInfo load = AccessTools.Method(typeof(MainMenu), "OnLoadDialogFinished", new[] { typeof(string) });
+            if (menu == null || load == null)
+            {
+                ParsekLog.Error(Tag, "loadgame stock-load press impossible menu=" + (menu != null) + " method=" + (load != null));
+                SetExecResult("ERROR", null, "load-failed");
+                return true;
+            }
+            HighLogic.CurrentGame = null;
+            load.Invoke(menu, new object[] { save });
+            Game game = HighLogic.CurrentGame;
+            if (game == null)
+            {
+                ParsekLog.Info(Tag, "loadgame stock-load press refused save=" + save + " stillWaiting=" + RewatchPutBackGate.IsWaiting(save));
+                SetExecResult("REJECTED", null, TestCommandLoadGame.RewatchPutBackWaitingReason);
+                return true;
+            }
+            ParsekLog.Info(Tag, "loadgame stock-load press accepted save=" + save + " startScene=" + game.startScene);
+            loadInFlight = true;
+            loadGameSave = save;
+            loadExpectedScene = MapScene(game.startScene);
+            SetExecResult(PendingVerdict, null, null);
+            return true;
+        }
+
         private void RejectRewatch(string reason, string detail)
         {
             ParsekLog.Warn(Tag, "rewatch rejected reason=" + reason + " " + detail);

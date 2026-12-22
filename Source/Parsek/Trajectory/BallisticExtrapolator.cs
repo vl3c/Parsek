@@ -2822,6 +2822,23 @@ namespace Parsek
             return periapsisUT <= endUT + OrbitEpsilon;
         }
 
+        /// <summary>
+        /// Pure: the first UT in [<paramref name="startUT"/>, <paramref name="endUT"/>] where the
+        /// conic comes down through <paramref name="altitude"/> above the body's datum. False when
+        /// it does not, or is already below it at the start.
+        /// </summary>
+        internal static bool TryFindDescentThroughAltitude(
+            OrbitSegment conic, ExtrapolationBody body, double altitude, double startUT, double endUT, out double ut)
+        {
+            ut = double.NaN;
+            if (body == null
+                || !TwoBodyOrbit.TryCreateFromSegment(conic, body.GravitationalParameter, out TwoBodyOrbit orbit)
+                || !TryFindDescendingRadiusCrossingUT(orbit, startUT, endUT, body.Radius + altitude, out double crossingUT))
+                return false;
+            ut = Math.Min(crossingUT, endUT);
+            return true;
+        }
+
         private static bool TryFindDescendingRadiusCrossingUT(
             TwoBodyOrbit orbit,
             double startUT,
@@ -2952,9 +2969,8 @@ namespace Parsek
         // elements by another route entirely and is still a raw-frame (frame-naive
         // longitude) reader - pre-existing, recorded in todo-and-known-bugs.md
         // under Finding A, and NOT covered here.
-        // Known measure-zero divergence: for an EXACTLY equatorial
-        // retrograde eccentric orbit the degenerate-node argPe branch below measures
-        // CCW from +x where KSP flips on direction of motion, yielding 360-argPe.
+        // An exactly equatorial orbit has no node: as in stock the node is +x and the
+        // argument of periapsis runs along the motion, so a retrograde one is not mirrored.
         // Internal (not private) purely so the Kepler core is reachable from
         // Parsek.Tests through InternalsVisibleTo("Parsek.Tests"); see
         // BallisticExtrapolatorKeplerTests.
@@ -3043,6 +3059,9 @@ namespace Parsek
 
                 double argumentOfPeriapsis = 0.0;
                 double trueAnomaly = 0.0;
+                // With no node, LAN is 0 and angles in the plane run along the motion: clockwise
+                // seen from +z when the inclination is 180.
+                double equatorialSense = angularMomentum.z < 0.0 ? -1.0 : 1.0;
 
                 if (eccentricity > OrbitEpsilon)
                 {
@@ -3059,7 +3078,7 @@ namespace Parsek
                         // Equatorial eccentric/hyperbolic orbit: the ascending node is undefined,
                         // so periapsis orientation must come directly from the eccentricity vector.
                         argumentOfPeriapsis = NormalizeAngle(
-                            Math.Atan2(eccentricityVector.y, eccentricityVector.x));
+                            equatorialSense * Math.Atan2(eccentricityVector.y, eccentricityVector.x));
                     }
 
                     trueAnomaly = AcosClamped(Vector3d.Dot(eccentricityVector, position)
@@ -3076,7 +3095,7 @@ namespace Parsek
                 }
                 else
                 {
-                    trueAnomaly = NormalizeAngle(Math.Atan2(position.y, position.x));
+                    trueAnomaly = NormalizeAngle(equatorialSense * Math.Atan2(position.y, position.x));
                 }
 
                 double meanAnomaly;

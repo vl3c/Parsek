@@ -806,7 +806,7 @@ namespace Parsek
             return false;
         }
 
-        private static int CurrentFrameCount()
+        internal static int CurrentFrameCount()
         {
             var ovr = FrameCounterOverrideForTesting;
             if (ovr != null)
