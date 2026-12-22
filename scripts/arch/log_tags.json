@@ -2760,16 +2760,37 @@
   },
   "Race": {
    "levels": {
-    "INFO": 11,
-    "VERBOSE": 2,
-    "WARN": 1
+    "ERROR": 4,
+    "INFO": 14,
+    "VERBOSE": 3,
+    "WARN": 3
    },
    "modules": {
-    "Controllers": 9,
+    "Controllers": 17,
     "RaceCore": 2,
-    "RaceWorld": 3
+    "RaceWorld": 5
    },
-   "sites": 14
+   "sites": 24
+  },
+  "RaceExchangeInGame": {
+   "levels": {
+    "INFO": 1
+   },
+   "modules": {
+    "InGameTests": 1
+   },
+   "sites": 1
+  },
+  "RaceExport": {
+   "levels": {
+    "ERROR": 1,
+    "INFO": 2,
+    "VERBOSE": 1
+   },
+   "modules": {
+    "RaceWorld": 4
+   },
+   "sites": 4
   },
   "RaceLooks": {
    "levels": {
@@ -2782,12 +2803,23 @@
   },
   "RaceModeInGame": {
    "levels": {
-    "INFO": 6
+    "INFO": 7
    },
    "modules": {
-    "InGameTests": 6
+    "InGameTests": 7
    },
-   "sites": 6
+   "sites": 7
+  },
+  "RaceSync": {
+   "levels": {
+    "INFO": 1,
+    "VERBOSE": 2,
+    "WARN": 1
+   },
+   "modules": {
+    "RaceWorld": 4
+   },
+   "sites": 4
   },
   "ReFlySession": {
    "levels": {
@@ -3325,6 +3357,16 @@
     "RaceWorld": 12
    },
    "sites": 12
+  },
+  "RivalStore": {
+   "levels": {
+    "INFO": 2,
+    "VERBOSE": 1
+   },
+   "modules": {
+    "RaceWorld": 3
+   },
+   "sites": 3
   },
   "Route": {
    "helperSites": 1,
@@ -3895,12 +3937,12 @@
     "ERROR": 179,
     "INFO": 470,
     "VERBOSE": 52,
-    "WARN": 437
+    "WARN": 438
    },
    "modules": {
-    "TestCommands": 1138
+    "TestCommands": 1139
    },
-   "sites": 1138
+   "sites": 1139
   },
   "TestHelper": {
    "helperSites": 1,
@@ -3919,16 +3961,16 @@
    "helperSites": 4,
    "levels": {
     "ERROR": 11,
-    "INFO": 476,
+    "INFO": 477,
     "VERBOSE": 237,
     "WARN": 194,
     "mixed": 2
    },
    "modules": {
-    "InGameTests": 919,
+    "InGameTests": 920,
     "TestCommands": 1
    },
-   "sites": 920
+   "sites": 921
   },
   "TestSub": {
    "levels": {
@@ -4234,7 +4276,7 @@
  "totals": {
   "forwarders": 75,
   "nonLiteralSites": 235,
-  "sites": 12621,
-  "tags": 360
+  "sites": 12645,
+  "tags": 364
  }
 }
