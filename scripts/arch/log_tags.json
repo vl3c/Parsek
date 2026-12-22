@@ -2760,16 +2760,17 @@
   },
   "Race": {
    "levels": {
-    "INFO": 11,
-    "VERBOSE": 2,
-    "WARN": 1
+    "ERROR": 4,
+    "INFO": 14,
+    "VERBOSE": 3,
+    "WARN": 3
    },
    "modules": {
-    "Controllers": 9,
+    "Controllers": 17,
     "RaceCore": 2,
-    "RaceWorld": 3
+    "RaceWorld": 5
    },
-   "sites": 14
+   "sites": 24
   },
   "RaceLooks": {
    "levels": {
@@ -3544,6 +3545,15 @@
    },
    "sites": 6
   },
+  "SpaceRaceInGame": {
+   "levels": {
+    "INFO": 1
+   },
+   "modules": {
+    "InGameTests": 1
+   },
+   "sites": 1
+  },
   "SpawnCollision": {
    "levels": {
     "INFO": 13,
@@ -3894,12 +3904,12 @@
     "ERROR": 179,
     "INFO": 470,
     "VERBOSE": 52,
-    "WARN": 437
+    "WARN": 438
    },
    "modules": {
-    "TestCommands": 1138
+    "TestCommands": 1139
    },
-   "sites": 1138
+   "sites": 1139
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4233,7 +4243,7 @@
  "totals": {
   "forwarders": 75,
   "nonLiteralSites": 235,
-  "sites": 12617,
-  "tags": 360
+  "sites": 12629,
+  "tags": 361
  }
 }

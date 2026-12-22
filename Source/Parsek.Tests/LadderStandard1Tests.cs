@@ -90,9 +90,9 @@ namespace Parsek.Tests
         [Fact]
         public void OnlyTheShippedLadderIsKnown()
         {
-            Assert.True(Ladder.IsKnown("standard-1"));
+            Assert.True(RaceLadder.IsKnown("standard-1"));
             foreach (string other in new[] { "standard-2", "Standard-1", "", null })
-                Assert.False(Ladder.IsKnown(other));
+                Assert.False(RaceLadder.IsKnown(other));
         }
     }
 }

@@ -14,7 +14,7 @@ namespace Parsek.InGameTests
             Description = "R4-02: every milestone id of the ladder standard-1 is one stock's progress tree gives a body of this game, under the id the ledger records it by")]
         public void LadderMembersExistInStock()
         {
-            InGameAssert.IsTrue(Ladder.IsKnown(RaceFormat.LadderStandard1), "the ladder new races get is not known");
+            InGameAssert.IsTrue(RaceLadder.IsKnown(RaceFormat.LadderStandard1), "the ladder new races get is not known");
             if (ProgressTracking.Instance == null)
             {
                 InGameAssert.Skip("requires a save with stock's progress tracking");

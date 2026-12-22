@@ -29,7 +29,7 @@ namespace Parsek
     /// The ladders this build can score a race by (design 7.9). A race keeps the ladder it was created
     /// with, so a retune ships as a new table under a new id and never as an edit of a shipped one.
     /// </summary>
-    internal static class Ladder
+    internal static class RaceLadder
     {
         /// <summary>False for a race whose ladder a newer build brought.</summary>
         internal static bool IsKnown(string ladderId)
