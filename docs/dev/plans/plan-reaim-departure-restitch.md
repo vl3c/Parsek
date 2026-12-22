@@ -106,7 +106,7 @@ The options:
 | Launch earlier, repay at the SOI edge | RECOMMENDED. `delta'_N = (delta_N - psiD_N / 360 * day) mod day`, in [0, day). The machinery exists, flies in today's builds and is read by every clock. D_k, the arrival, every arrival hold and every delivery stay where they are. Cost: the ghost stands at the SOI edge up to one day (5.99 h at Kerbin, half that on average), as launch-hold loops do now. |
 | Hold on the pad | Not a different answer. A later launch pushes D_k, or eats the parking time and breaks the parking orbit's phase. "Later by x" is "earlier by a day minus x". |
 | Wait in the parking orbit | Rejected as the absorber. Only whole revolutions keep the orbit continuous: about 30 minutes each, 30 degrees of Kerbin's turn. Any wait between ascent and escape also puts the body-fixed escape burn over the wrong ground. |
-| Launch earlier and leave earlier (no repay) | Looks cleanest and is feasible (six hours move Kerbin 0.25 degrees round the Sun), but D_k stops being `DepartureUTForWindow(k)`, the arrival moves with it, and the resolver window, arrival hold and route clock would each need the same shift. Keep as a later refinement if the wait at the SOI edge bothers anyone. |
+| Launch earlier and leave earlier (no repay) | Looks cleanest and is feasible (six hours move Kerbin 0.84 degrees round the Sun), but D_k stops being `DepartureUTForWindow(k)`, the arrival moves with it, and the resolver window, arrival hold and route clock would each need the same shift. Keep as a later refinement if the wait at the SOI edge bothers anyone. |
 
 Why the clock alone carries the ascent: with the planet psiD further round, everything near the
 planet is the recorded picture turned rigidly by psiD. Data stored as latitude and longitude (ascent,
@@ -125,7 +125,7 @@ One answer for every reader:
 - The turn is applied in one place, `ComputePerLoopLaunchAdvanceSeconds` (`SpanClock.cs:1235`), which
   the capped, overlap and first-instance advances all build on.
 
-Four traps, each a build requirement:
+Five traps, each a build requirement:
 
 1. (Fixed by P1.) The resolver picks the window from the live time WITHOUT the launch advance
    (`TryResolveWindowEntry`, `ReaimPlaybackResolver.cs:469`). While copy N+1 is already launching, it
@@ -144,9 +144,18 @@ Four traps, each a build requirement:
    advance with a full turn would put the ascent off the orbit, so when `phaseAnchorUT - spanEndUT`
    is under one day, window 0 declines (`no-room-before-first`). No fixture that turns is close: the
    least is moho with 434,542 s.
+5. The early-launch branch of `ComputeSpanLoopFrame` runs only when the CURRENT window's advance is
+   above 0 (`GhostPlaybackLogic.SpanClock.cs:1770`). With trap 2 a declined window's advance is exactly
+   0, so when the NEXT window turns, its early launch would be skipped: no ghost until the nominal
+   start, then the ship 90 minutes into its flight at once (traced with advances 0 and 5,400 s), while
+   the countdown (`ComputeNextRelaunchUT`) names the early launch. The branch must also run when the
+   next window's advance is above 0.
 
 The landing room reserve stays as it is and must not be given the launch day for these units: that
-would change the cadence of existing missions and move route cursors. When the cadence has no slack
+would change the cadence of existing missions and move route cursors. The two hold-room checks that
+also add the launch day while the hold is on (the station and landing holds in
+`MissionLoopUnitBuilder.cs`) must read the hold as it was before the turn switched it on, or a tight
+unit loses its arrival hold. When the cadence has no slack
 the existing early second ghost covers the early launch.
 
 ## 4. Both ends in one solve
@@ -198,9 +207,9 @@ keep their names.
 | Stages dropped near the launch planet | turned with the ship | the landing-rider rule (`ResolveLandingTurnRiderBody`), launch body instead of target. Every fixture read has them. Debris on a loop anchor or a live Relative anchor declines, `debris-not-turnable` |
 | Another controlled vessel of the mission with orbits at the launch planet | turned, its orbits after the ship's exit too (duna-one's probe stays at Kerbin, orbits only) | an orbit does not care where the planet stands. Ground or air data there after the exit declines, `launch-data-after-exit`: the advance is repaid by then and that data would sit psiD off the orbit |
 | Dock, undock or station at the launch planet; a supply route loading there | declined, `launch-station` | the live station is where it is. Cargo and delivery are untouched. A route that loads on the pad turns like any mission |
-| Pass by a moon of the launch planet before leaving | declined, `launch-moon` | the moon would not be there after a turn |
+| Pass by a moon of the launch planet before leaving, or a mission whose FIRST recording starts at a moon | declined, `launch-moon` | the moon would not be there after a turn. The rule reads the mission's launch body: the transfer row of a moon launch with a kept Kerbin parking orbit says Kerbin |
 | Mission leaving a solar park | declined, `solar-park` | that path already meets the live launch planet (duna-park) |
-| Launch from a moon | not re-aimed at all today | refused by the single-hop guard (`ReaimClassifier.cs:203`); belongs to S5 |
+| Launch from a moon | straight from the moon: not re-aimed today, refused by the single-hop guard (`ReaimClassifier.cs:203`). With a kept Kerbin parking orbit: re-aimed today, with the moon up to 41 (Minmus) or 9.8 (Mun) of its SOI radii out of place; declined here, `launch-moon` | belongs to S5, `plan-reaim-moon-launch.md` |
 | Moon-to-moon loops | declined, `not-heliocentric` | owner ruling: no per-leg solve inside moon systems |
 | Launch planet that does not turn, or whose day is over 100,000 s | declined, `launch-day` | Moho's day is 1.21 million s: up to 14 days standing at the SOI edge. Kerbin, Duna and Eve pass |
 | Live loop anchor, Drop alignment | `loop-anchor` declines; Drop alignment turns | Drop concerns the target's rotation, not the launch |
@@ -240,7 +249,7 @@ Each is one PR, playback unchanged until P5.
 |---|---|---|
 | P1 (built 2026-12-22, todo REAIM-WINDOW-PICK-IGNORES-EARLY-LAUNCH) | The resolver answers by the drawn copy's cycle: `ResolveForFrame`, `TryResolveWindowSegments` and the piece twins take the cycle, called from `ParsekFlightPlaybackHost.cs:2601` and `:2642` and `GhostMapPresence.OrbitLines.cs:79` to `:175`; the early second ghost asks for its own cycle | primary and secondary in the borrow window get windows N and N+1; before the anchor, window 0; every other frame reads the same entry as before |
 | P2 | The unit decision (section 6) and its log line; plan fields in the window digest; no solve yet | one cell per row of section 6, a census over the fixtures |
-| P3 | The source answers both turns; the advance formula in `ComputePerLoopLaunchAdvanceSeconds`; raw advance exactly 0 on pad-snapped units; the four traps of section 3. No unit carries a nonzero turn yet | every reader gives the same launch time for a fake turn (extend `ArrivalTurnSourceWiringTests`, `RouteLoopClockHoldArgWiringTests`); zero turn is bit-identical on all fixtures |
+| P3 | The source answers both turns; the advance formula in `ComputePerLoopLaunchAdvanceSeconds`; raw advance exactly 0 on pad-snapped units; traps 2 to 5 of section 3. No unit carries a nonzero turn yet | a declined window followed by a turned one launches early and matches the countdown; every reader gives the same launch time for a fake turn (extend `ArrivalTurnSourceWiringTests`, `RouteLoopClockHoldArgWiringTests`); zero turn is bit-identical on all fixtures |
 | P4 | Earlier pieces and dropped stages of the launch side, behind a switch that is off; the map line's anchor for turned launch orbits (the launch twin of `ResolveLandingTurnedMapOrbitSegments`, `GhostMapPresence.OrbitLines.cs:122`) and the flight ghost's recorded launch sections (twin of `TryFindLandingTurnSection`, because a window's own `TrackSections` are empty) | turned conic meets the body-fixed samples at the moved clock, per fixture hand-off |
 | P5 | Switch on: `BuildWindowSegments` calls the live solve, `ReplaceHeliocentricLeg` turns launch-body segments, decline = today | declined windows bit-identical; the fixture table through the resolver; in-game cell beside `OrbitArrivalTurnInGameTest` for the sign on the live frame |
 | P6 | Lanes | below |
@@ -269,7 +278,7 @@ Proving lanes, no new flight needed:
   change only within a step of 600 s. Must show `seam-crossing ... from=Kerbin to=Sun verdict=clean
   ... reaimed=true`, ratio at most 0.005, and `census ... jumps=0 unmeasured=0`. The same step on
   today's build must read `verdict=jump` with ratio about 1: fly that first, it is the control. The
-  census lines are in S4's branch (`SeamCrossingTracker.cs`), not on main yet.
+  census lines are `SeamCrossingTracker.cs` (S4, on main).
 - V12A-eeloo-loop-arrival (window 0, 169 -> 10), a launch-hold unit, and V3R-flight-arrival-reaim
   (duna-direct, 81 -> 1), a pad-snapped one: the same step at their D0. V3R carries the flight side:
   `[ReaimSeam] SEAM` at the Kerbin to Sun change must drop from about 84,000 km to the drawn step.
