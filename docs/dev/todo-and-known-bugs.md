@@ -2114,6 +2114,8 @@ Seen while proving step 2: three optimizer rules no fixture sweep catches when b
 
 Steps 7 to 9 together, whole suite, three shards on the same 4-core cloud box: 860 s of test time to 303 s, 321 s of wall to 116 s, 7.1 GB of peak memory to 3.8 GB. Two shards take 178 s and 3.1 GB, so the PC now runs two (it ran one because two took 6.7 GB against its 6 GB throttle).
 
+2026-12-22, one more: `GhostSeamHandoverTests.Fixtures_TheRefusalsOfEveryPair` ran 13.8 s and then 27.8 s on a busy PC runner and failed PR #3464. It read every fixture's snapshots with their parts to compare 79 pairs; it now reads the snapshots of those pairs only (9.3 s to 4.4 s alone on the 4-core cloud box, same counts asserted).
+
 ---
 
 ## ~~SLOW-TEST-RESTORE-ATTEMPT-SOURCE-READ~~: one source-scan test could run past the 10 s CI budget because it read every mod source file from disk itself [FILED 2026-12-20 from PR #3361's CI; FIXED 2026-12-22, tests only; tests, low]

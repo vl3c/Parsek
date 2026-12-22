@@ -245,12 +245,14 @@ namespace Parsek.Tests
                 ParsekLog.SuppressLogging = true;
                 foreach (string dir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
                 {
-                    // The snapshots are compared whole, so with their parts.
-                    if (!SplitRuleV4Phase0Tests.Load(dir, 0, withoutParts: false)) continue;
+                    if (!SplitRuleV4Phase0Tests.Load(dir, 0, snapshots: false)) continue;
                     foreach (Recording rec in RecordingStore.CommittedRecordings)
                     {
                         Recording pred = RecordingChainQueries.GetChainPredecessor(rec);
                         if (pred == null || !done.Add(pred.RecordingId + ">" + rec.RecordingId)) continue;
+                        // The snapshots are compared whole, so with their parts, and only a pair's own
+                        // two are read: they are nearly all of a fixture load.
+                        SplitRuleV4Phase0Tests.LoadSnapshots(dir, new[] { pred, rec }, withoutParts: false);
                         GhostSeamPairFacts facts = ParsekFlightPlaybackHost.ReadSeamPairFacts(pred, rec);
                         facts.snapshotsEqual = facts.bothHaveStartSnapshots && RecordingSidecarStore.ConfigNodesEquivalent(
                             pred.GhostVisualSnapshot, rec.GhostVisualSnapshot);
