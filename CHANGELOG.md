@@ -167,6 +167,10 @@ Not released yet.
   that station's passes,** meeting the station where it is on every run.
 - **Some looped landings flown straight to another planet no longer jump where they arrive,**
   nor do stages they drop; a moon pass or Sun park keeps the old look. (REAIM-LANDING-ARRIVAL-TURN)
+- **A looped landing that coasts or parks at another planet before it comes down no longer jumps**
+  where the descent starts: it lands on its recorded spot. (REAIM-LATER-PIECE-TURN)
+- **Watching a looped landing on another planet from far away now follows the ship down,** instead
+  of staying behind where it parked. (FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS)
 - **The Mission Log's science hover names a renamed ship by its new name** where data went with
   a part or moved to another ship. (MISSION-LOG-SCIENCE-HOVER-OLD-NAME)
 - **The Timeline no longer shows a Separation row each time you switch to a ship;** a staging
@@ -253,6 +257,8 @@ Not released yet.
   ships carry on along their orbits. (FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS)
 - **A time jump treats your other ships like time warp:** they no longer miss a planet or moon, and
   one that hits it is lost, with a warning and a message. (CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI)
+- **Warp to Time pressed in flight keeps your flight as it is** instead of going back to the last
+  autosave. (WARP-TO-TIME-LEAVES-FLIGHT-UNSAVED)
 
 ### Supply routes
 

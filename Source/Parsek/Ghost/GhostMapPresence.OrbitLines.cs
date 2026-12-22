@@ -89,10 +89,10 @@ namespace Parsek
             // A later piece of the turned arrival's vessel line (W1 step D): only on a unit whose
             // piece set is switched on (both switches ship off); else the recorded list, unchanged.
             Parsek.Reaim.LaterPieceSet pieces = unit.ReaimPlan.Value.LaterPieces;
-            if (pieces != null && pieces.SwitchOn && unit.TransferMemberSegments != null
+            if (pieces != null && pieces.SwitchOn && unit.LaterPieceTransferSegments != null
                 && Parsek.Reaim.ReaimPlaybackResolver.Shared.TryResolvePieceWindowSegments(
-                    unit.ResolveReaimMemberKey(unit.TransferMemberRecordingId, unit.TransferMemberSegments),
-                    unit.TransferMemberSegments, recordingId, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
+                    unit.ResolveReaimMemberKey(unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments),
+                    unit.LaterPieceTransferSegments, recordingId, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
                     unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
                     liveCurrentUT, out List<OrbitSegment> turnedPiece, out long pieceWindow))
             {
@@ -130,6 +130,13 @@ namespace Parsek
                 return null;
             Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
             Parsek.Reaim.ReaimPlaybackResolver resolver = Parsek.Reaim.ReaimPlaybackResolver.Shared;
+            List<OrbitSegment> turnedPiece = ResolveLandingTurnedPieceSegments(
+                unit, plan, resolver, recordingId, liveCurrentUT, out string pieceBody);
+            if (turnedPiece != null)
+            {
+                targetBody = pieceBody;
+                return turnedPiece;
+            }
             if (!resolver.TryResolveWindowSegments(
                     key, recorded, plan, unit.ReaimSchedule.Value,
                     unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
@@ -145,6 +152,41 @@ namespace Parsek
                 return null;
             targetBody = body;
             return reaimed;
+        }
+
+        // A switched-on later piece of a landing-turned window (W1 step E2): its turned segment list
+        // and the target body, read from the TRANSFER member's window decision (the piece turns by
+        // that window's psi), so the polyline anchors a piece's target-body legs on the turned conics
+        // the map draws, not on its recorded ones (the MAP-REAIM-LANDING-LEG-UNTURNED class, for
+        // pieces). Null for a member that is not a switched-on piece, a faithful window or a miss.
+        private static List<OrbitSegment> ResolveLandingTurnedPieceSegments(
+            GhostPlaybackLogic.LoopUnit unit, Parsek.Reaim.ReaimMissionPlan plan,
+            Parsek.Reaim.ReaimPlaybackResolver resolver, string recordingId, double liveCurrentUT,
+            out string targetBody)
+        {
+            targetBody = null;
+            Parsek.Reaim.LaterPieceSet pieces = plan.LaterPieces;
+            if (pieces == null || !pieces.SwitchOn || unit.LaterPieceTransferSegments == null
+                || string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId)
+                || !pieces.TryGetSubstitutedPiece(recordingId, out ulong _))
+                return null;
+            Parsek.Reaim.ReaimMemberKey transferKey = unit.ResolveReaimMemberKey(
+                unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments);
+            if (!resolver.TryResolvePieceWindowSegments(
+                    transferKey, unit.LaterPieceTransferSegments, recordingId, plan, unit.ReaimSchedule.Value,
+                    unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
+                    liveCurrentUT, out List<OrbitSegment> turned, out long window)
+                || turned == null
+                || !resolver.TryGetWindowDecision(
+                    transferKey, unit.LaterPieceTransferSegments, plan, unit.ReaimSchedule.Value, window,
+                    out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision))
+                return null;
+            string body = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBody(
+                plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
+            if (body == null)
+                return null;
+            targetBody = body;
+            return turned;
         }
 
         // Re-aim covering-segment substitution for the FLIGHT create paths: when a Segment-source map

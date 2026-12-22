@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using Xunit;
 
@@ -77,25 +76,20 @@ namespace Parsek.Tests
             GameStateStore.AddEvent(ref e);
         }
 
-        [Fact]
-        public void TwoKerbalsKilledOneSecondApart_BothPenaltiesAreFiledOnTheFlight()
+        private static RecordingTree CommittedFlightThatKilled(params string[] kerbals)
         {
             var rec = new Recording
             {
                 RecordingId = "rec_two_cabins", VesselName = "Two Cabins", TreeId = "tree_two_cabins",
                 VesselPersistentId = 42, MergeState = MergeState.Immutable,
                 TerminalStateValue = TerminalState.Destroyed,
-                CrewEndStates = new Dictionary<string, KerbalEndState>
-                {
-                    ["Bill Kerman"] = KerbalEndState.Dead,
-                    ["Bob Kerman"] = KerbalEndState.Dead,
-                },
+                CrewEndStates = kerbals.ToDictionary(k => k, _ => KerbalEndState.Dead),
                 CrewEndStatesResolved = true,
             };
             var snapshot = new ConfigNode("VESSEL");
             var part = snapshot.AddNode("PART");
-            part.AddValue("crew", "Bill Kerman");
-            part.AddValue("crew", "Bob Kerman");
+            foreach (string kerbal in kerbals)
+                part.AddValue("crew", kerbal);
             rec.GhostVisualSnapshot = snapshot;
             rec.Points.Add(new TrajectoryPoint { ut = 8.0, bodyName = "Kerbin" });
             rec.Points.Add(new TrajectoryPoint { ut = 53.0, bodyName = "Kerbin" });
@@ -107,6 +101,31 @@ namespace Parsek.Tests
             tree.AddOrReplaceRecording(rec);
             RecordingStore.AddCommittedInternal(rec);
             RecordingStore.AddCommittedTreeForTesting(tree);
+            return tree;
+        }
+
+        // Stock reports a kerbal of a ship its Vessel.CheckKill removes twice in one tick
+        // (MurderCrew, then Die's own MurderCrew) and charges both reports, 20 for one kerbal
+        // (flown 2026-12-22, lane SOI-5). The row must hold what stock took.
+        [Fact]
+        public void OneKerbalReportedTwiceInOneTick_TheRowHoldsWhatStockCharged()
+        {
+            RecordingTree tree = CommittedFlightThatKilled("Bill Kerman");
+            VesselLoss(53.0, 100.0, 90.0);
+            VesselLoss(53.0, 90.0, 80.0);
+
+            LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
+
+            GameAction row = Assert.Single(Ledger.Actions, a => a.Type == GameActionType.ReputationPenalty
+                && a.RepPenaltySource == ReputationPenaltySource.KerbalDeath);
+            Assert.Equal(53.0, row.UT);
+            Assert.Equal(20.0, (double)row.NominalPenalty, 3);
+        }
+
+        [Fact]
+        public void TwoKerbalsKilledOneSecondApart_BothPenaltiesAreFiledOnTheFlight()
+        {
+            RecordingTree tree = CommittedFlightThatKilled("Bill Kerman", "Bob Kerman");
             VesselLoss(52.0, 100.0, 90.0);
             VesselLoss(53.0, 90.0, 80.0);
             Assert.Equal(2, GameStateStore.Events.Count());

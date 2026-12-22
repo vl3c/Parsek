@@ -729,6 +729,7 @@ namespace Parsek
             reaimPlan = StampLaterPieceDigests(committed, reaimPlan, reaimSchedule);
             Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys =
                 BuildReaimMemberKeys(committed, memberArray, reaimPlan, reaimSchedule);
+            Recording laterPieceTransfer = ResolveLaterPieceTransfer(committed, transferMemberIndex, reaimPlan);
             unit = new GhostPlaybackLogic.LoopUnit(
                 ownerIndex, memberArray, spanStartUT, spanEndUT, effectiveCadence, phaseAnchorUT,
                 effectiveOverlapCadence, memberWindowByIndex, relaunchSchedule, reaimPlan, reaimSchedule,
@@ -758,7 +759,10 @@ namespace Parsek
                 // clamps read each window's applied capture shift (W1 landings PR A3).
                 descentCaptureShiftSource: BuildDescentCaptureShiftSource(
                     mission.Name, committed, transferMemberIndex, descentMemberIndices,
-                    descentCaptureShift, reaimPlan, reaimSchedule, reaimMemberKeys));
+                    descentCaptureShift, reaimPlan, reaimSchedule, reaimMemberKeys),
+                // The transfer member every switched-on later piece turns with (W1 step E2).
+                laterPieceTransferRecordingId: laterPieceTransfer?.RecordingId,
+                laterPieceTransferSegments: laterPieceTransfer?.OrbitSegments);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
