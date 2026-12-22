@@ -163,6 +163,22 @@ steps = [
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
 
+  # (d) ACROSS THE FOLD WITH THE CLOCK RUNNING (S8). Jump (c) is on the first of the two Sun arcs;
+  # they meet at UT 5,497,171. No other lane plays that instant, so this is where the map line, the
+  # icon and the far marker change arc: an icon jump or a line blink there reds the lane.
+  { cmd = "TimeJump", args = { ut = "5496870" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "5497470", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+
+  # (e) The middle of the SECOND arc: the one that reaches Moho, so the only one whose far end the
+  # seam census measures (jump (c) gave it that reading while the transfer was one arc).
+  { cmd = "TimeJump", args = { ut = "5652520" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
@@ -230,6 +246,13 @@ required = [
   # measuring one. Reproduced byte-identically on two consecutive runs.
   "seam-endpoint summary evaluated=1 outsideSoi=0",
   "ENGAGED re-aim Kerbin->Moho via Sun",
+  # THE MID-COURSE BEND (S8, plan-reaim-transfer-plane.md, owner ruling 2026-12-22). Window 0
+  # flies two arcs that meet at the fold, and that is what turns its arrival: with one arc the
+  # arrival stays on the planet's centre (arriveAnchor=centre(...), a jump of the ghost at Moho's SOI).
+  # NOT FLOWN: the numbers are ReaimResolverStockOrbitTests' headless build of window 0, held coarse;
+  # pin them exactly from the first green run.
+  "transfer plane: member=2d99b581c9e942acb8519233a9fbd64b window=0 legs=two reason=fold-turns-arrival foldUT=549[0-9]{4}\\.[0-9] mid=6\\.[0-9]{2} arrive=6\\.[0-9]{2} depart=0\\.[0-9]{2}",
+  "window=0 re-aimed transfer ready: .* arriveAnchor=shell",
   # THE TILT at 7 deg -- the program's headline.
   "tilt-correction inc-before=23.5906 bound=7.5000 targetInc=7.0000 incAch=3.3633 inc-after=NaN state=retained reason=unreachable-plane",
   # The arrival geometry: the re-aimed conic reaches Moho's SOI exactly.

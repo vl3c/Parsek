@@ -46,6 +46,16 @@ namespace Parsek.InGameTests
             internal double FoldGapMeters, EndGapMeters, MidDeg, FirstIncDeg;
         }
 
+        // The second summary line; lane M2 pins it.
+        internal static string FormatFoldLine(string from, string to, FoldReading r)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            return $"folded transfer {from}->{to}: legs={(r.Reason == null ? "2" : "1")} " +
+                $"foldGapKm={(r.FoldGapMeters / 1000.0).ToString("F3", ic)} " +
+                $"endGapKm={(r.EndGapMeters / 1000.0).ToString("F3", ic)} mid={r.MidDeg.ToString("F2", ic)} " +
+                $"firstInc={r.FirstIncDeg.ToString("F6", ic)} | {r.Reason ?? "<none>"}";
+        }
+
         // A synthetic recorded entry: inbound on the SOI sphere along the centre v-infinity, offset
         // sideways by a fifth of the SOI, then turned away by SyntheticTurnDeg. Level drops the
         // approach into the target's equator plane, the way a flight that corrected its plane arrives.
@@ -190,11 +200,7 @@ namespace Parsek.InGameTests
                 return;
             }
             FoldReading folded = ReadFoldedMohoTransfer(kerbin, moho);
-            ParsekLog.Info("ReaimE2E",
-                $"folded transfer {kerbin.bodyName}->{moho.bodyName}: legs={(folded.Reason == null ? "2" : "1")} " +
-                $"foldGapKm={(folded.FoldGapMeters / 1000.0).ToString("F3", ic)} " +
-                $"endGapKm={(folded.EndGapMeters / 1000.0).ToString("F3", ic)} mid={folded.MidDeg.ToString("F2", ic)} " +
-                $"firstInc={folded.FirstIncDeg.ToString("F6", ic)} | {folded.Reason ?? "<none>"}");
+            ParsekLog.Info("ReaimE2E", FormatFoldLine(kerbin.bodyName, moho.bodyName, folded));
             InGameAssert.IsTrue(folded.Reason == null,
                 "the recorded Moho flight's first window must solve as two arcs: " + (folded.Reason ?? "<none>"));
             InGameAssert.IsTrue(folded.FoldGapMeters <= ChainGapLimitMeters && folded.EndGapMeters <= ChainGapLimitMeters,

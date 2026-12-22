@@ -277,6 +277,57 @@ namespace Parsek.Tests
                 Bits(shipped));
         }
 
+        // The lanes that loop these recordings, against the lines the code writes: every fold or arrival
+        // regex a lane requires matches its window-0 line, and the lane's clock stands on the second arc
+        // after the fold (V11A plays the fold itself).
+        [Theory]
+        [InlineData("V8-eve-player-loop", "eve-orbit-recorded", 2)]
+        [InlineData("V10-dres-loop-arrival", "dres-orbit-recorded", 1)]
+        [InlineData("V11A-moho-loop-arrival", "moho-orbit-recorded", 2)]
+        [InlineData("V12A-eeloo-loop-arrival", "eeloo-orbit-recorded", 1)]
+        [InlineData("V13A-jool-loop-arrival", "jool-orbit-recorded", 1)]
+        public void TheLanesPins_MatchTheLinesTheCodeWrites(string lane, string fixture, int pinned)
+        {
+            string spec = ReadLane(lane);
+            Assert.Matches("(?m)^saveTemplate\\s*=\\s*\"fixtures/saves/" + fixture + "\"", spec);
+            Subject s = Load(fixture);
+            var lines = new List<string>();
+            ParsekLog.VerboseOverrideForTesting = true;
+            Build(s, 0, null, lines);
+            List<string> pins = LanePins(spec, "transfer plane:", "arriveAnchor");
+            Assert.Equal(pinned, pins.Count);
+            foreach (string pin in pins)
+                Assert.True(lines.Any(l => Regex.IsMatch(l, pin)), pin + "\nagainst\n" + string.Join("\n", lines));
+
+            double fold = double.Parse(Token(lines, "transfer plane:", "foldUT"), IC);
+            double arrival = s.Unit.Schedule.DepartureUTForWindow(0) + s.Unit.Schedule.TofSeconds;
+            List<double> jumps = Regex.Matches(spec, "(?m)^  \\{ cmd = \"TimeJump\", args = \\{ ut = \"([0-9.]+)\"").Cast<Match>()
+                .Select(m => double.Parse(m.Groups[1].Value, IC)).ToList();
+            Assert.Contains(jumps, ut => ut > fold && ut < arrival);
+            if (lane != "V11A-moho-loop-arrival") return;
+            double warp = double.Parse(Regex.Match(spec, "(?m)^  \\{ cmd = \"WarpToUT\", args = \\{ ut = \"([0-9.]+)\"").Groups[1].Value, IC);
+            Assert.InRange(warp - fold, 200.0, 400.0);
+            Assert.Contains(jumps, ut => ut < fold && fold - ut < 400.0);
+        }
+
+        [Fact]
+        public void LaneM2sFoldPin_MatchesTheInGameLine()
+        {
+            Subject s = Load("moho-orbit-recorded");
+            string line = InGameTests.OrbitArrivalTurnInGameTest.FormatFoldLine("Kerbin", "Moho",
+                InGameTests.OrbitArrivalTurnInGameTest.ReadFoldedMohoTransfer(s.Launch, s.Target));
+            output.WriteLine(line);
+            Assert.Matches(Assert.Single(LanePins(ReadLane("M2-periodicity-solver"), "folded transfer")), line);
+        }
+
+        private static string ReadLane(string lane) => System.IO.File.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(
+            AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "harness", "scenarios", lane + ".toml"))).Replace("\r\n", "\n");
+
+        // The uncommented one-line regexes of a lane that name one of the marks, unescaped from TOML.
+        private static List<string> LanePins(string spec, params string[] marks)
+            => Regex.Matches(spec, "(?m)^  \"(.*)\",$").Cast<Match>().Select(m => m.Groups[1].Value)
+                .Where(v => marks.Any(v.Contains)).Select(v => v.Replace("\\\\", "\\")).ToList();
+
         // The map's stored arc window, widened over the recorded coast's equal fragments, stops at the
         // fold: the recorded coast starts with the first arc and runs on past it.
         [Theory]

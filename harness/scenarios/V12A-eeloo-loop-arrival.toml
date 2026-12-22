@@ -786,6 +786,11 @@ required = [
   "seam-endpoint summary evaluated=1 outsideSoi=0",
   # The classification: cycle 0 re-aims rather than replaying faithfully.
   "ENGAGED re-aim Kerbin->Eeloo via Sun",
+  # THE MID-COURSE BEND (S8, plan-reaim-transfer-plane.md, owner ruling 2026-12-22). Window 0
+  # flies two arcs: the mid-transfer jump and every later one are on the second.
+  # NOT FLOWN: the numbers are ReaimResolverStockOrbitTests' headless build of window 0, held coarse;
+  # pin them exactly from the first green run.
+  "transfer plane: member=20d890f9f34b466fb8be07d83103a9a7 window=0 legs=two reason=fold-smaller foldUT=55[0-9]{6}\\.[0-9] mid=11\\.[0-9]{2} arrive=11\\.[0-9]{2} depart=0\\.[0-9]{2}",
   # THE HEADLINE, armed on the measurement and NOT on the prediction: the disposition at
   # Eeloo's 6.15 deg is noop/in-plane, because the solved conic's 4.0725 deg is BELOW the
   # 6.6500 bound so the excessive-tilt gate never opened (incAch NaN, inc-after ==
