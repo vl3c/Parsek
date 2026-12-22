@@ -382,12 +382,18 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## REWATCH-COPY-EDGE-CASES: a Rewatch can fail to put the save back, and then undo later play at every start [FILED 2026-12-22 from the project review, findings WAT-2 to WAT-5; rewatch, save safety, medium, rare]
+## ~~REWATCH-COPY-EDGE-CASES: a Rewatch can fail to put the save back, and then undo later play at every start~~ DONE 2026-12-22 (project review WAT-2 to WAT-5; rewatch, save safety; xUnit `RewatchPutBackTests`; no flight owed)
 
-- WAT-2: two files whose names differ only by capitals (Linux) are mixed up; the leave fails and the save stays at the rewound world. WAT-3: a brace in a file name becomes a bracket in the marker, so every leave fails. WAT-4: a missing or damaged copy can never succeed, yet it is tried at every start and puts the career back each time. WAT-5: a read-only file blocks later rewatches (Windows, not run).
-- Where: `RewatchMarker.cs` (about 75, 277-305, 509), `RewatchReturnPoint.cs` (`Restore`, `CopyFolder`).
-- Proof: tests `WAT-2`, `WAT-3`, `WAT-4`.
-- Fix (S): in `Prepare` read the marker back and refuse the rewatch when paths differ or only capitals tell two apart; before the first write of a restore check every copy and give up as damaged; clear read-only on copies. The locked-file case stays with REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START.
+- WAT-2: two files whose names differ only by capitals are two files (`RewatchRestorePlan.PathComparerFor`). WAT-3: a listed file whose name the marker cannot hold (a brace) no longer stops the others. WAT-5: read-only is cleared on the copies and on each target.
+- WAT-4: every copy is checked before the first write. A damaged copy is never put in place, the rest is put back, and the point closes. Only a damaged copy of `persistent.sfs` gives the point up; the message then names the kept copy.
+
+---
+
+## REWATCH-PUT-BACK-KEEP-BOTH: a save played on after a crashed rewatch, with Parsek removed, is still overwritten by the put-back [FILED 2026-12-22 from the put-back study, steps 3 and 4; rewatch, save safety, medium, very rare]
+
+- What is left after REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START. The dates of the files decide whose the folder is, so a save played on without Parsek (or in an older build) reads as the visit's leftover and the old career goes over it. A clock set back, or a sync tool's own dates, read a true leftover as the player's and the career ends in `RewatchKept`.
+- Also: a save folder renamed after the crash, or with a brace or a space at an end of its name, reads as gone, so it is not put back; since 2026-12-22 its copy is kept in `RewatchKept` and the main menu names it, no longer deleted. A second KSP on the same install can put a running rewatch's save back; after a failed leave in the rewatch's own session only a restart tries again.
+- Fix (M): a stamp of the visit in `persistent.sfs` itself, compared with `savedAtUT`; when the save holds newer play, or the folder changed or is gone, the copy becomes a save of its own beside it (`<save> (before rewatch <date>)`); an `in-use.lock` file held open by the session; the same gate for a Load in the session that failed. Lane MRW-20 (played on between the two boots).
 
 ---
 
@@ -2202,9 +2208,15 @@ Decompiled: `FlightDriver.PostInit` waits 15 frames from its Awake, writes `pers
 
 Finding B4 of the review (a `[` / `]` step during the next-ship countdown always waits the full 3 s) was NOT reproduced: `NotePlayerMemberStep` reads the far watch's followed id, which moves only in the far watch's own follow tick (`RekeyToWatchedRecording`), after the step, so the wait ends at that tick (test `S8_PlayersStepDuringTheCount_DropsIt_TheApproachRestartsOnTheNewShip`). No change.
 
-## REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START: a save file held by another program while a rewatch puts the save back leaves the restore to the next start [FILED 2026-12-16 from the last review of PR 3255; read from the code, never seen in a log; rewatch, save safety, low]
+## ~~REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START: a save file held by another program while a rewatch puts the save back leaves the restore to the next start~~ DONE 2026-12-22 (project review; rewatch, save safety; design `docs/dev/design-mission-rewatch.md` 6.2 and 6.4; xUnit `RewatchPutBackTests`; lane MRW-19 red on the old code, green on the fix)
 
-The recovery's compare tries a file it cannot read again (`RewatchReturnPoint.ContentCheck`), but `RewatchReturnPoint.Restore` itself does not: one file held exclusively for a moment while it reads, copies or deletes throws, the marker is kept in phase Restoring, and the next start restores again, over anything the player did in between (`docs/dev/design-mission-rewatch.md` 6.4, Limits). Fix: a short retry on the reads inside `Restore`, as the compare has, would narrow it. Whether an unfinished restore should be tried again at all once the player has played on is open; the owner has not ruled on it. A copy that can never be restored is REWATCH-COPY-EDGE-CASES (WAT-4, 2026-12-22).
+One file in use at the start stopped the put-back without a word; the save opened as the rewound world, or as the career with the visit's quicksaves and craft, and the next start put the old career over whatever was played since. Now the put-back waits up to about 2 s for held files, stages the copies and swaps `persistent.sfs` last, and a save that is not back does not open: Load at the main menu tries again and is refused with one message that names the file. The 4th try, at least a minute after the first, always lets the player in.
+
+Flown 2026-12-22. Old code (154399c47), MRW-19: `Return restore failed ... Sharing violation ... persistent.loadmeta`, and boot 2's first LoadGame opened the rewound world at UT 3.6. Fix (1130ec69b), MRW-19 green: `Load refused folder=b1-pad-craft ... file=persistent.loadmeta held=True`, then `Put-back finished ... result=PutBack refusedLoads=1`, careers equal. MRW-1, MRW-2 and MRW-4 green on the same build.
+
+Review of the branch, 2026-12-22, two more ways to lose a career, both red in xUnit first. (1) A marker that could not be read was given up with no trace when its copy could not be moved either; the save opened and a later start put the old career over it. Now the give-up leaves a note in the save folder, a held marker is read again, and a give-up that nothing can record keeps the save closed. (2) The copy of a save folder that was renamed, or on a drive that was not there, was deleted; it is kept, and the main menu says where. Also: a full disk is no longer called "in use by another program"; a file or copy damaged by a power loss no longer gives the career up; a 1.0.5 marker is not put back over a new recording or a new named save (`recoveryRule = 3`). A re-flight of MRW-4 and MRW-19 on this commit is owed.
+
+What still overwrites newer play is REWATCH-PUT-BACK-KEEP-BOTH.
 
 ## ~~FAR-WATCH-POLE-GHOST-ENDS-WATCH~~: watching a ghost at rest near a pole of a slowly turning body ended the watch, and left a Rewatch [FILED 2026-12-15 from the watch / Rewatch code review (finding A1), FIXED 2026-12-15, branch `watch-review-drone` (1.0.5); design `docs/dev/design-far-watch.md` 6.3 step 4; xUnit `CameraDroneHoldableStateTests`; far watch, rewatch, medium]
 

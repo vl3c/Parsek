@@ -11611,6 +11611,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-1-rewatch-the-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 1, the step 1 Rewatch seam verb on B1's host `b1-pad-craft`: B1's pad hop then a Mission Rewatch from the Space Center (the return point, the rewind, the drone flight start at the countdown, the restore and the cold return); FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1159`, 476 s, on 698570a02); owed: the re-flight on the save-safety fix build (branch rewatch-step1-fix), then the ordinary promotion call",
         "MRW-2-rewatch-ends-by-itself.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 4 / 6.1 / 11.16 on MRW-1's host `b1-pad-craft` and setup: no seam stop, the root's end (the warp-deferred end spawn's flush) starts the Ending countdown and its spawn is refused, a warp re-engaged during the count is dropped to 1x by the countdown, 5 to 1 at 1x, the leave MissionEnded, the verified restore and cold return, careerCompare; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1836`, its second flight); owed: the ordinary promotion call",
         "MRW-3-rewatch-mission-only.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 2 (step 2, mission-only) on MRW-1's host `b1-pad-craft`: in the visit the W cycle, a watch exit, a map focus off the mission, the stock map menu Focus, a switch and an alarm Jump are refused and Parsek's time actions read the rewatch text; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1858`, 482 s)",
+        "MRW-19-rewatch-put-back-held-file.toml": "tier=operator by the calibration discipline (authored 2026-12-22, tag `flown`), NOT debt; design-mission-rewatch.md 6.4 on MRW-4's two-boot host `b1-pad-craft` with `relaunchHoldFile`: a file of the save is in use at the next start, so the main menu's Load is refused until the save is back; FIRST GREEN FLIGHT 2026-12-22 (1130ec69b); owed: the ordinary promotion call",
         "MRW-4-rewatch-crash-recovery.toml": "tier=operator by the calibration discipline (authored 2026-12-01 on branch rewatch-twoboot), NOT debt; design-mission-rewatch.md 6.4, the first two-boot lane (relaunchAfter, design-autotest-harness-core.md Two-boot lanes) on MRW-1's host `b1-pad-craft`: B1's pad hop, a Mission Rewatch from the Space Center, Rewatch op=abandon quits mid-rewatch, boot 2's main-menu recovery puts the save back; owed: the ordinary promotion call after its first flights",
         "MAPBR-1-rewatch-seam-bridge-later-piece.toml": "tier=operator by the calibration discipline (authored 2026-12-09, todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE), NOT debt; MRW-5's B4 flight, then a Mission Rewatch in map view jumping to the next moments, proving the seam bridge is drawn from the burn leg of a later chain piece; owed: the ordinary promotion call after its first flights",
         "MRW-5-rewatch-jump.toml": "tier=operator by the calibration discipline (authored 2026-12-02 on branch rewatch-jump, tag flown), NOT debt; design-mission-rewatch.md 13, the jump to a mission moment on B4's host b2-lko-craft: B4's flight, a Mission Rewatch, Rewatch op=jump to=next and to=last across the chain seams, op=stop; owed: the ordinary promotion call after its first flights",
@@ -15305,6 +15306,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-3-rewatch-mission-only",
         # Mission Rewatch crash recovery: boot 2 puts the save back as it was.
         "MRW-4-rewatch-crash-recovery",
+        # The same with a file in use at the next start: the save opens only once it is back.
+        "MRW-19-rewatch-put-back-held-file",
         # Mission Rewatch jump: warping to a mission moment leaves the save as it was.
         "MRW-5-rewatch-jump",
         # The same on V's Minmus III lander: non-consecutive jumps, a stop, a refusal.
@@ -32480,6 +32483,17 @@ class RelaunchStepTests(unittest.TestCase):
                                  self.QUIT])
             self.assertTrue(any("plain relative path" in e for e in errs), (bad, errs))
         errs = self._errors([dict(self.LOAD, relaunchOldFile="x.txt"), self.QUIT])
+        self.assertTrue(any("only a relaunchAfter step" in e for e in errs), errs)
+
+    def test_the_hold_file_key_follows_the_same_rules(self):
+        refused = dict(self.LOAD, expect="REJECTED")
+        ok = self._abandon(relaunchHoldFile="persistent.loadmeta")
+        self.assertEqual([], self._errors([self.LOAD, ok, refused, self.LOAD, self.QUIT]))
+        errs = self._errors([self.LOAD, self._abandon(relaunchHoldFile="../up"), self.LOAD,
+                             self.QUIT])
+        self.assertTrue(any("relaunchHoldFile" in e and "plain relative path" in e
+                            for e in errs), errs)
+        errs = self._errors([dict(self.LOAD, relaunchHoldFile="x.txt"), self.QUIT])
         self.assertTrue(any("only a relaunchAfter step" in e for e in errs), errs)
 
     def test_mission_steps_and_autorun_are_refused(self):

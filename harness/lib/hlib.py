@@ -5875,7 +5875,13 @@ RELAUNCH_BOOT_LOGS: Tuple[str, ...] = ("KSP.log", "Player.log")
 RELAUNCH_OLD_FILE_KEY = "relaunchOldFile"
 RELAUNCH_OLD_FILE_AGE_SECONDS = 30 * 86400.0
 RELAUNCH_OLD_FILE_TEXT = "written by run.py between two boots (relaunchOldFile)\n"
-_RELAUNCH_OLD_FILE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$")
+# The other companion (lane MRW-19): a file of the run save run.py opens between the two
+# boots so that no other program can read, write or replace it (a sync tool or a virus scan
+# in the player's case), and lets go once the next boot's LoadGame has answered. The file
+# must exist when the boot ended.
+RELAUNCH_HOLD_FILE_KEY = "relaunchHoldFile"
+_RELAUNCH_FILE_KEYS: Tuple[str, ...] = (RELAUNCH_OLD_FILE_KEY, RELAUNCH_HOLD_FILE_KEY)
+_RELAUNCH_FILE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$")
 # One line in front of every boot after the first in a stitched log. No `[Parsek]` in it,
 # so the C# log validator never parses it as a Parsek line; a logContract may pin it to
 # order a boot's lines (`\[harness\] ---- relaunch: boot 2 `).
@@ -5982,16 +5988,16 @@ def validate_relaunch_steps(steps: Sequence[Dict], driver: Dict,
     steps = [s for s in (steps or []) if isinstance(s, dict)]
     any_relaunch = False
     for i, step in enumerate(steps):
-        if RELAUNCH_OLD_FILE_KEY in step:
-            rel = step.get(RELAUNCH_OLD_FILE_KEY)
-            if not isinstance(rel, str) or not _RELAUNCH_OLD_FILE_RE.match(rel):
+        for key in _RELAUNCH_FILE_KEYS:
+            if key not in step:
+                continue
+            rel = step.get(key)
+            if not isinstance(rel, str) or not _RELAUNCH_FILE_RE.match(rel):
                 errors.append("driver.steps[%d].%s: %r must be a plain relative path inside the "
-                              "save folder ('/' separators, no '..')"
-                              % (i, RELAUNCH_OLD_FILE_KEY, rel))
+                              "save folder ('/' separators, no '..')" % (i, key, rel))
             if RELAUNCH_AFTER_KEY not in step:
-                errors.append("driver.steps[%d].%s: only a %s step has a gap between two boots "
-                              "to write the file in"
-                              % (i, RELAUNCH_OLD_FILE_KEY, RELAUNCH_AFTER_KEY))
+                errors.append("driver.steps[%d].%s: only a %s step has a gap between two boots"
+                              % (i, key, RELAUNCH_AFTER_KEY))
         if RELAUNCH_AFTER_KEY not in step:
             continue
         where = "driver.steps[%d].%s" % (i, RELAUNCH_AFTER_KEY)

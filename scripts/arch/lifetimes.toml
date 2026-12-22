@@ -1093,6 +1093,11 @@ default = "process"
 reason = "the Mission Rewatch session's entry points for the far watch and the Missions window, installed once by the session's static initialiser and never changed"
 
 [[type]]
+name = "Parsek.RewatchPutBackGate"
+default = "process"
+reason = "the save folders a crashed rewatch left that are not put back yet (design-mission-rewatch.md 6.4), keyed by folder name and of no loaded save; every main menu rebuilds the list"
+
+[[type]]
 name = "Parsek.RewatchReturnPoint"
 reason = "the Mission Rewatch return point I/O; only the static below is tagged"
 [type.fields]
