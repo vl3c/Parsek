@@ -1,6 +1,7 @@
 # Playback prerefactors P2c, P2a, P2b (phase R0b) - implementation plan
 
-Status line: PLAN (2026-11-14), not started. Design sections 15.5, 15.6, 15.11 (rows P2a, P2b,
+Status line: PLAN (2026-11-14, reviewed 2026-12-22). All of P2c, P2a-03 to P2a-07 and P2b-01 are
+merged (`task-index.md` section A); left are P2a-02 and P2b-02 to P2b-10. Design sections 15.5, 15.6, 15.11 (rows P2a, P2b,
 P2c). Phase R0b.
 
 ## 1. Goal and scope
@@ -49,9 +50,7 @@ ghost-map-vessel primitive (P3), the trajectory codec change (P6), the ghost-cou
   and P2c-03 are merged (Tracks A, C, D of section 5). P2b-01 (tooling) may land any time.
 - No spike is needed.
 - After this slice: P3 (P3-01 to P3-05; P3-02 lands after P2a-07, E.3.8). P6 (P6-01 to P6-05)
-  is built in parallel with the prerefactors and merged when green, but never merges inside
-  the P2b window (P2b-02 to P2b-10 and its flight proof), so that proof flies one known change
-  set. P3b (P3b-01 to P3b-04) is deferred out of R0b: it is built when watching a rival flight
+  is merged. P3b (P3b-01 to P3b-04) is deferred out of R0b: it is built when watching a rival flight
   is scheduled (with R3W-26, the camera half of R4-11 and R5-06); when built, it starts after
   P2b-10 (P2b-08 adds the watch query seam).
 - Later slices that order against this one: R3W-01 lands after P2c-03 (E.5.4); the engine
@@ -157,6 +156,25 @@ Callers that thread a catalog:
   stale-entry check.
 
 ### 3.3 P2b facts: every member and every reference site
+
+Line numbers here are from before main was merged on 2026-12-21: run the grep again before the
+window opens. What main added since (checked 2026-12-22), and which task takes it:
+
+- `orbitCacheSources` (`ParsekFlight.cs:3747`, `Dictionary<long, OrbitCacheElements>`), the
+  elements each cached `Orbit` was built from: read by the positioner (`.Orbit.cs` 408, 986, 1008,
+  1009) and the playback host (3782, 4101). It moves with `orbitCache` in **P2b-03**, and is
+  cleared with it in **P2b-10**.
+- `ParsekFlightPlaybackHost.AttitudeSeams` (class `GhostAttitudeSeams`): read by the positioner
+  (`.Orbit.cs` 315, 706, 783, 812; `.Trace.cs` 355). A second lane needs its own, so it moves to
+  the lane in **P2b-07**, with the late-update helpers (it is not a ParsekFlight member, so the
+  fold cannot prove it).
+- New reads of the watched ghost in `.Orbit.cs` (about 776-778): **P2b-08** routes them through
+  `lane.Watch`.
+- `heldOrbitGhosts` and `watchedHoldGhost` (`ParsekFlightPlaybackHost.cs:3684, 3809`): they stay on
+  the host (the rival lane holds no ghosts for a spawn or a watch), and the resets of **P2b-10**
+  keep their `orbitCache` removals working through the lane.
+- A twelfth partial, `ParsekFlightGhostPositioner.StationApproach.cs`.
+- More in-game tests read the moved fields by name: grep `InGameTests/` for each one.
 
 Members on `ParsekFlight` (declaration line first):
 
@@ -454,7 +472,8 @@ The port as specified:
 
 **P2a-02 Engine tree lookup through the catalog (L1)**
 
-- **Change:** the engine gets a private readonly `catalog` field and a constructor overload that
+- **Change:** (2026-12-22: the lookup sits in `GhostPlaybackEngine.SectionPositioning.cs`, about
+  :592-599.) The engine gets a private readonly `catalog` field and a constructor overload that
   takes one; the existing constructors chain to it passing `RecordingPlaybackCatalog.Own`, so
   the overload has a production caller before R3W-09 exists. It adds
   `CatalogTreeOrder.PendingFirstNonNull` to the catalog (and `TryFindTreeHolding` if P2a-03 has
@@ -470,9 +489,15 @@ The port as specified:
   :417, :445, `LoopPlayback.cs:1321`) pass `catalog`. `TryFindPlaybackRecordingTree` and
   `TryFindRecordingInTree` are deleted; the body uses
   `catalog.TryFindTreeHolding(id, PendingFirstNonNull, ...)`. The loop over `tree.Recordings` for
-  loop anchors (:268 onward) stays.
+  loop anchors (:268 onward) stays. Four more raw reads of the
+  committed trees sit in static helpers the engine calls for every ghost
+  (`GhostPlaybackLogic.NozzleGlow.cs:455`, `.SeatDismount.cs:123` and `:210`,
+  `.MapLineVisibility.cs:127`). Each looks a tree up by the recording's own tree id, so a rival
+  recording gets "no tree" and the plain answer; they keep their reads, and a cell pins that
+  answer for a recording whose tree the store does not hold.
 - **Proof:** `GhostPlaybackEngineTests` 1165-1269 unchanged and green; a new cell passes a fake
-  catalog and proves the engine consults it, not `RecordingStore`. In-game `GhostPlayback`,
+  catalog and proves the engine consults it, not `RecordingStore`; one cell per helper above
+  (a foreign tree id: no split parent, no dismount tree or parent, not the active recording). In-game `GhostPlayback`,
   `Pipeline-Anchor`; lanes S1.4, H11.
 - **Registers:** CLAUDE.md "Key source files" bullet for `GhostPlaybackEngine.cs`: replace "Zero
   `Recording` references" with "reads recordings only through `IPlaybackTrajectory` and the
@@ -603,9 +628,15 @@ The port as specified:
 ### P2b: the lane object
 
 The P2b series lands as one window: no other PR that touches the files in section 5's hot list
-merges between P2b-02 and P2b-10, no P6 PR merges in that window either (it shares no file, but
-the proof must fly one known change set), and the flight proof (section 6.4) runs once
-after P2b-10.
+merges between P2b-02 and P2b-10, and the flight proof (section 6.4) runs once after P2b-10.
+P6 is merged, so it no longer needs keeping out.
+
+Three pull requests carry the nine tasks (2026-12-22), one commit per task, so each fold is still
+proven alone:
+
+1. **P2b-02** carries P2b-03 to P2b-06: moves only, proven by `il_compare` commit by commit.
+2. **P2b-07** carries P2b-08: the two that change bodies on the per-frame path, flown together.
+3. **P2b-09** carries P2b-10: the catalog and the resets, then the flight proof.
 
 **P2b-01 il_compare folds a renamed reference field**
 
@@ -663,14 +694,14 @@ after P2b-10.
   bullet: one sentence naming the lane and what it holds; `cp .claude/CLAUDE.md AGENTS.md`. Knot:
   the lane references only BCL types now, so the canary should not move; run it.
 - **Size:** S. **Depends on:** P2a-02 to P2a-07, P2c-03 and R5-03 (Tracks A, C, D merged;
-  P2a-03 and P2a-04 are the positioner edits that must land first; R5-03's engine arguments
-  merge before the window opens, an order, not a code need).
+  P2a-03 and P2a-04, merged, were the positioner edits that had to land first; left are P2a-02
+  and R5-03, whose engine arguments merge before the window opens: an order, not a code need).
 - **PC:** no (IL-identical bodies); covered by the series run.
 - **Risk:** low; fold-proven.
 
 **P2b-03 Orbit cache on the lane (fold)**
 
-- **Change:** `orbitCache` moves to the lane (same declaration). Sites:
+- **Change:** `orbitCache` and `orbitCacheSources` move to the lane (same declarations). Sites:
   `ParsekFlightGhostPositioner.Orbit.cs` 91, 92, 141, 167, 189, 209, 468, 487, 562, 580;
   `ParsekFlightPlaybackHost.cs:202, 318`.
 - **Proof:** the same fold, 0 moved-body differences. `FlightGhostSkipCacheCleanupTests` reads
@@ -746,12 +777,13 @@ after P2b-10.
   a `batchVacuityOptOutReason` in `[expectations.logContracts]` (`hlib.py:8321-8343`); a cell
   that needs a context the corpus lacks (a surface ghost, a spawn-blocked chain tip) moves its
   step to GS-8 (`GS-8-kerbalx-zone-round-trip.toml`) instead, and a step whose cells all skip
-  is a red, not a pass. Plus `GhostPlayback` and the daily tier.
+  is a red, not a pass. Plus `GhostPlayback` and the lane list of section 6.4.
 - **Registers:** the new step pins (`CommittedBatchTallySourceSyncTests`; the two test files'
   comments that no spec pins them are rewritten), an `INTERIM_PIN_IDS` entry until the step's
   first flight, and the H15 row in `autotest-status.md`.
 - **Size:** S. **Depends on:** P2b-06.
-- **PC:** yes: the H15 lane plus the daily tier (about 0.4 h).
+- **PC:** yes, once for P2b-07 and P2b-08 together: the eight lanes of section 6.4, on a leased
+  copy.
 - **Risk:** medium; this is the per-frame re-apply path, and a wrong lane argument would only show
   in a flight.
 
@@ -778,12 +810,12 @@ after P2b-10.
 - **Proof:** `Issue316WatchProtectionTests`, `WatchModeCleanupRegressionTests`,
   `WatchModeControllerTests`, `ZoneRenderingTests` green; new cells: the positioner calls the lane's
   watch (fake), and a null `watchMode` still answers not-watching. In-game `Watch`, `GhostPlayback`;
-  lanes LT-1, W1-watch-distance-cutoff (operator), daily tier.
+  the lane list of section 6.4.
 - **Registers:** knot canary: the interfaces name `ZoneRenderingResult` and `GhostPlaybackState`;
   re-pin if a type joins. Layer pins: `IGhostWorldLookup` is Ghost and the engine implements it (no
   new backward pair); `ParsekFlight` -> both is entry -> lower (forward).
 - **Size:** M. **Depends on:** P2b-06.
-- **PC:** yes: in-game `Watch`, lanes LT-1 and W1-watch-distance-cutoff.
+- **PC:** yes, with P2b-07 (one run).
 - **Risk:** medium; interface dispatch replaces direct calls on the zone path, and the null
   handling must equal today's.
 
@@ -832,8 +864,8 @@ after P2b-10.
 - **Registers:** `scripts/arch/log_tags.json` unchanged (tag `Flight` exists). CLAUDE.md
   `ParsekFlight.cs` bullet: one clause on the lane resets.
 - **Size:** S. **Depends on:** P2b-09.
-- **PC:** yes: the representative flight proof of section 6.4 (18 lanes plus the daily tier,
-  through the parallel runner) runs after this task.
+- **PC:** yes: the representative flight proof of section 6.4 (18 lanes) runs after this task, on
+  leased copies.
 - **Risk:** medium; a missed clear would leak a log-once key or a stale orbit across an index shift,
   which only long loop and map flights show.
 
@@ -865,6 +897,7 @@ Hot files (two tasks touching one of them must land in order):
 
 Tracks:
 
+- Left on 2026-12-22: P2a-02, then R5-03, then Track E. Everything else below is merged.
 - Track A (engine): P2c-02 -> P2c-03 -> P2c-04 -> P2a-02 (P2a-02 also after P2a-05).
 - Track B (independent, any time): P2c-01, P2b-01. P2a-01 is the port's specification, not a
   pull request.
@@ -872,7 +905,8 @@ Tracks:
   P2a-07 in parallel with each other; all of Track C runs in parallel with Track A (separate
   files).
 - Track D (positioner, after P2a-05): P2a-03 -> P2a-04.
-- Track E (lane, serial, alone): P2b-02 -> ... -> P2b-10 after Tracks A, C, D are merged.
+- Track E (lane, serial, alone): P2b-02 (with 03 to 06) -> P2b-07 (with 08) -> P2b-09 (with 10)
+  after Tracks A, C, D are merged.
 
 Against other prerefactors:
 
@@ -889,9 +923,7 @@ Against other prerefactors:
 - P3b collides with P2b-08 (`watchMode` use, the watch seam) and with every P2b step that edits
   `ParsekFlight.cs`. P3b is deferred out of R0b (built when watching a rival flight is
   scheduled); when built, it starts after P2b-10.
-- P6 (P6-01 to P6-05, trajectory codec) touches none of these files; it is built in parallel
-  with the other prerefactors and merged when green, but it does not merge inside the P2b window
-  (P2b-02 to P2b-10 and the flight proof of 6.4), so that proof flies one known change set.
+- P6 (P6-01 to P6-05, trajectory codec) touches none of these files and is merged.
 - R3W-01 lands after P2c-03 (E.5.4): it shares `GhostPlaybackEngine.Diagnostics.cs` and
   `GhostPlaybackEvents.cs` and is written against P2c-03's source gate.
 
@@ -936,23 +968,23 @@ P2b changes how every ghost is positioned every frame. The owner's answer (quest
 2026-11-14): no run of every lane for this; after P2b-10 the owner flies a short set of the
 most representative lanes, one per distinct way the positioner places a ghost, to recheck the
 ghost system. The full run (every lane on every install, `tier_runner.py --tier full`) is not
-flown for P2b; it runs once, at release time. No P6 PR merges between P2b-02 and this run, so
-it flies one known change set.
+flown for P2b; it runs once, at release time.
 
-The set flies through the parallel runner (`harness/README.md`, "Parallel runs"), on two
-copies while the owner works at the PC and three when away, with the daily tier added in the
-same run (a lane selected twice flies once):
+The set flies on leased copies (`harness/README.md`, "Copy leases"), which a session may do
+without asking; a tier needs the owner's word, so no step of P2b asks for one (2026-12-22; the
+first version added the daily tier):
 
 ```
 cd harness
-python tools/parallel_runner.py run --name p2b --tier daily --ids-file set.txt --slots 3
+python tools/ksp_lease.py claim --owner p2b
+python provision/provision.py --profile stock-minimal --lease
+python run.py --lease --ids-file set.txt
+python tools/ksp_lease.py release
 ```
 
-where `set.txt` holds the 18 lane ids below, one per line.
-
-Every lane below is on the `stock-minimal` install, which is the profile the runner needs a
-provisioned copy of (`provision.py --profile stock-minimal --copy 2`, then `--copy 3`), and
-none is an exclusive (cursor or focus) lane, so none is held back for `--include-exclusive`.
+where `set.txt` holds the 18 lane ids below, one per line. Two or three worktrees at the same
+commit may split the list over that many leases. Every lane below is on the `stock-minimal`
+install and none is an exclusive (cursor or focus) lane, which a lease refuses.
 Tier and p50 come from the spec and from `harness/coverage/duration.json` (the measured p50
 the runner orders by; the generated lane catalog `docs/dev/flight-profiles.md` lists no p50).
 
@@ -981,8 +1013,7 @@ Summed measured p50, one lane at a time: 1,561 s, about 26 minutes, plus the two
 measured (SLM-1, TP-1). On three copies, an estimate from the one measurement so far (the
 daily tier took 12 min 35 s on three copies against about 25 minutes one lane at a time, about
 half): about 13 minutes plus the two unmeasured lanes, and never less than the longest lane
-(GS-12, 432 s). The daily tier added to the same run is about 25 minutes one lane at a time
-and 12 min 35 s on three copies (measured), less the three lanes it shares with the set.
+(GS-12, 432 s).
 
 Paths with no lane before P2b-07, said rather than stretched: the ghost position re-apply in
 late update (`GhostReapplyFrame`, `ChainTipBlockedGhost`; P2b-07 adds their steps to H15, which
@@ -991,16 +1022,15 @@ covers the same recorded-anchor resolver at the KSC only); a Re-Fly ghost placed
 (RF-8 shows the sibling ghost during a Re-Fly, H11 the anchor resolver without playback; RW-5, RW-6
 and RW-7 are ledger lanes on another install with no measured p50).
 
-Per-task checks that stay: the daily tier (about 0.4 h one lane at a time) after P2b-07 and
-P2b-08, and after P2b-10 inside the set's run as above; H15 with the two late-update
-categories (`GhostReapplyFrame`, `ChainTipBlockedGhost`) after P2b-07 and again after
-P2b-10.
+After P2b-07 (with P2b-08) a shorter list flies the same way: S1.4-injected-playback,
+H11-pipeline-anchor, H15-corpus-ghost-visuals (with the two late-update categories
+`GhostReapplyFrame` and `ChainTipBlockedGhost`), H36-playback-fidelity, S1.7-maprender-parity,
+LT-1-long-tail-flight, LT-5-long-tail-playback-flight and W1-watch-distance-cutoff. H15 flies
+again after P2b-10, with the set.
 
 P2c and P2a need no full run either: their in-game categories and the lanes named per task,
-flown once after Track A, C and D merge (nightly tier, about 9.5 h one lane at a time, covers
-H27, H11, H36, LT-5; S1.4, S1.6, S1.7 are daily). That nightly also flies through the
-parallel runner; the nightly on it is not yet measured, so its time there is only the
-estimate of about half.
+flown once after Tracks A, C and D merge, by name on a leased copy: S1.4, S1.6, S1.7, H11, H27,
+H36, LT-5 (2026-12-22; the first version flew the nightly tier for it, about 9.5 h).
 
 Not provable without the owner's PC: every in-game category above, every harness lane, and the
 absence of a visual difference in ghosts on screen (TP-1 in the set is the picture check until

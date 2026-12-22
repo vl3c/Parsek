@@ -1,6 +1,7 @@
 # Looks: suits, ghost kerbals and player colors - implementation plan
 
-Status line: PLAN (2026-11-14), not started. Design sections covered: 7.4 in full; 7.2 and
+Status line: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). Done: R5-01 (#2712).
+R5-02 lands before R5-03 (both edit the build options' path). Design sections covered: 7.4 in full; 7.2 and
 7.3 where a look is picked, changed or moved by the clash rule; edge cases 4, 6, 7a and 29
 of section 8; the look rows of section 12; additions A4 and the style half of A5 (15.11);
 spike S3. Phase R5 (with the A4 and A5 seams landing earlier, see section 5).
@@ -53,8 +54,8 @@ Not built here:
   R3W-09, R3W-14, ruling A3), before R3W-15 (OV-43) and before P2b-02 opens its window
   (task index C.1). R5-04 after P3-04 (the extracted `GhostMapVessels` service); its
   orbit-color helper lands in R3W-18's pull request, its first production caller, before
-  R3W-19 (OV-44, OV-48, ruling A1). R5-05 only if R3 question 2
-  is answered (b). R5-06 after P3b-03 and only if watching a rival (R3W-26) is built; P3b is
+  R3W-19 (OV-44, OV-48, ruling A1). R5-05 only if a rival lane
+  draws Parsek overlays (not in the first build). R5-06 after P3b-03 and only if watching a rival (R3W-26) is built; P3b is
   deferred out of R0b, so R5-06 waits with P3b and R3W-26.
 - **After R1:** R1-03 (the RaceCore module rule, layer and headless entry, registered with its first
   file; R1-01 is dropped) for R5-07 and every later task, and R3W-02 (the RaceWorld module rule,
@@ -285,7 +286,8 @@ change it.
   clone.sharedMaterials); if (dressed != null) clone.sharedMaterials = dressed;`. The
   later variant and color-changer stages then work on the dressed materials (they clone
   what they touch, as today). The dresser owns the materials it returns; they never enter
-  `state.materials`. One VerboseRateLimited `[GhostVisual]` count line per build
+  `state.materials`, and they are never registered with main's `GhostAssetOwner`, which destroys
+  a ghost's own cloned materials with the ghost. One VerboseRateLimited `[GhostVisual]` count line per build
   (`dressedRenderers=N`).
 - **Proof:** xUnit: none possible beyond a source gate (Unity types).
   `GhostBuildDresserSourceGateTests` pins that the override sits after both
@@ -316,15 +318,20 @@ change it.
   IPlaybackTrajectory traj); }`. `GhostPlaybackEngine` takes both as optional arguments of
   the constructor P2a-02 leaves (null for the own engine; `ParsekFlight.cs:1210` unchanged;
   if the arguments go on a new overload, the old constructor chains to it with nulls, and no
-  test-only overload is added, as P2c-04 and P2a-02 do), passes the options
-  at the build call (`GhostPlaybackEngine.GhostVisuals.cs:138`), and colors the fallback
+  test-only overload is added, as P2c-04 and P2a-02 do). A ghost build spans frames on main now
+  (`TryBeginTimelineGhostBuild`, `AdvanceTimelineGhostBuild`, `CompleteTimelineGhostBuild` in
+  `GhostPlaybackEngine.GhostVisuals.cs`) and a pending build can restart, so the engine asks the
+  source once at the begin and stores the options on `PendingGhostVisualBuild`: every later frame
+  and a restart use the same ones. The one-frame path (`GhostVisualBuilder.
+  BuildTimelineGhostFromSnapshot`) takes them too. It colors the fallback
   sphere from the style when one is set (`:84`, `:163-167`). This task owns the type
   `PlaybackTrajectoryStyle` (a sealed class; null means no style) and the engine arguments;
   R5-04 and R5-05 own the sites. R3W-15 only supplies the rival lane's style source through
   this type, with a neutral placeholder color until R5-07 (OV-43). `LabelPrefix` has one
   format, `"<display name> - "` (OV-45); the type stores the string and does not build it.
 - **Proof:** xUnit `PlaybackTrajectoryStyleTests` (immutability, null style resolves to the
-  existing `ghostColor`, through an `internal static ResolveSphereColor`); the engine suites
+  existing `ghostColor`, through an `internal static ResolveSphereColor`); a build restarted
+  half-way keeps the options it began with; the engine suites
   unchanged with null sources. In-game: none needed (the sphere color is covered by R5-09's
   rival test).
 - **Uncalled-method check (A1):** reached by an existing production path. The own engine's
@@ -351,7 +358,8 @@ change it.
   `GhostVesselNamePrefix + style.LabelPrefix + name` (the `Ghost: ` prefix stays first;
   saveparse and the save strip key on it). The own composition sites
   (`GhostMapPresence.cs:756`, `GhostMapPresence.ProtoVesselLifecycle.cs:1922`, wherever P3-04
-  leaves them) call it with a null style, byte-equal to today, so it has a production caller
+  leaves them; and main's `GhostMapPresence.RefreshGhostProtoNamesAndTypes`, which rewrites the
+  names after a rename and must not strip a rival's prefix) call it with a null style, byte-equal to today, so it has a production caller
   in this change; the rival caller (`RivalMapPresence`, R3W-18) passes its style. Color:
   `GhostMapVessels` has no per-tick pass and this task adds none; it specifies a helper the
   caller's tick calls, `GhostMapVessels.ApplyOrbitStyle(Vessel vessel,
@@ -385,8 +393,10 @@ change it.
 
 ### R5-05 Parsek-drawn map overlays take the style (conditional, A5)
 
-Lands only if R3 question 2 is answered (b) (a Parsek marker for a rival inside an
-atmosphere) or a rival lane draws trajectory polylines.
+Not in the first build (2026-12-22): R3 question 2 is settled without a Parsek-drawn marker. A
+rival's icon is its map vessel's own from the pad to the landing (R3W-33), and R5-04 already gives
+that vessel the color and the name. Lands only if a rival lane later draws trajectory polylines or
+its icon ends up drawn through `MapMarkerRenderer`.
 
 - **Change:** `MapMarkerRenderer.DrawMarker` / `DrawMarkerAtScreen` take an optional
   `PlaybackTrajectoryStyle style = null`: icon tint (`MapMarkerRenderer.cs:350`), label color
@@ -400,7 +410,7 @@ atmosphere) or a rival lane draws trajectory polylines.
   parameters on the existing draw methods, null from the own callers; the three resolvers
   are called inside them).
 - **Registers:** `docs/dev/design-gui-inventory.md` (map markers may be tinted per player).
-- **Size:** S. **Depends on:** R5-03, R3 question 2. **PC:** no. **S3:** none.
+- **Size:** S. **Depends on:** R5-03. **PC:** no. **S3:** none.
 - **Risk:** low.
 
 ### R5-06 Watch overlay title carries the prefix (conditional)
@@ -646,7 +656,7 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
   refuses the combo change, so a click that reaches it anyway changes nothing. The window
   itself still opens, and the helmet, neck ring and suit light controls are untouched. The
   mark and the block read one predicate, `RaceLooks.SuitChoiceBlocked` (true in a race save,
-  from `RaceGate.IsRaceSave`). This is the stock-control annotation exception of
+  from `RaceGate.HasRaceMark`, so it holds while Parsek is inert too). This is the stock-control annotation exception of
   `.claude/CLAUDE.md`; nothing is drawn by Parsek. No change outside a race save. Log:
   Verbose `[RaceLooks] Suit choice blocked: kerbal=..`. If a suit button cannot be shown
   disabled, its click-block stays and the plan names it as block-only.

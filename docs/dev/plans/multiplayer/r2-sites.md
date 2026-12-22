@@ -1,6 +1,6 @@
 # The four sites (R2) - implementation plan
 
-Status: PLAN (2026-11-14), not started. Design sections covered:
+Status: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main), not started. Design sections covered:
 `docs/dev/design-competitive-multiplayer.md` 7.3 in full, the site rows of section 12, 7.14
 (science parity), 15.6 and 15.7 where they name the sites, section 8 cases 16, 16a, 22, 23,
 24, 25, 26 and 31, prerefactor P1 (consumer side). Phase R2 ("the world of the race, still
@@ -347,8 +347,12 @@ Logging (tag `RaceSites`, design section 10):
   only logs the decision. R2-01 adds a call inside R1-04's handler
   `ParsekRaceBoot.OnSceneRequest(GameScenes)`, which runs on every
   `onGameSceneLoadRequested` request (the main menu included): it builds the wanted state
-  from the gate decision the handler just applied and calls `RaceSites.Reconcile` (OV-51;
-  no second addon; R1-04 leaves no empty hook).
+  from the gate decision the handler just applied, by `RaceGate.HasRaceMark` and never by
+  `IsRaceActive`, and calls `RaceSites.Reconcile` (OV-51;
+  no second addon; R1-04 leaves no empty hook). The mark decides because a race save in which
+  Parsek is inert (teleport test mode, a backup hold, a load fault) still has its pads, runways and
+  parked vessels at the home site: going by "race active" would put the stock space center back
+  under them at the next scene change.
   Placement rules for the new files. Uncalled-method ratchet (`docs/dev/arch/README.md`
   :513-516): every member lands with a production caller. `SiteTable.Get`, `Decide` and
   `Reconcile` are reached from `OnSceneRequest`; the table itself is built in `SiteTable`'s
@@ -362,7 +366,8 @@ Logging (tag `RaceSites`, design section 10):
   constants, derived points of site k at the same latitude and shifted longitude, longitude
   wrap at 162.3 W, unknown id null, every launch area contains its own pad and runway
   through `LaunchAreaGeometry.Contains`); `RaceSitesPlanTests` (truth table over Stock /
-  race(slot) pairs, including same save, other slot, unknown table -> `Refuse`);
+  race(slot) pairs, including same save, other slot, unknown table -> `Refuse`, and a marked save with Parsek
+  inert -> Nothing);
   log-capture test of the `Reconcile:` line. Live: one `Reconcile:` line per scene change
   in a race save, none in a single-player save.
 - **Registers:** nothing new in `scripts/arch/modules.toml` (the RaceCore rule is R1-03's, the
@@ -373,8 +378,9 @@ Logging (tag `RaceSites`, design section 10):
   `RaceWorld/RaceSites.cs` needs the rule).
   **Spike:** S1b changes the three rows' numbers and launch-area rows only (S4a measures
   the footprints); S4a changes the hook if the new
-  `Game` is not yet in `HighLogic.CurrentGame` at the scene request (then R1-04 moves the
-  one handler, gate and reconcile together, for example to a prefix on `Game.Start`).
+  `Game` is not yet in `HighLogic.CurrentGame` at the scene request (then the reconcile moves to
+  a prefix on `Game.Start`; R1-04's gate decides at the request and again after the load, so it
+  does not wait for S4a).
 - **PC:** yes, one look at the log in a race save and a single-player save.
 - **Risk:** low; log-only.
 
@@ -401,7 +407,8 @@ Logging (tag `RaceSites`, design section 10):
     `onGameSceneLoadRequested` cannot turn a load back, because `HighLogic.LoadScene` fires
     that event and then calls `SceneManager.LoadScene` itself (HighLogic.cs:690-705, 795),
     so `ParsekRaceBoot.OnSceneRequest` is not the refusal point. The prefix: when the game
-    being started carries a race mark (read from its proto scenario node, R1-04's gate), it
+    being started carries a race mark (read from its proto scenario node, R1-04's gate,
+    `HasRaceMark`), it
     runs `RaceSites.Reconcile` for that game ahead of the scene request (the Kerbin check
     and, for Apply, the apply itself; the scene request's own `Reconcile` then finds
     Nothing). On `Refuse`, or an apply that failed and restored stock, it returns false:
@@ -427,7 +434,8 @@ Logging (tag `RaceSites`, design section 10):
       stock quickload always does (`QuickSaveLoad.quickLoad`, `GamePersistence.SaveGame`
       before `Game::Start`);
     - Parsek's seam `LoadGame` and `NewGame` (`game.Start()`) go through the same prefix;
-      rewind, Re-Fly and revert stay inside one race save and never call `Game.Start()`.
+      rewind, Re-Fly, revert, a Mission Rewatch and the return from the teleport test mode stay
+      inside one race save (`StartAndFocusVessel`) and never call `Game.Start()`.
     Fallback, if S4a shows the prefix cannot be used (a scene still loads, or the main menu
     breaks after the turn-back): the load finishes at the scene the save asks for, at the
     stock space center, with Parsek's own save of that session suppressed, and then
@@ -544,7 +552,11 @@ Logging (tag `RaceSites`, design section 10):
 - **Proof:** xUnit: the retirement predicate with `HomeSpaceCenter` set to site 2 retires a
   landed end on site 2's pad and not on the stock pad (`DecideLaunchSiteEndOfFlightRetirement`);
   `Apply` bumps the version and `RestoreStock` returns `Stock`; `LaunchSiteOnlyGhost`
-  recomputes when only the version changes; with S4a's answer yes, the circle cache holds
+  recomputes when only the version changes; the constants moved on main (2026-12-22:
+  `SpawnCollisionDetector.cs:310`, `LaunchSiteExclusionZones.cs:79` and `:236`,
+  `VesselSpawner.KscRetirement.cs:88`) and its two newer readers
+  (`ParsekScenario.RewindVesselHold`, `ChainTipStaleVessel`) use the same predicate, so they are
+  covered; with S4a's answer yes, the circle cache holds
   no circle at the stock pad after `Apply` to site 2 (P1-03's reader seam). In-game
   `RaceSitesFlight.RetirementCirclesAtHome` (FLIGHT, race save at slot 1 or above; hosted by
   RACE-10): the KSC zone classifier answers Pad at the home pad's spawn point. The
@@ -584,7 +596,10 @@ Logging (tag `RaceSites`, design section 10):
   untagged and non-trigger, `FindObjectsOfType<DestructibleBuilding>().Length` and
   `FindObjectsOfType<UpgradeableFacility>().Length` unchanged by the copy, the copy's pad
   spawn transform (found by the stock facility's `spawnTransformURL`) at the table's pad
-  point of slot 2 within 2 m; destroys it.
+  point of slot 2 within 2 m; destroys it. Added 2026-12-22: main casts rays at the ground on
+  layer 15 (`VesselSpawner.EndOfRecording`, `FarWatchController`,
+  `GhostPlaybackEngine.LaunchDust`), so the test also casts one onto the copy's pad and records
+  what it hits: a copy's surface must read as ground at its true height, as the stock pad does.
 - **Registers:** headless pins; `scripts/grep-audit-*` none.
 - **Size:** M. **Depends on:** R2-04 (shares `SitePlacementMath` angle correction).
   **Spike:** S5 (whether the inactive clone plus prefab swap gives the full max-level
@@ -621,7 +636,8 @@ Logging (tag `RaceSites`, design section 10):
   (LaunchSiteExclusionZones.cs:79): RACE-0's first flight (`2026-11-17_0035`) reads
   Cove_Launch_Site, Crater_Launch_Site, Desert_Airfield, Desert_Launch_Site,
   GlacierLake_Launch_Site, Island_Airfield, MahiMahi_Launch_Site and Woomerang_Launch_Site. `Patches/RaceLaunchGuardPatch.cs`: in a race save a
-  prefix on `FlightDriver.StartWithNewLaunch` skips a refused launch with a Warn line and one
+  prefix on `FlightDriver.StartWithNewLaunch` (asking `RaceGate.HasRaceMark`, so the rule holds
+  while Parsek is inert too) skips a refused launch with a Warn line and one
   screen message (an event: the launch did not happen), and a postfix on
   `EditorDriver.OtherLaunchSitesValid` returns false when the race does not use the
   alternate sites. Decompile fact (`il/acs.il`, `EditorDriver::setupValidLaunchSites`):

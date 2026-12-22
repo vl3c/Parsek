@@ -5,7 +5,9 @@ sections 15.11 (rows P1, P7, P10, P11, P12), 15.4 (the forbidden-edge list form,
 on the floor), 15.2 / 15.14 (the `ParsekRace*` placement rule, now obsolete: DC-135, DC-136),
 7.3 and 7.7 (the launch-area shape test, the home space center value), 6.3 (id safety), 7.2
 (the create-and-start core).
-Phase R0b, steps 1 and 2 of the analysis's order of work.
+Phase R0b, steps 1 and 2 of the analysis's order of work. Left on 2026-12-22: P1-02 and P1-03,
+one pull request; every other task here is merged (`task-index.md` section A). Line numbers are
+from before main was merged; `SpawnCollisionDetector` is a partial class in `Ghost/` now.
 
 ## 1. Goal and scope
 
@@ -48,8 +50,8 @@ about saves, sites or ghosts beyond the above.
 
 - Version 1.0.2 is released and the owner says go (brief; design section 14).
 - No other plan of the multiplayer program. Every task here builds on `multiplayer` and
-  lands there (README rule 10). One spike:
-  P1-03 waits for spike S4a.
+  lands there (README rule 10). No spike: P1-03 waited for S4a until 2026-12-22, but the answer
+  touches only a comment.
 - The launch pad fixes are on main (owner answer to question 10.1, Q-04, 2026-11-14: fix
   both, in a separate work item outside this plan). That work fixes, in place and minimally,
   the longitude wrap in today's launch-area test and the partial first read of the Making
@@ -64,7 +66,7 @@ about saves, sites or ghosts beyond the above.
   `LaunchSiteSurfaceDistance(lat1, lon1, lat2, lon2, bodyRadius)`, which the pad, runway and
   alternate-site circles call; `LaunchSiteExclusionZones.ShouldCacheRuntimeRead(runtimeCount,
   fallbackMerged)`; and the test seam `RuntimeAltSiteReaderForTesting`.
-- The VERIFY before P1-03 is written is folded into spike S4a (OV-52): whether the runtime
+- One VERIFY of P1-03 is folded into spike S4a (OV-52) and gates R2-05 only: whether the runtime
   alt-site read includes the KSC's own `LaunchPad` and `Runway` spawn points (section 9,
   item 5). P1-03 is correct either way; only its comment and test wording change. If they
   are included, R2-05 filters or rebuilds them.
@@ -587,6 +589,8 @@ which places it in Controllers with no `modules.toml` edit. No task depends on P
 
 ### P1-03 The launch-site circle cache follows the home center and the main menu
 
+Lands in P1-02's pull request (2026-12-22): same file, four lanes in common.
+
 - **Change.** `Source/Parsek/Controllers/LaunchSiteExclusionZones.cs`:
   - A new `private static int cachedRuntimeCirclesHomeVersion`. `GetAltSiteCircles`
     (`:230-277`) drops `cachedRuntimeCircles` when `HomeSpaceCenter.Current.Version` differs
@@ -626,8 +630,9 @@ which places it in Controllers with no `modules.toml` edit. No task depends on P
   defect in the plan (only tests write it): re-check with `ilanalysis.py` and `lifetimes.py`
   reports before pushing. No CHANGELOG (no player effect). todo: if the analysis finding
   "cache never reset" was filed, mark it done with this task.
-- **Size.** S. **Depends on.** P1-01 (`Version`); spike S4a, which carries the VERIFY of
-  section 2 (OV-52), for its comment and test wording; starts after the launch pad fixes are
+- **Size.** S. **Depends on.** P1-01 (`Version`, merged); not S4a, whose answer (section 2, OV-52)
+  changes no code here: the comment says the runtime read may hold the KSC's own pad and runway;
+  starts after the launch pad fixes are
   on `multiplayer` (they are from the cut; the same `LaunchSiteExclusionZones.cs`; their
   rule of not caching a partial first
   read stays, and the version key and the main-menu drop sit beside it). P1-03 does not
@@ -742,8 +747,7 @@ Files each task touches:
 
 Five tracks run at the same time, one agent each: **P12** (P12-01),
 **P11** (P11-01 and P11-02 are independent of each other and may run as two agents),
-**P7** (P7-01 then P7-02), **P1** (P1-01, P1-02, P1-03 in order; P1-02 and P1-03 start after
-the launch pad fixes are on main), **P10**.
+**P7** (P7-01 then P7-02), **P1** (P1-01, merged; then P1-02 and P1-03 in one pull request), **P10**.
 
 The task index (C.2) groups P12, P7-01, P7-02, P1-01 and P1-02 in its ARCH track, P10-01 in
 SETUP and P11 in GUI; the merge order below holds either way.
