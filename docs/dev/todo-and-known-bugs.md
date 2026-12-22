@@ -392,7 +392,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## ~~SPAWN-BOX-IGNORES-ROTATION: a plane or rover can come back inside a craft parked in front of or behind it~~ DONE 2026-12-22 (branch `claude/review-spawn-box`, a flight owed) [FILED 2026-12-22 from the project review, finding CRW-2; vessel spawn, low-medium]
+## ~~SPAWN-BOX-IGNORES-ROTATION: a plane or rover can come back inside a craft parked in front of or behind it~~ DONE 2026-12-22 (branch `claude/review-spawn-box`) [FILED 2026-12-22 from the project review, finding CRW-2; vessel spawn, low-medium]
 
 - Was: `SpawnCollisionDetector.ResolveSpawnOverlapBox` stood the craft's box on its tail whatever its attitude and centred it from the root part, a plane's cockpit. A Mallard reaches 24 m behind its cockpit; the box reached 8 m or 19 m, and which of the two depended on the planet's rotation at that moment. Flown red 2026-12-22 on build 6889e9293e, lane SB-2, run 2026-12-22_1307_SB-2-spawn-behind-parked-plane (two Mallards in line, cockpits 16 m apart): `endpointCheckBlocked=False`, `penetratingPairs=21` (up to 1.04 m deep), 25 parts destroyed within 6 s.
 - Built: the box carries the world attitude the spawn writes (`SpawnBox`, `VesselSpawner.ResolveSpawnBox`), about the root part for a landed craft and the centre of mass for one placed by an orbit; an unknown attitude takes the enclosing cube. Every check that reads the box goes through it: the end of a recording with its walkback and orbit clearance, chain tips with theirs, and the asteroid push-out.
@@ -402,7 +402,7 @@ Small items, listed only here ("once" = read once, not checked again):
 - What a player can notice: a ship that comes back near others can now be moved back along its path where it was not before. One that never moved, or came straight down, has no clear spot to move to: it waits for the next load more often than before.
 - No second try with a smaller margin for such a ship: the box knows where the parts are, not how large they are (`DefaultPartHalfExtent`, 1.25 m for every part). A wing or a long tank reaches further than 1.25 m plus a 1 m margin, so "clear at 1 m" could still be inside another ship. It needs the real part sizes first.
 - Sweep over every landed or splashed end in the committed fixtures against its recorded neighbours (`SpawnBoxRotationTests`): one answer changes. The kerbal 9.5 m from his Kerbal X in `duna-park-recorded` was blocked at 4 of 24 planet rotations by a corner of the old box and is now always clear; rovers 0.2 to 1.3 m apart stay blocked, craft 13 m or more apart stay clear. The fixtures hold no long flat craft with a near neighbour, so the sweep says nothing about planes; the Mallard and flat-lander tests in the same class do.
-- Flown 2026-12-22 on f3d7986e4: SB-2, SB-1, H20, EX-2, SPW-11, SPW-5 and EVA-9 all pass on the first attempt. Owed on the later height changes: the same seven, plus CI-2 and EVA-10. No lane flies a diagonal descent onto a parked craft or walks a landed chain tip back; the unit tests do.
+- Flown 2026-12-22 on f3d7986e4: SB-2, SB-1, H20, EX-2, SPW-11, SPW-5 and EVA-9 all pass on the first attempt. With the later height changes, on 6dd640401: the same seven, CI-2 and EVA-10 pass; the ships moved back stand 0.7 m (SB-1) and 1.0 m (H20) above the ground they are over, and SB-2's floats. No lane flies a diagonal descent onto a parked craft or walks a landed chain tip back; the unit tests do.
 
 ---
 
@@ -413,7 +413,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## ~~WALKBACK-SNAPS-TALL-SHIP-DOWN: a ship that walks back from a blocked landing spot is put into the ground~~ DONE 2026-12-22 (branch `claude/review-spawn-box`, by reading and tests, a flight owed) [FILED 2026-12-22, by reading, from SPAWN-BOX-IGNORES-ROTATION; vessel spawn, low-medium]
+## ~~WALKBACK-SNAPS-TALL-SHIP-DOWN: a ship that walks back from a blocked landing spot is put into the ground~~ DONE 2026-12-22 (branch `claude/review-spawn-box`, by tests; SB-1 and H20 flown) [FILED 2026-12-22, by reading, from SPAWN-BOX-IGNORES-ROTATION; vessel spawn, low-medium]
 
 - Was: `VesselSpawner.TryWalkbackForEndOfRecordingSpawn` put a landed spawn whose root part was over 5 m above the ground at root = ground + 1 m. That hit any craft still coming down at the clear spot, not only tall ones: the Kerbal X lander of `mun-landing-recorded` went 1.9 m into the ground, the Mallard 1 m. Stock does not always lift it out: a landed ship of two or more parts can skip `Vessel.CheckGroundCollision` (stock `Vessel.GoOffRails`).
 - Built (`VesselSpawner.ResolveLandedWalkbackSpot`): the recorded altitude stands from the height that keeps the lowest part out of the ground up to 5 m above it. A ship below that is lifted, and one still coming down is put down (left in the air it falls, todo 311), both to the height it stands at (`ResolveStandingRootHeight`): the clearance recorded at the end of the flight plus 0.5 m when it fits the ship's shape, else the lowest part 1 m above the ground. The recorded clearance alone is not safe: three fixture rovers have their own top stored as the ground.

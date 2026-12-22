@@ -18,8 +18,9 @@ id = "SB-2-spawn-behind-parked-plane"
 # (run 2026-12-22_1307_SB-2-spawn-behind-parked-plane): the spawn box stood on the plane's tail
 # whatever the craft's attitude, so it reached 8 m behind the cockpit on the heading the cell
 # picks. `endpointCheckBlocked=False`, `penetratingPairs=21` (up to 1.04 m deep), 25 parts
-# destroyed within 6 s. The box now follows the recorded attitude; the flight on that code is owed.
-# FIRST-FLIGHT READINGS on the fixed code:
+# destroyed within 6 s. The box now follows the recorded attitude; flown green on
+# 6dd640401 the same day.
+# READINGS on the fixed code:
 #   SpawnBehindPlane fixture: ... endpointCheckBlocked=True blocker='ParsekTestPlane-parked'
 #   SpawnBehindPlane placed: penetratingPairs=0 ... movedFromEndpoint=<over 16, about 50>m
 #   SpawnBehindPlane after 6s: partsDestroyed=0 parkedParts=38/38 spawnedParts=38/38
