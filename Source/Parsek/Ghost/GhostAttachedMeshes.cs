@@ -56,7 +56,7 @@ namespace Parsek
                 bool isSwitch = name == ModelSwitchModuleName;
                 if (!isSwitch && name != MeshToggleModuleName) continue;
                 if (hidden == null) hidden = new HashSet<string>(StringComparer.Ordinal);
-                ConfigNode saved = SavedModule(partNode, name, isSwitch ? switches++ : toggles++);
+                ConfigNode saved = ModuleInSnapshot(partNode, name, isSwitch ? switches++ : toggles++);
                 string[] transforms = SplitNames(modules[m].GetValue("transformNames"), ',');
                 int chosen = -1;
                 if (isSwitch)
@@ -73,7 +73,7 @@ namespace Parsek
             return hidden;
         }
 
-        private static ConfigNode SavedModule(ConfigNode partNode, string name, int ordinal)
+        private static ConfigNode ModuleInSnapshot(ConfigNode partNode, string name, int ordinal)
         {
             ConfigNode[] saved = partNode != null ? partNode.GetNodes("MODULE") : new ConfigNode[0];
             for (int i = 0; i < saved.Length; i++)
