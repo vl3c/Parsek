@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using UnityEngine;
 using Xunit;
 
 namespace Parsek.Tests
@@ -42,6 +43,9 @@ namespace Parsek.Tests
                 Asked.Add(recordedPartName);
                 return map.TryGetValue(recordedPartName, out string used) ? used : null;
             }
+
+            public Material[] DressMaterials(string partName, Part prefab, Renderer source,
+                Material[] materials, GhostAssetOwner owner) => null;
         }
 
         private bool AnySubstitutionLine()

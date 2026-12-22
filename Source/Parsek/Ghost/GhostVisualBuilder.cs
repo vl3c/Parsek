@@ -130,7 +130,7 @@ namespace Parsek
 
             var root = new GameObject(rootName);
             // Attached while the root is active, so its OnDestroy runs even for a ghost never shown.
-            GhostAssetOwner.Attach(root);
+            GhostAssetOwner owner = GhostAssetOwner.Attach(root);
             root.SetActive(false);
 
             return new PendingGhostVisualBuild
@@ -148,6 +148,7 @@ namespace Parsek
                     && rec.VesselName.StartsWith(RcsShowcaseRecordingPrefix, System.StringComparison.Ordinal),
                 buildType = buildType,
                 options = options,
+                dressing = GhostPartDressing.Attach(options, owner),
             };
         }
 
@@ -206,7 +207,7 @@ namespace Parsek
                         CompoundPartGhostInfo compoundPartInfo;
                         GhostAppliedSkin appliedSkin;
                         bool partVisualAdded = AddPartVisuals(build.visualsRoot, partNode, ap.partPrefab,
-                            persistentId, partName, out meshCount, out partParachuteInfos, out jettisonInfo,
+                            persistentId, partName, build.dressing, out meshCount, out partParachuteInfos, out jettisonInfo,
                             out partEngineInfos, out deployableInfo, out wheelDamageInfo,
                             out heatInfo, out lightInfo, out fairingInfo,
                             out partRcsInfos, out partRoboticInfos, out partSynthesizedMotionInfos,
@@ -353,6 +354,7 @@ namespace Parsek
             }
 
             BuildInheritedCarriedShrouds(build, rec);
+            build.dressing?.LogDressed(build.rootName);
             AttachAttitudeAxisTag(build, rec);
 
             return new GhostBuildResult
@@ -1074,7 +1076,7 @@ namespace Parsek
         }
 
         private static bool AddPartVisuals(Transform root, ConfigNode partNode, Part prefab,
-            uint persistentId, string partName, out int meshCount,
+            uint persistentId, string partName, GhostPartDressing dressing, out int meshCount,
             out List<ParachuteGhostInfo> parachuteInfos, out JettisonGhostInfo jettisonInfo,
             out List<EngineGhostInfo> engineInfos, out DeployableGhostInfo deployableInfo,
             out WheelDamageGhostInfo wheelDamageInfo,
@@ -1322,7 +1324,9 @@ namespace Parsek
 
                 Transform leaf = MirrorTransformChain(mr.transform, modelRoot, modelNode.transform, cloneMap);
                 leaf.gameObject.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
-                leaf.gameObject.AddComponent<MeshRenderer>().sharedMaterials = mr.sharedMaterials;
+                var ghostMr = leaf.gameObject.AddComponent<MeshRenderer>();
+                ghostMr.sharedMaterials = mr.sharedMaterials;
+                dressing?.Apply(partName, prefab, mr, ghostMr);
                 meshCount++;
                 added = true;
             }
@@ -1332,7 +1336,7 @@ namespace Parsek
                 skinnedRenderers, modelRoot, modelNode.transform, partRoot.transform,
                 prefab, cloneMap,
                 filterInactiveVariantRenderers, hasVariantGameObjectRules, selectedVariantGameObjects,
-                damagedFilterNames, depthMaskNames, persistentId, partName,
+                damagedFilterNames, depthMaskNames, persistentId, partName, dressing,
                 ref meshCount, ref damagedSkipped, ref nullMeshSkipped, ref depthMaskSkipped);
             if (skinnedCloned > 0)
                 added = true;
@@ -1373,7 +1377,7 @@ namespace Parsek
 
             // Detect parachute parts via cloneMap (after cloneMap is fully populated)
             ParachuteGhostInfo parachuteInfo = TryBuildParachuteInfo(prefab, partName, persistentId,
-                cloneMap, modelRoot, partRoot.transform, ref meshCount, ref added);
+                cloneMap, modelRoot, partRoot.transform, dressing, ref meshCount, ref added);
             if (parachuteInfo != null)
             {
                 parachuteInfo.symmetryCount = GhostPlaybackLogic.StockParachuteSymmetryCount(
@@ -1384,7 +1388,7 @@ namespace Parsek
             {
                 // A RealChute part: one info per canopy (its events' moduleIndex).
                 parachuteInfos = TryBuildRealChuteInfos(prefab, partNode, partName, persistentId,
-                    cloneMap, partRoot.transform);
+                    cloneMap, partRoot.transform, dressing);
             }
 
             // Detect jettison parts (shrouds/fairings) via cloneMap.
@@ -1558,7 +1562,7 @@ namespace Parsek
                 ref heatInfo, lightInfo, colorChangerInfos, throttleGlowDrivers, persistentId, partName);
 
             // Procedural fairings: stock-built panel shell + stock truss / cap visibility rule
-            fairingInfo = BuildFairingVisual(partNode, prefab, modelNode.transform, persistentId, partName);
+            fairingInfo = BuildFairingVisual(partNode, prefab, modelNode.transform, persistentId, partName, dressing);
             if (fairingInfo != null)
                 added = true;
 
