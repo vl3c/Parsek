@@ -1,0 +1,171 @@
+schema = 1
+id = "RW-29-standin-retired-dismissed-across-rewind"
+# NIGHTLY (seam lane on a committed career fixture). AUTHORED 2026-12-22, NEVER FLOWN (todo
+# STAND-IN-WHO-FLEW-IS-DELETED, owner ruling 2026-12-22: a stand-in who flew a committed mission
+# stays on the roster once the original kerbal is back, greyed, free of charge, dismissable).
+#
+# THE STORY (ordinary career play): Jeb flies A, it is committed and recovered; the player rewinds
+# to its launch, so Jeb is held and his stand-in flies the next ship, B, which is committed and
+# recovered too. When A's end passes Jeb is home. The recorder writes Jeb's name in the seat his
+# stand-in flew (PARSEK_SEATED_STANDINS names him beside it), so the stand-in read as unused.
+#
+# HOST: career-earned-ksc (vessel-less Space Center, UT 409.56, crew Jeb / Bill / Bob / Val). Its
+# KERBAL_SLOTS already name Debwig Kerman as Jeb's stand-in, so the generated name is FIXED: he is
+# deleted at the first load on both builds (he flew nothing and Jeb is home) and made again under
+# the same name when A is rewound.
+#
+# PLAN
+#   A         the stock Jumping Flea on the pad, Jeb aboard, recorded to UT 480, committed,
+#             recovered at its marker (Jeb is held until then).
+#   rewind 1  to ~UT 395. Jeb is held, Debwig is his stand-in.
+#   B         the same craft: the seat goes to Debwig; recorded to UT 425, committed, recovered.
+#   crossing  warp to UT 500, past A's end: Jeb is free. THE SUBJECT.
+#   retired   Astronaut Complex: Debwig reads Retired stand-in, Dismiss live, not counted (5 -> 4).
+#   dismissal at UT ~500 through stock's SackAvailable: one KerbalDismissal row.
+#   rewind 2  to B's launch, before all of it. Jeb is held again: Debwig is back as his stand-in,
+#             whatever the timeline dismisses later.
+#   crossing  warp to UT 540: Jeb is free at A's end, and the dismissal is applied at its date.
+#   reload    a save and a load: he is still an Applicant, never made again.
+#
+# RED ON THE OLD CODE (the commit that adds this lane, and main at 4f3faca0b), between
+# rw29-b-recovered and rw29-owner-back:
+#   [KerbalsModule] Stand-in 'Debwig Kerman' displaced -> deleted (unused)
+#   and the dismissal step answers REJECTED `unknown-kerbal` (he is gone).
+# GREEN ON THE FIX, at the same place:
+#   [KerbalsModule] Stand-in 'Debwig Kerman' displaced -> retired (used in recording)
+#   [CrewCount] Active crew count: raw=5 seatSharingPairs=0 result=4 retired=1
+#   record label=rw29-ac-retired ... item=Debwig Kerman kind=KerbalRetiredStandIn marked=true blocked=false
+#   Game state: CrewDismissed 'Debwig Kerman'
+#   [KerbalsModule] Committed dismissal applied: 'Debwig Kerman' Crew -> Applicant ...   (after rewind 2)
+#
+# FIRST-FLIGHT READINGS: (1) B must leave the editor before UT 480 (rewind 1 lands ~85 s earlier);
+# (2) the Space Center clock runs at 1x through the screens: after rewind 2 the capture must come
+# before UT 480; (3) raw=5 is the host's four plus Debwig.
+#
+# FAST-LANE CHECKLIST: (1) RW-14 (operator, stock-tree) dismisses Bob, who stands in for nobody;
+# EVA-24's host keeps Jeb held by its older flight for good, so neither can host this; (2) every
+# wait is WarpToUT to an explicit UT; (3)-(5) no dwell, burn or coast; (6) retry once; (7) count
+# exact, derived; (8) nightly, about 4 min expected; (9) flight_efficiency.py owed on the first
+# green flight. No pointer or hover step, so it flies on a leased copy.
+
+tier = "nightly"
+description = "A stand-in who flew a committed mission is retired, not deleted, and can be dismissed for good: on career-earned-ksc Jeb's pad flight is committed, recovered and rewound, his stand-in Debwig Kerman flies the next one, and when Jeb is home again Debwig stays on the roster as a retired stand-in outside the crew count; he is dismissed, comes back as Jeb's stand-in after a rewind to before that, leaves again on the dismissal's date, and stays gone through a save and a load."
+instanceProfile = "stock-minimal"
+tags = ["RW-29", "career", "kerbals", "stand-in", "kerbal-dismissal", "rewind-to-launch",
+        "ksc-marker", "editor-route", "stock-ui", "timeline-ops"]
+
+[fixture]
+saveTemplate = "fixtures/saves/career-earned-ksc"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  # ---- A: Jeb's flight ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "480" },                                         expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${a.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "rw29-a-recovered" },                         expect = "OK" },
+  # ---- rewind 1, then B: the stand-in's flight ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rw29-a-rewound" },                           expect = "OK" },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "b",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "425" },                                         expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${b.pid}" },                                 expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "rw29-b-recovered" },                         expect = "OK" },
+  # ---- A's end passes: Jeb is home, Debwig is retired ----
+  { cmd = "WarpToUT",       args = { ut = "500", maxRate = "100" },                        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rw29-owner-back" },                          expect = "OK" },
+  { cmd = "StockScreen",    args = { screen = "astronaut", act = "open" },                 expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rw29-ac-retired" },                       expect = "OK" },
+  { cmd = "StockScreen",    args = { screen = "astronaut", act = "close" },                expect = "OK" },
+  { cmd = "KscAction",      args = { action = "sack-kerbal", kerbal = "Debwig Kerman" },   expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "rw29-dismissed" },                           expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rw29-01-dismissed" },                         expect = "OK", budget = 120 },
+  # ---- rewind 2: before B, so Jeb is held again and needs his stand-in ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rw29-b-rewound" },                           expect = "OK" },
+  { cmd = "StockScreen",    args = { screen = "astronaut", act = "open" },                 expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rw29-ac-active" },                        expect = "OK" },
+  { cmd = "StockScreen",    args = { screen = "astronaut", act = "close" },                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rw29-before-crossing" },                     expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "540", maxRate = "100" },                        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rw29-crossed" },                             expect = "OK" },
+  # ---- a save and a load: he stays gone ----
+  { cmd = "SaveGame",       args = { name = "rw29-02-crossed" },                           expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "rw29-02-crossed", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "rw29-reloaded" },                            expect = "OK" },
+  { cmd = "KscAction",      args = { action = "sack-kerbal", kerbal = "Debwig Kerman" },   expect = "REJECTED", budget = 60 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["kerbals", "recalc-engine"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's two plus A and B.
+count = { min = 4, max = 4 }
+
+[expectations.logContracts]
+required = [
+  # The stand-in boards B in Jeb's place.
+  "MISSIONMARK label=rw29-a-rewound ut=(?:(?!MISSIONMARK label=rw29-b-recovered )[\\s\\S])*?\\[CrewAutoAssign\\] Swapped reserved 'Jebediah Kerman' -> stand-in 'Debwig Kerman' in part",
+  # THE SUBJECT: Jeb is home, and the stand-in who flew B stays.
+  "MISSIONMARK label=rw29-b-recovered ut=(?:(?!MISSIONMARK label=rw29-owner-back )[\\s\\S])*?\\[KerbalsModule\\] Stand-in 'Debwig Kerman' displaced -> retired \\(used in recording\\)",
+  # He takes no crew place, his row says why he does not fly, and its Dismiss button is live.
+  "MISSIONMARK label=rw29-owner-back ut=(?:(?!MISSIONMARK label=rw29-dismissed )[\\s\\S])*?\\[CrewCount\\] Active crew count: raw=5 seatSharingPairs=0 result=4 retired=1",
+  "MISSIONMARK label=rw29-owner-back ut=(?:(?!MISSIONMARK label=rw29-dismissed )[\\s\\S])*?record label=rw29-ac-retired screen=AstronautComplex tab=Available item=Debwig Kerman kind=KerbalRetiredStandIn marked=true blocked=false ",
+  # The dismissal goes through stock's own path and is on the timeline.
+  "MISSIONMARK label=rw29-owner-back ut=(?:(?!MISSIONMARK label=rw29-dismissed )[\\s\\S])*?Game state: CrewDismissed 'Debwig Kerman'",
+  "MISSIONMARK label=rw29-owner-back ut=(?:(?!MISSIONMARK label=rw29-dismissed )[\\s\\S])*?kscaction action=sack-kerbal target=Debwig Kerman applied=true",
+  # Rewound to before B: Jeb's seat needs him, so he stands in again.
+  "MISSIONMARK label=rw29-b-rewound ut=(?:(?!MISSIONMARK label=rw29-before-crossing )[\\s\\S])*?record label=rw29-ac-active screen=AstronautComplex tab=Available item=Debwig Kerman kind=KerbalStandIn marked=true blocked=true ",
+  # Home, no longer needed, dismissed at the same date as before.
+  "MISSIONMARK label=rw29-before-crossing ut=(?:(?!MISSIONMARK label=rw29-crossed )[\\s\\S])*?Committed dismissal applied: 'Debwig Kerman' Crew -> Applicant as the clock reached its row",
+  # Still an Applicant after the load.
+  "MISSIONMARK label=rw29-reloaded ut=[\\s\\S]*?kscaction refused action=sack-kerbal reason=kerbal-not-dismissable target=Debwig Kerman",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The defect: the first load deletes the host's idle stand-in on both builds, so scoped.
+  "MISSIONMARK label=rw29-b-recovered ut=[\\s\\S]*?Stand-in 'Debwig Kerman' displaced -> deleted",
+  "Removed replacement 'Debwig Kerman'",
+  # A dismissed stand-in nobody needs is never made again.
+  "MISSIONMARK label=rw29-crossed ut=[\\s\\S]*?Recreated stand-in 'Debwig Kerman'",
+  "MISSIONMARK label=rw29-crossed ut=[\\s\\S]*?Committed dismissal applied: 'Debwig Kerman'",
+  "Failed to recreate stand-in",
+  "Game state: CrewDismissed 'Debwig Kerman'[\\s\\S]*Game state: CrewDismissed 'Debwig Kerman'",
+  "invokerewindtolaunch refused",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
