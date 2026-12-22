@@ -444,13 +444,11 @@ which would change what the modded-restock lanes photograph. kRPC port base 5012
 registry dimension stays `modded-compat`'s.
 
 `modded-planets.toml` (2026-12-21, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-compat` plus
-two pinned optional mods, Outer Planets Mod (pin `outerplanetsmod`) and the texture pack it is
-believed to need (pin `communityterraintexturepack`), and its own `instanceDir`
+one pinned optional mod, Outer Planets Mod 2.2.12 (pin `outerplanetsmod`, whose zip installs three
+GameData folders: `OPM`, the terrain texture pack `CTTP` and `Nereid`), and its own `instanceDir`
 (`automation/modded-planets`); every other key is modded-compat's, which
-`test_provlib.ModdedPlanetsProfileTests` asserts key for key. NEVER PROVISIONED: both pins hold
-`OPEN-fill-at-first-download` placeholders, so DOWNLOAD aborts EC-13 and
-`test_pinned_mods.PlanetPackPinsAreFilledTests` is red until they are filled. It is a profile of
-its own because the pack moves Eeloo and adds bodies to every save flown on it. kRPC port base
+`test_provlib.ModdedPlanetsProfileTests` asserts key for key. NEVER PROVISIONED yet. It is a
+profile of its own because the pack moves Eeloo and adds bodies to every save flown on it. kRPC port base
 50160. The D17 registry dimension stays `modded-compat`'s.
 
 `c1-career.toml` (2026-11-30) is `modded-compat` with `ProbesBeforeCrew` removed from

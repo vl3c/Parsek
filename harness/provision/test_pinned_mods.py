@@ -77,32 +77,20 @@ class PinnedModPinTests(unittest.TestCase):
         self.assertEqual([], provlib.profile_pinned_mods({}))
 
 
-# The planet pack and its texture pack (todo PLANET-MOD-SUPPORT-PRIORITY).
-PLANET_PACK_PINS = ("outerplanetsmod", "communityterraintexturepack")
+class ProfilePinsAreFilledTests(unittest.TestCase):
 
-
-class PlanetPackPinsAreFilledTests(unittest.TestCase):
-    """RED ON PURPOSE while the planet pack pins are OPEN placeholders: a profile whose
-    zips have no URL and no digest cannot be provisioned, and this suite says so before
-    DOWNLOAD aborts EC-13. Goes green when all four values of both pins are filled in from
-    the CKAN-meta record and the first download."""
-
-    def _open_values(self, key):
-        pin = _load("pins.toml")[key]
-        out = [k for k in ("version", "downloadUrl", "sha256") if provlib.is_open_pin(pin.get(k))]
-        if any(provlib.is_open_pin(f) for f in pin.get("gamedataFolders") or [None]):
-            out.append("gamedataFolders")
-        return out
-
-    def test_the_outer_planets_mod_pin_is_filled(self):
-        self.assertEqual([], self._open_values("outerplanetsmod"))
-        self.assertIsNotNone(provlib.artifact_cache_key(
-            _load("pins.toml")["outerplanetsmod"]["sha256"]))
-
-    def test_the_texture_pack_pin_is_filled(self):
-        self.assertEqual([], self._open_values("communityterraintexturepack"))
-        self.assertIsNotNone(provlib.artifact_cache_key(
-            _load("pins.toml")["communityterraintexturepack"]["sha256"]))
+    def test_no_profile_names_an_open_pin(self):
+        # A profile whose zips have no URL or digest cannot be provisioned; this suite says
+        # so before DOWNLOAD aborts EC-13.
+        pins = _load("pins.toml")
+        for name in sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml")):
+            for _opt, key in provlib.profile_pinned_mods(_load("profiles/" + name)):
+                pin = pins[key]
+                with self.subTest(profile=name, pin=key):
+                    for k in ("version", "downloadUrl", "sha256"):
+                        self.assertFalse(provlib.is_open_pin(pin.get(k)), k)
+                    self.assertFalse(any(provlib.is_open_pin(f) for f in pin["gamedataFolders"]))
+                    self.assertIsNotNone(provlib.artifact_cache_key(pin["sha256"]))
 
 
 class PinnedModArtifactTests(unittest.TestCase):
@@ -157,13 +145,22 @@ class PinnedModArtifactTests(unittest.TestCase):
                           for o in _load("profiles/" + n).get("optionalMods", []))]
         self.assertEqual(["modded-realchute.toml"], holders)
 
+    def test_the_outer_planets_pin_carries_the_owners_download(self):
+        # Pinned on 2026-12-21 from the download hashed on the owner's PC; one zip, three
+        # folders, the texture pack CTTP bundled (so no pin of its own).
+        pin = self.pins["outerplanetsmod"]
+        self.assertEqual("2.2.12", pin["version"])
+        self.assertEqual("092805fb869c9984e7c469b7a3fc432fff4e07f2e6d44615e49c4523afac561e",
+                         pin["sha256"])
+        self.assertEqual(["OPM", "CTTP", "Nereid"], pin["gamedataFolders"])
+        self.assertNotIn("communityterraintexturepack", self.pins)
+
     def test_only_modded_planets_pins_the_planet_pack(self):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
-        for key in PLANET_PACK_PINS:
-            holders = [n for n in names
-                       if any(o.get("pin") == key
-                              for o in _load("profiles/" + n).get("optionalMods", []))]
-            self.assertEqual(["modded-planets.toml"], holders, key)
+        holders = [n for n in names
+                   if any(o.get("pin") == "outerplanetsmod"
+                          for o in _load("profiles/" + n).get("optionalMods", []))]
+        self.assertEqual(["modded-planets.toml"], holders)
 
     def test_both_modded_profiles_pin_the_mod_parts(self):
         for prof in ("profiles/modded-compat.toml", "profiles/modded-restock.toml",
@@ -327,6 +324,28 @@ class PinnedModInstallShellTests(unittest.TestCase):
         self.assertEqual(("pr", "1.0", self.sha), (rec["pin"], rec["version"], rec["sha256"]))
         self.assertEqual(self.provision._content_tree_hash(self._inst("PR"), ctx), rec["treeHash"])
         self.assertTrue(any("re-hash" in l and "OK" in l for l in ctx.log_lines))
+
+    def test_one_zip_with_several_folders_installs_each_and_records_each(self):
+        # Outer Planets Mod's shape: three declared folders beside bundled mods the profile
+        # sources elsewhere, which stay in the zip.
+        self.zip = _zip([
+            ("GameData/OPM/OPM.cfg", b"opm"),
+            ("GameData/CTTP/tex/a.dds", b"dds"),
+            ("GameData/Nereid/n.cfg", b"nereid"),
+            ("GameData/ModuleManager.4.2.2.dll", b"bundled mm"),
+            ("GameData/Kopernicus/k.cfg", b"bundled kopernicus"),
+        ])
+        self.sha = self.provision.sha256_bytes(self.zip)
+        self.pins["pr"].update(sha256=self.sha, gamedataFolders=["OPM", "CTTP", "Nereid"])
+        self._seed(self.zip)
+        ctx = self._ctx()
+        self.provision._install_pinned_mods(ctx)
+        self.assertFalse(ctx.aborted, ctx.abort_reason)
+        self.assertEqual(["CTTP", "Nereid", "OPM"], sorted(os.listdir(self._inst())))
+        self.assertEqual(["CTTP", "Nereid", "OPM"], sorted(ctx.pinned_mods))
+        for folder, rec in ctx.pinned_mods.items():
+            self.assertEqual(self.provision._content_tree_hash(self._inst(folder), ctx),
+                             rec["treeHash"], folder)
 
     def test_a_corrupt_cache_entry_aborts_ec3_and_extracts_nothing(self):
         self._seed(b"not the pinned bytes")

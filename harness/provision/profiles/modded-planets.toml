@@ -3,20 +3,19 @@ name = "modded-planets"
 baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
 instanceDir = "automation/modded-planets"   # created by CLONE
 
-# modded-planets = modded-compat PLUS Outer Planets Mod and the texture pack it depends
-# on (both PINNED in pins.toml), the install that shows whether Parsek works on a planet
-# pack (todo PLANET-MOD-SUPPORT-PRIORITY, plan docs/dev/plans/planet-mod-support-priority.md
+# modded-planets = modded-compat PLUS Outer Planets Mod (PINNED in pins.toml; its zip
+# bundles the terrain texture pack it reads), the install that shows whether Parsek works
+# on a planet pack (todo PLANET-MOD-SUPPORT-PRIORITY, plan docs/dev/plans/planet-mod-support-priority.md
 # rank 1; owner approval 2026-12-21). Outer Planets Mod adds the planets Sarnus, Urlum,
 # Neidon and Plock with their moons through Kopernicus and moves Eeloo into orbit around
 # Sarnus. It is a separate profile (not an addition to modded-compat) because every other
 # modded lane flies recordings whose Eeloo orbits the Sun.
 #
-# NEVER PROVISIONED. The two planet-pack pins in pins.toml are OPEN placeholders: DOWNLOAD
-# aborts EC-13 on them until their version, URL, sha256 and folder list are filled in.
+# NEVER PROVISIONED yet (pin filled 2026-12-21 from the owner's PC).
 #
 # EVERY other key is modded-compat's, byte for byte in meaning: the same devSourcedMods in
-# the same order, the same stack components, the same pinned optional mods ahead of the two
-# new entries, the same [settings]. test_provlib.ModdedPlanetsProfileTests asserts it key
+# the same order, the same stack components, the same pinned optional mods ahead of the one
+# new entry, the same [settings]. test_provlib.ModdedPlanetsProfileTests asserts it key
 # for key. Kopernicus, ModularFlightIntegrator and ModuleManager, which a planet pack also
 # needs, are already in the dev-sourced list. No Scatterer or EVE: optional visuals, and
 # the instance has to stay small.
@@ -83,13 +82,7 @@ reason = "Owner request 2026-11-26: PicoPort 0.1.6.4 docking ports (GameData/SHE
 name = "OuterPlanetsMod"
 required = true
 pin = "outerplanetsmod"
-reason = "Owner approval 2026-12-21: Outer Planets Mod, the planet pack lane OPM-1 flies on; pin values OPEN in pins.toml until the first download."
-
-[[optionalMods]]
-name = "CommunityTerrainTexturePack"
-required = true
-pin = "communityterraintexturepack"
-reason = "The terrain texture pack Outer Planets Mod is expected to declare as a CKAN dependency (confirm at the first download); pin values OPEN in pins.toml."
+reason = "Owner approval 2026-12-21: Outer Planets Mod 2.2.12 with its bundled CTTP and Nereid folders, pinned in pins.toml; lane OPM-1."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

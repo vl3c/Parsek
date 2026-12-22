@@ -3550,8 +3550,8 @@ the Sun reads, the remaining "Kerbin" fallbacks) and an Outer Planets Mod test i
 
 RANK 1 STARTED 2026-12-21 (owner approval 2026-12-21, branch `mods-planets`; harness and tests only, no
 product change, NOTHING FLOWN). Authored: install profile `modded-planets`, preset `outer-planets`,
-in-game category `OuterPlanetsReplay`, lane `OPM-1-outer-planets-replays`. Owed: the two OPEN planet pack
-pins in `harness/provision/pins.toml`, the preset's radii and orbit sizes from the mod's config, the
+in-game category `OuterPlanetsReplay`, lane `OPM-1-outer-planets-replays`. The Outer Planets Mod 2.2.12
+pin is filled (2026-12-21, one zip: `OPM`, `CTTP`, `Nereid`). Owed: the preset's radii and orbit sizes from the mod's config, the
 provision, the first flight. Code audit for Outer Planets Mod, found and NOT fixed (rows and stored
 points only, no wrong placement of a replay found):
 - `SplitRuleV4.BodyOf` / `IsParentOf` (`Recording/SplitRuleV4.Facts.cs` 134, 256) read a frozen stock table, so a

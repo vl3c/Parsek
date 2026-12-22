@@ -226,17 +226,16 @@ class ModdedRealchuteProfileTests(unittest.TestCase):
 
 class ModdedPlanetsProfileTests(unittest.TestCase):
     """modded-planets (todo PLANET-MOD-SUPPORT-PRIORITY, lane OPM-1) is modded-compat plus
-    EXACTLY the pinned planet pack and its texture pack, appended after modded-compat's own
-    optional mods, so a red lane there can only be about the planet pack."""
+    EXACTLY the pinned planet pack, appended after modded-compat's own optional mods, so a
+    red lane there can only be about the planet pack."""
 
-    ADDED = [("OuterPlanetsMod", "outerplanetsmod"),
-             ("CommunityTerrainTexturePack", "communityterraintexturepack")]
+    ADDED = [("OuterPlanetsMod", "outerplanetsmod")]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
             return tomllib.load(fh)
 
-    def test_modded_planets_adds_exactly_the_planet_pack_pins(self):
+    def test_modded_planets_adds_exactly_the_planet_pack_pin(self):
         mc = self._load("modded-compat.toml")
         pl = self._load("modded-planets.toml")
         n = len(mc["optionalMods"])

@@ -6,9 +6,9 @@ id = "OPM-1-outer-planets-replays"
 # owner approval 2026-12-21).
 #
 # NEVER FLOWN. AUTHORED 2026-12-21. The install it needs (`modded-planets`: modded-compat
-# plus Outer Planets Mod) cannot be provisioned yet: the planet pack pins in
-# harness/provision/pins.toml are OPEN placeholders. No Parsek flight has ever run on a
-# planet pack; this lane is the first measurement and expects nothing to need a fix.
+# plus Outer Planets Mod 2.2.12, pinned 2026-12-21) has not been provisioned yet. No Parsek
+# flight has ever run on a planet pack; this lane is the first measurement and expects
+# nothing to need a fix.
 #
 # THE SUBJECT. Outer Planets Mod adds Sarnus and Urlum (and more) through Kopernicus and
 # makes Eeloo, a planet in stock, a moon of Sarnus. Parsek stores a body by NAME and asks
