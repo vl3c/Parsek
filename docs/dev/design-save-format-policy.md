@@ -34,6 +34,14 @@ references it, it is never copied), and only grows.
 | `game-state-store` | `PARSEK_GAME_STATE/version` | 1 | `GameStateStore.CurrentEventsVersion` |
 | `milestones` | `PARSEK_MILESTONES/version` | 1 | `MilestoneStore.CurrentMilestonesVersion` |
 | `mission-selection` | `MISSION/selectionSchemaGeneration` | 1 | `Mission.CurrentSelectionSchemaGeneration` |
+| `race-link` | `raceLinkFormat` in the save's `ParsekRaceScenario` node (the race mark) | 1 | `RaceFormat.LinkCurrent` |
+| `race-exchange` | `raceFormat` in each file the players exchange (`race.cfg`, `player.cfg`), not in `local.cfg` | 1 | `RaceFormat.Current` |
+
+The two race rows (2026-12-22, multiplayer R1-12) began after 1.0, so their baseline is the first
+number a race build wrote. `SaveFormat` and `RaceFormat` may not name each other (module layers), so
+these two rows repeat the constants and `RaceFormatPinTests` holds them equal. Only a save with a race
+mark carries them. A newer mark or race file is refused with its reason (`format-newer`) and kept as
+written: the mark's node goes back into the save verbatim. Golden: `Fixtures/FormatGolden/v4/`.
 
 `parsekSaveFormat` is new in 1.0. `ParsekScenario.OnSave` writes it, plus the informational
 `parsekWrittenBy` (the assembly version; never read for a decision), through
@@ -216,7 +224,8 @@ data a crash or another program damaged, so a load never saves a half-read store
   `FormatGoldenV2Tests` the save-format-2 save in `Fixtures/FormatGolden/v2/`;
   `FormatGoldenV3Tests` the mixed-layout save (recording format and PSK0 trajectory 2) in
   `Fixtures/FormatGolden/v3/`: the v1 recordings keep their `.prec` bytes and layout, the new tree
-  reads back bit for bit.
+  reads back bit for bit. `FormatGoldenRaceTests` load the first race save in
+  `Fixtures/FormatGolden/v4/`.
 - `RecordingLayoutKeptTests` and `RecordingLayoutFixtureSweepTests` hold the amendment to rule 4:
   a recording keeps its own layout through load and save, and every committed fixture recording
   loads at 1, stays 1 and keeps its `.prec` bytes through the save gate.
