@@ -24,8 +24,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 183 |
 | seam-only lanes | 725 |
-| LIVE-PROVEN date in status row | 790 |
-| no LIVE-PROVEN date | 118 |
+| LIVE-PROVEN date in status row | 791 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -72,7 +72,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | DUP | 1 | - | 1 | - | - | - | 1 |
 | DV | 1 | - | 1 | - | - | 1 | 1 |
 | ESC | 1 | 1 | - | - | - | - | 1 |
-| EVA | 23 | 1 | 21 | 1 | - | 1 | 21 |
+| EVA | 23 | 1 | 21 | 1 | - | 1 | 22 |
 | EX | 2 | - | 2 | - | - | - | 2 |
 | FAR | 6 | - | - | 6 | - | - | 6 |
 | FFC | 1 | - | - | 1 | - | - | 1 |
@@ -451,7 +451,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 615 | 149 | 544 | FW 29, RF 29, RW 28, QL 26, B 25, PP 25, V 25, EVA 23 +132 |
+| Kerbin | 615 | 149 | 545 | FW 29, RF 29, RW 28, QL 26, B 25, PP 25, V 25, EVA 23 +132 |
 | Mun | 101 | 15 | 91 | RW 24, FW 8, V 8, B 5, CS 5, MRW 5, RSQ 5, SOI 5, CT 4 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -1396,7 +1396,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | EVA-21-eva-spawn-standin-away | nightly | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, save, warp, scene-change | - | LIVE-PROVEN 2026-12-22 |
 | EVA-22-flag-credit-after-rewind | nightly | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, save, warp, scene-change | - | LIVE-PROVEN 2026-12-22 |
 | EVA-23-flag-credit-at-space-center | nightly | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, save, warp | - | LIVE-PROVEN 2026-12-22 |
-| EVA-24-standin-flown-spawn-tracking-station | nightly | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, save, warp, scene-change | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| EVA-24-standin-flown-spawn-tracking-station | nightly | kerbin-splashdown-recorded | seam | Kerbin | rewind-to-launch, save, warp, scene-change | - | LIVE-PROVEN 2026-12-22 |
 | EVA-3-multi-kerbal | nightly | eva3-pad-3crew | seam | Kerbin | - | - | LIVE-PROVEN 2026-07-24 |
 | EVA-4-atmo-chute | nightly | b1-pad-craft | eva4_atmo_chute | Kerbin | - | - | LIVE-PROVEN 2026-07-24 |
 | EVA-5-ground-science-place-pickup | nightly | gloops-airshow | seam | Kerbin | warp | - | EXTENDED 2026-12-13 FOR THE HELD PART AND... |

@@ -575,12 +575,12 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## ~~STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL: in a flight and in the Tracking Station, a ship a stand-in flew comes back with the original kerbal aboard~~ DONE 2026-12-22 (FILED 2026-12-22, by reading, from REWIND-CREW-XP-LOST-TO-STAND-IN; career, medium-low; branch `claude/review-standin-flown`; xUnit; flight owed: EVA-24)
+## ~~STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL: in a flight and in the Tracking Station, a ship a stand-in flew comes back with the original kerbal aboard~~ DONE 2026-12-22 (FILED 2026-12-22, by reading, from REWIND-CREW-XP-LOST-TO-STAND-IN; career, medium-low; branch `claude/review-standin-flown`; xUnit; EVA-24 flown red and green)
 
 - Story: Jeb's flight A is committed with him aboard. After a rewind his stand-in Mitcal flies B, which ends before A does. After a second rewind, to before B, B's end arrives in a flight or in the Tracking Station: B came back with Jeb in Mitcal's seat, although Jeb's own flight was still ahead. When A ended, Jeb was already aboard B, so A came back with an empty seat (`Crew dedup: 'Jebediah Kerman' is already aboard ...`), and Mitcal's deeds on B went to nobody (`Restore: 'Mitcal Kerman' outcome=NotAboard`).
 - Built: `VesselSpawner.SeatRecordedCrew`, the Space Center's rule, now also runs on the spawn copy made by `BuildValidatedRespawnSnapshot(Recording, ...)` (flight, Tracking Station, the chain fallbacks) and by `VesselGhoster.SpawnChainTipWithResolvedState`. Log: `[Spawner] Crew seats for <context>: the crew who flew it: <names> (standIns=N)`. NOT in `PrepareSnapshotForSpawn`, where this entry had put it: that method edits the stored snapshot, so the recording would have been rewritten and a second attempt would have given the owner's own seat away when both were aboard. The seat record leaves the copy with the seats, so a second pass changes nothing.
 - The dead-crew guard (#170) reads the same kerbals: a stand-in's ship is no longer given up because the owner died later, nor brought back empty when the stand-in is the one who died.
-- Tests: `KscCrewSwapTests.FlightSpawn.cs`. Flight owed: `EVA-24-standin-flown-spawn-tracking-station`, red on the commit that adds it, green on the fix. Guards: EVA-7, EVA-21, EVA-22, EVA-23, CL-4 and RLH-6.
+- Tests: `KscCrewSwapTests.FlightSpawn.cs`. Flown 2026-12-22: `EVA-24-standin-flown-spawn-tracking-station`, red on the commit that adds it (9caaf8037), green on the fix (ed64960df). Guards green: EVA-7, EVA-21, EVA-22, EVA-23, RLH-6, SEAT-3 (a crewed chain tip) and CL-4.
 
 ---
 

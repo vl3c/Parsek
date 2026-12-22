@@ -1,6 +1,6 @@
 schema = 1
 id = "EVA-24-standin-flown-spawn-tracking-station"
-# NIGHTLY (seam lane on a recorded fixture). AUTHORED 2026-12-22, NEVER FLOWN (todo
+# NIGHTLY (seam lane on a recorded fixture). AUTHORED AND LIVE-PROVEN 2026-12-22 (todo
 # STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL). Every token is read from the source and from
 # EVA-21's, EVA-22's and RSQ-5's logs.
 #
