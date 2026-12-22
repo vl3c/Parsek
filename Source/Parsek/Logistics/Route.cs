@@ -646,6 +646,11 @@ namespace Parsek.Logistics
             !double.IsNaN(BackingCadenceSeconds) && BackingCadenceSeconds > 0.0
             && !double.IsNaN(BackingPhaseAnchorUT);
 
+        /// <summary>True once this route object's first scheduled tick looked for cursors parked at
+        /// the old launch cap (<c>RouteOrchestrator.ReleaseCursorsParkedAtOldLaunchCap</c>). Never
+        /// saved: only a save can bring a parked cursor in.</summary>
+        internal bool OldLaunchCapChecked;
+
         /// <summary>Forgets the stored cursor clock (the cursors were reset and count no clock).</summary>
         internal void ClearBackingClock()
         {

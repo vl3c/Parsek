@@ -889,8 +889,8 @@ namespace Parsek
         // cap has to lie past any real game: one launch every Kerbin day reaches 262,144 after
         // 615 years (8192, the old cap, after 19). MaxScheduleScoredSteps bounds the work the
         // other way, for a schedule whose every search scores a whole look-ahead window: 2^25 is
-        // what 8192 such launches scored, so no schedule parks earlier than it used to. The lone
-        // station grid (TryBuildLoneStationSchedule) caches no launch list and is bound by neither.
+        // what 8192 such launches scored. The lone station grid (TryBuildLoneStationSchedule)
+        // caches no launch list and is bound by neither.
         internal const int MaxScheduleSteps = 1 << 18;
         internal const long MaxScheduleScoredSteps = 1L << 25;
 

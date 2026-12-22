@@ -812,6 +812,8 @@ namespace Parsek.Logistics
                 // cycle, then stamped, so a later change of the clock converts.
                 if (!IsStampableClock(unit))
                 {
+                    if (schedule != null)
+                        ReleaseCursorsParkedAtOldLaunchCap(route, unit, currentUT);
                     StampCursorClock(route, unit);
                     return false;
                 }
@@ -862,6 +864,79 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// The last launch index a drifting schedule reached before
+        /// <see cref="MissionPeriodicity.MaxScheduleSteps"/> was raised from 8192: the loop stood
+        /// there for good, and every route on it with its cursor on that launch.
+        /// </summary>
+        internal const long OldLaunchCapLastIndex = 8191L;
+
+        /// <summary>
+        /// A route loaded with its cursor on the launch the old cap parked it at
+        /// (<see cref="OldLaunchCapLastIndex"/>) finds its schedule running again, thousands of
+        /// launches further on. Those launches never flew, so they are not owed: the cursors are
+        /// clamped into the current launch, as for every other clock change, instead of the warp
+        /// catch-up booking them all at once. Looked at once per loaded route, so a route that
+        /// passes this launch later while it catches up keeps every run it owes. Returns true when
+        /// a cursor moved.
+        /// </summary>
+        internal static bool ReleaseCursorsParkedAtOldLaunchCap(
+            Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        {
+            if (route.OldLaunchCapChecked)
+                return false;
+            if (double.IsNaN(currentUT) || double.IsInfinity(currentUT) || currentUT <= 0.0
+                || !RouteLoopClock.TryGetRouteLoopState(unit, currentUT, out _, out _, out _))
+                return false;
+            route.OldLaunchCapChecked = true;
+            long prevObserved = route.LastObservedLoopCycleIndex;
+            if (prevObserved != OldLaunchCapLastIndex)
+                return false;
+
+            int moved = ClampCursorsIntoCurrentCycle(route, unit, currentUT, out long newest);
+            string line =
+                $"Route cursor clock: route {ShortIdForLog(route)} was parked at the old last launch: " +
+                $"dockCycle={newest.ToString(IC)} lastObserved {prevObserved.ToString(IC)}->" +
+                $"{route.LastObservedLoopCycleIndex.ToString(IC)} " +
+                $"stops={(route.Stops?.Count ?? 0).ToString(IC)} cursorsClamped={moved.ToString(IC)} " +
+                $"at ut={currentUT.ToString("R", IC)} (the launches between never flew and are not owed)";
+            if (moved > 0)
+                ParsekLog.Info(Tag, line);
+            else
+                ParsekLog.Verbose(Tag, line);
+            return moved > 0;
+        }
+
+        /// <summary>
+        /// Clamps the route's and every stop's cursor to the newest cycle whose dock has passed at
+        /// <paramref name="currentUT"/> or the one before it, so at most the current cycle is owed,
+        /// and drops the window anchor when a cursor moved. Nothing moves when no stop's dock lies
+        /// in the unit's span. Returns how many cursors moved.
+        /// </summary>
+        private static int ClampCursorsIntoCurrentCycle(
+            Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT, out long newest)
+        {
+            newest = NewestPassedCycleDockIndex(route, unit, currentUT, out bool inSpan);
+            long lo = Math.Max(-1L, newest - 1);
+            long hi = Math.Max(-1L, newest);
+            int moved = 0;
+            if (inSpan)
+            {
+                route.LastObservedLoopCycleIndex = ClampCursor(route.LastObservedLoopCycleIndex, lo, hi, ref moved);
+                int stopCount = route.Stops?.Count ?? 0;
+                for (int i = 0; i < stopCount; i++)
+                {
+                    RouteStop s = route.Stops[i];
+                    if (s == null)
+                        continue;
+                    s.LastFiredCycleIndex = ClampCursor(s.LastFiredCycleIndex, lo, hi, ref moved);
+                }
+                if (moved > 0)
+                    route.WindowAnchorCycleIndex = -1;
+            }
+            return moved;
+        }
+
+        /// <summary>
         /// The first stamp of a route whose cursors carry no clock (todo ROUTES-FINISH-1-0-6 C3,
         /// review of PR #3323): a 1.0.5 save's cursors were counted on whatever clock its unit
         /// ran then, and a two-station route now runs the destination station's period instead
@@ -897,26 +972,9 @@ namespace Parsek.Logistics
                 return false;
             }
 
-            long newest = NewestPassedCycleDockIndex(route, unit, currentUT, out bool inSpan);
-            long lo = Math.Max(-1L, newest - 1);
-            long hi = Math.Max(-1L, newest);
             long prevObserved = route.LastObservedLoopCycleIndex;
             long prevAnchor = route.WindowAnchorCycleIndex;
-            int moved = 0;
-            if (inSpan)
-            {
-                route.LastObservedLoopCycleIndex = ClampCursor(route.LastObservedLoopCycleIndex, lo, hi, ref moved);
-                int stopCount = route.Stops?.Count ?? 0;
-                for (int i = 0; i < stopCount; i++)
-                {
-                    RouteStop s = route.Stops[i];
-                    if (s == null)
-                        continue;
-                    s.LastFiredCycleIndex = ClampCursor(s.LastFiredCycleIndex, lo, hi, ref moved);
-                }
-                if (moved > 0)
-                    route.WindowAnchorCycleIndex = -1;
-            }
+            int moved = ClampCursorsIntoCurrentCycle(route, unit, currentUT, out long newest);
             StampCursorClock(route, unit);
 
             string line =
@@ -961,28 +1019,11 @@ namespace Parsek.Logistics
                 return false;
             }
 
-            long newest = NewestPassedCycleDockIndex(route, unit, currentUT, out bool inSpan);
-            long lo = Math.Max(-1L, newest - 1);
-            long hi = Math.Max(-1L, newest);
             long prevObserved = route.LastObservedLoopCycleIndex;
             long prevAnchor = route.WindowAnchorCycleIndex;
             double fromCadence = route.BackingCadenceSeconds;
             double fromAnchor = route.BackingPhaseAnchorUT;
-            int moved = 0;
-            if (inSpan)
-            {
-                route.LastObservedLoopCycleIndex = ClampCursor(route.LastObservedLoopCycleIndex, lo, hi, ref moved);
-                int stopCount = route.Stops?.Count ?? 0;
-                for (int i = 0; i < stopCount; i++)
-                {
-                    RouteStop s = route.Stops[i];
-                    if (s == null)
-                        continue;
-                    s.LastFiredCycleIndex = ClampCursor(s.LastFiredCycleIndex, lo, hi, ref moved);
-                }
-                if (moved > 0)
-                    route.WindowAnchorCycleIndex = -1;
-            }
+            int moved = ClampCursorsIntoCurrentCycle(route, unit, currentUT, out long newest);
             route.ClearBackingClock();
 
             string line =
