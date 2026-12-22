@@ -21,6 +21,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~FOLDER-NAME-DOUBLE-SLASH~~: a mission or folder name with // in it is cut off on the next load [FILED 2026-12-22 from the project review, finding REC3-3; FIXED 2026-12-22 on branch `flight-file-loss` (1.0.6); xUnit `ConfigNodeNameDoubleSlashTests`; saves, low-medium]
+
+- What: one mission renamed "Mun // 1" was enough: its three folders all came back as "Mun". No recording was lost.
+- Cause: stock's ConfigNode reader cuts a value at `//` (decompiled `ConfigNode.PreFormatConfig` removes the rest of the line; `AddValue` / `CleanupInput` escape nothing); `RecordingGroupStore.IsInvalidGroupName` allowed it.
+- Fix: refused where the player types a name Parsek saves, each through its existing refusal path (the editor closes, the old name stays, a log line): folder and mission renames (`IsInvalidGroupName`, both callers), `MissionStore.RenameMission` (the Missions tab fallback for a mission with no tree), the supply route rename (`LogisticsRenamePresentation.ComputeRouteRename`) and the Recordings / Missions ship row renames (`VesselNameStore.TryRecordDecision`, source `ParsekRename`, refusal `holds-double-slash`). Checked and left: a stock rename capture (stock writes the live vessel's `name` with the same cut in its own save, so refusing it would only make the two disagree); tree names and the automatic folder names come from stock vessel names, not from typed text.
+
+---
+
 ## B17L-PARK-ON-RAILS: the Duna landing lane waits its parking orbit out at 4x physics warp instead of on rails [FILED 2026-12-21 from the owner watching run `2026-12-21_2208` ("i think it wanted to go in on-rails warp"); low; harness; OPEN]
 
 - The B5 mission machine's PARK phase holds its dwell under physics warp by policy (`park_physics_warp`): the dwell reads the angular velocity, and the physics frames are the recorded parked coverage. `B17L-duna-direct-landing` declares `parkDwellSeconds = 5700`, so the dwell is about 24 minutes of wall time.

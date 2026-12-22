@@ -122,6 +122,11 @@ Not released yet.
 - **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
   to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
 
+### Saving and loading
+
+- **Mission, folder, route and ship names you type with "//" in them are refused,** because the
+  save file would cut them short. (FOLDER-NAME-DOUBLE-SLASH)
+
 ### Installing Parsek into a running career
 
 - **Installing Parsek mid-career keeps what you had:** accepted contracts, building levels,
