@@ -56,6 +56,39 @@ namespace Parsek.InGameTests
             ParsekLog.Info(Tag, "LocalFolderAndShortIds: short ids " + string.Join(", ", new List<string>(taken).ToArray()));
         }
 
+        /// <summary>
+        /// The texts and their grammar are stock's, so only the game can say whether the exporter
+        /// recognizes the names stock makes (<c>RecoverAsset.VesselName</c>, <c>Vessel.AutoRename</c>).
+        /// </summary>
+        [InGameTest(Category = "RaceExchange", Scene = GameScenes.SPACECENTER,
+            Description = "Every name stock can give the ship of a kerbal to be rescued, and its debris, "
+                + "is shared without the kerbal's name.")]
+        public void RescueShipsAreSharedWithoutTheKerbal()
+        {
+            var flight = new Recording { RecordingId = "check", EvaCrewName = "Rayvan Kerman" };
+            var mission = new RecordingTree { Id = "check" };
+            mission.AddOrReplaceRecording(flight);
+            var names = new RacePublicNames(new[] { mission }, KSP.Localization.Localizer.Format);
+            string shared = null;
+            foreach (ProtoCrewMember.Gender gender in new[] { ProtoCrewMember.Gender.Male, ProtoCrewMember.Gender.Female })
+            {
+                string kerbal = FinePrint.Utilities.StringUtilities.ShortKerbalName("Rayvan Kerman".LocalizeName(gender));
+                for (int word = 6100036; word <= 6100045; word++)
+                {
+                    string ship = KSP.Localization.Localizer.Format("#autoLOC_6100052", kerbal,
+                        KSP.Localization.Localizer.Format("#autoLOC_" + word));
+                    string debris = KSP.Localization.Localizer.Format("#autoLOC_7001353", ship + "^N");
+                    foreach (string name in new[] { ship, debris })
+                    {
+                        shared = names.Of(name);
+                        InGameAssert.IsTrue(name.Contains("Rayv"), "stock's name must hold the kerbal's: " + name);
+                        InGameAssert.IsFalse(shared.Contains("Rayv"), "'" + name + "' is shared as '" + shared + "'");
+                    }
+                }
+            }
+            ParsekLog.Info(Tag, "RescueShipsAreSharedWithoutTheKerbal: the last one is shared as '" + shared + "'");
+        }
+
         private static int CountListed(IRaceFolder folder, string token)
         {
             string[] names;

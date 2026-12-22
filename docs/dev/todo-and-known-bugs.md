@@ -5072,8 +5072,9 @@ Decided in it:
   its number ("Kerbal on EVA #2"). The names come from every recording of the shared missions (crew
   end states, recovered crew, both snapshots) and from the stand-ins, whom the end states do not name.
   Stock names the ship of a rescue contract after its kerbal ("Rayvan's Shipwreck"); it goes out as
-  "Kerbal's Shipwreck". A ship the player named after a kerbal keeps its name. A rescue ship named in
-  another game language than the one now set is not recognized.
+  "Kerbal's Shipwreck", and its debris likewise. A ship the player named after a kerbal keeps its name.
+  Not recognized: a rescue ship named in another game language than the one now set, and one whose
+  kerbal was in no shared mission (picked up unrecorded, the empty pod flown later).
 - **Only an open Re-Fly holds everything back.** A flight with unsaved changes, no content hash, files
   that could not be read, an unsafe id or a time that is no number holds back its own mission, whole; a mission this build could
   not read at load is named with the reason `inert`.
