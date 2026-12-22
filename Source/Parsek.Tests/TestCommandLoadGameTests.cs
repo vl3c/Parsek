@@ -273,8 +273,8 @@ namespace Parsek.Tests
             Assert.Equal(RequestedBootScene.Unspecified, scene);
         }
 
-        // ----- RF-3/A1 `allowLiveRecorder=refly`: the opt-in that lets a load run on top
-        // of a LIVE re-fly recorder, so the seam can reproduce an F9 mid re-fly. The parse
+        // ----- RF-3/A1 `allowLiveRecorder=refly|quickload`: the opt-in that lets a load run on
+        // top of a LIVE recorder, so the seam can reproduce an F9 while recording. The parse
         // is the scene= parse verbatim (fail-closed, case-sensitive, absent is the old
         // contract); the PERMISSION half lives in DecideDispatch and is covered in
         // TestCommandDispatchTests. -----
@@ -282,15 +282,28 @@ namespace Parsek.Tests
         [Fact]
         public void ParseAllowLiveRecorder_Absent_NotAllowed()
         {
-            Assert.True(TestCommandLoadGame.TryParseAllowLiveRecorder(null, out bool allow));
-            Assert.False(allow);
+            Assert.True(TestCommandLoadGame.TryParseAllowLiveRecorder(null, out LiveRecorderOptIn optIn));
+            Assert.Equal(LiveRecorderOptIn.None, optIn);
         }
 
         [Fact]
-        public void ParseAllowLiveRecorder_AcceptedWireValue()
+        public void ParseAllowLiveRecorder_AcceptedWireValues()
         {
-            Assert.True(TestCommandLoadGame.TryParseAllowLiveRecorder("refly", out bool allow));
-            Assert.True(allow);
+            Assert.True(TestCommandLoadGame.TryParseAllowLiveRecorder("refly", out LiveRecorderOptIn optIn));
+            Assert.Equal(LiveRecorderOptIn.ReFly, optIn);
+            Assert.True(TestCommandLoadGame.TryParseAllowLiveRecorder("quickload", out optIn));
+            Assert.Equal(LiveRecorderOptIn.Quickload, optIn);
+        }
+
+        [Fact]
+        public void AdmitsLiveRecorder_EachValueOnlyInTheStateItNames()
+        {
+            Assert.True(TestCommandLoadGame.AdmitsLiveRecorder(LiveRecorderOptIn.ReFly, true));
+            Assert.False(TestCommandLoadGame.AdmitsLiveRecorder(LiveRecorderOptIn.ReFly, false));
+            Assert.True(TestCommandLoadGame.AdmitsLiveRecorder(LiveRecorderOptIn.Quickload, false));
+            Assert.False(TestCommandLoadGame.AdmitsLiveRecorder(LiveRecorderOptIn.Quickload, true));
+            Assert.False(TestCommandLoadGame.AdmitsLiveRecorder(LiveRecorderOptIn.None, true));
+            Assert.False(TestCommandLoadGame.AdmitsLiveRecorder(LiveRecorderOptIn.None, false));
         }
 
         [Theory]
@@ -303,12 +316,14 @@ namespace Parsek.Tests
         [InlineData("1")]
         [InlineData("yes")]
         [InlineData("recording")]
+        [InlineData("Quickload")]
+        [InlineData("f9")]
         public void ParseAllowLiveRecorder_RejectsEverythingElse(string raw)
         {
-            Assert.False(TestCommandLoadGame.TryParseAllowLiveRecorder(raw, out bool allow));
+            Assert.False(TestCommandLoadGame.TryParseAllowLiveRecorder(raw, out LiveRecorderOptIn optIn));
             // The out value stays at the inert default, so a caller that ignores the bool
             // cannot silently be granted the opt-in it mis-spelled.
-            Assert.False(allow);
+            Assert.Equal(LiveRecorderOptIn.None, optIn);
         }
 
         // ----- playerLoad=true (design-load-restores-the-save.md 4.1): the load is the

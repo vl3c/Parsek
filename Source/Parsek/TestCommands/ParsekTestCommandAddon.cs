@@ -2354,7 +2354,8 @@ namespace Parsek.TestCommands
         // vessel via the same Assembly-CSharp-only sequence QuickloadResumeHelpers uses,
         // INCLUDING FlightCameraReloadPin.Arm BEFORE StartAndFocusVessel (stock bug #4803
         // guard). Dispatch already rejected load-in-flight, and recording-active UNLESS the
-        // caller passed RF-3/A1's `allowLiveRecorder=refly` with a live re-fly session marker -
+        // caller passed RF-3/A1's `allowLiveRecorder=` in the state it names (`refly` with a live
+        // re-fly session marker, `quickload` with playerLoad=true and none) -
         // so this body CAN be reached with a recorder running, and the start line below says so
         // explicitly. A null /
         // incompatible game or an out-of-range active-vessel index is a single-phase

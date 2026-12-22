@@ -3311,14 +3311,16 @@ LOADGAME_SCENE_KEY = "scene"
 LOADGAME_SCENE_VALUES: Tuple[str, ...] = ("spacecenter", "trackstation")
 
 # RF-3/A1 `LoadGame allowLiveRecorder=`: the ONE opt-in past the `recording-active`
-# dispatch guard, and only while a re-fly session marker is live. It exists because an
-# F9 mid re-fly is a state ORDINARY PLAY reaches and the seam could not drive it at
-# all - stopping the recorder first changes what the experiment observes, since a load
-# WITH a live recorder is the event the guard describes.
+# dispatch guard. It exists because an F9 with a recorder running is a state ORDINARY PLAY
+# reaches and the seam could not drive it at all - stopping the recorder first changes
+# what the experiment observes, since a load WITH a live recorder is the event the guard
+# describes.
 #
-# `refly` is the ONLY accepted spelling and there is deliberately no `true` / `any`:
-# the value names WHICH live-recorder state it excuses, so a future second case is a
-# second value carrying its own state term rather than a widening of this one. The C#
+# There is deliberately no `true` / `any`: the value names WHICH live-recorder state it
+# excuses, each with its own state term. `refly` admits the load only while a re-fly
+# session marker is live. `quickload` is the player's F9 during an ordinary recording: it
+# needs `playerLoad=true` on the same step (`allow-live-recorder-needs-player-load`, also
+# refused here by validate_loadgame_live_recorder_step) and NO re-fly marker. The C#
 # parse (TestCommandLoadGame.TryParseAllowLiveRecorder) is the scene= parse verbatim,
 # so the same three faults this table catches apply. The FOURTH fault - the arg on a
 # step whose runtime state carries no marker - is NOT catchable here (it is a runtime
@@ -3358,7 +3360,8 @@ def validate_loadgame_focus_step(index: int, cmd: str, step_args: Dict) -> List[
 
 
 LOADGAME_ALLOW_LIVE_RECORDER_KEY = "allowLiveRecorder"
-LOADGAME_ALLOW_LIVE_RECORDER_VALUES: Tuple[str, ...] = ("refly",)
+LOADGAME_ALLOW_LIVE_RECORDER_VALUES: Tuple[str, ...] = ("refly", "quickload")
+LOADGAME_ALLOW_LIVE_RECORDER_NEEDS_PLAYER_LOAD_REASON = "allow-live-recorder-needs-player-load"
 
 # `LoadGame playerLoad=true` (design-load-restores-the-save.md 4.1): the load is the PLAYER's
 # load of a save file (F9, the pause-menu Load, the main-menu Load), so the applier fires
@@ -3372,10 +3375,23 @@ LOADGAME_ALLOW_LIVE_RECORDER_VALUES: Tuple[str, ...] = ("refly",)
 # TestCommandLoadGame.TryParsePlayerLoad, fail-closed and case-sensitive
 # (`player-load-arg-invalid`, refused at dispatch before the state terms); mirrored by
 # LoadGamePlayerLoadSourceSyncTests. It relaxes no guard: a live recorder still refuses
-# `recording-active` unless allowLiveRecorder=refly admits it.
+# `recording-active` unless allowLiveRecorder= admits it.
 LOADGAME_PLAYER_LOAD_KEY = "playerLoad"
 LOADGAME_PLAYER_LOAD_VALUES: Tuple[str, ...] = ("true",)
 LOADGAME_PLAYER_LOAD_INVALID_REASON = "player-load-arg-invalid"
+
+
+def validate_loadgame_live_recorder_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch check that ``allowLiveRecorder=quickload`` rides on a player load: only
+    the player's F9 / Load abandons a running recording on purpose. The spelling itself is
+    the closed-arg table's."""
+    if step_args.get(LOADGAME_ALLOW_LIVE_RECORDER_KEY) != "quickload" \
+            or step_args.get(LOADGAME_PLAYER_LOAD_KEY) in LOADGAME_PLAYER_LOAD_VALUES:
+        return []
+    return ["driver.steps[%d].args.%s: quickload is the player's own load, so the step needs "
+            "%s = \"true\"; the seam answers REJECTED %s"
+            % (index, LOADGAME_ALLOW_LIVE_RECORDER_KEY, LOADGAME_PLAYER_LOAD_KEY,
+               LOADGAME_ALLOW_LIVE_RECORDER_NEEDS_PLAYER_LOAD_REASON)]
 
 # `LoadGame backupFault=fail` (todo PRE-PARSEK-BACKUP-HOLD): arms a ONE-SHOT fault in the
 # pre-Parsek backup, so the next backup attempt fails the way a full disk does (staging
@@ -10758,6 +10774,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
         # LoadGame focusPid= (any verb: the validator flags it on a verb that ignores it).
         if LOADGAME_FOCUS_PID_KEY in step_args:
             errors.extend(validate_loadgame_focus_step(i, cmd, step_args))
+        if cmd == "LoadGame":
+            errors.extend(validate_loadgame_live_recorder_step(i, step_args))
         # R10 STATIC tier, pass 2 of 2: every ${ref.field} in this step's args must
         # be well-formed AND name an EARLIER seam step that expects OK. A fault here
         # would otherwise put a literal ${...} on the wire, where the seam resolves an
@@ -15337,9 +15355,12 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "scene-arg-invalid": "driver-arg",
     # LoadGame allowLiveRecorder= (RF-3/A1): same shape, same class. The refusal a
     # spec is far more likely to meet on this arg is `recording-active` (the opt-in
-    # parsed but no re-fly marker was live), which already has its own row - and that
-    # separation is the point: a TYPO and a wrong STATE must not report as one thing.
+    # parsed but the re-fly marker is not in the state the value names), which already has
+    # its own row - and that separation is the point: a TYPO and a wrong STATE must not
+    # report as one thing.
     "allow-live-recorder-arg-invalid": "driver-arg",
+    # `quickload` on a load that is not the player's: the SPEC's, refused at dispatch.
+    "allow-live-recorder-needs-player-load": "driver-arg",
     # LoadGame playerLoad= (load restores the save, 4.1): a spelling fault, refused at
     # dispatch before the recorder / load-in-flight terms.
     "player-load-arg-invalid": "driver-arg",
@@ -16574,7 +16595,8 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     # WarpToUT `ladder=phys` outside FLIGHT: the spec put a physics-ladder warp in a
     # scene that has none; the retry reaches the same scene with the same arg.
     "physics-warp-not-in-flight",
-    "allow-live-recorder-arg-invalid", "await-recorder-live-arg-invalid",
+    "allow-live-recorder-arg-invalid", "allow-live-recorder-needs-player-load",
+    "await-recorder-live-arg-invalid",
     "player-load-arg-invalid", "backup-fault-arg-invalid",
     "load-fault-arg-invalid", "load-fault-not-from-main-menu",
     "cadence-arg-invalid", "cadence-arg-missing",

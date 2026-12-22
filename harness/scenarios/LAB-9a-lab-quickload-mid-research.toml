@@ -31,7 +31,7 @@ tier = "operator"
 # rails-warp 3,990 s so the lab holds about 0.05 science, then press F5 (`SaveGame quicksave`)
 # with research running. Research on for half a Kerbin day more (10,800 s, about +0.135), so the
 # lab holds about 0.19. Then F9. The seam refuses an in-flight LoadGame with a live recorder
-# (`recording-active`; there is no `allowLiveRecorder=quickload`, plan owner question Q6), so the
+# (`recording-active`; the `allowLiveRecorder=quickload` opt-in came later, lane QL-22), so the
 # lane takes QL-2 / QL-4b's route: leave to the Space Center (the scene-exit auto-commit of the
 # tree, autoMerge on), then `LoadGame quicksave` from there, which lands in FLIGHT on the lab.
 # The lab's fields must come back with the quicksave (storedScience and dataStored equal to the

@@ -19520,6 +19520,46 @@ class LoadGameLoadFaultSourceSyncTests(unittest.TestCase):
                             for e in errs), errs)
 
 
+class LoadGameAllowLiveRecorderSourceSyncTests(unittest.TestCase):
+    """`LoadGame allowLiveRecorder=refly|quickload`. Reads OUTSIDE harness/: the values and
+    refusal reasons of the comment-stripped TestCommands/TestCommandLoadGame.cs, and the
+    dispatcher's order (both arg refusals before the recorder term)."""
+
+    def _source(self, name):
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands", name)
+        with open(path, encoding="utf-8-sig") as fh:
+            return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+
+    def test_the_values_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommandLoadGame.cs")
+        self.assertEqual(("refly", "quickload"), hlib.LOADGAME_ALLOW_LIVE_RECORDER_VALUES)
+        self.assertIn('internal const string AllowLiveRecorderReFlyValue = "refly";', text)
+        self.assertIn('internal const string AllowLiveRecorderQuickloadValue = "quickload";', text)
+        self.assertIn('internal const string AllowLiveRecorderNeedsPlayerLoadReason =\n'
+                      '            "%s";' % hlib.LOADGAME_ALLOW_LIVE_RECORDER_NEEDS_PLAYER_LOAD_REASON,
+                      text)
+        reason = hlib.LOADGAME_ALLOW_LIVE_RECORDER_NEEDS_PLAYER_LOAD_REASON
+        self.assertEqual("driver-arg", hlib._SEAM_REFUSAL_SUBKINDS.get(reason))
+        self.assertIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+        dispatcher = self._source("TestCommandDispatcher.cs")
+        refusal = dispatcher.index("TestCommandLoadGame.AllowLiveRecorderNeedsPlayerLoadReason")
+        self.assertLess(dispatcher.index("TestCommandLoadGame.TryParsePlayerLoad("), refusal)
+        self.assertLess(refusal, dispatcher.index('DispatchResult.Reject("recording-active")'))
+
+    def test_quickload_is_a_player_load_only(self):
+        def errors(**args):
+            spec = copy.deepcopy(load_spec("QL-6-discard-then-quickload-records-again.toml"))
+            step = [s for s in spec["driver"]["steps"] if s.get("cmd") == "LoadGame"][-1]
+            step["args"].pop("playerLoad", None)
+            step["args"].update(args)
+            return [e for e in hlib.validate_spec(spec, load_registry()).errors
+                    if "allowLiveRecorder" in e]
+        self.assertEqual([], errors(allowLiveRecorder="quickload", playerLoad="true"))
+        self.assertEqual([], errors(allowLiveRecorder="refly"))
+        self.assertTrue(any("allow-live-recorder-needs-player-load" in e
+                            for e in errors(allowLiveRecorder="quickload")))
+
+
 class LoadGamePlayerLoadSourceSyncTests(unittest.TestCase):
     """`LoadGame playerLoad=true` (design-load-restores-the-save.md 4.1). Reads OUTSIDE
     harness/: the key, the one value and the refusal reason of the comment-stripped
