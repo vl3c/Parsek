@@ -16,11 +16,13 @@ namespace Parsek.Logistics
         /// <summary>
         /// Parses a player-typed target dispatch interval and snaps it UP to the
         /// nearest whole multiple of <paramref name="span"/> (the route's natural run
-        /// duration, <see cref="Route.TransitDuration"/>). The text may carry an
-        /// optional trailing unit (<c>s</c>, <c>m</c>/<c>min</c>, <c>h</c>, <c>d</c> =
-        /// one day of the player's calendar, <see cref="ParsekTimeFormat.SecsPerDay"/>:
+        /// duration, <see cref="Route.TransitDuration"/>). The text is read by
+        /// <see cref="TryParseDurationText"/>: the window's own game-time form
+        /// ("4m 42s", "1y 3d 2h"), or one number with an optional trailing unit
+        /// (<c>s</c>, <c>m</c>/<c>min</c>, <c>h</c>, <c>d</c>, <c>y</c>; a day and a year
+        /// follow the player's calendar, <see cref="ParsekTimeFormat.SecsPerDay"/>:
         /// 21600 s on the Kerbin calendar, 86400 s on the Earth calendar); a plain
-        /// number is read as seconds. So "30m", "2 h",
+        /// number is read as seconds. So "4m 42s", "30m", "2 h",
         /// "1d", "90s", and "1800" are all accepted:
         /// <c>N = ceil(target / span)</c>, floored at 1 via
         /// <see cref="Route.ClampCadenceMultiplier"/>. CEIL (not round) is the
@@ -35,8 +37,8 @@ namespace Parsek.Logistics
         /// rejected parse so the caller never calls <see cref="ApplyMultiplier"/>
         /// with a bogus value: <see cref="ApplyMultiplier"/> would silently clamp 0
         /// up to 1 and wrongly reset an already-raised cadence. Rejects when:
-        /// the text is null / empty / whitespace, fails an InvariantCulture
-        /// <see cref="double.TryParse"/>, parses to NaN / Infinity / a non-positive
+        /// the text is null / empty / whitespace, is not a duration
+        /// <see cref="TryParseDurationText"/> reads, totals NaN / Infinity / a non-positive
         /// value, or when <paramref name="span"/> itself is non-positive /
         /// non-finite (cannot snap). InvariantCulture is mandatory so comma-locale
         /// systems do not misparse the typed seconds.
@@ -67,35 +69,18 @@ namespace Parsek.Logistics
                 return false;
             }
 
-            // Accept an optional trailing unit so the friendly displayed form (e.g.
-            // "14.0m", "1.6d") round-trips and the player can type "30m", "2 h", "1d",
-            // "90s", or a plain number (= seconds, backward compatible). "d" is one day of
-            // the player's calendar (ParsekTimeFormat.SecsPerDay: 6 h Kerbin, 24 h Earth),
-            // matching the window's FormatDuration. Check "min" before the single-letter
-            // units so "20 min" is not mis-stripped.
-            string raw = text.Trim();
-            string lower = raw.ToLowerInvariant();
-            double unitFactor = 1.0; // seconds
-            if (lower.EndsWith("min")) { unitFactor = 60.0; raw = raw.Substring(0, raw.Length - 3); }
-            else if (lower.EndsWith("s")) { unitFactor = 1.0; raw = raw.Substring(0, raw.Length - 1); }
-            else if (lower.EndsWith("m")) { unitFactor = 60.0; raw = raw.Substring(0, raw.Length - 1); }
-            else if (lower.EndsWith("h")) { unitFactor = 3600.0; raw = raw.Substring(0, raw.Length - 1); }
-            else if (lower.EndsWith("d")) { unitFactor = ParsekTimeFormat.SecsPerDay; raw = raw.Substring(0, raw.Length - 1); }
-
-            double number;
-            bool parsed = double.TryParse(
-                raw.Trim(),
-                System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture,
-                out number);
-            if (!parsed || double.IsNaN(number) || double.IsInfinity(number) || number <= 0.0)
+            // Accept the window's displayed game-time form ("4m 42s", "1y 3d 2h") and a
+            // single number with an optional trailing unit ("30m", "2 h", "1d", "90s", "14.0m",
+            // or a plain number = seconds). "d" and "y" follow the player's calendar
+            // (ParsekTimeFormat: 6 h days / 426 d years on Kerbin, 24 h / 365 d on Earth).
+            double target;
+            if (!TryParseDurationText(text, out target))
             {
                 ParsekLog.Verbose("Route",
                     $"RouteCadence.ParseAndSnapInterval text='{text.Trim()}' span={FormatR(span)} " +
                     "-> reject (unparseable/non-positive/non-finite target)");
                 return false;
             }
-            double target = number * unitFactor;
 
             int n = Route.ClampCadenceMultiplier((int)System.Math.Ceiling(target / span));
             multiplier = n;
@@ -103,6 +88,87 @@ namespace Parsek.Logistics
                 $"RouteCadence.ParseAndSnapInterval text='{text.Trim()}' target={FormatR(target)} " +
                 $"span={FormatR(span)} -> N={n.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
             return true;
+        }
+
+        /// <summary>
+        /// Reads a typed duration into seconds: either a single number with an optional
+        /// trailing unit (<c>s</c>, <c>m</c>/<c>min</c>, <c>h</c>, <c>d</c>, <c>y</c>; a plain
+        /// number is seconds), or several space-separated parts that each carry a unit, the
+        /// house game-time form <see cref="ParsekTimeFormat.FormatDurationFull"/> writes
+        /// ("1y 3d 2h 4m 5s"). A day and a year follow the player's calendar. False on
+        /// anything else, or when the total is not a positive finite number. Pure.
+        /// </summary>
+        internal static bool TryParseDurationText(string text, out double seconds)
+        {
+            seconds = 0.0;
+            if (string.IsNullOrWhiteSpace(text))
+                return false;
+            string[] words = text.Trim().Split(
+                new[] { ' ', '\t' }, System.StringSplitOptions.RemoveEmptyEntries);
+            // A number and its unit may be split by a space ("2 h", "1d 20 min"): a bare
+            // unit joins the unitless number before it.
+            var parts = new System.Collections.Generic.List<string>(words.Length);
+            for (int i = 0; i < words.Length; i++)
+            {
+                if (parts.Count > 0 && UnitFactor(words[i].ToLowerInvariant()) > 0.0
+                    && !EndsWithUnit(parts[parts.Count - 1]))
+                    parts[parts.Count - 1] += words[i];
+                else
+                    parts.Add(words[i]);
+            }
+            string[] tokens = parts.ToArray();
+
+            double total = 0.0;
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                string raw = tokens[i];
+                string lower = raw.ToLowerInvariant();
+                double factor = 1.0;
+                int unitLength = 0;
+                if (lower.EndsWith("min")) { factor = 60.0; unitLength = 3; }
+                else if (lower.Length > 0 && UnitFactor(lower.Substring(lower.Length - 1)) > 0.0)
+                {
+                    factor = UnitFactor(lower.Substring(lower.Length - 1));
+                    unitLength = 1;
+                }
+                // Only a lone number may leave its unit out (it reads as seconds).
+                if (unitLength == 0 && tokens.Length > 1)
+                    return false;
+                double number;
+                if (!double.TryParse(
+                        raw.Substring(0, raw.Length - unitLength),
+                        System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        out number)
+                    || double.IsNaN(number) || double.IsInfinity(number) || number < 0.0)
+                    return false;
+                total += number * factor;
+            }
+            if (double.IsNaN(total) || double.IsInfinity(total) || total <= 0.0)
+                return false;
+            seconds = total;
+            return true;
+        }
+
+        private static bool EndsWithUnit(string token)
+        {
+            string lower = token.ToLowerInvariant();
+            return lower.EndsWith("min")
+                || (lower.Length > 0 && UnitFactor(lower.Substring(lower.Length - 1)) > 0.0);
+        }
+
+        private static double UnitFactor(string unit)
+        {
+            switch (unit)
+            {
+                case "s": return 1.0;
+                case "m": return 60.0;
+                case "min": return 60.0;
+                case "h": return 3600.0;
+                case "d": return ParsekTimeFormat.SecsPerDay;
+                case "y": return ParsekTimeFormat.SecsPerYear;
+                default: return 0.0;
+            }
         }
 
         /// <summary>
@@ -207,6 +273,7 @@ namespace Parsek.Logistics
             bool windowedRebase = false;
             double loopUT = 0.0;
             long cycleIndex = 0;
+            GhostPlaybackLogic.LoopUnit windowedUnit = default(GhostPlaybackLogic.LoopUnit);
             if (currentUT > 0.0 && route.IsLoopRoute)
             {
                 GhostPlaybackLogic.LoopUnit? unitOpt =
@@ -216,6 +283,7 @@ namespace Parsek.Logistics
                 {
                     windowedRebase = RouteLoopClock.TryGetRouteLoopState(
                         unitOpt.Value, currentUT, out loopUT, out cycleIndex, out _);
+                    windowedUnit = unitOpt.Value;
                 }
             }
 
@@ -249,6 +317,13 @@ namespace Parsek.Logistics
                 }
                 long prevAnchor = route.WindowAnchorCycleIndex;
                 route.WindowAnchorCycleIndex = -1;
+                // The snapped cursors count the windowed unit's clock, never a ladder chain.
+                route.ClearLadderBase();
+                // The snapped cursors count the unit's current clock (W1 landings PR M).
+                RouteOrchestrator.StampCursorClock(route, windowedUnit);
+                // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the anchor is
+                // kept and the cursors re-baselined, so the time before owes no backlog.
+                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change-windowed");
 
                 ParsekLog.Info("Route",
                     $"RouteCadence: route {ShortId(route.Id)} cadence {oldN}x->{clamped}x " +
@@ -273,6 +348,9 @@ namespace Parsek.Logistics
             // double-fire. We only reach here when N genuinely changed (the no-op
             // same-N path returned false above), so the reset is never spurious.
             route.LastObservedLoopCycleIndex = -1;
+            // The reset cursors count no clock (W1 landings PR M).
+            route.ClearBackingClock();
+            route.ClearLadderBase();
 
             // M4a A3 (OQ3 / C1): the per-stop fire sub-gates rebase with the
             // route-level cursor. A multi-stop route's later windows would
@@ -285,6 +363,12 @@ namespace Parsek.Logistics
             // M5 (D3): the modulo anchor resets alongside the cursor at every
             // rebase site (a no-op for the flat routes that dominate this path).
             route.WindowAnchorCycleIndex = -1;
+
+            // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the loop anchor is
+            // kept, so a cursor of -1 would read every cycle since it as owed. The seed asks
+            // for the newest crossing only (the -1 reset's first-observation result).
+            if (route.IsLoopRoute)
+                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change");
 
             ParsekLog.Info("Route",
                 $"RouteCadence: route {ShortId(route.Id)} cadence {oldN}x->{clamped}x " +

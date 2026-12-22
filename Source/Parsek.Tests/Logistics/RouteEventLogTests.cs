@@ -270,6 +270,32 @@ namespace Parsek.Tests.Logistics
                 && l.Contains("RetireFutureRouteActionsAtRewind: removed 1 free-standing route action(s) after UT 1500"));
         }
 
+        // catches: a load back in time removing the Route History row of an Add docked
+        // modules press while the in-memory route keeps the adoption the row describes.
+        [Fact]
+        public void RetireAtRewind_KeepsTheDepotConfigurationRow()
+        {
+            RouteEventLog.Add(Ev(RouteEventType.RouteDispatched, 50.0));
+            RouteEventLog.Add(new RouteEvent
+            {
+                Type = RouteEventType.RouteDepotConfigurationUpdated,
+                UT = 200.0,
+                RouteId = "route-a",
+                RouteDepotPartsAdded = 2,
+            });
+            RouteEventLog.Add(Ev(RouteEventType.RouteDispatched, 300.0, cycle: "cycle-1"));
+
+            int retired = RouteEventLog.RetireFutureRouteActionsAtRewind(100.0, out List<RouteEvent> kept);
+
+            Assert.Equal(1, retired);
+            Assert.Equal(2, RouteEventLog.Events.Count);
+            RouteEvent row = Assert.Single(RouteEventLog.Events,
+                e => e.Type == RouteEventType.RouteDepotConfigurationUpdated);
+            Assert.Equal(200.0, row.UT);
+            Assert.Contains(row, kept);
+            Assert.False(RouteEventLog.HasEventsAfterUT(100.0));
+        }
+
         // ---- walk summary ----
 
         [Fact]

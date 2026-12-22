@@ -8,6 +8,15 @@
 #   scripts/cloud-test.sh -class Parsek.Tests.RewindLoggingTests
 #   scripts/cloud-test.sh -method "*.InjectAllRecordings"
 # Extra args are passed straight to xunit.console.exe.
+# CLOUD_TEST_BUILD_ONLY=1 stops after the build (CI's compiled-IL job needs the
+# DLLs, not the xUnit run, which another job does).
+# CLOUD_TEST_SHARDS=N (N > 1) runs the suite as N xunit.console processes at
+# once, each a disjoint set of test classes (PARSEK_TEST_SHARD=i/N, read by
+# Source/Parsek.Tests/TestShardFramework.cs), then proves with
+# scripts/ci_test_shards.py that every discovered test case was in exactly one
+# shard. `-xml FILE` then receives all shards' results merged into one file
+# (the per-shard files sit beside it as FILE.shard<i>.xml); other result
+# formats (-xmlv1, -html, -nunit, -junit) are refused while sharded.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -26,13 +35,18 @@ dotnet build "$REPO_ROOT/Source/Parsek.Tests/Parsek.Tests.csproj" -p:SkipKspDepl
 
 OUT="$REPO_ROOT/Source/Parsek.Tests/bin/Debug/net472"
 
-# The Tests csproj copies only 4 referenced DLLs (CoreModule, IMGUIModule,
-# Assembly-CSharp, 0Harmony). Mono resolves field types eagerly where .NET
+# The Tests csproj copies only 5 referenced DLLs (CoreModule, IMGUIModule,
+# ParticleSystemModule, Assembly-CSharp, 0Harmony). Mono resolves field types eagerly where .NET
 # Framework is lazy, so types like ParsekFlight need the remaining KSP-install
 # DLLs (ToolbarControl, ClickThroughBlocker, other UnityEngine modules) present
 # at runtime too. Copy the full reference set into the test output.
 cp -n "$KSPDIR/KSP_x64_Data/Managed/"*.dll "$OUT/" 2>/dev/null || true
 find "$KSPDIR/GameData" -name "*.dll" -exec cp -n {} "$OUT/" \; 2>/dev/null || true
+
+if [ "${CLOUD_TEST_BUILD_ONLY:-}" = "1" ]; then
+  echo "== CLOUD_TEST_BUILD_ONLY=1: built, not running xUnit"
+  exit 0
+fi
 
 # `|| true`: when the package dir doesn't exist yet, find exits non-zero and
 # set -e -o pipefail would abort here, skipping the fetch fallback below.
@@ -51,6 +65,144 @@ fi
 
 echo "== Running tests under mono ($RUNNER)"
 # -parallel none: the suite has [Collection("Sequential")] classes sharing
-# static state; serial execution keeps mono runs deterministic (~30s total).
+# static state; serial execution keeps mono runs deterministic. The whole
+# suite takes tens of minutes this way; scripts/ci_test_timings.py over an
+# `-xml` results file names the tests and classes the time goes to.
+#
+# A temp folder of its own for the run, deleted on exit: xunit leaves a ~60 MB
+# shadow copy of the output in the temp folder every time, and on the PC's CI
+# runners /tmp is memory counted against the runner's limit, so 30 runs of
+# leftovers starved the compiler (todo CI-RUNNER-TMP-FILLS-MEMORY). In a CI job
+# it sits under RUNNER_TEMP, which is on disk and which the runner empties at
+# every job, so a killed job's leftovers go too. No `exec`: the trap needs the
+# shell to outlive mono.
+#
+# Mono's default nursery is 4 MB, and with it the collector is the largest
+# single cost of this suite and the process grows past the 6 GB at which the
+# PC's CI runners are throttled (scripts/ci-runner-hardening.conf). Measured on
+# the whole suite, serial, 4 cores: default 1004 s wall and a 7.3 GB peak;
+# nursery-size=64m 551 s and 5.9 GB; with soft-heap-limit=3g added 662 s and
+# 5.2 GB. The limit is soft: past it mono collects more often and never refuses
+# an allocation. A caller's own MONO_GC_PARAMS wins.
+CALLER_MONO_GC_PARAMS="${MONO_GC_PARAMS:-}"
+export MONO_GC_PARAMS="${MONO_GC_PARAMS:-nursery-size=64m,soft-heap-limit=3g}"
+SHARD_GC_PARAMS="nursery-size=64m,soft-heap-limit=1536m"
+# The sharded run (CLOUD_TEST_SHARDS=N > 1). Each shard gets its own folder in
+# the run's temp folder: its TMPDIR (so a test's temp files, and xunit's shadow
+# copy, never meet another process's), its discovery report, its results and
+# its exit code. The classes that write a fixed path outside the temp folder
+# (the dev-save injectors) are pinned to shard 1 by TestShardFramework.cs, which
+# balances the rest by the measured class times in scripts/test-shard-weights.txt.
+#
+# Memory: every shard is a whole mono process, and what a shard holds grows
+# with the tests it runs, so N shards together take more than one serial run:
+# measured on 4 cores, two shards peak at 3.3 to 3.8 GB each (6.7 GB
+# together) and three at about 3.1 + 1.3 + 3.2 GB (7.1 GB), against 5.2 to
+# 5.7 GB serial. The heap limit barely moves it (1g, 1536m and 2g within
+# 0.1 GB a shard; no limit at all 0.6 GB more), so the shards keep the 64 MB
+# nursery and a 1536m limit. Walls and the CI
+# choice of N in docs/dev/todo-and-known-bugs.md (TEST-SUITE-SLOW-FIXTURE-SWEEPS)
+# and .github/workflows/tests.yml. A caller's own MONO_GC_PARAMS wins, as in
+# the serial run.
+run_sharded() {
+  local xml_out="" filtered=0 args=() arg
+  while [ $# -gt 0 ]; do
+    arg="$1"
+    case "$arg" in
+      -xml)
+        [ $# -ge 2 ] || { echo "ERROR: -xml needs a file" >&2; return 2; }
+        xml_out="$2"; shift 2; continue ;;
+      -xmlv1|-html|-nunit|-junit)
+        echo "ERROR: $arg is not supported with CLOUD_TEST_SHARDS; use -xml" >&2; return 2 ;;
+      -class|-noclass|-method|-nomethod|-namespace|-nonamespace|-trait|-notrait)
+        filtered=1 ;;
+    esac
+    args+=("$arg"); shift
+  done
+
+  export MONO_GC_PARAMS="${CALLER_MONO_GC_PARAMS:-$SHARD_GC_PARAMS}"
+  echo "== Running $SHARDS shards at once (MONO_GC_PARAMS=$MONO_GC_PARAMS)"
+  local i dir start_all pids=()
+  start_all=$(date +%s)
+  for i in $(seq 1 "$SHARDS"); do
+    dir="$RUN_TMP/shard$i"
+    mkdir -p "$dir/tmp"
+    (
+      start=$(date +%s)
+      set +e
+      PARSEK_TEST_SHARD="$i/$SHARDS" PARSEK_TEST_SHARD_REPORT="$dir/report.txt" \
+      PARSEK_TEST_SHARD_WEIGHTS="$REPO_ROOT/scripts/test-shard-weights.txt" TMPDIR="$dir/tmp" \
+        mono "$RUNNER" Parsek.Tests.dll -parallel none ${args[@]+"${args[@]}"} -xml "$dir/results.xml" 2>&1 \
+        | sed -u "s|^|[shard $i/$SHARDS] |"
+      echo "${PIPESTATUS[0]} $(( $(date +%s) - start ))" > "$dir/exit"
+    ) &
+    pids+=($!)
+  done
+
+  # Peak resident memory per shard, sampled every 2 s from the children of
+  # each shard's subshell (mono and its output filter).
+  (
+    declare -A peak
+    local_sum_peak=0
+    while true; do
+      sum=0
+      for i in $(seq 1 "$SHARDS"); do
+        rss=0
+        for child in $(pgrep -P "${pids[$((i-1))]}" 2>/dev/null); do
+          kb=$(awk '/^VmRSS:/{print $2}' "/proc/$child/status" 2>/dev/null || true)
+          rss=$((rss + ${kb:-0}))
+        done
+        [ "$rss" -gt "${peak[$i]:-0}" ] && peak[$i]=$rss
+        sum=$((sum + rss))
+      done
+      [ "$sum" -gt "$local_sum_peak" ] && local_sum_peak=$sum
+      { for i in $(seq 1 "$SHARDS"); do echo "$i ${peak[$i]:-0}"; done; echo "sum $local_sum_peak"; } \
+        > "$RUN_TMP/rss.tmp" && mv "$RUN_TMP/rss.tmp" "$RUN_TMP/rss.txt"
+      sleep 2
+    done
+  ) &
+  local sampler=$!
+
+  local pid
+  for pid in "${pids[@]}"; do wait "$pid" || true; done
+  kill "$sampler" 2>/dev/null || true
+  wait "$sampler" 2>/dev/null || true
+
+  local failed=0 rc wall reports=() xmls=() peak_kb
+  echo "== Shards done in $(( $(date +%s) - start_all )) s"
+  for i in $(seq 1 "$SHARDS"); do
+    dir="$RUN_TMP/shard$i"
+    read -r rc wall < "$dir/exit" 2>/dev/null || { rc=255; wall="?"; }
+    peak_kb=$(awk -v i="$i" '$1 == i {print $2}' "$RUN_TMP/rss.txt" 2>/dev/null || true)
+    echo "shard $i/$SHARDS: exit $rc, wall $wall s, peak RSS $(( ${peak_kb:-0} / 1024 )) MB"
+    [ "$rc" = "0" ] || failed=1
+    reports+=("$dir/report.txt")
+    xmls+=("$dir/results.xml")
+  done
+  echo "all shards: peak summed RSS $(( $(awk '$1 == "sum" {print $2}' "$RUN_TMP/rss.txt" 2>/dev/null || echo 0) / 1024 )) MB"
+
+  local check_args=(check --reports "${reports[@]}" --xml "${xmls[@]}")
+  [ "$filtered" = "1" ] && check_args+=(--filtered)
+  python3 "$REPO_ROOT/scripts/ci_test_shards.py" "${check_args[@]}" || failed=1
+
+  if [ -n "$xml_out" ]; then
+    for i in $(seq 1 "$SHARDS"); do
+      [ -f "$RUN_TMP/shard$i/results.xml" ] && cp "$RUN_TMP/shard$i/results.xml" "$xml_out.shard$i.xml"
+    done
+    python3 "$REPO_ROOT/scripts/ci_test_shards.py" merge "$xml_out" "${xmls[@]}" || failed=1
+  fi
+  return "$failed"
+}
+
+RUN_TMP="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/parsek-xunit.XXXXXX")"
+trap 'rm -rf "$RUN_TMP"' EXIT
 cd "$OUT"
-exec mono "$RUNNER" Parsek.Tests.dll -parallel none "$@"
+SHARDS="${CLOUD_TEST_SHARDS:-1}"
+case "$SHARDS" in
+  ''|*[!0-9]*) echo "ERROR: CLOUD_TEST_SHARDS must be a whole number, got '$SHARDS'" >&2; exit 2 ;;
+esac
+if [ "$SHARDS" -gt 1 ]; then
+  run_sharded "$@"
+  exit $?
+fi
+TMPDIR="$RUN_TMP" mono "$RUNNER" Parsek.Tests.dll -parallel none "$@"

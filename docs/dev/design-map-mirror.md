@@ -44,7 +44,7 @@ Reading rules:
   is drawn for it.
 * Every optional field may be absent (`parent` / `orbit` on the root, `soi`,
   `sampleUT`, `loopCycle`, a ghost's `vesselName` / `recordingId` / `body`,
-  `icon.pos`, `icon.source`, `markerDecision`, a line's `ut`, `conic`,
+  `icon.pos`, `icon.source`, `icon.mode`, `markerDecision`, a line's `ut`, `conic`,
   `reference`, `referenceKind`, the camera's `forward` / `up` / `fovDeg`).
   Missing `camera` or `axes` blocks fall back to a top-down camera and +y up /
   +x right, with a note. A ghost with no vessel name (a pid-0 entry) is named by
@@ -219,6 +219,11 @@ exactly (a unit test pins it).
   its last: the seams.
 * The icon is a filled diamond; an icon the dump says was NOT drawn this frame
   (`icon.drawn = false`) but whose position is known is a dashed hollow diamond.
+  An icon whose `icon.mode` is `placed` (map icons step 6b: stock's icon placed at
+  the recorded pose, off any conic, its orbit line off) is a square instead, at
+  its `icon.pos`, which is the record pose; the ghost header and the icon hover
+  name the mode and what it means. An unknown mode is shown as written, with a
+  note; a dump without the key reads as no mode.
 * A body smaller than 2.5 px is drawn at 2.5 px with a dashed outline; its hover
   gives the true size.
 * Labels that would overlap a label already placed are dropped (bodies of the
@@ -293,7 +298,9 @@ checks that `Source/Parsek/TestCommands/MapGeometryJson.cs` declares `SchemaId =
 kinds equal `map_mirror.LINE_KINDS` and each has a stroke style, that every
 treatment token (the writer's four constants plus the Director's `Treatment`
 enum in `MapRender/RenderSegment.cs`) has a meaning on the page, that
-`MapGeometryRecorder.cs` still writes the icon sources `proto` and `marker`, and
+`MapGeometryRecorder.cs` still writes the icon sources `proto` and `marker`, that
+the page's `ICON_MODES` are exactly `GhostIconPlacement.cs`'s `ModeToken*`
+constants and its script draws the `placed` shape, and
 that `hlib.ARTIFACT_SHOTS_SUFFIXES` lists `.map.json` (equal to
 `hlib.DUMPMAPGEOMETRY_SUFFIX`) so the harvest copies dumps into the shots
 directory.

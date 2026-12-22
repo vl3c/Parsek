@@ -25,6 +25,11 @@ namespace Parsek
     ///   for a source hold, "-" otherwise.</item>
     ///   <item>RoutePaused / RouteResumed / RouteEndpointLost: state rows ("Paused",
     ///   "Paused after the run", "Activated", "Stopped: destination lost", ...).</item>
+    ///   <item>RouteDepotConfigurationUpdated: "Depot configuration updated: +2 parts, -0 parts;
+    ///   LiquidFuel +360, Oxidizer +440; inventory +2 slots" - an Add docked modules press that
+    ///   changed the parts the route's endpoints use; located "-" (it spans every endpoint).</item>
+    ///   <item>RouteTrimmed: "Trimmed: now runs from Depot B to Depot A", the start and end
+    ///   named at the trim (<see cref="TrimmedLabel"/>).</item>
     /// </list>
     /// Cargo reads amount first everywhere ("150.0 LiquidFuel, 40.0 Oxidizer"), as the Sent
     /// cost and a short delivery do. Stored parts in a held reason are named by
@@ -87,7 +92,7 @@ namespace Parsek
                         RouteEvent debit = null;
                         if (!string.IsNullOrEmpty(a.RouteCycleId))
                             debitByRun.TryGetValue(a.RouteCycleId, out debit);
-                        step = Row(a.UT, StructureStepKind.Launch,
+                        step = Row(a.HistoryUT, StructureStepKind.Launch,
                             RunPrefix(runOrdinal, a.RouteCycleId) + (a.RouteSendOnce ? "Sent once" : "Sent")
                                 + SentCostSuffix(debit),
                             Or(originPlace), Or(originVessel));
@@ -98,7 +103,7 @@ namespace Parsek
                         string vessel = (a.RouteOriginVesselPid != 0u && vesselByPid != null
                                 ? vesselByPid(a.RouteOriginVesselPid) : null)
                             ?? (stopVessel != null ? stopVessel(a.RouteStopIndex) : null);
-                        step = Row(a.UT, StructureStepKind.Dock,
+                        step = Row(a.HistoryUT, StructureStepKind.Dock,
                             RunPrefix(runOrdinal, a.RouteCycleId) + "Picked up "
                                 + Amounts(null, a.RouteResourceManifest, a.RouteInventoryManifest)
                                 + (a.RouteRequestedResourceManifest != null
@@ -108,7 +113,7 @@ namespace Parsek
                         break;
                     }
                     case RouteEventType.RouteCargoDelivered:
-                        step = Row(a.UT, StructureStepKind.Dock,
+                        step = Row(a.HistoryUT, StructureStepKind.Dock,
                             RunPrefix(runOrdinal, a.RouteCycleId) + "Delivered "
                                 + Amounts(a.RouteRequestedResourceManifest, a.RouteResourceManifest,
                                     a.RouteInventoryManifest),
@@ -119,7 +124,7 @@ namespace Parsek
                     {
                         HeldPlace(a, originPlace, originVessel, vesselByPid,
                             out string heldPlace, out string heldVessel);
-                        step = Row(a.UT, StructureStepKind.Terminal,
+                        step = Row(a.HistoryUT, StructureStepKind.Terminal,
                             LogisticsHoldPresentation.FormatHistoryHeldRow(
                                 LogisticsHoldPresentation.DescribeHoldForHistory(
                                     a.RouteHoldKind, HeldDetailForDisplay(a, routeName),
@@ -128,18 +133,29 @@ namespace Parsek
                         break;
                     }
                     case RouteEventType.RoutePaused:
-                        step = Row(a.UT, StructureStepKind.Terminal, PausedLabel(a.RouteEndpointReason),
+                        step = Row(a.HistoryUT, StructureStepKind.Terminal, PausedLabel(a.RouteEndpointReason),
                             StructureLocationFormatter.Missing, StructureLocationFormatter.Missing);
                         break;
                     case RouteEventType.RouteResumed:
-                        step = Row(a.UT, StructureStepKind.Terminal, ResumedLabel(a.RouteEndpointReason),
+                        step = Row(a.HistoryUT, StructureStepKind.Terminal, ResumedLabel(a.RouteEndpointReason),
+                            StructureLocationFormatter.Missing, StructureLocationFormatter.Missing);
+                        break;
+                    case RouteEventType.RouteDepotConfigurationUpdated:
+                        step = Row(a.HistoryUT, StructureStepKind.Terminal,
+                            RouteDepotConfigurationChange.FormatHistoryRow(
+                                a.RouteDepotPartsAdded, a.RouteDepotPartsRemoved, a.RouteDepotCapacityDelta,
+                                a.RouteDepotInventorySlotDelta, a.RouteDepotInventoryVolumeDelta),
                             StructureLocationFormatter.Missing, StructureLocationFormatter.Missing);
                         break;
                     case RouteEventType.RouteEndpointLost:
-                        step = Row(a.UT, StructureStepKind.Terminal,
+                        step = Row(a.HistoryUT, StructureStepKind.Terminal,
                             a.RouteEndpointReason != null
                                 && a.RouteEndpointReason.StartsWith("origin-", StringComparison.Ordinal)
                                 ? "Stopped: origin lost" : "Stopped: destination lost",
+                            StructureLocationFormatter.Missing, StructureLocationFormatter.Missing);
+                        break;
+                    case RouteEventType.RouteTrimmed:
+                        step = Row(a.HistoryUT, StructureStepKind.Terminal, TrimmedLabel(a.RouteTrimFrom, a.RouteTrimTo),
                             StructureLocationFormatter.Missing, StructureLocationFormatter.Missing);
                         break;
                     default:
@@ -274,6 +290,20 @@ namespace Parsek
                 default:
                     return "Paused";
             }
+        }
+
+        /// <summary>
+        /// The row label of a trim: <c>Trimmed: now runs from &lt;from&gt; to &lt;to&gt;</c>, the
+        /// names the trim stored; <c>Trimmed</c> alone when it stored neither.
+        /// </summary>
+        internal static string TrimmedLabel(string from, string to)
+        {
+            bool hasFrom = !string.IsNullOrEmpty(from);
+            bool hasTo = !string.IsNullOrEmpty(to);
+            if (!hasFrom && !hasTo)
+                return "Trimmed";
+            return "Trimmed: now runs from " + (hasFrom ? from : StructureLocationFormatter.Missing)
+                + " to " + (hasTo ? to : StructureLocationFormatter.Missing);
         }
 
         /// <summary>The state row label of a RouteResumed reason.</summary>

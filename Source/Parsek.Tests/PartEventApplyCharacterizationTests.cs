@@ -137,7 +137,7 @@ namespace Parsek.Tests
             var dict = (System.Collections.IDictionary)prop.GetValue(null);
             var keys = new List<string>();
             foreach (object k in dict.Keys)
-                keys.Add((string)k);
+                keys.Add(k.ToString());
             keys.Sort(StringComparer.Ordinal);
             return keys;
         }
@@ -331,6 +331,9 @@ namespace Parsek.Tests
             {
                 foreach (PartEventType family in Enum.GetValues(typeof(PartEventType)))
                 {
+                    // Members past the digest's measurement are pinned by their own cells below,
+                    // so the digest stays the one the mono host measured.
+                    if (PinnedApartFromTheDigest.Contains(family)) continue;
                     var state = new GhostPlaybackState
                     {
                         ghost = FakeLiveGhost(),
@@ -341,7 +344,44 @@ namespace Parsek.Tests
                 }
             }
 
-            AssertGolden("A029E20F5F71854C", 436);
+            // The transient Decoupled arm logs one DecoupleFx decision ("Joint break draws nothing",
+            // reason=no-snapshot: the fake ghost carries no snapshot) before the native refusal.
+            // The EvaJetpackThrustStarted arm logs one "EVA jetpack puff burst skipped" line in each
+            // pass (a thrust start edge with the pack stowed, todo GHOST-EVA-JETPACK-PUFFS-INVISIBLE).
+            AssertGolden("79DB605CB42A6191", 449);
+        }
+
+        private static readonly HashSet<PartEventType> PinnedApartFromTheDigest =
+            new HashSet<PartEventType> { PartEventType.RCSNozzles };
+
+        /// <summary>
+        /// RCSNozzles (48): the RCS arm, on a ghost with no RCS state, reports no-family-state on
+        /// the rcs-fx surface and, as a per-frame family, takes a rate-limit key, with transient
+        /// effects on and off.
+        /// </summary>
+        [UnityEntryFact]
+        public void RcsNozzles_OneEventOnAnEmptyLiveGhost_TalliesTheRcsArm()
+        {
+            foreach (bool transient in new[] { true, false })
+            {
+                var state = new GhostPlaybackState
+                {
+                    ghost = FakeLiveGhost(),
+                    logicalPartIds = new HashSet<uint> { 100000u, 101111u },
+                };
+                Apply("RCSNozzles", 9, Rec(Evt(100.0, PartEventType.RCSNozzles, 100000u, 5f)), 100.0, state, transient);
+            }
+
+            var expected = new List<string>();
+            foreach (string transient in new[] { "True", "False" })
+            {
+                expected.Add("CALL RCSNozzles #9 ut=100 transient=" + transient + " cursor=0 transitions=null logical=2");
+                expected.Add("LOG [Parsek][VERBOSE][Flight] Applied 1 part events for ghost #9 (evtIdx now 1)");
+                expected.Add("LOG [Parsek][VERBOSE][GhostPartEvents] apply family=RCSNozzles surface=rcs-fx rec=9 pid=100000 applied=0 skipped=1 reason=no-family-state");
+                expected.Add("RET cursor=1 transitions=null logical=2");
+                expected.Add("KEYS Flight|part-events-9 | GhostPartEvents|apply-9-RCSNozzles-rcs-fx");
+            }
+            AssertTranscript(expected.ToArray());
         }
         // ------------------------------------------------------------------
         // The extracted units, driven directly

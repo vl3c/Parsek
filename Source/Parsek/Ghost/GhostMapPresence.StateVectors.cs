@@ -702,13 +702,22 @@ namespace Parsek
             return true;
         }
 
-        private static bool ShouldUseBodyFixedPrimaryForParentAnchoredDebris(
+        /// <summary>
+        /// True when a map state vector inside a Relative section is read from the section's
+        /// body-fixed frames: parent-anchored debris outside a loop-anchored chain, and a
+        /// foreign-anchored section (<see cref="ForeignAnchorSection.IsForeignAnchored"/>), whose
+        /// anchor is a live vessel outside the tree with no recording to resolve against.
+        /// </summary>
+        internal static bool ShouldUseBodyFixedPrimaryForParentAnchoredDebris(
             IPlaybackTrajectory traj,
             TrackSection section,
             double playbackUT)
         {
-            return section.referenceFrame == ReferenceFrame.Relative
-                && DebrisRelativePlaybackPolicy.ShouldRetireOnRecordedParentAnchorMiss(traj)
+            if (section.referenceFrame != ReferenceFrame.Relative)
+                return false;
+            if (traj != null && ForeignAnchorSection.IsForeignAnchored(section, traj.LoopAnchorVesselId))
+                return true;
+            return DebrisRelativePlaybackPolicy.ShouldRetireOnRecordedParentAnchorMiss(traj)
                 && !GhostPlaybackEngine.ShouldUseLoopAnchoredDebrisChain(traj, playbackUT);
         }
 
@@ -719,6 +728,8 @@ namespace Parsek
             string anchorRecordingId = !string.IsNullOrWhiteSpace(section.anchorRecordingId)
                 ? section.anchorRecordingId.Trim()
                 : traj?.ParentAnchorRecordingId;
+            // A foreign-anchored section has no anchor recording, so it reports no anchor pid:
+            // non-loop map playback never names a live pid (grep-audit-non-loop-live-pid).
             if (string.IsNullOrWhiteSpace(anchorRecordingId))
                 return 0u;
 
@@ -767,6 +778,8 @@ namespace Parsek
                     out _,
                     out _))
             {
+                // A Relative section holds playbackUT here, so the predicted tail (past every
+                // section) is out of reach; its map line and icon come from the orbit segments.
                 if (DebrisRelativePlaybackPolicy.ShouldRetireOutsideAuthoredRelativeCoverage(
                         traj,
                         playbackUT,
@@ -1002,21 +1015,39 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The section a state-vector seed point belongs to (todo
+        /// STATE-VECTOR-SECTION-END-NO-SECTION). The seed point is a recorded sample, and the
+        /// last frame of a section followed by a hole sits at that section's <c>endUT</c>, which
+        /// the strict lookup treats as exclusive: the frame would read as having no section, so
+        /// an Absolute frame took the <c>no-section</c> branch (no inertial gap-glide seed) and a
+        /// Relative frame read its anchor-local metres as latitude / longitude / altitude. The
+        /// end-inclusive lookup the gap-glide pair uses (<see cref="OrbitReseed.FindGapGlideSection"/>)
+        /// gives it its own section; at a shared contiguous boundary the later section still wins.
+        /// </summary>
+        internal static int FindStateVectorSeedSection(List<TrackSection> sections, double ut)
+        {
+            return OrbitReseed.FindGapGlideSection(sections, ut);
+        }
+
+        /// <summary>
         /// KSP-dependent wrapper over <see cref="ResolveStateVectorWorldPositionPure"/>.
         /// Looks up the section/body and resolves recorded Relative anchors
         /// through <see cref="RecordedRelativeAnchorPoseResolver"/>, then
-        /// delegates to the pure helper.
+        /// delegates to the pure helper. The anchor is resolved at
+        /// <paramref name="playbackUT"/>, the epoch the orbit is seeded at: the bracketing
+        /// sample can be seconds older, and the anchor has moved on since.
         /// </summary>
-        private static StateVectorWorldFrame ResolveStateVectorWorldPosition(
+        internal static StateVectorWorldFrame ResolveStateVectorWorldPosition(
             IPlaybackTrajectory traj,
             TrajectoryPoint point,
             CelestialBody body,
+            double playbackUT,
             bool allowOrbitalCheckpointStateVector = false)
         {
             TrackSection? section = null;
             if (traj?.TrackSections != null && traj.TrackSections.Count > 0)
             {
-                int sectionIdx = TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, point.ut);
+                int sectionIdx = FindStateVectorSeedSection(traj.TrackSections, point.ut);
                 if (sectionIdx >= 0 && sectionIdx < traj.TrackSections.Count)
                     section = traj.TrackSections[sectionIdx];
             }
@@ -1069,7 +1100,7 @@ namespace Parsek
                 && RecordedRelativeAnchorPoseResolver.TryResolveSectionAnchorPose(
                     focusRecording,
                     section.Value,
-                    point.ut,
+                    playbackUT,
                     out AnchorPose anchorPose))
             {
                 anchorFound = true;
@@ -1183,6 +1214,7 @@ namespace Parsek
                     traj,
                     point,
                     body,
+                    ut,
                     allowOrbitalCheckpointStateVector);
             if (!resolution.Resolved)
             {
@@ -1307,6 +1339,15 @@ namespace Parsek
             Vector3d worldPos = resolution.WorldPos;
             Vector3d vel = ResolveStateVectorSeedVelocity(
                 traj, point, body, resolution, "create", recordingIndex, rateLimit: false);
+
+            // A degenerate seed would build a NaN conic that stock removes with the OrbitDriver:
+            // create nothing this tick; a later point seeds the ghost.
+            if (RefuseDegenerateStateVectorSeed(
+                    "create", recordingIndex, traj, point, ut, 0u, body, resolution.Branch, worldPos, vel))
+            {
+                retryLater = true;
+                return null;
+            }
 
             Orbit orbit = new Orbit();
             OrbitReseed.FromWorldPosAndRecordedVelocity(orbit, body, worldPos, vel, ut);
@@ -1443,6 +1484,7 @@ namespace Parsek
                     traj,
                     point,
                     body,
+                    ut,
                     allowOrbitalCheckpointStateVector);
             if (!resolution.Resolved)
             {
@@ -1475,11 +1517,27 @@ namespace Parsek
                     recordingIndex, traj, point, loopEpochShiftSeconds, vessel, body,
                     ref inertialPathFired, ref inertialDeclineReason, ref inertialLonForLog);
 
+            // A degenerate body-fixed seed (zero, radial or non-finite velocity) would build a
+            // NaN conic and stock would remove the OrbitDriver: keep the orbit the ghost has and
+            // leave every drive and renderer state as it is. Checked before the segment-drive
+            // clear, which describes an orbit this tick does not apply.
+            Vector3d? bodyFixedSeedVelocity = null;
+            if (!inertialPathFired)
+            {
+                bodyFixedSeedVelocity = ResolveStateVectorSeedVelocity(
+                    traj, point, body, resolution, "update", recordingIndex, rateLimit: true);
+                if (RefuseDegenerateStateVectorSeed(
+                        "update", recordingIndex, traj, point, ut, vessel.persistentId, body,
+                        resolution.Branch, worldPos, bodyFixedSeedVelocity.Value))
+                    return false;
+            }
+
             ClearStaleSegmentDriveForStateVectorReseed(vessel, recordingIndex, loopEpochShiftSeconds);
 
             if (!inertialPathFired)
                 ReseedStateVectorOrbitBodyFixed(
-                    recordingIndex, traj, point, ut, vessel, body, resolution, worldPos, loopEpochShiftSeconds);
+                    recordingIndex, traj, point, ut, vessel, body, resolution, worldPos, loopEpochShiftSeconds,
+                    bodyFixedSeedVelocity);
             vessel.orbitDriver.updateFromParameters();
             NormalizeGhostOrbitDriverTargetIdentity(vessel, "update-state-vector");
 
@@ -1518,7 +1576,11 @@ namespace Parsek
 
         /// <summary>
         /// The update-state-vector-skip line of a state-vector update whose world position did not
-        /// resolve (the resolution's branch and failure reason).
+        /// resolve (the resolution's branch and failure reason). The update runs every frame for
+        /// as long as the condition stands, so the line is rate-limited per recording, branch and
+        /// reason (a changed reason still prints at once), and the designed refusal of an
+        /// OrbitalCheckpoint state vector is Info, not Warn (todo
+        /// GHOSTMAP-CHECKPOINT-STATEVECTOR-WARN-FLOOD: a Duna rewatch logged 2585 of them).
         /// </summary>
         internal static void LogStateVectorUpdateSkip(
             int recordingIndex, IPlaybackTrajectory traj, TrajectoryPoint point, double ut,
@@ -1537,7 +1599,24 @@ namespace Parsek
             skip.StateVecSpeed = point.velocity.magnitude;
             skip.UT = ut;
             skip.Reason = resolution.FailureReason ?? "(null)";
-            ParsekLog.Warn(Tag, BuildGhostMapDecisionLine(skip));
+            string key = "update-state-vector-skip|" + (traj?.RecordingId ?? "(null)")
+                + "|" + (resolution.Branch ?? "(null)") + "|" + skip.Reason;
+            if (IsDesignedStateVectorRefusal(resolution))
+                ParsekLog.InfoRateLimited(Tag, key, BuildGhostMapDecisionLine(skip));
+            else
+                ParsekLog.WarnRateLimited(Tag, key, BuildGhostMapDecisionLine(skip));
+        }
+
+        /// <summary>
+        /// The OrbitalCheckpoint refusal is by design (checkpoint sections are drawn from their
+        /// segments or terminal orbit, never seeded from a checkpoint frame), so it is no
+        /// warning.
+        /// </summary>
+        internal static bool IsDesignedStateVectorRefusal(StateVectorWorldFrame resolution)
+        {
+            return !resolution.Resolved
+                && string.Equals(resolution.FailureReason, "state-vector-from-orbital-checkpoint",
+                    StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -1592,7 +1671,8 @@ namespace Parsek
 
         /// <summary>
         /// True when the body about to be applied differs from the one Parsek last applied to this
-        /// ghost (or none was applied); logs update-state-vector-soi-change when it does.
+        /// ghost (or none was applied); logs update-state-vector-soi-change when it does, at most
+        /// once per 5 s for one ghost and body (a refused seed leaves the body unapplied).
         /// </summary>
         internal static bool ResolveStateVectorSoiChange(
             int recordingIndex, IPlaybackTrajectory traj, double ut, Vessel vessel, CelestialBody body,
@@ -1618,7 +1698,15 @@ namespace Parsek
                 soi.GhostPid = vessel.persistentId;
                 soi.UT = ut;
                 soi.Reason = stateVectorUpdateReason;
-                ParsekLog.Info(Tag, BuildGhostMapDecisionLine(soi));
+                // Rate-limited per ghost and body: the body is recorded as applied only after a
+                // seed is accepted, so a seed refused on a new body (RefuseDegenerateStateVectorSeed)
+                // re-enters this branch on every lifecycle tick. One line per pending change, the
+                // way the refusal's own line is limited (todo STATE-VECTOR-SOI-INFO-REPEATS-ON-REFUSAL);
+                // a change to another body has its own key and prints at once.
+                ParsekLog.InfoRateLimited(Tag,
+                    "sv-soi-change-" + vessel.persistentId.ToString(ic) + "-" + body.name,
+                    BuildGhostMapDecisionLine(soi),
+                    5.0);
             }
             return soiChanged;
         }
@@ -1688,17 +1776,20 @@ namespace Parsek
             {
                 gapGlideBodyFixedFallbackCount++;
                 // Rate-limited per ghost and reason: a sample with no same-section
-                // neighbour declines on every frame the glide dwells on it.
-                ParsekLog.WarnRateLimited(Tag,
-                    string.Format(ic, "gap-glide-inertial-decline-{0}-{1}",
-                        vessel.persistentId, inertialDeclineReason ?? "(null)"),
-                    string.Format(ic,
-                        "Gap-glide inertial seed declined for ghost pid={0} recIndex={1} body={2} "
-                        + "recordedUT={3:F2} shift={4:F1} reason={5}: falling back to body-fixed seed "
-                        + "(icon may rotate off the inertial orbit lines this frame)",
-                        vessel.persistentId, recordingIndex, body.name, point.ut,
-                        loopEpochShiftSeconds, inertialDeclineReason ?? "(null)"),
-                    5.0);
+                // neighbour declines on every frame the glide dwells on it. That decline is
+                // a designed data shape (Info); every other reason stays a Warn.
+                string declineKey = string.Format(ic, "gap-glide-inertial-decline-{0}-{1}",
+                    vessel.persistentId, inertialDeclineReason ?? "(null)");
+                string declineMessage = string.Format(ic,
+                    "Gap-glide inertial seed declined for ghost pid={0} recIndex={1} body={2} "
+                    + "recordedUT={3:F2} shift={4:F1} reason={5}: falling back to body-fixed seed "
+                    + "(icon may rotate off the inertial orbit lines this frame)",
+                    vessel.persistentId, recordingIndex, body.name, point.ut,
+                    loopEpochShiftSeconds, inertialDeclineReason ?? "(null)");
+                if (IsDesignedGapGlideInertialDecline(inertialDeclineReason))
+                    ParsekLog.InfoRateLimited(Tag, declineKey, declineMessage, 5.0);
+                else
+                    ParsekLog.WarnRateLimited(Tag, declineKey, declineMessage, 5.0);
             }
 
             // Aggregate proof-of-fire summary (shared key, ~5s window): a KSP.log capture must
@@ -1711,6 +1802,18 @@ namespace Parsek
                     + "(orbit-raise gaps reconstructed in inertial frame)",
                     gapGlideInertialSeedCount, gapGlideBodyFixedFallbackCount),
                 5.0);
+        }
+
+        /// <summary>
+        /// True for a gap-glide inertial decline that is a designed data shape, not a fault:
+        /// the glide sample has no recorded neighbour in its own section and body
+        /// (<see cref="OrbitReseed.GapGlidePairSingleSample"/>, a sample next to a section
+        /// seam), so the body-fixed seed is the expected answer. Pure.
+        /// </summary>
+        internal static bool IsDesignedGapGlideInertialDecline(string declineReason)
+        {
+            return string.Equals(
+                declineReason, OrbitReseed.GapGlidePairSingleSample, StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -1758,13 +1861,53 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Refuses a state-vector seed that would build a NaN conic
+        /// (<see cref="OrbitReseed.ClassifyDegenerateStateVectorSeed"/>): logs the
+        /// <c>&lt;site&gt;-state-vector-refused</c> line, rate-limited per recording, site and
+        /// reason, and returns true. The caller keeps the orbit the ghost has (update) or
+        /// creates nothing this tick (create).
+        /// </summary>
+        internal static bool RefuseDegenerateStateVectorSeed(
+            string site, int recordingIndex, IPlaybackTrajectory traj, TrajectoryPoint point,
+            double ut, uint ghostPid, CelestialBody body, string branch, Vector3d worldPos,
+            Vector3d seedVelocity)
+        {
+            string reason = OrbitReseed.ClassifyDegenerateStateVectorSeed(
+                worldPos - body.position, seedVelocity);
+            if (reason == null)
+                return false;
+            var refused = NewDecisionFields(site + "-state-vector-refused");
+            refused.RecordingId = traj?.RecordingId;
+            refused.RecordingIndex = recordingIndex;
+            refused.VesselName = traj?.VesselName;
+            refused.Source = "StateVector";
+            refused.Branch = MapResolutionBranch(branch);
+            refused.Body = body.name;
+            refused.GhostPid = ghostPid;
+            refused.StateVecAlt = point.altitude;
+            refused.StateVecSpeed = point.velocity.magnitude;
+            refused.UT = ut;
+            refused.Reason = string.Format(ic,
+                "{0} seedSpeed={1:F3} recordedUT={2:F2}{3}",
+                reason, seedVelocity.magnitude, point.ut,
+                site == "update" ? " keptOrbit=true" : " retryLater=true");
+            ParsekLog.WarnRateLimited(Tag,
+                "sv-seed-refused-" + site + "-" + (traj?.RecordingId ?? "(null)") + "-" + reason,
+                BuildGhostMapDecisionLine(refused),
+                5.0);
+            return true;
+        }
+
+        /// <summary>
         /// Body-fixed state-vector seed: rebuilds the ghost orbit from the resolved world position
         /// and the recorded velocity at the loop-shifted epoch <c>ut + loopEpochShiftSeconds</c>.
+        /// <paramref name="seedVelocity"/> is the velocity the caller already resolved (and
+        /// checked); null resolves it here. A degenerate seed leaves the orbit as it is.
         /// </summary>
         internal static void ReseedStateVectorOrbitBodyFixed(
             int recordingIndex, IPlaybackTrajectory traj, TrajectoryPoint point, double ut,
             Vessel vessel, CelestialBody body, StateVectorWorldFrame resolution, Vector3d worldPos,
-            double loopEpochShiftSeconds)
+            double loopEpochShiftSeconds, Vector3d? seedVelocity = null)
         {
             // Loop replay: push the orbit epoch forward by (liveUT - effUT) so the icon, drawn at
             // getPositionAtUT(liveUT), lands on the world position recorded at effUT instead of
@@ -1773,8 +1916,10 @@ namespace Parsek
             // same loop-shifted epoch via the reconstructed inertial position) so we don't re-seed
             // it back into the body-fixed frame; the body-fixed seed still runs for every other
             // reason and as the safety fallback when the inertial reconstruction declined.
-            Vector3d vel = ResolveStateVectorSeedVelocity(
+            Vector3d vel = seedVelocity ?? ResolveStateVectorSeedVelocity(
                 traj, point, body, resolution, "update", recordingIndex, rateLimit: true);
+            if (OrbitReseed.ClassifyDegenerateStateVectorSeed(worldPos - body.position, vel) != null)
+                return;
             OrbitReseed.FromWorldPosAndRecordedVelocity(
                 vessel.orbitDriver.orbit,
                 body,
@@ -1782,6 +1927,21 @@ namespace Parsek
                 vel,
                 ut + loopEpochShiftSeconds);
         }
+
+        private struct SeamComdRefreshSummary
+        {
+            public int Refreshed, Steady;
+            public double MaxOffDegPostRefresh;
+        }
+
+        private static readonly string SeamComdRefreshSummaryKey =
+            ParsekLog.ComposeKey(Tag, "seam-comd-refresh-summary");
+
+        private static readonly Func<SeamComdRefreshSummary, string> SeamComdRefreshSummaryFormatter =
+            l => string.Format(ic,
+                "Seam CoMD re-snap summary: refreshed={0} steady={1} maxOffDegPostRefresh={2:F2} "
+                + "(state-vector reseed re-snaps the icon CoMD onto its conic at live UT)",
+                l.Refreshed, l.Steady, l.MaxOffDegPostRefresh);
 
         /// <summary>
         /// After a state-vector reseed, re-snaps the cached CoMD onto the new conic when the conic
@@ -1846,13 +2006,17 @@ namespace Parsek
                 // is filtering rather than refreshing every frame. The IsVerboseEnabled guard keeps the
                 // string.Format off the per-ghost per-frame path in normal (verbose-off) play - the
                 // counters above are int/double increments, the only steady-state cost.
+                // The key is composed once and the counters travel as state, so a suppressed call
+                // builds no key, boxes nothing and formats nothing.
                 if (ParsekLog.IsVerboseEnabled)
-                    ParsekLog.VerboseRateLimited(Tag, "seam-comd-refresh-summary",
-                        string.Format(ic,
-                            "Seam CoMD re-snap summary: refreshed={0} steady={1} maxOffDegPostRefresh={2:F2} "
-                            + "(state-vector reseed re-snaps the icon CoMD onto its conic at live UT)",
-                            seamComdRefreshCount, seamComdSteadyCount, seamComdMaxOffOrbitDegPostRefresh),
-                        5.0);
+                    ParsekLog.VerboseRateLimitedComposed(Tag, SeamComdRefreshSummaryKey,
+                        new SeamComdRefreshSummary
+                        {
+                            Refreshed = seamComdRefreshCount,
+                            Steady = seamComdSteadyCount,
+                            MaxOffDegPostRefresh = seamComdMaxOffOrbitDegPostRefresh,
+                        },
+                        SeamComdRefreshSummaryFormatter, 5.0);
             }
         }
 

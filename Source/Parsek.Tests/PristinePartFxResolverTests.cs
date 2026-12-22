@@ -92,8 +92,8 @@ namespace Parsek.Tests
         private static void ScanAllGroups(
             ConfigNode effectsNode,
             HashSet<string> moduleGroups,
-            List<(string nodeType, string transformName, string modelName, Vector3 localPos, Quaternion localRot, string groupName)> modelFxEntries,
-            List<(string prefabName, string transformName, Vector3 localOffset, Quaternion localRotation, bool hasLocalRotation, string groupName)> prefabFxEntries)
+            List<(string nodeType, string transformName, string modelName, Vector3 localPos, Quaternion localRot, string groupName, GhostEngineFxCurves fxCurves)> modelFxEntries,
+            List<(string prefabName, string transformName, Vector3 localOffset, Quaternion localRotation, bool hasLocalRotation, string groupName, GhostEngineFxCurves fxCurves)> prefabFxEntries)
         {
             ConfigNode[] allGroups = effectsNode.GetNodes();
             string[] allGroupNames = new string[allGroups.Length];
@@ -227,6 +227,9 @@ namespace Parsek.Tests
             part.AddValue("fx_exhaustFlame_yellow_medium", "0.0, -2, 0.0, 0.0, 1.0, 0.0, running");
             part.AddValue("fx_smokeTrail_light", "0.0, -2, 0.0, 0.0, 1.0, 0.0, running");
             part.AddValue("fx_exhaustSparks_flameout", "0.0, -2, 0.0, 0.0, 1.0, 0.0, flameout");
+            // The solid boosters' sparks burn in the running group (Flea, Hammer): kept.
+            part.AddValue("fx_exhaustSparks_yellow", "0.0, -0.6756, 0.0, 0.0, 1.0, 0.0, running");
+            part.AddValue("fx_exhaustSparks_white", "0.0, -0.6756, 0.0, 0.0, 1.0, 0.0, decouple");
             part.AddValue("fx_exhaustLight_yellow", "0.0, -2, 0.0, 0.0, 0.0, 1.0, deactivate");
             part.AddValue("fx_exhaustLight_blue", "0.0, -2, 0.0, 0.0, 0.0, 1.0, running");
             part.AddValue("fx_gasBurst_white", "0.0, 0.0, 0.0, 0.0, 1.0, 0.0, decouple");
@@ -243,12 +246,13 @@ namespace Parsek.Tests
                 {
                     "fx_exhaustFlame_yellow_medium",
                     "fx_smokeTrail_light",
+                    "fx_exhaustSparks_yellow",
                     "fx_exhaustFlame_yellow_mini",
                     "fx_exhaustFlame_yellow_mini"
                 },
                 kept);
             Assert.Contains(logLines, l => l.Contains("[WaterfallCompat]") &&
-                l.Contains("kept=4") && l.Contains("skippedTransient=1") && l.Contains("skippedLight=2"));
+                l.Contains("kept=5") && l.Contains("skippedTransient=2") && l.Contains("skippedLight=2"));
         }
 
         [Fact]
@@ -403,8 +407,8 @@ namespace Parsek.Tests
         [Fact]
         public void SweShapedPostMmEffects_YieldsZeroParticleEntries()
         {
-            var modelFx = new List<(string, string, string, Vector3, Quaternion, string)>();
-            var prefabFx = new List<(string, string, Vector3, Quaternion, bool, string)>();
+            var modelFx = new List<(string, string, string, Vector3, Quaternion, string, GhostEngineFxCurves)>();
+            var prefabFx = new List<(string, string, Vector3, Quaternion, bool, string, GhostEngineFxCurves)>();
             var liveModuleGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
                 { "fx-swivel-running", "power", "spool", "directThrottle" };
 
@@ -420,8 +424,8 @@ namespace Parsek.Tests
             var root = WrapInFileRoot(BuildPristineEffectsEnginePartNode());
             PristinePartFxResolver.TryExtract(root, "effectsEngine.v2", "fixture.cfg", out var data);
 
-            var modelFx = new List<(string, string, string, Vector3, Quaternion, string)>();
-            var prefabFx = new List<(string, string, Vector3, Quaternion, bool, string)>();
+            var modelFx = new List<(string, string, string, Vector3, Quaternion, string, GhostEngineFxCurves)>();
+            var prefabFx = new List<(string, string, Vector3, Quaternion, bool, string, GhostEngineFxCurves)>();
             ScanAllGroups(data.EffectsNode, data.EngineModuleEffectNames[0], modelFx, prefabFx);
 
             Assert.Single(modelFx);

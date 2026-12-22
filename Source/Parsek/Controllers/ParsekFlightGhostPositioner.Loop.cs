@@ -27,15 +27,33 @@ namespace Parsek
                 var ic = CultureInfo.InvariantCulture;
                 double nowUT = Planetarium.GetUniversalTime();
                 int frame = Time.frameCount;
+                RotatingFrameSample worldFrame = RotatingFrameReader.Read();
                 if (loopSeamLastGhostFrame.TryGetValue(memberIndex, out var last)
                     && last.segIdx != segmentIndex)
                 {
-                    double jump = (ghostPos - last.pos).magnitude;
+                    // An orbit-placed ghost is fixed in inertial space, so in KSP's rotating world
+                    // frame (pad / low altitude) its world position sweeps round the main body
+                    // between frames: take that turn out, and do not judge a pair across a regime or
+                    // main-body change (RotatingFrameCompensation).
+                    RotatingFrameCompensation.PairKind framePair =
+                        RotatingFrameCompensation.ClassifyPair(last.worldFrame, worldFrame);
+                    double frameTurnDeg = RotatingFrameCompensation.FrameTurnDegrees(last.worldFrame, worldFrame);
+                    double jump = ResolveLoopSeamJumpMeters(
+                        last.pos, last.worldFrame, ghostPos, worldFrame);
+                    if (framePair == RotatingFrameCompensation.PairKind.RegimeChanged)
+                        ParsekLog.VerboseRateLimited("GhostRenderTrace", "loop-seam-frame-regime",
+                            "loop-seam step not judged across a world-frame regime change: member="
+                            + memberIndex.ToString(ic)
+                            + " rotating=" + (last.worldFrame.Rotating ? "true" : "false")
+                            + "->" + (worldFrame.Rotating ? "true" : "false")
+                            + " mainBody=" + (last.worldFrame.MainBodyName ?? "(none)")
+                            + "->" + (worldFrame.MainBodyName ?? "(none)"), 1.0);
                     CelestialBody segBody = FindLiveBodyByBodyNameOrNull(FlightGlobals.Bodies, seg.bodyName);
                     double bodySpeed = segBody != null && segBody.orbit != null
                         ? segBody.orbit.orbitalSpeed
                         : 0.0;
-                    if (GhostRenderTrace.IsLoopSeamTeleport(
+                    if (framePair != RotatingFrameCompensation.PairKind.RegimeChanged
+                        && GhostRenderTrace.IsLoopSeamTeleport(
                             jump,
                             bodySpeed + LoopSeamGhostSpeedAllowanceMps,
                             nowUT - last.currentUT,
@@ -53,12 +71,31 @@ namespace Parsek
                             + " body=" + (seg.bodyName ?? "<none>")
                             + " jump=" + jump.ToString("F0", ic) + "m"
                             + " soi=" + soi.ToString("F0", ic) + "m"
-                            + " reaim=" + (traj is Parsek.Reaim.ReaimedTrajectory ? "true" : "false"));
+                            + " reaim=" + (traj is Parsek.Reaim.ReaimedTrajectory ? "true" : "false")
+                            + RotatingFrameCompensation.FormatFrameTurnSuffix(framePair, frameTurnDeg));
                     }
                 }
-                loopSeamLastGhostFrame[memberIndex] = (segmentIndex, ghostPos, loopUT, nowUT, frame);
+                loopSeamLastGhostFrame[memberIndex] = (segmentIndex, ghostPos, loopUT, nowUT, frame, worldFrame);
             }
             catch { /* diagnostic only */ }
+        }
+
+        /// <summary>
+        /// The loop-seam jump of an orbit-placed ghost between two frames: the raw world
+        /// distance for a non-rotating pair (and for a pair across a regime change, which the
+        /// caller does not judge), else the distance after carrying the previous position round
+        /// the main body by the rotating frame's turn. Pure.
+        /// </summary>
+        internal static double ResolveLoopSeamJumpMeters(
+            Vector3 lastPos, RotatingFrameSample lastFrame, Vector3 ghostPos, RotatingFrameSample frameNow)
+        {
+            if (RotatingFrameCompensation.ClassifyPair(lastFrame, frameNow)
+                != RotatingFrameCompensation.PairKind.Rotating)
+                return (ghostPos - lastPos).magnitude;
+            return RotatingFrameCompensation.InertialWorldStepMeters(
+                new Vector3d(lastPos.x, lastPos.y, lastPos.z), lastFrame.MainBodyPosition,
+                new Vector3d(ghostPos.x, ghostPos.y, ghostPos.z), frameNow.MainBodyPosition,
+                RotatingFrameCompensation.FrameTurnDegrees(lastFrame, frameNow));
         }
 
         /// <summary>
@@ -119,6 +156,7 @@ namespace Parsek
             // the loop-playback path. Same rationale as in
             // IGhostPositioner.InterpolateAndPositionRelative above.
             activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
+            BeginLoopTurnBack(state, ut, traj.RecordingId);
             try
             {
                 PositionLoopGhost(state.ghost, traj, ref playbackIdx, ut,
@@ -128,6 +166,7 @@ namespace Parsek
             finally
             {
                 activeBodyFixedShiftSeconds = 0.0;
+                EndLoopTurnBack();
             }
             state.SetInterpolated(interpResult);
             state.playbackIndex = playbackIdx;
@@ -182,7 +221,8 @@ namespace Parsek
         internal Dictionary<int, (int segIdx, Vector3 pos, double loopUT)> ReaimLastGhostFrameForTesting
             => reaimLastGhostFrame;
 
-        internal Dictionary<int, (int segIdx, Vector3 pos, double loopUT, double currentUT, int frame)>
+        internal Dictionary<int, (int segIdx, Vector3 pos, double loopUT, double currentUT, int frame,
+            RotatingFrameSample worldFrame)>
             LoopSeamLastGhostFrameForTesting => loopSeamLastGhostFrame;
 
         internal bool TryResolveLoopLiveAnchorPose(
@@ -353,12 +393,18 @@ namespace Parsek
                     retireSignalState.anchorRetiredThisFrame = true;
                 long missingAnchorKey = RelativeAnchorResolution.DedupeKey(recIdx, anchorVesselId);
                 if (host.loggedAnchorNotFound.Add(missingAnchorKey))
-                    ParsekLog.Warn("Anchor",
-                        RelativeAnchorResolution.FormatRetiredMessage(
-                            recIdx,
-                            rec.VesselName,
-                            anchorVesselId,
-                            "PositionLoopGhost"));
+                {
+                    string retiredMessage = RelativeAnchorResolution.FormatRetiredMessage(
+                        recIdx,
+                        rec.VesselName,
+                        anchorVesselId,
+                        "PositionLoopGhost");
+                    if (IsExpectedLoopRelativeRetire(section, rec.LoopAnchorVesselId))
+                        ParsekLog.Verbose("Anchor",
+                            retiredMessage + " (foreign-anchored section: body-fixed frames draw it)");
+                    else
+                        ParsekLog.Warn("Anchor", retiredMessage);
+                }
                 interpResult = InterpolationResult.Zero;
                 return;
             }
@@ -381,7 +427,8 @@ namespace Parsek
                     allowActivation: allowActivation,
                     skipOrbitSegments: true,
                     recordingId: rec.RecordingId,
-                    sectionIndex: sectionIdx);
+                    sectionIndex: sectionIdx,
+                    coastScope: CoastArcScope.ForSection(rec.TrackSections[sectionIdx]));
                 return;
             }
 
@@ -395,7 +442,8 @@ namespace Parsek
                 allowActivation: allowActivation,
                 recordingId: rec.RecordingId, sectionIndex: splineSectionIdx,
                 pointFrameSource: "loop-flat-points",
-                flatPointSections: rec.TrackSections);
+                flatPointSections: rec.TrackSections,
+                coastTrajectory: rec);
         }
 
         void InterpolateAndPositionLoopRelative(
@@ -491,6 +539,7 @@ namespace Parsek
                 }
 
                 ghost.transform.position = ghostPos;
+                NoteGhostPositioned(ghost);
                 ghost.transform.rotation = TrajectoryMath.ResolveRelativePlaybackRotation(
                     anchorPose.worldRotation,
                     interpolatedRot);
@@ -636,6 +685,7 @@ namespace Parsek
                     dz);
 
                 ghost.transform.position = ghostPos;
+                NoteGhostPositioned(ghost);
                 ghost.transform.rotation = TrajectoryMath.ResolveRelativePlaybackRotation(
                     anchorPose.worldRotation,
                     sanitized);
@@ -720,6 +770,17 @@ namespace Parsek
                             anchorVesselId,
                             "PositionGhostRelativeAt"));
             }
+        }
+
+        /// <summary>
+        /// A loop ghost's Relative section with no live loop anchor is hidden here and drawn by
+        /// the engine's body-fixed fallback. For a foreign-anchored section (another mission's
+        /// station, <see cref="ForeignAnchorSection.IsForeignAnchored"/>) that is the designed
+        /// route, so the one-shot retire line is Verbose rather than a Warn.
+        /// </summary>
+        internal static bool IsExpectedLoopRelativeRetire(TrackSection section, uint loopAnchorVesselId)
+        {
+            return ForeignAnchorSection.IsForeignAnchored(section, loopAnchorVesselId);
         }
     }
 }

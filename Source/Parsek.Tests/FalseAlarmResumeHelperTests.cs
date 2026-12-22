@@ -107,8 +107,28 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ApplyAnchor_MissingAnchorId_DowngradesAndWarns()
+        public void ApplyAnchor_MissingAnchorIdAndPid_DowngradesAndWarns()
         {
+            var r = new FlightRecorder();
+            Set(r, "isRelativeMode", true);
+            ReferenceFrame frame = ReferenceFrame.Relative;
+
+            r.ApplyFalseAlarmResumeAnchor(210.0, RelativeSection(null, 0u), ref frame, out string anchorId);
+
+            Assert.Equal(ReferenceFrame.Absolute, frame);
+            Assert.Null(anchorId);
+            Assert.False(Get<bool>(r, "isRelativeMode"));
+            Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("[Anchor]")
+                && l.Contains("RELATIVE resume rejected: missing anchorRecordingId")
+                && l.Contains("legacyDiagnosticPid=0")
+                && l.Contains("vesselPid=0"));
+        }
+
+        [Fact]
+        public void ApplyAnchor_PidOnlySection_DowngradesAsForeignAnchorWithoutWarn()
+        {
+            // A pid-only Relative section is a foreign anchor (another mission's station):
+            // the resume reopens Absolute and the next anchor scan re-enters Relative.
             var r = new FlightRecorder();
             Set(r, "isRelativeMode", true);
             ReferenceFrame frame = ReferenceFrame.Relative;
@@ -118,10 +138,10 @@ namespace Parsek.Tests
             Assert.Equal(ReferenceFrame.Absolute, frame);
             Assert.Null(anchorId);
             Assert.False(Get<bool>(r, "isRelativeMode"));
-            Assert.Contains(logLines, l => l.Contains("[Anchor]")
-                && l.Contains("RELATIVE resume rejected: missing anchorRecordingId")
-                && l.Contains("legacyDiagnosticPid=2450432355")
+            Assert.Contains(logLines, l => l.Contains("[INFO]") && l.Contains("[Anchor]")
+                && l.Contains("RELATIVE resume: foreign anchor pid=2450432355")
                 && l.Contains("vesselPid=0"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
         }
 
         [Fact]

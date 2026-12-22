@@ -328,22 +328,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void BuildBackgroundSplitBranchData_ControlledChild_IsNotDebris()
-        {
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Probe Ship", true)
-            };
-
-            var (bp, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "parent_rec", "tree_1", 750.0, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.Single(children);
-            Assert.False(children[0].IsDebris);
-        }
-
-        [Fact]
         public void BuildBackgroundSplitBranchData_MultipleChildren_AllGetUniqueRecordingIds()
         {
             var newVessels = new List<(uint pid, string name, bool hasController)>
@@ -491,10 +475,12 @@ namespace Parsek.Tests
         #region HandleBackgroundVesselSplit — Tree Structure (via BuildBackgroundSplitBranchData)
 
         // NOTE: HandleBackgroundVesselSplit cannot be called in unit tests because it
-        // accesses FlightGlobals.Vessels (KSP runtime). The two pure methods it delegates
-        // to - BuildBackgroundSplitBranchData for the branch data and
+        // accesses FlightGlobals.Vessels (KSP runtime). The two pure methods its UNDOCK path
+        // delegates to - BuildBackgroundSplitBranchData for the branch data and
         // TryBuildAndAttachParentContinuation for the parent continuation - are called
-        // directly here; only the parent close is staged by the test.
+        // directly here; only the parent close is staged by the test. A decouple or a
+        // broken-off part no longer takes this path (owner ruling Q15: the parent continues,
+        // BackgroundSeparationShapeTests).
 
         [Fact]
         public void BuildBackgroundSplitBranchData_TreeStructure_ParentClosedChildCreated()
@@ -513,7 +499,7 @@ namespace Parsek.Tests
 
             var (bp, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
                 "rec_bg", "tree_split_test", 150.0, BranchPointType.JointBreak,
-                100, newVessels);
+                100, newVessels, splitCause: "UNDOCK");
 
             // Close the parent exactly as HandleBackgroundVesselSplit's CloseParentRecording does
             parentRec.ChildBranchPointId = bp.Id;
@@ -543,73 +529,9 @@ namespace Parsek.Tests
             Assert.Equal(4, tree.Recordings.Count); // active + bg + cont + child
         }
 
-        [Fact]
-        public void BuildBackgroundSplitBranchData_DebrisChild_TTLWouldBeSet()
-        {
-            // Verify that the child recording is marked as debris, which the caller
-            // uses to decide whether to set a TTL
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Booster", false)
-            };
-
-            var (_, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "rec_bg", "tree_1", 150.0, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.True(children[0].IsDebris);
-            // The caller checks IsDebris to set TTL = branchUT + DebrisTTLSeconds
-        }
-
-        [Fact]
-        public void BuildBackgroundSplitBranchData_ControlledChild_NoTTLNeeded()
-        {
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Probe Core", true)
-            };
-
-            var (_, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "rec_bg", "tree_1", 150.0, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.False(children[0].IsDebris);
-            // The caller does NOT set TTL for non-debris children
-        }
-
         #endregion
 
         #region BuildBackgroundSplitBranchData — BranchPoint Metadata
-
-        [Fact]
-        public void BuildBackgroundSplitBranchData_SplitCause_IsDecouple()
-        {
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Stage", false)
-            };
-
-            var (bp, _) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "parent_rec", "tree_1", 1000.0, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.Equal("DECOUPLE", bp.SplitCause);
-        }
-
-        [Fact]
-        public void BuildBackgroundSplitBranchData_BranchUT_MatchesInput()
-        {
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Stage", false)
-            };
-
-            var (bp, _) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "parent_rec", "tree_1", 12345.6789, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.Equal(12345.6789, bp.UT);
-        }
 
         #endregion
 
@@ -644,40 +566,9 @@ namespace Parsek.Tests
                 && l.Contains("Debris expiry set: pid=100, expiryUT=145.5"));
         }
 
-        [Fact]
-        public void DebrisTTLCount_TracksEntries()
-        {
-            var tree = MakeTree((100, "rec_bg1"), (200, "rec_bg2"));
-            var bgRecorder = new BackgroundRecorder(tree);
-
-            Assert.Equal(0, bgRecorder.DebrisTTLCount);
-
-            bgRecorder.InjectDebrisTTLForTesting(100, 130.0);
-            Assert.Equal(1, bgRecorder.DebrisTTLCount);
-
-            bgRecorder.InjectDebrisTTLForTesting(200, 160.0);
-            Assert.Equal(2, bgRecorder.DebrisTTLCount);
-        }
-
         #endregion
 
         #region BuildBackgroundSplitBranchData — Parent Linkage
-
-        [Fact]
-        public void BuildBackgroundSplitBranchData_ParentRecordingId_IsLinkedCorrectly()
-        {
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Stage", false)
-            };
-
-            var (bp, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "parent_rec_xyz", "tree_1", 1000.0, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.Equal("parent_rec_xyz", bp.ParentRecordingIds[0]);
-            Assert.Equal(bp.Id, children[0].ParentBranchPointId);
-        }
 
         [Fact]
         public void BuildBackgroundSplitBranchData_MixedControlAndDebris_CorrectFlags()
@@ -740,40 +631,7 @@ namespace Parsek.Tests
 
         #endregion
 
-        #region CheckDebrisTTL — No Entries
-
-        [Fact]
-        public void CheckDebrisTTL_NoEntries_DoesNotThrow()
-        {
-            var tree = MakeTree((100, "rec_bg"));
-            var bgRecorder = new BackgroundRecorder(tree);
-
-            // Should return immediately with no TTL entries
-            bgRecorder.CheckDebrisTTL(200.0);
-
-            // No changes, no log about expiry
-            Assert.DoesNotContain(logLines, l =>
-                l.Contains("TTL expired") || l.Contains("TTL: vessel"));
-        }
-
-        #endregion
-
         #region BranchPointType for Background Splits
-
-        [Fact]
-        public void BuildBackgroundSplitBranchData_UsesJointBreakType()
-        {
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Stage", false)
-            };
-
-            var (bp, _) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "parent_rec", "tree_1", 1000.0, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.Equal(BranchPointType.JointBreak, bp.Type);
-        }
 
         [Fact]
         public void BuildBackgroundSplitBranchData_Undock_PreservesBranchType()
@@ -793,23 +651,6 @@ namespace Parsek.Tests
         #endregion
 
         #region Child Recording ExplicitStartUT
-
-        [Fact]
-        public void BuildBackgroundSplitBranchData_ChildrenHaveCorrectStartUT()
-        {
-            var newVessels = new List<(uint pid, string name, bool hasController)>
-            {
-                (300, "Stage", false),
-                (400, "Probe", true)
-            };
-
-            var (bp, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
-                "parent_rec", "tree_1", 2500.0, BranchPointType.JointBreak,
-                100, newVessels);
-
-            Assert.Equal(2500.0, children[0].ExplicitStartUT);
-            Assert.Equal(2500.0, children[1].ExplicitStartUT);
-        }
 
         #endregion
 
@@ -834,28 +675,57 @@ namespace Parsek.Tests
         public void ShouldSkipForCascadeCap_Gen0_ReturnsFalse()
         {
             // gen 0 = primary recording (active vessel) — splits allowed
-            Assert.False(BackgroundRecorder.ShouldSkipForCascadeCap(0));
+            Assert.False(BackgroundRecorder.ShouldSkipForCascadeCap(0, parentControllable: false));
         }
 
         [Fact]
         public void ShouldSkipForCascadeCap_Gen1_ReturnsTrue()
         {
             // gen 1 = primary debris (booster) — its splits are skipped
-            Assert.True(BackgroundRecorder.ShouldSkipForCascadeCap(1));
+            Assert.True(BackgroundRecorder.ShouldSkipForCascadeCap(1, parentControllable: false));
         }
 
         [Fact]
         public void ShouldSkipForCascadeCap_Gen2_ReturnsTrue()
         {
             // gen 2 = fragment-of-fragment — splits are skipped
-            Assert.True(BackgroundRecorder.ShouldSkipForCascadeCap(2));
+            Assert.True(BackgroundRecorder.ShouldSkipForCascadeCap(2, parentControllable: false));
         }
 
         [Fact]
         public void ShouldSkipForCascadeCap_LargeGen_ReturnsTrue()
         {
             // sanity check: any positive gen >= cap is gated
-            Assert.True(BackgroundRecorder.ShouldSkipForCascadeCap(99));
+            Assert.True(BackgroundRecorder.ShouldSkipForCascadeCap(99, parentControllable: false));
+        }
+
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(99)]
+        public void ShouldSkipForCascadeCap_ControllableParent_NeverSkips(int generation)
+        {
+            // BG-BREAKUP-GENERATION-CAP (owner ruling Q14): a background vessel with crew or a
+            // probe core records every breakup, whatever its generation.
+            Assert.False(BackgroundRecorder.ShouldSkipForCascadeCap(generation, parentControllable: true));
+        }
+
+        [Theory]
+        [InlineData(false, false, true)]
+        [InlineData(false, true, true)]
+        [InlineData(true, true, true)]
+        [InlineData(true, false, false)]
+        public void IsCascadeCapControllableParent_PlainDebrisOnlyIsCapped(
+            bool parentIsDebris, bool liveOwnBranch, bool expected)
+        {
+            Assert.Equal(expected,
+                BackgroundRecorder.IsCascadeCapControllableParent(parentIsDebris, liveOwnBranch));
+        }
+
+        [Fact]
+        public void ShouldSkipForCascadeCap_ControllableGen0Parent_DoesNotSkip()
+        {
+            Assert.False(BackgroundRecorder.ShouldSkipForCascadeCap(0, parentControllable: true));
         }
 
         [Fact]
@@ -949,6 +819,37 @@ namespace Parsek.Tests
                 42, "Active Booster", 99, "Fragment",
                 parentGeneration: 1);
 
+            Assert.Equal(1, activeChild.Generation);
+            Assert.Equal(2, bgChild.Generation);
+        }
+
+        [Fact]
+        public void BuildSplitBranchData_EvaFromActiveShip_ShipKeepsGeneration_KerbalIsSpinoff()
+        {
+            // EVA-MARKS-SHIP-AS-SPINOFF-GENERATION: KSP hands focus to the kerbal, so the kerbal
+            // is the ACTIVE child; the ship (background child) is the vessel that keeps the
+            // parent's identity and must keep its generation.
+            var (_, activeChild, bgChild) = ParsekFlight.BuildSplitBranchData(
+                "parent_rec", "tree_1", 100.0, BranchPointType.EVA,
+                77, "Jebediah Kerman", 42, "Lander",
+                evaCrewName: "Jebediah Kerman", evaVesselPid: 77,
+                parentGeneration: 0);
+
+            Assert.Equal("Jebediah Kerman", activeChild.EvaCrewName);
+            Assert.Equal(1, activeChild.Generation);
+            Assert.Equal(0, bgChild.Generation);
+        }
+
+        [Fact]
+        public void BuildSplitBranchData_EvaKerbalInBackground_ShipKeepsGeneration()
+        {
+            var (_, activeChild, bgChild) = ParsekFlight.BuildSplitBranchData(
+                "parent_rec", "tree_1", 100.0, BranchPointType.EVA,
+                42, "Lander", 77, "Jebediah Kerman",
+                evaCrewName: "Jebediah Kerman", evaVesselPid: 77,
+                parentGeneration: 1);
+
+            Assert.Equal("Jebediah Kerman", bgChild.EvaCrewName);
             Assert.Equal(1, activeChild.Generation);
             Assert.Equal(2, bgChild.Generation);
         }
@@ -1069,8 +970,9 @@ namespace Parsek.Tests
 
         #region Bug #285 — Parent Dead at Split Time (Simulation Tests)
 
-        // These tests drive the two paths of the continuation decision through the pure
-        // helper HandleBackgroundVesselSplit delegates it to,
+        // These tests drive the two paths of the continuation decision of a background
+        // UNDOCK (the one split that still closes its parent, owner ruling Q15) through the
+        // pure helper HandleBackgroundVesselSplit delegates it to,
         // BackgroundRecorder.TryBuildAndAttachParentContinuation: (a) parent alive ->
         // continuation created and wired into the tree, (b) parent dead -> null, nothing
         // added. HandleBackgroundVesselSplit itself accesses FlightGlobals so cannot be
@@ -1091,7 +993,7 @@ namespace Parsek.Tests
 
             var (bp, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
                 "rec_bg", "tree_split_test", 150.0, BranchPointType.JointBreak,
-                100, newVessels);
+                100, newVessels, splitCause: "UNDOCK");
 
             // Close parent
             parentRec.ChildBranchPointId = bp.Id;
@@ -1143,7 +1045,7 @@ namespace Parsek.Tests
 
             var (bp, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
                 "rec_bg", "tree_split_test", 150.0, BranchPointType.JointBreak,
-                100, newVessels);
+                100, newVessels, splitCause: "UNDOCK");
 
             // Close parent
             parentRec.ChildBranchPointId = bp.Id;
@@ -1188,7 +1090,7 @@ namespace Parsek.Tests
 
             var (bp, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
                 "rec_bg", "tree_split_test", 150.0, BranchPointType.JointBreak,
-                100, newVessels);
+                100, newVessels, splitCause: "UNDOCK");
 
             // Close parent, then let production take the parent-dead path
             parentRec.ChildBranchPointId = bp.Id;

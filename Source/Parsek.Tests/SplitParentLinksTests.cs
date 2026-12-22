@@ -493,12 +493,11 @@ namespace Parsek.Tests
         {
             string saveDir = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "harness", "fixtures", "saves", fixture));
-            ConfigNode root = ConfigNode.Load(Path.Combine(saveDir, "persistent.sfs"));
-            ConfigNode game = root.GetNode("GAME") ?? root;
+            ConfigNode[] scenarios = FixtureCorpus.ScenarioNodes(saveDir);
+            if (scenarios == null) throw new NullReferenceException("persistent.sfs did not load in " + saveDir);
             var trees = new List<RecordingTree>();
-            foreach (ConfigNode scen in game.GetNodes("SCENARIO"))
+            foreach (ConfigNode scen in scenarios)
             {
-                if (scen.GetValue("name") != "ParsekScenario") continue;
                 foreach (ConfigNode tn in scen.GetNodes("RECORDING_TREE"))
                 {
                     RecordingTree tree = RecordingTree.Load(tn);
@@ -506,7 +505,7 @@ namespace Parsek.Tests
                     {
                         string precTxt = Path.Combine(saveDir, "Parsek", "Recordings", rec.RecordingId + ".prec.txt");
                         if (!File.Exists(precTxt)) continue;
-                        ConfigNode node = ConfigNode.Load(precTxt);
+                        ConfigNode node = FixtureCorpus.LoadTextNode(precTxt);
                         if (node != null) TrajectoryTextSidecarCodec.DeserializeTrajectoryFrom(node, rec);
                     }
                     trees.Add(tree);
@@ -594,6 +593,28 @@ namespace Parsek.Tests
                 "log 2570542384.1110182 Staged: 1 piece (Decoupler.2)|Kerbin|Kerbal X",
                 "log 2570542384.1110182 Staged: 1 piece (Decoupler.2)|Duna|Kerbal X",
             },
+            // bdock-relative-recorded: the probe decoupled 0.5 s after the orbit row began, so
+            // the real parent gives that row's start context; the stale launch head only the body.
+            new[]
+            {
+                "log 691.34713867165362 Decoupled (Kerbal X Probe)|Kerbin|Kerbal X",
+                "log 691.34713867165362 Decoupled (Kerbal X Probe)|Kerbin, Water|Kerbal X",
+            },
+            // duna3-landing-stock: the same staging Location as duna-park, stale stage only.
+            new[]
+            {
+                "log 66368651.792723708 Staged: 1 piece (Decoupler.0)|Kerbin|Duna 3 - PL",
+                "log 66368651.792723708 Staged: 1 piece (Decoupler.0)|Duna|Duna 3 - PL",
+            },
+        };
+
+        // The other visible change: a Fly / Switch-To continuation's branch point names its
+        // real parent only after the repair, and the Log draws no End on a leg a switch
+        // continuation carries on (todo SWITCH-SEGMENT-CHAIN-PIECES-AMBIGUOUS), so the stale
+        // side's End where Kerbal X was left in Duna orbit goes away.
+        private static readonly string[] KnownRemovals =
+        {
+            "log 49217516.410373956 End: Orbiting|Duna orbit|Kerbal X",
         };
 
         private void AssertSameBehaviour(string stage, List<string> staleSide, List<string> fixedSide,
@@ -601,6 +622,12 @@ namespace Parsek.Tests
         {
             var expected = new List<string>(staleSide);
             var actual = new List<string>(fixedSide);
+            foreach (string removed in KnownRemovals)
+            {
+                if (!expected.Contains(removed) || actual.Contains(removed)) continue;
+                expected.Remove(removed);
+                corrections.Add(removed + " -> (none)");
+            }
             foreach (string[] pair in KnownCorrections)
             {
                 int i = expected.IndexOf(pair[0]);
@@ -711,7 +738,13 @@ namespace Parsek.Tests
                 $"liveRepoints={repointedLive} staledThenRepaired={repaired} " +
                 $"corrections={corrections.Count}");
             foreach (string c in corrections) output.WriteLine("  corrected: " + c);
-            Assert.Equal(fixture == "duna-park-recorded" ? 2 : 0, corrections.Count);
+            // duna-park: the staging Location; interbody-route: the End row the switch
+            // continuation carries on (disk-repair and stale stages, one each).
+            // bdock-relative-recorded: the decouple Location, stale stage only (no stale link on disk).
+            // duna3-landing-stock: the staging Location, stale stage only.
+            int expectedCorrections = fixture == "duna-park-recorded" || fixture == "interbody-route-recorded" ? 2
+                : fixture == "bdock-relative-recorded" || fixture == "duna3-landing-stock" ? 1 : 0;
+            Assert.Equal(expectedCorrections, corrections.Count);
         }
     }
 }

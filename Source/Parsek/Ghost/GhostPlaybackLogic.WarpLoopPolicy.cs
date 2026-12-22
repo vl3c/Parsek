@@ -65,16 +65,16 @@ namespace Parsek
         /// <summary>
         /// Bug #450 B3: decides whether a deferred reentry-FX build should fire on the
         /// current frame. Returns true when the ghost is inside a body's atmosphere AND
-        /// moving fast enough for reentry visuals to be imminent (speed ≥ the
-        /// <c>ReentryPotentialSpeedFloor</c> = 400 m/s ≈ Mach 1.2 at sea-level Kerbin —
-        /// the floor shared with <c>TrajectoryMath.HasReentryPotential</c>).
+        /// moving fast enough for stock's effect to be possible (speed at or above
+        /// <c>TrajectoryMath.ReentryPotentialSpeedFloor</c>, the lowest speed at which stock's
+        /// FxScalar can rise above 0 in the densest stock surface air, less a margin; the
+        /// floor shared with <c>TrajectoryMath.HasReentryPotential</c>).
         ///
-        /// The speed gate prevents launch recordings (pad → ascent) from triggering the
+        /// The speed gate prevents launch recordings (pad to ascent) from triggering the
         /// build on the very first playback frame: those ghosts are at 0 m/s at ground
-        /// level on frame 1 and only cross the 400 m/s floor several seconds later, so
-        /// the 7 ms build shifts off the spawn hitch by design. Atmospheric-start
-        /// recordings where the ghost is already above 400 m/s (mid-reentry saves) still
-        /// fire on frame 1 — that is correct because we legitimately need FX right away.
+        /// level on frame 1 and only cross the floor a few seconds later, so the build
+        /// shifts off the spawn hitch. Atmospheric-start recordings already above the floor
+        /// (mid-reentry saves) still build on frame 1, because they need the effect at once.
         ///
         /// Pure helper so the condition is unit-testable without Unity or FlightGlobals.
         /// </summary>
@@ -96,9 +96,69 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// Whether a ghost's one-off effects (staging puffs, part explosions, launch dust) stop
+        /// at this warp rate. The steady ones follow <see cref="ShouldSuppressSteadyFx"/>.
+        /// </summary>
         internal static bool ShouldSuppressVisualFx(float currentWarpRate)
         {
             return currentWarpRate > WarpThresholds.FxSuppress;
+        }
+
+        /// <summary>
+        /// Whether a ghost's steady effects (engine flames and smoke, RCS jets, reentry fire and
+        /// glow, engine sound) stop at this warp rate: never, they show whenever the ghost is
+        /// drawn (owner ruling 2026-12-02). This is the warp half of the frame's suppressVisualFx
+        /// flag; every one-off effect keeps its own warp gate (the decouple burst and the part
+        /// explosion read <see cref="ShouldSuppressVisualFx"/>, a crash explosion
+        /// <see cref="ShouldPlayExplosionFx"/>, launch dust its own check, the splash its rails
+        /// warp gate), so lifting the flag at warp starts no one-off effect.
+        /// </summary>
+        internal static bool ShouldSuppressSteadyFx(float currentWarpRate)
+        {
+            return currentWarpRate > WarpThresholds.SteadyFxSuppress;
+        }
+
+        /// <summary>
+        /// Distance from the viewer inside which a crash explosion counts as "in view" at high
+        /// warp: the cutoff past which an unwatched ghost mesh is hidden by the distance LOD.
+        /// </summary>
+        internal const double ExplosionInViewMaxMeters = DistanceThresholds.GhostFlight.LoopSimplifiedMeters;
+
+        /// <summary>
+        /// Whether a crash explosion plays (owner ruling L2): at or below the FX-suppress warp
+        /// rate it always plays; above it, only when the ghost is close enough to be seen (a
+        /// watched ghost, or one whose view distance is under <paramref name="maxVisibleMeters"/>).
+        /// A far ghost just ends, which costs nothing. An unknown distance reads as far. Pure.
+        /// </summary>
+        internal static bool ShouldPlayExplosionFx(
+            float warpRate, bool isWatched, double viewDistanceMeters, double maxVisibleMeters)
+        {
+            if (!ShouldSuppressVisualFx(warpRate))
+                return true;
+            if (isWatched)
+                return true;
+            return !double.IsNaN(viewDistanceMeters)
+                && !double.IsInfinity(viewDistanceMeters)
+                && viewDistanceMeters >= 0.0
+                && viewDistanceMeters < maxVisibleMeters;
+        }
+
+        /// <summary>
+        /// The ghost's distance from the viewer as the zone machinery last cached it: the
+        /// render (camera) distance, else the active-vessel distance, else NaN. Pure.
+        /// </summary>
+        internal static double ResolveExplosionViewDistance(GhostPlaybackState state)
+        {
+            if (state == null)
+                return double.NaN;
+            double render = state.lastRenderDistance;
+            if (!double.IsNaN(render) && !double.IsInfinity(render) && render >= 0.0)
+                return render;
+            double anchor = state.lastDistance;
+            if (!double.IsNaN(anchor) && !double.IsInfinity(anchor) && anchor >= 0.0)
+                return anchor;
+            return double.NaN;
         }
 
         internal static bool ShouldSuppressGhosts(float currentWarpRate)
@@ -118,6 +178,90 @@ namespace Parsek
         {
             return !mapViewEnabled && ShouldSuppressGhosts(currentWarpRate);
         }
+
+        /// <summary>Why a ghost keeps its mesh at high warp because of a watch.</summary>
+        internal enum WarpHideWatchExemption
+        {
+            None,
+            Watched,
+            WatchedUnitMember,
+        }
+
+        /// <summary>
+        /// The watch's exemption from the warp mesh hide (owner ruling 2026-11-29 12:06Z: "the
+        /// currently watched ghost should not disappear when increasing time warp"): the
+        /// watched index (<c>protectedIndex</c>, the near or the far watch's target), and every
+        /// other member of the watched index's mission loop unit, so a member handoff at high
+        /// warp lands on a drawn ghost. No watch (<paramref name="watchedIndex"/> &lt; 0), no
+        /// exemption; every other ghost keeps the hide.
+        /// </summary>
+        internal static WarpHideWatchExemption ClassifyWarpHideWatchExemption(int index, int watchedIndex,
+            bool sameLoopUnitAsWatched)
+        {
+            if (watchedIndex < 0 || index < 0)
+                return WarpHideWatchExemption.None;
+            if (index == watchedIndex)
+                return WarpHideWatchExemption.Watched;
+            return sameLoopUnitAsWatched ? WarpHideWatchExemption.WatchedUnitMember : WarpHideWatchExemption.None;
+        }
+
+        /// <summary>
+        /// <c>warp hide: watched ghost stays drawn #&lt;i&gt; watched=#&lt;w&gt;
+        /// reason=&lt;Watched|WatchedUnitMember&gt; warp=&lt;r&gt;x</c>.
+        /// </summary>
+        internal static string FormatWarpHideWatchExemptionLine(int index, int watchedIndex,
+            WarpHideWatchExemption exemption, float warpRate)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            return string.Format(ic, "warp hide: watched ghost stays drawn #{0} watched=#{1} reason={2} warp={3}x",
+                index, watchedIndex, exemption, warpRate.ToString("0.##", ic));
+        }
+
+        /// <summary>
+        /// Frames a drawn near ghost outlasts a count over the limit, so two pieces of one ship
+        /// overlapping at a chain seam do not blink the ghosts around the viewer.
+        /// </summary>
+        internal const int NearGhostOverLimitGraceFrames = 10;
+
+        /// <summary>How much farther than it entered a near ghost leaves the near range.</summary>
+        internal const double NearGhostExitFactor = 1.15;
+
+        /// <summary>
+        /// The warp rates at which a few near ghosts stay drawn: above the ghost hide rate, up to
+        /// <see cref="WarpThresholds.NearGhostHide"/>, in flight view (the map hides nothing).
+        /// </summary>
+        internal static bool IsNearGhostWarpBand(bool mapViewEnabled, float warpRate)
+            => ShouldSuppressGhostsInView(mapViewEnabled, warpRate) && warpRate <= WarpThresholds.NearGhostHide;
+
+        /// <summary>
+        /// Is a ghost this far from the viewer near? In at
+        /// <see cref="DistanceThresholds.GhostFlight.NearGhostRangeMeters"/>, out
+        /// <see cref="NearGhostExitFactor"/> farther. An unknown distance is not near.
+        /// </summary>
+        internal static bool IsNearGhostAtWarp(double distanceMeters, bool wasNear)
+        {
+            double limit = DistanceThresholds.GhostFlight.NearGhostRangeMeters * (wasNear ? NearGhostExitFactor : 1.0);
+            return distanceMeters >= 0.0 && distanceMeters <= limit;
+        }
+
+        /// <summary>
+        /// Does a near ghost stay drawn at this warp: all of them while they are at most
+        /// <see cref="WarpThresholds.NearGhostKeepLimit"/>, and the ones already drawn for
+        /// <see cref="NearGhostOverLimitGraceFrames"/> frames past that.
+        /// </summary>
+        internal static bool KeepNearGhostAtWarp(int nearCount, bool wasKept, int overLimitFrames)
+            => nearCount <= WarpThresholds.NearGhostKeepLimit
+                || (wasKept && overLimitFrames <= NearGhostOverLimitGraceFrames);
+
+        /// <summary>
+        /// <c>near ghosts at warp: near=&lt;n&gt; limit=&lt;l&gt; range=&lt;m&gt;m
+        /// &lt;kept drawn|hidden&gt; warp=&lt;r&gt;x</c>, written when the count or the answer changes.
+        /// </summary>
+        internal static string FormatNearGhostWarpLine(int nearCount, bool kept, float warpRate)
+            => string.Format(CultureInfo.InvariantCulture,
+                "near ghosts at warp: near={0} limit={1} range={2:F0}m {3} warp={4:0.##}x",
+                nearCount, WarpThresholds.NearGhostKeepLimit, DistanceThresholds.GhostFlight.NearGhostRangeMeters,
+                kept ? "kept drawn" : "hidden", warpRate);
 
         internal static bool ShouldSuppressGhostMeshAtWarp(
             float currentWarpRate, IPlaybackTrajectory traj, double playbackUT)
@@ -154,6 +298,40 @@ namespace Parsek
             // when entering/exiting warp, causing frame-by-frame oscillation around higher
             // thresholds and ghost icon flicker in map view.
             return currentWarpRate > 1f && hasOrbitalSegments;
+        }
+
+        /// <summary>
+        /// Whether a ghost hidden by the distance LOD keeps its loaded model (hidden, not
+        /// positioned) instead of unloading it, because the warp exemption lifted its hide
+        /// within the last <see cref="GhostPlayback.WarpExemptGhostKeepLoadedSeconds"/> real
+        /// seconds. Without it a far orbital ghost is unloaded every time warp falls to 1x and
+        /// rebuilt (several ms in the spawn phase) every time warp passes 1x again. The held
+        /// state is the one the flight-view warp hide already leaves (mesh loaded and
+        /// deactivated, playback catching up when it is drawn again). Overlap ghosts are left
+        /// to their own unload. Pure.
+        /// </summary>
+        internal static bool ShouldKeepWarpExemptGhostLoaded(
+            bool overlapGhost, bool hasLoadedVisuals, float lastWarpExemptRealtime, float nowRealtime)
+        {
+            if (overlapGhost || !hasLoadedVisuals)
+                return false;
+            if (float.IsNaN(lastWarpExemptRealtime) || float.IsNaN(nowRealtime))
+                return false;
+            float sinceExempt = nowRealtime - lastWarpExemptRealtime;
+            return sinceExempt >= 0f
+                && sinceExempt <= (float)GhostPlayback.WarpExemptGhostKeepLoadedSeconds;
+        }
+
+        internal static string FormatWarpExemptKeepLoadedLine(
+            int index, string vesselName, bool kept, float lastWarpExemptRealtime, float nowRealtime,
+            double distanceMeters)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return "Ghost #" + index.ToString(ic) + " \"" + (vesselName ?? "?") + "\" "
+                + (kept ? "model kept loaded (hidden) after warp" : "model unloaded: warp keep-loaded window over")
+                + ": sinceWarpExempt=" + (nowRealtime - lastWarpExemptRealtime).ToString("F1", ic) + "s"
+                + " window=" + GhostPlayback.WarpExemptGhostKeepLoadedSeconds.ToString("F0", ic) + "s"
+                + " dist=" + distanceMeters.ToString("F0", ic) + "m";
         }
 
         /// <summary>
@@ -284,7 +462,8 @@ namespace Parsek
             double playbackStartUT,
             double scheduleStartUT,
             out double playbackUT,
-            out long cycleIndex)
+            out long cycleIndex,
+            bool keepCadence = false)
         {
             playbackUT = playbackStartUT;
             cycleIndex = 0;
@@ -292,8 +471,7 @@ namespace Parsek
             if (currentUT < scheduleStartUT)
                 return false;
 
-            double effectiveCadence = ComputeEffectiveLaunchCadence(
-                intervalSeconds, duration, GhostPlayback.MaxOverlapGhostsPerRecording);
+            double effectiveCadence = ResolveOverlapCadence(intervalSeconds, duration, keepCadence);
             double cycleDuration = Math.Max(effectiveCadence, LoopTiming.MinCycleDuration);
 
             long firstCycle;
@@ -459,6 +637,23 @@ namespace Parsek
                 cadenceFloor = NextUp(cadenceFloor);
 
             return Math.Max(period, cadenceFloor);
+        }
+
+        /// <summary>
+        /// The launch cadence of one recording's overlapping copies:
+        /// <see cref="ComputeEffectiveLaunchCadence"/> at the per-recording cap, or, with
+        /// <paramref name="keepCadence"/> (a loop unit's fall, owner ruling 2026-11-24), the asked-for
+        /// cadence itself: a predicted tail never raises it and never desyncs the copies from the
+        /// launches, so the copies past the cap end quietly instead
+        /// (<see cref="OldestDrawnFallCycle"/>). Pure.
+        /// </summary>
+        internal static double ResolveOverlapCadence(
+            double intervalSeconds, double duration, bool keepCadence)
+        {
+            return keepCadence
+                ? Math.Max(intervalSeconds, LoopTiming.MinCycleDuration)
+                : ComputeEffectiveLaunchCadence(
+                    intervalSeconds, duration, GhostPlayback.MaxOverlapGhostsPerRecording);
         }
 
         private static double NextUp(double value)

@@ -412,7 +412,7 @@ namespace Parsek.Tests
 
         // ----- plumbing -----
 
-        private static IEnumerable<string> EnumerateSourceFiles(string sourceRoot)
+        internal static IEnumerable<string> EnumerateSourceFiles(string sourceRoot)
         {
             foreach (string path in Directory.GetFiles(sourceRoot, "*.cs",
                                                        SearchOption.AllDirectories))
@@ -432,7 +432,7 @@ namespace Parsek.Tests
             return rel.Replace(Path.DirectorySeparatorChar, '/');
         }
 
-        private static string ResolveRepoRoot()
+        internal static string ResolveRepoRoot()
         {
             string dir = AppContext.BaseDirectory;
             for (int i = 0; i < 10 && !string.IsNullOrEmpty(dir); i++)

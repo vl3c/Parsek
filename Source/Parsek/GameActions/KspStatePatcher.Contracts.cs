@@ -311,6 +311,29 @@ namespace Parsek
                 return;
             }
 
+            // The install-time contract adoption: this core runs only once stock has loaded its
+            // contracts (RunNow, or stock's onContractsLoaded), so it can run here when the
+            // walk's own call had to defer. A contract it adopts now is missing from this
+            // walk's module, and while it cannot run no live Active contract is removed.
+            bool adoptionCaptured = LedgerOrchestrator.EnsurePreLedgerContractAdoption(
+                true, out List<string> adoptedNow);
+
+            // The uninstall gap takeover's contracts (design-uninstall-gap-takeover.md): stock's
+            // contracts are loaded here, so they can be taken over now if the walk's call had to
+            // defer. While they are not, or when this call just filed them (the walk's module
+            // does not hold those rows), the patch leaves stock's contracts as they are.
+            bool gapContractsPendingBefore = UninstallGapTakeover.IsCategoryPending(Ledger.OpenGapTakeover, GapTakeoverRecord.Contracts);
+            if (gapContractsPendingBefore)
+            {
+                LedgerOrchestrator.EnsureUninstallGapTakeover(stockContractsLoaded: true);
+                ParsekLog.Info(UninstallGapTakeover.Tag,
+                    "PatchContracts: skipped for the uninstall gap takeover (contracts "
+                    + (UninstallGapTakeover.IsCategoryPending(Ledger.OpenGapTakeover, GapTakeoverRecord.Contracts)
+                        ? "still deferred" : "taken over by this patch; the next walk holds their rows")
+                    + "): stock's contracts left as they are");
+                return;
+            }
+
             // Get the set of contract IDs that should be active after the ledger walk,
             // less any the committed timeline accepts only after the clock (a walk past
             // the clock; NaN filters nothing, see ResolveContractAcceptClockUT).
@@ -332,6 +355,17 @@ namespace Parsek
                 if (Guid.TryParse(idStr, out var gid))
                     activeIdSet.Add(gid);
             }
+            var currentEntries = BuildContractFilterEntries(ContractSystem.Instance.Contracts);
+            int keptAdoptedNow = AddInstallAdoptionKeeps(
+                activeIdSet, adoptedNow, adoptionCaptured, currentEntries, out int keptUnadopted);
+            if (keptAdoptedNow > 0)
+                ParsekLog.Info(Tag,
+                    $"PatchContracts: kept {keptAdoptedNow.ToString(IC)} contract(s) adopted at install by this patch " +
+                    "(the walk ran before the adoption)");
+            if (keptUnadopted > 0)
+                ParsekLog.Info(Tag,
+                    $"PatchContracts: contract adoption has not run yet - kept all {keptUnadopted.ToString(IC)} " +
+                    "live Active contract(s) in place");
             var terminalIds = contracts.GetTerminalContractIds();
             var terminalIdSet = new HashSet<Guid>();
             foreach (var idStr in terminalIds)
@@ -364,7 +398,6 @@ namespace Parsek
             // Filtering is delegated to PartitionContractsForPatch for testability.
             var currentContracts = ContractSystem.Instance.Contracts;
             var finishedContracts = ContractSystem.Instance.ContractsFinished;
-            var currentEntries = BuildContractFilterEntries(currentContracts);
             var finishedEntries = BuildContractFilterEntries(finishedContracts);
             var tombstonedContractGuids =
                 LedgerOrchestrator.BuildTombstonedContractGuidsForPatch();
@@ -430,9 +463,9 @@ namespace Parsek
                 ref archived, ref archiveFailed);
 
             // An Offered copy of a contract whose lifecycle the walk already ended. A rewind to
-            // before the accept puts the contract back on offer; when no recalculation ran
-            // between the committed accept and the committed outcome (a flight passing both,
-            // the flight scene has no clock cursor), the rebuild below never replaced the
+            // before the accept puts the contract back on offer; when no patch ran between the
+            // committed accept and the committed outcome (a recorded flight passing both: its
+            // live tree defers the flight clock cursor's patch), the rebuild below never replaced the
             // Offered copy, and it would stay acceptable for a second advance.
             var staleOfferedKeys = BuildEndedLifecycleOfferedRemovalKeys(
                 currentEntries, activeIdSet, terminalIdSet);
@@ -452,6 +485,32 @@ namespace Parsek
                     $"PatchContracts: removed {removedStaleOffered.ToString(IC)} Offered copy(ies) of contract(s) " +
                     $"whose committed lifecycle already ended: " +
                     ComposeBoundedIdentitySample(staleOfferedIds, IdentitySampleCap));
+            }
+
+            // An ended contract stock holds in neither list (an earlier no-clock patch took it
+            // off the active list unfiled, or the clock jumped past its accept and outcome
+            // together) goes into the finished list now, built from its snapshot.
+            var inStockListIds = CollectContractGuids(currentContracts, finishedContracts);
+            var lateFilings = PlanMissingTerminalContractFilings(
+                contracts.GetTerminalContractOutcomes(),
+                contracts.GetTerminalContractUTs(),
+                activeIdSet,
+                inStockListIds,
+                tombstonedContractGuids,
+                id => GameStateStore.GetContractSnapshotForPatch(id, ResolveReinstateCutoff(reinstateCutoffs, id)) != null,
+                parameterClockUT,
+                out int lateNoClock, out int lateOutcomeLater, out int lateNoSnapshot);
+            int archiveLateFiled = 0;
+            int archiveLateFailed = 0;
+            FileMissingTerminalContracts(lateFilings,
+                f => LoadContractForLateFiling(f, reinstateCutoffs),
+                finishedContracts, ref archiveLateFiled, ref archiveLateFailed);
+            if (lateNoClock > 0 || lateOutcomeLater > 0 || lateNoSnapshot > 0)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"PatchContracts: ended contract(s) in neither stock list left unfiled: " +
+                    $"noClock={lateNoClock.ToString(IC)} outcomeLaterOrUnknown={lateOutcomeLater.ToString(IC)} " +
+                    $"noSnapshot={lateNoSnapshot.ToString(IC)} (clockUT={parameterClockUT.ToString("R", IC)})");
             }
 
             ParsekLog.Verbose(Tag,
@@ -476,6 +535,9 @@ namespace Parsek
             int loadFailed = 0;
             int registered = 0;
             var restoredIds = new List<string>();
+            int acceptWorldEffectsMissing = 0;
+            int acceptWorldEffectsRepaired = 0;
+            ContractAcceptWorldIndex acceptWorld = null;
 
             foreach (string contractId in activeIds)
             {
@@ -584,6 +646,12 @@ namespace Parsek
 
                         restored++;
                         restoredIds.Add(contractId);
+
+                        // Contract.Load never runs the template's OnAccepted, so what it put
+                        // into the world (a rescue's stranded vessel, tourists) is repaired here.
+                        acceptWorldEffectsMissing += ReportRestoredContractAcceptWorldEffect(
+                            contractId, typeName, snapshot, contract, ref acceptWorld,
+                            ref acceptWorldEffectsRepaired);
                     }
                     else
                     {
@@ -601,6 +669,8 @@ namespace Parsek
                         $"type='{typeName}': {ex.Message}");
                 }
             }
+
+            LogRestoredContractAcceptWorldEffectsSummary(acceptWorldEffectsMissing, acceptWorldEffectsRepaired);
 
             // 2b. A parameter reward the ledger credited at or before the clock must not be
             // payable again: mark that stock parameter Complete the way stock leaves it after
@@ -640,6 +710,8 @@ namespace Parsek
                 $"archiveOutcomeLater={archiveOutcomeLater.ToString(IC)}, " +
                 $"archiveNoClock={archiveNoClock.ToString(IC)}, " +
                 $"archiveFailed={archiveFailed.ToString(IC)}, " +
+                $"archiveLateFiled={archiveLateFiled.ToString(IC)}, " +
+                $"archiveLateFailed={archiveLateFailed.ToString(IC)}, " +
                 $"ledgerActive={activeIds.Count.ToString(IC)}, " +
                 $"ledgerTerminal={terminalIds.Count.ToString(IC)}, " +
                 $"kspTotal={kspTotalAfter.ToString(IC)}, " +
@@ -705,6 +777,97 @@ namespace Parsek
                             "intendedPresent=false actualPresent=" + LedgerTrace.Bool(present));
                 }
             }
+        }
+
+        /// <summary>
+        /// Pure: widens the patch's active set for the install-time contract adoption. A
+        /// contract adopted by this patch (<paramref name="adoptedNow"/>) is kept, since the
+        /// walk that built <paramref name="activeIdSet"/> ran before its row existed; and
+        /// while the adoption has not run (<paramref name="adoptionCaptured"/> false) every
+        /// live Active contract is kept, so nothing is removed before it can be adopted.
+        /// Returns how many adopted contracts it added; <paramref name="keptUnadopted"/> is how
+        /// many live Active contracts the not-yet-run rule added.
+        /// </summary>
+        internal static int AddInstallAdoptionKeeps(
+            HashSet<Guid> activeIdSet,
+            IEnumerable<string> adoptedNow,
+            bool adoptionCaptured,
+            IReadOnlyList<ContractFilterEntry> currentEntries,
+            out int keptUnadopted)
+        {
+            keptUnadopted = 0;
+            int keptAdopted = 0;
+            if (activeIdSet == null)
+                return 0;
+            if (adoptedNow != null)
+            {
+                foreach (string id in adoptedNow)
+                {
+                    if (Guid.TryParse(id, out Guid g) && activeIdSet.Add(g))
+                        keptAdopted++;
+                }
+            }
+            if (!adoptionCaptured && currentEntries != null)
+            {
+                for (int i = 0; i < currentEntries.Count; i++)
+                {
+                    if (currentEntries[i].IsActive && activeIdSet.Add(currentEntries[i].Id))
+                        keptUnadopted++;
+                }
+            }
+            return keptAdopted;
+        }
+
+        private static HashSet<Guid> CollectContractGuids(List<Contract> current, List<Contract> finished)
+        {
+            var ids = new HashSet<Guid>();
+            if (current != null)
+                for (int i = 0; i < current.Count; i++)
+                    if (current[i] != null) ids.Add(current[i].ContractGuid);
+            if (finished != null)
+                for (int i = 0; i < finished.Count; i++)
+                    if (finished[i] != null) ids.Add(finished[i].ContractGuid);
+            return ids;
+        }
+
+        private static double? ResolveReinstateCutoff(Dictionary<Guid, double> reinstateCutoffs, string contractId)
+        {
+            Guid g;
+            double v;
+            if (reinstateCutoffs != null && Guid.TryParse(contractId, out g) && reinstateCutoffs.TryGetValue(g, out v))
+                return v;
+            return null;
+        }
+
+        /// <summary>
+        /// Builds a stock contract from its snapshot for a late filing, the way the restore
+        /// below builds an Active one (clone, strip <c>type</c>, <c>Contract.Load</c>), but
+        /// never registers it: a finished contract listens to nothing. Null when it cannot be
+        /// built; the caller counts and logs it.
+        /// </summary>
+        private static Contract LoadContractForLateFiling(LateContractFiling f,
+            Dictionary<Guid, double> reinstateCutoffs)
+        {
+            ConfigNode snapshot = GameStateStore.GetContractSnapshotForPatch(
+                f.ContractId, ResolveReinstateCutoff(reinstateCutoffs, f.ContractId));
+            if (snapshot == null)
+                return null;
+            ConfigNode cloned = snapshot.CreateCopy();
+            string typeName = cloned.GetValue("type");
+            if (string.IsNullOrEmpty(typeName))
+            {
+                ParsekLog.Warn(Tag, $"PatchContracts: late filing of {f.ContractId}: snapshot has no 'type' value");
+                return null;
+            }
+            cloned.RemoveValues("type");
+            Type contractType = ContractSystem.GetContractType(typeName);
+            if (contractType == null)
+            {
+                ParsekLog.Warn(Tag, $"PatchContracts: late filing of {f.ContractId}: type '{typeName}' not found (mod removed?)");
+                return null;
+            }
+            Contract contract = (Contract)Activator.CreateInstance(contractType);
+            return Contract.Load(contract, cloned);
         }
 
         /// <summary>Slack between an accept row's UT and the clock read that follows it.</summary>

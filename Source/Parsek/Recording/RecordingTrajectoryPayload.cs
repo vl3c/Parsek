@@ -76,5 +76,11 @@ namespace Parsek
         // Flat points dropped as non-monotonic, the last step of the decode. The point
         // count before the drop is Points.Count + DroppedNonMonotonicPoints.
         public int DroppedNonMonotonicPoints;
+
+        // Format 2 only (TrajectorySidecarV2): the flat-list rule its header names, the
+        // uncompressed body size and the whole file's size. Null and 0 for format 1.
+        public string FlatRule;
+        public int RawBodyBytes;
+        public int StoredFileBytes;
     }
 }

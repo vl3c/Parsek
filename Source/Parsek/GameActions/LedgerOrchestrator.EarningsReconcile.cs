@@ -77,6 +77,7 @@ namespace Parsek
             LogEarningsWindowKerbalDeathPairing(
                 storeDeltas, emittedDeltas, startUT, endUT, recordingId);
             LogEarningsWindowBlindSpotFolds(emittedDeltas, startUT, endUT, recordingId);
+            LogEarningsWindowUnobservableRepLegs(emittedDeltas, startUT, endUT, recordingId);
 
             if (scienceTracked)
             {
@@ -125,6 +126,24 @@ namespace Parsek
             public int KerbalDeathPairedSkipped;
             public int InsideSeedRepRowsCounted;
             public int StrategyConversionRowsFolded;
+            /// <summary>Rows whose take-back (what stock paid on top of the walk's credit,
+            /// design 3.15 step 5) was added to the emitted side.</summary>
+            public int TakeBackRowsFolded;
+            /// <summary>Reputation legs left off the emitted side because
+            /// <see cref="GameStateRecorder"/> captures no event for a change that small
+            /// and the store side holds none for them
+            /// (<see cref="IsUnobservableWindowRepLeg"/>), and their summed amount.</summary>
+            public int UnobservableRepLegsSkipped;
+            public double UnobservableRepSkipped;
+            /// <summary>The causes (<c>Type|Key</c>, <see cref="ConversionCause.KeyOf"/>)
+            /// whose reputation leg was left off as unobservable. A strategy conversion leg
+            /// that names one of them as its cause took its share out of that same unrecorded
+            /// change, so its reputation leg is left off with it
+            /// (<see cref="IsConversionLegOfUnobservedCause"/>).</summary>
+            public HashSet<string> UnobservedRepCauses;
+            /// <summary>How many of <see cref="UnobservableRepLegsSkipped"/> were such
+            /// conversion legs.</summary>
+            public int UnobservedCauseConversionLegsSkipped;
         }
 
         private static EarningsWindowStoreDeltas ComputeEarningsWindowStoreDeltas(
@@ -347,17 +366,28 @@ namespace Parsek
             if (newActions != null)
                 walk.AddRange(newActions);
             int folded = AppendInWindowStrategyConversionRows(
-                walk, newActions, ledgerActions, startUT, endUT, recordingId);
+                walk, newActions, ledgerActions, startUT, endUT, recordingId, events,
+                out int unseenAwardRowsSkipped);
             deltas.StrategyConversionRowsFolded = folded;
+            if (unseenAwardRowsSkipped > 0)
+                ParsekLog.Verbose(Tag,
+                    $"ReconcileEarningsWindow: left {unseenAwardRowsSkipped.ToString(CultureInfo.InvariantCulture)} " +
+                    $"strategy conversion row(s) off the emitted side: neither the store side nor this commit's rows " +
+                    $"hold the award they divert from (an earlier commit converted and pruned it) " +
+                    $"(scope='{recordingId ?? "(none)"}', window=[{PostWalkActionReconciler.FormatFixed1(startUT)},{PostWalkActionReconciler.FormatFixed1(endUT)}])");
+            IReadOnlyDictionary<string, double> repTakeBackDeltas = reputationModule?.GetTakeBackDeltas();
 
-            if (walk.Count > 0)
+            // A conversion leg is read after every other row, so the cause it names has
+            // already been judged when it is (see UnobservedRepCauses).
+            for (int pass = 0; pass < 2; pass++)
             {
                 for (int i = 0; i < walk.Count; i++)
                 {
                     var a = walk[i];
                     if (a == null) continue;
+                    if (ConversionLegBinding.IsCausedLeg(a) != (pass == 1)) continue;
                     AccumulateEmittedEarningsRow(
-                        ref deltas, a, events, startUT, endUT, recordingId);
+                        ref deltas, a, events, startUT, endUT, recordingId, repTakeBackDeltas);
                 }
             }
 
@@ -368,6 +398,11 @@ namespace Parsek
         /// One row of <see cref="ComputeEarningsWindowEmittedDeltas"/>: add what the row
         /// emitted to the funds, reputation and science totals (a row inside the reputation
         /// seed counts the amount stock moved the pool by) and to the per-type counters.
+        /// A row with a take-back (<see cref="GameAction.HasTakeBack"/>: stock paid it on top
+        /// of what the walk credits, a repeat of an identity the ledger already credited) adds
+        /// that payment too, effective or not, because the store side sums stock's captured
+        /// payment while the take-back that reverses it is a later pool patch outside the
+        /// window (<see cref="AddTakeBackLegs"/>).
         /// </summary>
         internal static void AccumulateEmittedEarningsRow(
             ref EarningsWindowEmittedDeltas deltas,
@@ -375,8 +410,10 @@ namespace Parsek
             IReadOnlyList<GameStateEvent> events,
             double startUT,
             double endUT,
-            string recordingId)
+            string recordingId,
+            IReadOnlyDictionary<string, double> repTakeBackDeltas = null)
         {
+            AddTakeBackLegs(ref deltas, a, repTakeBackDeltas);
             // A reputation row inside the reputation seed is already in the seed
             // value, so the walk zeroes its EffectiveRep; the store still sees
             // its event. Count the amount stock moved the pool by instead.
@@ -401,7 +438,7 @@ namespace Parsek
                 case GameActionType.ReputationEarning:
                     // #440B: EffectiveRep is curve-applied by ReputationModule
                     // (ApplyReputationCurve). Mirrors ReconcilePostWalk.
-                    deltas.EmittedRepDelta += repLeg;
+                    AddEmittedRepLeg(ref deltas, a, repLeg, events, recordingId);
                     break;
                 case GameActionType.ReputationPenalty:
                     // The kerbal-death leg is excluded on BOTH sides (see
@@ -419,7 +456,7 @@ namespace Parsek
                     }
                     // #440B: EffectiveRep is signed negative for penalties
                     // (ReputationModule.ProcessContractPenaltyRep). No unary minus.
-                    deltas.EmittedRepDelta += repLeg;
+                    AddEmittedRepLeg(ref deltas, a, repLeg, events, recordingId);
                     break;
                 case GameActionType.ContractComplete:
                 // A parameter's own reward is the other half of the ContractReward
@@ -429,7 +466,7 @@ namespace Parsek
                     // Effective to skip duplicate completions (module skips credit).
                     if (!a.Effective) break;
                     deltas.EmittedFundsDelta += a.TransformedFundsReward;
-                    deltas.EmittedRepDelta += repLeg;
+                    AddEmittedRepLeg(ref deltas, a, repLeg, events, recordingId);
                     deltas.EmittedSciDelta += a.TransformedScienceReward;
                     break;
                 case GameActionType.ContractFail:
@@ -440,7 +477,7 @@ namespace Parsek
                     // contract charges nothing (ContractsModule).
                     if (!a.Effective) break;
                     deltas.EmittedFundsDelta -= a.FundsPenalty;
-                    deltas.EmittedRepDelta += repLeg;
+                    AddEmittedRepLeg(ref deltas, a, repLeg, events, recordingId);
                     break;
                 case GameActionType.ContractAccept:
                     // #438 gap #1: without this case the advance payment's
@@ -473,7 +510,7 @@ namespace Parsek
                     // thresholds' share, like a zeroed duplicate emits nothing.
                     if (!a.Effective) break;
                     deltas.EmittedFundsDelta += a.CreditedMilestoneFunds;
-                    deltas.EmittedRepDelta += repLeg;
+                    AddEmittedRepLeg(ref deltas, a, repLeg, events, recordingId);
                     deltas.EmittedSciDelta += a.CreditedMilestoneScience;
                     break;
                 case GameActionType.ScienceEarning:
@@ -516,6 +553,161 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Adds one row's reputation leg to the emitted side, unless the leg is one
+        /// <see cref="GameStateRecorder"/> never records (<see cref="IsUnobservableWindowRepLeg"/>):
+        /// the store side then holds no event for it, so counting it would read as a
+        /// missing earning channel on every sub-point milestone or contract reward.
+        /// </summary>
+        private static void AddEmittedRepLeg(
+            ref EarningsWindowEmittedDeltas deltas,
+            GameAction a,
+            float repLeg,
+            IReadOnlyList<GameStateEvent> events,
+            string recordingId)
+        {
+            if (IsUnobservableWindowRepLeg(a, repLeg, events, recordingId))
+            {
+                deltas.UnobservableRepLegsSkipped++;
+                deltas.UnobservableRepSkipped += repLeg;
+                string causeKey = ConversionCause.KeyOf(a);
+                if (!string.IsNullOrEmpty(causeKey))
+                {
+                    if (deltas.UnobservedRepCauses == null)
+                        deltas.UnobservedRepCauses = new HashSet<string>(StringComparer.Ordinal);
+                    deltas.UnobservedRepCauses.Add(a.Type.ToString() + "|" + causeKey);
+                }
+                return;
+            }
+            if (repLeg != 0.0 && IsConversionLegOfUnobservedCause(a, deltas.UnobservedRepCauses))
+            {
+                deltas.UnobservableRepLegsSkipped++;
+                deltas.UnobservableRepSkipped += repLeg;
+                deltas.UnobservedCauseConversionLegsSkipped++;
+                return;
+            }
+            deltas.EmittedRepDelta += repLeg;
+        }
+
+        /// <summary>
+        /// True when <paramref name="leg"/> is a strategy conversion leg
+        /// (<see cref="ConversionLegBinding.IsCausedLeg"/>) whose cause, an award paid in
+        /// reputation, is one of <paramref name="unobservedCauses"/>: an award whose reputation
+        /// leg was left off the emitted side because <see cref="GameStateRecorder"/> captured
+        /// no event for it. Stock's converter takes its share inside that same award, so the
+        /// recorder saw only the net change, and missed it whole when the net fell under its
+        /// threshold (a Fundraising Campaign taking a quarter of a 1.0 science milestone);
+        /// the leg must go with its award, or the emitted side carries a debit the store side
+        /// has no event for. Pure.
+        /// </summary>
+        internal static bool IsConversionLegOfUnobservedCause(
+            GameAction leg,
+            HashSet<string> unobservedCauses)
+        {
+            if (leg == null || unobservedCauses == null || unobservedCauses.Count == 0)
+                return false;
+            if (!ConversionLegBinding.IsCausedLeg(leg))
+                return false;
+            ConversionCause cause;
+            if (!ConversionCause.TryParse(leg.ConversionCause, out cause))
+                return false;
+            if (cause.SourcePool != StockPool.Reputation)
+                return false;
+            return unobservedCauses.Contains(cause.Type.ToString() + "|" + cause.Key);
+        }
+
+        /// <summary>
+        /// True when <paramref name="repLeg"/>, the reputation leg row
+        /// <paramref name="a"/> adds to the emitted side of
+        /// <see cref="ReconcileEarningsWindow"/>, is a change
+        /// <see cref="GameStateRecorder"/> ignores (under its capture threshold, read
+        /// reason-aware through <see cref="PostWalkActionReconciler.IsUnobservableReputationLeg"/>
+        /// with the row's post-walk reason key) AND the store side holds no in-scope
+        /// <c>ReputationChanged</c> event under that key within
+        /// <see cref="PostWalkActionReconciler.PostWalkReconcileEpsilonSeconds"/> of the
+        /// row. Such a leg can never have a store-side counterpart. A row whose type has
+        /// no reason-keyed reputation event (strategy and synthetic sources), a zero leg,
+        /// a leg at or above the threshold and a leg that met an event all return false
+        /// and stay counted, so a real mismatch still WARNs. Pure.
+        /// </summary>
+        internal static bool IsUnobservableWindowRepLeg(
+            GameAction a,
+            double repLeg,
+            IReadOnlyList<GameStateEvent> events,
+            string recordingId)
+        {
+            if (a == null || repLeg == 0.0)
+                return false;
+            var expectation = PostWalkActionReconciler.ClassifyPostWalk(a);
+            if (!expectation.Rep.Applies)
+                return false;
+            string reasonKey = expectation.Rep.ReasonKey ?? "";
+            if (!PostWalkActionReconciler.IsUnobservableReputationLeg(
+                    GameStateEventType.ReputationChanged, reasonKey, repLeg))
+                return false;
+            if (events == null)
+                return true;
+            for (int i = 0; i < events.Count; i++)
+            {
+                var e = events[i];
+                if (e.eventType != GameStateEventType.ReputationChanged) continue;
+                if (!string.Equals(e.key ?? "", reasonKey, StringComparison.Ordinal)) continue;
+                if (!EventMatchesRecordingScope(e, recordingId)) continue;
+                if (Math.Abs(e.ut - a.UT) > PostWalkActionReconciler.PostWalkReconcileEpsilonSeconds)
+                    continue;
+                return false;
+            }
+            return true;
+        }
+
+        private static void LogEarningsWindowUnobservableRepLegs(
+            EarningsWindowEmittedDeltas emittedDeltas,
+            double startUT,
+            double endUT,
+            string recordingId)
+        {
+            if (emittedDeltas.UnobservableRepLegsSkipped == 0)
+                return;
+
+            ParsekLog.Verbose(Tag,
+                $"ReconcileEarningsWindow: left {emittedDeltas.UnobservableRepLegsSkipped.ToString(CultureInfo.InvariantCulture)} " +
+                $"reputation leg(s) totalling {PostWalkActionReconciler.FormatFixed1(emittedDeltas.UnobservableRepSkipped)} " +
+                $"off the emitted side: below the ReputationChanged capture threshold with no store event " +
+                $"(strategy conversion legs of such awards: {emittedDeltas.UnobservedCauseConversionLegsSkipped.ToString(CultureInfo.InvariantCulture)}) " +
+                $"(scope='{recordingId ?? "(none)"}', window=[{PostWalkActionReconciler.FormatFixed1(startUT)},{PostWalkActionReconciler.FormatFixed1(endUT)}])");
+        }
+
+        /// <summary>
+        /// The take-back legs of one row for the emitted side of
+        /// <see cref="ReconcileEarningsWindow"/> (todo CONTRACT-REPAID-IN-FLIGHT-BEFORE-TAKEBACK):
+        /// stock paid a repeat of a credited identity (a contract completed again in a flight
+        /// after a rewind), the store side sums that captured payment, and the walk credits the
+        /// row nothing (a duplicate) or only part of it. The take-back amounts are what stock
+        /// paid on top of the walk's credit, so adding them makes the two sides compare like
+        /// with like; the take-back itself is a pool patch after the commit, never an event in
+        /// the window. Funds and science read the row's captured amounts; reputation reads the
+        /// curved amount the reputation module took back for the row's id
+        /// (<paramref name="repTakeBackDeltas"/>), else the row's nominal amount. Pure over its
+        /// inputs.
+        /// </summary>
+        internal static void AddTakeBackLegs(
+            ref EarningsWindowEmittedDeltas deltas,
+            GameAction a,
+            IReadOnlyDictionary<string, double> repTakeBackDeltas)
+        {
+            if (a == null || !a.HasTakeBack)
+                return;
+            double repLeg = a.TakeBackRep;
+            double curvedRep;
+            if (a.TakeBackRep != 0f && repTakeBackDeltas != null && !string.IsNullOrEmpty(a.ActionId)
+                && repTakeBackDeltas.TryGetValue(a.ActionId, out curvedRep))
+                repLeg = curvedRep;
+            deltas.EmittedFundsDelta += a.TakeBackFunds;
+            deltas.EmittedRepDelta += repLeg;
+            deltas.EmittedSciDelta += a.TakeBackScience;
+            deltas.TakeBackRowsFolded++;
+        }
+
+        /// <summary>
         /// Appends to <paramref name="walk"/> every strategy conversion row
         /// (<see cref="ConversionLegBinding.IsStrategyConversionRow"/>) in <paramref name="ledgerActions"/> that
         /// the store side of <see cref="ReconcileEarningsWindow"/> sees the event of, and
@@ -525,8 +717,13 @@ namespace Parsek
         /// new rows, while the award's captured event is the NET pool move. The scope and
         /// window rule is the store side's own (<c>ComputeEarningsWindowStoreDeltas</c>):
         /// with a recording id, only rows carrying that tag, and a tagged row counts past
-        /// <paramref name="endUT"/>; with none, every row in the window. Returns how many
-        /// rows it appended. Pure over its inputs.
+        /// <paramref name="endUT"/>; with none, every row in the window. A row is folded only
+        /// while its award is on one side of the comparison (<see cref="IsConversionRowAwardSeen"/>):
+        /// a re-commit of a recording whose award an earlier commit already converted and
+        /// pruned holds neither the award's event nor its row, and folding the conversion
+        /// legs alone read as a missing earning channel. Those rows are counted in
+        /// <paramref name="unseenAwardRowsSkipped"/>. Returns how many rows it appended. Pure
+        /// over its inputs.
         /// </summary>
         internal static int AppendInWindowStrategyConversionRows(
             List<GameAction> walk,
@@ -534,8 +731,11 @@ namespace Parsek
             IReadOnlyList<GameAction> ledgerActions,
             double startUT,
             double endUT,
-            string recordingId)
+            string recordingId,
+            IReadOnlyList<GameStateEvent> events,
+            out int unseenAwardRowsSkipped)
         {
+            unseenAwardRowsSkipped = 0;
             if (walk == null || ledgerActions == null)
                 return 0;
 
@@ -551,11 +751,70 @@ namespace Parsek
                 if (!scoped) continue;
                 bool ownedByTag = !string.IsNullOrEmpty(recordingId);
                 if (a.UT < startUT || (a.UT > endUT && !ownedByTag)) continue;
+                if (!IsConversionRowAwardSeen(a, newActions, events, startUT, endUT, recordingId))
+                {
+                    unseenAwardRowsSkipped++;
+                    continue;
+                }
 
                 walk.Add(a);
                 folded++;
             }
             return folded;
+        }
+
+        /// <summary>
+        /// True when the award strategy conversion row <paramref name="row"/> diverts from is on
+        /// a side of <see cref="ReconcileEarningsWindow"/>: the store side holds an in-scope,
+        /// in-window (the store side's own rule) funds, reputation or science change within
+        /// <see cref="PostWalkActionReconciler.PostWalkReconcileEpsilonSeconds"/> of the row (stock
+        /// pays the award and the converter's legs in one call, so its net move is captured at the
+        /// row's moment), or <paramref name="newActions"/> carries the cause row the leg names
+        /// (<see cref="ConversionCause"/>: its type and key, at the row's moment), whose gross the
+        /// leg nets down whether or not the store saw it. Pure.
+        /// </summary>
+        internal static bool IsConversionRowAwardSeen(
+            GameAction row,
+            IReadOnlyList<GameAction> newActions,
+            IReadOnlyList<GameStateEvent> events,
+            double startUT,
+            double endUT,
+            string recordingId)
+        {
+            if (row == null)
+                return false;
+            double eps = PostWalkActionReconciler.PostWalkReconcileEpsilonSeconds;
+            if (events != null)
+            {
+                for (int i = 0; i < events.Count; i++)
+                {
+                    var e = events[i];
+                    if (e.eventType != GameStateEventType.FundsChanged
+                        && e.eventType != GameStateEventType.ReputationChanged
+                        && e.eventType != GameStateEventType.ScienceChanged)
+                        continue;
+                    bool scoped = EventMatchesRecordingScope(e, recordingId);
+                    if (!scoped) continue;
+                    bool ownedByTag = !string.IsNullOrEmpty(recordingId);
+                    if (e.ut < startUT || (e.ut > endUT && !ownedByTag)) continue;
+                    if (Math.Abs(e.ut - row.UT) > eps) continue;
+                    return true;
+                }
+            }
+            ConversionCause cause;
+            if (newActions != null && ConversionCause.TryParse(row.ConversionCause, out cause))
+            {
+                for (int i = 0; i < newActions.Count; i++)
+                {
+                    var a = newActions[i];
+                    if (a == null || a.Type != cause.Type) continue;
+                    if (Math.Abs(a.UT - row.UT) > eps) continue;
+                    if (!string.Equals(ConversionCause.KeyOf(a), cause.Key, StringComparison.Ordinal))
+                        continue;
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static bool IsSameRowIn(IReadOnlyList<GameAction> actions, GameAction row)
@@ -706,7 +965,8 @@ namespace Parsek
             string recordingId)
         {
             if (emittedDeltas.InsideSeedRepRowsCounted == 0
-                && emittedDeltas.StrategyConversionRowsFolded == 0)
+                && emittedDeltas.StrategyConversionRowsFolded == 0
+                && emittedDeltas.TakeBackRowsFolded == 0)
             {
                 return;
             }
@@ -715,7 +975,9 @@ namespace Parsek
                 $"ReconcileEarningsWindow: counted {emittedDeltas.InsideSeedRepRowsCounted.ToString(CultureInfo.InvariantCulture)} " +
                 $"inside-seed reputation row(s) at stock's curve and folded " +
                 $"{emittedDeltas.StrategyConversionRowsFolded.ToString(CultureInfo.InvariantCulture)} " +
-                $"ledger strategy conversion row(s) into the emitted side " +
+                $"ledger strategy conversion row(s) and the take-back of " +
+                $"{emittedDeltas.TakeBackRowsFolded.ToString(CultureInfo.InvariantCulture)} row(s) stock paid again " +
+                $"into the emitted side " +
                 $"(scope='{recordingId ?? "(none)"}', window=[{PostWalkActionReconciler.FormatFixed1(startUT)},{PostWalkActionReconciler.FormatFixed1(endUT)}])");
         }
 
@@ -972,9 +1234,22 @@ namespace Parsek
         internal static void ReconcilePostWalk(
             IReadOnlyList<GameStateEvent> events,
             IReadOnlyList<GameAction> actions,
-            double? utCutoff)
+            double? utCutoff,
+            Func<PostWalkActionReconciler.PendingScienceCredit> pendingScienceCredit = null)
         {
-            PostWalkActionReconciler.ReconcilePostWalk(events, actions, utCutoff);
+            PostWalkActionReconciler.ReconcilePostWalk(events, actions, utCutoff, pendingScienceCredit);
+        }
+
+        /// <summary>
+        /// The pending stock science credit <c>KspStatePatcher.PatchScience</c> holds forward
+        /// (<see cref="GetPendingRecentKscScienceCredit"/>) and the clock it is read at, for
+        /// the post-walk reconcile, which reads it only when a science comparison observed
+        /// more than the ledger holds.
+        /// </summary>
+        internal static PostWalkActionReconciler.PendingScienceCredit ReadPendingScienceCreditForPostWalk()
+        {
+            return new PostWalkActionReconciler.PendingScienceCredit(
+                GetPendingRecentKscScienceCredit(), GetRawClockUT());
         }
 
         // Mirrored in GameStateEventConverter.EventMatchesRecordingScope; keep the two in sync.

@@ -41,6 +41,22 @@ namespace Parsek
         private RectTransform fundsRect;
         private RectTransform scienceRect;
         private GUIStyle style;
+        // The opaque box (Parsek's window background, owner request 2026-12-09), built once
+        // per scene and rebuilt when a background texture is gone; `style` is the stock box
+        // fallback while the skin is not ready.
+        private GUIStyle opaqueStyle;
+        private GameScenes opaqueStyleScene;
+
+        /// <summary>What the tooltip draws with this frame.</summary>
+        internal enum TooltipStyleChoice
+        {
+            /// <summary>The cached opaque box, still valid.</summary>
+            UseOpaque,
+            /// <summary>Build (or rebuild) the opaque box from the skin.</summary>
+            BuildOpaque,
+            /// <summary>The skin is not ready: the stock box, as before.</summary>
+            Fallback,
+        }
 
         private void Start()
         {
@@ -97,6 +113,8 @@ namespace Parsek
 
         private void OnDestroy()
         {
+            ParsekUI.DestroyOpaqueStyleBackgrounds(opaqueStyle);
+            opaqueStyle = null;
             active = false;
             if (activeInstance == this)
                 activeInstance = null;
@@ -159,24 +177,81 @@ namespace Parsek
             ParsekLog.VerboseRateLimited(Tag, "hover-" + key,
                 $"CurrencyOverlay: hover over {key} - tooltip={text.Replace("\n", " | ")}", 3.0);
 
-            if (style == null)
-            {
-                style = new GUIStyle(GUI.skin.box)
-                {
-                    alignment = TextAnchor.MiddleLeft,
-                    wordWrap = false,
-                    padding = new RectOffset(10, 10, 8, 8)
-                };
-            }
+            GUIStyle boxStyle = ResolveTooltipStyle();
 
             // The hover test above stays in physical pixels (the stock widget and
             // Input.mousePosition both are); the box itself follows KSP's UI Scale.
             using (ParsekUiScale.BeginHost("CurrencyOverlay"))
             {
                 var content = new GUIContent(text);
-                float height = style.CalcHeight(content, TooltipWidth);
-                GUI.Box(PlaceTooltip(mouse, Screen.width, Screen.height, TooltipWidth, height,
-                    ParsekUiScale.ActiveScale), content, style);
+                // Never wrapped: a line longer than the default width (a large balance)
+                // widens the box instead of running past its edge.
+                float width = Mathf.Max(TooltipWidth, boxStyle.CalcSize(content).x);
+                float height = boxStyle.CalcHeight(content, width);
+                GUI.Box(PlaceTooltip(mouse, Screen.width, Screen.height, width, height,
+                    ParsekUiScale.ActiveScale), content, boxStyle);
+            }
+        }
+
+        /// <summary>
+        /// Pure: whether the tooltip reuses its opaque box, builds one, or falls back to the
+        /// stock box. A cached box is reused only in the scene it was built in and while every
+        /// background texture is alive (a scene change can destroy them); otherwise a new one
+        /// is built when the skin's window background exists, else the stock box is drawn.
+        /// </summary>
+        internal static TooltipStyleChoice DecideTooltipStyle(bool hasOpaque, bool builtThisScene,
+            bool backgroundsPresent, bool skinReady)
+        {
+            if (hasOpaque && builtThisScene && backgroundsPresent)
+                return TooltipStyleChoice.UseOpaque;
+            return skinReady ? TooltipStyleChoice.BuildOpaque : TooltipStyleChoice.Fallback;
+        }
+
+        private GUIStyle ResolveTooltipStyle()
+        {
+            GameScenes scene = HighLogic.LoadedScene;
+            GUISkin skin = GUI.skin;
+            TooltipStyleChoice choice = DecideTooltipStyle(opaqueStyle != null, opaqueStyleScene == scene,
+                ParsekUI.AreAllOpaqueStyleBackgroundsPresent(opaqueStyle), ParsekUI.IsOpaqueStyleSkinReady(skin));
+            if (choice == TooltipStyleChoice.UseOpaque)
+                return opaqueStyle;
+            if (choice == TooltipStyleChoice.BuildOpaque)
+            {
+                bool rebuild = opaqueStyle != null;
+                ParsekUI.DestroyOpaqueStyleBackgrounds(opaqueStyle);
+                opaqueStyle = ParsekUI.BuildOpaqueWindowStyleFromSource(skin.window);
+                ApplyTooltipText(opaqueStyle, skin.box);
+                opaqueStyleScene = scene;
+                ParsekLog.Verbose(Tag, $"CurrencyOverlay: {(rebuild ? "rebuilt" : "built")} the opaque tooltip box for scene={scene}");
+                return opaqueStyle;
+            }
+
+            ParsekLog.VerboseRateLimited(Tag, "tooltip-style-fallback",
+                "CurrencyOverlay: skin not ready - drawing the tooltip with the stock box", 5.0);
+            if (style == null)
+            {
+                style = new GUIStyle(GUI.skin.box);
+                ApplyTooltipText(style, null);
+            }
+            return style;
+        }
+
+        /// <summary>
+        /// The tooltip's own text layout on a box style: left and centred vertically, never
+        /// wrapped, 10/10/8/8 padding, no window-title offset, and the stock box's font size
+        /// (the opaque window style carries a larger title font).
+        /// </summary>
+        private static void ApplyTooltipText(GUIStyle target, GUIStyle textSource)
+        {
+            target.alignment = TextAnchor.MiddleLeft;
+            target.wordWrap = false;
+            target.padding = new RectOffset(10, 10, 8, 8);
+            target.contentOffset = Vector2.zero;
+            if (textSource != null)
+            {
+                target.font = textSource.font;
+                target.fontSize = textSource.fontSize;
+                target.fontStyle = textSource.fontStyle;
             }
         }
 
@@ -251,7 +326,7 @@ namespace Parsek
         /// numbers nest, so the line is omitted when it would just repeat the balance).
         /// </summary>
         internal static string BuildReservationTooltip(
-            double total, double available, string format, double minProjected, double openRes = 0.0)
+            double total, double available, string format, double minProjected)
         {
             if (total < 0.0)
             {
@@ -264,10 +339,6 @@ namespace Parsek
             double reserved = total - available;
             if (reserved < 0.0)
                 reserved = 0.0;
-            // Open contracts' fail penalties held while a committed cost lies ahead
-            // (design 3.13 rule 2): reserved too, though stock's pool still holds them.
-            if (openRes > 0.0)
-                reserved += openRes;
 
             string text = "Total: " + total.ToString(format, IC) + "\n"
                 + "Reserved: " + reserved.ToString(format, IC);
@@ -294,8 +365,7 @@ namespace Parsek
                 funds.GetProjectionMinBalance(),
                 Funding.Instance.Funds,
                 "N0",
-                funds.GetOutstandingDebt(),
-                ClickReservationGate.Current().Funds.OpenRes);
+                funds.GetOutstandingDebt());
         }
 
         internal static string GetScienceTooltip()
@@ -326,14 +396,12 @@ namespace Parsek
         /// the part of a loss below the reserved floor, repaid from later gains before the
         /// pool rises. One <c>Debt:</c> line, only while one is outstanding.</para>
         ///
-        /// <para><paramref name="openRes"/> is the open contracts' fail penalties the click
-        /// reservation holds (design 3.13 rule 2, counted only while a committed cost lies
-        /// ahead): added to Reserved, the Total unchanged, so Total - Reserved is what a
-        /// purchase can spend.</para>
+        /// <para>Open contracts' fail penalties are not part of it: nothing holds them ahead
+        /// of time (owner ruling 2026-12-09), so the bar is what a purchase can spend.</para>
         /// </summary>
         internal static string BuildTooltipFromLedger(
             double runningBalance, double available, double minProjected, double displayed, string format,
-            double debt = 0.0, double openRes = 0.0)
+            double debt = 0.0)
         {
             string text;
             if (runningBalance < 0.0 && displayed <= 0.0)
@@ -345,7 +413,7 @@ namespace Parsek
                 double reserved = runningBalance - available;
                 if (reserved < 0.0)
                     reserved = 0.0;
-                text = BuildReservationTooltip(displayed + reserved, displayed, format, minProjected, openRes);
+                text = BuildReservationTooltip(displayed + reserved, displayed, format, minProjected);
             }
             return AppendDebtLine(text, debt, format);
         }

@@ -1,0 +1,749 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// The flight clock passes crew assignment rows with no recalculation
+    /// (<see cref="LedgerOrchestrator.ClockPassesCrewRowsOnly"/>, todo
+    /// LEDGER-CLOCK-CROSSING-STALL). Each career here is flown twice over the same clocks, once
+    /// recalculating at every row and once passing the crew rows, and the whole career state is
+    /// compared after every frame: a difference is a thing that needed the recalculation.
+    /// </summary>
+    [Collection("Sequential")]
+    public class CrewRowCrossingTests : IDisposable
+    {
+        private const string Jeb = "Jebediah Kerman";
+        private const string Bill = "Bill Kerman";
+        private const string Val = "Valentina Kerman";
+        private const string StandIn = "Leia Kerman";
+        private const double Far = 9000.0;
+
+        private readonly ITestOutputHelper output;
+
+        public CrewRowCrossingTests(ITestOutputHelper output)
+        {
+            this.output = output;
+            CareerSaveFixture.Reset();
+        }
+
+        public void Dispose()
+        {
+            ParsekFlight.RewatchVisitForLedgerWalksOverrideForTesting = null;
+            CareerSaveFixture.Reset();
+        }
+
+        // ---- a small career ----
+
+        // Fixed ids: two builds of one career must be the same career.
+        private static void Add(GameAction row)
+        {
+            row.ActionId = "act_" + Ledger.Actions.Count;
+            Ledger.AddAction(row);
+        }
+
+        private static void Flight(string id, string kerbal, double startUT, double endUT,
+            KerbalEndState end)
+        {
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddNode("PART").AddValue("crew", kerbal);
+            var rec = new Recording
+            {
+                TreeId = "tree-" + id,
+                RecordingId = id,
+                VesselName = id,
+                VesselSnapshot = snapshot,
+                GhostVisualSnapshot = snapshot,
+                ExplicitStartUT = startUT,
+                ExplicitEndUT = endUT,
+                CrewEndStates = new Dictionary<string, KerbalEndState> { { kerbal, end } },
+                CrewEndStatesResolved = true
+            };
+            var tree = new RecordingTree { Id = rec.TreeId, TreeName = id, RootRecordingId = id };
+            tree.AddOrReplaceRecording(rec);
+            RecordingStore.AddCommittedTreeForTesting(tree);
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            Add(new GameAction
+            {
+                UT = startUT,
+                Type = GameActionType.KerbalAssignment,
+                RecordingId = id,
+                KerbalName = kerbal,
+                KerbalRole = "Pilot",
+                StartUT = (float)startUT,
+                EndUT = (float)endUT,
+                KerbalEndStateField = end,
+                Sequence = 1
+            });
+        }
+
+        private static void Funds(double ut, float amount) => Add(new GameAction
+        {
+            UT = ut,
+            Type = GameActionType.FundsEarning,
+            FundsAwarded = amount,
+            FundsSource = FundsEarningSource.Other
+        });
+
+        private static void Career(Action rows)
+        {
+            Add(new GameAction { UT = 0.0, Type = GameActionType.FundsInitial, InitialFunds = 25000f });
+            rows();
+            Funds(Far, 100f);
+        }
+
+        // ---- flying it both ways ----
+
+        private static FlightClockRun Fly(bool passCrewRows, Action career, double[] clocks, Action<int, FlightClockRun> atFrame)
+        {
+            CareerSaveFixture.Reset();
+            career();
+            var run = new FlightClockRun { PassCrewRows = passCrewRows };
+            run.LoadAt(clocks[0]);
+            atFrame(0, run);
+            for (int i = 1; i < clocks.Length; i++)
+            {
+                run.Frame(clocks[i]);
+                atFrame(i, run);
+            }
+            return run;
+        }
+
+        private static string Digest(List<string> lines)
+        {
+            using (var sha = SHA256.Create())
+            {
+                foreach (string line in lines)
+                {
+                    byte[] bytes = Encoding.UTF8.GetBytes(line + "\n");
+                    sha.TransformBlock(bytes, 0, bytes.Length, null, 0);
+                }
+                sha.TransformFinalBlock(new byte[0], 0, 0);
+                return BitConverter.ToString(sha.Hash);
+            }
+        }
+
+        /// <summary>Flies the career both ways, asserts the state is the same after every frame,
+        /// and returns the run that passes crew rows. Only a digest of each frame is kept (one
+        /// state of a long career is many megabytes); a differing frame is flown to again.</summary>
+        private static FlightClockRun SameCareer(Action career, params double[] clocks) =>
+            SameCareer(career, clocks, ut => true);
+
+        private static FlightClockRun SameCareer(Action career, double[] clocks, Func<double, bool> compareAt)
+        {
+            var walked = new string[clocks.Length];
+            Fly(false, career, clocks, (i, r) => walked[i] = compareAt(clocks[i]) ? Digest(r.Career()) : null);
+            int differs = -1;
+            FlightClockRun passed = Fly(true, career, clocks, (i, r) =>
+            {
+                if (differs < 0 && compareAt(clocks[i]) && Digest(r.Career()) != walked[i])
+                    differs = i;
+            });
+            if (differs >= 0)
+            {
+                double[] upTo = clocks.Take(differs + 1).ToArray();
+                List<string> before = null, after = null;
+                Fly(false, career, upTo, (i, r) => { if (i == differs) before = r.Career(); });
+                Fly(true, career, upTo, (i, r) => { if (i == differs) after = r.Career(); });
+                Assert.True(false, "the career differs at UT " + clocks[differs] + ":\n"
+                    + string.Join("\n", CareerStateDump.Diff(before, after).Take(30)));
+            }
+            return passed;
+        }
+
+        [Fact]
+        public void OverlappingAssignmentsOfOneKerbal_ArePassed_AndLeaveTheSameCareer()
+        {
+            FlightClockRun run = SameCareer(() => Career(() =>
+            {
+                Flight("a", Jeb, 100.0, 400.0, KerbalEndState.Recovered);
+                Flight("b", Jeb, 200.0, 300.0, KerbalEndState.Recovered);
+                Flight("c", Jeb, 350.0, 600.0, KerbalEndState.Recovered);
+            }), 50, 100, 150, 200, 250, 300, 350, 399, 400, 500, 600, 700);
+            Assert.Equal(new[] { 100.0, 200.0, 350.0 }, run.Passed);
+            Assert.Empty(run.Recalculated);
+            Assert.Equal(new[] { 600.0 }, run.Released);
+        }
+
+        [Fact]
+        public void AnOpenEndedReservation_IsPassed_AndNeverReleased()
+        {
+            FlightClockRun run = SameCareer(() => Career(() =>
+                Flight("a", Jeb, 100.0, 200.0, KerbalEndState.Aboard)), 50, 100, 200, 5000);
+            Assert.Equal(new[] { 100.0 }, run.Passed);
+            Assert.Empty(run.Released);
+            Assert.True(LedgerOrchestrator.Kerbals.IsReservedNow(Jeb));
+        }
+
+        [Fact]
+        public void AStandInReleasedAndNeededAgainAtTheCrossedMoment()
+        {
+            FlightClockRun run = SameCareer(() => Career(() =>
+            {
+                Flight("a", Jeb, 100.0, 300.0, KerbalEndState.Recovered);
+                Flight("b", StandIn, 200.0, 300.0, KerbalEndState.Recovered);
+                Flight("c", Bill, 300.0, 500.0, KerbalEndState.Recovered);
+                SeatStandIn(Jeb, StandIn);
+            }), 50, 100, 200, 250, 300, 301, 500, 600);
+            Assert.Equal(new[] { 100.0, 200.0, 300.0 }, run.Passed);
+            Assert.Contains(300.0, run.Released);
+            Assert.Contains(500.0, run.Released);
+        }
+
+        private static void SeatStandIn(string owner, string standIn)
+        {
+            var node = new ConfigNode("PARSEK");
+            ConfigNode slot = node.AddNode("KERBAL_SLOTS").AddNode("SLOT");
+            slot.AddValue("owner", owner);
+            slot.AddValue("trait", "Pilot");
+            slot.AddNode("CHAIN_ENTRY").AddValue("name", standIn);
+            LedgerOrchestrator.Initialize();
+            LedgerOrchestrator.Kerbals.LoadSlots(node);
+        }
+
+        [Fact]
+        public void AKerbalACommittedFlightLosesLater_KeepsTheRecalculation_AndItsSlot()
+        {
+            // The recalculation at 100 sees the first flight only, gives Jeb a slot, and the
+            // recompute after it marks the slot gone: it is saved with the game.
+            FlightClockRun run = SameCareer(() => Career(() =>
+            {
+                Flight("a", Jeb, 100.0, 200.0, KerbalEndState.Recovered);
+                Flight("b", Jeb, 300.0, 350.0, KerbalEndState.Dead);
+            }), 50, 100, 200, 300, 350, 400);
+            Assert.Equal(new[] { 100.0, 300.0 }, run.Recalculated);
+            Assert.Empty(run.Passed);
+            Assert.True(LedgerOrchestrator.Kerbals.Slots[Jeb].OwnerPermanentlyGone);
+        }
+
+        [Fact]
+        public void AStandInForAKerbalLostLater_KeepsTheRecalculation_AndTheChain()
+        {
+            // Up to 200 Jeb's death at 500 is unknown, so the recalculation there wants a second
+            // stand-in behind the one who flies.
+            FlightClockRun run = SameCareer(() => Career(() =>
+            {
+                Flight("a", Jeb, 100.0, 400.0, KerbalEndState.Recovered);
+                Flight("b", StandIn, 200.0, 800.0, KerbalEndState.Recovered);
+                Flight("c", Jeb, 500.0, 550.0, KerbalEndState.Dead);
+                SeatStandIn(Jeb, StandIn);
+            }), 50, 100, 200, 300, 500, 600, 800);
+            Assert.Contains(200.0, run.Recalculated);
+            Assert.Equal(2, LedgerOrchestrator.Kerbals.Slots[Jeb].Chain.Count);
+        }
+
+        [Fact]
+        public void ARecoveryNextToTheRow_TakesTheRecalculation_AndTheHoldEndsThere()
+        {
+            FlightClockRun run = SameCareer(() => Career(() =>
+            {
+                Flight("a", Jeb, 100.0, 200.0, KerbalEndState.Aboard);
+                Flight("b", Bill, 399.5, 600.0, KerbalEndState.Recovered);
+                Add(new GameAction
+                {
+                    UT = 400.0, Type = GameActionType.KerbalRecovered, RecordingId = "a", KerbalName = Jeb
+                });
+            }), 50, 100, 399.5, 400, 450, 600, 700);
+            Assert.Equal(new[] { 400.0 }, run.Recalculated);
+        }
+
+        [Fact]
+        public void ACrewHold_EndsAtItsTime_WithNoRowNearIt()
+        {
+            FlightClockRun run = SameCareer(() => Career(() =>
+                Flight("a", Jeb, 100.0, 300.0, KerbalEndState.Recovered)), 50, 100, 299, 300, 400);
+            Assert.Empty(run.Recalculated);
+            Assert.Equal(new[] { 300.0 }, run.Released);
+            Assert.False(LedgerOrchestrator.Kerbals.IsReservedNow(Jeb));
+        }
+
+        [Fact]
+        public void AReleaseWhoseWalkThrows_IsTriedOnce_AndAgainAtTheNextCrewRow()
+        {
+            CareerSaveFixture.Reset();
+            Career(() =>
+            {
+                Flight("a", Jeb, 100.0, 300.0, KerbalEndState.Recovered);
+                Flight("b", Bill, 400.0, 900.0, KerbalEndState.Recovered);
+                Flight("c", Bill, 500.0, 900.0, KerbalEndState.Recovered);
+            });
+            var run = new FlightClockRun();
+            run.LoadAt(50.0);
+            run.Frame(100.0);
+            bool broken = true;
+            int attempts = 0;
+            ParsekLog.TestSinkForTesting = line =>
+            {
+                if (line.Contains("Kerbal reservation release due"))
+                    attempts++;
+                if (broken && line.Contains("RecalculateAndPatch:"))
+                    throw new InvalidOperationException("the walk is broken");
+            };
+            ParsekLog.VerboseOverrideForTesting = true;
+            for (int i = 0; i < 20; i++)
+                run.Frame(300.0 + i);
+            Assert.Equal(1, attempts);
+            Assert.True(LedgerOrchestrator.Kerbals.IsReservedNow(Jeb));
+
+            broken = false;
+            run.Frame(400.0);
+            run.Frame(500.0);
+            Assert.Equal(new[] { 400.0 }, run.Recalculated);
+            Assert.Equal(new[] { 100.0, 500.0 }, run.Passed);
+            Assert.False(LedgerOrchestrator.Kerbals.IsReservedNow(Jeb));
+        }
+
+        [Theory]
+        [InlineData(false, 2)] // the recalculation at 100 does not know of the rescue yet
+        [InlineData(true, 1)]
+        public void ARescuedKerbalWithASlot_GetsTheNextStandIn_WhenTheRescueEnds_NotAtHisRow(
+            bool passCrewRows, int chainAtHisRow)
+        {
+            const string ann = "Ann Kerman";
+            double[] clocks = { 50, 60, 100, 200, 250, 300 };
+            var chain = new List<int>();
+            FlightClockRun run = Fly(passCrewRows, () => Career(() =>
+            {
+                Flight("a", ann, 60.0, 900.0, KerbalEndState.Recovered);
+                Flight("v", Val, 100.0, 300.0, KerbalEndState.Recovered);
+                Add(new GameAction
+                {
+                    UT = 200.0, Type = GameActionType.KerbalRescue, RecordingId = "v", KerbalName = Val, KerbalRole = "Pilot"
+                });
+                Flight("w", Val, 400.0, 800.0, KerbalEndState.Recovered);
+                SeatStandIn(Val, ann);
+            }), clocks, (i, r) => chain.Add(LedgerOrchestrator.Kerbals.Slots[Val].Chain.Count));
+            Assert.Equal(new[] { 1, 1, chainAtHisRow, chainAtHisRow, chainAtHisRow, 2 }, chain);
+            Assert.Equal(passCrewRows, run.Passed.Contains(100.0));
+        }
+
+        [Fact]
+        public void AnotherRowInTheSameFrame_Recalculates_OverTheWholeStretchSinceTheLastOne()
+        {
+            FlightClockRun run = SameCareer(() => Career(() =>
+            {
+                Flight("a", Jeb, 100.0, 900.0, KerbalEndState.Recovered);
+                Flight("b", Jeb, 200.0, 800.0, KerbalEndState.Recovered);
+                Funds(200.5, 500f);
+            }), 50, 100, 150, 201, 250);
+            Assert.Equal(new[] { 100.0 }, run.Passed);
+            Assert.Equal(new[] { 201.0 }, run.Recalculated);
+            // The building hook's window starts at the last recalculation, not at the passed row.
+            Assert.Equal(new KeyValuePair<double, double>(50.0, 201.0), run.Windows.Single());
+        }
+
+        [Fact]
+        public void TheClockMovingBackBehindAPassedRow_Recalculates()
+        {
+            FlightClockRun run = SameCareer(() => Career(() =>
+                Flight("a", Jeb, 100.0, 300.0, KerbalEndState.Recovered)), 50, 100, 150, 90, 100, 110);
+            Assert.Equal(new[] { 90.0 }, run.Recalculated);
+            Assert.Equal(new[] { 100.0, 100.0 }, run.Passed);
+        }
+
+        [Fact]
+        public void TheClockMovingBackBehindAnEndedHold_HoldsTheKerbalAgain()
+        {
+            FlightClockRun run = SameCareer(() => Career(() =>
+                Flight("a", Jeb, 100.0, 300.0, KerbalEndState.Recovered)), 50, 100, 300, 250);
+            Assert.Equal(new[] { 250.0 }, run.Recalculated);
+            Assert.True(LedgerOrchestrator.Kerbals.IsReservedNow(Jeb));
+        }
+
+        [Theory]
+        [InlineData(150.0)] // a scene change or a save loaded at the same clock
+        [InlineData(60.0)]  // a rewind to before the passed row
+        [InlineData(350.0)] // a warp past the end of the hold
+        public void ASceneLoadedAfterAPassedRow_StartsFromTheSameCareer(double loadUT)
+        {
+            List<string>[] careers = new[] { false, true }.Select(passCrewRows =>
+            {
+                FlightClockRun run = Fly(passCrewRows, () => Career(() =>
+                    Flight("a", Jeb, 100.0, 300.0, KerbalEndState.Recovered)), new[] { 50.0, 100.0, 150.0 }, (i, r) => { });
+                var saved = new ConfigNode("PARSEK");
+                LedgerOrchestrator.Kerbals.SaveSlots(saved);
+                LedgerOrchestrator.Kerbals.LoadSlots(saved);
+                run.LoadAt(loadUT);
+                List<string> career = run.Career();
+                career.Add("saved slots " + saved);
+                return career;
+            }).ToArray();
+            Assert.Empty(CareerStateDump.Diff(careers[0], careers[1]));
+        }
+
+        [Fact]
+        public void TheLastRowOfTheLedger_KeepsTheRecalculation()
+        {
+            FlightClockRun run = SameCareer(() =>
+            {
+                Add(new GameAction { UT = 0.0, Type = GameActionType.FundsInitial, InitialFunds = 25000f });
+                Flight("a", Jeb, 100.0, 300.0, KerbalEndState.Recovered);
+                Flight("b", Jeb, 200.0, 300.0, KerbalEndState.Recovered);
+            }, 50, 100, 200, 250, 300);
+            Assert.Equal(new[] { 100.0 }, run.Passed);
+            Assert.Equal(new[] { 200.0 }, run.Recalculated);
+        }
+
+        [Fact]
+        public void AStockPoolThatMoved_KeepsTheRecalculation_UnlessAFlightTreeDefersThePatch()
+        {
+            Action career = () => Career(() => Flight("a", Jeb, 100.0, 300.0, KerbalEndState.Recovered));
+            CareerSaveFixture.Reset();
+            career();
+            var run = new FlightClockRun();
+            run.LoadAt(50.0);
+            KspStatePatcher.LivePoolsMovedProviderForTesting = () => true;
+            Assert.False(LedgerOrchestrator.ClockPassesCrewRowsOnly(50.0, 100.0));
+            GameStateRecorder.HasActiveUncommittedTreeProviderForTesting = () => true;
+            Assert.True(LedgerOrchestrator.ClockPassesCrewRowsOnly(50.0, 100.0));
+        }
+
+        [Fact]
+        public void APatchAFlightTreeDeferred_IsMadeAtTheFirstRowAfterTheTreeIsGone()
+        {
+            CareerSaveFixture.Reset();
+            Career(() =>
+            {
+                Funds(90.0, 500f);
+                Flight("a", Jeb, 100.0, 400.0, KerbalEndState.Recovered);
+                Flight("b", Jeb, 200.0, 400.0, KerbalEndState.Recovered);
+                Flight("c", Jeb, 300.0, 400.0, KerbalEndState.Recovered);
+            });
+            bool recording = true;
+            GameStateRecorder.HasActiveUncommittedTreeProviderForTesting = () => recording;
+            var run = new FlightClockRun();
+            run.LoadAt(50.0);
+            run.Frame(90.0);
+            run.Frame(100.0);
+            recording = false;
+            run.Frame(200.0);
+            run.Frame(300.0);
+            Assert.Equal(new[] { 90.0, 200.0 }, run.Recalculated);
+            Assert.Equal(new[] { 100.0, 300.0 }, run.Passed);
+        }
+
+        [Fact]
+        public void PoolMoved_ReadsTheLastPatch()
+        {
+            var reference = new StockPoolReferenceState(StockPool.Funds);
+            Assert.True(KspStatePatcher.PoolMoved(reference, 100.0, 0.01));
+            reference.Initialized = true;
+            reference.LastWritten = 100.0;
+            Assert.False(KspStatePatcher.PoolMoved(reference, 100.0, 0.01));
+            Assert.True(KspStatePatcher.PoolMoved(reference, 101.0, 0.01));
+        }
+
+        // ---- the decision over rows alone ----
+
+        private static GameAction Row(GameActionType type, double ut) =>
+            new GameAction { Type = type, UT = ut, KerbalName = Jeb, DeadlineUT = double.NaN };
+
+        private static string Why(params GameAction[] rows) =>
+            LedgerOrchestrator.WhyCrossingRecalculates(rows, 100.0, 200.0, r => 180.0, r => true);
+
+        [Fact]
+        public void OnlyCrewAssignments_MayBePassed()
+        {
+            GameAction ahead = Row(GameActionType.FundsEarning, 300.0);
+            foreach (GameActionType type in Enum.GetValues(typeof(GameActionType)))
+            {
+                string why = Why(Row(type, 150.0), ahead);
+                if (type == GameActionType.KerbalAssignment || RecalculationEngine.IsSeedType(type))
+                    Assert.Null(why);
+                else
+                    Assert.NotNull(why);
+            }
+            // The stock pool reference, which the game saves, never counts one either.
+            foreach (StockPool pool in Enum.GetValues(typeof(StockPool)))
+                Assert.False(StockPoolReference.IsPoolRow(pool, Row(GameActionType.KerbalAssignment, 150.0)));
+        }
+
+        [Fact]
+        public void AContractDeadlineInTheStretch_KeepsTheRecalculation()
+        {
+            GameAction assignment = Row(GameActionType.KerbalAssignment, 150.0);
+            GameAction ahead = Row(GameActionType.FundsEarning, 300.0);
+            foreach (var cell in new[] { (99.0, false), (100.0, true), (150.0, true), (200.0, true), (201.0, false) })
+            {
+                GameAction accept = Row(GameActionType.ContractAccept, 10.0);
+                accept.DeadlineUT = cell.Item1;
+                Assert.Equal(cell.Item2, Why(accept, assignment, ahead) == "contract deadline");
+            }
+        }
+
+        private static GameAction ContractRow(GameActionType type, double ut, string contractId = "c1") =>
+            new GameAction { Type = type, UT = ut, ContractId = contractId, DeadlineUT = double.NaN };
+
+        // The stretch is (100, 200]; the contract was accepted at 10 with its deadline at 150.
+        [Theory]
+        [InlineData(GameActionType.ContractComplete, 50.0, "c1", false, null)]        // completed on time, long before
+        [InlineData(GameActionType.ContractFail, 50.0, "c1", false, null)]            // failed before
+        [InlineData(GameActionType.ContractCancel, 50.0, "c1", false, null)]          // cancelled before
+        [InlineData(GameActionType.ContractComplete, 250.0, "c1", false, "contract deadline")] // resolved in the future
+        [InlineData(GameActionType.ContractComplete, 10.0, "c1", false, "contract deadline")]  // at the accept's UT: order unread
+        [InlineData(GameActionType.ContractComplete, 50.0, "c2", false, "contract deadline")]  // another contract
+        [InlineData(GameActionType.ContractComplete, 50.0, "c1", true, "contract deadline")]   // tombstoned
+        [InlineData(GameActionType.ContractParameterComplete, 50.0, "c1", false, "contract deadline")]
+        public void AContractDeadlineInTheStretch_OfAContractResolvedBeforeIt_IsPassed(
+            GameActionType resolution, double resolutionUT, string contractId, bool tombstoned, string expected)
+        {
+            GameAction accept = ContractRow(GameActionType.ContractAccept, 10.0);
+            accept.DeadlineUT = 150.0;
+            GameAction resolved = ContractRow(resolution, resolutionUT, contractId);
+            resolved.ActionId = "resolution";
+            GameAction[] rows =
+            {
+                accept, resolved, Row(GameActionType.KerbalAssignment, 150.0), Row(GameActionType.FundsEarning, 300.0)
+            };
+            // A resolution in the future lies ahead of the stretch: the row itself is not crossed.
+            int passedDeadlines;
+            string why = LedgerOrchestrator.WhyCrossingRecalculates(rows, 100.0, 200.0, r => 180.0, r => true,
+                r => tombstoned && r.ActionId == "resolution", out passedDeadlines);
+            Assert.Equal(expected, why);
+            Assert.Equal(expected == null ? 1 : 0, passedDeadlines);
+            // The overload without tombstones reads the same rows the same way.
+            if (!tombstoned)
+                Assert.Equal(expected, Why(rows));
+        }
+
+        [Fact]
+        public void ACompletionAtTheDeadline_IsLate_UnlessItIsAGapTakeoverRow()
+        {
+            // The walk reads a completion at the deadline as late: the deadline still fails it.
+            GameAction accept = ContractRow(GameActionType.ContractAccept, 10.0);
+            accept.DeadlineUT = 50.0;
+            GameAction complete = ContractRow(GameActionType.ContractComplete, 50.0);
+            Assert.False(LedgerOrchestrator.IsContractResolvedForDeadlineByClock(
+                new[] { accept, complete }, accept, 200.0, null));
+            complete.TakeoverId = "gap-1";
+            Assert.True(LedgerOrchestrator.IsContractResolvedForDeadlineByClock(
+                new[] { accept, complete }, accept, 200.0, null));
+            // A resolution after the clock resolves nothing yet.
+            Assert.False(LedgerOrchestrator.IsContractResolvedForDeadlineByClock(
+                new[] { accept, complete }, accept, 40.0, null));
+        }
+
+        private static void Contract(double acceptUT, double deadlineUT, GameActionType? resolution, double resolutionUT)
+        {
+            Add(new GameAction
+            {
+                UT = acceptUT, Type = GameActionType.ContractAccept, ContractId = "c1", ContractType = "PartTest",
+                AdvanceFunds = 1000f, DeadlineUT = deadlineUT, FundsPenalty = 4000f, RepPenalty = 5f
+            });
+            if (resolution.HasValue)
+                Add(new GameAction
+                {
+                    UT = resolutionUT, Type = resolution.Value, ContractId = "c1", ContractType = "PartTest",
+                    FundsReward = 3000f, RepReward = 4f, FundsPenalty = 4000f, RepPenalty = 5f
+                });
+        }
+
+        private static void CareerWithAContract(GameActionType? resolution) => Career(() =>
+        {
+            Contract(20.0, 250.0, resolution, 60.0);
+            Flight("a", Jeb, 100.0, 900.0, KerbalEndState.Recovered);
+            Flight("b", Jeb, 300.0, 800.0, KerbalEndState.Recovered);
+        });
+
+        [Theory]
+        [InlineData(GameActionType.ContractComplete)]
+        [InlineData(GameActionType.ContractFail)]
+        [InlineData(GameActionType.ContractCancel)]
+        public void TheDeadlineOfAContractResolvedLongBefore_IsPassed_AndLeavesTheSameCareer(GameActionType resolution)
+        {
+            // The rewatch of 2026-12-19 (todo REWATCH-ATMO-ENTRY-RECALC): the clock reached two
+            // crew rows at the atmosphere entry, and the deadline of a contract completed years
+            // before lay in the stretch since the last recalculation.
+            FlightClockRun run = SameCareer(() => CareerWithAContract(resolution),
+                70, 100, 200, 260, 300, 400, 800, 900, 1000);
+            Assert.Equal(new[] { 100.0, 300.0 }, run.Passed);
+            Assert.Empty(run.Recalculated);
+        }
+
+        [Fact]
+        public void TheDeadlineOfAnOpenContract_KeepsTheRecalculation()
+        {
+            FlightClockRun run = SameCareer(() => CareerWithAContract(null), 70, 100, 200, 260, 300, 400);
+            Assert.Equal(new[] { 100.0 }, run.Passed);
+            Assert.Equal(new[] { 300.0 }, run.Recalculated);
+            Assert.Equal(new[] { "flight-clock" }, run.Reasons);
+        }
+
+        [Fact]
+        public void APassedResolvedDeadline_IsLogged()
+        {
+            CareerSaveFixture.Reset();
+            CareerWithAContract(GameActionType.ContractComplete);
+            var run = new FlightClockRun();
+            run.LoadAt(70.0);
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            run.Frame(100.0);
+            run.Frame(300.0);
+            Assert.Contains(lines, l => l.Contains("[LedgerOrchestrator]")
+                && l.Contains("Flight clock crossing: window=(100, 300] passed, crew assignments only")
+                && l.Contains("deadlines of contracts resolved before the stretch read as nothing due: 1"));
+        }
+
+        // ---- the same walks inside a Mission Rewatch visit, with their Verbose lines off ----
+
+        private static List<string> FlyRewatch(bool inVisit, Action career, double[] clocks, List<string> lines)
+        {
+            ParsekFlight.RewatchVisitForLedgerWalksOverrideForTesting = () => inVisit;
+            CareerSaveFixture.Reset();
+            career();
+            var run = new FlightClockRun { ThroughFlightWrapper = true };
+            run.LoadAt(clocks[0]);
+            if (lines != null)
+            {
+                ParsekLog.TestSinkForTesting = line => lines.Add(line);
+                ParsekLog.VerboseOverrideForTesting = true;
+            }
+            var digests = new List<string>();
+            for (int i = 1; i < clocks.Length; i++)
+            {
+                run.Frame(clocks[i]);
+                // The warp exit's walk, through the flight scene's own wrapper.
+                ParsekFlight.RecalculateLedgerAfterWarpExit(clocks[i],
+                    ut => LedgerOrchestrator.RecalculateAndPatchForTimeJump(ut));
+                digests.Add(clocks[i] + " " + Digest(run.Career()));
+            }
+            ParsekLog.TestSinkForTesting = null;
+            return digests;
+        }
+
+        [Fact]
+        public void InARewatchVisit_TheFlightClockWalks_LeaveTheSameCareer_WithTheirVerboseLinesOff()
+        {
+            Action career = () => Career(() =>
+            {
+                Funds(150.0, 500f);
+                Flight("a", Jeb, 100.0, 300.0, KerbalEndState.Recovered);
+                Funds(250.0, 300f);
+                Flight("b", Bill, 350.0, 600.0, KerbalEndState.Recovered);
+            });
+            double[] clocks = { 50, 100, 160, 260, 300, 350, 700 };
+            var normalLines = new List<string>();
+            var quietLines = new List<string>();
+            List<string> normal = FlyRewatch(false, career, clocks, normalLines);
+            List<string> quiet = FlyRewatch(true, career, clocks, quietLines);
+            Assert.Equal(normal, quiet);
+
+            Assert.Contains(normalLines, l => l.Contains("[VERBOSE][Funds]"));
+            Assert.DoesNotContain(quietLines, l => l.Contains("[VERBOSE][Funds]"));
+            // The headline Info lines and one summary per walk still write.
+            Assert.Contains(quietLines, l => l.Contains("[INFO][LedgerOrchestrator] Flight clock reached a committed ledger row"));
+            Assert.Contains(quietLines, l => l.Contains("[INFO][LedgerOrchestrator] Warp exit ledger recalculation complete"));
+            // Each quiet walk is bounded by an Info start and end line (the ledger audit's
+            // walk boundaries, since its Verbose boundaries are off), in that order.
+            foreach (string reason in new[] { "flight-clock", "time-jump", "flight-reservation-release" })
+            {
+                int first = quietLines.FindIndex(l => l.Contains(
+                    "[INFO][LedgerOrchestrator] Mission Rewatch visit: ledger walk starts reason=" + reason + " "));
+                Assert.True(first >= 0, reason);
+                int end = quietLines.FindIndex(first, l => l.Contains(
+                    "[INFO][LedgerOrchestrator] Mission Rewatch visit: ledger walk ended reason=" + reason + " in "));
+                Assert.True(end > first, reason);
+                Assert.DoesNotContain(quietLines.GetRange(first + 1, end - first - 1),
+                    l => l.Contains("Mission Rewatch visit: ledger walk starts"));
+            }
+            int releaseDue = quietLines.FindIndex(l => l.Contains("Kerbal reservation release due:"));
+            Assert.True(releaseDue >= 0 && quietLines[releaseDue + 1].Contains(
+                "ledger walk starts reason=flight-reservation-release"));
+            Assert.DoesNotContain(normalLines, l => l.Contains("Mission Rewatch visit:"));
+            Assert.True(quietLines.Count * 2 < normalLines.Count,
+                "quiet=" + quietLines.Count + " normal=" + normalLines.Count);
+        }
+
+        [Fact]
+        public void TheQuietScope_DropsVerboseOnly_AndNests()
+        {
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            using (ParsekLog.VerboseQuietScope())
+            {
+                ParsekLog.EnterVerboseQuiet();
+                ParsekLog.Verbose("T", "inner verbose");
+                ParsekLog.ExitVerboseQuiet();
+                ParsekLog.Verbose("T", "outer verbose");
+                ParsekLog.VerboseRateLimited("T", "key", "rate limited verbose");
+                ParsekLog.Info("T", "info");
+                ParsekLog.Warn("T", "warn");
+            }
+            ParsekLog.Verbose("T", "after");
+            Assert.Equal(new[] { "[Parsek][INFO][T] info", "[Parsek][WARN][T] warn", "[Parsek][VERBOSE][T] after" }, lines);
+        }
+
+        [Fact]
+        public void TheEndOfARescueFlightInTheStretch_KeepsTheRecalculation()
+        {
+            GameAction[] rows =
+            {
+                Row(GameActionType.KerbalRescue, 50.0),
+                Row(GameActionType.KerbalAssignment, 150.0),
+                Row(GameActionType.FundsEarning, 300.0)
+            };
+            Assert.Equal("end of a rescue flight", Why(rows));
+            Assert.Null(LedgerOrchestrator.WhyCrossingRecalculates(rows, 100.0, 200.0, r => 250.0, r => true));
+            Assert.Null(LedgerOrchestrator.WhyCrossingRecalculates(rows, 100.0, 200.0, r => 90.0, r => true));
+        }
+
+        // ---- real careers ----
+
+        [Theory]
+        [InlineData("C1Career")]
+        [InlineData("C2Career")]
+        [InlineData("C2CareerPostFix")]
+        public void ACommittedCareer_IsTheSameAfterEveryRow(string fixture)
+        {
+            CompareSave(Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "Fixtures", fixture)), everyFrame: false);
+        }
+
+        /// <summary>The same over copies of other saves: PARSEK_CREW_ROW_SAVES, separated by ';'.</summary>
+        [Fact]
+        [Trait("Category", "Manual")]
+        public void NamedSaves_AreTheSameAfterEveryRow()
+        {
+            string saves = Environment.GetEnvironmentVariable("PARSEK_CREW_ROW_SAVES");
+            if (string.IsNullOrEmpty(saves))
+            {
+                output.WriteLine("PARSEK_CREW_ROW_SAVES not set - skipped");
+                return;
+            }
+            foreach (string save in saves.Split(';'))
+                CompareSave(save, everyFrame: true);
+        }
+
+        // Comparing is the slow part: the committed careers are compared at each assignment row,
+        // at the frame after it and at the end.
+        private void CompareSave(string save, bool everyFrame)
+        {
+            CareerSaveFixture.Load(save);
+            double[] clocks = FlightClockRun.ClocksOverTheLedger().ToArray();
+            if (clocks.Length == 0)
+            {
+                output.WriteLine(Path.GetFileName(save) + ": no rows= to cross");
+                return;
+            }
+            int assignments = Ledger.Actions.Count(a => a.Type == GameActionType.KerbalAssignment);
+            var rows = new HashSet<double>(Ledger.Actions.Where(a => a.Type == GameActionType.KerbalAssignment).Select(a => a.UT));
+            var compared = new HashSet<double>(clocks.Where((ut, i) => everyFrame || rows.Contains(ut)
+                || (i > 0 && rows.Contains(clocks[i - 1])) || i == clocks.Length - 1));
+            FlightClockRun run = SameCareer(() => CareerSaveFixture.Load(save), clocks, compared.Contains);
+            output.WriteLine($"{Path.GetFileName(save)}: rows={Ledger.Actions.Count} assignments={assignments} " +
+                $"clocks={clocks.Length} compared={compared.Count} passed={run.Passed.Count} recalculated={run.Recalculated.Count} " +
+                $"released={run.Released.Count} peakMB={Process.GetCurrentProcess().PeakWorkingSet64 >> 20} "
+                + $"heapMB={GC.GetTotalMemory(true) >> 20}");
+        }
+    }
+}

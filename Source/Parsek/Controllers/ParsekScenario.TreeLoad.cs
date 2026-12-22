@@ -58,6 +58,120 @@ namespace Parsek
         }
 
         /// <summary>
+        /// After a cold load restored its trees: the FOLDERS membership of every recording now in
+        /// memory (committed, pending, the pending tree an active restore parked) is carried by
+        /// that recording; only the membership of recordings this build did not load stays
+        /// retained, so a recording deleted later never comes back into a folder. Then the
+        /// folders a player made by hand fold back into the missions' own folders.
+        /// </summary>
+        internal static void HandFolderMembershipToLoadedRecordings()
+        {
+            RecordingTree parked = DropRetainedFolderMembershipOfLoadedRecordings();
+            FoldBackManualFoldersAfterColdLoad(parked);
+        }
+
+        /// <summary>The membership half of <see cref="HandFolderMembershipToLoadedRecordings"/>;
+        /// returns the pending tree an active restore parked (or null).</summary>
+        internal static RecordingTree DropRetainedFolderMembershipOfLoadedRecordings()
+        {
+            var ids = new List<string>();
+            foreach (Recording rec in RecordingFileJanitor.BuildKnownRecordingsForCleanup())
+            {
+                if (rec != null && !string.IsNullOrEmpty(rec.RecordingId))
+                    ids.Add(rec.RecordingId);
+            }
+            RecordingTree parked = PendingTreeSlot.SavedPendingTreeDuringActiveRestore;
+            if (parked != null && parked.Recordings != null)
+                ids.AddRange(parked.Recordings.Keys);
+            GroupHierarchyStore.DropRetainedMembershipOfLoadedRecordings(ids, "cold-load");
+            return parked;
+        }
+
+        /// <summary>
+        /// The Recordings tab has no manual folders (owner ruling 2026-12-09): once the cold load's
+        /// trees and their save membership are in memory, every recording goes back into its
+        /// mission's own folder and the folders a player made by hand are dropped
+        /// (<see cref="ApplyManualFolderFoldBack"/>).
+        /// </summary>
+        internal static void FoldBackManualFoldersAfterColdLoad(RecordingTree parked)
+        {
+            var trees = new List<RecordingTree>();
+            var treeRecordingIds = new HashSet<string>(StringComparer.Ordinal);
+            void AddTree(RecordingTree tree)
+            {
+                if (tree == null || trees.Contains(tree)) return;
+                trees.Add(tree);
+                if (tree.Recordings == null) return;
+                foreach (var rec in tree.Recordings.Values)
+                    if (rec != null && !string.IsNullOrEmpty(rec.RecordingId))
+                        treeRecordingIds.Add(rec.RecordingId);
+            }
+            var committedTrees = RecordingStore.CommittedTrees;
+            for (int i = 0; i < committedTrees.Count; i++)
+                AddTree(committedTrees[i]);
+            AddTree(PendingTreeSlot.PendingTree);
+            AddTree(parked);
+
+            var others = new List<Recording>();
+            var seen = new HashSet<Recording>();
+            foreach (Recording rec in RecordingFileJanitor.BuildKnownRecordingsForCleanup())
+            {
+                if (rec == null || !seen.Add(rec)) continue;
+                if (!string.IsNullOrEmpty(rec.RecordingId) && treeRecordingIds.Contains(rec.RecordingId))
+                    continue;
+                others.Add(rec);
+            }
+            ApplyManualFolderFoldBack(trees, others, "cold-load");
+        }
+
+        /// <summary>
+        /// Folds the folders a player made by hand back into the missions' own folders (owner
+        /// ruling 2026-12-09, <see cref="ManualFolderFoldBack"/>): run once a cold load has every
+        /// tree in memory. <paramref name="trees"/> are every tree in memory,
+        /// <paramref name="otherRecordings"/> the known recordings in none of them. The folders
+        /// a recording this build did not load names, and an inert tree's folders, pass through.
+        /// One Info line when anything changed. It lives here, not on the folder store, so the
+        /// floor-layer store names no tree or model type.
+        /// </summary>
+        internal static ManualFolderFoldBack.Result ApplyManualFolderFoldBack(
+            IEnumerable<RecordingTree> trees,
+            IEnumerable<Recording> otherRecordings,
+            string reason)
+        {
+            var protectedNames = new List<string>(GroupHierarchyStore.CollectRetainedFolderNames());
+            InertRecordingTrees.AddGroupNamesTo(protectedNames);
+            ManualFolderFoldBack.Result result = ManualFolderFoldBack.Apply(
+                trees, otherRecordings, GroupHierarchyStore.groupParents, GroupHierarchyStore.hiddenGroups,
+                protectedNames);
+            if (result.Changed || result.DroppedFolders.Count > 0)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                var names = new List<string>(result.DroppedFolders);
+                string shown = names.Count <= 20
+                    ? string.Join(", ", names.ToArray())
+                    : string.Join(", ", names.GetRange(0, 20).ToArray()) + ", ...";
+                ParsekLog.Info("GroupHierarchy",
+                    $"Manual folders folded back into mission folders reason={reason ?? "<none>"}: " +
+                    $"droppedFolders={result.DroppedFolders.Count.ToString(ic)} " +
+                    $"droppedMemberships={result.DroppedMemberships.ToString(ic)} " +
+                    $"addedMemberships={result.AddedMemberships.ToString(ic)} " +
+                    $"respelledMemberships={result.RespelledMemberships.ToString(ic)} " +
+                    $"droppedNestings={result.DroppedNestings.ToString(ic)} " +
+                    $"addedNestings={result.AddedNestings.ToString(ic)} " +
+                    $"droppedHidden={result.DroppedHidden.ToString(ic)} " +
+                    $"recordingsLeftAsIs={result.RecordingsLeftAsIs.ToString(ic)} " +
+                    $"heldFromMerge={result.HeldFromMerge.ToString(ic)} " +
+                    $"protected={protectedNames.Count.ToString(ic)} folders=[{shown}]");
+            }
+            else
+            {
+                ParsekLog.Verbose("GroupHierarchy",
+                    $"Manual folder fold-back: nothing to fold reason={reason ?? "<none>"}");
+            }
+            return result;
+        }
+
+        /// <summary>
         /// Loads committed recording trees from RECORDING_TREE ConfigNodes. Clears stale
         /// trees, loads each tree and its bulk data, and adds tree recordings to the
         /// committed recordings list for ghost playback.
@@ -85,6 +199,7 @@ namespace Parsek
                 int treeWithSnapshots = 0;
                 int activeTreeCount = 0;
                 int pendingTreeCount = 0;
+                var lostSwitchLinks = new LostSwitchLinkTally();
                 for (int t = 0; t < treeNodes.Length; t++)
                 {
                     var treeNode = treeNodes[t];
@@ -107,6 +222,7 @@ namespace Parsek
 
                     CollectNamedCommittedRecordingIds(treeNode, namedCommittedRecordingIds);
                     var tree = RecordingTree.Load(treeNode);
+                    RecordingGroupStore.ApplyFolderMembershipFromSave(tree, treeNode, node, "committed-tree");
                     // GC-3: a committed tree the schema gate rejected, wholly or in part (T6), is
                     // kept inert and written back verbatim by SaveTreeRecordings (a pass-through,
                     // not a migration); anything else that loaded empty is skipped as before.
@@ -129,6 +245,28 @@ namespace Parsek
                     }
                     LoadRecordingTreesPhaseHydrateSidecars(tree, out int sidecarHydrationFailures, out int syntheticFixtureFailures);
 
+                    // Owner ruling 2026-12-05: a committed recording whose sidecar is there but
+                    // cannot be read (torn by a power loss, locked by another program) sets the
+                    // whole tree aside inert, written back verbatim and read again on the next
+                    // cold load, instead of dropping it from the save for good. Not when the save
+                    // also holds an active or pending node of the same tree: that node restores
+                    // against this committed copy, so the per-recording drop below runs instead.
+                    string unreadableReason = ResolveUnreadableSidecarSetAside(tree, treeNodes, out string unreadableExamples);
+                    if (unreadableReason != null)
+                    {
+                        InertRecordingTrees.SetAside(treeNode, unreadableReason);
+                        int droppedAnnotations = DropAnnotationsOfSetAsideTree(tree);
+                        ParsekLog.Warn("Scenario",
+                            $"LoadRecordingTrees: tree '{tree.TreeName}' id={tree.Id} has committed recording(s) " +
+                            $"whose sidecar could not be read (reason={unreadableReason} " +
+                            $"examples=[{unreadableExamples}]); kept inert, not loaded: its node is written back " +
+                            "verbatim and the next cold load reads it again " +
+                            $"(recordings={tree.Recordings.Count.ToString(CultureInfo.InvariantCulture)} " +
+                            $"hydrationFailures={sidecarHydrationFailures.ToString(CultureInfo.InvariantCulture)} " +
+                            $"annotationsDropped={droppedAnnotations.ToString(CultureInfo.InvariantCulture)})");
+                        continue;
+                    }
+
                     int droppedHydrationFailures = DropFailedSidecarHydrationRecordings(
                         tree,
                         "LoadRecordingTrees");
@@ -145,6 +283,12 @@ namespace Parsek
                     // A tree written before a split moved its parent links names the head for
                     // events on a later segment; point them at the segment that holds them.
                     SplitParentLinks.RepairStaleParents(tree, "LoadRecordingTrees");
+                    // Version 1.0.5 dropped the link from a committed recording to the flight that
+                    // flew its ship on; put it back where no kerbal or Re-Fly offer changes.
+                    lostSwitchLinks.Add(RestoreLostSwitchLinksOnLoad(tree, "LoadRecordingTrees", isCopy: false));
+                    // A recording is never superseded by its own ancestor (the commit refuses that
+                    // mark); one a save already holds would keep the ship from spawning again.
+                    TreeCommitService.ClearAncestorTerminalSpawnSupersedeMarks(tree, null, "LoadRecordingTrees");
 
                     // Phase 8 review-pass-3: deferred co-bubble sweeps
                     // moved out of the per-tree loop. Cross-tree co-bubble
@@ -173,6 +317,7 @@ namespace Parsek
                     $"{treeTotalPoints} points, " +
                     $"{treeTotalOrbitSegments} orbit segments, {treeTotalPartEvents} part events, " +
                     $"{treeWithTrackSections} with track sections, {treeWithSnapshots} with snapshots");
+                LostSwitchLinkRepair.LogSummary("LoadRecordingTrees", lostSwitchLinks, committedTrees.Count);
             }
             InertRecordingTrees.LogLoadSummary();
             NoteLoadDroppedRecordings(namedCommittedRecordingIds, committedTrees);
@@ -191,6 +336,118 @@ namespace Parsek
             if (rec == null) return false;
             if (rec.SidecarLoadFailureReason != "trajectory-missing") return false;
             return rec.Points == null || rec.Points.Count == 0;
+        }
+
+        /// <summary>
+        /// Pure over the hydrated tree: the inert reason
+        /// (<see cref="InertRecordingTrees.UnreadableSidecarReasonPrefix"/> + the first failure
+        /// reason) when at least one COMMITTED recording failed to hydrate with its sidecar
+        /// present but unreadable, else null. Every hydration failure counts except two, which
+        /// keep the load's existing handling: a missing trajectory with no points (the recording
+        /// loads empty with its named hashes and is retried, <see cref="IsSyntheticFixtureSidecarMarker"/>)
+        /// and a never-committed Re-Fly provisional (<c>NotCommitted</c>), which
+        /// <see cref="DropFailedSidecarHydrationRecordings"/> drops for the load sweep as before.
+        /// <paramref name="examples"/> names up to three failing recordings as <c>id:reason</c>.
+        /// </summary>
+        internal static string ClassifyUnreadableCommittedSidecars(RecordingTree tree, out string examples)
+        {
+            examples = "";
+            if (tree == null || tree.Recordings == null || tree.Recordings.Count == 0)
+                return null;
+
+            string firstReason = null;
+            var listed = new List<string>();
+            foreach (KeyValuePair<string, Recording> kvp in tree.Recordings)
+            {
+                Recording rec = kvp.Value;
+                if (rec == null || !rec.SidecarLoadFailed)
+                    continue;
+                if (IsSyntheticFixtureSidecarMarker(rec))
+                    continue;
+                if (rec.MergeState == MergeState.NotCommitted)
+                    continue;
+                string reason = string.IsNullOrEmpty(rec.SidecarLoadFailureReason)
+                    ? "unknown"
+                    : rec.SidecarLoadFailureReason;
+                if (firstReason == null)
+                    firstReason = reason;
+                if (listed.Count < 3)
+                    listed.Add((rec.RecordingId ?? kvp.Key ?? "<no-id>") + ":" + reason);
+            }
+            if (firstReason == null)
+                return null;
+            examples = string.Join(", ", listed.ToArray());
+            return InertRecordingTrees.UnreadableSidecarReasonPrefix + firstReason;
+        }
+
+        /// <summary>
+        /// The set-aside decision of <see cref="LoadRecordingTrees"/> for an unreadable committed
+        /// sidecar: <see cref="ClassifyUnreadableCommittedSidecars"/>, except that a tree whose
+        /// id also names an active (<c>isActive=True</c>) or pending (<c>isPending=True</c>)
+        /// RECORDING_TREE node of the same save is not set aside (returns null, one Warn). Such
+        /// a save was written during a committed-tree restore attempt or a resumed Re-Fly
+        /// session: the active clone restores against the committed original (the attempt
+        /// re-arm, the Re-Fly keep-beside), so the original must load, and an inert node would
+        /// be dropped anyway once the clone commits under the same id. That tree keeps the
+        /// load's per-recording drop of the unreadable recording(s), as before the ruling.
+        /// </summary>
+        internal static string ResolveUnreadableSidecarSetAside(
+            RecordingTree tree, ConfigNode[] treeNodes, out string examples)
+        {
+            string reason = ClassifyUnreadableCommittedSidecars(tree, out examples);
+            if (reason == null)
+                return null;
+            string parkedKind = FindParkedTreeNodeKind(treeNodes, tree.Id);
+            if (parkedKind == null)
+                return reason;
+            ParsekLog.Warn("Scenario",
+                $"LoadRecordingTrees: tree '{tree.TreeName}' id={tree.Id} has committed recording(s) " +
+                $"whose sidecar could not be read (reason={reason} examples=[{examples}]), but the save " +
+                $"also holds the {parkedKind} node of the same tree (a committed-tree restore attempt or a " +
+                "resumed Re-Fly session restores against this copy), so it is not set aside: the " +
+                "unreadable recording(s) are dropped as before");
+            examples = "";
+            return null;
+        }
+
+        /// <summary>
+        /// Pure over the save's RECORDING_TREE nodes: "active" or "pending" when a node of that
+        /// kind carries <paramref name="treeId"/>, else null (also for an empty id).
+        /// </summary>
+        internal static string FindParkedTreeNodeKind(ConfigNode[] treeNodes, string treeId)
+        {
+            if (treeNodes == null || string.IsNullOrEmpty(treeId))
+                return null;
+            for (int i = 0; i < treeNodes.Length; i++)
+            {
+                ConfigNode n = treeNodes[i];
+                if (n == null || !string.Equals(n.GetValue("id"), treeId, StringComparison.Ordinal))
+                    continue;
+                if (IsActiveTreeNode(n))
+                    return "active";
+                if (IsPendingTreeNode(n))
+                    return "pending";
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Forgets the section annotations the hydration of a tree that is then set aside put in
+        /// memory (nothing plays an inert tree). Returns the number of recordings cleared.
+        /// </summary>
+        private static int DropAnnotationsOfSetAsideTree(RecordingTree tree)
+        {
+            int cleared = 0;
+            if (tree?.Recordings == null)
+                return 0;
+            foreach (Recording rec in tree.Recordings.Values)
+            {
+                if (string.IsNullOrEmpty(rec?.RecordingId))
+                    continue;
+                Parsek.Rendering.SectionAnnotationStore.RemoveRecording(rec.RecordingId);
+                cleared++;
+            }
+            return cleared;
         }
 
         internal static int DropFailedSidecarHydrationRecordings(RecordingTree tree, string context)
@@ -253,8 +510,11 @@ namespace Parsek
                 tree.ActiveRecordingId = null;
             }
 
+            // Only the branch points the drop empties go: one already childless (a
+            // debris-only staging) is history.
+            HashSet<string> emptyBeforeDrop = CollectEmptyBranchPointIds(tree);
             int removed = PruneFutureOnlyRecordings(tree, rejectedIds);
-            int removedBranchPoints = RemoveEmptyBranchPoints(tree);
+            int removedBranchPoints = RemoveEmptyBranchPoints(tree, emptyBeforeDrop);
             foreach (Recording rec in tree.Recordings.Values)
             {
                 if (rec == null)

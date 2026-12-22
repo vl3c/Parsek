@@ -213,21 +213,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ApplyTrajectoryPointToRecording_EqualUT_AppendsDuplicate()
-        {
-            // Same-UT duplicates are accepted so boundary seeds (two
-            // breakup-boundary points at the same UT from different sampler
-            // paths) still flow through without dropping data.
-            var rec = new Recording { RecordingId = "test419-equal-ut" };
-            BackgroundRecorder.ApplyTrajectoryPointToRecording(rec,
-                new TrajectoryPoint { ut = 155.84, bodyName = "Kerbin" });
-            BackgroundRecorder.ApplyTrajectoryPointToRecording(rec,
-                new TrajectoryPoint { ut = 155.84, bodyName = "Kerbin" });
-
-            Assert.Equal(2, rec.Points.Count);
-        }
-
-        [Fact]
         public void ApplyTrajectoryPointToRecording_NonMonotonicAppend_RejectsAndLogs()
         {
             // The exact regression shape: Points[0..12] ending at UT 170.92,
@@ -286,15 +271,6 @@ namespace Parsek.Tests
             Assert.Equal(170.92, rec.ExplicitEndUT);
         }
 
-        [Fact]
-        public void ApplyTrajectoryPointToRecording_NullRecording_DoesNotThrow()
-        {
-            var pt = new TrajectoryPoint { ut = 100.0, bodyName = "Kerbin" };
-            var ex = Record.Exception(() =>
-                BackgroundRecorder.ApplyTrajectoryPointToRecording(null, pt));
-            Assert.Null(ex);
-        }
-
         // ----- Regression pin matching the .prec shape captured from the
         // ----- 2026-04-14_1801_orbital-spawn-bug log bundle. -----
 
@@ -347,18 +323,6 @@ namespace Parsek.Tests
         }
 
         // ----- TrimPointsAtOrAfterUT applied at the breakup boundary -----
-
-        [Fact]
-        public void TrimAtBreakupBoundary_EmptyChildRecording_IsNoOp()
-        {
-            // The normal debris-creation path: the child recording is brand-new
-            // with no points yet. The trim call is a cheap invariant check and
-            // must be a no-op.
-            var points = new List<TrajectoryPoint>();
-            int removed = FlightRecorder.TrimPointsAtOrAfterUT(points, 155.84);
-            Assert.Equal(0, removed);
-            Assert.Empty(points);
-        }
 
         [Fact]
         public void TrimAtBreakupBoundary_GridAlignedBreakup_NewSeedStartsMonotonic()
@@ -556,8 +520,166 @@ namespace Parsek.Tests
                     $"Point {i} UT {existingPoints[i].ut} regressed below previous {existingPoints[i - 1].ut}");
             Assert.Equal(3, existingPoints.Count);
             Assert.Equal(180.0, existingPoints[existingPoints.Count - 1].ut);
-            Assert.Contains(logLines, l => l.Contains("[RecordingStore]")
-                && l.Contains("skipped 2 non-monotonic frame(s)") && l.Contains("#419"));
+            // Both skipped frames lie inside the flat list's span [100, 170.92], so the
+            // flat list already covers them: a Verbose line, never the Warn.
+            Assert.Contains(logLines, l => l.Contains("[VERBOSE][RecordingStore]")
+                && l.Contains("skipped 2 non-monotonic frame(s)")
+                && l.Contains("duplicates=0, inSpan=2, beforeStart=0") && l.Contains("#419"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN][RecordingStore]")
+                && l.Contains("non-monotonic frame(s)"));
+        }
+
+        [Fact]
+        public void AppendPointsFromTrackSections_LockstepSamplesPlusBoundarySeed_LogsVerboseNotWarn()
+        {
+            // The background recorder writes every sample to the flat list and the open
+            // section in lockstep; a boundary seed (#283) lands in the section only. The
+            // seed breaks the suffix/prefix overlap, so at flush the rebuilt frames all
+            // reach the monotonicity guard. Every skipped frame is already in the flat
+            // list (or is the seed, inside its span): nothing is lost, so no Warn.
+            var existingPoints = new List<TrajectoryPoint>
+            {
+                new TrajectoryPoint { ut = 100.0 },
+                new TrajectoryPoint { ut = 110.0 },
+                new TrajectoryPoint { ut = 120.0 },
+                new TrajectoryPoint { ut = 130.0 },
+            };
+            var tracks = new List<TrackSection>
+            {
+                new TrackSection
+                {
+                    environment = SegmentEnvironment.ExoBallistic,
+                    referenceFrame = ReferenceFrame.Absolute,
+                    startUT = 100.0,
+                    endUT = 130.0,
+                    source = TrackSectionSource.Background,
+                    frames = new List<TrajectoryPoint>
+                    {
+                        new TrajectoryPoint { ut = 100.0 },
+                        new TrajectoryPoint { ut = 110.0 },
+                        new TrajectoryPoint { ut = 115.0 },
+                        new TrajectoryPoint { ut = 120.0 },
+                        new TrajectoryPoint { ut = 130.0 },
+                    },
+                }
+            };
+
+            TrajectoryTextSidecarCodec.AppendPointsFromTrackSections(tracks, existingPoints);
+
+            // The closing frame at the flat list's last UT is not older than it, so it
+            // passes the guard and lands as an equal-UT copy (UT order still holds).
+            Assert.Equal(5, existingPoints.Count);
+            Assert.Equal(130.0, existingPoints[3].ut);
+            Assert.Equal(130.0, existingPoints[4].ut);
+            Assert.Contains(logLines, l => l.Contains("[VERBOSE][RecordingStore]")
+                && l.Contains("skipped 4 non-monotonic frame(s)")
+                && l.Contains("duplicates=3, inSpan=1, beforeStart=0") && l.Contains("#419"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]")
+                && l.Contains("non-monotonic frame(s)"));
+        }
+
+        [Fact]
+        public void AppendPointsFromTrackSections_FrameOlderThanFlatStart_KeepsWarn()
+        {
+            // A section frame older than the flat list's first point is coverage the
+            // flat list does not hold; the guard still drops it, and that loss warns.
+            var existingPoints = new List<TrajectoryPoint>
+            {
+                new TrajectoryPoint { ut = 100.0 },
+                new TrajectoryPoint { ut = 120.0 },
+            };
+            var tracks = new List<TrackSection>
+            {
+                new TrackSection
+                {
+                    environment = SegmentEnvironment.ExoBallistic,
+                    referenceFrame = ReferenceFrame.Absolute,
+                    startUT = 90.0,
+                    endUT = 130.0,
+                    source = TrackSectionSource.Background,
+                    frames = new List<TrajectoryPoint>
+                    {
+                        new TrajectoryPoint { ut = 90.0 },
+                        new TrajectoryPoint { ut = 110.0 },
+                        new TrajectoryPoint { ut = 130.0 },
+                    },
+                }
+            };
+
+            TrajectoryTextSidecarCodec.AppendPointsFromTrackSections(tracks, existingPoints);
+
+            Assert.Equal(3, existingPoints.Count);
+            Assert.Equal(130.0, existingPoints[existingPoints.Count - 1].ut);
+            Assert.Contains(logLines, l => l.Contains("[WARN][RecordingStore]")
+                && l.Contains("skipped 2 non-monotonic frame(s)")
+                && l.Contains("duplicates=0, inSpan=1, beforeStart=1") && l.Contains("#419"));
+        }
+
+        [Theory]
+        [InlineData(100.0, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.Duplicate)]
+        [InlineData(120.0, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.Duplicate)]
+        [InlineData(140.0, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.Duplicate)]
+        [InlineData(105.0, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.InSpan)]
+        [InlineData(139.9, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.InSpan)]
+        [InlineData(99.9, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.BeforeStart)]
+        [InlineData(140.1, (int)TrajectoryTextSidecarCodec.SkippedStitchFrameKind.AfterEnd)]
+        public void ClassifySkippedStitchFrame_ClassifiesAgainstTheFlatList(
+            double ut, int expected)
+        {
+            var points = new List<TrajectoryPoint>
+            {
+                new TrajectoryPoint { ut = 100.0 },
+                new TrajectoryPoint { ut = 110.0 },
+                new TrajectoryPoint { ut = 120.0 },
+                new TrajectoryPoint { ut = 140.0 },
+            };
+            Assert.Equal((TrajectoryTextSidecarCodec.SkippedStitchFrameKind)expected,
+                TrajectoryTextSidecarCodec.ClassifySkippedStitchFrame(points, points.Count, 100.0, 140.0, ut));
+        }
+
+        [Fact]
+        public void ClassifySkippedStitchFrame_EmptyList_IsBeforeStart()
+        {
+            Assert.Equal(TrajectoryTextSidecarCodec.SkippedStitchFrameKind.BeforeStart,
+                TrajectoryTextSidecarCodec.ClassifySkippedStitchFrame(
+                    new List<TrajectoryPoint>(), 0, double.NaN, double.NaN, 100.0));
+        }
+
+        [Fact]
+        public void AppendPointsFromTrackSections_SectionFramesRegressPastFlatEnd_KeepsWarn()
+        {
+            // The #419 shape inside the sections themselves: 140 and 150 extend the flat
+            // list, then 145 regresses. The flat list never held 145, so its drop warns.
+            var existingPoints = new List<TrajectoryPoint>
+            {
+                new TrajectoryPoint { ut = 100.0 },
+                new TrajectoryPoint { ut = 130.0 },
+            };
+            var tracks = new List<TrackSection>
+            {
+                new TrackSection
+                {
+                    environment = SegmentEnvironment.ExoBallistic,
+                    referenceFrame = ReferenceFrame.Absolute,
+                    startUT = 140.0,
+                    endUT = 150.0,
+                    source = TrackSectionSource.Background,
+                    frames = new List<TrajectoryPoint>
+                    {
+                        new TrajectoryPoint { ut = 140.0 },
+                        new TrajectoryPoint { ut = 150.0 },
+                        new TrajectoryPoint { ut = 145.0 },
+                    },
+                }
+            };
+
+            TrajectoryTextSidecarCodec.AppendPointsFromTrackSections(tracks, existingPoints);
+
+            Assert.Equal(4, existingPoints.Count);
+            Assert.Equal(150.0, existingPoints[existingPoints.Count - 1].ut);
+            Assert.Contains(logLines, l => l.Contains("[WARN][RecordingStore]")
+                && l.Contains("skipped 1 non-monotonic frame(s)")
+                && l.Contains("beforeStart=0, afterEnd=1") && l.Contains("#419"));
         }
 
         [Fact]

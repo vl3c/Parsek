@@ -647,6 +647,8 @@ namespace Parsek.Tests
                 ScienceAwarded = 10f,
                 SubjectMaxValue = 50f
             });
+            // Past the pre-ledger subject seed gate (PreLedgerSubjectSeedTests pins the gate).
+            module.SetPreLedgerSubjectSeed(PreLedgerSubjectSeed.CreateCaptured(null));
 
             KspStatePatcher.PatchPerSubjectScience(module);
 
@@ -816,13 +818,139 @@ namespace Parsek.Tests
             var targets = FacilityStatePatcher.BuildFacilityPatchTargets(
                 current,
                 previouslyPatchedFacilityIds: null,
-                knownFacilityIdsToDefault: new[] { "SpaceCenter/LaunchPad", "SpaceCenter/MissionControl" });
+                knownFacilityIdsToDefault: new[] { "SpaceCenter/LaunchPad", "SpaceCenter/MissionControl" },
+                installLevels: null,
+                installDefaultCount: out _);
 
             Assert.Equal(2, targets.Count);
             Assert.Equal(2, targets["SpaceCenter/MissionControl"].Level);
             Assert.False(targets["SpaceCenter/MissionControl"].Destroyed);
             Assert.Equal(1, targets["SpaceCenter/LaunchPad"].Level);
             Assert.False(targets["SpaceCenter/LaunchPad"].Destroyed);
+        }
+
+        // The two pins above keep level 1 for a facility the install reading does not name
+        // (no install levels passed): a new career's earliest baseline holds level 1 for
+        // every facility, and a baseline captured where no facility was loaded names none,
+        // so level 1 stays the default there. The cases below cover a career Parsek joined
+        // mid-way, where the default is the level the facility had at the install.
+
+        [Fact]
+        public void BuildFacilityPatchTargets_PreviouslyPatchedMissingFacility_DefaultsToInstallLevel()
+        {
+            var install = new Dictionary<string, int>
+            {
+                { "SpaceCenter/LaunchPad", 2 },
+                { "SpaceCenter/MissionControl", 3 }
+            };
+
+            int installDefaults;
+            var targets = FacilityStatePatcher.BuildFacilityPatchTargets(
+                currentFacilities: null,
+                previouslyPatchedFacilityIds: new[] { "SpaceCenter/LaunchPad", "SpaceCenter/Runway" },
+                knownFacilityIdsToDefault: null,
+                installLevels: install,
+                installDefaultCount: out installDefaults);
+
+            Assert.Equal(2, targets.Count);
+            Assert.Equal(2, targets["SpaceCenter/LaunchPad"].Level);
+            Assert.False(targets["SpaceCenter/LaunchPad"].Destroyed);
+            // Not in the install reading: today's default.
+            Assert.Equal(1, targets["SpaceCenter/Runway"].Level);
+            Assert.Equal(1, installDefaults);
+        }
+
+        [Fact]
+        public void BuildFacilityPatchTargets_TombstonedFacility_DefaultsToInstallLevel_WalkStateWins()
+        {
+            var install = new Dictionary<string, int>
+            {
+                { "SpaceCenter/LaunchPad", 2 },
+                { "SpaceCenter/MissionControl", 2 }
+            };
+            var current = new Dictionary<string, FacilitiesModule.FacilityState>
+            {
+                {
+                    "SpaceCenter/MissionControl",
+                    new FacilitiesModule.FacilityState { Level = 3, Destroyed = false }
+                }
+            };
+
+            int installDefaults;
+            var targets = FacilityStatePatcher.BuildFacilityPatchTargets(
+                current,
+                previouslyPatchedFacilityIds: null,
+                knownFacilityIdsToDefault: new[] { "SpaceCenter/LaunchPad", "SpaceCenter/MissionControl" },
+                installLevels: install,
+                installDefaultCount: out installDefaults);
+
+            Assert.Equal(2, targets["SpaceCenter/LaunchPad"].Level);
+            Assert.Equal(3, targets["SpaceCenter/MissionControl"].Level);
+            Assert.Equal(1, installDefaults);
+        }
+
+        [Fact]
+        public void ResolveDefaultFacilityLevel_ClampsAndFallsBack()
+        {
+            var install = new Dictionary<string, int> { { "A", 7 }, { "B", 0 }, { "C", 2 } };
+            bool fromInstall;
+            Assert.Equal(3, FacilityStatePatcher.ResolveDefaultFacilityLevel("A", install, out fromInstall));
+            Assert.True(fromInstall);
+            Assert.Equal(1, FacilityStatePatcher.ResolveDefaultFacilityLevel("B", install, out fromInstall));
+            Assert.Equal(2, FacilityStatePatcher.ResolveDefaultFacilityLevel("C", install, out fromInstall));
+            Assert.Equal(1, FacilityStatePatcher.ResolveDefaultFacilityLevel("D", install, out fromInstall));
+            Assert.False(fromInstall);
+            Assert.Equal(1, FacilityStatePatcher.ResolveDefaultFacilityLevel("A", null, out fromInstall));
+            Assert.False(fromInstall);
+        }
+
+        [Fact]
+        public void MidCareerInstall_UpgradeRowCutOff_PatchTargetIsInstallLevelNotLevelOne()
+        {
+            // Install: Launch Pad at level 2 (norm 0.5), Mission Control at level 1. After the
+            // install the player upgrades the pad 2 -> 3 at UT 500. A walk cut before that
+            // row (a rewind) holds no pad state, so the pad defaults: to 2, its install level.
+            var installBaseline = new GameStateBaseline { ut = 100.0 };
+            installBaseline.facilityLevels["SpaceCenter/LaunchPad"] = 0.5f;
+            installBaseline.facilityLevels["SpaceCenter/MissionControl"] = 0f;
+            var laterBaseline = new GameStateBaseline { ut = 900.0 };
+            laterBaseline.facilityLevels["SpaceCenter/LaunchPad"] = 1f;
+            GameStateStore.AddBaseline(laterBaseline);
+            GameStateStore.AddBaseline(installBaseline);
+
+            LedgerOrchestrator.Initialize();
+            LedgerOrchestrator.ApplyFacilityInstallLevels();
+            var module = LedgerOrchestrator.Facilities;
+            module.Reset();
+            var row = new GameAction
+            {
+                UT = 500.0,
+                Type = GameActionType.FacilityUpgrade,
+                FacilityId = "SpaceCenter/LaunchPad",
+                ToLevel = 3
+            };
+
+            Assert.Contains(logLines, l => l.Contains("FacilityInstallLevels: 2 facility level(s)")
+                && l.Contains("1 above level 1"));
+
+            // Full walk: the row applies, from the install level.
+            logLines.Clear();
+            module.ProcessAction(row);
+            Assert.Equal(3, module.GetFacilityLevel("SpaceCenter/LaunchPad"));
+            Assert.Contains(logLines, l => l.Contains("[Facilities]")
+                && l.Contains("facility=SpaceCenter/LaunchPad") && l.Contains("fromLevel=2"));
+
+            // Cutoff walk before the row: nothing walked, the patch defaults to the install level.
+            module.Reset();
+            int installDefaults;
+            var targets = FacilityStatePatcher.BuildFacilityPatchTargets(
+                module.GetAllFacilities(),
+                previouslyPatchedFacilityIds: new[] { "SpaceCenter/LaunchPad" },
+                knownFacilityIdsToDefault: null,
+                installLevels: module.GetInstallLevels(),
+                installDefaultCount: out installDefaults);
+            Assert.Equal(2, targets["SpaceCenter/LaunchPad"].Level);
+            Assert.Equal(2, module.GetFacilityLevel("SpaceCenter/LaunchPad"));
         }
 
         [Fact]
@@ -991,6 +1119,116 @@ namespace Parsek.Tests
 
             Assert.False(GameStateRecorder.SuppressResourceEvents);
             Assert.False(GameStateRecorder.IsReplayingActions);
+        }
+
+        // ================================================================
+        // PatchAll / ApplyRecalculatedStateToKsp - per-step isolation
+        // ================================================================
+
+        [Fact]
+        public void RunPatchStep_LogsAThrowWithTheStepName_AndReturnsFalse()
+        {
+            var failed = new List<string>();
+            bool ran = false;
+
+            Assert.True(KspStatePatcher.RunPatchStep("KspStatePatcher", "ok-step", failed, () => ran = true));
+            Assert.False(KspStatePatcher.RunPatchStep("KspStatePatcher", "bad-step", failed,
+                () => throw new InvalidOperationException("boom")));
+
+            Assert.True(ran);
+            Assert.Equal(new[] { "bad-step" }, failed.ToArray());
+            Assert.Contains(logLines, l => l.Contains("[WARN][KspStatePatcher]")
+                && l.Contains("Patch step 'bad-step' threw InvalidOperationException: boom; continuing with the next step"));
+            Assert.DoesNotContain(logLines, l => l.Contains("'ok-step'"));
+        }
+
+        // catches: one step that throws aborting PatchAll, which left facilities, milestones,
+        // contracts and strategies unpatched for the session (a half-patched stock state).
+        [Fact]
+        public void PatchAll_APoolsStepThatThrows_StillPatchesEveryLaterStep()
+        {
+            var reached = new List<string>();
+            KspStatePatcher.PatchStepFaultForTesting = step =>
+            {
+                reached.Add(step);
+                if (step == "pools") throw new InvalidOperationException("injected pools fault");
+            };
+
+            KspStatePatcher.PatchAll(new ScienceModule(), new FundsModule(), new ReputationModule(),
+                new MilestonesModule(), new FacilitiesModule());
+
+            Assert.Equal(new[] { "readback-guard", "pools", "facilities", "milestones", "contracts" }, reached.ToArray());
+            Assert.Contains(logLines, l => l.Contains("[WARN][KspStatePatcher]")
+                && l.Contains("Patch step 'pools' threw InvalidOperationException: injected pools fault"));
+            Assert.Contains(logLines, l => l.Contains("[WARN][KspStatePatcher]")
+                && l.Contains("PatchAll finished with 1 failed step(s): [pools]"));
+            Assert.Contains(logLines, l => l.Contains("[KspStatePatcher]") && l.Contains("PatchAll complete"));
+            // The pools body never ran; the suppression scope still closed.
+            Assert.DoesNotContain(logLines, l => l.Contains("PatchFunds: Funding.Instance is null"));
+            Assert.False(GameStateRecorder.SuppressResourceEvents);
+            Assert.False(GameStateRecorder.IsReplayingActions);
+        }
+
+        [Fact]
+        public void PatchAll_AFacilitiesStepThatThrows_KeepsThePoolsItAlreadyPatched()
+        {
+            KspStatePatcher.PatchStepFaultForTesting = step =>
+            {
+                if (step == "facilities") throw new InvalidOperationException("injected facilities fault");
+            };
+
+            KspStatePatcher.PatchAll(new ScienceModule(), new FundsModule(), new ReputationModule(),
+                new MilestonesModule(), new FacilitiesModule());
+
+            Assert.Contains(logLines, l => l.Contains("PatchFunds: Funding.Instance is null"));
+            Assert.Contains(logLines, l => l.Contains("[WARN][KspStatePatcher]")
+                && l.Contains("PatchAll finished with 1 failed step(s): [facilities]"));
+        }
+
+        [Fact]
+        public void PatchAll_AContractsStepThatThrowsBeforeItsClock_SkipsStrategiesWithAWarn()
+        {
+            var reached = new List<string>();
+            KspStatePatcher.PatchStepFaultForTesting = step =>
+            {
+                reached.Add(step);
+                if (step == "contracts") throw new InvalidOperationException("injected contracts fault");
+            };
+
+            KspStatePatcher.PatchAll(new ScienceModule(), new FundsModule(), new ReputationModule(),
+                new MilestonesModule(), new FacilitiesModule(), strategies: new StrategiesModule());
+
+            Assert.DoesNotContain("strategies", reached);
+            Assert.Contains(logLines, l => l.Contains("[WARN][KspStatePatcher]")
+                && l.Contains("strategies patch skipped: the committed-row clock did not resolve"));
+        }
+
+        // catches: a throw in the first stock write of a recalculation (the roster) skipping the
+        // pools, facilities, milestones, contracts and the hire / rescue / dismissal passes.
+        [Fact]
+        public void RecalculateAndPatch_ARosterStepThatThrows_StillRunsEveryLaterStep()
+        {
+            LedgerOrchestrator.Initialize();
+            var reached = new List<string>();
+            KspStatePatcher.PatchStepFaultForTesting = step =>
+            {
+                reached.Add(step);
+                if (step == "roster") throw new InvalidOperationException("injected roster fault");
+            };
+
+            LedgerOrchestrator.RecalculateAndPatch();
+
+            Assert.Contains("patch-all", reached);
+            Assert.Contains("pools", reached);
+            Assert.Contains("hires", reached);
+            Assert.Contains("rescues", reached);
+            Assert.Contains("dismissals", reached);
+            Assert.True(reached.IndexOf("roster") < reached.IndexOf("patch-all"));
+            Assert.Contains(logLines, l => l.Contains("[WARN][LedgerOrchestrator]")
+                && l.Contains("Patch step 'roster' threw InvalidOperationException: injected roster fault"));
+            Assert.Contains(logLines, l => l.Contains("[WARN][LedgerOrchestrator]")
+                && l.Contains("RecalculateAndPatch: 1 stock patch step(s) failed: [roster]"));
+            Assert.Contains(logLines, l => l.Contains("[KspStatePatcher]") && l.Contains("PatchAll complete"));
         }
 
         [Fact]

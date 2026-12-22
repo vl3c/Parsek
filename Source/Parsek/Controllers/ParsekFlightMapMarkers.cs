@@ -14,7 +14,7 @@ namespace Parsek
     /// markers (ParsekTrackingStation). Icon, label, hover and click handling live in
     /// MapMarkerRenderer, shared with the Tracking Station.
     /// </summary>
-    internal class ParsekFlightMapMarkers
+    internal partial class ParsekFlightMapMarkers
     {
         private readonly ParsekFlight flight;
 
@@ -42,76 +42,43 @@ namespace Parsek
         // GhostOrbitLinePatch reads from the same source to keep the stock icon suppressed
         // through the same window, so both the labeled marker and the stock icon agree.
 
-        // Cached waypoint indices and body lookup for trajectory-derived map marker positions (Bug A fix)
+        // Cached waypoint indices for trajectory-derived map marker positions (Bug A fix), keyed by
+        // committed index and cleared on a reindex.
         private readonly Dictionary<int, int> mapMarkerCachedIndices = new Dictionary<int, int>();
-        private readonly Dictionary<string, CelestialBody> bodyCache = new Dictionary<string, CelestialBody>();
+
+        // The plain-icon position: the one resolver the Tracking Station reads too.
+        private readonly GhostMapPlacementResolver placementResolver;
+        // Loop turn-back bodies per committed index (todo LOOP-BODY-FIXED-PHASE-MISMATCH).
+        private readonly LoopTurnBackBodiesCache markerLoopTurnBackCache =
+            new LoopTurnBackBodiesCache();
 
         internal ParsekFlightMapMarkers(ParsekFlight flight)
         {
             this.flight = flight;
-        }
-
-        internal enum MapMarkerPositionFailureReason
-        {
-            None,
-            BadRecordingIndex,
-            NoTrajectoryPoints,
-            OutsideTimeRange,
-            MissingBody,
-
-            /// <summary>
-            /// The UT falls in a RELATIVE-frame TrackSection with no body-fixed shadow, so no
-            /// body-fixed (lat, lon, alt) triple exists for it. Refusing is mandatory: in a
-            /// RELATIVE section those three fields are anchor-local METRE OFFSETS, and feeding
-            /// them to <c>CelestialBody.GetWorldSurfacePosition</c> puts the marker deep inside
-            /// the planet (the CLAUDE.md "Rotation / world frame" footgun).
-            /// </summary>
-            RelativeFrameWithoutBodyFixed
+            placementResolver = new GhostMapPlacementResolver(
+                "GhostMap", "Map marker", "map-marker-", TryReadPositionedGhostMesh);
         }
 
         /// <summary>
-        /// Which sample list answers a body-fixed (lat, lon, alt) read at one UT, per the
-        /// section's <see cref="ReferenceFrame"/>. Mirrors the polyline builder's
-        /// <c>ResolveSourceListForSection</c> policy exactly: Absolute walks the recording's own
-        /// points, a Relative section walks its body-fixed shadow, and a Relative section WITHOUT
-        /// one refuses rather than reading metre offsets as geographic coordinates.
+        /// The flight rule for the 3D model, handed to the placement resolver: a visible ghost
+        /// model whose transform is not parked at the world origin. A model the engine drives
+        /// by orbit while it is hidden keeps its transform at (0,0,0) (the FloatingOrigin
+        /// #245/#247 artifact), which would pin the marker to the map centre.
         /// </summary>
-        internal enum MapMarkerFrameSource
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private bool TryReadPositionedGhostMesh(int recordingIndex, out Vector3d worldPos, out int positionedFrame)
         {
-            FlatPoints,
-            SectionBodyFixedFrames,
-            RelativeUnresolved
-        }
-
-        /// <summary>
-        /// PURE frame dispatch for the map-marker position read. Returns which list to sample and,
-        /// for <see cref="MapMarkerFrameSource.SectionBodyFixedFrames"/>, that list. A recording
-        /// with no TrackSections, or a UT outside every section, keeps the flat-points path
-        /// (byte-identical to the pre-2026-09-08 behaviour, which is what every Absolute-only
-        /// recording is). xUnit-testable: no Unity or KSP call.
-        /// </summary>
-        internal static MapMarkerFrameSource ResolveMapMarkerFrameSource(
-            List<TrackSection> sections, double ut, out List<TrajectoryPoint> source)
-        {
-            source = null;
-            if (sections == null || sections.Count == 0)
-                return MapMarkerFrameSource.FlatPoints;
-
-            int idx = TrajectoryMath.FindTrackSectionForUT(sections, ut);
-            if (idx < 0)
-                return MapMarkerFrameSource.FlatPoints;
-
-            TrackSection section = sections[idx];
-            if (section.referenceFrame != ReferenceFrame.Relative)
-                return MapMarkerFrameSource.FlatPoints;
-
-            if (section.bodyFixedFrames != null && section.bodyFixedFrames.Count > 0)
-            {
-                source = section.bodyFixedFrames;
-                return MapMarkerFrameSource.SectionBodyFixedFrames;
-            }
-
-            return MapMarkerFrameSource.RelativeUnresolved;
+            worldPos = Vector3d.zero;
+            positionedFrame = -1;
+            if (!flight.Engine.ghostStates.TryGetValue(recordingIndex, out GhostPlaybackState state)
+                || state == null || state.ghost == null || !state.ghost.activeSelf)
+                return false;
+            Vector3 position = state.ghost.transform.position;
+            if (position.sqrMagnitude <= 1f)
+                return false;
+            worldPos = position;
+            positionedFrame = state.positionedFrame;
+            return true;
         }
 
         internal struct MapMarkerSummary
@@ -184,10 +151,19 @@ namespace Parsek
                 2.0);
         }
 
-        public void DrawMapMarkers()
+        /// <param name="parsekWindowUnderPress">The id of the Parsek window under this event's
+        /// MouseDown, or -1: such a press belongs to the window, so no marker takes it.</param>
+        public void DrawMapMarkers(int parsekWindowUnderPress = -1)
         {
+            if (IsMarkerClickBlockedByGhostMarkerMenu())
+                return;
+            if (IsMarkerClickBlockedByParsekWindow(parsekWindowUnderPress))
+                return;
+
             bool isMapView = MapView.MapIsEnabled;
             var summary = new MapMarkerSummary { IsMapView = isMapView };
+            // The model rule reads a ghost model only on the frame the engine placed it.
+            int markerFrame = Time.frameCount;
 
             // Resolve camera for current view; bail if unavailable
             if (isMapView)
@@ -232,6 +208,7 @@ namespace Parsek
                 LogMapMarkerSummary(summary);
                 return;
             }
+            markerLoopTurnBackCache.BeginFrame();
 
             // First pass: find the highest active index per chain
             chainTipIndexBuffer.Clear();
@@ -349,7 +326,7 @@ namespace Parsek
                     for (int hi = 0; hi < overlapHeadUtBuffer.Count; hi++)
                     {
                         var (cycle, headUT) = overlapHeadUtBuffer[hi];
-                        if (DrawOneOverlapInstanceMarker(kvp.Key, committed, headUT, cycle))
+                        if (DrawOneOverlapInstanceMarker(kvp.Key, committed, headUT, cycle, currentUT))
                             instancesDrawn++;
                     }
                     summary.Drawn += instancesDrawn;
@@ -393,7 +370,7 @@ namespace Parsek
                         currentUT, flight.Engine.CurrentLoopUnits,
                         out double boundarySecondaryUT, out long boundarySecondaryCycle)
                     && DrawOneOverlapInstanceMarker(
-                        kvp.Key, committed, boundarySecondaryUT, boundarySecondaryCycle))
+                        kvp.Key, committed, boundarySecondaryUT, boundarySecondaryCycle, currentUT))
                 {
                     summary.Drawn++;
                 }
@@ -527,11 +504,13 @@ namespace Parsek
                 }
                 Vector3 markerPos;
                 bool markerRidesPolyline = false;
-                bool meshPositioned = meshActive && state.ghost.transform.position.sqrMagnitude > 1f
-                    && !polylinePhase;
+                // Today's flight rule, owned by the placement resolver: the positioned ghost model
+                // wins unless the polyline owns the phase.
+                bool meshPositioned = placementResolver.TryResolveMeshPose(
+                    kvp.Key, meshPoseAllowed: !polylinePhase, currentFrame: markerFrame, out Vector3d meshPose);
                 if (meshPositioned)
                 {
-                    markerPos = state.ghost.transform.position;
+                    markerPos = (Vector3)meshPose;
                     decPosSource = "mesh";
                 }
                 else
@@ -568,28 +547,40 @@ namespace Parsek
                         GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
                             kvp.Key, currentUT, sampleUT, flight.Engine.CurrentLoopUnits);
 
-                    if (!TryComputeGhostWorldPosition(
-                            kvp.Key,
-                            committed,
-                            sampleUT,
-                            out markerPos,
-                            out MapMarkerPositionFailureReason failureReason,
-                            markerBodyFixedShift))
-                    {
-                        summary.PositionFailure++;
-                        if (failureReason == MapMarkerPositionFailureReason.MissingBody)
-                            summary.MissingBody++;
-                        decOutcome = MapRenderTrace.MarkerOutcome.SkippedPositionFail;
-                        EmitMarkerDecision();
-                        continue;
-                    }
+                    // Loop turn-back: a looping recording's body-fixed stretch on an orbit-only
+                    // body is turned back by the replay offset, as the flight positioner draws it.
+                    LoopTurnBack markerTurnBack =
+                        GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                            kvp.Key, currentUT, sampleUT, committed,
+                            flight.Engine.CurrentLoopUnits, markerLoopTurnBackCache);
+
+                    bool placed = TryComputeGhostWorldPosition(
+                        kvp.Key,
+                        committed,
+                        sampleUT,
+                        out markerPos,
+                        out GhostMapPlacementResolver.PlacementRefusal refusal,
+                        markerBodyFixedShift,
+                        markerTurnBack);
 
                     // Ride the conic-anchored polyline: while the trajectory polyline owns this phase, the
                     // labeled marker (icon + label) sits ON the drawn burn line instead of the body-fixed
                     // head, which is ~96 deg off the loiter/hyperbola conics under the loop shift. Samples
                     // the same per-frame drawn points the line uses, so it matches exactly; a no-op outside
-                    // an anchored leg or when the leg was not drawn this frame.
-                    bool rideAttempted = polylinePhase && kvp.Key < committed.Count;
+                    // an anchored leg or when the leg was not drawn this frame. A refused placement still
+                    // rides where the resolver allows it (the polyline draws a frameless orbit checkpoint
+                    // stretch through its conic gap fill, as the Tracking Station marker rides it).
+                    bool rideAttempted = kvp.Key < committed.Count
+                        && GhostMapPlacementResolver.ShouldAttemptPolylineRide(placed, refusal, polylinePhase);
+                    if (!placed && !rideAttempted)
+                    {
+                        summary.PositionFailure++;
+                        if (refusal == GhostMapPlacementResolver.PlacementRefusal.MissingBody)
+                            summary.MissingBody++;
+                        decOutcome = MapRenderTrace.MarkerOutcome.SkippedPositionFail;
+                        EmitMarkerDecision();
+                        continue;
+                    }
                     if (rideAttempted
                         && Parsek.Display.GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline(
                             committed[kvp.Key].RecordingId, sampleUT, out Vector3 onLineMarkerPos,
@@ -604,6 +595,22 @@ namespace Parsek
                                 "pidless-polyline-ride." + committed[kvp.Key].RecordingId,
                                 "PID-less marker rides its own polyline: rec=" + kvp.Key
                                     + " recId=" + committed[kvp.Key].RecordingId);
+                        if (!placed)
+                            ParsekLog.VerboseRateLimited(
+                                "GhostMap",
+                                "refused-polyline-ride." + committed[kvp.Key].RecordingId,
+                                "Map marker rides the polyline over a refused placement: rec=" + kvp.Key
+                                    + " recId=" + committed[kvp.Key].RecordingId
+                                    + " reason=" + GhostMapPlacementResolver.DescribeRefusal(refusal));
+                    }
+                    else if (!placed)
+                    {
+                        summary.PositionFailure++;
+                        if (refusal == GhostMapPlacementResolver.PlacementRefusal.MissingBody)
+                            summary.MissingBody++;
+                        decOutcome = MapRenderTrace.MarkerOutcome.SkippedPositionFail;
+                        EmitMarkerDecision();
+                        continue;
                     }
                 }
 
@@ -612,10 +619,11 @@ namespace Parsek
                 // not the array index (which may shuffle when recordings are added/removed).
                 string markerKey = kvp.Key < committed.Count ? committed[kvp.Key].RecordingId : null;
                 VesselType vtype = kvp.Key < committed.Count
-                    ? GhostMapPresence.ResolveVesselType(committed[kvp.Key].VesselSnapshot)
+                    ? GhostMapPresence.ResolveVesselType(committed[kvp.Key].VesselSnapshot, committed[kvp.Key].RecordingId)
                     : VesselType.Ship;
                 Color markerColor = GetGhostMarkerColorForType(vtype);
-                DrawMapMarkerAt(markerPos, markerKey, ghostName, markerColor, vtype);
+                DrawMapMarkerAt(markerPos, markerKey, ghostName, markerColor, vtype,
+                    kvp.Key, kvp.Key < committed.Count ? committed[kvp.Key].RecordingId : null);
                 summary.Drawn++;
                 // Review MINOR-1 dedup input: remember which CHAINS drew a labeled marker this frame
                 // so the ghost-less fallback below never adds a second one for the same chain.
@@ -784,10 +792,11 @@ namespace Parsek
                             MapRenderTrace.MarkerRideReason.FallbackHeadOutsideLegs, "polyline", effUT);
                         continue;
                     }
-                    VesselType ghostlessType = GhostMapPresence.ResolveVesselType(rec.VesselSnapshot);
+                    VesselType ghostlessType = GhostMapPresence.ResolveVesselType(rec.VesselSnapshot, rec.RecordingId);
                     DrawMapMarkerAt(
                         onLinePos, rec.RecordingId, rec.VesselName ?? "Ghost",
-                        GetGhostMarkerColorForType(ghostlessType), ghostlessType);
+                        GetGhostMarkerColorForType(ghostlessType), ghostlessType,
+                        ri, rec.RecordingId);
                     summary.Drawn++;
                     EmitGhostlessDecision(rec, ri, MapRenderTrace.MarkerOutcome.DrawnNonProto,
                         MapRenderTrace.MarkerRideReason.RodeLeg, "polyline", effUT);
@@ -827,7 +836,8 @@ namespace Parsek
         /// label is the shared mission name for all N (they ARE the same mission).
         /// </summary>
         private bool DrawOneOverlapInstanceMarker(
-            int recordingIndex, IReadOnlyList<Recording> committed, double headUT, long cycle)
+            int recordingIndex, IReadOnlyList<Recording> committed, double headUT, long cycle,
+            double currentUT)
         {
             if (committed == null || recordingIndex < 0 || recordingIndex >= committed.Count)
                 return false;
@@ -846,16 +856,26 @@ namespace Parsek
                 return false;
             }
 
-            // Body-fixed head for the instance; skip on failure (out-of-window / between legs).
-            if (!TryComputeGhostWorldPosition(
-                    recordingIndex, committed, headUT, out Vector3 markerPos, out _))
+            // Body-fixed head for the instance at its own head UT, turned back by the copy's own
+            // loop offset as the Tracking Station's overlap marker turns it; skip on failure
+            // (out-of-window / between legs), except where the resolver lets a refusal ride the
+            // line (an orbit checkpoint stretch the polyline draws through its conic gap fill).
+            // The instance always rides.
+            if (!mapMarkerCachedIndices.TryGetValue(recordingIndex, out int cachedIdx))
+                cachedIdx = -1;
+            bool placed = TryResolveOverlapInstanceHead(
+                placementResolver, committed, recordingIndex, headUT, currentUT,
+                flight.Engine.CurrentLoopUnits, markerLoopTurnBackCache, ref cachedIdx,
+                out GhostMapPlacementResolver.GhostMapPlacement placement);
+            mapMarkerCachedIndices[recordingIndex] = cachedIdx;
+            if (!placed
+                && !GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(placement.Refusal, true))
                 return false;
 
             // Ride the SINGLE shared polyline at this instance's head; never draw off-line.
             if (!Parsek.Display.GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline(
-                    rec.RecordingId, headUT, out Vector3 onLinePos))
+                    rec.RecordingId, headUT, out Vector3 markerPos))
                 return false;
-            markerPos = onLinePos;
 
             // Per-instance key (hover-collision fix): distinct keys, identical labels are fine
             // (MapMarkerRenderer keys hover/sticky on markerKey, not the label).
@@ -863,9 +883,10 @@ namespace Parsek
                 ? null
                 : rec.RecordingId + "#" + cycle.ToString(System.Globalization.CultureInfo.InvariantCulture);
             string label = rec.VesselName ?? "Ghost";
-            VesselType vtype = GhostMapPresence.ResolveVesselType(rec.VesselSnapshot);
+            VesselType vtype = GhostMapPresence.ResolveVesselType(rec.VesselSnapshot, rec.RecordingId);
             Color markerColor = GetGhostMarkerColorForType(vtype);
-            DrawMapMarkerAt(markerPos, markerKey, label, markerColor, vtype);
+            DrawMapMarkerAt(markerPos, markerKey, label, markerColor, vtype,
+                recordingIndex, rec.RecordingId);
 
             // Throttle key is per-RECORDING (rec.RecordingId), NOT the per-cycle markerKey: at high
             // time warp the overlap cycle index advances every frame, so a per-cycle key yields a fresh
@@ -882,104 +903,69 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Computes a ghost's world position from trajectory data when the ghost mesh is hidden.
-        /// Uses InterpolatePoints for smooth movement between recorded trajectory points.
-        /// Returns false if the recording is out of UT range or has no trajectory data.
+        /// The head placement of one per-launch overlap copy: the plain-icon resolver at the
+        /// copy's own <paramref name="headUT"/>, with the copy's loop turn-back
+        /// (<see cref="GhostPlaybackLogic.ResolveSampleLoopTurnBack"/>: offset
+        /// <c>liveUT - headUT</c> over the replay set's bodies), the call the Tracking Station's
+        /// overlap marker makes, so a looped ground-ending predicted tail is turned with the
+        /// planet in both scenes. Pure apart from the resolver's body reads.
+        /// </summary>
+        internal static bool TryResolveOverlapInstanceHead(
+            GhostMapPlacementResolver resolver,
+            IReadOnlyList<Recording> committed,
+            int recordingIndex,
+            double headUT,
+            double liveUT,
+            GhostPlaybackLogic.LoopUnitSet units,
+            LoopTurnBackBodiesCache turnBackCache,
+            ref int cachedIndex,
+            out GhostMapPlacementResolver.GhostMapPlacement placement)
+        {
+            placement = default(GhostMapPlacementResolver.GhostMapPlacement);
+            Recording rec = committed != null && recordingIndex >= 0 && recordingIndex < committed.Count
+                ? committed[recordingIndex]
+                : null;
+            if (resolver == null || rec == null)
+            {
+                placement.Refusal = GhostMapPlacementResolver.PlacementRefusal.RecordingNull;
+                return false;
+            }
+            LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                recordingIndex, liveUT, headUT, committed, units, turnBackCache);
+            return resolver.TryResolve(
+                rec, recordingIndex, headUT, 0.0, ref cachedIndex, out placement, turnBack);
+        }
+
+        /// <summary>
+        /// The plain icon's trajectory position for a committed recording at
+        /// <paramref name="ut"/>, read from <see cref="GhostMapPlacementResolver"/> (the rules
+        /// the Tracking Station reads too) with this scene's per-recording waypoint cache.
+        /// False with the refusal when no placement exists at the UT.
         /// </summary>
         private bool TryComputeGhostWorldPosition(
             int recordingIndex,
             IReadOnlyList<Recording> committed,
             double ut,
             out Vector3 worldPos,
-            out MapMarkerPositionFailureReason failureReason,
-            double bodyFixedShiftSeconds = 0.0)
+            out GhostMapPlacementResolver.PlacementRefusal refusal,
+            double bodyFixedShiftSeconds = 0.0,
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             worldPos = Vector3.zero;
-            failureReason = MapMarkerPositionFailureReason.None;
-            if (committed == null || recordingIndex < 0 || recordingIndex >= committed.Count)
-            {
-                failureReason = MapMarkerPositionFailureReason.BadRecordingIndex;
-                return false;
-            }
-
-            var rec = committed[recordingIndex];
-            if (rec.Points == null || rec.Points.Count == 0)
-            {
-                failureReason = MapMarkerPositionFailureReason.NoTrajectoryPoints;
-                return false;
-            }
-            if (ut < rec.StartUT || ut > rec.EndUT)
-            {
-                failureReason = MapMarkerPositionFailureReason.OutsideTimeRange;
-                return false;
-            }
-
-            // RELATIVE-frame dispatch: rec.Points in a Relative section carries anchor-local
-            // METRE OFFSETS in latitude/longitude/altitude, so reading them geographically puts
-            // the marker inside the planet. Use the section's body-fixed shadow when it has one,
-            // and refuse otherwise - the marker is a fallback affordance, so no marker beats a
-            // marker at a fabricated position (the same "retire, never clamp" rule the
-            // parent-anchored playback path follows).
-            MapMarkerFrameSource frameSource = ResolveMapMarkerFrameSource(
-                rec.TrackSections, ut, out List<TrajectoryPoint> sectionSource);
-            if (frameSource == MapMarkerFrameSource.RelativeUnresolved)
-            {
-                failureReason = MapMarkerPositionFailureReason.RelativeFrameWithoutBodyFixed;
-                return false;
-            }
-            List<TrajectoryPoint> samples =
-                frameSource == MapMarkerFrameSource.SectionBodyFixedFrames
-                    ? sectionSource
-                    : rec.Points;
-
-            int cachedIdx;
-            if (!mapMarkerCachedIndices.TryGetValue(recordingIndex, out cachedIdx))
+            Recording rec = committed != null && recordingIndex >= 0 && recordingIndex < committed.Count
+                ? committed[recordingIndex]
+                : null;
+            if (!mapMarkerCachedIndices.TryGetValue(recordingIndex, out int cachedIdx))
                 cachedIdx = -1;
-            // The cached index indexes rec.Points; a per-section list is a different array, so
-            // start cold for it and do not write the section-local index back.
-            bool useCachedIndex = frameSource == MapMarkerFrameSource.FlatPoints;
-            int sampleIdx = useCachedIndex ? cachedIdx : -1;
-
-            TrajectoryPoint before, after;
-            float t;
-            bool found = TrajectoryMath.InterpolatePoints(samples, ref sampleIdx, ut,
-                out before, out after, out t);
-            if (useCachedIndex)
-                mapMarkerCachedIndices[recordingIndex] = sampleIdx;
-
-            double lat, lon, alt;
-            if (found)
-            {
-                lat = before.latitude + (after.latitude - before.latitude) * t;
-                lon = before.longitude + (after.longitude - before.longitude) * t;
-                alt = TrajectoryMath.InterpolateAltitude(before.altitude, after.altitude, t);
-            }
-            else
-            {
-                lat = before.latitude;
-                lon = before.longitude;
-                alt = before.altitude;
-            }
-
-            CelestialBody body;
-            if (!bodyCache.TryGetValue(before.bodyName, out body))
-            {
-                body = FlightGlobals.Bodies?.Find(b => b.name == before.bodyName);
-                if (body != null)
-                    bodyCache[before.bodyName] = body;
-            }
-            if (body == null)
-            {
-                failureReason = MapMarkerPositionFailureReason.MissingBody;
+            bool placed = placementResolver.TryResolve(
+                rec, recordingIndex, ut, bodyFixedShiftSeconds, ref cachedIdx,
+                out GhostMapPlacementResolver.GhostMapPlacement placement, turnBack);
+            if (rec != null)
+                mapMarkerCachedIndices[recordingIndex] = cachedIdx;
+            refusal = placement.Refusal;
+            if (!placed)
                 return false;
-            }
-
-            // M4b phasing-knob body-fixed derotation (identity at shift 0): a knob-shifted
-            // launch's vacuum point must land at its recorded INERTIAL spot, not ride the
-            // planet's extra rotation (the map-icon teleports near the station).
-            lon = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                lon, bodyFixedShiftSeconds, body);
-            worldPos = (Vector3)body.GetWorldSurfacePosition(lat, lon, alt);
+            worldPos = (Vector3)placement.WorldPos;
             return true;
         }
 
@@ -990,7 +976,6 @@ namespace Parsek
         internal void ClearMapMarkerCache()
         {
             mapMarkerCachedIndices.Clear();
-            bodyCache.Clear();
         }
 
         /// <summary>
@@ -1007,10 +992,16 @@ namespace Parsek
         /// Flight-scene marker draw. Picks FlightCamera or PlanetariumCamera based on
         /// current view, then delegates to <see cref="MapMarkerRenderer.DrawMarkerAtScreen"/>
         /// so icon lookup, label hover/sticky, and click handling all stay in one place.
+        /// A marker that stands for a committed recording (<paramref name="recordingIndex"/> at
+        /// or above 0) opens the ghost marker menu on a left click; the preview ghost passes none.
         /// </summary>
         private void DrawMapMarkerAt(Vector3 worldPos, string markerKey, string label, Color color,
-            VesselType vtype = VesselType.Ship)
+            VesselType vtype = VesselType.Ship, int recordingIndex = -1, string recordingId = null)
         {
+            // Reaching here means the ghost passed every marker draw decision this frame, so
+            // the open menu's marker still exists (on screen or not).
+            NoteGhostMarkerDrawnForMenu(markerKey);
+
             Vector3 screenPos;
             if (MapView.MapIsEnabled)
             {
@@ -1031,8 +1022,14 @@ namespace Parsek
             if (MapMarkerRenderer.IsDrawnMarkerTapArmed && MapView.MapIsEnabled)
                 MapMarkerRenderer.NoteDrawnMarker(markerKey, worldPos);
 
+            drawingMarkerRecordingIndex = recordingIndex;
+            drawingMarkerRecordingId = recordingId;
             MapMarkerRenderer.DrawMarkerAtScreen(
-                new Vector2(screenPos.x, screenPos.y), markerKey, label, color, vtype);
+                new Vector2(screenPos.x, screenPos.y), markerKey, label, color, vtype,
+                GhostMarkerClickHandlerFor(recordingIndex));
+            TryRunSeamGhostMarkerClick(markerKey, label, new Vector2(screenPos.x, screenPos.y), recordingIndex);
+            drawingMarkerRecordingIndex = -1;
+            drawingMarkerRecordingId = null;
         }
     }
 }

@@ -340,21 +340,32 @@ namespace Parsek
             expected = Quaternion.identity;
             rotRef = "unresolved";
             double shiftSeconds = state != null ? state.bodyFixedShiftSeconds : 0.0;
+            LoopTurnBack turnBack = GhostPlaybackLogic.StateLoopTurnBack(state);
             List<TrackSection> sections = traj.TrackSections;
             int sectionIdx = sections != null && sections.Count > 0
                 ? TrajectoryMath.FindTrackSectionForUT(sections, playbackUT)
                 : -1;
             bool hasSection = sectionIdx >= 0;
             TrackSection section = hasSection ? sections[sectionIdx] : default(TrackSection);
+            // The positioner shows a controllable ghost's aligned attitude on orbit placements,
+            // signed by the coast run's lead and rolled by its recorded roll, so the orbit
+            // expectation decodes the same display
+            // substitute (the pre-turn and the seam eases happen after the decode and stay in
+            // the residual).
+            GhostAttitudeSeams seams = host.PlaybackHost.AttitudeSeams;
+            bool aligned = seams.TryGetAlignedAxes(
+                state?.ghost, out Quaternion forwardOfr, out Quaternion reversedOfr, out Vector3 noseLocal);
 
             // 1. OrbitalCheckpoint sections (the positioner's first dispatch).
             if (hasSection && ParsekFlight.HasRenderableCheckpointTrackSection(section))
             {
                 if (TryFindCheckpointOrbitSegment(section, playbackUT, out OrbitSegment checkpoint, out _))
                     return TryResolveOrbitAttitudeForTrace(
-                        checkpoint, playbackUT, "checkpoint-", out expected, out rotRef);
+                        checkpoint, playbackUT, "checkpoint-", aligned,
+                        SignedAlignedOfrForTrace(seams, traj, aligned, forwardOfr, reversedOfr, noseLocal, playbackUT, checkpoint),
+                        out expected, out rotRef);
                 return TryResolveSurfaceAttitudeForTrace(
-                    section.frames, playbackUT, shiftSeconds, "checkpoint-points", out expected, out rotRef);
+                    section.frames, playbackUT, shiftSeconds, turnBack, "checkpoint-points", out expected, out rotRef);
             }
 
             // 2. Body-fixed primary surface (parent-anchored debris).
@@ -366,13 +377,14 @@ namespace Parsek
                     return false;
                 }
                 return TryResolveSurfaceAttitudeForTrace(
-                    section.bodyFixedFrames, playbackUT, shiftSeconds, "body-fixed", out expected, out rotRef);
+                    section.bodyFixedFrames, playbackUT, shiftSeconds, turnBack, "body-fixed", out expected, out rotRef,
+                    GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId));
             }
 
             // 3. RELATIVE sections: recorded anchor only.
             if (hasSection && section.referenceFrame == ReferenceFrame.Relative)
                 return TryResolveRelativeAttitudeForTrace(
-                    traj, sectionIdx, section, playbackUT, out expected, out rotRef);
+                    traj, sectionIdx, section, playbackUT, turnBack, out expected, out rotRef);
 
             // 4. Absolute section frames (with the same boundary bridging the positioner uses).
             if (hasSection && ParsekFlight.TryGetAbsoluteSectionPlaybackFrames(section, out List<TrajectoryPoint> sectionFrames))
@@ -381,7 +393,7 @@ namespace Parsek
                         sections, sectionIdx, out List<TrajectoryPoint> bridged, out _))
                     sectionFrames = bridged;
                 return TryResolveSurfaceAttitudeForTrace(
-                    sectionFrames, playbackUT, shiftSeconds, "surface", out expected, out rotRef);
+                    sectionFrames, playbackUT, shiftSeconds, turnBack, "surface", out expected, out rotRef);
             }
 
             // 5. Flat recording: orbit segments first unless the UT is a surface span,
@@ -392,23 +404,40 @@ namespace Parsek
                 OrbitSegment? seg = ParsekFlight.FindOrbitSegment(traj.OrbitSegments, playbackUT);
                 if (seg.HasValue && TrajectoryMath.HasUsableOrbitSegmentElements(seg.Value))
                     return TryResolveOrbitAttitudeForTrace(
-                        seg.Value, playbackUT, "", out expected, out rotRef);
+                        seg.Value, playbackUT, "", aligned,
+                        SignedAlignedOfrForTrace(seams, traj, aligned, forwardOfr, reversedOfr, noseLocal, playbackUT, seg.Value),
+                        out expected, out rotRef);
             }
 
             return TryResolveSurfaceAttitudeForTrace(
-                traj.Points, playbackUT, shiftSeconds, "points", out expected, out rotRef);
+                traj.Points, playbackUT, shiftSeconds, turnBack, "points", out expected, out rotRef);
+        }
+
+        private static Quaternion SignedAlignedOfrForTrace(GhostAttitudeSeams seams, IPlaybackTrajectory traj,
+            bool aligned, Quaternion forwardOfr, Quaternion reversedOfr, Vector3 noseLocal,
+            double ut, OrbitSegment segment)
+        {
+            if (!aligned || TrajectoryMath.IsSpinning(segment))
+                return forwardOfr;
+            GhostCoastRun run = seams.ResolveCoastRun(traj, noseLocal, ut, segment, BodyRadiusLookup, BodyRotationPeriodLookup);
+            return GhostAttitudeAxes.ComposeRolledAlignedFrameRotation(
+                run.Lead < 0 ? reversedOfr : forwardOfr, run.RollDeg);
         }
 
         private static bool TryResolveOrbitAttitudeForTrace(
             OrbitSegment segment,
             double ut,
             string refPrefix,
+            bool aligned,
+            Quaternion alignedOfr,
             out Quaternion expected,
             out string rotRef)
         {
             expected = Quaternion.identity;
             bool hasOfr = TrajectoryMath.HasOrbitalFrameRotation(segment);
             bool spinning = TrajectoryMath.IsSpinning(segment);
+            if (aligned && !spinning)
+                segment = GhostAttitudeAxes.ApplyAlignedSubstitute(segment, alignedOfr, out hasOfr, out spinning);
             rotRef = refPrefix + (spinning ? "orbit-spin" : hasOfr ? "orbit-ofr" : "orbit-prograde");
 
             CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, segment.bodyName);
@@ -447,9 +476,11 @@ namespace Parsek
             List<TrajectoryPoint> points,
             double ut,
             double shiftSeconds,
+            LoopTurnBack turnBack,
             string refToken,
             out Quaternion expected,
-            out string rotRef)
+            out string rotRef,
+            string relativeAnchorRecordingId = null)
         {
             expected = Quaternion.identity;
             rotRef = refToken;
@@ -474,7 +505,12 @@ namespace Parsek
             }
 
             expected = body.bodyTransform.rotation
-                * TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(srfRel, shiftSeconds, body);
+                * TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
+                    srfRel,
+                    relativeAnchorRecordingId != null
+                        ? turnBack.AnchoredShiftFor(relativeAnchorRecordingId, body.bodyName, shiftSeconds)
+                        : turnBack.ShiftFor(body.bodyName, shiftSeconds),
+                    body);
             return true;
         }
 
@@ -483,6 +519,7 @@ namespace Parsek
             int sectionIdx,
             TrackSection section,
             double ut,
+            LoopTurnBack turnBack,
             out Quaternion expected,
             out string rotRef)
         {
@@ -514,7 +551,8 @@ namespace Parsek
                     sectionIdx,
                     ut,
                     out ParsekFlight.RelativeAnchorPose anchorPose,
-                    out _))
+                    out _,
+                    turnBack))
             {
                 rotRef = "relative-anchor-unresolved";
                 return false;

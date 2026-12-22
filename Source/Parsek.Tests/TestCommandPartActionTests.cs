@@ -115,7 +115,9 @@ namespace Parsek.Tests
         {
             Assert.Equal(new[] { "undock", "decouple", "controlfrom", "deploy", "retract", "startconverter",
                 "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
-                "radiatoroff", "activate", "explode", "chute", "runtest", "transfer" },
+                "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
+                "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
+                "collectall" },
                 TestCommandPartAction.ButtonValues);
             foreach (string v in TestCommandPartAction.ButtonValues)
                 Assert.Null(TestCommandPartAction.ParseButton(v, out _));
@@ -226,7 +228,8 @@ namespace Parsek.Tests
             {
                 Assert.Null(TestCommandPartAction.ParseButton(token, out PartActionKind kind));
                 Assert.Equal(token != "undock" && token != "decouple" && token != "controlfrom"
-                    && token != "explode" && token != "transfer",
+                    && token != "explode" && token != "transfer" && token != "takedata"
+                    && token != "collectall",
                     TestCommandPartAction.AcceptsAll(kind));
             }
             Assert.False(TestCommandPartAction.AcceptsAll(PartActionKind.Unknown));
@@ -325,7 +328,10 @@ namespace Parsek.Tests
                 Assert.Null(TestCommandPartAction.ParseButton(token, out PartActionKind kind));
                 Assert.Equal(token == "activate", TestCommandPartAction.IsEngineKind(kind));
                 Assert.Equal(token == "activate" || token == "radiatoron" || token == "radiatoroff"
-                    || token == "chute", TestCommandPartAction.IsTypedModuleKind(kind));
+                    || token == "chute" || token == "servomax" || token == "servomin"
+                    || token == "rotoron" || token == "rotoroff" || token == "rotorbrake"
+                    || token == "breakpanel" || token == "breakwheel" || token == "collectall",
+                    TestCommandPartAction.IsTypedModuleKind(kind));
             }
             Assert.False(TestCommandPartAction.IsEngineKind(PartActionKind.Unknown));
             Assert.False(TestCommandPartAction.IsTypedModuleKind(PartActionKind.Unknown));
@@ -408,6 +414,198 @@ namespace Parsek.Tests
             ParsedCommand cmd = Cmd("button=chute part=parachuteSingle");
             Assert.True(cmd.ParseOk);
             Assert.Equal("chute", cmd.Args["button"]);
+        }
+
+        [Theory]
+        [InlineData("servomax", true, "MaximumAngleAction")]
+        [InlineData("servomin", false, "MinimumAngleAction")]
+        public void Servo_PressesTheServoAngleAction_AndRefusesAPartWithNoServo(
+            string token, bool max, string actionName)
+        {
+            Assert.Null(TestCommandPartAction.ParseButton(token, out PartActionKind kind));
+            Assert.Equal(max ? PartActionKind.ServoMax : PartActionKind.ServoMin, kind);
+            Assert.Equal(token, TestCommandPartAction.Token(kind));
+            Assert.True(TestCommandPartAction.RequiresPart(kind));
+            Assert.True(TestCommandPartAction.IsServoKind(kind));
+            Assert.True(TestCommandPartAction.IsTypedModuleKind(kind));
+            Assert.True(TestCommandPartAction.AcceptsAll(kind));
+            Assert.False(TestCommandPartAction.IsWholePartKind(kind));
+            Assert.False(TestCommandPartAction.AcceptsConverter(kind));
+            Assert.Equal(actionName, TestCommandPartAction.ServoActionNameFor(kind));
+            // A KSPAction, not a part-menu event: the event lookup finds nothing to press.
+            Assert.Empty(TestCommandPartAction.EventNamesFor(kind));
+            foreach (string t in TestCommandPartAction.ButtonValues)
+            {
+                Assert.Null(TestCommandPartAction.ParseButton(t, out PartActionKind k));
+                Assert.Equal(t == "servomax" || t == "servomin", TestCommandPartAction.IsServoKind(k));
+                Assert.Equal(t == "servomax" || t == "servomin" || t == "rotoron" || t == "rotoroff"
+                    || t == "rotorbrake",
+                    TestCommandPartAction.ServoActionNameFor(k) != null);
+            }
+            // A named part carrying no hinge / rotation servo is a spec fault; a servo whose
+            // action is inactive is a live state.
+            Assert.Equal("partaction-servo-not-found", TestCommandPartAction.DecideCandidates(
+                kind, "probeCoreOcto2.v2", 1, null, 0, 0, 0, 0, false));
+            Assert.Equal("partaction-event-unavailable", TestCommandPartAction.DecideCandidates(
+                kind, "hinge.01", 1, null, 0, 0, 1, 0, false));
+            Assert.Equal("partaction-part-not-found", TestCommandPartAction.DecideCandidates(
+                kind, "hinge.01", 0, null, 0, 0, 0, 0, false));
+            Assert.Equal("partaction-part-ambiguous", TestCommandPartAction.DecideCandidates(
+                kind, "hinge.01", 2, null, 0, 0, 2, 2, false));
+            Assert.Null(TestCommandPartAction.DecideCandidates(
+                kind, "hinge.01", 2, null, 0, 0, 2, 2, true));
+            Assert.Null(TestCommandPartAction.DecideCandidates(
+                kind, "hinge.01", 1, null, 0, 0, 1, 1, false));
+            ParsedCommand cmd = Cmd("button=" + token + " part=hinge.01");
+            Assert.True(cmd.ParseOk);
+            Assert.Equal(token, cmd.Args["button"]);
+        }
+
+        [Theory]
+        [InlineData("rotoron", true, "MotorOnAction")]
+        [InlineData("rotoroff", false, "MotorOffAction")]
+        [InlineData("rotorbrake", false, "BrakeAction")]
+        public void Rotor_PressesTheMotorAction_AndRefusesAPartWithNoRotor(
+            string token, bool on, string actionName)
+        {
+            Assert.Null(TestCommandPartAction.ParseButton(token, out PartActionKind kind));
+            Assert.Equal(on ? PartActionKind.RotorOn
+                : token == "rotorbrake" ? PartActionKind.RotorBrake : PartActionKind.RotorOff, kind);
+            Assert.Equal(token, TestCommandPartAction.Token(kind));
+            Assert.True(TestCommandPartAction.RequiresPart(kind));
+            Assert.True(TestCommandPartAction.IsRotorKind(kind));
+            Assert.False(TestCommandPartAction.IsServoKind(kind));
+            Assert.True(TestCommandPartAction.IsTypedModuleKind(kind));
+            Assert.True(TestCommandPartAction.AcceptsAll(kind));
+            Assert.False(TestCommandPartAction.IsWholePartKind(kind));
+            Assert.False(TestCommandPartAction.AcceptsConverter(kind));
+            Assert.Equal(actionName, TestCommandPartAction.ServoActionNameFor(kind));
+            // BaseServo's KSPAction, not a part-menu event: the event lookup finds nothing.
+            Assert.Empty(TestCommandPartAction.EventNamesFor(kind));
+            foreach (string t in TestCommandPartAction.ButtonValues)
+            {
+                Assert.Null(TestCommandPartAction.ParseButton(t, out PartActionKind k));
+                Assert.Equal(t == "rotoron" || t == "rotoroff" || t == "rotorbrake",
+                    TestCommandPartAction.IsRotorKind(k));
+            }
+            // A named part carrying no rotor (a hinge included) is a spec fault; a rotor whose
+            // action is inactive is a live state.
+            Assert.Equal("partaction-rotor-not-found", TestCommandPartAction.DecideCandidates(
+                kind, "hinge.01", 1, null, 0, 0, 0, 0, false));
+            Assert.Equal("partaction-event-unavailable", TestCommandPartAction.DecideCandidates(
+                kind, "rotor.01", 1, null, 0, 0, 1, 0, false));
+            Assert.Equal("partaction-part-not-found", TestCommandPartAction.DecideCandidates(
+                kind, "rotor.01", 0, null, 0, 0, 0, 0, false));
+            Assert.Equal("partaction-part-ambiguous", TestCommandPartAction.DecideCandidates(
+                kind, "rotor.01", 2, null, 0, 0, 2, 2, false));
+            Assert.Null(TestCommandPartAction.DecideCandidates(
+                kind, "rotor.01", 2, null, 0, 0, 2, 2, true));
+            Assert.Null(TestCommandPartAction.DecideCandidates(
+                kind, "rotor.01", 1, null, 0, 0, 1, 1, false));
+            ParsedCommand cmd = Cmd("button=" + token + " part=rotor.01");
+            Assert.True(cmd.ParseOk);
+            Assert.Equal(token, cmd.Args["button"]);
+        }
+
+        [Theory]
+        [InlineData("ModuleRoboticServoRotor", true)]
+        [InlineData("ModuleRoboticServoHinge", false)]
+        [InlineData("ModuleRoboticRotationServo", false)]
+        [InlineData("ModuleRoboticServoPiston", false)]
+        [InlineData("moduleroboticservorotor", false)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void IsRotorModuleName_IsTheRotorAlone(string moduleName, bool expected)
+        {
+            Assert.Equal(expected, TestCommandPartAction.IsRotorModuleName(moduleName));
+        }
+
+        [Fact]
+        public void FormatState_ReadsTheRotorMotorRpmAndTorqueLimit_Invariant()
+        {
+            var saved = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture =
+                    new System.Globalization.CultureInfo("de-DE");
+                Assert.Equal("rotor:engaged=1 rpmLimit=30.00 torqueLimit=100.00", TestCommandPartAction.FormatState(
+                    new[] { PartActionModuleReading.Rotor(true, 30f, 100f) }));
+                Assert.Equal("rotor:engaged=0 rpmLimit=12.50 torqueLimit=0.00;engine:ignited=1",
+                    TestCommandPartAction.FormatState(new[]
+                    {
+                        PartActionModuleReading.Rotor(false, 12.5f, 0f), PartActionModuleReading.Engine(true),
+                    }));
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = saved;
+            }
+        }
+
+        // Stock zeroes a rotor's torque limit in OnStart whenever the scene is FLIGHT (KSP 1.12.5
+        // decompiled ModuleRoboticServoRotor.OnStart), so an engaged motor drives no torque: SRV-2's
+        // first flight (2026-11-21_1152) engaged the motor and the rotor never turned. rotoron
+        // raises a zero limit through the rotor's own MotorPowerAction; nothing else does.
+        [Theory]
+        [InlineData("rotoron", 0f, true)]
+        [InlineData("rotoron", float.NaN, true)]
+        [InlineData("rotoron", 100f, false)]
+        [InlineData("rotoron", 35f, false)]
+        [InlineData("rotoroff", 0f, false)]
+        [InlineData("rotorbrake", 0f, false)]
+        [InlineData("servomax", 0f, false)]
+        [InlineData("activate", 0f, false)]
+        public void ShouldRaiseRotorTorque_OnlyRotorOnWithAZeroLimit(string token, float limit, bool expected)
+        {
+            Assert.Null(TestCommandPartAction.ParseButton(token, out PartActionKind kind));
+            Assert.Equal(expected, TestCommandPartAction.ShouldRaiseRotorTorque(kind, limit));
+            Assert.Equal("MotorPowerAction", TestCommandPartAction.RotorTorqueActionName);
+            Assert.Equal("servoMotorLimit", TestCommandPartAction.RotorTorqueFieldName);
+        }
+
+        [Theory]
+        [InlineData("ModuleRoboticServoHinge", true)]
+        [InlineData("ModuleRoboticRotationServo", true)]
+        [InlineData("ModuleRoboticServoPiston", false)]
+        [InlineData("ModuleRoboticServoRotor", false)]
+        [InlineData("moduleroboticservohinge", false)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void IsServoModuleName_IsTheTwoAngularServos(string moduleName, bool expected)
+        {
+            Assert.Equal(expected, TestCommandPartAction.IsServoModuleName(moduleName));
+        }
+
+        [Fact]
+        public void FormatState_ReadsTheServoTargetAngle_Invariant()
+        {
+            var saved = System.Threading.Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture =
+                    new System.Globalization.CultureInfo("de-DE");
+                Assert.Equal("servo:target=90.00", TestCommandPartAction.FormatState(
+                    new[] { PartActionModuleReading.Servo(90f) }));
+                Assert.Equal("servo:target=-90.00;engine:ignited=0", TestCommandPartAction.FormatState(
+                    new[] { PartActionModuleReading.Servo(-90f), PartActionModuleReading.Engine(false) }));
+            }
+            finally
+            {
+                System.Threading.Thread.CurrentThread.CurrentCulture = saved;
+            }
+        }
+
+        [Fact]
+        public void FormatState_ReadsTheChuteDeploymentState_ArmedApartFromOpen()
+        {
+            // ASR-8 tells an ARMED chute (ACTIVE: staged, waiting for its pressure) from an
+            // open one off this field; a chute reading carries the stock state name verbatim.
+            Assert.Equal("chute:state=ACTIVE", TestCommandPartAction.FormatState(
+                new[] { PartActionModuleReading.Chute("ACTIVE") }));
+            Assert.Equal("chute:state=SEMIDEPLOYED;deployed=0", TestCommandPartAction.FormatState(
+                new[] { PartActionModuleReading.Chute("SEMIDEPLOYED"), PartActionModuleReading.AnimationGroup(false) }));
+            Assert.Equal("chute:state=", TestCommandPartAction.FormatState(
+                new[] { PartActionModuleReading.Chute(null) }));
         }
 
         [Fact]
@@ -937,6 +1135,81 @@ namespace Parsek.Tests
             Assert.Null(TestCommandPartAction.DecideTransfer(0.5));
         }
 
+        [Theory]
+        [InlineData(null, true, null, 0.0, false)]
+        [InlineData("", true, null, 0.0, false)]
+        [InlineData("30", true, null, 30.0, true)]
+        [InlineData("0.5", true, null, 0.5, true)]
+        [InlineData("0", true, "partaction-amount-arg-invalid", 0.0, false)]
+        [InlineData("-5", true, "partaction-amount-arg-invalid", 0.0, false)]
+        [InlineData("abc", true, "partaction-amount-arg-invalid", 0.0, false)]
+        [InlineData("1,5", true, "partaction-amount-arg-invalid", 0.0, false)]
+        [InlineData("NaN", true, "partaction-amount-arg-invalid", 0.0, false)]
+        [InlineData("Infinity", true, "partaction-amount-arg-invalid", 0.0, false)]
+        [InlineData("1e3", true, "partaction-amount-arg-invalid", 0.0, false)]
+        [InlineData("30", false, "partaction-amount-arg-unexpected", 0.0, false)]
+        [InlineData(null, false, null, 0.0, false)]
+        public void ParseAmount_IsAPositiveDecimal_OnTransferOnly(
+            string raw, bool transfer, string expectedReason, double expected, bool has)
+        {
+            PartActionKind kind = transfer ? PartActionKind.Transfer : PartActionKind.Inspect;
+            CultureInfo prior = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
+                string reason = TestCommandPartAction.ParseAmount(raw, kind, out double amount, out bool hasAmount);
+                Assert.Equal(expectedReason, reason);
+                Assert.Equal(expected, amount, 9);
+                Assert.Equal(has, hasAmount);
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = prior;
+            }
+            Assert.Equal("amount", TestCommandPartAction.AmountKey);
+        }
+
+        [Fact]
+        public void CapTransferRoom_CapsTheFillAtTheAmount_AndOnlyWhenGiven()
+        {
+            Assert.Equal(75.0, TestCommandPartAction.CapTransferRoom(75.0, false, 0.0), 9);
+            Assert.Equal(30.0, TestCommandPartAction.CapTransferRoom(75.0, true, 30.0), 9);
+            // A cap above the room changes nothing; no room stays no room.
+            Assert.Equal(75.0, TestCommandPartAction.CapTransferRoom(75.0, true, 100.0), 9);
+            Assert.Equal(0.0, TestCommandPartAction.CapTransferRoom(0.0, true, 30.0), 9);
+            Assert.Equal(0.0, TestCommandPartAction.CapTransferRoom(-1.0, true, 30.0), 9);
+            Assert.Equal(0.0, TestCommandPartAction.CapTransferRoom(double.NaN, false, 0.0), 9);
+
+            // The capped plan the RDK-0 take-back flies: 30 of the station tank's 75 into
+            // the tug's empty 75-unit tank.
+            double[] takes = TestCommandPartAction.PlanTransfer(
+                TestCommandPartAction.CapTransferRoom(75.0, true, 30.0), new[] { 75.0, 0.0 }, out double moved);
+            Assert.Equal(new[] { 30.0, 0.0 }, takes);
+            Assert.Equal(30.0, moved, 9);
+            Assert.Null(TestCommandPartAction.DecideTransfer(moved));
+            // A cap above what the sources hold moves what they hold.
+            TestCommandPartAction.PlanTransfer(
+                TestCommandPartAction.CapTransferRoom(75.0, true, 50.0), new[] { 20.0 }, out moved);
+            Assert.Equal(20.0, moved, 9);
+        }
+
+        [Fact]
+        public void FormatTransferCapTail_IsEmptyWithoutACap_AndInvariant()
+        {
+            CultureInfo prior = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
+                Assert.Equal(string.Empty, TestCommandPartAction.FormatTransferCapTail(false, 30.0));
+                Assert.Equal(" cap=30.0000", TestCommandPartAction.FormatTransferCapTail(true, 30.0));
+                Assert.Equal(" cap=12.5000", TestCommandPartAction.FormatTransferCapTail(true, 12.5));
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = prior;
+            }
+        }
+
         [Fact]
         public void TransferTailAndPayload_AreInvariantAndInWireOrder()
         {
@@ -957,6 +1230,84 @@ namespace Parsek.Tests
             }
         }
 
+        [Theory]
+        [InlineData("breakpanel", "breakPanels", "partaction-deployable-not-found")]
+        [InlineData("breakwheel", "DamageWheel", "partaction-wheel-not-found")]
+        public void Break_CallsTheStockBreakMethod_AndRefusesAPartWithNoSuchModule(
+            string token, string eventName, string notFound)
+        {
+            Assert.Null(TestCommandPartAction.ParseButton(token, out PartActionKind kind));
+            Assert.Equal(token == "breakpanel" ? PartActionKind.BreakPanel : PartActionKind.BreakWheel, kind);
+            Assert.Equal(token, TestCommandPartAction.Token(kind));
+            Assert.True(TestCommandPartAction.RequiresPart(kind));
+            Assert.True(TestCommandPartAction.IsBreakKind(kind));
+            Assert.True(TestCommandPartAction.IsTypedModuleKind(kind));
+            Assert.True(TestCommandPartAction.AcceptsAll(kind));
+            Assert.False(TestCommandPartAction.IsWholePartKind(kind));
+            Assert.False(TestCommandPartAction.AcceptsConverter(kind));
+            Assert.Null(TestCommandPartAction.ServoActionNameFor(kind));
+            Assert.Equal(eventName, TestCommandPartAction.BreakEventNameFor(kind));
+            // A direct call of the physics path's method, not a part-menu event.
+            Assert.Empty(TestCommandPartAction.EventNamesFor(kind));
+            foreach (string t in TestCommandPartAction.ButtonValues)
+            {
+                Assert.Null(TestCommandPartAction.ParseButton(t, out PartActionKind k));
+                Assert.Equal(t == "breakpanel" || t == "breakwheel", TestCommandPartAction.IsBreakKind(k));
+                Assert.Equal(t == "breakpanel" || t == "breakwheel",
+                    TestCommandPartAction.BreakEventNameFor(k) != null);
+            }
+            // A named part carrying no such module is a spec fault; one already broken is a
+            // live state (no candidate), as a hidden part-menu button is.
+            Assert.Equal(notFound, TestCommandPartAction.DecideCandidates(
+                kind, "probeCoreOcto2.v2", 1, null, 0, 0, 0, 0, false));
+            Assert.Equal("partaction-event-unavailable", TestCommandPartAction.DecideCandidates(
+                kind, "solarPanels2", 1, null, 0, 0, 1, 0, false));
+            Assert.Equal("partaction-part-not-found", TestCommandPartAction.DecideCandidates(
+                kind, "solarPanels2", 0, null, 0, 0, 0, 0, false));
+            Assert.Equal("partaction-part-ambiguous", TestCommandPartAction.DecideCandidates(
+                kind, "solarPanels2", 2, null, 0, 0, 2, 2, false));
+            Assert.Null(TestCommandPartAction.DecideCandidates(
+                kind, "solarPanels2", 2, null, 0, 0, 2, 2, true));
+            Assert.Null(TestCommandPartAction.DecideCandidates(
+                kind, "solarPanels2", 1, null, 0, 0, 1, 1, false));
+            ParsedCommand cmd = Cmd("button=" + token + " part=solarPanels2");
+            Assert.True(cmd.ParseOk);
+            Assert.Equal(token, cmd.Args["button"]);
+        }
+
+        [Theory]
+        [InlineData("breakpanel", "EXTENDED", false, true)]
+        [InlineData("breakpanel", "RETRACTED", false, true)]
+        [InlineData("breakpanel", "BROKEN", false, false)]
+        [InlineData("breakpanel", null, false, true)]
+        [InlineData("breakwheel", null, false, true)]
+        [InlineData("breakwheel", null, true, false)]
+        [InlineData("servomax", "EXTENDED", false, false)]
+        public void IsBreakCandidate_SkipsWhatIsAlreadyBroken(
+            string token, string deployState, bool wheelDamaged, bool expected)
+        {
+            Assert.Null(TestCommandPartAction.ParseButton(token, out PartActionKind kind));
+            Assert.Equal(expected, TestCommandPartAction.IsBreakCandidate(kind, deployState, wheelDamaged));
+            Assert.False(TestCommandPartAction.IsBreakCandidate(PartActionKind.Unknown, deployState, wheelDamaged));
+        }
+
+        [Fact]
+        public void FormatState_ReadsTheBrokenDeployableAndWheel()
+        {
+            Assert.Equal("deployable:state=BROKEN", TestCommandPartAction.FormatState(
+                new List<PartActionModuleReading> { PartActionModuleReading.Deployable("BROKEN") }));
+            Assert.Equal("wheel:damaged=1", TestCommandPartAction.FormatState(
+                new List<PartActionModuleReading> { PartActionModuleReading.WheelDamage(true) }));
+            Assert.Equal("wheel:damaged=0;deployable:state=EXTENDED", TestCommandPartAction.FormatState(
+                new List<PartActionModuleReading>
+                {
+                    PartActionModuleReading.WheelDamage(false),
+                    PartActionModuleReading.Deployable("EXTENDED"),
+                }));
+            Assert.Equal("deployable:state=", TestCommandPartAction.FormatState(
+                new List<PartActionModuleReading> { PartActionModuleReading.Deployable(null) }));
+        }
+
         [Fact]
         public void TheTransferArgsReachTheVerb()
         {
@@ -968,9 +1319,97 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void TakeData_IsTheExperimentsEvaTakeData_OnOnePart()
+        {
+            Assert.Null(TestCommandPartAction.ParseButton("takedata", out PartActionKind kind));
+            Assert.Equal(PartActionKind.TakeData, kind);
+            Assert.Equal("takedata", TestCommandPartAction.Token(kind));
+            Assert.True(TestCommandPartAction.RequiresPart(kind));
+            Assert.False(TestCommandPartAction.AcceptsAll(kind));
+            Assert.False(TestCommandPartAction.IsTypedModuleKind(kind));
+            Assert.False(TestCommandPartAction.IsWholePartKind(kind));
+            Assert.Equal(new[] { "CollectDataExternalEvent" }, TestCommandPartAction.EventNamesFor(kind));
+            Assert.Equal("partaction-all-arg-unexpected",
+                TestCommandPartAction.ParseAll("true", kind, out bool all));
+            Assert.False(all);
+            // An experiment part without data is a live state, as for labprocess.
+            Assert.Equal("partaction-experiment-no-data", TestCommandPartAction.DecideCandidates(
+                kind, "sensorThermometer", 1, null, 0, 1, -1, 0, false));
+            Assert.Equal("partaction-event-unavailable", TestCommandPartAction.DecideCandidates(
+                kind, "batteryBankMini", 1, null, 0, 0, -1, 0, false));
+            Assert.Null(TestCommandPartAction.DecideCandidates(
+                kind, "sensorThermometer", 1, null, 0, 1, -1, 1, false));
+            ParsedCommand cmd = Cmd("button=takedata pid=2200110055 part=sensorThermometer");
+            Assert.True(cmd.ParseOk);
+            Assert.Equal("2200110055", cmd.Args["pid"]);
+        }
+
+        [Theory]
+        [InlineData(true, true, true, null)]
+        [InlineData(true, true, false, null)]
+        [InlineData(true, false, false, null)]
+        [InlineData(true, false, true, "partaction-takedata-needs-confirm")]
+        [InlineData(false, true, false, "partaction-takedata-not-eva")]
+        [InlineData(false, false, true, "partaction-takedata-not-eva")]
+        public void DecideTakeData_NeedsAnActiveKerbal_AndNoConfirmDialog(
+            bool activeIsEva, bool rerunnable, bool warning, string expected)
+        {
+            Assert.Equal(expected, TestCommandPartAction.DecideTakeData(activeIsEva, rerunnable, warning));
+        }
+
+        [Fact]
+        public void CollectAll_IsTheContainersOwnAction_OnTheActiveVessel()
+        {
+            Assert.Null(TestCommandPartAction.ParseButton("collectall", out PartActionKind kind));
+            Assert.Equal(PartActionKind.CollectAll, kind);
+            Assert.Equal("collectall", TestCommandPartAction.Token(kind));
+            Assert.True(TestCommandPartAction.RequiresPart(kind));
+            Assert.False(TestCommandPartAction.AcceptsAll(kind));
+            Assert.True(TestCommandPartAction.IsTypedModuleKind(kind));
+            Assert.Equal("CollectAllAction", TestCommandPartAction.CollectAllActionName);
+            Assert.Empty(TestCommandPartAction.EventNamesFor(kind));
+            Assert.Equal("partaction-container-not-found", TestCommandPartAction.DecideCandidates(
+                kind, "sensorThermometer", 1, null, 0, 0, 0, 0, false));
+            Assert.Null(TestCommandPartAction.DecideCandidates(
+                kind, "mk1pod.v2", 1, null, 0, 0, 1, 1, false));
+            Assert.Null(TestCommandPartAction.DecideCollectTarget(true));
+            Assert.Equal("partaction-collect-not-active-vessel", TestCommandPartAction.DecideCollectTarget(false));
+        }
+
+        [Theory]
+        [InlineData(0, 1, null)]
+        [InlineData(1, 3, null)]
+        [InlineData(0, 0, "partaction-science-not-moved")]
+        [InlineData(2, 2, "partaction-science-not-moved")]
+        [InlineData(2, 1, "partaction-science-not-moved")]
+        public void DecideScienceMoved_TheReceiverMustGrow(int before, int after, string expected)
+        {
+            Assert.Equal(expected, TestCommandPartAction.DecideScienceMoved(before, after));
+        }
+
+        [Fact]
+        public void ScienceTail_AndPayload_NameTheReceiverCounts()
+        {
+            Assert.Equal(" dataBefore=0 dataAfter=2", TestCommandPartAction.FormatScienceTail(0, 2));
+            List<KeyValuePair<string, string>> fields = TestCommandPartAction.SciencePayloadFields(1, 3);
+            Assert.Equal("1", Value(fields, "dataBefore"));
+            Assert.Equal("3", Value(fields, "dataAfter"));
+            Assert.Equal(2, fields.Count);
+        }
+
+        [Fact]
         public void Reasons_AreTheGateOrder_AndDisjointFromTheErrors()
         {
-            Assert.Equal(34, TestCommandPartAction.Reasons.Length);
+            Assert.Equal(44, TestCommandPartAction.Reasons.Length);
+            Assert.Equal("partaction-container-not-found", TestCommandPartAction.Reasons[40]);
+            Assert.Equal("partaction-takedata-not-eva", TestCommandPartAction.Reasons[41]);
+            Assert.Equal("partaction-takedata-needs-confirm", TestCommandPartAction.Reasons[42]);
+            Assert.Equal("partaction-collect-not-active-vessel", TestCommandPartAction.Reasons[43]);
+            Assert.Contains("partaction-science-not-moved", TestCommandPartAction.ErrorReasons);
+            Assert.Equal("partaction-servo-not-found", TestCommandPartAction.Reasons[36]);
+            Assert.Equal("partaction-rotor-not-found", TestCommandPartAction.Reasons[37]);
+            Assert.Equal("partaction-deployable-not-found", TestCommandPartAction.Reasons[38]);
+            Assert.Equal("partaction-wheel-not-found", TestCommandPartAction.Reasons[39]);
             Assert.Equal("partaction-button-arg-missing", TestCommandPartAction.Reasons[0]);
             Assert.Equal("partaction-converter-arg-unexpected", TestCommandPartAction.Reasons[3]);
             Assert.Equal("partaction-all-arg-invalid", TestCommandPartAction.Reasons[4]);
@@ -979,17 +1418,19 @@ namespace Parsek.Tests
             Assert.Equal("partaction-part-pid-arg-invalid", TestCommandPartAction.Reasons[7]);
             Assert.Equal("partaction-resource-arg-missing", TestCommandPartAction.Reasons[8]);
             Assert.Equal("partaction-resource-arg-unexpected", TestCommandPartAction.Reasons[9]);
-            Assert.Equal("partaction-resource-not-found", TestCommandPartAction.Reasons[32]);
-            Assert.Equal("partaction-transfer-nothing-moved", TestCommandPartAction.Reasons[33]);
-            Assert.Equal("partaction-expect-snapshot-arg-invalid", TestCommandPartAction.Reasons[10]);
-            Assert.Equal("partaction-tolerance-arg-invalid", TestCommandPartAction.Reasons[14]);
-            Assert.Equal("partaction-unknown-recording", TestCommandPartAction.Reasons[19]);
-            Assert.Equal("partaction-converter-not-found", TestCommandPartAction.Reasons[21]);
-            Assert.Equal("partaction-event-unavailable", TestCommandPartAction.Reasons[23]);
-            Assert.Equal("partaction-lab-not-active-vessel", TestCommandPartAction.Reasons[25]);
-            Assert.Equal("partaction-lab-unavailable", TestCommandPartAction.Reasons[28]);
-            Assert.Equal("partaction-radiator-not-found", TestCommandPartAction.Reasons[29]);
-            Assert.Equal("partaction-engine-not-found", TestCommandPartAction.Reasons[30]);
+            Assert.Equal("partaction-amount-arg-invalid", TestCommandPartAction.Reasons[10]);
+            Assert.Equal("partaction-amount-arg-unexpected", TestCommandPartAction.Reasons[11]);
+            Assert.Equal("partaction-resource-not-found", TestCommandPartAction.Reasons[34]);
+            Assert.Equal("partaction-transfer-nothing-moved", TestCommandPartAction.Reasons[35]);
+            Assert.Equal("partaction-expect-snapshot-arg-invalid", TestCommandPartAction.Reasons[12]);
+            Assert.Equal("partaction-tolerance-arg-invalid", TestCommandPartAction.Reasons[16]);
+            Assert.Equal("partaction-unknown-recording", TestCommandPartAction.Reasons[21]);
+            Assert.Equal("partaction-converter-not-found", TestCommandPartAction.Reasons[23]);
+            Assert.Equal("partaction-event-unavailable", TestCommandPartAction.Reasons[25]);
+            Assert.Equal("partaction-lab-not-active-vessel", TestCommandPartAction.Reasons[27]);
+            Assert.Equal("partaction-lab-unavailable", TestCommandPartAction.Reasons[30]);
+            Assert.Equal("partaction-radiator-not-found", TestCommandPartAction.Reasons[31]);
+            Assert.Equal("partaction-engine-not-found", TestCommandPartAction.Reasons[32]);
             Assert.DoesNotContain("partaction-lab-method-missing", TestCommandPartAction.Reasons);
             Assert.Equal(TestCommandPartAction.Reasons.Length, TestCommandPartAction.Reasons.Distinct().Count());
             foreach (string r in new[]
@@ -1007,6 +1448,33 @@ namespace Parsek.Tests
                 Assert.Contains(r, TestCommandPartAction.Reasons);
             Assert.Empty(TestCommandPartAction.Reasons.Intersect(TestCommandPartAction.ErrorReasons));
             Assert.All(TestCommandPartAction.Reasons, r => Assert.StartsWith("partaction-", r));
+        }
+    
+        [Fact]
+        public void DeployButtons_PressEachDeployFamilysOwnEvent()
+        {
+            var deploy = PartActionKind.Deploy;
+            var retract = PartActionKind.Retract;
+            Assert.True(TestCommandPartAction.IsDeployKind(deploy));
+            Assert.True(TestCommandPartAction.IsDeployKind(retract));
+            Assert.False(TestCommandPartAction.IsDeployKind(PartActionKind.ChuteDeploy));
+
+            // The original buttons, unchanged.
+            Assert.Equal("DeployModule", TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.AnimationGroup, null));
+            Assert.Equal("RetractModule", TestCommandPartAction.DeployButtonEventName(retract, TestCommandPartAction.DeployButtonFamily.AnimationGroup, null));
+            // Extend / Retract: stock shows only the event that applies.
+            Assert.Equal("Extend", TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.DeployablePart, null));
+            Assert.Equal("Retract", TestCommandPartAction.DeployButtonEventName(retract, TestCommandPartAction.DeployButtonFamily.RetractableLadder, null));
+            // One-event toggles: only from the opposite end, never mid-travel.
+            Assert.Equal("EventToggle", TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.WheelDeployment, true));
+            Assert.Null(TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.WheelDeployment, false));
+            Assert.Equal("EventToggle", TestCommandPartAction.DeployButtonEventName(retract, TestCommandPartAction.DeployButtonFamily.WheelDeployment, false));
+            Assert.Null(TestCommandPartAction.DeployButtonEventName(retract, TestCommandPartAction.DeployButtonFamily.WheelDeployment, null));
+            Assert.Equal("Toggle", TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.AnimateGeneric, true));
+            Assert.Null(TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.AnimateGeneric, false));
+            Assert.Null(TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.AnimateGeneric, null));
+            Assert.Null(TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.None, true));
+            Assert.Null(TestCommandPartAction.DeployButtonEventName(PartActionKind.ChuteDeploy, TestCommandPartAction.DeployButtonFamily.DeployablePart, true));
         }
     }
 }

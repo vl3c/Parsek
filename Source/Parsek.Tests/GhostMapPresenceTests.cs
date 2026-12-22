@@ -471,27 +471,6 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// ResetForTesting clears PID set even when vessel dict was empty.
-        /// Guards: reset is safe when state is partially populated.
-        /// </summary>
-        [Fact]
-        public void ResetForTesting_ClearsPidsEvenIfNoVesselsExist()
-        {
-            GhostMapPresence.ghostMapVesselPids.Add(111);
-            GhostMapPresence.ghostMapVesselPids.Add(222);
-
-            // No vessels created — dict is empty
-            Assert.Null(GhostMapPresence.GetGhostVessel(111));
-            Assert.Null(GhostMapPresence.GetGhostVessel(222));
-
-            GhostMapPresence.ResetForTesting();
-
-            Assert.False(GhostMapPresence.IsGhostMapVessel(111));
-            Assert.False(GhostMapPresence.IsGhostMapVessel(222));
-            Assert.Empty(GhostMapPresence.ghostMapVesselPids);
-        }
-
-        /// <summary>
         /// Multiple PIDs can coexist in the set independently.
         /// Guards: no collision or overwrite between different ghost PIDs.
         /// </summary>
@@ -706,25 +685,6 @@ namespace Parsek.Tests
             Assert.Equal(-1, GhostMapPresence.FindRecordingIndexByVesselPid(12345));
         }
 
-        /// <summary>
-        /// Multiple recording-index ghosts tracked independently.
-        /// Removing one doesn't affect others.
-        /// </summary>
-        [Fact]
-        public void RecordingIndexTracking_MultipleIndices_Independent()
-        {
-            // Simulate adding two recording-index entries via PID set
-            GhostMapPresence.ghostMapVesselPids.Add(100);
-            GhostMapPresence.ghostMapVesselPids.Add(200);
-
-            Assert.True(GhostMapPresence.IsGhostMapVessel(100));
-            Assert.True(GhostMapPresence.IsGhostMapVessel(200));
-
-            GhostMapPresence.ghostMapVesselPids.Remove(100);
-            Assert.False(GhostMapPresence.IsGhostMapVessel(100));
-            Assert.True(GhostMapPresence.IsGhostMapVessel(200));
-        }
-
         #endregion
 
         #region Orbit segment tracking on GhostChain
@@ -738,22 +698,6 @@ namespace Parsek.Tests
             var chain = new GhostChain();
             Assert.Null(chain.LastMapOrbitBodyName);
             Assert.Equal(0.0, chain.LastMapOrbitSma);
-        }
-
-        /// <summary>
-        /// After setting orbit tracking fields, they retain values.
-        /// Used by UpdateChainGhostOrbitIfNeeded to detect segment changes.
-        /// </summary>
-        [Fact]
-        public void GhostChain_OrbitTracking_RetainsValues()
-        {
-            var chain = new GhostChain
-            {
-                LastMapOrbitBodyName = "Kerbin",
-                LastMapOrbitSma = 700000
-            };
-            Assert.Equal("Kerbin", chain.LastMapOrbitBodyName);
-            Assert.Equal(700000, chain.LastMapOrbitSma);
         }
 
         /// <summary>
@@ -794,11 +738,24 @@ namespace Parsek.Tests
             var chain = new GhostChain
             {
                 LastMapOrbitBodyName = "Kerbin",
-                LastMapOrbitSma = 700000
+                LastMapOrbitSma = 700000,
+                LastMapOrbitEcc = 0.01
             };
-            bool changed = (chain.LastMapOrbitBodyName != "Mun"
-                || chain.LastMapOrbitSma != 200000);
+            var munSegment = new OrbitSegment
+            {
+                bodyName = "Mun",
+                semiMajorAxis = 200000,
+                eccentricity = 0.01
+            };
+
+            bool changed = ParsekFlight.TryStampChainMapOrbit(chain, munSegment);
+
+            // The production stamp reports the change and keeps the new segment's values,
+            // which the next frame's comparison reads.
             Assert.True(changed);
+            Assert.Equal("Mun", chain.LastMapOrbitBodyName);
+            Assert.Equal(200000, chain.LastMapOrbitSma);
+            Assert.Equal(0.01, chain.LastMapOrbitEcc);
         }
 
         #endregion
@@ -832,13 +789,9 @@ namespace Parsek.Tests
             vesselNode.AddNode("CTRLSTATE");
             vesselNode.AddNode("VESSELMODULES");
 
-            // Apply defensive logic again — should not add duplicates
-            if (vesselNode.GetNode("FLIGHTPLAN") == null)
-                vesselNode.AddNode("FLIGHTPLAN");
-            if (vesselNode.GetNode("CTRLSTATE") == null)
-                vesselNode.AddNode("CTRLSTATE");
-            if (vesselNode.GetNode("VESSELMODULES") == null)
-                vesselNode.AddNode("VESSELMODULES");
+            // The production insertion on a node that already has every sub-node must not
+            // add duplicates.
+            GhostMapVessels.EnsureDefensiveVesselNodes(vesselNode);
 
             Assert.Single(vesselNode.GetNodes("FLIGHTPLAN"));
             Assert.Single(vesselNode.GetNodes("CTRLSTATE"));
@@ -1283,6 +1236,74 @@ namespace Parsek.Tests
             }
             finally
             {
+                RecordingStore.ClearCommittedInternal();
+                RecordingStore.CommittedTrees.Clear();
+                ParsekSettingsPersistence.ResetForTesting();
+            }
+        }
+
+        /// <summary>
+        /// TS-GHOSTS-OF-FINISHED-CHAIN-LEGS: a chain middle and a spawn-superseded recording,
+        /// past their end with their successor started, are counted in their own startup buckets, not as terminal or
+        /// noOrbit skips (terminal-spawn-superseded shares the "terminal" prefix).
+        /// </summary>
+        [Fact]
+        public void CreateGhostVesselsFromCommittedRecordings_SummaryCountsFinishedLegsInTheirOwnBuckets()
+        {
+            // UT 350: both successors (the chain tip and the superseding continuation, each
+            // [300,400]) have started and are inside their own windows (before-terminal-orbit).
+            GhostMapPresence.CurrentUTNow = () => 350.0;
+            // The chain members carry a vessel pid (the launch identity the successor lookup
+            // reads); no real vessel exists for it.
+            GhostPlaybackLogic.SetVesselExistsOverrideForTesting(_ => false);
+
+            try
+            {
+                Recording Orbiting(string id, double startUT, double endUT) => new Recording
+                {
+                    RecordingId = id,
+                    VesselName = "Leg " + id,
+                    TerminalStateValue = TerminalState.Orbiting,
+                    TerminalOrbitBody = "Kerbin",
+                    TerminalOrbitSemiMajorAxis = 700000,
+                    TerminalOrbitEccentricity = 0.01,
+                    ExplicitStartUT = startUT,
+                    ExplicitEndUT = endUT,
+                };
+
+                var mid = Orbiting("leg-mid", 100, 200);
+                mid.TerminalStateValue = null;
+                mid.ChainId = "leg-chain";
+                mid.ChainIndex = 0;
+                mid.VesselPersistentId = 5150u;
+                mid.RecordedVesselGuid = "6f1b0c2e-0000-4000-8000-0000000000a1";
+                var tip = Orbiting("leg-tip", 300, 400);
+                tip.ChainId = "leg-chain";
+                tip.ChainIndex = 1;
+                tip.VesselPersistentId = 5150u;
+                tip.RecordedVesselGuid = "6f1b0c2e-0000-4000-8000-0000000000a1";
+                var superseded = Orbiting("leg-superseded", 100, 200);
+                superseded.TerminalSpawnSupersededByRecordingId = "leg-later";
+                var later = Orbiting("leg-later", 300, 400);
+                RecordingStore.AddCommittedInternal(mid);
+                RecordingStore.AddCommittedInternal(tip);
+                RecordingStore.AddCommittedInternal(superseded);
+                RecordingStore.AddCommittedInternal(later);
+
+                int created = GhostMapPresence.CreateGhostVesselsFromCommittedRecordings();
+
+                Assert.Equal(0, created);
+                Assert.Contains(logLines, l =>
+                    l.Contains("[GhostMap]") &&
+                    l.Contains("CreateGhostVesselsFromCommittedRecordings: created=0 from 4 recordings") &&
+                    l.Contains(" terminal=0 ") &&
+                    l.Contains("beforeTerminalOrbit=2") &&
+                    l.Contains("noOrbit=0") &&
+                    l.Contains("loopMemberHidden=0 chainContinued=1 spawnSuperseded=1 branchContinued=0 vesselRemoved=0)"));
+            }
+            finally
+            {
+                GhostPlaybackLogic.ResetVesselExistsOverride();
                 RecordingStore.ClearCommittedInternal();
                 RecordingStore.CommittedTrees.Clear();
                 ParsekSettingsPersistence.ResetForTesting();

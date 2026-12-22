@@ -361,6 +361,58 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Write_IconMode_IsAnAdditiveKey_WrittenOnlyWhenSet()
+        {
+            var doc = new MapGeometryDocument { Label = "m" };
+            doc.Bodies.Add(new MapGeometryBody { Name = "Mun" });
+            doc.Ghosts.Add(new MapGeometryGhost
+            {
+                RecordingId = "placed", Body = "Mun",
+                Icon = new MapGeometryIcon
+                {
+                    Drawn = true, Source = "proto", Pos = P(1, 2, 3),
+                    Mode = MapGeometryDecisions.IconModeToken(true, GhostIconMode.Placed),
+                },
+            });
+            doc.Ghosts.Add(new MapGeometryGhost
+            {
+                RecordingId = "old", Body = "Mun",
+                Icon = new MapGeometryIcon { Drawn = true, Source = "proto", Pos = P(1, 2, 3) },
+            });
+
+            string json = MapGeometryJson.Write(doc, out _);
+            var root = (Dictionary<string, object>)MiniJson.ParseValue(json);
+            // Additive: the schema id does not move.
+            Assert.Equal("parsek-map-geometry/1", root["schema"]);
+            var ghosts = (List<object>)root["ghosts"];
+            var placed = (Dictionary<string, object>)((Dictionary<string, object>)ghosts[0])["icon"];
+            Assert.Equal("placed", placed["mode"]);
+            Assert.Equal(new[] { "drawn", "mode", "pos", "source" }, new SortedSet<string>(placed.Keys));
+            var old = (Dictionary<string, object>)((Dictionary<string, object>)ghosts[1])["icon"];
+            Assert.False(old.ContainsKey("mode"));
+        }
+
+        [Fact]
+        public void IconModeToken_AndTheCaptureSummaryCounts()
+        {
+            Assert.Equal(MapGeometryDecisions.IconModeNone,
+                MapGeometryDecisions.IconModeToken(false, GhostIconMode.Placed));
+            Assert.Equal(MapGeometryDecisions.IconModeFallback,
+                MapGeometryDecisions.IconModeToken(true, GhostIconMode.Fallback));
+            var summary = new MapGeometryDecisions.CaptureSummary();
+            foreach (string mode in new[] { "conic", "placed", "placed", "fallback", "hidden", "none", "bogus" })
+                MapGeometryDecisions.CountIconMode(summary, mode);
+            Assert.Equal(1, summary.IconConic);
+            Assert.Equal(2, summary.IconPlaced);
+            Assert.Equal(1, summary.IconFallback);
+            Assert.Equal(1, summary.IconHidden);
+            Assert.Equal(2, summary.IconNoRecord); // "none" and an unknown token
+            string line = MapGeometryDecisions.FormatCaptureSummary(summary);
+            Assert.Contains("iconConic=1 iconPlaced=2 iconFallback=1 iconHidden=1 iconNoRecord=2", line);
+            Assert.Matches(new System.Text.RegularExpressions.Regex(@"iconPlaced=[1-9]"), line);
+        }
+
+        [Fact]
         public void Write_OrbitLineOpacityAndDrawMode_AreAdditiveKeys_AlsoOnAFadedLine()
         {
             var doc = new MapGeometryDocument { Label = "o" };

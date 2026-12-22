@@ -173,7 +173,9 @@ not failed.
 - **Methods** by `Type::Name(param types)` (``Name``N`` when generic), the
   parameters normalized so a declaration and a call site print the same text.
   Instruction count, decisions (conditional branches + distinct `switch`
-  targets + catch and filter handlers; complexity is decisions + 1), the
+  targets + catch and filter handlers; complexity is decisions + 1; the one
+  branch the compiler emits per interpolated string handler, over the appends
+  of a `$"..."` log text, is no decision of the source and is left out), the
   in-assembly members called (`call` / `callvirt` / `newobj` / `ldftn` /
   `ldvirtftn`), static reads / writes / address-takes, the external types
   named by the body, the locals and the signature (`assembly|type`, the BCL
@@ -183,6 +185,14 @@ not failed.
   another assembly's `Parsek` types (from the test DLL, for test reach), the
   outside members it names (`externalMembers`), and its identifier-shaped
   `ldstr` literals (`strings`, what reflection by name and `nameof` leave).
+  Its return type is `returns`. `externalMemberCounts`, `callCounts` and
+  `staticCounts` count the instructions naming each outside member,
+  in-assembly callee and static field (an occurrence count, folded code
+  included, so a gate can pin how many reads a method has), and `delegates`
+  lists `event>target` per `ldftn` / `ldvirtftn`: the delegate's target key
+  and the outside static field the reference right before it loads (a
+  generated lambda cache's statics in between skipped), which for
+  `GameEvents.onX.Add(handler)` is the event (`""` when none).
   A type also carries its interfaces and `namedByOthers` (how many other
   types name it in IL); a static field carries `receiverCalls`, the outside
   calls (or `[]` element stores) whose receiver is its value or a value read
@@ -236,6 +246,22 @@ counts. CI's compiled-IL step runs `test_ilfacts.py`'s real-tree
 cells with `test_semantic.py` (structure only: every source type keyed and
 mapped to a module, unique keys, every call resolved, no generated key,
 entry-point attributes read) over the one parse `ilgraph.load_parsed` caches.
+
+### The far-watch site gate
+
+`scripts/arch/test_far_watch_sites.py` (pure half `far_watch_sites.py`,
+allowlist `far_watch_sites.toml`, design `docs/dev/design-far-watch.md`
+section 11.4) reads those counts. A site is a production method (every module
+but InGameTests) whose body names `FlightGlobals.ActiveVessel` /
+`fetch.activeVessel`, calls `GhostMapPresence.IsGhostMapVessel`, touches
+`ghostMapVesselPids` or calls a declared reader wrapper; each (member,
+pattern) has one entry with its count and audit decision codes, and the gate
+reds on an unlisted site, a stale entry, a count that differs, an unknown or
+`RULING` code, and an undeclared `Vessel`-returning `ActiveVessel` reader. Its
+handler gate lists every vessel-GameEvent handler (the `delegates` pairing) as
+`guard` or `exempt`; once a guard member is in the assembly every `guard`
+handler must call one. Change an entry in the commit that changes the method.
+The DLL-free cells run everywhere, the real-tree cells in the compiled-IL step.
 
 ## Code facts (compiled IL)
 
@@ -484,7 +510,7 @@ overrides it; `metrics.py` reads the default path.
 ### The ratchets
 
 CI's compiled-IL step runs `test_ilanalysis.RealTreeRatchetTests` over the
-built Debug DLL (the step's `test_[ims]*.py` pattern; `WorkflowTests` reds if
+built Debug DLL (the step's `test_[fims]*.py` pattern; `WorkflowTests` reds if
 it stops matching). The pins are `scripts/arch/facts_pins.toml`, the one place
 the bounds live. The ratchets bind static write sets, call sets and
 per-method decisions, never instruction counts or shares. A Debug and a
@@ -493,7 +519,7 @@ Release build of one compiler agree on those; two compilers do not quite
 methods at complexity 20 or more), which the complexity watch band absorbs.
 
 - `crossTypeStaticWrites`: the statics written by another production type
-  may not outnumber `bound` (54). A red names the new keys and their writers.
+  may not outnumber `bound` (55). A red names the new keys and their writers.
   A write is an `stsfld`, a call to a static auto-property setter, or a call
   to a static property setter of a type that keeps its save-scoped fields in
   a nested `ColdResetState` holder when that setter reads the holder static;
@@ -504,14 +530,14 @@ methods at complexity 20 or more), which the complexity watch band absorbs.
   call is not a write.
 - `complexityWatch` (the complexity gate): every method (by `Type::Name`, so
   overloads and a parameter change do not move it) at complexity 45 or more
-  is pinned (52), the gate 50 minus a watch band of 5
+  is pinned (72), the gate 50 minus a watch band of 5
   (`COMPLEXITY_WATCH_BAND`). A method that is not pinned reds when it
   reaches 50, so a compiler that counts a pinned method a decision or two
   higher cannot red the check, while a method growing from below 45 to 50
   still does. A pinned method may grow past 50 without a red. Leaving the
   band needs no re-pin; a rename or a move into another type does.
 - `uncalledInAssembly`: the methods the roots do not reach in Parsek.dll,
-  test hooks by name left out, may not outnumber `bound` (374). It reads
+  test hooks by name left out, may not outnumber `bound` (395). It reads
   Parsek.dll alone, so a production method only a test calls counts too:
   that is code the game never runs (B7). Deleting dead code cannot raise it.
 
@@ -743,7 +769,7 @@ the declaration exists to show.
   between two types already paired, a comment, or a type moved between files
   of one module moves nothing.
 - **The ratchet**: `test_semantic_layers.RealTreeLayerTests`, in CI's
-  compiled-IL step (`test_[ims]*.py`; its `WorkflowTests` cell reds if the
+  compiled-IL step (`test_[fims]*.py`; its `WorkflowTests` cell reds if the
   pattern stops matching), reads `scripts/arch/layer_pins.toml`, one entry
   per backward module pair with its `count` and, for the failure message
   only, its type `pairs`. A backward module pair may not count more type
@@ -833,29 +859,28 @@ for instructions, and the leaks of the headless ones (`*`):
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | RaceCore * | 13 | 0% | 0% | 0% | 754 | 0% | 0% | 0 |
-| Core * | 188 | 7% | 3% | 4% | 10,044 | 7% | 3% | 14 |
-| Trajectory * | 269 | 21% | 17% | 4% | 18,722 | 22% | 10% | 77 |
-| LogIO | 95 | 15% | 7% | 7% | 4,890 | 23% | 13% |  |
-| Missions * | 622 | 15% | 7% | 8% | 58,301 | 26% | 7% | 147 |
-| GameActions | 2,135 | 18% | 8% | 10% | 147,519 | 28% | 14% |  |
-| Timeline * | 92 | 12% | 0% | 12% | 6,653 | 29% | 0% | 5 |
-| Logistics | 965 | 18% | 10% | 8% | 87,348 | 31% | 15% |  |
-| MapRender | 705 | 15% | 7% | 8% | 27,731 | 32% | 18% |  |
-| Recording | 2,634 | 26% | 18% | 8% | 201,729 | 37% | 25% |  |
-| Crew | 284 | 25% | 17% | 8% | 22,069 | 38% | 21% |  |
-| Rewind | 1,057 | 22% | 9% | 13% | 91,746 | 39% | 13% |  |
-| SwitchIntent | 62 | 26% | 3% | 23% | 6,475 | 39% | 1% |  |
-| Rendering | 217 | 24% | 14% | 9% | 17,338 | 44% | 20% |  |
-| Reaim * | 194 | 13% | 6% | 8% | 15,572 | 48% | 21% | 32 |
-| UI | 1,939 | 35% | 24% | 10% | 110,095 | 57% | 45% |  |
-| Ghost | 2,093 | 37% | 26% | 11% | 171,377 | 57% | 47% |  |
-| Controllers | 2,603 | 40% | 28% | 12% | 208,110 | 65% | 51% |  |
-| Config | 86 | 26% | 7% | 19% | 2,780 | 65% | 8% |  |
-| Display | 145 | 39% | 35% | 4% | 16,118 | 69% | 67% |  |
-| Patches | 800 | 68% | 47% | 21% | 36,367 | 82% | 65% |  |
-
-At the pin: 275 leaks in 121 methods, 29 seam calls.
-The live things leaked to most: `UnityEngine.Object` 46, `CelestialBody` 43, `Orbit` 37, `Vessel` 18, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `PatchedConicSolver` 6, `ProtoVessel` 6, `UnityEngine.UI.Button` 6, `VesselNaming` 5.
+| Core * | 297 | 5% | 2% | 3% | 15,137 | 6% | 2% | 14 |
+| LogIO | 293 | 9% | 6% | 3% | 10,756 | 14% | 9% |  |
+| Missions * | 1,337 | 9% | 4% | 5% | 122,088 | 19% | 4% | 173 |
+| Trajectory * | 370 | 17% | 14% | 3% | 26,716 | 19% | 8% | 80 |
+| Timeline * | 121 | 9% | 0% | 9% | 9,286 | 26% | 0% | 5 |
+| GameActions | 2,726 | 19% | 9% | 10% | 193,931 | 30% | 16% |  |
+| Recording | 4,378 | 21% | 14% | 7% | 346,164 | 31% | 18% |  |
+| SwitchIntent | 74 | 22% | 3% | 19% | 8,383 | 32% | 1% |  |
+| Logistics | 1,407 | 17% | 7% | 10% | 129,899 | 32% | 11% |  |
+| MapRender | 753 | 15% | 7% | 8% | 30,992 | 34% | 20% |  |
+| Rewind | 1,343 | 19% | 8% | 11% | 119,409 | 34% | 11% |  |
+| Reaim * | 374 | 10% | 4% | 6% | 24,996 | 35% | 16% | 42 |
+| Crew | 358 | 22% | 15% | 6% | 29,117 | 36% | 19% |  |
+| Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
+| Display | 356 | 24% | 20% | 4% | 31,922 | 49% | 44% |  |
+| UI | 2,396 | 35% | 23% | 12% | 134,363 | 56% | 42% |  |
+| Ghost | 4,111 | 33% | 24% | 9% | 318,035 | 56% | 45% |  |
+| Controllers | 4,946 | 41% | 28% | 13% | 369,557 | 63% | 48% |  |
+| Config | 122 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
+| Patches | 1,238 | 66% | 49% | 17% | 55,691 | 80% | 65% |  |
+At the pin: 314 leaks in 140 methods, 36 seam calls.
+The live things leaked to most: `UnityEngine.Object` 52, `CelestialBody` 50, `Orbit` 43, `Vessel` 23, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
 **What is declared, and why.** The choice reads each module's description
 (`atlas.toml`) first and the share second: a module whose job is the live
@@ -1077,7 +1102,8 @@ It walks every method of the ikdasm dump and follows the evaluation stack to
 each call of a `ParsekLog` emitter (`Info`, `Verbose`, `Warn`, `Error`, the
 rate-limited and on-change variants, and `Write`, whose tag is its second
 argument). The tag argument resolves when it is a literal (a `const` compiles to
-one), a local that only ever held one literal, a `static readonly` string whose
+one), a local that only ever held one literal (or a copy of such a local, which
+is how the compiler passes the tag next to a `$"..."` message), a `static readonly` string whose
 type constructor stores exactly one literal, or a parameter of a forwarding
 helper (`FileIOUtils.SafeWriteConfigNode(..., tag)`, the `PartStateSeeder`
 seeders), whose own callers then count as sites of the literal they pass, to a
@@ -1097,7 +1123,7 @@ two), plus the non-literal sites and the forwarding helpers; sorted, no paths,
 so it changes only when the logging code does. The harness reads the FILE and
 never imports this module. Staleness is report-only on both sides: the harness
 counts a tag the map lacks as unmapped, and `test_iltags.py`'s real-tree cell
-(run by the compiled-IL CI step, `-p 'test_[ims]*.py'`) prints the tags new or
+(run by the compiled-IL CI step, `-p 'test_[fims]*.py'`) prints the tags new or
 gone against the build and fails only when the extractor stops modelling the
 assembly. Refresh the file after a change that adds or moves log tags. At the
 first write: 284 tags, 9294 sites with a literal tag, 13 non-literal sites, 46
@@ -1509,11 +1535,12 @@ and revert machinery to Rewind, sidecar I/O and recorder policy to Recording,
 playback and spawn support to Ghost, scene-level control including the
 `WarpToTime` family to Controllers, dialogs and Unity-instantiated overlays to
 UI, and in-game test support to a new `Harness` module in `[tooling]`. R0
-rules sit above R1 and win on first match. The 9 files that stay in `Core`
+rules sit above R1 and win on first match. The 13 files that stay in `Core`
 are the kernel vocabulary (`BranchPoint`, `IPlaybackTrajectory`,
 `VesselLaunchIdentity`, `VesselSnapshotOps`, `MilestoneStore`,
 `GroupHierarchyStore`, `InventoryManifest`, `PlaybackTrajectoryBoundsResolver`,
-`SafeFileId`):
+the far-watch camera drone's plain ids `CameraDroneIdentity`, `Crc32`,
+`LiveStationIdentity`, `SafeFileId` and `HomeSpaceCenter`):
 used across many modules, so no owner has a majority, and that is the intended
 meaning of Core from here on.
 

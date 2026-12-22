@@ -19,24 +19,61 @@ namespace Parsek
     {
         public static ConfigNode TryBackupSnapshot(Vessel vessel)
         {
+            SnapshotBackupCost unusedCost;
+            return TryBackupSnapshot(vessel, out unusedCost);
+        }
+
+        /// <summary>
+        /// <see cref="TryBackupSnapshot(Vessel)"/> with its cost split by phase
+        /// (<see cref="SnapshotBackupCost"/>): the stock backup, the stock save into the node,
+        /// and each Parsek pass after it, plus the collections that ran inside the call. The
+        /// timing reads <c>Stopwatch</c> timestamps only, so the returned node is the same one
+        /// the untimed overload returns.
+        /// </summary>
+        internal static ConfigNode TryBackupSnapshot(Vessel vessel, out SnapshotBackupCost cost)
+        {
+            cost = default(SnapshotBackupCost);
             if (vessel == null) return null;
+            long ticksPerSecond = System.Diagnostics.Stopwatch.Frequency;
+            int gcAtStart = GC.CollectionCount(0);
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            long mark = start;
             try
             {
                 // BackupVessel() sets vessel.isBackingUp = true internally (confirmed
                 // via decompilation) — PartModules see the flag during serialization. (#236)
-                ProtoVessel pv = vessel.BackupVessel();
+                // A vessel stock is unloading already has no parts: BackupVessel() would replace
+                // its protoVessel with an empty one (VesselUnloadState). Its protoVessel is
+                // current, stock built it at the top of the unload.
+                bool midUnload = VesselUnloadState.IsMidUnload(vessel);
+                ProtoVessel pv = midUnload ? vessel.protoVessel : vessel.BackupVessel();
+                cost.backupMs = LapMs(ref mark, ticksPerSecond);
                 if (pv == null) return null;
+                cost.partCount = pv.protoPartSnapshots != null ? pv.protoPartSnapshots.Count : 0;
+                if (midUnload)
+                {
+                    ParsekLog.Verbose("Spawner",
+                        $"TryBackupSnapshot: vessel is unloading, snapshot read from its protoVessel " +
+                        $"pid={vessel.persistentId} protoParts={pv.protoPartSnapshots.Count}");
+                }
                 ConfigNode node = new ConfigNode("VESSEL");
                 pv.Save(node);
-                NormalizeBackedUpSnapshotFromLiveVessel(node, vessel);
+                cost.saveMs = LapMs(ref mark, ticksPerSecond);
+                // One context string for both passes that log with it (built once, not per pass).
+                string logContext =
+                    $"TryBackupSnapshot pid={vessel.persistentId} vessel='{vessel.vesselName ?? "(unknown)"}'";
+                NormalizeBackedUpSnapshotFromLiveVessel(node, vessel, logContext);
+                cost.normalizeMs = LapMs(ref mark, ticksPerSecond);
                 // A fairing truss kept on after its stage separated is not derivable from
                 // the attach rows; record what the craft actually shows.
                 GhostFairingStructureStamp.StampFromLiveVessel(vessel, node);
+                cost.fairingMs = LapMs(ref mark, ticksPerSecond);
                 // Crew inventories live on the roster, not in PART nodes: capture them with
                 // the snapshot so a spawn from it restores what the crew carried at this
                 // moment (CrewInventorySnapshot). Keyed by live names; the reverse map below
                 // renames the keys together with the PART crew values.
                 CrewInventorySnapshot.CaptureFromLiveVessel(vessel, node);
+                cost.crewInventoryMs = LapMs(ref mark, ticksPerSecond);
                 // Live PART/crew= reflects whichever kerbal is physically seated, which
                 // after a SwapReservedCrewInFlight pass is a stand-in. Persisting the
                 // stand-in name would cause EnsureCrewExistInRoster to fabricate a new
@@ -44,7 +81,8 @@ namespace Parsek
                 KerbalsModule.ReverseMapCrewNamesInSnapshot(
                     node,
                     CrewReservationManager.CrewReplacements,
-                    $"TryBackupSnapshot pid={vessel.persistentId} vessel='{vessel.vesselName ?? "(unknown)"}'");
+                    logContext);
+                cost.crewNamesMs = LapMs(ref mark, ticksPerSecond);
                 return node;
             }
             catch (Exception ex)
@@ -52,9 +90,24 @@ namespace Parsek
                 ParsekLog.Error("Spawner", $"Failed to backup vessel snapshot: {ex.Message}");
                 return null;
             }
+            finally
+            {
+                cost.totalMs = SnapshotBackupCost.TicksToMs(
+                    System.Diagnostics.Stopwatch.GetTimestamp() - start, ticksPerSecond);
+                cost.gcCollections = GC.CollectionCount(0) - gcAtStart;
+            }
         }
 
-        private static void NormalizeBackedUpSnapshotFromLiveVessel(ConfigNode snapshot, Vessel vessel)
+        private static double LapMs(ref long mark, long ticksPerSecond)
+        {
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            double ms = SnapshotBackupCost.TicksToMs(now - mark, ticksPerSecond);
+            mark = now;
+            return ms;
+        }
+
+        private static void NormalizeBackedUpSnapshotFromLiveVessel(
+            ConfigNode snapshot, Vessel vessel, string logContext)
         {
             if (snapshot == null || vessel == null)
                 return;
@@ -70,7 +123,7 @@ namespace Parsek
                 snapshot,
                 liveState,
                 surfaceBody,
-                $"TryBackupSnapshot pid={vessel.persistentId} vessel='{vessel.vesselName ?? "(unknown)"}'");
+                logContext);
         }
 
         private static TerminalState ResolveLiveSnapshotTerminalState(Vessel vessel)
@@ -85,7 +138,8 @@ namespace Parsek
             Recording pending,
             bool vesselDestroyed,
             Vessel vesselOverride = null,
-            ConfigNode destroyedFallbackSnapshot = null)
+            ConfigNode destroyedFallbackSnapshot = null,
+            TrackSection? openSection = null)
         {
             if (pending == null || pending.Points.Count == 0)
             {
@@ -97,8 +151,10 @@ namespace Parsek
             // cannot use the flat Points list: its Relative frames hold anchor-local
             // Cartesian metres in latitude/longitude/altitude, so it measures over the
             // sections' body-fixed surfaces instead (see ClassifySnapshotDistanceRoute).
+            // openSection is the recorder's still-open section on a stop that did not
+            // close it (the vessel-switch stop); it counts like a closed one.
             bool bodyFixedRoute =
-                LiveVesselSnapshot.ClassifySnapshotDistanceRoute(pending) == LiveVesselSnapshot.SnapshotDistanceRoute.BodyFixedSections;
+                LiveVesselSnapshot.ClassifySnapshotDistanceRoute(pending, openSection) == LiveVesselSnapshot.SnapshotDistanceRoute.BodyFixedSections;
             var firstPoint = pending.Points[0];
             CelestialBody bodyFirst = null;
             if (!bodyFixedRoute)
@@ -117,7 +173,7 @@ namespace Parsek
                 if (bodyFixedRoute)
                 {
                     // End position is the latest body-fixed sample (vessel already gone).
-                    LiveVesselSnapshot.ApplySnapshotDistancesFromBodyFixedSurfaces(pending, null, "destroyed");
+                    LiveVesselSnapshot.ApplySnapshotDistancesFromBodyFixedSurfaces(pending, null, "destroyed", openSection);
                 }
                 else
                 {
@@ -142,7 +198,7 @@ namespace Parsek
                 // End biome from the last body-fixed position (vessel already destroyed).
                 // The flat tail may be a Relative frame, whose lat/lon are anchor-local metres.
                 TrajectoryPoint endBiomePoint;
-                if (LiveVesselSnapshot.TryGetEndBiomeSamplePoint(pending, bodyFixedRoute, out endBiomePoint))
+                if (LiveVesselSnapshot.TryGetEndBiomeSamplePoint(pending, bodyFixedRoute, out endBiomePoint, openSection))
                     pending.EndBiome = LiveVesselSnapshot.TryResolveBiome(endBiomePoint.bodyName, endBiomePoint.latitude, endBiomePoint.longitude);
 
                 ParsekLog.Info("Spawner", $"Vessel was destroyed during recording. Distance from launch: {pending.DistanceFromLaunch:F0}m, " +
@@ -150,7 +206,7 @@ namespace Parsek
                 return;
             }
 
-            Vessel vessel = vesselOverride ?? FlightGlobals.ActiveVessel;
+            Vessel vessel = vesselOverride ?? ResolveRecordedOrFallbackVessel(null, "SnapshotVessel");
             ParsekLog.Verbose("Spawner",
                 $"SnapshotVessel: using {(vesselOverride != null ? "override" : "active")} vessel, " +
                 $"vesselDestroyed={vesselDestroyed}, points={pending.Points.Count}");
@@ -166,7 +222,7 @@ namespace Parsek
             // Compute distance from launch position
             if (bodyFixedRoute)
             {
-                LiveVesselSnapshot.ApplySnapshotDistancesFromBodyFixedSurfaces(pending, vessel.GetWorldPos3D(), "live");
+                LiveVesselSnapshot.ApplySnapshotDistancesFromBodyFixedSurfaces(pending, vessel.GetWorldPos3D(), "live", openSection);
             }
             else if (bodyFirst != null)
             {

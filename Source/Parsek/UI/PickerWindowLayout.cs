@@ -4,10 +4,10 @@ using UnityEngine;
 namespace Parsek
 {
     /// <summary>
-    /// Shared size, placement and table chrome for Parsek's small selector windows: the
-    /// group picker (<c>Manage Groups</c> / <c>Set Parent Group</c>,
-    /// <see cref="GroupPickerUI"/>) and the Logistics round-trip link picker
-    /// (<c>Link round-trip partner</c>, <see cref="LogisticsWindowUI"/>).
+    /// Shared size, placement and table chrome for Parsek's small selector windows: today
+    /// the Logistics round-trip link picker (<c>Link round-trip partner</c>,
+    /// <see cref="LogisticsWindowUI"/>); the Recordings tab's folder picker went with the
+    /// manual folders (owner ruling 2026-12-09).
     ///
     /// <para><b>Look.</b> A picker draws like the main windows' tables: the main windows'
     /// gap under the title bar (<see cref="DrawTitleGap"/>), then an optional heading

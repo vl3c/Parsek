@@ -149,6 +149,72 @@ namespace Parsek.Tests
                 && l.Contains("Mark held verbatim: reason=inert values=15 nodes=2"));
         }
 
+        /// <summary>The inert reasons an ACTIVE game mode can have, each armed for one save folder.</summary>
+        private static void ArmInertInActiveMode(string reason, string saveFolder)
+        {
+            ParsekGameModeGate.SaveFolderOverrideForTesting = saveFolder;
+            if (reason == "TeleportTestMode")
+                OffTimelineMode.Enter(saveFolder, OffTimelineMode.ReturnSaveName, 100.0, "test");
+            else
+                PreParsekBackup.ArmHold(saveFolder, "test",
+                    (PreParsekBackup.HoldKind)Enum.Parse(typeof(PreParsekBackup.HoldKind), reason));
+            Assert.True(ParsekGameModeGate.IsInertForCurrentGame, reason);
+        }
+
+        [Theory]
+        [InlineData("TeleportTestMode", false)]
+        [InlineData("LoadFault", false)]
+        [InlineData("BackupFailed", false)]
+        [InlineData("BackupFolder", false)]
+        [InlineData("TeleportTestMode", true)]
+        [InlineData("LoadFault", true)]
+        [InlineData("BackupFailed", true)]
+        [InlineData("BackupFolder", true)]
+        public void InertInAnActiveMode_WritesTheNodeBackVerbatim(string reason, bool armedAfterTheMarkLoaded)
+        {
+            // Stock loads the modules in node order, and ParsekScenario.OnLoad arms the hold, so
+            // the race mark may have loaded as active just before it.
+            var loaded = LinkNodeWithUnknowns();
+            loaded.AddNode("RACE_TEST_CHILD").AddValue("v", "from-save");
+            string before = loaded.ToString();
+            var handler = new RecordingChild { ChildNodeName = "RACE_TEST_CHILD" };
+            var scenario = NewScenario();
+            scenario.AddChildHandlerForTesting(handler);
+
+            if (!armedAfterTheMarkLoaded)
+                ArmInertInActiveMode(reason, "race-save");
+            scenario.OnLoad(loaded);
+            if (armedAfterTheMarkLoaded)
+                ArmInertInActiveMode(reason, "race-save");
+            Assert.Equal(armedAfterTheMarkLoaded ? 1 : 0, handler.Loaded.Count);
+            var saved = StockSaveNode(loaded);
+            scenario.OnSave(saved);
+
+            Assert.Equal(0, handler.Saves);
+            Assert.Equal(before, saved.ToString());
+        }
+
+        [Fact]
+        public void HeldAtLoad_StaysVerbatimAfterTheInertStateClears()
+        {
+            // The main menu clears the off-timeline state before the last OnSave of the visit.
+            var loaded = LinkNodeWithUnknowns();
+            loaded.AddNode("RACE_TEST_CHILD").AddValue("v", "from-save");
+            string before = loaded.ToString();
+            var handler = new RecordingChild { ChildNodeName = "RACE_TEST_CHILD" };
+            var scenario = NewScenario();
+            scenario.AddChildHandlerForTesting(handler);
+            ArmInertInActiveMode("TeleportTestMode", "race-save");
+            scenario.OnLoad(loaded);
+            OffTimelineMode.Clear("main-menu");
+            Assert.False(ParsekGameModeGate.IsInertForCurrentGame);
+
+            var saved = StockSaveNode(loaded);
+            scenario.OnSave(saved);
+            Assert.Equal(0, handler.Saves);
+            Assert.Equal(before, saved.ToString());
+        }
+
         [Theory]
         [InlineData("2", "format-newer")]
         [InlineData("0", "format-older")]

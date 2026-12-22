@@ -323,6 +323,12 @@ namespace Parsek
                 case GameStateEventType.ResourceScanCompleted:
                     return ConvertResourceScanCompleted(evt, recordingId);
 
+                case GameStateEventType.MilestoneKindAdded:
+                    return ConvertMilestoneKindAdded(evt, recordingId);
+
+                case GameStateEventType.MilestoneRecordReached:
+                    return ConvertMilestoneRecordReached(evt, recordingId);
+
                 case GameStateEventType.ScienceLabCredited:
                     return ConvertScienceLabCredited(evt, recordingId);
 
@@ -510,6 +516,7 @@ namespace Parsek
                         GameAction.NormalizeScienceGainMultiplier(subj.scienceGainMultiplier),
                     StartUT = (float)windowStartUt,
                     EndUT = (float)windowEndUt,
+                    ScienceCaptureDated = IsScienceCaptureDated(subj.captureUT),
                     Sequence = sequence++
                 };
                 // The row IS the capture: every conversion of one capture yields the same
@@ -544,9 +551,19 @@ namespace Parsek
         /// </summary>
         internal static double ResolveScienceRowUt(double captureUt, double endUT)
         {
-            if (!(captureUt > 0.0) || double.IsInfinity(captureUt))
+            if (!IsScienceCaptureDated(captureUt))
                 return endUT;
             return captureUt;
+        }
+
+        /// <summary>
+        /// Pure: true when a subject's capture UT is usable, so its row is dated at the
+        /// capture (<see cref="ResolveScienceRowUt"/>) and stamped
+        /// <see cref="GameAction.ScienceCaptureDated"/>.
+        /// </summary>
+        internal static bool IsScienceCaptureDated(double captureUt)
+        {
+            return captureUt > 0.0 && !double.IsInfinity(captureUt);
         }
 
         /// <summary>
@@ -1316,6 +1333,62 @@ namespace Parsek
                 KerbalName = evt.key,
                 KerbalRole = ExtractDetail(evt.detail, "trait"),
                 KerbalCareerEntries = entries
+            };
+        }
+
+        /// <summary>
+        /// MilestoneKindAdded -> MilestoneKindAchieved (todo REPLAY-MANNED-UPGRADE-LOST).
+        /// <c>evt.key</c> is the qualified milestone id, the <c>kind</c> detail field
+        /// "manned" or "unmanned". Returns null for an event naming no milestone or another
+        /// kind. Internal static for testability.
+        /// </summary>
+        internal static GameAction ConvertMilestoneKindAdded(GameStateEvent evt, string recordingId)
+        {
+            string kind = ExtractDetail(evt.detail, "kind");
+            if (string.IsNullOrEmpty(evt.key)
+                || (kind != MilestoneNodeDetails.Manned && kind != MilestoneNodeDetails.Unmanned))
+            {
+                ParsekLog.Warn(Tag,
+                    $"MilestoneKindAdded event key='{evt.key ?? ""}' kind='{kind ?? ""}' is not a milestone kind - skipping");
+                return null;
+            }
+            return new GameAction
+            {
+                UT = evt.ut,
+                Type = GameActionType.MilestoneKindAchieved,
+                RecordingId = recordingId,
+                MilestoneId = evt.key,
+                MilestoneKind = kind
+            };
+        }
+
+        /// <summary>
+        /// MilestoneRecordReached -> MilestoneRecordReached (todo REPLAY-RECORD-UNPAID-REACH-LOST).
+        /// <c>evt.key</c> is a world-record milestone id, the <c>record</c> detail field the
+        /// unpaid record value (InvariantCulture). Returns null for an event naming no world
+        /// record or carrying no positive finite value. Internal static for testability.
+        /// </summary>
+        internal static GameAction ConvertMilestoneRecordReached(GameStateEvent evt, string recordingId)
+        {
+            string raw = ExtractDetail(evt.detail, "record");
+            double value;
+            if (string.IsNullOrEmpty(evt.key)
+                || !MilestonesModule.IsRepeatableWorldRecordMilestone(evt.key)
+                || raw == null
+                || !double.TryParse(raw, NumberStyles.Float, IC, out value)
+                || double.IsNaN(value) || double.IsInfinity(value) || value <= 0.0)
+            {
+                ParsekLog.Warn(Tag,
+                    $"MilestoneRecordReached event key='{evt.key ?? ""}' record='{raw ?? ""}' is not an unpaid world record - skipping");
+                return null;
+            }
+            return new GameAction
+            {
+                UT = evt.ut,
+                Type = GameActionType.MilestoneRecordReached,
+                RecordingId = recordingId,
+                MilestoneId = evt.key,
+                MilestoneRecordReach = value
             };
         }
 

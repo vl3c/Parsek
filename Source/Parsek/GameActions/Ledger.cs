@@ -48,19 +48,26 @@ namespace Parsek
         /// <summary>How many rows the last load kept verbatim because this build cannot read them.</summary>
         internal static int UnreadableActionCount => unreadableActionNodes.Count;
 
-        // A LEDGER node this build cannot read as a whole (a version a newer build wrote, or an
-        // Upgradable one whose steps failed), held as a verbatim copy. While it is held the
-        // in-memory ledger is empty, every save writes the held node back unchanged (the save's
-        // GAME_STATE node and ledger.pgld alike), and LedgerOrchestrator does not patch KSP state
-        // from the empty walk. Replaced by every load; ClearForFailedLoad and ResetForTesting drop it.
+        // A LEDGER node this build cannot read as a whole (a version a newer build wrote, an
+        // Upgradable one whose steps failed, a node whose parse threw, or rows under a missing or
+        // unparseable version), held as a verbatim copy. While it is held the in-memory ledger is
+        // empty, every save writes the held node back unchanged (the save's GAME_STATE node and
+        // ledger.pgld alike), and LedgerOrchestrator does not patch KSP state from the empty walk.
+        // Replaced by every load; ClearForFailedLoad and ResetForTesting drop it.
         private static ConfigNode heldUnreadableLedgerNode;
 
         /// <summary>
-        /// True while the loaded ledger is held verbatim because this build cannot read its version
+        /// True while the loaded ledger is held verbatim because this build cannot read it
         /// (see <see cref="heldUnreadableLedgerNode"/>). The recalculation reads it to skip every KSP
         /// state patch for the session, so stock funds, science and reputation keep the save's values.
         /// </summary>
-        internal static bool IsHeldFromNewerVersion => heldUnreadableLedgerNode != null;
+        internal static bool IsHeldUnreadable => heldUnreadableLedgerNode != null;
+
+        /// <summary>
+        /// Test seam: when set, the load calls it right after the rows replaced the in-memory
+        /// ledger, so a test can throw partway through a load. Production leaves it null.
+        /// </summary>
+        internal static Action<ConfigNode> LoadFaultAfterRowsForTesting;
 
         /// <summary>Read-only view of all actions in the ledger.</summary>
         internal static IReadOnlyList<GameAction> Actions => actions;
@@ -100,6 +107,115 @@ namespace Parsek
             }
 
             progressSeed = seed;
+            return true;
+        }
+
+        // Save-level fact persisted beside the actions, with the same lifetime as the
+        // progress seed: replaced by a load and by ResetForTesting, kept by Clear().
+        private static PreLedgerContractAdoption contractAdoption = PreLedgerContractAdoption.NotCaptured;
+
+        /// <summary>
+        /// Whether the contracts Active at install have been adopted for this save (see
+        /// <see cref="PreLedgerContractAdoption"/>).
+        /// </summary>
+        internal static PreLedgerContractAdoption ContractAdoption => contractAdoption;
+
+        /// <summary>
+        /// Records that the install-time contract adoption ran. Once per save: a second
+        /// marker is refused. Returns true when installed.
+        /// </summary>
+        internal static bool TrySetContractAdoption(PreLedgerContractAdoption marker)
+        {
+            if (marker == null || !marker.Captured)
+            {
+                ParsekLog.Warn("Ledger", "TrySetContractAdoption: refusing a null or not-captured marker");
+                return false;
+            }
+            if (contractAdoption.Captured)
+            {
+                ParsekLog.Verbose("Ledger",
+                    $"TrySetContractAdoption: already captured ({contractAdoption.FormatSummary()}), " +
+                    $"ignoring ({marker.FormatSummary()})");
+                return false;
+            }
+            contractAdoption = marker;
+            return true;
+        }
+
+        // Save-level facts persisted beside the actions, with the same lifetime as the
+        // progress seed: replaced by a load and by ResetForTesting, kept by Clear().
+        private static List<GapTakeoverRecord> gapTakeovers = new List<GapTakeoverRecord>();
+
+        /// <summary>
+        /// The save's uninstall gaps, oldest first (see <see cref="GapTakeoverRecord"/>).
+        /// </summary>
+        internal static IReadOnlyList<GapTakeoverRecord> GapTakeovers => gapTakeovers;
+
+        /// <summary>The open gap takeover (some category not yet captured), or null.</summary>
+        internal static GapTakeoverRecord OpenGapTakeover => UninstallGapTakeover.FindOpen(gapTakeovers);
+
+        /// <summary>
+        /// The save's latest reinstall moment (NaN when Parsek never saw a gap): every way back
+        /// in time refuses a target before it (owner ruling 7,
+        /// <see cref="UninstallGapTakeover.IsBeforeReinstall"/>).
+        /// </summary>
+        internal static double LatestReinstallUT => UninstallGapTakeover.LatestResumeUT(gapTakeovers);
+
+        /// <summary>
+        /// Arms a new gap takeover. A takeover still open from an earlier gap is closed first:
+        /// what it did not take over yet is in the save the new gap's takeover reads.
+        /// </summary>
+        internal static void AddGapTakeover(GapTakeoverRecord record)
+        {
+            if (record == null)
+                return;
+            for (int i = 0; i < gapTakeovers.Count; i++)
+            {
+                GapTakeoverRecord older = gapTakeovers[i];
+                if (older != null && !older.Captured)
+                {
+                    ParsekLog.Info(UninstallGapTakeover.Tag,
+                        $"Closing the earlier open takeover {older.Id} (open=[{older.DescribeOpenCategories()}]): " +
+                        $"gap {record.Id} takes over from the save it reads");
+                    older.CloseRemaining();
+                }
+            }
+            gapTakeovers.Add(record);
+            BumpStateVersion();
+        }
+
+        // Save-level fact persisted beside the actions, with the same lifetime as progressSeed.
+        private static PreLedgerSubjectSeed subjectSeed = PreLedgerSubjectSeed.NotCaptured;
+
+        /// <summary>
+        /// Per-subject science R&amp;D held before the ledger began (see
+        /// <see cref="PreLedgerSubjectSeed"/>). <see cref="PreLedgerSubjectSeed.NotCaptured"/>
+        /// until the first safe capture for this save.
+        /// </summary>
+        internal static PreLedgerSubjectSeed SubjectSeed => subjectSeed;
+
+        /// <summary>
+        /// Installs the captured pre-ledger subject seed. Captured once per save: a second
+        /// capture is refused, because a later live R&amp;D already holds what the per-subject
+        /// patch wrote. Returns true when installed.
+        /// </summary>
+        internal static bool TrySetSubjectSeed(PreLedgerSubjectSeed seed)
+        {
+            if (seed == null || !seed.Captured)
+            {
+                ParsekLog.Warn("Ledger", "TrySetSubjectSeed: refusing a null or not-captured seed");
+                return false;
+            }
+
+            if (subjectSeed.Captured)
+            {
+                ParsekLog.Verbose("Ledger",
+                    $"TrySetSubjectSeed: seed already captured ({subjectSeed.FormatSummary()}), " +
+                    $"ignoring new seed ({seed.FormatSummary()})");
+                return false;
+            }
+
+            subjectSeed = seed;
             return true;
         }
 
@@ -357,7 +473,8 @@ namespace Parsek
         /// are excluded explicitly: they define the session baseline and must survive regardless of UT.</para>
         /// </summary>
         internal static int PruneOrphanActionsAfterUT(
-            double cutoffUT, bool inclusive = false, ICollection<string> keepActionIds = null)
+            double cutoffUT, bool inclusive = false, ICollection<string> keepActionIds = null,
+            List<GameAction> removedActions = null)
         {
             int removed = 0;
             int keptFromFlightEntry = 0;
@@ -388,6 +505,7 @@ namespace Parsek
 
                 actions.RemoveAt(i);
                 removed++;
+                removedActions?.Add(action);
             }
 
             string boundary = inclusive ? "at/after" : "after";
@@ -749,7 +867,7 @@ namespace Parsek
                 }
                 if (sessionRows > 0)
                     ParsekLog.WarnRateLimited("Ledger", "held-ledger-drops-session-rows",
-                        $"Ledger is held from a newer Parsek version; {sessionRows.ToString(CultureInfo.InvariantCulture)} " +
+                        $"Ledger is held unreadable; {sessionRows.ToString(CultureInfo.InvariantCulture)} " +
                         "row(s) made this session are not saved (the held ledger is written back unchanged)");
                 return heldUnreadableLedgerNode.CreateCopy();
             }
@@ -771,6 +889,10 @@ namespace Parsek
             // Additive child node: a build that predates it reads only GAME_ACTION
             // nodes, so the ledger version does not change.
             progressSeed.SerializeInto(root);
+            contractAdoption.SerializeInto(root);
+            subjectSeed.SerializeInto(root);
+            for (int i = 0; i < gapTakeovers.Count; i++)
+                gapTakeovers[i].SerializeInto(root);
             // Additive keys (design 3.15 step 5): the take-back era and the timeline breaks.
             StockShadowTakeBack.SaveInto(root);
             // Additive keys: when the allow-negative-currency setting changed.
@@ -827,12 +949,37 @@ namespace Parsek
 
         internal static void ClearForFailedLoad()
         {
+            ClearLoadedState("failed-load");
+        }
+
+        /// <summary>
+        /// Starts the ledger empty for a save with no Parsek data (the cold load's fresh start,
+        /// <c>ParsekScenario.ColdGameStateSource.FreshStart</c>): the same clear as a failed
+        /// load, every save-level fact included (the progress seed, the contract adoption
+        /// marker, the subject seed), so each is captured again from the loaded save, but
+        /// logged as a fresh start.
+        /// </summary>
+        internal static void ClearForFreshStart()
+        {
+            ClearLoadedState("fresh-start");
+            ParsekLog.Verbose("Ledger",
+                "Ledger cleared for a fresh start (the save has no Parsek data): no rows; the progress seed, " +
+                "the contract adoption marker and the subject seed are captured again from this save");
+        }
+
+        // Every save-scoped ledger fact a load replaces; sourceLabel names why in the
+        // dependents' log lines.
+        private static void ClearLoadedState(string sourceLabel)
+        {
             actions.Clear();
             unreadableActionNodes = new List<ConfigNode>();
             heldUnreadableLedgerNode = null;
             progressSeed = PreLedgerProgressSeed.NotCaptured;
-            StockShadowTakeBack.LoadFrom(null, "failed-load");
-            CareerSettingsLock.LoadFrom(null, "failed-load");
+            contractAdoption = PreLedgerContractAdoption.NotCaptured;
+            subjectSeed = PreLedgerSubjectSeed.NotCaptured;
+            gapTakeovers = new List<GapTakeoverRecord>();
+            StockShadowTakeBack.LoadFrom(null, sourceLabel);
+            CareerSettingsLock.LoadFrom(null, sourceLabel);
             BumpStateVersion();
         }
 
@@ -860,33 +1007,35 @@ namespace Parsek
                 return true;
             }
 
+            ConfigNode loaded;
             try
             {
                 // ConfigNode.Load returns a node containing the file contents directly.
                 // The root node name from Save becomes the loaded node's name.
-                ConfigNode loaded = ConfigNode.Load(path);
-                if (loaded == null)
-                {
-                    ParsekLog.Warn("Ledger", $"ConfigNode.Load returned null for '{path}', corrupt file?");
-                    ClearForFailedLoad();
-                    return false;
-                }
-
-                return LoadFromNodeCore(loaded, "Ledger file '" + path + "'", path);
+                loaded = ConfigNode.Load(path);
             }
             catch (Exception ex)
             {
+                // Nothing was read, so there is no node to hold.
                 ParsekLog.Warn("Ledger", $"Failed to load ledger from '{path}': {ex.Message}");
                 ClearForFailedLoad();
                 return false;
             }
+            if (loaded == null)
+            {
+                ParsekLog.Warn("Ledger", $"ConfigNode.Load returned null for '{path}', corrupt file?");
+                ClearForFailedLoad();
+                return false;
+            }
+
+            return LoadFromNodeOrHold(loaded, "Ledger file '" + path + "'", path);
         }
 
         /// <summary>
         /// Replaces the in-memory ledger with a save's <c>GAME_STATE/LEDGER</c> node, with the
         /// same version gate as <see cref="LoadFromFile"/>: a pre-1.0 version starts with an
-        /// empty ledger, a newer one is held verbatim (<see cref="IsHeldFromNewerVersion"/>).
-        /// Returns true when the rows loaded.
+        /// empty ledger, a node this build cannot read is held verbatim
+        /// (<see cref="IsHeldUnreadable"/>). Returns true when the rows loaded.
         /// </summary>
         internal static bool LoadFromNode(ConfigNode ledgerNode)
         {
@@ -897,14 +1046,24 @@ namespace Parsek
                 return false;
             }
 
+            return LoadFromNodeOrHold(ledgerNode, "Ledger node in the save's GAME_STATE", "GAME_STATE/LEDGER");
+        }
+
+        /// <summary>
+        /// Runs the load; a node whose read throws partway is held verbatim like a newer one
+        /// (never cleared), so the next save writes the save's rows back instead of an empty
+        /// ledger.
+        /// </summary>
+        private static bool LoadFromNodeOrHold(ConfigNode loaded, string sourceDescription, string sourceLabel)
+        {
             try
             {
-                return LoadFromNodeCore(ledgerNode, "Ledger node in the save's GAME_STATE", "GAME_STATE/LEDGER");
+                return LoadFromNodeCore(loaded, sourceDescription, sourceLabel);
             }
             catch (Exception ex)
             {
-                ParsekLog.Warn("Ledger", $"Failed to load ledger from the save's GAME_STATE node: {ex.Message}");
-                ClearForFailedLoad();
+                HoldUnreadableLedger(loaded,
+                    $"{sourceDescription} could not be read ({ex.GetType().Name}: {ex.Message})");
                 return false;
             }
         }
@@ -928,6 +1087,18 @@ namespace Parsek
             {
                 case SaveFormatClass.Missing:
                 case SaveFormatClass.PreBaseline:
+                    // Every ledger writer, alpha builds included, stamps a version (the 1.0
+                    // baseline kept the alpha number, 0), so rows under a missing or unparseable
+                    // version are a damaged node, not an alpha ledger: held, never wiped. An
+                    // explicit pre-baseline number, or a missing version with no rows, is
+                    // pre-1.0 data and starts fresh (design-save-format-policy.md 3).
+                    if (versionClass == SaveFormatClass.Missing && loaded.HasNode(ActionNodeName))
+                    {
+                        HoldUnreadableLedger(loaded,
+                            $"{sourceDescription} has rows but a missing or unreadable version='{versionStr ?? "(missing)"}' " +
+                            $"(current={currentLabel})");
+                        return false;
+                    }
                     // Pre-1.0 ledger: best effort is a fresh ledger.
                     ParsekLog.Info("Ledger",
                         $"{sourceDescription} has a pre-1.0 version='{versionStr ?? "(missing)"}' " +
@@ -1008,7 +1179,21 @@ namespace Parsek
 
             actions = newActions;
             unreadableActionNodes = newUnreadable;
+            LoadFaultAfterRowsForTesting?.Invoke(loaded);
             progressSeed = PreLedgerProgressSeed.LoadFrom(loaded, out int seedMalformed);
+            contractAdoption = PreLedgerContractAdoption.LoadFrom(loaded, out int adoptionMalformed);
+            if (adoptionMalformed > 0)
+                ParsekLog.Warn("Ledger",
+                    $"Contract adoption marker in '{sourceLabel}' had " +
+                    $"{adoptionMalformed.ToString(CultureInfo.InvariantCulture)} unreadable value(s); " +
+                    $"marker={contractAdoption.FormatSummary()}");
+            subjectSeed = PreLedgerSubjectSeed.LoadFrom(loaded, out int subjectSeedMalformed);
+            gapTakeovers = GapTakeoverRecord.LoadFrom(loaded, out int gapMalformed);
+            if (gapMalformed > 0)
+                ParsekLog.Warn("Ledger",
+                    $"Uninstall gap takeovers in '{sourceLabel}': " +
+                    $"{gapMalformed.ToString(CultureInfo.InvariantCulture)} unreadable record(s) dropped; " +
+                    $"kept={gapTakeovers.Count.ToString(CultureInfo.InvariantCulture)}");
             StockShadowTakeBack.LoadFrom(loaded, sourceLabel);
             CareerSettingsLock.LoadFrom(loaded, sourceLabel);
             BumpStateVersion();
@@ -1032,6 +1217,18 @@ namespace Parsek
             {
                 ParsekLog.Verbose("Ledger",
                     $"Loaded pre-ledger progress seed: {progressSeed.FormatSummary()}");
+            }
+            if (subjectSeedMalformed > 0)
+            {
+                ParsekLog.Warn("Ledger",
+                    $"Pre-ledger subject seed in '{sourceLabel}' had " +
+                    $"{subjectSeedMalformed.ToString(CultureInfo.InvariantCulture)} unreadable entries (dropped); " +
+                    $"seed={subjectSeed.FormatSummary()}");
+            }
+            else
+            {
+                ParsekLog.Verbose("Ledger",
+                    $"Loaded pre-ledger subject seed: {subjectSeed.FormatSummary()}");
             }
             return true;
         }
@@ -1296,12 +1493,27 @@ namespace Parsek
         // Seeding
         // ================================================================
 
+        private static string FormatParsekStartSuffix(double parsekStartUT)
+        {
+            return double.IsNaN(parsekStartUT)
+                ? ""
+                : ", parsekStartUT=" + parsekStartUT.ToString("R", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>A finite, non-negative seed start UT, else NaN (none recorded).</summary>
+        internal static double SanitizeParsekStartUT(double ut)
+        {
+            return double.IsNaN(ut) || double.IsInfinity(ut) || ut < 0.0 ? double.NaN : ut;
+        }
+
         /// <summary>
         /// Creates a FundsInitial action if none exists in the current ledger.
         /// Called once when Parsek first initializes on a career save.
         /// The seed is immutable — subsequent calls are no-ops.
         /// </summary>
-        internal static void SeedInitialFunds(double initialFunds)
+        /// <param name="parsekStartUT">The game UT of this first read (<see cref="GameAction.ParsekStartUT"/>);
+        /// NaN records none.</param>
+        internal static void SeedInitialFunds(double initialFunds, double parsekStartUT = double.NaN)
         {
             // Check if a FundsInitial action already exists
             for (int i = 0; i < actions.Count; i++)
@@ -1321,9 +1533,9 @@ namespace Parsek
 
                     // Update a stale 0-value seed: during a previous load, the seed may
                     // have been created with 0 before KSP populated Funding.Instance.
-                    if (actions[i].InitialFunds == 0f && initialFunds != 0.0)
+                    if (actions[i].InitialFunds == 0.0 && initialFunds != 0.0)
                     {
-                        actions[i].InitialFunds = (float)initialFunds;
+                        actions[i].InitialFunds = initialFunds;
                         // MUST bump: this repair path MUTATES a row's value, and the
                         // FundsInitial seed is the base of every running funds balance
                         // the reconstruction computes. Readers cache derived values
@@ -1351,13 +1563,15 @@ namespace Parsek
             {
                 UT = 0.0,
                 Type = GameActionType.FundsInitial,
-                InitialFunds = (float)initialFunds
+                InitialFunds = initialFunds,
+                ParsekStartUT = SanitizeParsekStartUT(parsekStartUT)
             };
 
             actions.Add(seed);
             BumpStateVersion();
             ParsekLog.Info("Ledger",
-                $"Seeded initial funds: amount={initialFunds.ToString("R", CultureInfo.InvariantCulture)}, total={actions.Count}");
+                $"Seeded initial funds: amount={initialFunds.ToString("R", CultureInfo.InvariantCulture)}, total={actions.Count}" +
+                FormatParsekStartSuffix(seed.ParsekStartUT));
         }
 
         /// <summary>
@@ -1366,7 +1580,7 @@ namespace Parsek
         /// history in the ledger (KSP-SETTINGS-AUDIT S4, a StartingFunds = 0 career). A
         /// non-zero seed is left untouched.
         /// </summary>
-        internal static void SeedConfirmedZeroFunds()
+        internal static void SeedConfirmedZeroFunds(double parsekStartUT = double.NaN)
         {
             for (int i = 0; i < actions.Count; i++)
             {
@@ -1374,7 +1588,7 @@ namespace Parsek
                 if (existing.Type != GameActionType.FundsInitial)
                     continue;
 
-                if (existing.InitialFunds != 0f || existing.InitialFundsConfirmedZero)
+                if (existing.InitialFunds != 0.0 || existing.InitialFundsConfirmedZero)
                 {
                     ParsekLog.Verbose("Ledger",
                         $"SeedConfirmedZeroFunds: FundsInitial already settled " +
@@ -1395,13 +1609,14 @@ namespace Parsek
             {
                 UT = 0.0,
                 Type = GameActionType.FundsInitial,
-                InitialFunds = 0f,
-                InitialFundsConfirmedZero = true
+                InitialFunds = 0.0,
+                InitialFundsConfirmedZero = true,
+                ParsekStartUT = SanitizeParsekStartUT(parsekStartUT)
             });
             BumpStateVersion();
             ParsekLog.Info("Ledger",
                 $"Seeded initial funds: amount=0 confirmedZero=True (Funding loaded at 0, no funds history), " +
-                $"total={actions.Count}");
+                $"total={actions.Count}" + FormatParsekStartSuffix(SanitizeParsekStartUT(parsekStartUT)));
         }
 
         /// <summary>
@@ -1417,7 +1632,7 @@ namespace Parsek
         /// reintroduce the regression. A second call with any value logs a
         /// WARN and returns without mutation.
         /// </summary>
-        internal static void SeedInitialScience(float initialScience)
+        internal static void SeedInitialScience(double initialScience, double parsekStartUT = double.NaN)
         {
             for (int i = 0; i < actions.Count; i++)
             {
@@ -1435,13 +1650,15 @@ namespace Parsek
             {
                 UT = 0.0,
                 Type = GameActionType.ScienceInitial,
-                InitialScience = initialScience
+                InitialScience = initialScience,
+                ParsekStartUT = SanitizeParsekStartUT(parsekStartUT)
             };
 
             actions.Add(seed);
             BumpStateVersion();
             ParsekLog.Info("Ledger",
-                $"Seeded initial science: amount={initialScience.ToString("R", CultureInfo.InvariantCulture)}, total={actions.Count}");
+                $"Seeded initial science: amount={initialScience.ToString("R", CultureInfo.InvariantCulture)}, total={actions.Count}" +
+                FormatParsekStartSuffix(seed.ParsekStartUT));
         }
 
         /// <summary>
@@ -1462,10 +1679,13 @@ namespace Parsek
         /// <see cref="GameAction.SeedPendingRecordingIds"/>); null or empty records none.</param>
         /// <param name="captureUT">The game UT of that read; used only with
         /// <paramref name="pendingRecordingIds"/>.</param>
+        /// <param name="parsekStartUT">The game UT of this first read (<see cref="GameAction.ParsekStartUT"/>);
+        /// NaN records none.</param>
         internal static void SeedInitialReputation(
-            float initialReputation,
+            double initialReputation,
             IList<string> pendingRecordingIds = null,
-            double captureUT = double.NaN)
+            double captureUT = double.NaN,
+            double parsekStartUT = double.NaN)
         {
             for (int i = 0; i < actions.Count; i++)
             {
@@ -1483,7 +1703,8 @@ namespace Parsek
             {
                 UT = 0.0,
                 Type = GameActionType.ReputationInitial,
-                InitialReputation = initialReputation
+                InitialReputation = initialReputation,
+                ParsekStartUT = SanitizeParsekStartUT(parsekStartUT)
             };
             bool recordsPending = pendingRecordingIds != null && pendingRecordingIds.Count > 0
                 && !double.IsNaN(captureUT) && !double.IsInfinity(captureUT);
@@ -1500,7 +1721,8 @@ namespace Parsek
                 (recordsPending
                     ? $", uncommittedRecordings={seed.SeedPendingRecordingIds.Count.ToString(CultureInfo.InvariantCulture)} " +
                       $"captureUT={captureUT.ToString("R", CultureInfo.InvariantCulture)}"
-                    : ""));
+                    : "") +
+                FormatParsekStartSuffix(seed.ParsekStartUT));
         }
 
         /// <summary>
@@ -1544,6 +1766,10 @@ namespace Parsek
             unreadableActionNodes = new List<ConfigNode>();
             heldUnreadableLedgerNode = null;
             progressSeed = PreLedgerProgressSeed.NotCaptured;
+            contractAdoption = PreLedgerContractAdoption.NotCaptured;
+            subjectSeed = PreLedgerSubjectSeed.NotCaptured;
+            gapTakeovers = new List<GapTakeoverRecord>();
+            LoadFaultAfterRowsForTesting = null;
             BumpStateVersion();
             CaptureSequence.ResetForTesting();
             StockShadowTakeBack.ResetForTesting();

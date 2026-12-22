@@ -47,7 +47,7 @@ namespace Parsek
     /// </summary>
     internal static class PreParsekBackup
     {
-        private const string Tag = "Backup";
+        internal const string Tag = "Backup";
         private const string PersistentSfsName = "persistent.sfs";
         private const string PersistentLoadMetaName = "persistent.loadmeta";
         private const string ParsekSubdirName = "Parsek";
@@ -76,6 +76,123 @@ namespace Parsek
             Failed,
         }
 
+        /// <summary>Why a save is held inert.</summary>
+        internal enum HoldKind
+        {
+            /// <summary>The first-contact backup failed (owner ruling 2026-11-06).</summary>
+            BackupFailed,
+            /// <summary>
+            /// A Cold load threw before every save-scoped store loaded, so Parsek holds the save's
+            /// node as loaded rather than saving the half-loaded stores over it (todo
+            /// COLD-LOAD-FAULT-SAVES-EMPTY-CAREER).
+            /// </summary>
+            LoadFault,
+            /// <summary>
+            /// The save folder is a pre-Parsek backup (its <see cref="SentinelName"/> file), so
+            /// Parsek stays off in it and saves its node back as loaded: the backup stays the
+            /// save as it was before Parsek (owner ruling 2026-12-18).
+            /// </summary>
+            BackupFolder,
+        }
+
+        /// <summary>The hold reason a backup folder's load arms with.</summary>
+        internal const string BackupFolderHoldReason = "pre-parsek-backup-folder";
+
+        /// <summary>The sentinel line naming the save a backup was taken from (<see cref="WriteSentinel"/>).</summary>
+        private const string SentinelSourcePrefix = "Source save:";
+
+        /// <summary>
+        /// Pure: the one screen message a load of a pre-Parsek backup shows (an event: Parsek
+        /// switched itself off for this load).
+        /// </summary>
+        internal static string FormatBackupFolderScreenMessage(string sourceSaveName)
+        {
+            string name = string.IsNullOrEmpty(sourceSaveName) ? null : sourceSaveName.Trim();
+            return string.IsNullOrEmpty(name)
+                ? "This is a pre-Parsek backup save. Parsek stays off in it so it stays as it was."
+                : "This is the pre-Parsek backup of " + name + ". Parsek stays off in it so it stays as it was.";
+        }
+
+        /// <summary>
+        /// Pure: the save a backup was taken from: the sentinel's <c>Source save:</c> line, else
+        /// the folder name before its <c>(pre-Parsek</c> fragment, else null.
+        /// </summary>
+        internal static string ResolveBackupSourceName(string saveFolderName, string sentinelText)
+        {
+            if (!string.IsNullOrEmpty(sentinelText))
+            {
+                string[] lines = sentinelText.Split('\n');
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string line = lines[i].Trim();
+                    if (line.StartsWith(SentinelSourcePrefix, StringComparison.Ordinal))
+                    {
+                        string name = line.Substring(SentinelSourcePrefix.Length).Trim();
+                        if (name.Length > 0)
+                            return name;
+                    }
+                }
+            }
+            if (!string.IsNullOrEmpty(saveFolderName))
+            {
+                int at = saveFolderName.IndexOf(" " + BackupNameFragment, StringComparison.OrdinalIgnoreCase);
+                if (at > 0)
+                    return saveFolderName.Substring(0, at).Trim();
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// True when <paramref name="saveFolderAbsPath"/> holds the <see cref="SentinelName"/>
+        /// file, the mark Parsek writes into every backup folder it publishes. Unlike
+        /// <see cref="IsParsekBackupFolder"/> the folder name does not count: the name is a
+        /// player-editable heuristic, and switching Parsek off on a false match would freeze a
+        /// live career, while not backing a backup up again (that method's use) is safe either
+        /// way. Unreadable path: false.
+        /// </summary>
+        internal static bool HasBackupSentinel(string saveFolderAbsPath)
+        {
+            if (string.IsNullOrEmpty(saveFolderAbsPath))
+                return false;
+            try
+            {
+                return File.Exists(Path.Combine(saveFolderAbsPath, SentinelName));
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Live: true when the current save folder is a pre-Parsek backup (sentinel only, see
+        /// <see cref="HasBackupSentinel"/>), with the save it was taken from when known.
+        /// </summary>
+        internal static bool IsCurrentSaveAPreParsekBackup(out string sourceSaveName)
+        {
+            sourceSaveName = null;
+            // Resolved like the done-marker: the save folder's own root (the tests' save root).
+            string sentinelPath = RecordingPaths.ResolveSaveScopedPath(SentinelName);
+            if (string.IsNullOrEmpty(sentinelPath) || !HasBackupSentinel(Path.GetDirectoryName(sentinelPath)))
+                return false;
+            string sentinelText = null;
+            try
+            {
+                sentinelText = File.ReadAllText(sentinelPath);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Verbose(Tag, $"Backup sentinel unreadable at '{sentinelPath}': {ex.GetType().Name}:{ex.Message}");
+            }
+            sourceSaveName = ResolveBackupSourceName(SafeSaveFolder(), sentinelText);
+            return true;
+        }
+
+        /// <summary>The one screen message a failed load shows (an event: the load failed).</summary>
+        internal const string LoadFaultHoldScreenMessage =
+            "Parsek could not finish loading this save, so Parsek is switched off for it and keeps "
+            + "its saved data unchanged. Load the save again from the main menu to retry.";
+
         /// <summary>The one screen message a failed backup shows (an event: the attempt failed).</summary>
         internal const string HoldScreenMessage =
             "Parsek could not back up this save, so Parsek is switched off for it and changes nothing. "
@@ -87,8 +204,14 @@ namespace Parsek
         // from the main menu clears the hold and retries (ParsekScenario.OnLoad).
         private static string heldSaveFolder;
 
+        // Why heldSaveFolder is held; meaningful only while it is set.
+        private static HoldKind heldKind;
+
         /// <summary>True when any save is held (one null check, for the per-frame gate).</summary>
         internal static bool IsAnyHoldArmed => heldSaveFolder != null;
+
+        /// <summary>Why the held save is held (meaningful only while <see cref="IsAnyHoldArmed"/>).</summary>
+        internal static HoldKind HeldKind => heldKind;
 
         /// <summary>True when <paramref name="saveFolder"/> is the held save.</summary>
         internal static bool IsHoldActiveFor(string saveFolder)
@@ -98,33 +221,68 @@ namespace Parsek
                 && string.Equals(heldSaveFolder, saveFolder, StringComparison.Ordinal);
         }
 
-        /// <summary>Holds Parsek inert on <paramref name="saveFolder"/> (a failed backup).</summary>
-        internal static void ArmHold(string saveFolder, string reason)
+        /// <summary>
+        /// Holds Parsek inert on <paramref name="saveFolder"/>: a failed backup, or (with
+        /// <see cref="HoldKind.LoadFault"/>) a Cold load that threw before every store loaded.
+        /// Both kinds share the one gate (<see cref="ParsekGameModeGate"/>) and the one retry (a
+        /// load from the main menu clears the hold).
+        /// </summary>
+        internal static void ArmHold(string saveFolder, string reason, HoldKind kind = HoldKind.BackupFailed)
         {
+            string label = HoldLabel(kind);
             if (string.IsNullOrEmpty(saveFolder))
             {
-                ParsekLog.Warn(Tag, $"Backup hold NOT armed: no save folder (reason={reason})");
+                ParsekLog.Warn(Tag, $"{label} NOT armed: no save folder (reason={reason})");
                 return;
             }
             heldSaveFolder = saveFolder;
+            heldKind = kind;
+            if (kind == HoldKind.BackupFolder)
+            {
+                // A designed state, not a fault: Info.
+                ParsekLog.Info(Tag,
+                    $"{label} armed: save='{saveFolder}' reason={reason} - this folder is a pre-Parsek backup "
+                    + $"({SentinelName}), so Parsek stays inert in it (no recording, no career changes, no Parsek/ folder, "
+                    + $"its node saved back as loaded); delete {SentinelName} from the folder to use Parsek in it");
+                return;
+            }
             ParsekLog.Warn(Tag,
-                $"Backup hold armed: save='{saveFolder}' reason={reason} - Parsek stays inert in this save "
-                + "(no recording, no career changes, its node saved back empty) until a load from the main menu retries the backup");
+                $"{label} armed: save='{saveFolder}' reason={reason} - Parsek stays inert in this save "
+                + (kind == HoldKind.LoadFault
+                    ? "(no recording, no career changes, its node saved back as loaded) until a load from the main menu retries the load"
+                    : "(no recording, no career changes, its node saved back empty) until a load from the main menu retries the backup"));
         }
 
-        /// <summary>Releases the hold so the load that called this retries the backup.</summary>
+        /// <summary>Releases the hold so the load that called this retries the backup (or the load).</summary>
         internal static void ClearHold(string reason)
         {
             if (heldSaveFolder == null)
                 return;
-            ParsekLog.Info(Tag, $"Backup hold cleared: save='{heldSaveFolder}' reason={reason}");
+            ParsekLog.Info(Tag, $"{HoldLabel(heldKind)} cleared: save='{heldSaveFolder}' reason={reason}");
             heldSaveFolder = null;
+            heldKind = HoldKind.BackupFailed;
+        }
+
+        /// <summary>The log name of a hold kind.</summary>
+        internal static string HoldLabel(HoldKind kind)
+        {
+            switch (kind)
+            {
+                case HoldKind.LoadFault:
+                    return "Load-fault hold";
+                case HoldKind.BackupFolder:
+                    return "Backup-folder hold";
+                default:
+                    return "Backup hold";
+            }
         }
 
         internal static void ResetHoldForTesting()
         {
             heldSaveFolder = null;
+            heldKind = HoldKind.BackupFailed;
             automationFaultArmed = false;
+            automationLoadFaultPhase = null;
         }
 
         // One-shot automation fault (LoadGame backupFault=fail), scoped to the next
@@ -137,6 +295,11 @@ namespace Parsek
         /// <summary>Drops an armed automation fault that this load will not consume.</summary>
         internal static void DropUnusedAutomationFault(string why)
         {
+            if (automationLoadFaultPhase != null)
+            {
+                ParsekLog.Warn(Tag, $"Load fault disarmed unused (phase={automationLoadFaultPhase}): {why}");
+                automationLoadFaultPhase = null;
+            }
             if (!automationFaultArmed)
                 return;
             automationFaultArmed = false;
@@ -150,6 +313,49 @@ namespace Parsek
         {
             automationFaultArmed = true;
             ParsekLog.Info(Tag, $"Backup fault armed by the automation seam ({source}): the next backup attempt fails");
+        }
+
+        // One-shot automation LOAD fault (LoadGame loadFault=<phase>, todo
+        // COLD-LOAD-FAULT-SAVES-EMPTY-CAREER's live proof): the Cold OnLoad phase the next
+        // ParsekScenario.OnLoad throws entering, or null. Taken by that load's OnLoadContext
+        // whether or not it reaches the phase; an inert load (held or a mission game) makes no
+        // context and drops it through DropUnusedAutomationFault, so it never leaks into a
+        // later load. Only the command seam arms it, and only when PARSEK_TEST_COMMANDS armed
+        // the seam (ArmAutomationLoadFault refuses otherwise).
+        private static string automationLoadFaultPhase;
+
+        internal static string AutomationLoadFaultPhaseForTesting => automationLoadFaultPhase;
+
+        /// <summary>
+        /// Arms the one-shot load fault: the next <c>ParsekScenario.OnLoad</c> throws as it
+        /// enters <paramref name="phase"/>. Refused (Warn, false) unless
+        /// <paramref name="seamArmed"/> is true (the command addon's own arm flag, read from
+        /// <c>PARSEK_TEST_COMMANDS=1</c> at Awake), so no player build can arm it, and refused
+        /// for an empty phase.
+        /// </summary>
+        internal static bool ArmAutomationLoadFault(string phase, bool seamArmed, string source)
+        {
+            if (!seamArmed || string.IsNullOrEmpty(phase))
+            {
+                ParsekLog.Warn(Tag,
+                    $"Load fault arm refused: seamArmed={seamArmed} phase={(string.IsNullOrEmpty(phase) ? "<empty>" : phase)} source={source ?? "?"}");
+                return false;
+            }
+            automationLoadFaultPhase = phase;
+            ParsekLog.Info(Tag,
+                $"Load fault armed by the automation seam ({source ?? "?"}): the next OnLoad throws entering phase={phase}");
+            return true;
+        }
+
+        /// <summary>Takes the armed load fault (null when none): one OnLoad owns it.</summary>
+        internal static string TakeAutomationLoadFault()
+        {
+            string phase = automationLoadFaultPhase;
+            automationLoadFaultPhase = null;
+            if (phase != null)
+                ParsekLog.Info(Tag,
+                    $"Load fault taken by this OnLoad: it throws entering phase={phase} (a Cold load reaches it)");
+            return phase;
         }
 
         private static bool TakeAutomationFault()
@@ -294,11 +500,22 @@ namespace Parsek
             {
                 ConfigNode scn = scenarios[i];
                 if (scn.GetValue("name") != ScenarioNodeLookup.ParsekScenarioName) continue;
-                // Populated == any child node, or any value beyond the stock name+scene pair.
-                if (scn.nodes.Count > 0) return true;
-                if (scn.values.Count > 2) return true;
+                if (IsPopulatedParsekScenarioNode(scn)) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// True when a <c>SCENARIO{name=ParsekScenario}</c> node carries Parsek data: any child
+        /// node, or any value beyond the stock <c>name</c> + <c>scene</c> pair. The empty node KSP
+        /// injects into every game (AddToAllGames) is not data. The one footprint test for the
+        /// save's own node: the backup decision above, the settings layer and the cold load's
+        /// game-state source (<c>ParsekScenario.DecideColdGameStateSource</c>) all read it.
+        /// </summary>
+        internal static bool IsPopulatedParsekScenarioNode(ConfigNode scenarioNode)
+        {
+            if (scenarioNode == null) return false;
+            return scenarioNode.nodes.Count > 0 || scenarioNode.values.Count > 2;
         }
 
         /// <summary>

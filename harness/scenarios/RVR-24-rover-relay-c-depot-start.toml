@@ -1,0 +1,191 @@
+schema = 1
+id = "RVR-24-rover-relay-c-depot-start"
+tier = "nightly"
+# =====================================================================================
+# RVR-24: A SUPPLY ROUTE TRIMMED TO START AT ITS FIRST DEPOT delivers only what it loaded
+# there (todo ROUTE-LOOP-TRIM, plan `docs/dev/plans/plan-route-loop-start-choice.md`
+# Step E, owner ruling R2: "we deliver what we got from each route start point").
+#
+# NEVER FLOWN (authored 2026-12-13 on branch `claude/route-trim-lanes`). Every log pattern
+# below was dry-checked against a line built from its C# format string with the values
+# derived here (`re.search` on the sample); none is a measured line yet.
+#
+# THE HOST is RVR-7's `rover-relay-c-recorded` (RVR-7's header is the authority for the
+# fixture): relay tree 88c012a6, rover C launches from the Runway, docks at B (cargo
+# window 1, `dock-155.8200000000059-target-90564594`, on recording 39ac117a), LOADS
+# LiquidFuel and three stored parts, undocks at UT 212.54000000003492, docks at A
+# (cargo window 2, `dock-274.18000000004059-target-2123618197`, on recording b9df0ee0) at
+# UT 274.18000000004059 and UNLOADS. The fixture is staged at start of cycle: B and A
+# (live pids 90564594 / 4280917262) both hold LiquidFuel 200 / 400 and three stored parts.
+# The Default route (RVR-7) loops from C's launch, its delivery covered by the free KSC
+# launch: two stops, B a pickup stop, A delivering 200 LiquidFuel and 4 stored units.
+#
+# THE DRIVE. RVR-7's prologue and create verbatim (Default route, Paused, `stops=2`), the
+# read-only `RouteCommand action=sections` (the Trim window's rows), then `RouteCommand
+# action=trim start=stop:1` (start at the undock from the first cargo window's depot, B;
+# no end = the last stop), then RVR-7's send-once + TimeJump to UT 1100, then the tanks
+# read back with `ReadVesselResources`, SaveGame, FlushAndQuit.
+#
+# THE EXPECTED AMOUNTS, derived from the committed window bytes (DOCK / UNDOCK transport
+# and endpoint manifests of the two windows; stored parts by KIND key, recomputed at load
+# by `VesselSnapshotOps.NormalizeLoadedInventoryPayloadItems`, which folds the two
+# DeployedCentralStation entries' stored hashes 507299.. / 5bcde9.. into one kind):
+#   window 1 load  = min(endpoint loss, transport gain) per name / kind:
+#                    LiquidFuel min(200 - 45.59999999999814, 354.3999999999952 - 200)
+#                    = 154.3999999999952; station 1, chute 1, kit 1.
+#   window 2 deliv = min(endpoint gain, transport loss): LiquidFuel min(200, 200.00..0324)
+#                    = 200; station 1, chute 1, kit 2 (4 units).
+#   provenance clamp (`RouteProvenanceClamp.Apply`, origin pool = window 1's load):
+#                    LiquidFuel 200 -> 154.3999999999952 (reduced), station 1, chute 1,
+#                    kit 2 -> 1 (reduced): clampReduced=2 clampDropped=0, one stop (A),
+#                    3 stored units; origin draw = LiquidFuel 154.3999999999952 + the
+#                    three parts, which becomes the route's CostManifest (B pays it).
+#   span           = 212.54000000003492 (B undock) .. 274.18000000004059 (A dock),
+#                    transit 61.64000000000567.
+#   dispatch       = B debited 154.3999999999952 LiquidFuel (200 -> 45.6) and three stored
+#                    parts (`OriginDebit inventory: requested=3 removed=3`); A credited
+#                    154.3999999999952 LiquidFuel (200 -> 354.4, `Delivery write:
+#                    requested=154.39..`, NOT RVR-7's 200) and three stored units, the
+#                    science kit `units=1/1` (RVR-7 stores 2); `Delivery: ...
+#                    inventoryUnits=3/3`. B + A LiquidFuel stays 400 (conservation).
+#   KSC            = nothing: the trimmed route is a vessel-origin route, so the dispatch
+#                    debit names B's pid (`DispatchDebit: ... originPid=90564594`) and the
+#                    space-center line is forbidden. SANDBOX has no funds to move; the
+#                    career twin RVR-25 gates the funds side.
+#
+# WHAT IT GATES (required): the Trim window's rows offer the flight from B as a start
+# (`canStart=true`); the trim verdict line (origin window, span start, one stop, the clamp
+# counts, the origin draw); the scratch build (`Built route id=trim-scr ... stops=1
+# stop-resources=1 stop-inventory=3 stop-pickup=0`); `Trim applied: ... stops=2->1`; the
+# `RouteTrimmed` history row (`Added event: type=RouteTrimmed`, Verbose); the trim's seam
+# answer; the origin debit at B and the delivery at A by the clamped amounts; the single-
+# stop loop fire; the armed pause; the three tank reads. Forbidden: the untrimmed shapes
+# (a multi-stop dispatch, a pickup at B, a 200 delivery), a space-center dispatch, a
+# skipped history row, any refused route command, any BLOCKED cycle, any ERR line.
+#
+# NOT PINNED, deliberately: `path=loaded` vs `unloaded` (RVR-7 and H74 measure loaded
+# under the same TimeJump, but the load state at the dispatch tick is not this lane's
+# subject, so both are admitted); `cMin` / `lastObserved` (properties of the clock, RVR-7's
+# cMin finding); the trimmed interval (`interval=` is N x the run span the builder
+# resolves); the old span's start (the root recording's own StartUT).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: RVR-7's host and prologue. Not folded into RVR-7: its cycle spends both
+#     depots (B 45.6, A 400), so a trimmed cycle after it would block, and trimming
+#     before it would remove RVR-7's own Default-route dispatch.
+#   2 no idle waits: one TimeJump (instant), RVR-7's.
+#   3 minimal dwells: none.
+#   4/5 not applicable (no burn, no coast).
+#   6 fail fast: retry "none"; the outcome is deterministic (instant jump, no mission).
+#   7 tight windows: amounts pinned to the derived values, recordings.count 10..10.
+#   8 tier: nightly with RVR-7 (same cost, about 1 min).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "RVR-24 (todo ROUTE-LOOP-TRIM, plan Step E): on rover-relay-c-recorded create RVR-7's two-stop relay route, trim it to start at the first depot (RouteCommand action=trim start=stop:1), send one cycle and jump to UT 1100: the route now runs from B to A only, B is debited 154.4 LiquidFuel and three stored parts, A is credited the same 154.4 (not the untrimmed 200) and three stored units, nothing is taken from the space center. NEVER FLOWN."
+instanceProfile = "stock-minimal"
+tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery",
+        "recorded-fixture", "RVR-24"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  { cmd = "DiscardTree",                                                      expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SealSlot",     args = { tree = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "sections", route = "relay-c" },   expect = "OK", budget = 120 },
+  # Start at the undock from cargo window 1 (depot B); no end = the last stop (A).
+  { cmd = "RouteCommand", args = { action = "trim", route = "relay-c", start = "stop:1" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "send-once", route = "relay-c" },  expect = "OK", budget = 120 },
+  { cmd = "TimeJump",     args = { ut = "1100" },                             expect = "OK", budget = 300 },
+  # B paid the clamped load, A got it, and the pair kept the 400 they held before.
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:45.6", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:354.4", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594,4280917262", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only (CLAIM-IS-NOT-GATE): no D10 value is claimed before the first flight.
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required  = [
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  "sealslot complete mode=tree tree=88c012a6eed94bf09ff73397a4a31410 total=8 sealed=0 remaining=0 alreadySealed=True",
+  "routecommand create gate tree=88c012a6eed94bf09ff73397a4a31410 treeFound=True dismissed=False sealed=True eligible=True status=Eligible alreadyPromoted=False refusal=None",
+  "routecommand complete action=create tree=88c012a6eed94bf09ff73397a4a31410 route=[0-9a-f]{32} name='relay-c' status=Paused [^\\r\\n]*stops=2 ",
+  # The Trim window's rows (owner ruling R15, 2026-12-13): launch leg to B, docked B, leg B -> A, tail from A's dock.
+  "Trim sections: tree=88c012a6 rows=4 cargoWindows=2 midTreeOrigin=False startable=2 ticked=[0-9]+ docked=1 start=Default",
+  "routecommand sections route=[0-9a-f]{32} index=2 kind=Flight window=2 startUT=212\\.54[0-9]* canStart=true canEnd=true ticked=true",
+  # The trim: the analysis verdict, the scratch build, the apply, the history row, the answer.
+  "RouteAnalysis trim eligible origin=39ac117a8a8b4d61b1296983e7d538a8 originWindow=dock-155\\.8200000000059-target-90564594 spanStartUT=212\\.54[0-9]* stops=1 droppedStops=0 clampReduced=2 clampDropped=0 harvest=\\[[^\\]]*\\] harvestBridges=0 originDraw=\\[LiquidFuel:154\\.399999999995[0-9]*\\] originDrawParts=3 tree=88c012a6eed94bf09ff73397a4a31410 start=Stop:dock-155\\.8200000000059-target-90564594",
+  "Built route id=trim-scr origin=[^\\r\\n]* tree=88c012a6eed94bf09ff73397a4a31410 spanStartUT=212\\.54[0-9]* undockUT=335\\.3[0-9]* dockUT=274\\.18[0-9]* span=61\\.64[0-9]* [^\\r\\n]*stops=1 stop-resources=1 stop-inventory=3 stop-pickup=0 stop-inventory-pickup=0 mode=SANDBOX",
+  "Trim applied: route=[0-9a-f]{8} old=\\[start=Default\\] new=\\[start=Stop:dock-155\\.8200000000059-target-90564594\\] oldSpan=[0-9.E+-]+\\.\\.274\\.18[0-9]* newSpan=212\\.54[0-9]*\\.\\.274\\.18[0-9]* transit=61\\.64[0-9]* interval=[0-9.E+-]+ cadence=1 stops=2->1 adoptionsKept=0 adoptionsDropped=0 status=Paused",
+  "Added event: type=RouteTrimmed route=[0-9a-f]{8} cycle=\\(none\\) ut=[0-9.E+-]+ total=[0-9]+",
+  "routecommand complete action=trim route=[0-9a-f]{32} name='relay-c' match=name start=stop:1 end=2 spanStartUT=212\\.54[0-9]* spanEndUT=274\\.18[0-9]* stops=1 transit=61\\.64[0-9]*",
+  "PauseAfterCurrentCycle=true \\(route will dispatch one cycle when conditions allow, then transition to Paused\\)",
+  # B pays the clamped load: LiquidFuel and the three parts.
+  "OriginDebit plan: route=[0-9a-f]{8} ut=[0-9.E+-]+ resources=1 short=0 path=(?:loaded|unloaded) origin=B pid=90564594 ",
+  "Origin debit: route=\\S+ origin=B pid=90564594 resource=LiquidFuel requested=154\\.399999999995[0-9]* debited=154\\.399999999995[0-9]* tankBefore=200 tankAfter=45\\.(?:6|59999)[0-9]* path=(?:loaded|unloaded) ",
+  "OriginDebit inventory: route=[0-9a-f]{8} requested=3 removed=3 short=0 path=(?:loaded|unloaded)",
+  "Inventory remove \\((?:loaded|unloaded)\\): source=B pid=90564594 [^\\r\\n]*removed=1",
+  "DispatchDebit: route [0-9a-f]{8} cycle=cycle-0 ut=[0-9.E+-]+ originPid=90564594 debitedResources=1 short=0 unresolved=0",
+  # A gets the same clamped amount, not the untrimmed 200 / 4 units.
+  "Delivery write: route=\\S+ dest=A pid=4280917262 resource=LiquidFuel requested=154\\.399999999995[0-9]* written=154\\.399999999995[0-9]* tankBefore=200 tankAfter=354\\.399999999995[0-9]* capacity=400 path=(?:loaded|unloaded) ",
+  "Inventory store: route=\\S+ dest=A pid=4280917262 part=evaScienceKit slot=[^\\r\\n]* units=1/1 path=(?:loaded|unloaded)",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=1 inventoryUnits=3/3 inventoryUnitsSkipped=0 partial=0 ut=",
+  "LoopRoute: route [0-9a-f]{8} cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.E+-]+; snapped lastObserved=[0-9]+ completedCycles=1",
+  # A one-stop route consumes the armed pause on the single-stop path, which writes the
+  # lifecycle marker (the ArmedPause line is the multi-stop path's).
+  "LifecycleMarker: route [0-9a-f]{8} type=RoutePaused reason=delivered-then-paused ut=[0-9.E+-]+ seq=[0-9]+",
+  # The tanks, read independently of Parsek's own lines.
+  "readvesselresources expect resource=LiquidFuel expected=45\\.6000 actual=45\\.6000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+  "readvesselresources expect resource=LiquidFuel expected=354\\.4000 actual=354\\.4000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+  "readvesselresources expect resource=LiquidFuel expected=400\\.0000 actual=400\\.0000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "BLOCKED kind=",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "Trimmed event SKIPPED",
+  "space-center origin: dispatch row only",
+  "LoopRoute\\(multi\\): ",
+  "PickupDebit plan: ",
+  "Delivery write: [^\\r\\n]*requested=200 ",
+]
+
+[expectations.routes]
+# Report-only (no `gating` key) until a reading run matches every window.
+count           = { min = 1, max = 1 }
+dormant         = { min = 0, max = 0 }
+stops           = { min = 1, max = 1 }
+completedCycles = { min = 1, max = 1 }
+skippedCycles   = { min = 0, max = 0 }
+statuses        = { Paused = { min = 1, max = 1 } }
+
+[runtime]
+# LoadGame 300 + four route verbs 480 + TimeJump 300 + SaveGame 120 and the fast verbs.
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

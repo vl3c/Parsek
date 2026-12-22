@@ -97,6 +97,16 @@ namespace Parsek.Tests
                 HeaderPinnedOutsideScrollView = true,
                 BoxedTableMethod = "DrawStepTable",
             },
+            // The Mission Profile: the Log's table shape with seven columns and a tree in
+            // the expanding Element cell.
+            new TableSite
+            {
+                File = Path.Combine("UI", "MissionProfileWindowUI.cs"),
+                HeaderMethod = "DrawColumnHeader",
+                RowMethod = "DrawProfileRows",
+                HeaderPinnedOutsideScrollView = true,
+                BoxedTableMethod = "DrawProfileTable",
+            },
             // The Kerbals window's two tabs, rebuilt as column tables 2026-09-15. Both
             // headers are drawn INSIDE the window scroll view that holds their rows, so
             // they take the body row container rather than the gutter-reserving header
@@ -211,6 +221,7 @@ namespace Parsek.Tests
                      {
                          Path.Combine("UI", "SpawnControlUI.cs"),
                          Path.Combine("UI", "StructureListWindowUI.cs"),
+                         Path.Combine("UI", "MissionProfileWindowUI.cs"),
                          Path.Combine("UI", "KerbalsWindowUI.cs"),
                          Path.Combine("UI", "RecordingsTableUI.cs"),
                      })
@@ -266,7 +277,7 @@ namespace Parsek.Tests
                     body.IndexOf(';', scroll) - scroll);
                 Assert.Contains("parentUI.GetTableScrollViewStyle()", scrollCall);
             }
-            Assert.Equal(2, boxed);
+            Assert.Equal(3, boxed);
         }
 
         /// <summary>
@@ -725,7 +736,8 @@ namespace Parsek.Tests
                 Assert.Equal(1, Regex.Matches(body, @"GUILayout\.Width\(stepperValueWidth\)").Count);
                 Assert.Equal(2, Regex.Matches(body,
                     @"GUI\.skin\.button,\s*GUILayout\.Width\(LogisticsRoutePresentation\.StepperButtonWidth\)").Count);
-                Assert.Equal(4, Regex.Matches(body, @"GUILayout\.(Label|Button)\(").Count);
+                // A "+" stepper draws through the rewatch edit lock's Button wrapper.
+                Assert.Equal(4, Regex.Matches(body, @"\b(GUILayout|RewatchEditLock)\.(Label|Button)\(").Count);
                 Assert.DoesNotMatch(@"GUILayout\.Width\(\s*\d", body);
                 Assert.Contains("GUILayout.BeginHorizontal(GUILayout.Height(stepperRowHeight))", body);
             }
@@ -736,9 +748,10 @@ namespace Parsek.Tests
 
         /// <summary>
         /// Decision 1a, as laid out 2026-10-03: Delete lives in the expanded detail block,
-        /// out of the scan line, as a 100 px single in the block's own Interact column
-        /// (Rename on the first line, Delete on the second, Update parts on the third,
-        /// Link round-trip... on the fourth in Advanced) - never on a button row of its own.
+        /// out of the scan line, in the block's own Interact column (owner layout 2026-12-12:
+        /// Rename | Delete side by side on the first line, Log on the second, Update parts on
+        /// the third, Link round-trip... on the fourth in Advanced) - never on a button row
+        /// of its own.
         /// Every route-detail line ends in that slot cell, so the buttons take the block's
         /// first lines. The row and its Interact cell never arm Delete.
         /// </summary>
@@ -754,9 +767,10 @@ namespace Parsek.Tests
             Assert.Contains("InteractSingleWidth", slotButton);
             // Update parts (owner ruling 2026-10-07): its own slot case draws the button in
             // BOTH modes (no drawTuning gate), greys it with its reason through the window's
-            // disabled-hover pattern while a run is under way, and the click runs the endpoint
-            // part adoption on that route and refreshes the cached hover.
-            int updateCase = slotButton.IndexOf("case UpdatePartsSlot:", StringComparison.Ordinal);
+            // disabled-hover pattern while a run is under way, and the click queues the confirm
+            // that lists what it would change (owner request 2026-12-12); the adoption and the
+            // hover refresh run in that dialog's Update (LogisticsWindowUI.Actions.cs).
+            int updateCase = slotButton.IndexOf("case RouteDetailSlot.UpdateParts:", StringComparison.Ordinal);
             int afterUpdate = updateCase < 0 ? -1 : slotButton.IndexOf("case ", updateCase + 1, StringComparison.Ordinal);
             Assert.True(updateCase >= 0 && afterUpdate > updateCase,
                 "LogisticsWindowUI.DrawDetailSlotButton: Update parts needs its own slot case.");
@@ -770,10 +784,13 @@ namespace Parsek.Tests
                 @"string\s+reason\s*=\s*LogisticsRoutePresentation\.UpdatePartsDisabledReason\(\s*route\s*\)\s*;");
             Match liveDecl = Regex.Match(update,
                 @"bool\s+live\s*=\s*string\.IsNullOrEmpty\(\s*reason\s*\)\s*;");
-            Match greys = Regex.Match(update, @"GUI\.enabled\s*=\s*live\s*;");
+            // A running Mission Rewatch greys it too, its reason first, and the click refuses
+            // through the edit lock (design-mission-rewatch.md 12 item 11).
+            Match greys = Regex.Match(update, @"GUI\.enabled\s*=\s*live\s*&&\s*!rewatchLocked\s*;");
             Match carries = Regex.Match(update,
-                @"DisabledHoverEcho\.CarryLastControl\(\s*live\s*,\s*reason\s*\)");
-            Match guard = Regex.Match(update, @"if\s*\(\s*clicked\s*&&\s*live\s*\)\s*\{");
+                @"DisabledHoverEcho\.CarryLastControl\(\s*live\s*&&\s*!rewatchLocked\s*,\s*RewatchEditLock\.ReasonFirst\(\s*rewatchLocked\s*,\s*reason\s*\)\s*\)");
+            Match guard = Regex.Match(update,
+                @"if\s*\(\s*clicked\s*&&\s*live\s*&&\s*!RewatchEditLock\.RefuseEdit\([^)]*\)\s*\)\s*\{");
             Assert.True(reasonDecl.Success && liveDecl.Success && greys.Success && carries.Success && guard.Success,
                 "LogisticsWindowUI.DrawDetailSlotButton (Update parts): live must be string.IsNullOrEmpty(reason) of "
                 + "UpdatePartsDisabledReason(route), grey the button, carry the reason, and guard the click.");
@@ -784,8 +801,8 @@ namespace Parsek.Tests
             // declaration would pass the order checks above).
             Assert.Single(Regex.Matches(update, @"\blive\s*=(?!=)").Cast<Match>());
             Assert.Single(Regex.Matches(update, @"\breason\s*=(?!=)").Cast<Match>());
-            // The action and the hover refresh run INSIDE the guarded block (brace-balanced over
-            // the comment-stripped, literal-masked text), not merely somewhere after its `if`.
+            // The confirm is queued INSIDE the guarded block (brace-balanced over the
+            // comment-stripped, literal-masked text), not merely somewhere after its `if`.
             int guardOpen = guard.Index + guard.Length - 1;
             int guardClose = -1;
             for (int i = guardOpen, depth = 0; i < update.Length && guardClose < 0; i++)
@@ -796,11 +813,11 @@ namespace Parsek.Tests
             Assert.True(guardClose > guardOpen,
                 "LogisticsWindowUI.DrawDetailSlotButton (Update parts): unbalanced live-click guard block.");
             string guarded = update.Substring(guardOpen, guardClose - guardOpen + 1);
-            Assert.True(guarded.Contains("RouteEndpointPartAdoption.AdoptCurrentParts(route)")
-                    && guarded.Contains("lastLegibilityComputeRealtime = -1f"),
-                "LogisticsWindowUI.DrawDetailSlotButton (Update parts): the action and the hover refresh must run "
+            Assert.True(guarded.Contains("pendingConfirmUpdatePartsRoute = route"),
+                "LogisticsWindowUI.DrawDetailSlotButton (Update parts): the confirm must be queued "
                 + "inside the live-click guard block.");
-            Assert.Single(Regex.Matches(update, @"\bAdoptCurrentParts\(").Cast<Match>());
+            // The click never adopts: only the confirm's Update does.
+            Assert.Empty(Regex.Matches(update, @"\bAdoptCurrentParts\(").Cast<Match>());
             Assert.DoesNotContain("DrawRouteDetailButtonRow", prepared);
             // Every route-detail line shape ends in the slot cell; a shape that skipped it
             // would shift the slots and leave its label wider than the rest.
@@ -815,23 +832,48 @@ namespace Parsek.Tests
                 Assert.True(Regex.IsMatch(prepared,
                         @"void\s+DetailLine\(\s*" + overload + @"\s*\)\s*\{[^}]*DrawDetailSlotCell\(\)"),
                     "LogisticsWindowUI.DetailLine(" + overload + ") must end in DrawDetailSlotCell().");
-            // The Interact grid: line 1 is the state button then Send, line 2 Go to then Log;
-            // every cell the same measured pair width, the column the measured column width
-            // in the header and every row, Go to through the Missions cross-link and Log to
-            // the Route History.
+            // The Interact grid: line 1 is the state button then Send, line 2 Go to then Watch
+            // (owner layout 2026-12-12); every cell the same measured pair width, the column
+            // the measured column width in the header and every row, Go to through the
+            // Missions cross-link. Log opens the Route History from the detail block's slot.
             string grid = MethodBody(prepared, "DrawRouteInteractCell", file);
             int send = grid.IndexOf("SendButtonLabel", StringComparison.Ordinal);
             int goTo = grid.IndexOf("DrawRouteGoToButton(", StringComparison.Ordinal);
-            int log = grid.IndexOf("LogButtonLabel", StringComparison.Ordinal);
+            int watch = grid.IndexOf("DrawRouteWatchButton(route, pair)", StringComparison.Ordinal);
             int line2 = grid.IndexOf("GUILayout.BeginHorizontal()", send < 0 ? 0 : send, StringComparison.Ordinal);
-            Assert.True(send > 0 && line2 > send && goTo > line2 && log > goTo,
-                "LogisticsWindowUI.DrawRouteInteractCell: line 1 must end in Send, line 2 be Go to then Log.");
+            Assert.True(send > 0 && line2 > send && goTo > line2 && watch > goTo,
+                "LogisticsWindowUI.DrawRouteInteractCell: line 1 must end in Send, line 2 be Go to then Watch.");
             Assert.Contains("GUILayout.Width(interactColumnWidth)", grid);
             Assert.DoesNotContain("InteractButtonWidth", grid);
             Assert.Contains("DrawInteractHeaderCell()",
                 MethodBody(prepared, "DrawRouteSortableHeader", file));
             Assert.Contains("ShowMissionForRecording(", MethodBody(prepared, "DrawRouteGoToButton", file));
-            Assert.Contains("OpenRouteHistoryWindow(", grid);
+            Assert.DoesNotContain("OpenRouteHistoryWindow(", grid);
+            int logCase = slotButton.IndexOf("case RouteDetailSlot.Log:", StringComparison.Ordinal);
+            int afterLog = logCase < 0 ? -1 : slotButton.IndexOf("case ", logCase + 1, StringComparison.Ordinal);
+            Assert.True(logCase >= 0 && afterLog > logCase
+                        && slotButton.Substring(logCase, afterLog - logCase).Contains("OpenRouteHistoryWindow("),
+                "LogisticsWindowUI.DrawDetailSlotButton: the Log slot must open the Route History.");
+            // Trim... sits directly under Log (owner ruling 2026-12-12): its own slot case
+            // opens the Route Trim window's trim form, greys with the cached gate reason and
+            // refuses through the edit lock during a rewatch.
+            int trimCase = slotButton.IndexOf("case RouteDetailSlot.Trim:", StringComparison.Ordinal);
+            int afterTrim = trimCase < 0 ? -1 : slotButton.IndexOf("case ", trimCase + 1, StringComparison.Ordinal);
+            Assert.True(logCase >= 0 && trimCase > logCase && afterTrim > trimCase,
+                "LogisticsWindowUI.DrawDetailSlotButton: Trim needs its own slot case after Log.");
+            string trim = slotButton.Substring(trimCase, afterTrim - trimCase);
+            Assert.Contains("GetRouteTrimUI()", trim);
+            Assert.Contains("OpenForRoute(route.Id)", trim);
+            Assert.Contains("leg.TrimDisabledReason", trim);
+            Assert.True(Regex.IsMatch(trim, @"GUI\.enabled\s*=\s*live\s*&&\s*!rewatchLocked\s*;")
+                && Regex.IsMatch(trim, @"if\s*\(\s*clicked\s*&&\s*live\s*&&\s*!RewatchEditLock\.RefuseEdit\("),
+                "LogisticsWindowUI.DrawDetailSlotButton (Trim): grey on the reason and guard the click.");
+            // The Watch greys through the window's disabled-hover pattern with the decided
+            // reason, and the click acts only on a live button.
+            string watchButton = MethodBody(prepared, "DrawRouteWatchButton", file);
+            Assert.Contains("GUI.enabled = view.Enabled;", watchButton);
+            Assert.Contains("DisabledHoverEcho.CarryLastControl(view.Enabled", watchButton);
+            Assert.Contains("if (clicked && view.Enabled)", watchButton);
 
             // Decision 3b: the live Cancel of a Send-armed route before launch goes through
             // the dedicated cancel path (TryCancelSendOnce, no ledger row), never TryPause.
@@ -884,11 +926,12 @@ namespace Parsek.Tests
             Assert.DoesNotContain("TryResolveEndpoint", row);
 
             string cell = MethodBody(prepared, "DrawCandidateInteractCell", file);
-            Assert.Equal(2, Regex.Matches(cell, @"GUILayout\.Button\(").Count);
+            // Both draw through the rewatch edit lock's Button wrapper (greyed in a rewatch).
+            Assert.Equal(2, Regex.Matches(cell, @"\b(GUILayout|RewatchEditLock)\.Button\(").Count);
             Assert.Equal(2, Regex.Matches(cell, @"GUILayout\.Width\(single\)").Count);
             Assert.Contains("float single = InteractSingleWidth", cell);
             Assert.Contains("GUILayout.BeginVertical(GUILayout.Width(interactColumnWidth))", cell);
-            Assert.DoesNotMatch(@"\bif\s*\((?!GUILayout\.Button)", cell);
+            Assert.DoesNotMatch(@"\bif\s*\((?!GUILayout\.Button|RewatchEditLock\.Button)", cell);
             int create = cell.IndexOf("CreateRouteButtonLabel", StringComparison.Ordinal);
             int dismiss = cell.IndexOf("DismissButtonLabel", StringComparison.Ordinal);
             Assert.True(create > 0 && dismiss > create,
@@ -1008,7 +1051,9 @@ namespace Parsek.Tests
             Assert.Contains("flight:ColW_Watch", expected);
             Assert.DoesNotContain(expected, t => t.Contains("MaxAlt") || t.Contains("MaxSpd"));
             Assert.Contains("ColW_Rewind", expected);
-            Assert.True(expected.Count >= 15,
+            // 14 since the Group column went with the manual folders (2026-12-09).
+            Assert.DoesNotContain("ColW_Group", expected);
+            Assert.True(expected.Count >= 14,
                 "header column sequence is implausibly short: " + string.Join(", ", expected));
 
             foreach (var site in new[]

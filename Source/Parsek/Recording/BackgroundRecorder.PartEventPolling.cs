@@ -113,6 +113,7 @@ namespace Parsek
         ///   GAME-EVENT DRIVEN (via SubscribePartEvents):
         ///     [x] onPartDie                   - Destroyed / ParachuteDestroyed (OnBackgroundPartDie)
         ///     [x] onPartJointBreak            - Decoupled (OnBackgroundPartJointBreak)
+        ///     [x] onStageSeparation           - the Decoupled event's fire state (OnBackgroundStageSeparation)
         ///
         ///   NOT APPLICABLE to background vessels (handled elsewhere):
         ///     [-] Docked / Undocked           - branch management in ParsekFlight
@@ -157,7 +158,9 @@ namespace Parsek
         private void CheckParachuteState(Vessel v, BackgroundVesselState state,
             Recording treeRec, double ut)
         {
-            PartStatePoller.PollParachutes(v, state.parachuteStates, ut, BindPollSink(state, treeRec));
+            PartPollSink sink = BindPollSink(state, treeRec);
+            PartStatePoller.PollParachutes(v, state.parachuteStates, ut, sink);
+            PartStatePoller.PollRealChuteCanopies(v, state.realChuteCanopyStates, ut, sink);
         }
 
         private void CheckJettisonState(Vessel v, BackgroundVesselState state,
@@ -203,9 +206,9 @@ namespace Parsek
         /// ragdoll is a real, visible case (a rover runs him over while you fly something else), and
         /// his jetpack pose persists across the span.
         ///
-        /// THRUST is absent, and that is parity rather than a gap: JetpackIsThrusting is recomputed
-        /// from fuel flow driven by player INPUT, and a background kerbal receives none - so the
-        /// edge can never fire and a wrapper for it would be dead code.
+        /// THRUST is absent: JetpackIsThrusting is recomputed from fuel flow driven by player
+        /// INPUT. A non-active kerbal receives none, and for the active one the post-switch watch
+        /// still waits on, thrust is what promotes it to the active recorder, which polls the edge.
         /// </summary>
         private void CheckEvaState(Vessel v, BackgroundVesselState state,
             Recording treeRec, double ut)
@@ -273,7 +276,7 @@ namespace Parsek
                 {
                     treeRec.PartEvents.Add(reusableEventBuffer[e]);
                     ParsekLog.Verbose("BgRecorder", $"Part event: {reusableEventBuffer[e].eventType} '{reusableEventBuffer[e].partName}' " +
-                        $"pid={reusableEventBuffer[e].partPersistentId} val={reusableEventBuffer[e].value:F2} (bg vessel {state.vesselPid})");
+                        $"pid={reusableEventBuffer[e].partPersistentId} val={reusableEventBuffer[e].value.ToString("F2", CultureInfo.InvariantCulture)} (bg vessel {state.vesselPid})");
                 }
             }
         }
@@ -324,7 +327,8 @@ namespace Parsek
                     key, part.persistentId, moduleIndex,
                     part.partInfo?.name ?? "unknown",
                     ignited, recordedPower,
-                    state.activeEngineKeys, state.lastThrottle, ut, reusableEventBuffer);
+                    state.activeEngineKeys, state.lastThrottle, ut, reusableEventBuffer,
+                    state.engineThrottleStill);
 
                 for (int e = 0; e < reusableEventBuffer.Count; e++)
                 {
@@ -374,7 +378,8 @@ namespace Parsek
                 FlightRecorder.ProcessRcsDebounce(
                     key, pid, moduleIndex, partName,
                     active, rcs.thrustForces, rcs.thrusterPower, ut,
-                    state.rcsActiveFrameCount, state.activeRcsKeys, state.lastRcsThrottle, reusableEventBuffer);
+                    state.rcsActiveFrameCount, state.activeRcsKeys, state.lastRcsThrottle, reusableEventBuffer,
+                    state.rcsNozzleStates);
                 for (int e = 0; e < reusableEventBuffer.Count; e++)
                 {
                     treeRec.PartEvents.Add(reusableEventBuffer[e]);
@@ -447,37 +452,45 @@ namespace Parsek
                 ulong key = FlightRecorder.EncodeEngineKey(part.persistentId, moduleIndex);
                 if (!ShouldPollCachedBackgroundModule(part, module, v, state, key, "robotic")) continue;
 
-                // Mirrors the foreground gate: wheel motor spin and wheel steering deflection are
-                // both derived from the ghost's own ground motion at playback, not recorded. See
-                // FlightRecorder.IsDerivedWheelVisualModuleName.
-                // Logged once per key, exactly as FlightRecorder.CheckRoboticState does — a silent
+                // The foreground gate, shared: wheel motor spin and wheel steering deflection are
+                // derived from the ghost's own ground motion at playback, and wheel suspension
+                // travel is not recorded. See FlightRecorder.IsRoboticEmissionSkippedModuleName.
+                // Logged once per key, exactly as FlightRecorder.CheckRoboticState does: a silent
                 // skip here would leave the BG half of the gate invisible in KSP.log, and the BG
                 // half is the one a rover-on-a-background-vessel report lands on.
-                if (FlightRecorder.IsDerivedWheelVisualModuleName(moduleName))
-                {
-                    if (state.loggedRoboticModuleKeys.Add(key))
-                    {
-                        ParsekLog.Verbose("BgRecorder", $"Robotics: derived wheel visual not recorded for " +
-                            $"'{part.partInfo?.name}' pid={part.persistentId} midx={moduleIndex} " +
-                            $"module={moduleName} (bg vessel {state.vesselPid}); " +
-                            $"derived from ghost ground motion at playback");
-                    }
+                if (!FlightRecorder.ShouldEmitRoboticEvents("BgRecorder", moduleName, key,
+                        state.loggedRoboticModuleKeys, part.partInfo?.name, part.persistentId,
+                        moduleIndex, state.vesselPid))
                     continue;
-                }
 
                 bool hasPosition = FlightRecorder.TryGetRoboticPositionValue(
                     module, moduleName, out float positionValue, out float deadband, out string sourceField);
 
-                if (!hasPosition) continue;
+                if (!hasPosition)
+                {
+                    if (state.loggedRoboticModuleKeys.Add(key))
+                        ParsekLog.Verbose("BgRecorder", $"Robotics: unable to sample '{part.partInfo?.name}' " +
+                            $"pid={part.persistentId} midx={moduleIndex} module={moduleName} " +
+                            $"(bg vessel {state.vesselPid})");
+                    continue;
+                }
 
                 bool hasMovingSignal = FlightRecorder.TryGetRoboticMovingState(module, out bool movingSignal);
 
-                var events = FlightRecorder.CheckRoboticTransition(
+                // The same poll as the active recorder (FlightRecorder.CheckRoboticState): moving
+                // signal, sample deadband and the debounced transition machine.
+                var events = FlightRecorder.EvaluateRoboticPoll(
                     key, part.persistentId, moduleIndex,
-                    part.partInfo?.name ?? "unknown",
-                    movingSignal, positionValue, deadband, ut,
+                    part.partInfo?.name ?? "unknown", moduleName, sourceField,
+                    hasMovingSignal, movingSignal, positionValue, deadband, ut,
                     state.activeRoboticKeys, state.lastRoboticPosition,
-                    state.lastRoboticSampleUT, roboticSampleIntervalSeconds);
+                    state.lastRoboticSampleUT, state.roboticMotionWindows,
+                    roboticSampleIntervalSeconds, out string movingSource, out _);
+
+                if (state.loggedRoboticModuleKeys.Add(key))
+                    ParsekLog.Verbose("BgRecorder", FlightRecorder.FormatRoboticTrackingLine(
+                        part.partInfo?.name, part.persistentId, moduleIndex, moduleName, sourceField,
+                        deadband, movingSource, roboticSampleIntervalSeconds, state.vesselPid));
 
                 for (int e = 0; e < events.Count; e++)
                 {

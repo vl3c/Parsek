@@ -16,7 +16,12 @@ namespace Parsek
             string key = section == RouteSection.Active
                 ? LogisticsRoutePresentation.ActiveSectionName
                 : LogisticsRoutePresentation.PausedSectionName;
-            if (!DrawSectionHeader(key, title, rows.Count, LogisticsRoutePresentation.SectionAccent(key)))
+            bool sectionExpanded = DrawSectionHeader(key, title, rows.Count, LogisticsRoutePresentation.SectionAccent(key));
+            // The Active title bar is the first thing in the scroll view: the reveal measures
+            // the target row from it.
+            if (section == RouteSection.Active)
+                CaptureRevealAnchor();
+            if (!sectionExpanded)
             {
                 GUILayout.Space(SpacingSmall);
                 return;
@@ -95,7 +100,7 @@ namespace Parsek
                     // every other row action in this window.
                     GUILayout.BeginHorizontal(GUILayout.Width(interactColumnWidth));
                     GUILayout.Space(MissionsWindowUI.InteractCellInset);
-                    if (GUILayout.Button(new GUIContent("Delete",
+                    if (RewatchEditLock.Button("logistics-delete-dormant", new GUIContent("Delete",
                             "Delete this dormant route. It will never re-materialize."),
                             detailSlotButtonStyle, GUILayout.Width(InteractSingleWidth)))
                         pendingConfirmDeleteDormantRoute = route;
@@ -206,7 +211,7 @@ namespace Parsek
             => NearMissGroupKeyPrefix + (group?.Key ?? "<none>");
 
         /// <summary>
-        /// One reason: a caret line "No dock was recorded (18): A, B, C ..." whose hover
+        /// One reason: a caret line "Did not end with an undocking (18): A, B, C ..." whose hover
         /// names every mission (cut with "+N more" to the strip). Opened, the full reason
         /// sentence once (only when every mission shares it and it says more than the short
         /// reason), then one row per mission with its own Dismiss in the candidates' Interact
@@ -251,7 +256,7 @@ namespace Parsek
                 GUILayout.Space(MissionsWindowUI.InteractCellInset);
                 if (!string.IsNullOrEmpty(m.TreeId))
                 {
-                    if (GUILayout.Button(new GUIContent(LogisticsRoutePresentation.DismissButtonLabel,
+                    if (RewatchEditLock.Button("logistics-dismiss-candidate", new GUIContent(LogisticsRoutePresentation.DismissButtonLabel,
                             LogisticsRoutePresentation.DismissButtonTooltip),
                             detailSlotButtonStyle, GUILayout.Width(InteractSingleWidth)))
                     {
@@ -312,7 +317,7 @@ namespace Parsek
                 // every other row action in this window.
                 GUILayout.BeginHorizontal(GUILayout.Width(interactColumnWidth));
                 GUILayout.Space(MissionsWindowUI.InteractCellInset);
-                if (GUILayout.Button(new GUIContent("Restore",
+                if (RewatchEditLock.Button("logistics-restore-candidate", new GUIContent("Restore",
                         "Offer this mission as a supply run candidate again."),
                         detailSlotButtonStyle, GUILayout.Width(InteractSingleWidth)))
                 {
@@ -449,6 +454,149 @@ namespace Parsek
                 : LogisticsRoutePresentation.ActiveSectionName);
         }
 
+
+        /// <summary>
+        /// Cross-link entry point for the Missions tab's Route button (owner request
+        /// 2026-12-12): opens this window and shows the route, expanding its section and its
+        /// row and scrolling the list to it, the way Go to opens the Missions tab on a
+        /// mission. Only records the target (see the reveal fields): runs inside another
+        /// window's click handler, where a change to this window's control count would split
+        /// a frame's Layout and Repaint. A route the store does not hold opens the window
+        /// unscrolled, with a Warn.
+        /// </summary>
+        internal void RevealRoute(string routeId)
+        {
+            IsOpen = true;
+            pendingRevealRouteId = null;
+            pendingRevealExpand = false;
+            pendingRevealSeenFrame = -1;
+            pendingRevealScrollY = float.NaN;
+
+            if (string.IsNullOrEmpty(routeId)
+                || !RouteStore.TryGetRoute(routeId, out Route route) || route == null)
+            {
+                ParsekLog.Warn("UI",
+                    $"Logistics reveal: route {routeId ?? "<null>"} not found among the stored routes; " +
+                    "opening the Logistics window unscrolled");
+                return;
+            }
+
+            pendingRevealRouteId = route.Id;
+            pendingRevealExpand = true;
+            ParsekLog.Verbose("UI",
+                $"Logistics reveal requested: route '{route.Name ?? ""}' id={route.Id} " +
+                $"section={RevealSectionName(route)}");
+        }
+
+        private static string RevealSectionName(Route route)
+        {
+            return LogisticsRoutePresentation.BelongsInPausedTable(route.Status)
+                ? LogisticsRoutePresentation.PausedSectionName
+                : LogisticsRoutePresentation.ActiveSectionName;
+        }
+
+        // Layout pass only (DrawWindow): un-collapses the target's section and expands its
+        // row, so the row and its detail are on screen when the scroll lands.
+        private void ApplyPendingRevealExpansion()
+        {
+            if (!pendingRevealExpand)
+                return;
+            pendingRevealExpand = false;
+            if (pendingRevealRouteId == null
+                || !RouteStore.TryGetRoute(pendingRevealRouteId, out Route route) || route == null)
+                return;
+            string sectionName = RevealSectionName(route);
+            bool sectionOpened = collapsedSections.Remove(sectionName);
+            bool rowOpened = expandedRows.Add(route.Id);
+            ParsekLog.Verbose("UI",
+                $"Logistics reveal: route '{route.Name ?? ""}' id={route.Id} in '{sectionName}' " +
+                $"(section {(sectionOpened ? "expanded" : "already open")}, " +
+                $"row {(rowOpened ? "expanded" : "already open")})");
+        }
+
+        // Layout pass only: drops a target the draw never found, loudly.
+        private void ExpirePendingReveal()
+        {
+            if (pendingRevealRouteId == null)
+            {
+                pendingRevealSeenFrame = -1;
+                return;
+            }
+            if (pendingRevealSeenFrame < 0)
+            {
+                pendingRevealSeenFrame = Time.frameCount;
+                return;
+            }
+            int age = Time.frameCount - pendingRevealSeenFrame;
+            if (age <= RevealRequestMaxAgeFrames)
+                return;
+            ParsekLog.Warn("UI",
+                $"Logistics reveal: dropping route {pendingRevealRouteId} - its row was not drawn " +
+                $"within {RevealRequestMaxAgeFrames.ToString(CultureInfo.InvariantCulture)} frames");
+            pendingRevealRouteId = null;
+            pendingRevealSeenFrame = -1;
+        }
+
+        // Before the scroll view opens: applies a captured offset, unless it is stale (the
+        // window stopped drawing in between, so the scroll no longer answers a press).
+        private void ApplyPendingRevealScroll()
+        {
+            revealAnchorSeen = false;
+            if (float.IsNaN(pendingRevealScrollY))
+                return;
+            int age = Time.frameCount - pendingRevealScrollFrame;
+            if (age > RevealScrollMaxAgeFrames)
+            {
+                ParsekLog.Verbose("UI",
+                    $"Logistics reveal: discarded a stale scroll ({age.ToString(CultureInfo.InvariantCulture)} frames old)");
+            }
+            else
+            {
+                scrollPos.y = pendingRevealScrollY;
+                ParsekLog.Verbose("UI",
+                    "Logistics reveal: applied scroll y=" +
+                    pendingRevealScrollY.ToString("F0", CultureInfo.InvariantCulture));
+            }
+            pendingRevealScrollY = float.NaN;
+        }
+
+        // Repaint only, on a frame whose Layout this window solved: the Active title bar's
+        // top, the origin the target row is measured from (a distance between two rects
+        // measured the same way, whatever origin the scroll view reports).
+        private void CaptureRevealAnchor()
+        {
+            if (pendingRevealRouteId == null || Event.current.type != EventType.Repaint
+                || logisticsLayoutFrame != Time.frameCount)
+                return;
+            Rect rect = GUILayoutUtility.GetLastRect();
+            if (rect.height <= 0f)
+                return;
+            revealAnchorY = rect.y;
+            revealAnchorSeen = true;
+        }
+
+        // Right after a route row's line closes: measures the target row and schedules the
+        // scroll that puts it where the Active title bar sits at the top of the list.
+        private void CaptureRevealRow(Route route)
+        {
+            if (pendingRevealRouteId == null || route == null
+                || !string.Equals(route.Id, pendingRevealRouteId, System.StringComparison.Ordinal))
+                return;
+            if (Event.current.type != EventType.Repaint || logisticsLayoutFrame != Time.frameCount
+                || !revealAnchorSeen)
+                return;
+            Rect rowRect = GUILayoutUtility.GetLastRect();
+            if (rowRect.height <= 0f)
+                return;
+            pendingRevealScrollY = Mathf.Max(0f, rowRect.y - revealAnchorY);
+            pendingRevealScrollFrame = Time.frameCount;
+            LastRevealScrollOffsetForTesting = pendingRevealScrollY;
+            pendingRevealRouteId = null;
+            pendingRevealSeenFrame = -1;
+            ParsekLog.Verbose("UI",
+                $"Logistics reveal: route '{route.Name ?? ""}' id={route.Id} found at list offset " +
+                $"{pendingRevealScrollY.ToString("F0", CultureInfo.InvariantCulture)}px");
+        }
 
         private void ToggleExpanded(string key, string nameForLog)
         {

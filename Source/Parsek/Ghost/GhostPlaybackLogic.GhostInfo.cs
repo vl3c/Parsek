@@ -23,6 +23,55 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The parachute infos keyed (pid, canopy index): a stock chute is canopy 0, each canopy
+        /// of a RealChute part its own entry, so a recorded chute event (whose moduleIndex names
+        /// the canopy) drives exactly that canopy.
+        /// </summary>
+        internal static Dictionary<ulong, ParachuteGhostInfo> BuildParachuteInfoDict(List<ParachuteGhostInfo> items)
+        {
+            var dict = new Dictionary<ulong, ParachuteGhostInfo>();
+            for (int i = 0; i < items.Count; i++)
+            {
+                ParachuteGhostInfo info = items[i];
+                if (info == null) continue;
+                dict[ParachuteInfoKey(info.partPersistentId, info.canopyIndex)] = info;
+            }
+            return dict;
+        }
+
+        /// <summary>The playback key of a parachute canopy: <c>EncodeEngineKey(pid, canopy)</c>.</summary>
+        internal static ulong ParachuteInfoKey(uint pid, int canopyIndex)
+            => FlightRecorder.EncodeEngineKey(pid, canopyIndex < 0 || canopyIndex > 255 ? 0 : canopyIndex);
+
+        /// <summary>
+        /// The canopy a parachute event drives: the (pid, moduleIndex) entry, else, for a
+        /// moduleIndex other than 0, the part's canopy-0 entry when that is a stock chute (stock
+        /// events carry moduleIndex 0, so this only keeps an unexpected index on a stock chute
+        /// on its one canopy). A RealChute canopy index the ghost has no canopy for finds none.
+        /// </summary>
+        internal static bool TryGetParachuteInfo(
+            Dictionary<ulong, ParachuteGhostInfo> infos, uint pid, int moduleIndex, out ParachuteGhostInfo info)
+        {
+            info = null;
+            if (infos == null) return false;
+            if (infos.TryGetValue(ParachuteInfoKey(pid, moduleIndex), out info) && info != null)
+                return true;
+            if (moduleIndex != 0 && infos.TryGetValue(ParachuteInfoKey(pid, 0), out info)
+                && info != null && !info.isRealChute)
+                return true;
+            info = null;
+            return false;
+        }
+
+        /// <summary>Shorthand over a playback state's parachute infos.</summary>
+        internal static bool TryGetParachuteInfo(
+            GhostPlaybackState state, uint pid, int moduleIndex, out ParachuteGhostInfo info)
+        {
+            info = null;
+            return state != null && TryGetParachuteInfo(state.parachuteInfos, pid, moduleIndex, out info);
+        }
+
+        /// <summary>
         /// Converts a GhostBuildResult into the per-PID dictionaries on GhostPlaybackState.
         /// </summary>
         internal static void PopulateGhostInfoDictionaries(
@@ -32,7 +81,7 @@ namespace Parsek
             if (result == null) return;
 
             if (result.parachuteInfos != null)
-                state.parachuteInfos = BuildDictByPid(result.parachuteInfos, p => p.partPersistentId);
+                state.parachuteInfos = BuildParachuteInfoDict(result.parachuteInfos);
 
             if (result.jettisonInfos != null)
                 state.jettisonInfos = BuildDictByPid(result.jettisonInfos, j => j.partPersistentId);
@@ -46,6 +95,8 @@ namespace Parsek
             if (result.wheelDamageInfos != null)
                 state.wheelDamageInfos = BuildDictByPid(result.wheelDamageInfos, w => w.partPersistentId);
             PopulateHeatInfos(state, result);
+            BindNozzleGlows(state, traj);
+            BindHeldDismountKerbalPart(state, traj);
             PopulateLightInfos(state, result);
 
             if (result.fairingInfos != null)
@@ -76,6 +127,10 @@ namespace Parsek
             // still preceding the prefix event replay, which owns the final word.
             state.snapshotBaselines = result.snapshotBaselines;
             ApplySnapshotBaselines(state);
+
+            // After the servo baselines (the followers' rest pose is captured against the
+            // snapshot geometry pose, then re-posed to the baseline), before the prefix replay.
+            BindServoFollowers(state, result.servoFollowerPlan);
 
             if (ShouldEvaluateOrphanEnginePlayback(state, traj))
                 AutoStartOrphanEnginePlayback(state, traj);
@@ -123,6 +178,7 @@ namespace Parsek
             int lightApplied = 0;
             int servoApplied = 0;
             int servoSkipped = 0;
+            int loopsApplied = 0;
 
             foreach (var kvp in baselines)
             {
@@ -139,6 +195,17 @@ namespace Parsek
                         : ApplyDeployableState(state, evt, actions.deployableTarget.Value);
                     if (applied)
                         deployableApplied++;
+                }
+
+                // A ModuleAnimationGroup deployed in the snapshot runs its deploy-driven loop from
+                // spawn (phase origin UT 0, so every spawn and loop cycle lands on the same pose);
+                // a start-UT seed for the same state is then the duplicate the loop ignores. A
+                // stowed one needs nothing: the loop starts stopped and the loop-cycle reset stops it.
+                if (baseline.animationGroupDeployed == true
+                    && ApplyDeployDrivenLoopStateWithOutcome(state, pid, true, 0.0)
+                        == GhostPartEventOutcome.Applied)
+                {
+                    loopsApplied++;
                 }
 
                 // S6, applied AFTER any pose so the hide is not undone by ApplyDeployableState's
@@ -161,6 +228,7 @@ namespace Parsek
 
                 if (ApplySnapshotParachuteBaseline(state, pid, actions.parachuteAction))
                     parachuteApplied++;
+                parachuteApplied += ApplySnapshotRealChuteBaseline(state, pid, actions.realChuteCanopyActions);
 
                 // Blink mode BEFORE power: ApplyLightPowerEvent consults blinkEnabled to
                 // decide whether to switch the lamp on immediately or leave it to the
@@ -193,6 +261,7 @@ namespace Parsek
                 $"brokenWheels={wheelsBroken} " +
                 $"parachutes={parachuteApplied} " +
                 $"lights={lightApplied} servos={servoApplied} servosSkipped={servoSkipped} " +
+                $"deployLoops={loopsApplied} " +
                 $"(vessel='{state.vesselName ?? "unknown"}')";
             if (rateLimitLog)
                 ParsekLog.VerboseRateLimited("GhostVisual", "snapshot-baseline-loop", summary, 1.0);
@@ -226,6 +295,8 @@ namespace Parsek
             public bool? blinkEnabled;
             public float? blinkRateHz;
             public SnapshotParachuteAction parachuteAction;
+            /// <summary>One action per RealChute canopy (index = canopy index); null when the part has none.</summary>
+            public List<SnapshotParachuteAction> realChuteCanopyActions;
         }
 
         internal enum SnapshotParachuteAction
@@ -244,9 +315,10 @@ namespace Parsek
         /// <c>DeployableGhostInfo</c> a part owns (the singular out-param of
         /// <c>AddPartVisuals</c>), so exactly one opinion may be applied or they would
         /// silently overwrite each other in dictionary order. The order is: explicit deploy
-        /// state, then gear, then cargo bay, then animation group, then the generic
+        /// state, then gear, then retractable ladder, then cargo bay, then animation group, then the generic
         /// animation (which the parser already suppresses whenever a dedicated handler
-        /// exists).
+        /// exists), then the aero / control surface deploy (last, as the builder resolves an
+        /// aero / control surface info only when no other family gave the part one).
         ///
         /// That order is THIS RESOLVER'S OWN, not a recorder-derived precedence — the
         /// recorder has no precedence to mirror. Its per-family pollers
@@ -279,6 +351,8 @@ namespace Parsek
                 actions.deployableTarget = baseline.deployableExtended;
             else if (baseline.gearDeployed.HasValue)
                 actions.deployableTarget = baseline.gearDeployed;
+            else if (baseline.ladderExtended.HasValue)
+                actions.deployableTarget = baseline.ladderExtended;
             else if (baseline.cargoBayOpen.HasValue)
             {
                 actions.deployableTarget = baseline.cargoBayOpen;
@@ -288,6 +362,8 @@ namespace Parsek
                 actions.deployableTarget = baseline.animationGroupDeployed;
             else if (baseline.animateGenericDeployed.HasValue)
                 actions.deployableTarget = baseline.animateGenericDeployed;
+            else if (baseline.surfaceDeployed.HasValue)
+                actions.deployableTarget = baseline.surfaceDeployed;
 
             // A ColorChanger cabin light only stands in for a ModuleLight the part does
             // not have (the parser enforces that), so at most one of these is ever set and
@@ -310,6 +386,13 @@ namespace Parsek
 
             actions.parachuteAction = ClassifySnapshotParachuteAction(
                 baseline.parachutePersistentState);
+            if (baseline.realChuteCanopyStates != null && baseline.realChuteCanopyStates.Count > 0)
+            {
+                actions.realChuteCanopyActions = new List<SnapshotParachuteAction>(baseline.realChuteCanopyStates.Count);
+                for (int i = 0; i < baseline.realChuteCanopyStates.Count; i++)
+                    actions.realChuteCanopyActions.Add(
+                        ClassifySnapshotRealChuteCanopyAction(baseline.realChuteCanopyStates[i]));
+            }
 
             return actions;
         }
@@ -358,13 +441,45 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Maps a persisted RealChute canopy <c>depState</c> onto the canopy appliers:
+        /// PREDEPLOYED is the semi stage, LOWDEPLOYED and DEPLOYED the open canopy, CUT the cut
+        /// look; STOWED (a repack writes it) and anything unknown leave the packed build pose.
+        /// </summary>
+        internal static SnapshotParachuteAction ClassifySnapshotRealChuteCanopyAction(string depState)
+        {
+            switch (FlightRecorder.ClassifyRealChuteCanopyState(depState))
+            {
+                case 1: return SnapshotParachuteAction.SemiDeployed;
+                case 2: return SnapshotParachuteAction.Deployed;
+                case 3: return SnapshotParachuteAction.Cut;
+                default: return SnapshotParachuteAction.None;
+            }
+        }
+
+        /// <summary>Applies each RealChute canopy's snapshot action to its own canopy; returns how many applied.</summary>
+        private static int ApplySnapshotRealChuteBaseline(
+            GhostPlaybackState state, uint pid, List<SnapshotParachuteAction> canopyActions)
+        {
+            if (canopyActions == null) return 0;
+            int applied = 0;
+            for (int i = 0; i < canopyActions.Count; i++)
+            {
+                if (!TryGetParachuteInfo(state, pid, i, out ParachuteGhostInfo info) || !info.isRealChute)
+                    continue;
+                if (ApplySnapshotParachuteBaseline(state, pid, canopyActions[i], i))
+                    applied++;
+            }
+            return applied;
+        }
+
         private static bool ApplySnapshotParachuteBaseline(
-            GhostPlaybackState state, uint pid, SnapshotParachuteAction action)
+            GhostPlaybackState state, uint pid, SnapshotParachuteAction action, int moduleIndex = 0)
         {
             switch (action)
             {
                 case SnapshotParachuteAction.SemiDeployed:
-                    ApplyParachuteSemiDeployedEvent(state, pid);
+                    ApplyParachuteSemiDeployedEvent(state, pid, double.NaN, moduleIndex);
                     return true;
                 case SnapshotParachuteAction.Deployed:
                     // Re-invocation-safe: the real-canopy branch is an absolute pose
@@ -372,10 +487,10 @@ namespace Parsek
                     // TrackFakeCanopy, which destroys any existing canopy for this pid
                     // before storing the new one. So a DEPLOYED baseline followed by a
                     // ParachuteDeployed seed at startUT leaves exactly one canopy.
-                    ApplyParachuteDeployedEvent(state, state.ghost, pid);
+                    ApplyParachuteDeployedEvent(state, state.ghost, pid, double.NaN, moduleIndex);
                     return true;
                 case SnapshotParachuteAction.Cut:
-                    ApplyParachuteCutEvent(state, pid);
+                    ApplyParachuteCutEvent(state, pid, moduleIndex);
                     return true;
                 default:
                     return false;
@@ -436,7 +551,7 @@ namespace Parsek
         /// snapshot carries no persisted key that reflects actual spin:
         /// <c>ModuleRoboticServoRotor.currentRPM</c> is not persistent, and the persisted
         /// <c>rpmLimit</c> is a SETTING (230 by default, 460 on every stock Breaking Ground
-        /// helicopter). <see cref="GhostVisualBuilder.TryResolveSnapshotRoboticPoseKey"/>
+        /// helicopter). <see cref="PartStateSeeder.TryResolveSnapshotRoboticPoseKey"/>
         /// therefore refuses to give a rotor a baseline at all, so
         /// <c>hasSnapshotBaseline</c> is false for every rotor and this parks
         /// unconditionally — the pre-M1 behaviour. If a persisted spin-state key ever
@@ -448,6 +563,7 @@ namespace Parsek
             if (info == null) return;
 
             info.currentValue = info.spawnValue;
+            info.hasSegment = false;
             if (info.visualMode == RoboticVisualMode.RotorRpm)
             {
                 info.active = false;
@@ -465,7 +581,10 @@ namespace Parsek
             {
                 info.steeringAngleDegrees = 0f;
                 if (info.servoTransform != null)
+                {
                     info.servoTransform.localRotation = info.stowedRot;
+                    ApplyLookAtConstraints(info.transformConstraints);
+                }
                 info.active = false;
                 info.lastUpdateUT = double.NaN;
                 return;
@@ -577,6 +696,7 @@ namespace Parsek
                 state.lightPlaybackStates = new Dictionary<uint, LightPlaybackState>();
                 for (int i = 0; i < result.lightInfos.Count; i++)
                     state.lightPlaybackStates[result.lightInfos[i].partPersistentId] = new LightPlaybackState();
+                state.waterfallAirLightFxCount = CountWaterfallAirLightFx(result.lightInfos);
             }
         }
 
@@ -676,6 +796,7 @@ namespace Parsek
                         // eventType unused by SetEngineEmission — only pid+midx matter
                         var syntheticEvt = new PartEvent { partPersistentId = pid, moduleIndex = midx };
                         SetEngineEmission(state, syntheticEvt, 1f);
+                        SetNozzleGlowBasePower(state, kvp.Key, 1f);
                         ParsekLog.Verbose("GhostFx",
                             $"Auto-started engine FX for orphan engine key={kvp.Key} pid={pid} midx={midx} " +
                             $"(no engine events in recording — likely debris booster)");

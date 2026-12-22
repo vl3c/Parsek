@@ -255,6 +255,129 @@ namespace Parsek.Tests
                 l.Contains("suppressed=2"));
         }
 
+        // SOLVER-UNAVAILABLE-WARN-EARLY-CAREER: with the Tracking Station below the patched
+        // conics level stock attaches no solver to any vessel, so the missing solver is the
+        // designed live-orbit fallback, not a defect.
+        [Fact]
+        public void Snapshot_NullSolver_PatchedConicsLocked_LogsVerboseNotWarn()
+        {
+            PatchedConicSnapshotResult result = PatchedConicSnapshot.SnapshotPatchedConicChain(
+                source: null, snapshotUT: 100, captureLimit: 8, vesselName: "R1",
+                patchedConicsUnlocked: false);
+
+            Assert.Equal(PatchedConicSnapshotFailureReason.NullSolver, result.FailureReason);
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+            Assert.Contains(logLines, l =>
+                l.Contains("[Parsek][VERBOSE][PatchedSnapshot]")
+                && l.Contains("vessel=R1 solver unavailable")
+                && l.Contains("patched conics not unlocked"));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(null)]
+        public void Snapshot_NullSolver_PatchedConicsUnlockedOrUnknown_StillWarns(bool? unlocked)
+        {
+            PatchedConicSnapshot.SnapshotPatchedConicChain(
+                source: null, snapshotUT: 100, captureLimit: 8, vesselName: "P1",
+                patchedConicsUnlocked: unlocked);
+
+            Assert.Contains(logLines, l =>
+                l.Contains("[Parsek][WARN][PatchedSnapshot]")
+                && l.Contains("vessel=P1 solver unavailable"));
+        }
+
+        [Fact]
+        public void Snapshot_SolverAvailable_PatchedConicsLockedFlagIgnored()
+        {
+            var source = new FakePatchedConicSnapshotSource(2) { RootPatch = MakePatch(100, 220) };
+
+            PatchedConicSnapshotResult result = PatchedConicSnapshot.SnapshotPatchedConicChain(
+                source, 150, 8, "Snapshot Vessel", patchedConicsUnlocked: false);
+
+            Assert.Equal(PatchedConicSnapshotFailureReason.None, result.FailureReason);
+            Assert.Single(result.Segments);
+        }
+
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, true)]
+        [InlineData(null, true)]
+        public void ShouldWarnSolverUnavailable_OnlyALockedCareerIsQuiet(bool? unlocked, bool warn)
+        {
+            Assert.Equal(warn, PatchedConicSnapshot.ShouldWarnSolverUnavailable(unlocked));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        [InlineData(null)]
+        public void ShouldWarnSolverUnavailable_DebrisIsAlwaysQuiet(bool? unlocked)
+        {
+            Assert.False(PatchedConicSnapshot.ShouldWarnSolverUnavailable(unlocked, isDebris: true));
+        }
+
+        // Stock never gives debris a patched conic solver, so a debris vessel's missing
+        // solver is the designed live-orbit fallback even in a career that has patched
+        // conics (the owner's Steam play test of 2026-12-04 warned 12 times, all debris).
+        [Fact]
+        public void Snapshot_NullSolver_Debris_LogsVerboseNotWarn()
+        {
+            PatchedConicSnapshotResult result = PatchedConicSnapshot.SnapshotPatchedConicChain(
+                source: null, snapshotUT: 100, captureLimit: 8, vesselName: "Mun 5 Debris",
+                patchedConicsUnlocked: true, isDebris: true);
+
+            Assert.Equal(PatchedConicSnapshotFailureReason.NullSolver, result.FailureReason);
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+            Assert.Contains(logLines, l =>
+                l.Contains("[Parsek][VERBOSE][PatchedSnapshot]")
+                && l.Contains("vessel=Mun 5 Debris solver unavailable")
+                && l.Contains("debris carries no solver"));
+        }
+
+        [Theory]
+        [InlineData(true, null, true)]
+        [InlineData(true, true, true)]
+        [InlineData(true, false, false)]
+        [InlineData(null, false, false)]
+        [InlineData(false, true, false)]
+        public void ShouldWarnSolverUnavailable_OnlyTheActiveVesselWarns(
+            bool? unlocked, bool? isActiveVessel, bool warn)
+        {
+            Assert.Equal(warn, PatchedConicSnapshot.ShouldWarnSolverUnavailable(
+                unlocked, isDebris: false, isActiveVessel: isActiveVessel));
+        }
+
+        // Stock attaches the solver in Vessel.MakeActive only, so a background vessel that
+        // was never flown has none (the owner's Steam play test of 2026-12-07 warned 17 times
+        // for a decoupled, uncontrolled relay, vesselType Relay, not Debris).
+        [Fact]
+        public void Snapshot_NullSolver_BackgroundVessel_LogsVerboseNotWarn()
+        {
+            PatchedConicSnapshotResult result = PatchedConicSnapshot.SnapshotPatchedConicChain(
+                source: null, snapshotUT: 100, captureLimit: 8, vesselName: "Minmus 6 - CL Relay",
+                patchedConicsUnlocked: true, isDebris: false, isActiveVessel: false);
+
+            Assert.Equal(PatchedConicSnapshotFailureReason.NullSolver, result.FailureReason);
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+            Assert.Contains(logLines, l =>
+                l.Contains("[Parsek][VERBOSE][PatchedSnapshot]")
+                && l.Contains("vessel=Minmus 6 - CL Relay solver unavailable")
+                && l.Contains("only the active vessel carries a solver"));
+        }
+
+        [Fact]
+        public void Snapshot_NullSolver_ActiveVessel_StillWarns()
+        {
+            PatchedConicSnapshot.SnapshotPatchedConicChain(
+                source: null, snapshotUT: 100, captureLimit: 8, vesselName: "Active Craft",
+                patchedConicsUnlocked: true, isDebris: false, isActiveVessel: true);
+
+            Assert.Contains(logLines, l =>
+                l.Contains("[Parsek][WARN][PatchedSnapshot]")
+                && l.Contains("vessel=Active Craft solver unavailable"));
+        }
+
         [Fact]
         public void Snapshot_RestoresLimitOnUpdateException()
         {

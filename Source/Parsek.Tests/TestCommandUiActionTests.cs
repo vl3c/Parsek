@@ -115,12 +115,11 @@ namespace Parsek.Tests
                                             // catalogue while the real IMGUI draw code
                                             // computes every rect and string.
                                             "mock",
-                                            // Coverage wave 6: the Missions tab's Clone
-                                            // button (MissionStore.Clone).
-                                            "clone",
                                             // Presses the Real Spawn Control row warp
                                             // button through its own click body.
-                                            "warp" })
+                                            "warp",
+                                            // Drives the Route Trim window's form.
+                                            "trim" })
                 Assert.Contains(token, listed.Split(','));
             Assert.Equal(23, listed.Split(',').Length);
         }
@@ -141,8 +140,8 @@ namespace Parsek.Tests
         [InlineData(13, false)]  // playback - drives a field on the Recording, not a window
         [InlineData(14, false)]  // raise - a uGUI popup; it takes popup=, not window=
         [InlineData(15, false)]  // dismiss - the same
-        [InlineData(22, true)]   // clone - the Missions tab's Clone button
         [InlineData(23, true)]   // warp - the spawncontrol row button
+        [InlineData(24, true)]   // trim - the Route Trim window's form
         public void OpNeedsWindow_MatchesTheOpsThatNameOne(int op, bool needs)
         {
             Assert.Equal(needs, TestCommandUiAction.OpNeedsWindow((UiActionOp)op));
@@ -169,13 +168,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Warp_IsDefinedOnlyForSpawnControl()
+        public void Warp_IsDefinedOnlyForSpawnControlAndTimeline()
         {
-            Assert.True(TestCommandUiAction.WindowHasRowWarpButton("spawncontrol"));
+            Assert.True(TestCommandUiAction.WindowHasWarpButton("spawncontrol"));
+            Assert.True(TestCommandUiAction.WindowHasWarpButton("timeline"));
             foreach (var spec in TestCommandUiAction.Windows)
-                if (spec.Name != "spawncontrol")
-                    Assert.False(TestCommandUiAction.WindowHasRowWarpButton(spec.Name), spec.Name);
-            Assert.False(TestCommandUiAction.WindowHasRowWarpButton(null));
+                if (spec.Name != "spawncontrol" && spec.Name != "timeline")
+                    Assert.False(TestCommandUiAction.WindowHasWarpButton(spec.Name), spec.Name);
+            Assert.False(TestCommandUiAction.WindowHasWarpButton(null));
+            Assert.Equal("spawncontrol,timeline", TestCommandUiAction.WarpWindowNames);
         }
 
         [Fact]
@@ -217,7 +218,8 @@ namespace Parsek.Tests
             // for at all.
             Assert.Equal(
                 new[] { "main", "missions", "timeline", "kerbals", "logistics",
-                        "structure", "routehistory", "settings", "spawncontrol",
+                        "structure", "routehistory", "profile", "routetrim", "settings",
+                        "spawncontrol",
                         "testrunner", "testrunnerglobal" },
                 TestCommandUiAction.Windows.Select(w => w.Name).ToArray());
         }

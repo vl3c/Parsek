@@ -1,7 +1,7 @@
 version = 1
 recordingSchemaGeneration = 4
 recordingId = ddcc6d007ff54a9c8246c7958011883a
-sidecarEpoch = 12
+sidecarEpoch = 10
 sectionAuthoritative = True
 PART_EVENT
 {
@@ -4429,34 +4429,6 @@ TRACK_SECTION
 		velX = -1006.96313
 		velY = -0.520661
 		velZ = -2217.65576
-		funds = 0
-		science = 0
-		rep = 0
-	}
-}
-TRACK_SECTION
-{
-	env = 2
-	ref = 0
-	startUT = 28816905.02919719
-	endUT = 28816906.089197166
-	sampleRate = 0
-	minAlt = 79068.01
-	maxAlt = 79068.01
-	POINT
-	{
-		ut = 28816905.04919719
-		lat = 15.929239708972062
-		lon = -157.0224234052771
-		alt = 79068.01094827929
-		rotX = -0.492295176
-		rotY = -0.5195724
-		rotZ = -0.594369233
-		rotW = -0.366627
-		body = Laythe
-		velX = -853.8449
-		velY = 129.650482
-		velZ = 1535.70544
 		funds = 0
 		science = 0
 		rep = 0

@@ -30,7 +30,56 @@ namespace Parsek.Patches
         {
             if (ParsekGameModeGate.CheckInert("KerbalDismissalPatch.Prefix")) return true; // S9 game-mode gate
             if (crew == null) return true;
+            var kerbals = LedgerOrchestrator.Kerbals;
+            string stockCleanup = ClassifyStockRosterCleanup(
+                IsInLiveRoster(crew.name),
+                crew.type == ProtoCrewMember.KerbalType.Tourist && crew.hasToured,
+                kerbals != null && kerbals.IsManaged(crew.name));
+            if (stockCleanup != null)
+            {
+                ParsekLog.Verbose("KerbalDismissal",
+                    $"bypass for '{crew.name}' via KerbalRoster.Remove - stock roster cleanup ({stockCleanup}), not a dismissal");
+                return true;
+            }
             return ShouldAllowDismissal(crew.name, "KerbalRoster.Remove");
+        }
+
+        /// <summary>
+        /// Why a <c>KerbalRoster.Remove</c> call is stock's own roster cleanup rather than a
+        /// dismissal, or null when it must go through the dismissal block. Stock removes a
+        /// tourist whose tour is done when his vessel is recovered, twice: the tourism
+        /// contract's completion removes him by name, then
+        /// <c>ScenarioContractEvents.TouristDepartures</c> (0.2 s after <c>onVesselRecovered</c>,
+        /// decompiled KSP 1.12.5) removes every crew member of the recovered vessel that is a
+        /// <c>Tourist</c> with <c>hasToured</c>. By the second call the tree that flew him is
+        /// committed, so the block used to refuse it and raise a "Cannot dismiss" dialog for
+        /// an action the player never took. A kerbal no longer in the roster has nothing to
+        /// protect (the call changes nothing), and a toured tourist no flight holds now is
+        /// stock's departure, which the spawn path already expects (it re-creates a missing
+        /// tourist from the timeline as a tourist). Pure.
+        /// </summary>
+        internal static string ClassifyStockRosterCleanup(bool inLiveRoster, bool touredTourist, bool managedByParsek)
+        {
+            if (!inLiveRoster) return "not-in-roster";
+            if (touredTourist && !managedByParsek) return "toured-tourist-departure";
+            return null;
+        }
+
+        /// <summary>True when the game's roster lists a kerbal of this name; true with no
+        /// game (headless) so the dismissal block still decides.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool IsInLiveRoster(string kerbalName)
+        {
+            try
+            {
+                KerbalRoster roster = HighLogic.CurrentGame != null ? HighLogic.CurrentGame.CrewRoster : null;
+                if (roster == null) return true;
+                return roster[kerbalName] != null;
+            }
+            catch (System.Exception)
+            {
+                return true;
+            }
         }
 
         /// <summary>

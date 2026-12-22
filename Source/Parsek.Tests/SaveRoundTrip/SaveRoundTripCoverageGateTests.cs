@@ -30,6 +30,8 @@ namespace Parsek.Tests.SaveRoundTrip
             ["Parsek.IRaceScenarioChild"] =
                 "interface with no fields: each implementer's Save / Load is its own row; the race scenario node "
                 + "around them is written back verbatim (RaceScenarioChildTests pins it byte-equal)",
+            ["Parsek.FileIOUtils"] =
+                "file I/O only: SaveConfigNodeInPlace writes the node it is handed and owns no persisted fields",
         };
 
         private static readonly string[] Prefixes = { "Save", "Load", "Serialize", "Deserialize", "TryLoad" };

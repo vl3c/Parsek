@@ -13,7 +13,7 @@ namespace Parsek
     /// groups individual recordings (groups -> chains -> recordings), this groups the higher
     /// mission abstraction: it lists saved <see cref="Mission"/>s (from <see cref="MissionStore"/>),
     /// and renders each tree's continuous-vessel composition over time with the offshoots that left
-    /// each vessel as children. Per Mission: a name + Loop/period + Watch + Clone/Delete + Archive,
+    /// each vessel as children. Per Mission: a name + Loop/period + Warp to... + Watch + Log + Archive,
     /// and include checkboxes bound to that Mission's selection (persisted). A Mission loops as a
     /// single unit. See docs/dev/design-mission-abstractions.md.
     /// </summary>
@@ -252,23 +252,22 @@ namespace Parsek
         private string loopPeriodEditText = "";
         private Rect loopPeriodEditRect;
 
-        // Per-frame cache of the derived mission read model (structure + through-line
-        // view) keyed by tree id. OnGUI fires several times per frame (Layout, Repaint,
-        // input events) and multiple missions can target the same tree, so without this
-        // the two builders ran 6-12 times per frame for unchanged trees. The cache is
-        // cleared whenever a new frame starts, so it always reflects the current trees
-        // (no invalidation logic, no staleness) and the Layout and Repaint passes of one
-        // frame see identical data.
+        // Cache of the derived mission read model (structure + through-line view) keyed by
+        // tree id. OnGUI fires several times per frame and every mission row asks for it, so it
+        // is kept across frames and dropped only when what it is built from moves
+        // (RefreshMissionCachesForFrame, MissionViewCacheKey); the Layout and Repaint passes of
+        // one frame always see identical data. missionViewCacheFrame is the last frame that
+        // checked the key.
         private readonly Dictionary<string, (MissionStructure structure, MissionThroughLineView view)>
             missionViewCache =
                 new Dictionary<string, (MissionStructure structure, MissionThroughLineView view)>();
         private int missionViewCacheFrame = -1;
 
-        // Per-frame cache of the composition-over-time trees (one list of root nodes per tree id),
-        // built from the same MissionStructure. Cleared alongside missionViewCache each frame.
-        // M-MIS-8: per-frame caches for the cross-tree partner-journey affordance - the derived
-        // dock links per mission tree, and each link's journey leg ids (keyed by link id).
-        // Cleared together with missionViewCache on the first lookup of a new frame.
+        // Cache of the composition-over-time trees (one list of root nodes per tree id), built
+        // from the same MissionStructure and dropped with missionViewCache.
+        // M-MIS-8: caches for the cross-tree partner-journey affordance - the derived dock links
+        // per mission tree, and each link's journey leg ids (keyed by link id). Dropped with
+        // missionViewCache.
         private readonly Dictionary<string, List<ForeignDockLink>> foreignLinksCache =
             new Dictionary<string, List<ForeignDockLink>>();
         private readonly Dictionary<string, List<string>> journeyLegsCache =
@@ -282,8 +281,8 @@ namespace Parsek
         // pass. DockEventGraphCache itself is signature-gated (it rebuilds only when the
         // committed topology moves) but recomputing that signature per row would still allocate;
         // this reference memo makes a naming lookup a pure dictionary hit. The description memo
-        // is keyed by (tree id, interval key) - the whole row identity - and clears with the
-        // other per-frame caches in GetMissionView.
+        // is keyed by (tree id, interval key) - the whole row identity - and is dropped with
+        // missionViewCache.
         private DockEventGraph dockEventGraphCache;
         private int dockEventGraphCacheFrame = -1;
         private readonly Dictionary<string, string> dockPartnerTextCache =
@@ -338,9 +337,9 @@ namespace Parsek
         private List<MissionChapterEntry> currentChapters;
         private Dictionary<string, int> currentChapterAnchors;
 
-        // Per-frame cache of the T2.2 flattened per-vessel rows, keyed by TREE id (derived from
-        // the composition roots, so every Mission over one tree shares them). Cleared alongside
-        // missionViewCache on the first lookup of a new frame.
+        // Cache of the T2.2 flattened per-vessel rows, keyed by TREE id (derived from the
+        // composition roots, so every Mission over one tree shares them). Dropped with
+        // missionViewCache.
         // Cross-frame: keyed on RecordingStore.StateVersion + the missions' names, so a
         // steady frame reads it and computes nothing (MissionVesselNaming.Cache).
         private readonly MissionVesselNaming.Cache vesselNamingCache = new MissionVesselNaming.Cache();
@@ -388,16 +387,16 @@ namespace Parsek
             if (wideCellWidthCache.TryGetValue(depth, out float w) && w > 1f)
             {
                 float h = Mathf.Max(CompositionRowMinHeight,
-                    compositionCellLabel.CalcHeight(content, w));
+                    compositionWideCellLabel.CalcHeight(content, w));
                 clicked = asButton
-                    ? GUILayout.Button(content, compositionCellLabel,
+                    ? GUILayout.Button(content, compositionWideCellLabel,
                         GUILayout.ExpandWidth(true), GUILayout.Height(h))
                     : Label(content, GUILayout.ExpandWidth(true), GUILayout.Height(h));
             }
             else
             {
                 clicked = asButton
-                    ? GUILayout.Button(content, compositionCellLabel, GUILayout.ExpandWidth(true))
+                    ? GUILayout.Button(content, compositionWideCellLabel, GUILayout.ExpandWidth(true))
                     : Label(content, GUILayout.ExpandWidth(true));
             }
             if (Event.current.type == EventType.Repaint)
@@ -410,7 +409,7 @@ namespace Parsek
 
             bool Label(GUIContent c, params GUILayoutOption[] opts)
             {
-                GUILayout.Label(c, compositionCellLabel, opts);
+                GUILayout.Label(c, compositionWideCellLabel, opts);
                 return false;
             }
         }
@@ -425,10 +424,10 @@ namespace Parsek
         private static readonly GUIContent ChapterIncludeCheckboxContent =
             new GUIContent("", MissionPresentation.ChapterIncludeCheckboxTooltip);
 
-        // Per-frame cache of the header summary-line facts (T1.1), keyed by TREE id: the facts are
-        // derived from the tree's read models only (span, vessel count, crew union, terminal word),
-        // never from a Mission's selection, so every Mission over one tree shares them. Cleared
-        // alongside missionViewCache on the first lookup of a new frame.
+        // Cache of the header summary-line facts (T1.1), keyed by TREE id: the facts are derived
+        // from the tree's read models only (span, vessel count, crew union, terminal word), never
+        // from a Mission's selection, so every Mission over one tree shares them. Dropped with
+        // missionViewCache.
         private readonly Dictionary<string, MissionPresentation.MissionSummaryFacts> summaryFactsCache =
             new Dictionary<string, MissionPresentation.MissionSummaryFacts>();
 
@@ -463,40 +462,39 @@ namespace Parsek
         private const float ColW_StartEvent = 110f;
         private const float ColW_EndEvent = 85f;
         private const float ColW_EndTime = 120f;
-        // Width of the Advanced loop buttons (Clone, Delete, Warp to...): the old Clone width
-        // (60) + 10 px, so they read as one group.
-        private const float ColW_HeaderButton = 70f;
-
-        // ----- the Advanced loop grid (owner mock-up 2026-09-30, aligned 2026-10-01) -----
+        // ----- the mission bar's button grid (owner layout A, 2026-11-22) -----
         //
-        // Clone, Delete, Warp to... and the Loop row sit as a 2x2 grid across the mission bar's
-        // two lines, inside the name cell, right-aligned, so the summary keeps the width they
-        // used to take in one row after it:
-        //   line 1: title ...  [A: Clone ] [B: Warp to...        ] [Log           ]
-        //   line 2: summary .. [A: Delete] [B: Loop [x] every    ] [period: [10][sec]]
-        // Every grid control has zero horizontal margin (loopGridButtonStyle, interactButtonStyle
-        // and the loopCell* styles), so each column is exactly its constant wide on both lines:
-        // the line-2 loop row starts at Warp's left edge and ends at Log's right edge, its
-        // "Loop [x] every" part fills column B under Warp, and its period part fills the Log slot
-        // under Log. Warp is always drawn in Advanced (greyed with its reason when it cannot
-        // act) and every width is fixed, so the grid never shifts between states.
-        internal const float LoopGridColumnAWidth = ColW_HeaderButton;
+        // Two columns across the mission bar's two lines, inside the name cell, right-aligned,
+        // so the summary keeps the width they would take in one row after it:
+        //   Advanced line 1: title ...  [B: Warp to...               ] [C: Profile]
+        //   Advanced line 2: summary .. [B: Loop [x] every [10] [sec] ] [C: Log    ]
+        //   Basic    line 1: title ...                                  [C: Profile]
+        //   Basic    line 2: summary .. [Route]                         [C: Log    ]
+        // Column C (Profile over Log) draws in BOTH modes at one width, so the two modes put
+        // the buttons in the same place; column B (Warp to... over the loop row) is Advanced
+        // only. Every grid control has zero horizontal margin (loopGridButtonStyle,
+        // interactButtonStyle and the loopCell* styles), so each column is exactly its constant
+        // wide on both lines: the loop row starts at Warp's left edge and ends at Warp's right
+        // edge, the period field inside it. Warp is always drawn in Advanced (greyed with its
+        // reason when it cannot act) and every width is fixed, so the grid never shifts
+        // between states. MissionsTabColumnSequenceTests holds the arithmetic.
+        internal const float LoopGridColumnBWidth = 150f;
+        internal const float LoopGridColumnCWidth = 72f;
         internal const float LoopGridGap = 4f;
-        internal const float LoopGridColumnBWidth = 92f;
-        // The loop row spans column B plus the Log slot above it.
-        internal const float LoopCellWidth = LoopGridColumnBWidth + InteractButtonWidth;
-        // Column B on line 2: "Loop", the checkbox's slot, "every". The three sum to column B.
+        // The loop row is column B alone.
+        internal const float LoopCellWidth = LoopGridColumnBWidth;
+        // Column B on line 2: "Loop", the checkbox's slot, "every", then the period slot (value
+        // field, gap, unit button). The parts sum to column B.
         internal const float LoopRowLabelWidth = 28f;
-        internal const float LoopRowToggleSlotWidth = 22f;
-        internal const float LoopRowEveryWidth =
-            LoopGridColumnBWidth - LoopRowLabelWidth - LoopRowToggleSlotWidth;
-        // The Log slot on line 2: the period value field, a gap and the unit button (the
-        // recordings window's 40 px unit button), summing to Log's width. A value-only locked
-        // period ("~13d-19d") is one label of the whole slot.
-        internal const float LoopPeriodUnitButtonWidth = 40f;
+        internal const float LoopRowToggleSlotWidth = 20f;
+        internal const float LoopPeriodUnitButtonWidth = 38f;
         internal const float LoopPeriodGap = 4f;
-        internal const float LoopPeriodValueWidth =
-            InteractButtonWidth - LoopPeriodUnitButtonWidth - LoopPeriodGap;
+        internal const float LoopPeriodValueWidth = 26f;
+        // The period slot; a value-only locked period ("~13d-19d") is one label of it.
+        internal const float LoopPeriodSlotWidth =
+            LoopPeriodValueWidth + LoopPeriodGap + LoopPeriodUnitButtonWidth;
+        internal const float LoopRowEveryWidth =
+            LoopGridColumnBWidth - LoopRowLabelWidth - LoopRowToggleSlotWidth - LoopPeriodSlotWidth;
         // One line: every control in the loop row is centred on it.
         private const float LoopCellHeight = 22f;
         // ----- the Interact column (Missions Model 1, owner mock-up 2026-09-30) -----
@@ -524,15 +522,14 @@ namespace Parsek
         // RecordingsTableUI.ColHeaderHeight); the toggle-bearing Archive cell would otherwise be
         // taller than the plain-label cells.
         private const float ColHeaderHeight = 32f;
-        // Minimum height for each composition (vessel) row, matching the recordings table's per-row
-        // stride (RecordingsTableUI scrolls at 22 px/row). The composition cells are mostly plain
+        // Minimum height for each composition (vessel) row, near the recordings table's per-row
+        // stride (a skin-size button plus the row margins). The composition cells are mostly plain
         // labels, which alone measure shorter than a recordings row; without this floor the rows
         // pack too tightly and leave no room for the per-row Fly / Seal button.
         // The pickers' entry rows reuse it (PickerWindowLayout.RowMinHeight).
         internal const float CompositionRowMinHeight = 22f;
 
-        // How a Mission row list is ordered. Index = the per-tree index number (clones of a
-        // tree share it); Name = alphabetic mission name; StartTime = the mission span start.
+        // How a Mission row list is ordered. Index = the per-tree index number; Name = alphabetic mission name; StartTime = the mission span start.
         internal enum MissionSortColumn { Index, Name, StartTime }
         private MissionSortColumn sortColumn = MissionSortColumn.Index;
         private bool sortAscending = true;
@@ -569,12 +566,12 @@ namespace Parsek
         /// <summary>
         /// The flattened per-vessel rows for a tree, for the automation-only
         /// <c>UiAction op=select</c> seam op: the SAME list the draw pass reads, through the
-        /// same per-frame cache, so the rows the op writes inclusion for are the rows the
-        /// capture beside it photographs.
+        /// same cache, so the rows the op writes inclusion for are the rows the capture beside
+        /// it photographs.
         ///
-        /// <para>Safe from outside a draw pass: the cache behind it is keyed on
-        /// <c>Time.frameCount</c> and the first lookup in a new frame rebuilds, so a caller
-        /// in <c>Update</c> gets this frame's rows rather than the previous frame's.</para>
+        /// <para>Safe from outside a draw pass: the first lookup in a new frame checks what the
+        /// cache was built from (MissionViewCacheKey) and rebuilds when it moved, so a caller in
+        /// <c>Update</c> gets current rows.</para>
         /// </summary>
         internal List<MissionVesselRow> VesselRowsForTesting(RecordingTree tree)
             => tree == null || string.IsNullOrEmpty(tree.Id)
@@ -595,8 +592,8 @@ namespace Parsek
         // Same three-write arming contract as the recordings window's two editors (row
         // key, draft, focus sentinel), and the same reason the commit is a separate call:
         // committing a MAIN mission's title runs MissionGroupLink.RenameMissionGroup, which
-        // renames the root group plus its auto subgroups plus Mission.Name atomically and
-        // rejects both halves on a collision. The census wants the mid-edit layout.
+        // renames the root group plus its auto subgroups plus Mission.Name, numbering the
+        // folder "Name #N" when another folder holds the name. The census wants the mid-edit layout.
 
         /// <summary>Arms the mission-title rename editor on a Mission id with a draft.
         /// False when no mission carries that id.</summary>
@@ -624,6 +621,43 @@ namespace Parsek
         internal void CommitMissionRenameForTesting()
             => CommitMissionRenameById(renamingMissionId);
 
+        // ----- the ship-row rename editor, for UiAction op=edit field=vesselname -----
+        //
+        // Same three-write contract (row key, draft, focus sentinel). The key is the row's
+        // collapse key, "missionId:headRecordingId", because one tree can be shown by two
+        // missions and the editor belongs to one row of one mission.
+
+        /// <summary>Arms the ship-row rename editor on the row keyed
+        /// <paramref name="key"/> ("missionId:headRecordingId") with a draft. False when no
+        /// mission carries the id, its tree has no such ship row, or the row is one the
+        /// double-click refuses (EVA kerbal, partner vessel, debris).</summary>
+        /// <param name="rowsOverride">Headless tests only: the mission tree's ship rows, in
+        /// place of the draw pass's per-frame row cache (which reads the Unity frame count).</param>
+        internal bool TryBeginVesselRenameForTesting(string key, string draft,
+            IReadOnlyList<MissionVesselRow> rowsOverride = null)
+        {
+            if (!TryParseVesselRowKey(key, out string missionId, out string headId)) return false;
+            Mission mission = FindMissionById(missionId);
+            if (mission == null) return false;
+            RecordingTree tree = FindTree(RecordingStore.CommittedTrees, mission.TreeId);
+            if (tree == null) return false;
+            MissionVesselRow row = FindVesselRowByHead(rowsOverride ?? GetVesselRows(tree), headId);
+            if (row == null) return false;
+            return TryBeginVesselRowRename(mission, row, draft ?? string.Empty, "seam");
+        }
+
+        internal string RenamingVesselKeyForTesting => renamingVesselKey;
+
+        /// <summary>The ship-row editor's draw-produced focus sentinel (see
+        /// <see cref="RenamingMissionFocusedForTesting"/>).</summary>
+        internal bool RenamingVesselFocusedForTesting => renamingVesselFocused;
+
+        internal string RenamingVesselTextForTesting => renamingVesselText;
+
+        /// <summary>Runs the ship-row rename's own commit body, the way Enter and the
+        /// click-away path do.</summary>
+        internal void CommitVesselRenameForTesting() => CommitVesselRowRename();
+
         /// <summary>
         /// The body of ONE interval's include checkbox (the expanded vessel detail rows and the
         /// foreign partner-journey subtrees): moves the interval's key into or out of
@@ -643,6 +677,8 @@ namespace Parsek
         {
             if (mission == null || string.IsNullOrEmpty(headLegId))
                 return false;
+            if (RewatchEditLock.RefuseEdit("mission-interval-include"))
+                return false;
             bool changed = include
                 ? mission.ExcludedIntervalKeys.Remove(headLegId)
                 : mission.ExcludedIntervalKeys.Add(headLegId);
@@ -651,6 +687,31 @@ namespace Parsek
             ParsekLog.Info("Mission",
                 $"Mission '{mission.Name}' interval '{headLegId}' included={include}");
             return true;
+        }
+
+        /// <summary>
+        /// Drops every open editor of this tab uncommitted (a rewatch started while one was
+        /// open; its save is put back when it ends). Writes private fields only.
+        /// </summary>
+        internal void CancelEditsForRewatch()
+        {
+            if (renamingMissionId != null)
+            {
+                RewatchEditLock.LogCancelled("mission-rename");
+                renamingMissionId = null;
+                renamingMissionFocused = false;
+                activeMissionRenameRect = default;
+            }
+            if (renamingVesselKey != null)
+            {
+                RewatchEditLock.LogCancelled("mission-ship-rename");
+                ClearVesselRowRename();
+            }
+            if (loopPeriodFocusedMissionId != null)
+            {
+                RewatchEditLock.LogCancelled("mission-loop-period");
+                CommitMissionLoopPeriodEdit(null);
+            }
         }
 
         // Inline mission-title rename (double-click the name), mirroring the recordings
@@ -662,6 +723,16 @@ namespace Parsek
         private string lastClickedMissionId;
         private float lastMissionClickTime;
         private const float DoubleClickThreshold = 0.3f;
+
+        // Inline ship-row rename (double-click one of the mission's own ship rows; owner
+        // ruling 2026-12-04). renamingVesselKey is the row's collapse key
+        // ("missionId:headRecordingId") currently being edited.
+        private string renamingVesselKey;
+        private string renamingVesselText = "";
+        private bool renamingVesselFocused;
+        private Rect activeVesselRenameRect;
+        private string lastClickedVesselKey;
+        private float lastVesselClickTime;
 
         private static readonly Color DimColor = ParsekUI.DimTextColor;
 
@@ -693,6 +764,9 @@ namespace Parsek
         // (DrawMissionValueCell), where a long value must not grow the bar's height; a value that
         // clips carries itself as the cell's tooltip.
         private GUIStyle compositionCellLabelNoWrap;
+        // The wide name cell's style: the composition cell reading rich text, for the invisible
+        // caret slot of a row with nothing to expand (TreeCaret). Every caller escapes its text.
+        private GUIStyle compositionWideCellLabel;
         // The mission-header summary line (T1.1): a thin, non-bold, non-wrapping second line inside
         // the header bubble carrying span / duration / vessel + crew counts / outcome / next launch.
         private GUIStyle missionSummaryLabel;
@@ -725,7 +799,7 @@ namespace Parsek
         private GUIStyle indexHeaderEnableStyle;
         private GUIStyle indexHeaderLabelStyle;
         // Mission-header ROW bubble: the dark section-header box used as the background of the
-        // WHOLE mission header row (index, title, Loop, period, Watch, Clone, Delete, Archive),
+        // WHOLE mission header row (index, title, Warp to..., Log, Loop, period, Watch, Archive),
         // so the bubble spans the full row width with every control sitting on it. Cloned from
         // the shared section-header box with left/right margin + padding zeroed so the bubble
         // reaches the row edges and the contents are not inset (keeps the Archive checkbox under
@@ -743,19 +817,10 @@ namespace Parsek
         // body labels land under their header text).
         private const int BodyCellTextIndent = 5;
 
-        // -- Caret glyphs (built from char codes so the source stays ASCII, the
-        // same way RecordingsTableUI builds its TreeConnector glyphs) --
-        // U+25BC down caret (expanded), U+25B6 right caret (collapsed).
-        private static readonly string CaretDown =
-            new string(new[] { (char)0x25BC, ' ' });
-        private static readonly string CaretRight =
-            new string(new[] { (char)0x25B6, ' ' });
-
         // The mission's collapse caret contents: the glyph alone (MissionPresentation owns which
         // glyph and hover go with which state), allocated once.
         internal const string MissionHeaderRenameHoverOriginal =
-            "Double-click to rename (a name in use, or one with = { }, is refused).";
-        internal const string MissionHeaderRenameHoverClone = "Double-click to rename.";
+            "Double-click to rename (a name with = { } is refused).";
 
         private static readonly GUIContent MissionCaretExpandedContent = new GUIContent(
             MissionPresentation.MissionCollapseCaretGlyph(false),
@@ -816,6 +881,8 @@ namespace Parsek
                 clipping = TextClipping.Overflow
             };
 
+            compositionWideCellLabel = TreeCaret.RichTextCopy(compositionCellLabel);
+
             // Non-wrapping variant for the mission bar's value cells: a long value clips instead
             // of wrapping the bar taller (the clipped value is the tooltip).
             // Keeps the ORIGINAL padding - it is single-line by construction, and the wrapped-crop
@@ -841,11 +908,11 @@ namespace Parsek
                 margin = new RectOffset(
                     0, 0, GUI.skin.button.margin.top, GUI.skin.button.margin.bottom)
             };
-            // The loop grid's buttons (Clone, Delete, Warp to...): the same zero horizontal
+            // The loop grid's button (Warp to...): the same zero horizontal
             // margin, so the grid's columns are exactly their constants wide on both lines.
             loopGridButtonStyle = new GUIStyle(interactButtonStyle);
             // The loop row: see LoopGridColumnBWidth. The labels are centred on the line
-            // (MiddleLeft, zero vertical padding), "Loop" and "Looped by route" start flush at the
+            // (MiddleLeft, zero vertical padding), "Loop" starts flush at the
             // row's left edge (Warp's left edge), and "every" keeps a small inset after the
             // checkbox. The field, unit button and checkbox drop their vertical margin; each sits
             // in a fixed 22 px slot that centres it (BeginLoopCellSlot).
@@ -946,7 +1013,7 @@ namespace Parsek
 
             // Inline header-bar label (non-bold), vertically centered + stretched so "Loop" and the
             // read-only locked period label share a baseline with each other and the centered buttons.
-            // Non-wrapping: on a mission's second line these labels ("Loop", "Looped by route",
+            // Non-wrapping: on a mission's second line these labels ("Loop",
             // the locked "~13d-19d (Mun window, varies)" period) share the name cell with the
             // wrapping summary, and a wrapping label there was squeezed into two clipped lines
             // (GUI-17, 2026-09-30). Non-wrapping, each takes its one-line width and the summary
@@ -996,9 +1063,9 @@ namespace Parsek
         /// (design `docs/dev/design-ui-basic-advanced.md` section 4.1a), which is exactly why
         /// the cross-link targets it instead of the raw Recordings tab.</para>
         /// <para>Resolution is recording -> <see cref="Recording.TreeId"/> -> that tree's
-        /// ORIGINAL mission (<see cref="MissionStore.FindOriginalMission"/>). A tree may carry
-        /// several missions (clones); the original is the deterministic, name-linked one, the
-        /// same pick <see cref="MissionGroupLink"/> makes. Every failure warns and lands the
+        /// ORIGINAL mission (<see cref="MissionStore.FindOriginalMission"/>). A tree carries one
+        /// mission (MissionStore.Load drops any legacy clone); the original is the
+        /// deterministic, name-linked one, the same pick <see cref="MissionGroupLink"/> makes. Every failure warns and lands the
         /// player on the tab unscrolled rather than dangling a pending id.</para>
         /// </summary>
         internal void RevealMissionForRecording(string recordingId)
@@ -1125,18 +1192,17 @@ namespace Parsek
         /// <summary>
         /// True when the tab draws its manual-loop surfaces: the per-mission "Loop" toggle,
         /// the loop-period cell beside it, the include checkboxes that pick which intervals
-        /// / partner journeys the loop replays, Clone, Delete, "Warp to...", the summary
+        /// / partner journeys the loop replays, "Warp to...", the summary
         /// line's "Next launch T-" piece, and the loop-selection styling
         /// (dimmed excluded rows, the "(partial)" suffix, the chapter "[~]" marker and the
         /// partner-journey rows an include pulls in) - design
         /// `docs/dev/design-ui-basic-advanced.md` section 4.5.
         /// <para>Basic returns false. Manually looping a mission is a presentation choice
-        /// with no career consequence; everything above only exists because of it (Delete
-        /// and Warp to... included: a mission has something to delete only once it was
-        /// cloned, and a next launch only once it loops), and a Basic player reaches the
+        /// with no career consequence; everything above only exists because of it (Warp
+        /// to... included: a mission has a next launch only once it loops), and a Basic player reaches the
         /// same flights through Watch, the Log, the Timeline and Logistics without it.</para>
         /// <para>Scope, stated positively so a later reader does not widen it by accident:
-        /// the "Looped by route" status label, Watch, Rewind / Forward, Log, Archive,
+        /// the Route button, Watch, Rewind / Forward, Log, Archive,
         /// Re-Fly, the chapter headers and the Docked partner rows all stay. A mission
         /// looped in Advanced keeps looping after the switch (philosophy 1: visibility
         /// only, never behavior) and its ghosts keep flying where Watch reaches them.
@@ -1174,6 +1240,12 @@ namespace Parsek
             // comment claimed Basic renders "#" as a label while DrawColumnHeader makes it a
             // sort button in BOTH modes - a dead field with a false contract on it.
 
+            // A rewatch puts the save back when it ends: an edit open when one starts is
+            // dropped uncommitted. Layout pass only (the first of a frame), so the editor's
+            // disappearance changes no control count between this frame's passes.
+            if (Event.current.type == EventType.Layout && RewatchEditLock.IsLocked)
+                CancelEditsForRewatch();
+
             // Click outside an active rename field -> commit (mirrors the recordings
             // window's defocus handling).
             if (Event.current.type == EventType.MouseDown && renamingMissionId != null
@@ -1181,6 +1253,12 @@ namespace Parsek
                 && !activeMissionRenameRect.Contains(Event.current.mousePosition))
             {
                 CommitMissionRenameById(renamingMissionId);
+            }
+            if (Event.current.type == EventType.MouseDown && renamingVesselKey != null
+                && activeVesselRenameRect.width > 0
+                && !activeVesselRenameRect.Contains(Event.current.mousePosition))
+            {
+                CommitVesselRowRename();
             }
 
             // Click outside an active loop-period field -> commit (mirrors RecordingsTableUI's
@@ -1294,12 +1372,12 @@ namespace Parsek
             // horizontal padding so columns align with the header above.
             GUILayout.BeginVertical(tableBodyBoxStyle);
 
-            // Per-tree index numbers (1-based, in committed-tree order). Clones share a
-            // tree, so they share its index; renaming a mission never changes it.
+            // Per-tree index numbers (1-based, in committed-tree order); renaming a mission
+            // never changes it.
             Dictionary<string, int> treeIndex = BuildTreeIndexMap(trees);
 
-            // Snapshot + sort for display. Clone / Delete (which mutate the store) are
-            // invoked from within the draw loop; the change takes effect next frame.
+            // Snapshot + sort for display, so a store change made from inside the draw loop
+            // takes effect next frame.
             var ordered = BuildSortedMissionRows(missions, trees, treeIndex);
             int missionCount = 0;
             int rowCount = 0;
@@ -1435,11 +1513,11 @@ namespace Parsek
         private readonly Dictionary<string, string> lastMissionLoopRowState =
             new Dictionary<string, string>(System.StringComparer.Ordinal);
 
-        /// <summary>The route label's Advanced text (the loop row's vocabulary).</summary>
-        internal const string RouteBoundLabelAdvanced = "Looped by route";
+        /// <summary>The Route button's label, both modes: Basic reads no loop word.</summary>
+        internal const string RouteButtonLabel = "Route";
 
-        /// <summary>The route label's Basic text: Basic reads no loop word.</summary>
-        internal const string RouteBoundLabelBasic = "Run by route";
+        /// <summary>What a Route press does, the last sentence of its hover.</summary>
+        internal const string RouteButtonActionTooltip = "Shows it in the Logistics window.";
 
         // Last logged "Warp to..." state per mission id ("enabled" or the greyed reason), so the
         // per-frame enable decision logs only when it changes.

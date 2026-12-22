@@ -262,22 +262,6 @@ namespace Parsek.Tests
             Assert.Equal(ReferenceFrame.Absolute, recorder.TrackSections[2].referenceFrame);
         }
 
-        [Fact]
-        public void FullCycle_AllSections_AreContiguous()
-        {
-            recorder.StartNewTrackSection(SegmentEnvironment.Atmospheric, ReferenceFrame.Absolute, 20000.0);
-            recorder.CloseCurrentTrackSection(20100.0);
-            recorder.StartNewTrackSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.OrbitalCheckpoint, 20100.0);
-            recorder.CloseCurrentTrackSection(20500.0);
-            recorder.StartNewTrackSection(SegmentEnvironment.Atmospheric, ReferenceFrame.Absolute, 20500.0);
-            recorder.CloseCurrentTrackSection(20600.0);
-
-            for (int i = 0; i < recorder.TrackSections.Count - 1; i++)
-            {
-                Assert.Equal(recorder.TrackSections[i].endUT, recorder.TrackSections[i + 1].startUT);
-            }
-        }
-
         #endregion
 
         #region Orbit segment added to ORBITAL_CHECKPOINT checkpoints

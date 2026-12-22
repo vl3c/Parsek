@@ -17,7 +17,9 @@ namespace Parsek
             out double weight,
             out double anchorUT,
             out double blendSeconds,
-            out string anchorSource)
+            out string anchorSource,
+            bool useCache = true,
+            GhostPlaybackLogic.TailPlanetTurn planetTurn = default(GhostPlaybackLogic.TailPlanetTurn))
         {
             weightedOffset = Vector3d.zero;
             rawOffset = Vector3d.zero;
@@ -39,7 +41,8 @@ namespace Parsek
 
             string cacheKey = BuildPredictedOrbitTailContinuityCacheKey(traj, segment, anchorUT);
             bool cacheHit = false;
-            if (predictedOrbitTailContinuityCache.TryGetValue(
+            if (useCache
+                && predictedOrbitTailContinuityCache.TryGetValue(
                     cacheKey, out ParsekFlight.PredictedOrbitTailContinuityCacheEntry cacheEntry)
                 && ParsekFlight.IsFiniteVector3d(cacheEntry.rawOffset))
             {
@@ -67,7 +70,10 @@ namespace Parsek
                     cacheKey = BuildPredictedOrbitTailContinuityCacheKey(traj, segment, anchorUT);
                 }
 
-                Vector3d orbitAtAnchor = orbit.getPositionAtUT(anchorUT);
+                // A planet-turned tail measures the offset against the conic turned the same way.
+                Vector3d orbitAtAnchor = planetTurn.Apply(
+                    orbit.referenceBody != null ? orbit.referenceBody.position : Vector3d.zero,
+                    orbit.getPositionAtUT(anchorUT));
                 rawOffset = anchorWorld - orbitAtAnchor;
                 if (!ParsekFlight.IsFiniteVector3d(rawOffset))
                     return false;
@@ -76,12 +82,13 @@ namespace Parsek
                 if (candidateRawMeters <= 0.01)
                     return false;
 
-                predictedOrbitTailContinuityCache[cacheKey] =
-                    new ParsekFlight.PredictedOrbitTailContinuityCacheEntry
-                    {
-                        rawOffset = rawOffset,
-                        anchorSource = anchorSource
-                    };
+                if (useCache)
+                    predictedOrbitTailContinuityCache[cacheKey] =
+                        new ParsekFlight.PredictedOrbitTailContinuityCacheEntry
+                        {
+                            rawOffset = rawOffset,
+                            anchorSource = anchorSource
+                        };
             }
 
             weightedOffset = rawOffset * weight;
@@ -110,7 +117,7 @@ namespace Parsek
                     weight,
                     blendSeconds,
                     GhostRenderTrace.FormatVector3d(weightedOffset)
-                    + " cache=" + (cacheHit ? "hit" : "miss")),
+                    + " cache=" + (!useCache ? "off" : cacheHit ? "hit" : "miss")),
                 5.0);
             return true;
         }
@@ -196,7 +203,7 @@ namespace Parsek
                             }
                         }
 
-                        if (exactSection)
+                        if (!MayAnchorContinuityOnFlatPoint(traj, section, exactSection))
                             return false;
                     }
 
@@ -215,6 +222,7 @@ namespace Parsek
                                 out anchorWorld))
                         {
                             source = "absolute-section";
+                            anchorWorld = TurnContinuityAnchorBack(lastPoint.bodyName, anchorWorld);
                             return true;
                         }
                     }
@@ -227,10 +235,45 @@ namespace Parsek
             if (TryResolveTrajectoryPointWorldPosition(lastPoint, out anchorWorld))
             {
                 source = "flat-point";
+                anchorWorld = TurnContinuityAnchorBack(lastPoint.bodyName, anchorWorld);
                 return true;
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// A loop's body-fixed continuity anchor on an orbit-only body, turned back by the replay
+        /// offset like the recorded stretch it ends (ResolveBodyFixedTurnBackOnlySeconds), so the
+        /// offset it measures against the conic is the original flight's. Identity outside a loop
+        /// and for every other body.
+        /// </summary>
+        private Vector3d TurnContinuityAnchorBack(string bodyName, Vector3d anchorWorld)
+        {
+            if (!activeLoopTurnBack.IsActive)
+                return anchorWorld;
+            CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
+            double shift = ResolveBodyFixedTurnBackOnlySeconds(body);
+            if (shift == 0.0
+                || !GhostPlaybackLogic.TryResolveTailPlanetTurn(body, shift, out GhostPlaybackLogic.TailPlanetTurn turn))
+                return anchorWorld;
+            return turn.Apply(body.position, anchorWorld);
+        }
+
+        /// <summary>
+        /// Whether the continuity offset may read the last flat point as lat/lon/alt when the
+        /// nearest section is Relative and its body-fixed frames do not reach it. Inside the
+        /// section the point is an anchor-local offset; past it, a parent-anchored recording's
+        /// flat tail has no known frame (read as degrees it gives a planet-scale offset), so the
+        /// tail starts without a blend. Pure.
+        /// </summary>
+        internal static bool MayAnchorContinuityOnFlatPoint(
+            IPlaybackTrajectory traj, TrackSection section, bool exactSection)
+        {
+            if (section.referenceFrame != ReferenceFrame.Relative)
+                return true;
+            return !exactSection
+                && !GhostPlaybackEngine.IsParentAnchoredBodyFixedPrimaryCandidate(traj);
         }
 
         internal static int FindNearestTrackSectionIndexForContinuityAnchor(

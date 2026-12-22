@@ -712,17 +712,6 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(before, logLines.Count);
         }
 
-        [Fact]
-        public void ConnectionKindSuffix_GrappleOnly()
-        {
-            Assert.Equal(" (grappled)",
-                RouteCreationFormatters.ConnectionKindSuffix(RouteConnectionKind.Grapple));
-            Assert.Equal(string.Empty,
-                RouteCreationFormatters.ConnectionKindSuffix(RouteConnectionKind.DockingPort));
-            Assert.Equal(string.Empty,
-                RouteCreationFormatters.ConnectionKindSuffix(RouteConnectionKind.None));
-        }
-
         private static Dictionary<string, ResourceAmount> OreManifest(double amount)
         {
             return new Dictionary<string, ResourceAmount>

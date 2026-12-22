@@ -652,6 +652,129 @@ namespace Parsek.Tests
             Assert.Equal(0, credited);
         }
 
+        // ================================================================
+        // Parent body node reach (todo REPLAY-DROPS-BODY-MILESTONE-NODES)
+        // ================================================================
+
+        [Theory]
+        // parentReached, parentComplete, anyChildReached, allowUnreach, expected
+        [InlineData(false, false, true, true, "Reach")]
+        [InlineData(false, false, true, false, "Reach")]
+        [InlineData(true, false, true, true, "None")]
+        [InlineData(true, true, true, true, "None")]
+        [InlineData(true, false, false, true, "Unreach")]
+        [InlineData(true, false, false, false, "None")]
+        [InlineData(true, true, false, true, "None")]
+        [InlineData(false, false, false, true, "None")]
+        public void DecideParentReach_TruthTable(bool parentReached, bool parentComplete,
+            bool anyChildReached, bool allowUnreach, string expected)
+        {
+            Assert.Equal(expected, KspStatePatcher.DecideParentReach(
+                parentReached, parentComplete, anyChildReached, allowUnreach).ToString());
+        }
+
+        private static (ProgressTree tree, ProgressNode kerbin, ProgressNode mun,
+            ProgressNode munOrbit, ProgressNode munFlyby) BodyTree()
+        {
+            var tree = new ProgressTree();
+            var kerbin = new ProgressNode("Kerbin", false);
+            kerbin.Subtree.AddNode(new ProgressNode("Orbit", false));
+            tree.AddNode(kerbin);
+            var mun = new ProgressNode("Mun", false);
+            var munOrbit = new ProgressNode("Orbit", false);
+            var munFlyby = new ProgressNode("Flyby", false);
+            mun.Subtree.AddNode(munOrbit);
+            mun.Subtree.AddNode(munFlyby);
+            tree.AddNode(mun);
+            return (tree, kerbin, mun, munOrbit, munFlyby);
+        }
+
+        private static MilestonesModule CreditedModule(params string[] ids)
+        {
+            var module = new MilestonesModule();
+            module.SetPreLedgerProgressSeed(PreLedgerProgressSeed.CreateCaptured(null, null));
+            module.Reset();
+            double ut = 100.0;
+            foreach (string id in ids)
+            {
+                module.ProcessAction(MilestoneRow(id, ut, "rec-" + id));
+                ut += 10.0;
+            }
+            return module;
+        }
+
+        [Fact]
+        public void PatchProgressNodeTree_CreditedBodyChild_ReachesItsBodyNode()
+        {
+            // The replay after a rewind: the loaded tree has no Mun node reached, the ledger
+            // credits Mun/Orbit. Stock saves no unreached node's subtree, so Mun must be
+            // reached too or the next save drops Mun/Orbit (and stock offers the Mun again).
+            var t = BodyTree();
+            var module = CreditedModule("Mun/Orbit");
+
+            PatchTree(t.tree, module, authoritative: true, out int credited, out _, out _, out _);
+
+            Assert.True(t.munOrbit.IsComplete);
+            Assert.True(t.mun.IsReached);
+            Assert.False(t.mun.IsComplete); // the body itself has no row
+            Assert.False(t.munFlyby.IsReached);
+            Assert.False(t.kerbin.IsReached);
+            Assert.Equal(1, credited);
+            Assert.Contains(logLines, l => l.Contains("[KspStatePatcher]")
+                && l.Contains("PatchMilestones: set reached parent 'Mun'"));
+        }
+
+        [Fact]
+        public void PatchProgressNodeTree_LastReachedBodyChildCleared_UnreachesItsBodyNode()
+        {
+            // Mirror direction: a rewind to before the Mun flight clears Mun/Orbit, and no
+            // other Mun node is reached, so the Mun is no longer reached either.
+            var t = BodyTree();
+            SetFlags(t.mun, true, false);
+            SetFlags(t.munOrbit, true, true);
+            var module = CreditedModule();
+
+            PatchTree(t.tree, module, authoritative: true, out _, out int unreached, out _, out _);
+
+            Assert.False(t.munOrbit.IsReached);
+            Assert.False(t.mun.IsReached);
+            Assert.Equal(1, unreached);
+            Assert.Contains(logLines, l => l.Contains("[KspStatePatcher]")
+                && l.Contains("PatchMilestones: cleared reached parent 'Mun'"));
+        }
+
+        [Fact]
+        public void PatchProgressNodeTree_BodyWithAnotherReachedChild_StaysReached()
+        {
+            // A child reached but not complete (live progress the patch does not own) keeps
+            // the body reached when another child is cleared.
+            var t = BodyTree();
+            SetFlags(t.mun, true, false);
+            SetFlags(t.munOrbit, true, true);
+            SetFlags(t.munFlyby, true, false);
+            var module = CreditedModule();
+
+            PatchTree(t.tree, module, authoritative: true, out _, out _, out _, out _);
+
+            Assert.False(t.munOrbit.IsReached);
+            Assert.True(t.munFlyby.IsReached);
+            Assert.True(t.mun.IsReached);
+        }
+
+        [Fact]
+        public void PatchProgressNodeTree_CreditedCompleteBody_IsNotUnreachedWithoutChildren()
+        {
+            // A body the ledger credits complete is the one-shot decision's: no reached child
+            // does not clear it.
+            var t = BodyTree();
+            var module = CreditedModule("Mun");
+
+            PatchTree(t.tree, module, authoritative: true, out _, out _, out _, out _);
+
+            Assert.True(t.mun.IsComplete);
+            Assert.True(t.mun.IsReached);
+        }
+
         [Fact]
         public void PatchProgressNodeTree_SeededRecordBandSurvives_UnseededIsReset()
         {

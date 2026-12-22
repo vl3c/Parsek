@@ -1,0 +1,110 @@
+schema = 1
+id = "PP-17-part-parity-realchute-stowed"
+tier = "operator"
+# PART GHOST PARITY OF THE REALCHUTE PARTS, STOWED (owner request 2026-12-20, todo
+# REALCHUTE-SUPPORT: "use the part image comparison tool for validation"). PP-11's shape on
+# the modded-realchute install (modded-restock plus RealChute 1.4.10.1 with its stock patch,
+# harness/provision/profiles/modded-realchute.toml): every chute photographed packed beside
+# its Parsek ghost in LKO, in every skin. The canopies at semi and full are PP-16's (a pad
+# host; a lane stages one fixture, design D.4).
+#
+# WHAT IT PROVES. The ghost builder packs a RealChute part the way RealChute does at rest:
+# each canopy hidden, its cap shown, the case at the size ProceduralChute stored on the part
+# (docs/dev/mod-compatibility-notes.md, "RealChute - recorded canopies and ghosts"). A
+# stowed case authors the part's RealChuteModule with its PARACHUTE canopy nodes
+# (GhostCoOrbitalRig.AuthorPartNode copies them from the part config: a bare module node
+# loads no canopy and RealChute's ProceduralChute throws), so the real part shows what the
+# VAB shows. Expected differences, read not gated: a part with a RealChute texture library
+# (RealChute's own four parts) swaps its case and canopy textures on the real part, which
+# the ghost keeps at the prefab's (todo REALCHUTE-VAB-LOOKS).
+#
+# THREE LABELS, one per selection (the sweep takes one `filter=` glob and ANDs it with
+# `source=`): `pp17` RealChute's own parts (`source=RealChute`), `pp17st` the stock chutes
+# the patch converts whose names start `parachute` (parachuteSingle, parachuteDrogue,
+# parachuteLarge, parachuteRadial), `pp17rd` the radial drogue. Each label is a reset and
+# one 480 s run step; at PP-2's ~0.7 s per case every label answers `done=true` well inside
+# it.
+#
+# GATES. PP-11's: the instrument gates (controls, completeness, the Python recompute) gate;
+# the part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`). The log
+# pins: each label's run-step line with `crashed=0` and `controls=ok`, each label's applier
+# OK line, and no `[Parsek][ERROR]`.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-11's host and steps,
+# narrowed sweeps. (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3) The
+# time box is the measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`:
+# a retry's `op=reset` would clear the files a reading run keeps. (7) Recording count
+# pinned at 0. (8)/(9) after the first flight: tier by measured p50 and a
+# flight_efficiency.py check.
+#
+# AUTHORED 2026-12-20, never flown.
+description = "AUTHORED 2026-12-20 (todo REALCHUTE-SUPPORT), never flown: part ghost parity of the RealChute parts and the five stock chutes its patch converts, stowed in every skin on modded-realchute, photographed beside their Parsek ghosts in LKO over three source- or name-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-realchute"
+tags = ["part-parity", "ghost-visual", "modded-realchute", "PP-17"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # RealChute's own parts in every skin.
+  { cmd = "PartParitySweep", args = { label = "pp17", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp17", op = "run", source = "RealChute", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The patched stock chutes named parachute*.
+  { cmd = "PartParitySweep", args = { label = "pp17st", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp17st", op = "run", filter = "parachute*", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The patched radial drogue.
+  { cmd = "PartParitySweep", args = { label = "pp17rd", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp17rd", op = "run", filter = "radialDrogue", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY until two matching reading runs pin a baseline (design Appendix F).
+gating = false
+
+[expectations.logContracts]
+required = [
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp17 op=run ok=true label=pp17 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp17 elapsed=[0-9.]+s label=pp17 done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp17st op=run ok=true label=pp17st done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp17st elapsed=[0-9.]+s label=pp17st done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp17rd op=run ok=true label=pp17rd done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp17rd elapsed=[0-9.]+s label=pp17rd done=(true|false) ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# Boot and load ~180 s (the modded install boots slower), the load 300, the warp 120,
+# three resets 120 each and three 540 s run steps (2400), plus boot.
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

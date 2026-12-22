@@ -31,7 +31,9 @@ id = "VN-13-ghost-map-commnet-rename"
 # ("trackstation")) and the TS atmospheric focus target: the Tracking Station hosts no
 # Parsek window and RenameVessel refuses a ghost (`renamevessel-target-is-ghost`), so no
 # player rename can happen there while a ghost proto is in view. Both scenes run the same
-# RenameGhostProtoInPlace.
+# RenameGhostProtoInPlace. (Since 2026-12-08 `RenameVessel rec=` renames a ghost in the
+# Tracking Station through stock's own dialog, VN-16, but that rename refreshes the protos
+# through its own `ghost-rename` call, not the per-tick "trackstation" one.)
 # PREDICTIONS a reading run must confirm: `scanned=1 renamed=1` (relay B is hidden and has no
 # proto, relay C's looped run is over); the CommNet rename line once.
 #

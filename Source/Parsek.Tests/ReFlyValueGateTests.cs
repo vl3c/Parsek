@@ -306,9 +306,9 @@ namespace Parsek.Tests
                 "RouteDispatched", "RouteCargoDebited", "RouteCargoDelivered", "RoutePaused",
                 "RouteEndpointLost", "RouteRecoveryCredited", "RouteCargoPickedUp", "RouteResumed",
                 "KerbalExperience", "StrategyScienceDebit", "StrategyScienceCredit",
-                "KerbalRecovered", "VesselRecovered", "RouteHeld", "ResourceScanUnlocked",
+                "KerbalRecovered", "VesselRecovered", "VesselTerminated", "RouteHeld", "ResourceScanUnlocked",
                 "ScienceLabEarning", "StockPoolAdjustment", "ContractParameterComplete",
-                "KerbalDismissal", "VesselEnded",
+                "KerbalDismissal", "MilestoneKindAchieved", "MilestoneRecordReached", "VesselEnded",
             };
             foreach (string s in sealingTypes) t[s] = false;
             t["KerbalAssignment/Aboard"] = true;
@@ -321,6 +321,9 @@ namespace Parsek.Tests
             t["ReputationPenalty/Strategy"] = false;
             t["ReputationPenalty/Other"] = true;
             t["ReputationPenalty/StrategyConverter"] = false;
+            // A cheat's reputation loss (owner ruling 2026-12-07): untagged, so it is in no
+            // flight's retire set, and no supersede tombstones it; a rewind drops it instead.
+            t["ReputationPenalty/LiveOnly"] = false;
             foreach (FundsSpendingSource src in Enum.GetValues(typeof(FundsSpendingSource)))
                 t["FundsSpending/" + src] = false;
             return t;

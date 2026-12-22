@@ -13,6 +13,16 @@ namespace Parsek.Logistics
     /// once, with the dispatch / pickup / delivery dedup seeing an empty slate for them
     /// (design section 10.6).</para>
     ///
+    /// <para><b>Player-setting rows are not timeline events.</b> A
+    /// <see cref="RouteEventType.RouteDepotConfigurationUpdated"/> row records the player's
+    /// Add docked modules press, whose adoption (<see cref="Route.AdoptedEndpointParts"/>) is
+    /// a route setting like its name or interval: every load that keeps the in-memory route
+    /// keeps the adoption, so it keeps the row too (<see cref="IsPlayerSettingRow"/>). Neither
+    /// retire selects it, and it is no evidence of route activity after a cutoff. A cold load
+    /// reads both from the save. A <see cref="RouteEventType.RouteTrimmed"/> row is the same
+    /// kind: the trim is the in-memory route's own definition, kept by every load that keeps
+    /// the route.</para>
+    ///
     /// <para>Takes the events BY PARAMETER and reads no static store, so it is unit-testable
     /// in isolation.</para>
     /// </summary>
@@ -34,7 +44,22 @@ namespace Parsek.Logistics
         /// </summary>
         internal static bool ShouldRetireAtRewind(RouteEvent e, double cutoffUT)
         {
-            return e != null && !string.IsNullOrEmpty(e.RouteId) && e.UT > cutoffUT;
+            return e != null && !string.IsNullOrEmpty(e.RouteId) && e.UT > cutoffUT
+                && !IsPlayerSettingRow(e);
+        }
+
+        /// <summary>
+        /// True for a row that records a player setting change rather than something the route
+        /// did on the clock (<see cref="RouteEventType.RouteDepotConfigurationUpdated"/>,
+        /// <see cref="RouteEventType.RouteTrimmed"/>): the setting lives on the in-memory
+        /// route, which an in-session load keeps, so the row is kept with it. No retire
+        /// selects such a row and no reconcile reads it as activity.
+        /// </summary>
+        internal static bool IsPlayerSettingRow(RouteEvent e)
+        {
+            return e != null
+                && (e.Type == RouteEventType.RouteDepotConfigurationUpdated
+                    || e.Type == RouteEventType.RouteTrimmed);
         }
 
         /// <summary>
@@ -122,7 +147,8 @@ namespace Parsek.Logistics
         /// save (a pause or resume, a held run, the run of a route created or resumed after it).
         /// Empty when the save is not inside a window (<see cref="IsInSaveWindow"/>). Events at
         /// or below the save clock and above the floor are never selected: the ordinary retire
-        /// owns the ones above the floor. Pure; returns the selected instances in log order.
+        /// owns the ones above the floor. A player-setting row (<see cref="IsPlayerSettingRow"/>)
+        /// is never selected either. Pure; returns the selected instances in log order.
         /// </summary>
         internal static List<RouteEvent> SelectUnheldWindowRows(
             IReadOnlyList<RouteEvent> live, double saveUT, double floorUT,
@@ -149,7 +175,8 @@ namespace Parsek.Logistics
             for (int i = 0; i < live.Count; i++)
             {
                 RouteEvent e = live[i];
-                if (e == null || string.IsNullOrEmpty(e.RouteId) || !(e.UT > saveUT) || e.UT > floorUT)
+                if (e == null || string.IsNullOrEmpty(e.RouteId) || !(e.UT > saveUT) || e.UT > floorUT
+                    || IsPlayerSettingRow(e))
                     continue;
                 string key = WindowRowKey(e);
                 if (held.TryGetValue(key, out int n) && n > 0)

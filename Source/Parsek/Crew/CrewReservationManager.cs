@@ -99,7 +99,8 @@ namespace Parsek
                 ParsekLog.Verbose("CrewReservation", "SwapReservedCrewInFlight: no crew replacements — skipping");
                 return 0;
             }
-            if (FlightGlobals.ActiveVessel == null)
+            Vessel playerShip = FarWatchPlayerVessel.Resolve();
+            if (playerShip == null)
             {
                 ParsekLog.Verbose("CrewReservation", "SwapReservedCrewInFlight: no active vessel — skipping");
                 return 0;
@@ -128,16 +129,16 @@ namespace Parsek
             // vessel; real spawns use a KSP-unique pid and stay pid-only (see ActiveVesselIsParsekSpawned).
             var ers = EffectiveState.ComputeERS();
             var spawnedPids = BuildSpawnedVesselPidSet(ers);
-            uint activePid = FlightGlobals.ActiveVessel.persistentId;
-            string activeGuid = FlightGlobals.ActiveVessel.id != Guid.Empty
-                ? FlightGlobals.ActiveVessel.id.ToString("N")
+            uint activePid = playerShip.persistentId;
+            string activeGuid = playerShip.id != Guid.Empty
+                ? playerShip.id.ToString("N")
                 : null;
             if (ActiveVesselIsParsekSpawned(ers, activePid, activeGuid))
             {
                 ParsekLog.Info("CrewReservation",
                     $"SwapReservedCrewInFlight skipped: active vessel pid={activePid} " +
                     "is a Parsek-spawned vessel (crew already set by spawn path)");
-                RemoveReservedEvaVessels(spawnedPids);
+                RemoveReservedEvaVessels(ers, spawnedPids);
                 return 0;
             }
 
@@ -151,7 +152,7 @@ namespace Parsek
             var seatSwaps = new List<KeyValuePair<string, string>>();
 
             // Pass 1 — legacy path: kerbals currently seated in the active vessel.
-            foreach (Part part in FlightGlobals.ActiveVessel.parts)
+            foreach (Part part in playerShip.parts)
             {
                 // Iterate a copy because RemoveCrewmember modifies the list
                 var crewList = new List<ProtoCrewMember>(part.protoModuleCrew);
@@ -251,8 +252,8 @@ namespace Parsek
 
             if (swapCount > 0)
             {
-                FlightGlobals.ActiveVessel.SpawnCrew();
-                GameEvents.onVesselCrewWasModified.Fire(FlightGlobals.ActiveVessel);
+                playerShip.SpawnCrew();
+                GameEvents.onVesselCrewWasModified.Fire(playerShip);
                 CrewLog($"Crew swap complete: {swapCount} succeeded" +
                     (failCount > 0 ? $", {failCount} failed" : "") +
                     " — refreshed vessel crew display");
@@ -273,7 +274,7 @@ namespace Parsek
                 ParsekLog.ScreenMessage(swapMessage, ReservedCrewSwapMessageSeconds);
             }
 
-            RemoveReservedEvaVessels(spawnedPids);
+            RemoveReservedEvaVessels(ers, spawnedPids);
 
             return swapCount;
         }
@@ -576,7 +577,7 @@ namespace Parsek
         private static HashSet<string> BuildActiveVesselCrewNameSet()
         {
             var set = new HashSet<string>();
-            var av = FlightGlobals.ActiveVessel;
+            var av = FarWatchPlayerVessel.Resolve();
             if (av == null) return set;
             for (int p = 0; p < av.parts.Count; p++)
             {
@@ -614,7 +615,7 @@ namespace Parsek
         {
             matchKind = SeatMatchKind.None;
             missDiagnostic = default(SeatMatchMissDiagnostic);
-            var av = FlightGlobals.ActiveVessel;
+            var av = FarWatchPlayerVessel.Resolve();
             if (av == null) return null;
 
             // Build a lightweight snapshot of the live vessel's parts so the
@@ -738,26 +739,37 @@ namespace Parsek
         /// <summary>
         /// Removes EVA vessels whose crew is reserved (in the replacements dict).
         /// Reserved crew on EVA are separate vessels, not in ActiveVessel.parts.
-        /// Removing them prevents duplicates at ghost EndUT spawn.
+        /// Removing them prevents duplicates at ghost EndUT spawn: a stale EVA vessel a
+        /// revert or rewind save still carries, while the recording that will spawn the
+        /// kerbal at its end has not ended yet (bug #26). An EVA vessel that is the live
+        /// continuation of a committed recording that has already ended (the kerbal left
+        /// floating when the player went to the Space Center) is the kerbal himself, not a
+        /// duplicate, and is kept (todo RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA).
         /// </summary>
-        private static void RemoveReservedEvaVessels(HashSet<uint> spawnedPids = null)
+        private static void RemoveReservedEvaVessels(
+            IReadOnlyList<Recording> ers = null, HashSet<uint> spawnedPids = null)
         {
+            // [Phase 3] ERS-routed: see Phase 3 comment on BuildSpawnedVesselPidSet
+            // usage above; same reasoning applies here.
+            if (ers == null)
+                ers = EffectiveState.ComputeERS();
             // Bug #233: build set of PIDs spawned by committed recordings so we
             // don't delete EVA vessels that Parsek intentionally created.
             // Accept pre-built set to avoid redundant iteration when caller already has one.
             if (spawnedPids == null)
-                // [Phase 3] ERS-routed: see Phase 3 comment on BuildSpawnedVesselPidSet
-                // usage above; same reasoning applies here.
-                spawnedPids = BuildSpawnedVesselPidSet(EffectiveState.ComputeERS());
+                spawnedPids = BuildSpawnedVesselPidSet(ers);
+            double currentUT = Planetarium.GetUniversalTime();
+            int liveContinuationKept = 0;
 
             int evaRemoved = 0;
             int loadedKept = 0;
             int pidKept = 0;
             var allVessels = FlightGlobals.Vessels;
+            Vessel playerShip = FarWatchPlayerVessel.Resolve();
             for (int v = allVessels.Count - 1; v >= 0; v--)
             {
                 Vessel vessel = allVessels[v];
-                if (vessel == FlightGlobals.ActiveVessel) continue;
+                if (vessel == playerShip) continue;
                 if (GhostMapPresence.IsGhostMapVessel(vessel.persistentId)) continue;
                 if (!vessel.isEVA) continue;
 
@@ -776,9 +788,25 @@ namespace Parsek
                 }
 
                 string evaCrewName = GetEvaCrewName(vessel);
-                if (!ShouldRemoveEvaVessel(true, evaCrewName, crewReplacements,
-                    vessel.persistentId, spawnedPids))
+                string evaGuid = vessel.id != Guid.Empty ? vessel.id.ToString("N") : null;
+                bool liveContinuation = false;
+                if (crewReplacements.ContainsKey(evaCrewName ?? "")
+                    && IsLiveContinuationOfEndedRecording(
+                        ers, vessel.persistentId, evaGuid, currentUT,
+                        out string continuedRecordingId, out double continuedEndUT))
                 {
+                    liveContinuation = true;
+                    liveContinuationKept++;
+                    CrewLog($"Kept reserved EVA vessel '{evaCrewName}' (pid={vessel.persistentId}) - " +
+                        $"live continuation of committed recording {continuedRecordingId} " +
+                        $"(ended UT={continuedEndUT.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}, " +
+                        $"now UT={currentUT.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)})");
+                }
+                if (!ShouldRemoveEvaVessel(true, evaCrewName, crewReplacements,
+                    vessel.persistentId, spawnedPids, liveContinuation))
+                {
+                    if (liveContinuation)
+                        continue;
                     if (crewReplacements.ContainsKey(evaCrewName ?? ""))
                         pidKept++;
                     continue;
@@ -808,6 +836,8 @@ namespace Parsek
                 CrewLog($"Kept {loadedKept} loaded EVA vessel(s) (in physics bubble)");
             if (pidKept > 0)
                 CrewLog($"Kept {pidKept} EVA vessel(s) (matched committed recording PID)");
+            if (liveContinuationKept > 0)
+                CrewLog($"Kept {liveContinuationKept} reserved EVA vessel(s) (live continuation of an ended committed recording)");
 
             if (evaRemoved > 0)
             {
@@ -999,6 +1029,8 @@ namespace Parsek
             // source of truth for "which kerbal actions are still effective."
             // Feed roster-creation rows as well as assignments so tombstoned
             // roster cleanup can preserve kerbals still created by surviving ELS.
+            // VesselTerminated rows end the terminated vessel's crew holds
+            // (KerbalsModule.CollectTerminationClosures).
             var els = EffectiveState.ComputeELS();
             var kerbalActions = new List<GameAction>();
             if (els != null)
@@ -1011,7 +1043,8 @@ namespace Parsek
                         && a.Type != GameActionType.KerbalHire
                         && a.Type != GameActionType.KerbalRescue
                         && a.Type != GameActionType.KerbalStandIn
-                        && a.Type != GameActionType.KerbalRecovered)
+                        && a.Type != GameActionType.KerbalRecovered
+                        && a.Type != GameActionType.VesselTerminated)
                         continue;
                     kerbalActions.Add(a);
                 }
@@ -1096,7 +1129,7 @@ namespace Parsek
             if (kerbal == null) return false;
             if (marker == null) return false;
 
-            var active = FlightGlobals.ActiveVessel;
+            var active = FarWatchPlayerVessel.Resolve();
             if (active == null) return false;
             if (!ActiveVesselMatchesReFlyRecording(active, marker))
                 return false;

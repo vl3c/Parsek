@@ -113,22 +113,150 @@ namespace Parsek.Tests
                 && l.Contains("bakSiblings=none"));
         }
 
+        // catches: SAFE-WRITE-FALLBACK-CRASH-LEAVES-FILE-MISSING. The ReplaceDestination
+        // fallback moved the real file to .bak.<guid> and died before moving the .tmp into
+        // place: the .bak.<guid> (the last complete file) goes back to the real name and the
+        // .tmp, which cannot be proven complete, is kept aside under a name no sweep acts on.
         [Fact]
-        public void Sweep_InterruptedMoveAsideSwap_KeepsTmp_AndNamesTheBak()
+        public void Sweep_InterruptedMoveAsideSwap_RestoresTheBak_KeepsTheTmpAside()
         {
-            // The ReplaceDestination fallback moved the real file to .bak.<guid> and died
-            // before moving the .tmp into place: the .tmp is the newest complete copy.
             string path = Path.Combine(root, "x.cfg");
             string bakName = "x.cfg.bak." + Guid.NewGuid().ToString("N");
             WriteText(Path.Combine(root, bakName), "previous");
             WriteText(path + ".tmp", "newest");
 
             Assert.False(FileIOUtils.SweepStaleSafeWriteTemp(path, "SweepTest"));
-            Assert.Equal("newest", File.ReadAllText(path + ".tmp"));
-            Assert.Equal("previous", File.ReadAllText(Path.Combine(root, bakName)));
+
+            Assert.Equal("previous", File.ReadAllText(path));
+            Assert.False(File.Exists(path + ".tmp"));
+            Assert.False(File.Exists(Path.Combine(root, bakName)));
+            string aside = Assert.Single(Directory.GetFiles(root, "x.cfg" + FileIOUtils.InterruptedTempAsideInfix + "*"));
+            Assert.Equal("newest", File.ReadAllText(aside));
+            Assert.Contains(logLines, l => l.Contains("[SweepTest]") && l.Contains("[WARN]")
+                && l.Contains("restored missing") && l.Contains(bakName)
+                && l.Contains("the last complete file") && l.Contains("6 bytes")
+                && l.Contains("kept aside as '" + Path.GetFileName(aside) + "'"));
+
+            // The aside copy is no longer residue a later sweep acts on.
+            logLines.Clear();
+            Assert.False(FileIOUtils.SweepStaleSafeWriteTemp(path, "SweepTest"));
+            Assert.True(File.Exists(aside));
+            Assert.Equal("previous", File.ReadAllText(path));
+            Assert.DoesNotContain(logLines, l => l.Contains("[SweepTest]"));
+        }
+
+        // catches: the conservative rule's reason. A second crash mid-write before the sweep
+        // ran leaves a PARTIAL .tmp beside the old backup: it must never become the real file.
+        [Fact]
+        public void Sweep_PartialTmpBesideTheBak_NeverPromoted()
+        {
+            string path = Path.Combine(root, "x.cfg");
+            string bak = path + ".bak." + Guid.NewGuid().ToString("N");
+            WriteText(bak, "PARSEK { complete = true }");
+            WriteText(path + ".tmp", "PARSEK { compl");
+
+            FileIOUtils.SweepStaleSafeWriteTemp(path, "SweepTest");
+
+            Assert.Equal("PARSEK { complete = true }", File.ReadAllText(path));
+            string aside = Assert.Single(Directory.GetFiles(root, "x.cfg" + FileIOUtils.InterruptedTempAsideInfix + "*"));
+            Assert.Equal("PARSEK { compl", File.ReadAllText(aside));
+        }
+
+        // An empty .tmp holds nothing: the previous bytes come back and the empty temp goes.
+        [Fact]
+        public void Sweep_InterruptedSwapWithEmptyTmp_RestoresTheBak()
+        {
+            string path = Path.Combine(root, "x.cfg");
+            string bak = path + ".bak." + Guid.NewGuid().ToString("N");
+            WriteText(bak, "previous");
+            WriteText(path + ".tmp", "");
+
+            FileIOUtils.SweepStaleSafeWriteTemp(path, "SweepTest");
+
+            Assert.Equal("previous", File.ReadAllText(path));
+            Assert.False(File.Exists(bak));
+            Assert.False(File.Exists(path + ".tmp"));
+            Assert.Empty(Directory.GetFiles(root, "x.cfg" + FileIOUtils.InterruptedTempAsideInfix + "*"));
+            Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("restored missing")
+                && l.Contains("temp file was empty"));
+        }
+
+        // The fallback's own restore failed and the temp was discarded: the .bak.<guid> is the
+        // only copy, so it goes back to the real name.
+        [Fact]
+        public void Sweep_NoTmp_LoneBak_RealMissing_RestoresTheBak()
+        {
+            string path = Path.Combine(root, "x.cfg");
+            string bak = path + ".bak." + Guid.NewGuid().ToString("N");
+            WriteText(bak, "previous");
+
+            FileIOUtils.SweepStaleSafeWriteTemp(path, "SweepTest");
+
+            Assert.Equal("previous", File.ReadAllText(path));
+            Assert.False(File.Exists(bak));
+            Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("restored missing")
+                && l.Contains("(no temp file)"));
+        }
+
+        // Two backups: which one is the previous file is unknown, so nothing moves.
+        [Fact]
+        public void Sweep_TwoBaks_KeepsEverything_AndNamesThem()
+        {
+            string path = Path.Combine(root, "x.cfg");
+            string bak1 = "x.cfg.bak." + Guid.NewGuid().ToString("N");
+            string bak2 = "x.cfg.bak." + Guid.NewGuid().ToString("N");
+            WriteText(Path.Combine(root, bak1), "one");
+            WriteText(Path.Combine(root, bak2), "two");
+            WriteText(path + ".tmp", "newest");
+
+            FileIOUtils.SweepStaleSafeWriteTemp(path, "SweepTest");
+
             Assert.False(File.Exists(path));
+            Assert.True(File.Exists(path + ".tmp"));
+            Assert.True(File.Exists(Path.Combine(root, bak1)));
+            Assert.True(File.Exists(Path.Combine(root, bak2)));
             Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("kept stale temp file")
-                && l.Contains("bakSiblings=" + bakName));
+                && l.Contains(bak1) && l.Contains(bak2));
+        }
+
+        // Only the fallback's own names count: a user's "x.cfg.bak.old" is not a swap backup.
+        [Fact]
+        public void Sweep_ForeignBakName_IsNotASwapBackup()
+        {
+            string path = Path.Combine(root, "x.cfg");
+            WriteText(Path.Combine(root, "x.cfg.bak.old"), "user copy");
+
+            FileIOUtils.SweepStaleSafeWriteTemp(path, "SweepTest");
+
+            Assert.False(File.Exists(path));
+            Assert.True(File.Exists(Path.Combine(root, "x.cfg.bak.old")));
+            Assert.False(FileIOUtils.IsSwapBackupName("x.cfg.bak.old", "x.cfg.bak."));
+            Assert.True(FileIOUtils.IsSwapBackupName("x.cfg.bak." + Guid.NewGuid().ToString("N"), "x.cfg.bak."));
+            Assert.False(FileIOUtils.IsSwapBackupName(null, "x.cfg.bak."));
+        }
+
+        // End to end through the real crash shape: the forced fallback, the crash hook firing
+        // between the two renames is not reachable, so the residue is laid down by hand from a
+        // real write, then the ledger's own load restores the previous file and reads it.
+        [Fact]
+        public void LedgerLoad_AfterInterruptedMoveAsideSwap_LoadsThePreviousFile()
+        {
+            string path = Path.Combine(root, "GameState", "ledger.pgld");
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            Assert.True(Ledger.SaveToFile(path));
+            string previous = File.ReadAllText(path);
+            File.Move(path, path + ".bak." + Guid.NewGuid().ToString("N"));
+            File.WriteAllText(path + ".tmp", "LEDGER { torn");
+
+            Assert.True(Ledger.LoadFromFile(path));
+
+            Assert.True(File.Exists(path));
+            Assert.False(File.Exists(path + ".tmp"));
+            Assert.Equal(previous, File.ReadAllText(path));
+            string aside = Assert.Single(Directory.GetFiles(Path.GetDirectoryName(path),
+                "ledger.pgld" + FileIOUtils.InterruptedTempAsideInfix + "*"));
+            Assert.Equal("LEDGER { torn", File.ReadAllText(aside));
+            Assert.Contains(logLines, l => l.Contains("[Ledger]") && l.Contains("restored missing"));
         }
 
         [Fact]
@@ -141,15 +269,19 @@ namespace Parsek.Tests
         [Fact]
         public void Sweep_NeverTouchesSwapFallbackBackup()
         {
-            // The swap fallback's .bak.<guid> can hold the only copy of the previous bytes.
+            // The swap fallback's .bak.<guid> can hold the only copy of the previous bytes:
+            // beside a real file it is left alone, and the stale .tmp is the only thing deleted.
             string path = Path.Combine(root, "x.cfg");
             string bak = path + ".bak." + Guid.NewGuid().ToString("N");
+            WriteText(path, "current");
             WriteText(bak, "previous");
             WriteText(path + ".tmp", "partial");
 
-            FileIOUtils.SweepStaleSafeWriteTemp(path, "SweepTest");
+            Assert.True(FileIOUtils.SweepStaleSafeWriteTemp(path, "SweepTest"));
 
-            Assert.True(File.Exists(bak));
+            Assert.Equal("previous", File.ReadAllText(bak));
+            Assert.Equal("current", File.ReadAllText(path));
+            Assert.False(File.Exists(path + ".tmp"));
         }
 
         [Fact]

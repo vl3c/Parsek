@@ -89,6 +89,22 @@ namespace Parsek.Tests
         // DumpMapGeometry writes one json and nothing else; MapCamera moves the live map camera.
         [InlineData("DumpMapGeometry", false)]
         [InlineData("MapCamera", true)]
+        // MemoryProbe reads and logs.
+        [InlineData("MemoryProbe", false)]
+        // FrameProbe times frames and logs.
+        [InlineData("FrameProbe", false)]
+        // PlaceBeside moves the active vessel.
+        [InlineData("PlaceBeside", true)]
+        // CleanVessel recovers a vessel.
+        [InlineData("CleanVessel", true)]
+        // CheatTeleport writes the return save, reloads the flight and teleports the vessel.
+        [InlineData("CheatTeleport", true)]
+        // MenusKey stores a setting (bind) and presses a key stock also reads (press).
+        [InlineData("MenusKey", true)]
+        // SetVesselOrbit moves a vessel onto another orbit.
+        [InlineData("SetVesselOrbit", true)]
+        // PartParitySweep spawns and removes vessels.
+        [InlineData("PartParitySweep", true)]
         public void IsStateMutatingVerb_ClassifiesTheSeamVerbs(string verb, bool expected)
         {
             Assert.Equal(expected, TestCommandVerbs.IsStateMutatingVerb(verb));

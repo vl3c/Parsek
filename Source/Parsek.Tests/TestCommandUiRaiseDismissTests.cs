@@ -367,7 +367,6 @@ namespace Parsek.Tests
         [InlineData("seal", "Rewind/UnfinishedFlightSealHandler.cs")]
         [InlineData("deleteroute", "UI/LogisticsWindowUI.Actions.cs")]
         [InlineData("deletedormantroute", "UI/LogisticsWindowUI.Actions.cs")]
-        [InlineData("createroute", "UI/LogisticsWindowUI.Actions.cs")]
         public void EveryRowsNameAndButtons_AppearInTheFileThatSpawnsIt(
             string token, string relPath)
         {
@@ -403,16 +402,14 @@ namespace Parsek.Tests
             Assert.DoesNotContain("\"ParsekThisNameDoesNotExist\"", src);
         }
 
-        // ===================================== the three Logistics confirms (GUI wave 6)
+        // ===================================== the two Logistics confirms (GUI wave 6)
 
         [Theory]
         [InlineData("deleteroute", "ParsekLogisticsDeleteRouteConfirm",
                     "Confirm: Delete Route")]
         [InlineData("deletedormantroute", "ParsekLogisticsDeleteDormantRouteConfirm",
                     "Confirm: Delete Dormant Route")]
-        [InlineData("createroute", "ParsekLogisticsCreateRouteConfirm",
-                    "Create Supply Route?")]
-        public void TheThreeLogisticsRows_CarryTheirOwnPopupNameAndTitle(
+        public void TheTwoLogisticsRows_CarryTheirOwnPopupNameAndTitle(
             string token, string popupName, string title)
         {
             Assert.True(TestCommandUiDialogRaise.TryResolveDialog(
@@ -426,8 +423,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("deleteroute")]
         [InlineData("deletedormantroute")]
-        [InlineData("createroute")]
-        public void TheThreeLogisticsRows_OnlyCancelIsPressableAndTheMutatorsAreRefused(
+        public void TheTwoLogisticsRows_OnlyCancelIsPressableAndTheMutatorsAreRefused(
             string token)
         {
             Assert.True(TestCommandUiDialogRaise.TryResolveDialog(
@@ -436,8 +432,7 @@ namespace Parsek.Tests
             Assert.Equal("Cancel", spec.SafeButton);
             Assert.Equal("Cancel", TestCommandUiDialogRaise.PressableButtonsOf(spec));
 
-            // Cancel is admitted; EVERY other button on the row is press-not-allowed,
-            // which for createroute means both of its build buttons.
+            // Cancel is admitted; EVERY other button on the row is press-not-allowed.
             Assert.True(TestCommandUiDialogRaise.TryResolvePress(
                 spec, "Cancel", out string pressed, out string ok));
             Assert.Equal("Cancel", pressed);
@@ -452,24 +447,29 @@ namespace Parsek.Tests
             // And none of them leaks into the closed press vocabulary the harness mirrors.
             string[] valid = TestCommandUiDialogRaise.ValidPressButtons.Split(',');
             Assert.DoesNotContain("Delete", valid);
-            Assert.DoesNotContain("Create Paused", valid);
-            Assert.DoesNotContain("Create and Activate", valid);
             Assert.Contains("Cancel", valid);
         }
 
         [Fact]
-        public void CreateRoute_IsTheOnlyThreeButtonRowAndItsButtonsAreInLayoutOrder()
+        public void CreateRoute_IsNoLongerARaisableDialog()
         {
-            Assert.True(TestCommandUiDialogRaise.TryResolveDialog(
-                "createroute", out UiRaisableDialog spec, out _));
-            Assert.Equal(new[] { "Create Paused", "Create and Activate", "Cancel" },
-                spec.Buttons);
-            Assert.Equal("Create Paused|Create and Activate|Cancel",
-                TestCommandUiDialogRaise.FormatButtons(spec));
+            // The Create Route confirm became the Route Trim window's Create mode
+            // (UiAction op=target window=routetrim mission=...), so popup=createroute is
+            // an unknown token and its build buttons are in no press vocabulary.
+            Assert.False(TestCommandUiDialogRaise.TryResolveDialog(
+                "createroute", out _, out string reject));
+            Assert.Equal(TestCommandUiDialogRaise.PopupUnknownReason, reject);
+            Assert.DoesNotContain("createroute",
+                TestCommandUiDialogRaise.ValidPopupNames.Split(','));
+            string[] valid = TestCommandUiDialogRaise.ValidPressButtons.Split(',');
+            Assert.DoesNotContain("Create Paused", valid);
+            Assert.DoesNotContain("Create and Activate", valid);
+            string actions = ReadParsekSource("UI/LogisticsWindowUI.Actions.cs");
+            Assert.DoesNotContain("\"ParsekLogisticsCreateRouteConfirm\"", actions);
         }
 
         [Fact]
-        public void TheThreeLogisticsRows_DeclareExactlyOneCapabilityEach()
+        public void TheTwoLogisticsRows_DeclareExactlyOneCapabilityEach()
         {
             // One capability per row, and DISJOINT: the committed and dormant lists are
             // different populations, so a host carrying one and not the other must answer
@@ -478,32 +478,22 @@ namespace Parsek.Tests
                 "deleteroute", out UiRaisableDialog del, out _));
             Assert.True(del.NeedsCommittedRoute);
             Assert.False(del.NeedsDormantRoute);
-            Assert.False(del.NeedsRouteCandidate);
             Assert.False(del.NeedsRecording);
 
             Assert.True(TestCommandUiDialogRaise.TryResolveDialog(
                 "deletedormantroute", out UiRaisableDialog dor, out _));
             Assert.False(dor.NeedsCommittedRoute);
             Assert.True(dor.NeedsDormantRoute);
-            Assert.False(dor.NeedsRouteCandidate);
             Assert.False(dor.NeedsRecording);
-
-            Assert.True(TestCommandUiDialogRaise.TryResolveDialog(
-                "createroute", out UiRaisableDialog cre, out _));
-            Assert.False(cre.NeedsCommittedRoute);
-            Assert.False(cre.NeedsDormantRoute);
-            Assert.True(cre.NeedsRouteCandidate);
-            Assert.False(cre.NeedsRecording);
         }
 
         [Fact]
-        public void NoneOfTheThreeOwnsAnInputLock()
+        public void NeitherOfTheTwoOwnsAnInputLock()
         {
             // Only UnfinishedFlightSealHandler takes a ControlTypes.All lock its own
             // callbacks release. A wrongly-set flag here would have the dismiss clear a
             // lock these spawn sites never took.
-            foreach (string token in new[] { "deleteroute", "deletedormantroute",
-                                             "createroute" })
+            foreach (string token in new[] { "deleteroute", "deletedormantroute" })
             {
                 Assert.True(TestCommandUiDialogRaise.TryResolveDialog(
                     token, out UiRaisableDialog spec, out _));
@@ -516,47 +506,37 @@ namespace Parsek.Tests
         {
             // The "WHAT IS NOT HERE" comment is what a reviewer reads to learn why a modal
             // has no picture, so a stale clause is worse than no clause: it sends the next
-            // wave looking for a door that now exists. Disband Group's half stays.
+            // wave looking for a door that now exists. Disband Group's half went with the
+            // manual folders (2026-12-09): no such dialog exists to file.
             string src = ReadParsekSource("TestCommands/TestCommandUiDialogRaise.cs");
             Assert.DoesNotContain("the three Logistics confirms", src);
-            Assert.Contains("Disband Group", src);
+            Assert.DoesNotContain("Disband Group", src);
         }
 
         [Fact]
         public void EachRowIsSpawnedThroughAnInternalWrapperOverThePrivateMethod()
         {
-            // The three spawn sites are private instance methods, so the applier reaches
+            // The two spawn sites are private instance methods, so the applier reaches
             // each through a wrapper over the SAME method the row button reaches - not a
             // second spawn site, which would have to satisfy the dialog-name prefix gate
             // for a name no production path writes.
             string window = ReadParsekSource("UI/LogisticsWindowUI.cs");
             foreach (string name in new[] { "SpawnDeleteRouteConfirmationForTesting",
-                                            "SpawnDeleteDormantRouteConfirmationForTesting",
-                                            "SpawnCreateRouteConfirmationForTesting" })
+                                            "SpawnDeleteDormantRouteConfirmationForTesting" })
             {
                 Assert.Contains("internal bool " + name, window);
             }
-            // The candidate accessor reads the window's DRAWN cache, never a fresh
-            // derivation off the ~1 Hz throttle.
-            Assert.Contains("CachedCandidatesForTesting => cachedCandidates", window);
+            Assert.DoesNotContain("SpawnCreateRouteConfirmationForTesting", window);
 
             string applier = ReadParsekSource(
                 "TestCommands/ParsekTestCommandAddon.UiRaiseDismiss.cs");
             Assert.Contains("SpawnDeleteRouteConfirmationForTesting(host.Route)", applier);
             Assert.Contains("SpawnDeleteDormantRouteConfirmationForTesting(host.Route)",
                 applier);
-            Assert.Contains("SpawnCreateRouteConfirmationForTesting(host.Candidate)",
-                applier);
             // ONE live resolver per capability, each with its own detail token for the
             // PRE-CALL dialog-target-unavailable reject.
             Assert.Contains("no-committed-routes", applier);
             Assert.Contains("no-dormant-routes", applier);
-            Assert.Contains("no-drawn-route-candidates", applier);
-            // The candidate source is asserted POSITIVELY (the accessor call above) rather
-            // than by a "does not contain DeriveCandidates" scan: the applier's own comment
-            // names that method to explain the choice, and a text scan reads a comment as
-            // code.
-            Assert.Contains("window.CachedCandidatesForTesting", applier);
         }
 
         private static string ReadParsekSource(string relPath)

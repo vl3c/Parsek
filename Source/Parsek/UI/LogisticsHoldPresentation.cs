@@ -77,6 +77,8 @@ namespace Parsek
                     // pointing at Re-scan or Delete.
                     bool origin = detail != null
                         && detail.StartsWith("origin-", System.StringComparison.Ordinal);
+                    if (Logistics.RouteStationOrbitGate.IsStationOffOrbitHold(detail))
+                        return StationHoldClause(detail, compact: false);
                     if (IsChainGhostHold(detail))
                         return origin
                             ? LogisticsHoldClauses.OriginIsChainGhost
@@ -127,6 +129,19 @@ namespace Parsek
                 return Fmt(LogisticsHoldClauses.HoldDetailLine, body);
             return Fmt(LogisticsHoldClauses.HoldDetailLineOnDate, body,
                 ReservationExplanation.FormatDate(lastHoldUT, formatDate));
+        }
+
+        /// <summary>
+        /// The detail-panel line and the Status hover for a hold that stands NOW rather than one
+        /// a past run recorded (the looped station dock's off-orbit hold, read live before the
+        /// next crossing records it): "Held: {describe}." Returns null when
+        /// <paramref name="describe"/> is null/empty. Pure.
+        /// </summary>
+        internal static string FormatStandingHoldLine(string describe)
+        {
+            if (string.IsNullOrEmpty(describe))
+                return null;
+            return Fmt(LogisticsHoldClauses.StatusCellHeld, TrimFinalStop(describe)) + ".";
         }
 
         // A frame supplies the closing full stop, so a clause that already ends in one
@@ -398,6 +413,8 @@ namespace Parsek
                 {
                     bool origin = detail != null
                         && detail.StartsWith("origin-", System.StringComparison.Ordinal);
+                    if (Logistics.RouteStationOrbitGate.IsStationOffOrbitHold(detail))
+                        return StationHoldClause(detail, compact: true);
                     if (IsChainGhostHold(detail))
                         return origin
                             ? LogisticsHoldClauses.CompactOriginIsChainGhost
@@ -512,9 +529,55 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The station hold's clause (looped station dock, owner request 2026-12-12: say what
+        /// changed, so the player learns that moving the station stopped the route): the cause
+        /// the detail carries (<see cref="Logistics.RouteStationOrbitGate.TryParseStationCause"/>),
+        /// long or compact, for the route's origin station
+        /// (<see cref="Logistics.RouteStationOrbitGate.IsOriginStationHold"/>) or a stop station;
+        /// the generic off-orbit clause when the cause does not parse.
+        /// </summary>
+        private static string StationHoldClause(string detail, bool compact)
+        {
+            bool origin = Logistics.RouteStationOrbitGate.IsOriginStationHold(detail);
+            if (!Logistics.RouteStationOrbitGate.TryParseStationCause(detail, out StationOrbitClass cls, out bool bySpeed))
+                return origin
+                    ? (compact ? LogisticsHoldClauses.CompactOriginStationOffOrbit : LogisticsHoldClauses.OriginStationOffOrbit)
+                    : (compact ? LogisticsHoldClauses.CompactDestinationStationOffOrbit : LogisticsHoldClauses.DestinationStationOffOrbit);
+            switch (cls)
+            {
+                case StationOrbitClass.Gone:
+                    return origin
+                        ? (compact ? LogisticsHoldClauses.CompactOriginStationGone : LogisticsHoldClauses.OriginStationGone)
+                        : (compact ? LogisticsHoldClauses.CompactDestinationStationGone : LogisticsHoldClauses.DestinationStationGone);
+                case StationOrbitClass.NotAnOrbit:
+                    return origin
+                        ? (compact ? LogisticsHoldClauses.CompactOriginStationNotInStableOrbit
+                            : LogisticsHoldClauses.OriginStationNotInStableOrbit)
+                        : (compact ? LogisticsHoldClauses.CompactDestinationStationNotInStableOrbit
+                            : LogisticsHoldClauses.DestinationStationNotInStableOrbit);
+                case StationOrbitClass.OtherBody:
+                    return origin
+                        ? (compact ? LogisticsHoldClauses.CompactOriginStationOrbitsOtherBody
+                            : LogisticsHoldClauses.OriginStationOrbitsOtherBody)
+                        : (compact ? LogisticsHoldClauses.CompactDestinationStationOrbitsOtherBody
+                            : LogisticsHoldClauses.DestinationStationOrbitsOtherBody);
+                default:
+                    if (bySpeed)
+                        return origin
+                            ? (compact ? LogisticsHoldClauses.CompactOriginStationAtDifferentSpeed
+                                : LogisticsHoldClauses.OriginStationAtDifferentSpeed)
+                            : (compact ? LogisticsHoldClauses.CompactDestinationStationAtDifferentSpeed
+                                : LogisticsHoldClauses.DestinationStationAtDifferentSpeed);
+                    return origin
+                        ? (compact ? LogisticsHoldClauses.CompactOriginStationMoved : LogisticsHoldClauses.OriginStationMovedOffOrbit)
+                        : (compact ? LogisticsHoldClauses.CompactDestinationStationMoved : LogisticsHoldClauses.DestinationStationMovedOffOrbit);
+            }
+        }
+
+        /// <summary>
         /// The advice tails a long-form clause carries for the LIVE route ("- delivers
         /// when ...", "- use Re-scan ...", "- it may have moved ...", "- deliveries
-        /// resume when ...", "- the route resumes when ..."). A Route History
+        /// resume when ...", "- the route resumes when ...", "- the route cannot deliver ..."). A Route History
         /// row is past fact, so <see cref="DescribeHoldForHistory"/> cuts the clause at
         /// the first of these.
         /// </summary>
@@ -525,6 +588,7 @@ namespace Parsek
             " - it may have moved,",
             " - deliveries resume when ",
             " - the route resumes when ",
+            " - the route cannot deliver ",
         };
 
         /// <summary>

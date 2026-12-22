@@ -392,7 +392,8 @@ namespace Parsek
                 TrackSections = trackSections != null
                     ? Recording.DeepCopyTrackSections(trackSections)
                     : new List<TrackSection>(),
-                VesselName = vesselName
+                VesselName = vesselName,
+                RecordedVesselName = vesselName
             };
 
             Log($"[Parsek] Created recording: {points.Count} points, " +
@@ -499,6 +500,7 @@ namespace Parsek
             var rec = committedRecordings[index];
             NotifyCommittedRecordingRemoving(index, rec);
             committedRecordings.RemoveAt(index);
+            ShiftLoopSyncParentIndices(committedRecordings, index, removed: true);
             BumpStateVersion();
             NotifyCommittedRecordingRemoved(index, rec, absorbedInto);
         }
@@ -511,8 +513,48 @@ namespace Parsek
         internal static void InsertCommittedAt(int index, Recording toInsert)
         {
             committedRecordings.Insert(index, toInsert);
+            ShiftLoopSyncParentIndices(committedRecordings, index, removed: false);
             BumpStateVersion();
             NotifyCommittedRecordingInserted(index);
+        }
+
+        /// <summary>
+        /// <see cref="Recording.LoopSyncParentIdx"/> is a position in the committed list (the
+        /// engine reads it as an index into its trajectory list), so a mid-list removal or
+        /// insertion shifts it like any other index-keyed state: after a removal at
+        /// <paramref name="index"/> a link to it is dropped (-1) and a link past it moves down
+        /// one; after an insertion at <paramref name="index"/> a link at or past it moves up one.
+        /// The optimization pass recomputes every link at its end; this keeps them right
+        /// between passes. One Verbose line when any link moved.
+        /// </summary>
+        internal static void ShiftLoopSyncParentIndices(
+            IReadOnlyList<Recording> recordings, int index, bool removed)
+        {
+            if (recordings == null) return;
+            int shifted = 0;
+            int dropped = 0;
+            for (int i = 0; i < recordings.Count; i++)
+            {
+                var rec = recordings[i];
+                if (rec == null) continue;
+                int parent = rec.LoopSyncParentIdx;
+                if (parent < 0) continue;
+                if (removed)
+                {
+                    if (parent == index) { rec.LoopSyncParentIdx = -1; dropped++; }
+                    else if (parent > index) { rec.LoopSyncParentIdx = parent - 1; shifted++; }
+                }
+                else if (parent >= index)
+                {
+                    rec.LoopSyncParentIdx = parent + 1;
+                    shifted++;
+                }
+            }
+            if (shifted > 0 || dropped > 0)
+                ParsekLog.Verbose("RecordingStore",
+                    $"Loop sync parent links {(removed ? "after removal" : "after insertion")} at " +
+                    $"index {index.ToString(CultureInfo.InvariantCulture)}: shifted=" +
+                    $"{shifted.ToString(CultureInfo.InvariantCulture)} dropped={dropped.ToString(CultureInfo.InvariantCulture)}");
         }
 
         /// <summary>
@@ -534,6 +576,9 @@ namespace Parsek
         /// </summary>
         internal static void AppendCommittedUnbumped(Recording rec)
         {
+            // The tree commit's append is where a new recording first becomes committed: it is
+            // judged by the current split rules from here on (owner ruling Q5).
+            RecordingOptimizer.StampSplitRulesAtCommit(rec, "tree commit");
             committedRecordings.Add(rec);
         }
 
@@ -609,6 +654,9 @@ namespace Parsek
                 ParsekLog.Warn("RecordingStore", "AddProvisional called with null recording");
                 return;
             }
+            // A Re-Fly attempt is a new flight: the current split rules, beside version-1
+            // siblings when the tree was committed before them.
+            RecordingOptimizer.StampSplitRulesAtCommit(rec, "Re-Fly provisional");
             committedRecordings.Add(rec);
             BumpStateVersion();
             ParsekLog.Verbose("RecordingStore",
@@ -755,6 +803,21 @@ namespace Parsek
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// True when <paramref name="recordingId"/> belongs to a tree whose commit has not
+        /// converted its events yet: the pending tree (awaiting the merge dialog or an
+        /// auto-commit) or the live active tree being recorded. An event tagged to such a
+        /// recording is turned into ledger rows only by that tree's own commit, so the event
+        /// prune of another commit keeps it (todo WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE).
+        /// </summary>
+        internal static bool IsUncommittedLiveRecordingId(string recordingId)
+        {
+            if (string.IsNullOrEmpty(recordingId))
+                return false;
+            return PendingTreeSlot.IsPendingRecordingId(recordingId)
+                || ParsekFlight.IsActiveTreeRecordingId(recordingId);
         }
 
 
@@ -1437,7 +1500,8 @@ namespace Parsek
                     $"skippedAfterPredicted={stats.SkippedAfterPredicted} " +
                     $"skippedCovered={stats.SkippedCovered} clipped={stats.Clipped} " +
                     $"reconciledEmptySections={stats.ReconciledEmptySections} " +
-                    $"resorted={stats.Resorted} markDirty={(markDirty ? "on" : "off")} " +
+                    $"resorted={stats.Resorted} flatOrbitsChanged={stats.FlatOrbitCacheChanged} " +
+                    $"markDirty={(markDirty ? "on" : "off")} " +
                     $"reconcile={(reconcileEmptySections ? "on" : "off")}");
             }
 

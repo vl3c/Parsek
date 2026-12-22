@@ -257,6 +257,103 @@ namespace Parsek.InGameTests
             }
         }
 
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "A stock rename dialog accept on a ghost map vessel renames and retypes the ship it replays, skips stock's body, refreshes the ghost in place, and releases the dialog lock")]
+        public IEnumerator GhostRenameAccept_RenamesTheShip_AndReleasesTheDialogLock()
+        {
+            if (ParsekFlight.Instance == null) InGameAssert.Skip("needs a ParsekFlight instance (FLIGHT scene)");
+            MethodBase accept = VesselRenameAcceptCapturePatch.ResolveTargetMethodForTesting();
+            if (accept == null) InGameAssert.Skip("Vessel.onVesselRenameAccept is not present in this KSP build");
+
+            // Self-set-up needs a ghost map ProtoVessel of a ship with a launch guid (a committed
+            // recording whose ghost is on the map: an orbiting ghost in map view) whose ship has
+            // no real vessel in the scene: the rename would write through to that vessel, which
+            // this cell does not restore.
+            List<RecordingTree> trees = VesselNameStore.GatherTrees();
+            VesselIdentity.Resolution res = VesselNameStore.ResolveUniverse(trees, VesselNameStore.GatherLoose(trees));
+            var liveGuids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            List<Vessel> vessels = FlightGlobals.Vessels;
+            for (int i = 0; i < vessels.Count; i++)
+                if (vessels[i] != null && !GhostMapPresence.IsGhostOrDroneVessel(vessels[i].persistentId))
+                    liveGuids.Add(vessels[i].id.ToString("N"));
+            Vessel ghost = null;
+            Recording rec = null;
+            VesselIdentity.Identity identity = null;
+            for (int i = 0; i < vessels.Count && ghost == null; i++)
+            {
+                Vessel g = vessels[i];
+                if (g == null || !GhostMapPresence.IsGhostMapVessel(g.persistentId)) continue;
+                Recording r = VesselNameGhostRename.ResolveGhostRecording(g.persistentId);
+                if (r == null || r.IsDebris || !string.IsNullOrEmpty(r.EvaCrewName)
+                    || string.IsNullOrEmpty(r.RecordedVesselGuid))
+                    continue;
+                if (!res.TryGetIdentity(r.RecordingId, out VesselIdentity.Identity id) || !id.HasGuid) continue;
+                bool live = false;
+                foreach (string guid in id.Guids)
+                    if (liveGuids.Contains(guid)) { live = true; break; }
+                if (live) continue;
+                ghost = g;
+                rec = r;
+                identity = id;
+            }
+            if (ghost == null)
+                InGameAssert.Skip("needs a ghost map ProtoVessel of a ship recording with a launch guid and no real vessel of that ship in the scene (a committed orbiting recording whose ghost is on the map)");
+
+            ConfigNode store = VesselNameStore.EncodeNode();
+            var legNames = new Dictionary<Recording, string>();
+            foreach (KeyValuePair<string, List<Recording>> kv in res.CopiesById)
+                foreach (Recording r in kv.Value)
+                    if (r != null && !legNames.ContainsKey(r)) legNames[r] = r.VesselName;
+            string ghostName = ghost.vesselName;
+            VesselType ghostType = ghost.vesselType;
+            VesselType chosen = ghostType == VesselType.Probe ? VesselType.Relay : VesselType.Probe;
+            string name = TestName("Ghost");
+            try
+            {
+                // What Vessel.RenameVessel does before it spawns the dialog; the seeded dialog
+                // hands the accept the BARE name, so stock's body (were it to run) would leave the
+                // ghost named without its prefix.
+                InputLockManager.SetControlLock(VesselNameGhostRename.RenameDialogLockId);
+                accept.Invoke(ghost, new object[] { name, chosen });
+
+                InGameAssert.AreEqual(ControlTypes.None, InputLockManager.GetControlLock(VesselNameGhostRename.RenameDialogLockId),
+                    "the rename dialog control lock is still held after a ghost accept");
+                InGameAssert.AreNotEqual(name, ghost.vesselName, "stock's accept body ran on the ghost ProtoVessel");
+                // Refreshed in place before the unlock (the stock panel re-reads the name then).
+                InGameAssert.AreEqual(GhostMapPresence.BuildGhostProtoVesselName(name), ghost.vesselName,
+                    "ghost proto name right after the accept");
+
+                VesselNameDecision d = VesselNameStore.ResolveDecision(identity);
+                InGameAssert.IsNotNull(d, "the ghost accept was not recorded as a decision for its ship");
+                InGameAssert.AreEqual(name, d.Name, "decision name (prefix stripped)");
+                InGameAssert.AreEqual(VesselNameSource.ParsekRename, d.Source, "decision source");
+                InGameAssert.IsNotNull(d.TypeRow, "the chosen type was not recorded");
+                InGameAssert.AreEqual(chosen, d.TypeRow.Type, "decision type");
+                InGameAssert.AreEqual(name, rec.VesselName, "the ghost's own leg was not renamed");
+
+                if (d.TypeRow.CoveredLegIds.Contains(rec.RecordingId))
+                    InGameAssert.AreEqual(chosen, ghost.vesselType, "ghost proto type");
+                // The per-tick refresh keeps both (nothing reverts them a few frames later).
+                for (int i = 0; i < 5; i++) yield return null;
+                InGameAssert.AreEqual(GhostMapPresence.BuildGhostProtoVesselName(name), ghost.vesselName, "ghost proto name");
+                if (d.TypeRow.CoveredLegIds.Contains(rec.RecordingId))
+                    InGameAssert.AreEqual(chosen, ghost.vesselType, "ghost proto type after the per-tick refresh");
+                ParsekLog.Info("TestRunner", string.Format(CultureInfo.InvariantCulture,
+                    "VesselNames ghost rename cell: pid={0} rec={1} legs={2} '{3}' -> '{4}' type {5} -> {6}",
+                    ghost.persistentId, rec.RecordingId, identity.LegIds.Count, ghostName, ghost.vesselName, ghostType, chosen));
+            }
+            finally
+            {
+                InputLockManager.RemoveControlLock(VesselNameGhostRename.RenameDialogLockId);
+                var wrapper = new ConfigNode("SCENARIO");
+                if (store != null) wrapper.AddNode(store);
+                VesselNameStore.Load(wrapper);
+                foreach (KeyValuePair<Recording, string> kv in legNames) kv.Key.VesselName = kv.Value;
+                DisplayNames.NoteChanged("ingame-test-restore", Category);
+                GhostMapPresence.RefreshGhostProtoNamesAndTypes("ingame-test-restore");
+            }
+        }
+
         private static int CountStockDecisions()
         {
             int n = 0;

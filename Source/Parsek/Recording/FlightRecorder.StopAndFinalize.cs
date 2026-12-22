@@ -22,8 +22,10 @@ namespace Parsek
             bool isDestroyed,
             Vessel snapshotVessel = null,
             ConfigNode destroyedFallbackSnapshot = null,
-            bool stopIsChainBoundary = false)
+            bool stopIsChainBoundary = false,
+            TrackSection? openSectionForDistance = null)
         {
+            CloseHeldPartAtStop();
             var capture = new Recording
             {
                 RecordingId = System.Guid.NewGuid().ToString("N"),
@@ -48,6 +50,7 @@ namespace Parsek
                 StartSituation = StartSituation,
                 LaunchSiteName = LaunchSiteName
             };
+            capture.RecordedVesselName = capture.VesselName;
             // Clear after first capture — prevents chain children from inheriting root's rewind save
             RewindSaveFileName = null;
 
@@ -55,7 +58,8 @@ namespace Parsek
                 capture,
                 isDestroyed,
                 snapshotVessel,
-                destroyedFallbackSnapshot ?? lastGoodVesselSnapshot);
+                destroyedFallbackSnapshot ?? lastGoodVesselSnapshot,
+                openSectionForDistance);
             GetFinalizationCacheForRecording(capture);
             capture.StartResources = pendingStartResources;
             capture.EndResources = VesselSnapshotOps.ExtractResourceManifest(capture.VesselSnapshot);
@@ -128,26 +132,69 @@ namespace Parsek
         /// to preserve current behavior — it did not have RELATIVE cleanup before extraction).</param>
         /// <param name="sampleBoundaryOnRails">True to sample a boundary point if on rails at stop time.</param>
         /// <param name="logTag">Tag for the RELATIVE mode cleared log message.</param>
+        /// <param name="recordedVessel">The live vessel this recorder records
+        /// (<see cref="RecordingVesselId"/>), or null. The only vessel a final sample is taken
+        /// from: the active vessel can already be another one.</param>
+        /// <param name="sampleFinalPhysicsPoint">True to take a final sample at the stop UT when
+        /// the recorder is in physics mode (see <see cref="DecideFinalPhysicsSample"/>).</param>
         private void FinalizeRecordingState(bool emitTerminalEvents, bool clearRelativeMode,
-            bool sampleBoundaryOnRails, string logTag)
+            bool sampleBoundaryOnRails, string logTag,
+            Vessel recordedVessel = null, bool sampleFinalPhysicsPoint = false)
         {
+            double stopUT = ReadStopUT();
+            LastStopUT = stopUT;
+
+            // Before the stop changes any state: the figures the game holds now are this
+            // recording's end.
+            CaptureDeltaVSnapshotAtStop(recordedVessel, stopUT, logTag);
+
             // Finalize in-progress orbit segment
             if (isOnRails)
             {
-                currentOrbitSegment.endUT = Planetarium.GetUniversalTime();
+                currentOrbitSegment.endUT = stopUT;
                 OrbitSegments.Add(currentOrbitSegment);
                 AddOrbitSegmentToCurrentTrackSection(currentOrbitSegment);
                 isOnRails = false;
 
                 if (sampleBoundaryOnRails)
                 {
-                    Vessel v = FlightGlobals.ActiveVessel;
-                    if (v != null) SamplePosition(v);
+                    if (recordedVessel != null)
+                        SamplePositionAtUT(recordedVessel, stopUT);
+                    else
+                        ParsekLog.Verbose("Recorder",
+                            $"FinalizeRecordingState ({logTag}): on-rails boundary sample skipped " +
+                            $"(recorded vessel pid={RecordingVesselId} not found)");
+                }
+            }
+            else if (sampleFinalPhysicsPoint)
+            {
+                // The last adaptive sample can be seconds old; without this the recording ends
+                // short of where the vessel was at the stop. Taken before the section closes so
+                // it lands in the open section (Relative-aware through the normal commit path).
+                string skipReason = DecideFinalPhysicsSample(
+                    hasVessel: recordedVessel != null,
+                    destroyed: VesselDestroyedDuringRecording,
+                    loaded: recordedVessel != null && recordedVessel.loaded,
+                    packed: recordedVessel != null && recordedVessel.packed,
+                    lastSampleUT: Recording.Count > 0 ? Recording[Recording.Count - 1].ut : double.NaN,
+                    stopUT: stopUT);
+                if (skipReason == null)
+                {
+                    SamplePositionAtUT(recordedVessel, stopUT);
+                    ParsekLog.Verbose("Recorder",
+                        $"FinalizeRecordingState ({logTag}): final physics sample taken at " +
+                        $"UT={stopUT.ToString("F2", CultureInfo.InvariantCulture)} pid={RecordingVesselId}");
+                }
+                else
+                {
+                    ParsekLog.Verbose("Recorder",
+                        $"FinalizeRecordingState ({logTag}): final physics sample skipped " +
+                        $"reason={skipReason} pid={RecordingVesselId}");
                 }
             }
 
             // Close final TrackSection
-            CloseCurrentTrackSection(Planetarium.GetUniversalTime());
+            CloseCurrentTrackSection(stopUT);
 
             // Clear RELATIVE mode state
             if (clearRelativeMode)
@@ -166,6 +213,7 @@ namespace Parsek
             Patches.PhysicsFramePatch.ActiveRecorder = null;
             UnsubscribePartEvents();
             IsRecording = false;
+            EmitSnapshotBackupSummary(logTag);
 
             // Finalize diagnostics growth rate tracking
             if (DiagnosticsState.hasActiveGrowthRate)
@@ -175,22 +223,30 @@ namespace Parsek
                 DiagnosticsState.hasActiveGrowthRate = false;
             }
 
-            // Optionally emit terminal shutdown events for engines/RCS/robotics still active (bug #108)
+            // Optionally emit terminal shutdown events for engines/RCS/robotics still active (bug #108).
+            // Read from the recorder's own tracking sets, so no live vessel is needed: this is
+            // why the forced stop (scene exit, every tree commit) can emit them too.
             if (emitTerminalEvents)
             {
-                double terminalUT = Planetarium.GetUniversalTime();
                 var terminalEvts = EmitTerminalEngineAndRcsEvents(
                     activeEngineKeys, activeRcsKeys, activeRoboticKeys,
-                    lastRoboticPosition, terminalUT, "Recorder", thrustingJetpackParts);
+                    lastRoboticPosition, stopUT, "Recorder", thrustingJetpackParts);
                 PartEvents.AddRange(terminalEvts);
                 // Save the exact terminal events so ResumeAfterFalseAlarm can remove them
                 // by content-match (#287). Index-based RemoveRange is brittle across unstable
                 // sort paths and any code path that appends events between stop and resume.
                 lastEmittedTerminalEvents = terminalEvts;
+                ParsekLog.Verbose("Recorder",
+                    $"FinalizeRecordingState ({logTag}): emitted {terminalEvts.Count} terminal event(s) " +
+                    $"at UT={stopUT.ToString("F2", CultureInfo.InvariantCulture)} pid={RecordingVesselId}");
             }
             else
             {
                 lastEmittedTerminalEvents = null;
+                ParsekLog.Verbose("Recorder",
+                    $"FinalizeRecordingState ({logTag}): terminal events not emitted " +
+                    $"(engines={activeEngineKeys?.Count ?? 0} rcs={activeRcsKeys?.Count ?? 0} " +
+                    $"robotics={activeRoboticKeys?.Count ?? 0}) pid={RecordingVesselId}");
             }
 
             // Sort part/flag events chronologically with STABLE semantics so same-UT
@@ -205,6 +261,86 @@ namespace Parsek
             var sortedFlags = StableSortByUT(FlagEvents, e => e.ut);
             FlagEvents.Clear();
             FlagEvents.AddRange(sortedFlags);
+        }
+
+        /// <summary>
+        /// Pure gate for the final physics-mode sample a stop takes from the recorded vessel.
+        /// Returns null to sample, or the skip reason: no recorded vessel (gone, or the stop has
+        /// none to read), destroyed (<see cref="OnVesselWillDestroy"/> already took the impact
+        /// sample and the object is dying), unloaded or packed (no physics pose to read), or
+        /// already sampled (the last sample is at or past the stop UT, so a new one adds nothing).
+        /// </summary>
+        internal static string DecideFinalPhysicsSample(
+            bool hasVessel, bool destroyed, bool loaded, bool packed,
+            double lastSampleUT = double.NaN, double stopUT = double.NaN)
+        {
+            if (!hasVessel) return "recorded-vessel-not-found";
+            if (destroyed) return "vessel-destroyed";
+            if (!loaded) return "vessel-unloaded";
+            if (packed) return "vessel-packed";
+            if (!double.IsNaN(lastSampleUT) && !double.IsNaN(stopUT) && lastSampleUT >= stopUT)
+                return "already-sampled-at-stop";
+            return null;
+        }
+
+        /// <summary>
+        /// Resolves the live vessel this recorder records (<see cref="RecordingVesselId"/>), or
+        /// null. A stop samples only this vessel: the active vessel can already be another one.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private Vessel ResolveRecordedVesselForStop(string logTag)
+        {
+            Vessel recordedVessel = RecordingVesselId != 0 ? FindVesselByPid(RecordingVesselId) : null;
+            ParsekLog.Verbose("Recorder",
+                $"{logTag}: recorded vessel pid={RecordingVesselId} found={(recordedVessel != null)}");
+            return recordedVessel;
+        }
+
+        /// <summary>
+        /// Pure (todo STOP-CAPTURES-ACTIVE-NOT-RECORDED-VESSEL, design-far-watch.md H5): a stop,
+        /// capture or resume uses the vessel the recorder records. The active vessel stands in
+        /// only when the recorded one is not found (a dock absorbed it, the pid changed) and
+        /// the active vessel is not the far-watch camera drone.
+        /// </summary>
+        internal static bool ShouldUseActiveVesselAsRecordedFallback(bool recordedFound, bool activeIsDrone)
+        {
+            return !recordedFound && !activeIsDrone;
+        }
+
+        /// <summary>
+        /// The vessel a stop or capture reads: the recorded vessel, else the active vessel unless
+        /// the active vessel is the camera drone. Null when neither applies.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static Vessel ResolveRecordedOrFallbackVessel(Vessel recordedVessel, string logTag)
+        {
+            if (recordedVessel != null)
+                return recordedVessel;
+            Vessel active = FlightGlobals.ActiveVessel;
+            bool activeIsDrone = active != null && CameraDroneIdentity.IsDrone(active.persistentId, active.id);
+            if (ShouldUseActiveVesselAsRecordedFallback(false, activeIsDrone))
+                return active;
+            ParsekLog.Info("Recorder",
+                $"{logTag}: recorded vessel not found and the active vessel is the far-watch camera drone - no live vessel read");
+            return null;
+        }
+
+        /// <summary>
+        /// Test seam for the stop UT <see cref="FinalizeRecordingState"/> reads once and uses for
+        /// the orbit segment end, the section close and the terminal events. Null in every
+        /// player build.
+        /// </summary>
+        internal static Func<double> StopUTProviderForTesting;
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static double ReadStopUT()
+        {
+            if (StopUTProviderForTesting != null)
+                return StopUTProviderForTesting();
+            return Planetarium.GetUniversalTime();
         }
 
         /// <summary>
@@ -343,21 +479,64 @@ namespace Parsek
             return -1;
         }
 
+        /// <summary>
+        /// Closes the open TrackSection on the vessel-switch stop
+        /// (<see cref="HandleVesselSwitchDuringRecording"/>, the ChainToVessel decision: an EVA
+        /// recording whose active vessel is now a non-EVA vessel, board confirmed or not), the
+        /// one stop that does not run <see cref="FinalizeRecordingState"/>. Every other stop
+        /// (StopRecording, StopRecordingForChainBoundary, ForceStop, TransitionToBackground)
+        /// closes it. <see cref="BuildCaptureRecording"/> copies only the CLOSED sections while
+        /// the flat Points carry every sample of the open one, so a capture built with it open
+        /// loses the leg's last section: the codec saves its samples as flat points no section
+        /// covers, so after a load an open Relative section's anchor-local metres read as
+        /// lat/lon (<see cref="FlatPointFrameDispatch"/> classifies an uncovered point as
+        /// body-fixed).
+        /// Only the section is closed here: no terminal events, RELATIVE state left as is
+        /// (the recorder is discarded on the board merge and only flushed otherwise).
+        /// </summary>
+        internal void CloseOpenTrackSectionForVesselSwitchStop(double ut)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            if (!trackSectionActive)
+            {
+                ParsekLog.Verbose("Recorder",
+                    $"Vessel-switch stop: no open TrackSection to close at UT={ut.ToString("F2", ic)} " +
+                    $"(closedSections={TrackSections.Count} points={Recording.Count})");
+                return;
+            }
+
+            ReferenceFrame frame = currentTrackSection.referenceFrame;
+            int frames = currentTrackSection.frames?.Count ?? 0;
+            int bodyFixedFrames = currentTrackSection.bodyFixedFrames?.Count ?? 0;
+            int sectionsBefore = TrackSections.Count;
+            CloseCurrentTrackSection(ut);
+            ParsekLog.Info("Recorder",
+                $"Vessel-switch stop: closed the open TrackSection before the capture " +
+                $"(ref={frame} frames={frames} bodyFixedFrames={bodyFixedFrames} " +
+                $"kept={(TrackSections.Count > sectionsBefore ? "yes" : "no")} " +
+                $"sections={TrackSections.Count} UT={ut.ToString("F2", ic)})");
+        }
+
         public void StopRecording()
         {
+            Vessel recordedVessel = ResolveRecordedVesselForStop("StopRecording");
             FinalizeRecordingState(
                 emitTerminalEvents: true,
                 clearRelativeMode: true,
                 sampleBoundaryOnRails: true,
-                logTag: "recording stop");
+                logTag: "recording stop",
+                recordedVessel: recordedVessel,
+                sampleFinalPhysicsPoint: true);
 
             // Capture persistence artifacts at stop-time so later scene changes
             // don't depend on whatever vessel is currently active.
+            Vessel captureVessel = ResolveRecordedOrFallbackVessel(recordedVessel, "StopRecording");
             CaptureAtStop = BuildCaptureRecording(
-                FlightGlobals.ActiveVessel != null
-                    ? FlightGlobals.ActiveVessel.vesselName
+                captureVessel != null
+                    ? captureVessel.vesselName
                     : "Unknown Vessel",
-                VesselDestroyedDuringRecording);
+                VesselDestroyedDuringRecording,
+                captureVessel);
             pendingJointChildPartOriginSeeds.Clear();
 
             double duration = Recording.Count > 0
@@ -377,17 +556,24 @@ namespace Parsek
             // FinalizeRecordingState stashes the exact terminal events it emits in
             // lastEmittedTerminalEvents; ResumeAfterFalseAlarm uses that list to remove
             // them by content-match if this stop turns out to be a false alarm (#287).
+            // No final physics sample here: a chain boundary stops after the dock, undock or
+            // split already changed the vessel (its centre of mass moved), so a sample now would
+            // put the end of this leg where the new vessel is; the next leg seeds that boundary.
+            Vessel recordedVessel = ResolveRecordedVesselForStop("StopRecordingForChainBoundary");
             FinalizeRecordingState(
                 emitTerminalEvents: true,
                 clearRelativeMode: true,
                 sampleBoundaryOnRails: true,
-                logTag: "chain boundary stop");
+                logTag: "chain boundary stop",
+                recordedVessel: recordedVessel);
 
+            Vessel captureVessel = ResolveRecordedOrFallbackVessel(recordedVessel, "StopRecordingForChainBoundary");
             CaptureAtStop = BuildCaptureRecording(
-                FlightGlobals.ActiveVessel != null
-                    ? FlightGlobals.ActiveVessel.vesselName
+                captureVessel != null
+                    ? captureVessel.vesselName
                     : "Unknown Vessel",
                 VesselDestroyedDuringRecording,
+                captureVessel,
                 stopIsChainBoundary: true);
 
             double duration = Recording.Count > 0
@@ -404,6 +590,23 @@ namespace Parsek
         /// part leaves on it) before the deferred split check runs; resuming on the active
         /// vessel would then record the new vessel into this vessel's recording.
         /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private Vessel ResolveResumeVessel(bool keepRecordedVessel)
+        {
+            Vessel active = FlightGlobals.ActiveVessel;
+            bool activeIsDrone = active != null && CameraDroneIdentity.IsDrone(active.persistentId, active.id);
+            if (ShouldResumeOnRecordedVessel(keepRecordedVessel, activeIsDrone))
+                return FindVesselByPid(RecordingVesselId);
+            return active;
+        }
+
+        /// <summary>Pure: resume on the recorded vessel when asked to, or when the drone is active.</summary>
+        internal static bool ShouldResumeOnRecordedVessel(bool keepRecordedVessel, bool activeIsDrone)
+        {
+            return keepRecordedVessel || activeIsDrone;
+        }
+
         public void ResumeAfterFalseAlarm(bool keepRecordedVessel)
         {
             if (IsRecording)
@@ -412,9 +615,7 @@ namespace Parsek
                 return;
             }
 
-            Vessel v = keepRecordedVessel
-                ? FindVesselByPid(RecordingVesselId)
-                : FlightGlobals.ActiveVessel;
+            Vessel v = ResolveResumeVessel(keepRecordedVessel);
             if (v == null)
             {
                 ParsekLog.Warn("Recorder", keepRecordedVessel
@@ -424,6 +625,8 @@ namespace Parsek
             }
 
             IsRecording = true;
+            LastStopUT = double.NaN;
+            RemoveDeltaVStopSnapshotForResume();
 
             // Undo orphaned terminal events added by FinalizeRecordingState (#255).
             // StopRecordingForChainBoundary emits EngineShutdown/RCSStop events for all
@@ -600,7 +803,24 @@ namespace Parsek
                     ? resumeSection.Value.anchorVesselId
                     : currentAnchorPid;
 
-                if (string.IsNullOrWhiteSpace(resumeAnchorRecordingId))
+                bool foreignResume = string.IsNullOrWhiteSpace(resumeAnchorRecordingId)
+                    && resumeAnchorDiagnosticPid != 0u
+                    && (resumeSection.HasValue || CurrentAnchorIsForeign);
+                if (foreignResume)
+                {
+                    // A foreign anchor is a live vessel with no recording to validate against;
+                    // the resume reopens Absolute and the next anchor scan re-enters Relative
+                    // against it when it is still in range.
+                    ParsekLog.Info("Anchor",
+                        $"RELATIVE resume: foreign anchor pid={resumeAnchorDiagnosticPid} " +
+                        $"vesselPid={RecordingVesselId} - starting ABSOLUTE section; " +
+                        $"the next anchor scan re-enters RELATIVE");
+                    resumeAnchorRecordingId = null;
+                    resumeRef = ReferenceFrame.Absolute;
+                    isRelativeMode = false;
+                    ClearCurrentRecordingAnchor();
+                }
+                else if (string.IsNullOrWhiteSpace(resumeAnchorRecordingId))
                 {
                     ParsekLog.Warn("Anchor",
                         $"RELATIVE resume rejected: missing anchorRecordingId " +
@@ -895,9 +1115,9 @@ namespace Parsek
             if (!ShouldRefreshSnapshot(lastSnapshotRefreshUT, ut, snapshotRefreshIntervalUT, force))
                 return;
 
-            float startMs = Time.realtimeSinceStartup * 1000f;
-            var snapshot = FlightRecorder.TryBackupSnapshot(vessel);
-            float elapsedMs = Time.realtimeSinceStartup * 1000f - startMs;
+            SnapshotBackupCost cost;
+            var snapshot = FlightRecorder.TryBackupSnapshot(vessel, out cost);
+            snapshotBackupCosts.Add(cost, periodic: !force, succeeded: snapshot != null);
 
             if (snapshot != null)
             {
@@ -910,13 +1130,24 @@ namespace Parsek
                     $"loaded={vessel.loaded}, packed={vessel.packed} — using previous snapshot");
             }
 
-            if (elapsedMs >= snapshotPerfLogThresholdMs)
+            if (cost.totalMs >= snapshotPerfLogThresholdMs)
             {
                 DiagnosticsState.health.snapshotRefreshSpikes++;
                 ParsekLog.Verbose("Recorder",
-                    $"Snapshot backup cost ({reason}): {elapsedMs:F1}ms " +
-                    $"pid={vessel.persistentId}, points={Recording.Count}");
+                    SnapshotBackupCost.FormatCostLine(reason, cost, vessel.persistentId, Recording.Count));
             }
+        }
+
+        /// <summary>
+        /// Logs the backup snapshot totals of the leg that just stopped (one line, nothing
+        /// when no backup was taken) and starts the next leg's totals from zero.
+        /// </summary>
+        internal void EmitSnapshotBackupSummary(string stopKind)
+        {
+            string line = snapshotBackupCosts.FormatSummary(stopKind, RecordingVesselId);
+            if (line != null)
+                ParsekLog.Info("Recorder", line);
+            snapshotBackupCosts.Reset();
         }
 
         internal bool RefreshFinalizationCache(Vessel vessel, string reason, bool force = false)

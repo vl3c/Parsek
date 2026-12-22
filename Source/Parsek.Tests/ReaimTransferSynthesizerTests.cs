@@ -859,6 +859,70 @@ namespace Parsek.Tests
                 "inc-after=NaN state=retained reason=unreachable-plane"));
         }
 
+        // ----- The re-pin-miss retain (plan-reaim-fixed-vinf-transfer-search.md, step 2). -----
+        //
+        // A FIRED re-pin whose conic then misses the target keeps the un-corrected conic (the Retain outcome
+        // one step later). Everything else is byte-identical to before: a hit accepts whatever the tilt seam
+        // did, and a Noop or Retain conic that misses declines, because it already IS the un-corrected conic.
+        [Theory]
+        // (tilt disposition, encountered, expected): Noop=0 Fire=1 Retain=2; Accept=0 Decline=1 RetainUncorrected=2.
+        [InlineData(0, true, 0)]
+        [InlineData(1, true, 0)]
+        [InlineData(2, true, 0)]
+        [InlineData(0, false, 1)]
+        [InlineData(2, false, 1)]
+        [InlineData(1, false, 2)]
+        public void DecideEncounterMissDisposition_OnlyAFiredRepinThatMissesRetainsTheUncorrectedConic(
+            int tilt, bool encountered, int expected)
+        {
+            var tiltDisposition = new[]
+            {
+                ReaimTransferSynthesizer.TiltDisposition.Noop,
+                ReaimTransferSynthesizer.TiltDisposition.Fire,
+                ReaimTransferSynthesizer.TiltDisposition.Retain,
+            }[tilt];
+            var outcome = new[]
+            {
+                ReaimTransferSynthesizer.EncounterMissDisposition.Accept,
+                ReaimTransferSynthesizer.EncounterMissDisposition.Decline,
+                ReaimTransferSynthesizer.EncounterMissDisposition.RetainUncorrected,
+            }[expected];
+            Assert.Equal(outcome, ReaimTransferSynthesizer.DecideEncounterMissDisposition(tiltDisposition, encountered));
+        }
+
+        // Its own counter: the achievability gate said the target plane WAS reachable, so this is not an
+        // unreachable-plane hit (UnreachablePlaneDeclineCount's zero for Duna is an in-game invariant) and
+        // not the gate's Retain verdict (RetainedTiltCount); nor a decline.
+        [Fact]
+        public void RecordRepinMissRetained_BumpsOnlyItsOwnCounter()
+        {
+            long repinBefore = ReaimTransferSynthesizer.RepinMissRetainedCount;
+            long retainedBefore = ReaimTransferSynthesizer.RetainedTiltCount;
+            long unreachableBefore = ReaimTransferSynthesizer.UnreachablePlaneDeclineCount;
+            long declinedBefore = ReaimTransferSynthesizer.DeclinedCorrectionCount;
+            long firedBefore = ReaimTransferSynthesizer.FiredCorrectionCount;
+
+            ReaimTransferSynthesizer.RecordRepinMissRetained(10.4321, 7.5, 7.0, 7.2);
+
+            Assert.Equal(repinBefore + 1, ReaimTransferSynthesizer.RepinMissRetainedCount);
+            Assert.Equal(retainedBefore, ReaimTransferSynthesizer.RetainedTiltCount);
+            Assert.Equal(unreachableBefore, ReaimTransferSynthesizer.UnreachablePlaneDeclineCount);
+            Assert.Equal(declinedBefore, ReaimTransferSynthesizer.DeclinedCorrectionCount);
+            Assert.Equal(firedBefore, ReaimTransferSynthesizer.FiredCorrectionCount);
+        }
+
+        // The line's grammar: the tilt-correction fields, inc-after = the kept conic's own inclination
+        // (the inc-before), `state=retained reason=repin-missed-target`.
+        [Fact]
+        public void RecordRepinMissRetained_EmitsTheGrepStableLine()
+        {
+            ReaimTransferSynthesizer.RecordRepinMissRetained(10.4321, 7.5, 7.0, 7.2);
+
+            Assert.Contains(logLines, l => l.Contains("[ReaimSeam]") && l.Contains(
+                "tilt-correction inc-before=10.4321 bound=7.5000 targetInc=7.0000 incAch=7.2000 " +
+                "inc-after=10.4321 state=retained reason=repin-missed-target"));
+        }
+
         // ----- SYNTH-SOI-ENTRY-FASTPATH-LAUNCH-TRANSITION (2026-08-11): IsGenuineTargetSoiEntry. -----
         //
         // The tuples below are MEASURED, not invented: they are Kerbin->Eve windows the new in-game Eve cell

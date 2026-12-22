@@ -1,0 +1,100 @@
+schema = 1
+id = "CHEATDB-1-database-reload-ksc-ghosts"
+# AUTHORED 2026-12-08 (branch `cheat-leftovers`; todos
+# CHEAT-DATABASE-RELOAD-KSC-GHOSTS and CHEAT-PHYSICS-GRAVITY-UNDETECTED). First flight
+# 2026-12-08_2025 PARSEK-FAIL 1 / 1: the reload cell counted the two startup-addon
+# duplicate guards (then WRN) and KSPCF's intended loader exception; fixed (the guards now
+# log INFO, the cell counts Parsek problems apart from other exceptions). LIVE-PROVEN on the
+# second flight, 2026-12-08_2155 PASS 2 / 0: `Database reload done: seconds=12.8 parts=488
+# survivors=1/1 live=1 renderers=231 broken=0 parsekProblems=0 otherExceptions=1`, `KSC
+# ghosts rebuilt after reload: destroyed=1 rebuilt=1 renderers=231 broken=0`, and the
+# gravity cell `factor=0.529 baseline=0 changed=1 warned=1 restored=0`.
+#
+# HOST: V22K's (`fixtures/saves/kerbin-splashdown-recorded`, tree
+# c05c834cd2754892b4588e7ce9220c3f, Kerbin-frame end to end), looped exactly as V22K
+# loops it. `StartLoopPlayback` jumps itself to relaunch - 15 s (V22K measured
+# relaunch L1 = 21,583.97, replay envelope 1,241.88 s), so the TimeJump to 21,650 puts
+# the clock about 66 s into the replay and leaves some 1,170 s of game time with the
+# ghost's state alive in the Space Center host for the reload and the rebuild. V22K
+# itself jumps to the last second of the window (its landed sliver), which is too
+# short for a Database reload; this lane jumps early instead.
+#
+# WHAT IT FLIES: the in-game category `CheatMenuFollowUps` (two SPACECENTER cells).
+#   GravityChangedByAnotherPath_IsReportedAtTheCheck: stock gravity reads clean against
+#     the planetary system prefab, a home-body GeeASL change made in the cell is
+#     reported by GravityHackDetector.CheckBodyGravity (one [GravityHack] WRN), and the
+#     body is restored in the same frame.
+#   DatabaseReload_KeepsKscGhostsAndRebuildsThem: stock's Alt+F12 Database reload, step
+#     for step (GameDatabase recompile, then PartLoader.StartLoad, which destroys every
+#     part prefab), with the KSC ghost alive; no Parsek exception, error or warning
+#     during it, the part list comes back, the surviving ghost keeps its meshes and
+#     materials, and a ghost torn down afterwards is rebuilt from the new prefabs.
+#
+# PINS: the batch tally is pinned whole off the first green flight, 2026-12-08_2155:
+# total=2 passed=2 failed=0 skipped=0 (both cells run at the Space Center). The reload runs
+# last in the lane: nothing after it reads the part database except the quit. The tier stays
+# operator until its measured p50 is read for the promotion call.
+tier = "operator"
+description = "Loop V22K's Kerbin flight into its replay window at the Space Center, then run the in-game CheatMenuFollowUps category: the recording-start gravity check reports a body gravity changed outside Hack Gravity, and stock's Alt+F12 Database reload (GameDatabase recompile + PartLoader reload) leaves the KSC ghost alive with its meshes and materials, raises no Parsek exception, error or warning, and every KSC ghost torn down afterwards is rebuilt from the reloaded prefabs. Authored 2026-12-08; first flight PARSEK-FAIL on the cell's problem count, fixed; live-proven 2026-12-08_2155 PASS 2 / 0."
+instanceProfile = "stock-minimal"
+tags = ["CHEATDB-1", "ingame-batch", "ksc-scene", "cheats", "database-reload", "gravity"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "c05c834cd2754892b4588e7ce9220c3f", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "c05c834cd2754892b4588e7ce9220c3f" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "21650" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "21660", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "CheatMenuFollowUps" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "scene-ksc", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied:",
+  "startloopplayback initiated:",
+  "loadgame complete scene=SPACECENTER save=.* game-loaded=true expected=SpaceCenter",
+  "ParsekKSC initialized, \\d+ committed recordings, [1-9]\\d* eligible for KSC ghost playback",
+  # Pinned whole off the first green flight, 2026-12-08_2155.
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=CheatMenuFollowUps scene=SPACECENTER",
+  "\\[CheatMenuFollowUpsTest\\] Gravity check: body=Kerbin factor=[0-9.]+ baseline=0 changed=1 warned=1 restored=0",
+  "\\[GravityHack\\] Gravity differs from the stock planetary system at ingame-changed: Kerbin x0\\.",
+  "\\[CheatMenuFollowUpsTest\\] Database reload done: .* parsekProblems=0",
+  "\\[CheatMenuFollowUpsTest\\] KSC ghosts rebuilt after reload: destroyed=[1-9][0-9]* rebuilt=[1-9]",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

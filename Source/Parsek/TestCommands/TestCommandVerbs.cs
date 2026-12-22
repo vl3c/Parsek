@@ -27,7 +27,7 @@ namespace Parsek.TestCommands
     /// </summary>
     internal static class TestCommandVerbs
     {
-        // Implemented (v1 + M-C1 batch 1 + M-C1.1 follow-up + M-C2 EVA batch + EVA-4 + R12 + the arrival-validation lane + the player-workflow lane + M-A7 + the map-view pair + InvokeRewindToLaunch + the logistics pair + ListHandles + WarpToUT + the GUI-census pair + DumpGuiTree + StockScreen + the editor scene route + EvaGroundScience + SafeWriteCrash + SpinVessel + StashSlot + the D18 RealSpawn / Recover pair + TrackingStationRecover + KscMarkerRecover + ReFlyRevert + RenameVessel + PartAction / RevertToLaunch + DriveVessel + ReadVesselResources + CrewTransfer + CycleVessel + the EvaSeatBoard / EvaSeatLeave pair + AlarmJump + LaunchSiteProbe + NewGame + PickUpFlag + the map-geometry pair DumpMapGeometry / MapCamera): 62 verbs (DeleteRecording removed 2026-09-26; the Gloops pair 2026-10-05). The NUMBER is prose and
+        // Implemented (v1 + M-C1 batch 1 + M-C1.1 follow-up + M-C2 EVA batch + EVA-4 + R12 + the arrival-validation lane + the player-workflow lane + M-A7 + the map-view pair + InvokeRewindToLaunch + the logistics pair + ListHandles + WarpToUT + the GUI-census pair + DumpGuiTree + StockScreen + the editor scene route + EvaGroundScience + SafeWriteCrash + SpinVessel + StashSlot + the D18 RealSpawn / Recover pair + TrackingStationRecover + KscMarkerRecover + ReFlyRevert + RenameVessel + PartAction / RevertToLaunch + DriveVessel + ReadVesselResources + CrewTransfer + CycleVessel + the EvaSeatBoard / EvaSeatLeave pair + AlarmJump + LaunchSiteProbe + NewGame + PickUpFlag + the map-geometry pair DumpMapGeometry / MapCamera + PartParitySweep + ExitToMainMenu + EvaMove + FarWatch + the Tracking Station route GoToTrackingStation / LeaveTrackingStation + MemoryProbe + PlaceBeside + Rewatch + CleanVessel + FrameProbe + CheatTeleport + MenusKey + SetVesselOrbit): 76 verbs (DeleteRecording removed 2026-09-26; the Gloops pair 2026-10-05). The NUMBER is prose and
         // the SET below is the authority - test_hlib's
         // test_the_implemented_verb_tuple_mirrors_the_c_sharp_initializer reads that
         // initializer out of this file and pins it against hlib.IMPLEMENTED_SEAM_VERBS as
@@ -322,12 +322,17 @@ namespace Parsek.TestCommands
             // a player. Contract on TestCommandRenameVessel; SINGLE-PHASE, RequiresFlight,
             // default budget. State-mutating (it renames a live vessel and records a decision).
             // Since 2026-10-12 it also runs in the Tracking Station (RequiresVesselScene), on an
-            // unloaded vessel, the TS vessel-info header's rename.
+            // unloaded vessel, the TS vessel-info header's rename. With rec= it renames a
+            // ghost through stock's own UI (focus, the Vessel Info header's double-click, the
+            // dialog's type button, name field and Accept): TWO-PHASE, same default budget, no
+            // verb-count change.
             "RenameVessel",
             // ADDITIVE (48 -> 50 implemented, reserved unchanged at 4): the two stock controls
             // the remaining vessel-name claims need (design-vessel-and-mission-names.md 15.3).
             //   PartAction button=undock|decouple|controlfrom|deploy|retract|startconverter|
             //     stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff
+            //     (later also activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|
+            //     breakpanel|breakwheel|takedata|collectall)
             //     [part=] [converter=] [all=true] [pid=] presses one button of one part's stock
             //     right-click menu (all=true: every candidate)
             //     (ModuleDockingNode.Undock, ModuleDecouplerBase.Decouple,
@@ -422,6 +427,103 @@ namespace Parsek.TestCommands
             // map camera, so it is not.
             "DumpMapGeometry",
             "MapCamera",
+            // PartParitySweep. ADDITIVE (62 -> 63 implemented, reserved unchanged at 4): the
+            // part ghost parity tool's capture step (docs/dev/design-part-ghost-parity.md
+            // section 7). Spawns real one-part vessels co-orbital with the active vessel,
+            // builds each one's ghost, photographs both side by side and removes them, then
+            // writes the case files under <KSP root>/parsek-partparity/<label>/. Contract on
+            // TestCommandPartParitySweep / PartParitySweepCompletion; TWO-PHASE,
+            // RequiresFlight (an orbiting active vessel, the executor's typed REJECTED),
+            // 540 s (a step time-boxes itself to maxSeconds <= 480). State-mutating (it spawns
+            // and removes vessels), so absent from NonMutatingVerbs.
+            "PartParitySweep",
+            // ExitToMainMenu. ADDITIVE (63 -> 64 implemented, reserved unchanged at 4): the
+            // flight Esc-menu Quit to Main Menu (stock saveAndExit(MAINMENU): confirm-exit,
+            // save, load), the subject of the prefix's main-menu branch, which commits a live
+            // or pending tree without the dialog under auto-merge. NOT a destination arg on
+            // ExitToSpaceCenter: the game unloads here, so the completion and what a lane can
+            // read afterwards (only a LoadGame back) differ. Contract on
+            // TestCommandExitToMainMenu; TWO-PHASE, RequiresFlight, 120 s. State-mutating.
+            "ExitToMainMenu",
+            // EvaMove. ADDITIVE (64 -> 65 implemented, reserved unchanged at 4): the active
+            // EVA kerbal driven by jetpack or on foot with the player's own movement input
+            // (EvaMoveInputPatch feeds the fields the stock EVA keys write) for a set number of
+            // game seconds, so the recorder captures a live jetpack flight or walk. Contract on
+            // TestCommandEvaMove; TWO-PHASE, RequiresFlight (the not-eva defer PlantFlag /
+            // EvaBoard use), 90 s. State-mutating (it moves the kerbal and burns propellant).
+            "EvaMove",
+            // FarWatch. ADDITIVE (65 -> 66 implemented, reserved unchanged at 4): the far
+            // watch (camera drone) start / stop / status. Contract on TestCommandFarWatch;
+            // TWO-PHASE for start and stop, RequiresFlight, 120 s. State-mutating (it builds
+            // and removes a vessel and switches the active vessel).
+            "FarWatch",
+            // The Tracking Station route. ADDITIVE (66 -> 68 implemented, reserved unchanged
+            // at 4): the in-session Space Center <-> Tracking Station scene change a player
+            // makes, which LoadGame scene=trackstation (a cold save load) cannot reach.
+            // GoToTrackingStation clicks the building at the Space Center
+            // (SpaceCenterBuilding.OnLeftClick -> TrackingStationBuilding.OnClicked: save
+            // persistent, load TRACKSTATION); LeaveTrackingStation presses the Tracking
+            // Station's Leave button (SpaceTracking.BtnOnClick_LeaveTrackingStation: save
+            // persistent, load SPACECENTER). NOT a scene arg on ExitToSpaceCenter: that verb is
+            // RequiresFlight with a flight wedge gate this route has no use for. Contract on
+            // TestCommandTrackingStationRoute; both TWO-PHASE, RequiresGameLoaded, 120 s.
+            // State-mutating (each writes persistent.sfs and changes scene).
+            "GoToTrackingStation",
+            "LeaveTrackingStation",
+            // MemoryProbe. ADDITIVE (68 -> 69 implemented, reserved unchanged at 4): one
+            // measurement of process memory, live Unity object counts, Parsek's store sizes
+            // and the save folder's footprint, logged as one `memprobe` line a leak soak
+            // reads (RFF-8). Contract on TestCommandMemoryProbe; TWO-PHASE with
+            // collect=true (the default: GC, then Resources.UnloadUnusedAssets and a few
+            // settle frames), single-phase with collect=false; RequiresGameLoaded, 60 s.
+            // NON-mutating (listed in NonMutatingVerbs below).
+            "MemoryProbe",
+            // PlaceBeside. ADDITIVE (69 -> 70 implemented, reserved unchanged at 4): the
+            // active vessel put in orbit a few metres from another vessel (named by pid, or
+            // by a kerbal aboard it) through stock's own Rendezvous cheat, so a lane can
+            // rescue a stranded kerbal without a rendezvous flight. Contract on
+            // TestCommandPlaceBeside; single-phase, RequiresFlight, world-mutating.
+            "PlaceBeside",
+            // Rewatch. ADDITIVE (70 -> 71 implemented, reserved unchanged at 4): Mission
+            // Rewatch step 1 (docs/dev/design-mission-rewatch.md 8): start from the Space
+            // Center, stop in the visit's flight, status, and the test-only abandon. Contract
+            // on TestCommandRewatch; TWO-PHASE for start and stop, RequiresGameLoaded, 240 s.
+            // State-mutating (it saves, copies and restores the save folder and loads scenes).
+            "Rewatch",
+            // CleanVessel. ADDITIVE (71 -> 72 implemented, reserved unchanged at 4): stock's
+            // own auto-clean (Vessel.Clean) of a named non-active, unloaded vessel on the home
+            // world, a quick recovery in FLIGHT, the one recovery that can run while a Re-Fly
+            // session is live (todo ABANDONED-STAGE-REFLY-RECOVERY-LANE). Contract on
+            // TestCommandCleanVessel; TWO-PHASE, RequiresFlight, 60 s, world-mutating.
+            "CleanVessel",
+            // FrameProbe. ADDITIVE (72 -> 73 implemented, reserved unchanged at 4): N frames
+            // of frame time, ghost map vessel count, engine ghost states and the per-frame
+            // cost of the map presence, map-render Director and icon placement passes,
+            // logged as one `frameprobe` line (map icons plan step 12, lane GUI-9).
+            // Contract on TestCommandFrameProbe; TWO-PHASE, RequiresGameLoaded, 300 s.
+            // NON-mutating (listed in NonMutatingVerbs below).
+            "FrameProbe",
+            // CheatTeleport. ADDITIVE (73 -> 74 implemented, reserved unchanged at 4): a
+            // player's Set Orbit teleport through the teleport test mode's own player scope
+            // and intercept, so the confirm dialog opens as for the Alt+F12 button; confirm=1
+            // presses Teleport and answers once the replay ran off the timeline
+            // (docs/dev/design-teleport-test-mode.md). Contract on TestCommandCheatTeleport;
+            // TWO-PHASE with confirm=1, RequiresFlight, 240 s, world-mutating.
+            "CheatTeleport",
+            // MenusKey. ADDITIVE (74 -> 75 implemented, reserved unchanged at 4): the Parsek
+            // menus key (todo PARSEK-MENUS-KEY, lanes KEY-1 / KEY-2) pressed as a real key
+            // (op=press posts WM_KEYDOWN / WM_KEYUP to KSP's own window, Windows only),
+            // rebound as stock's Settings Apply rebinds it (op=bind) and read (op=status).
+            // Contract on TestCommandMenusKey; TWO-PHASE for op=press, RequiresGameLoaded
+            // (press / status refuse outside FLIGHT and the Space Center), 60 s,
+            // world-mutating (bind stores a setting; a press reaches stock's readers).
+            "MenusKey",
+            // SetVesselOrbit. ADDITIVE (75 -> 76 implemented, reserved unchanged at 4): a
+            // NON-active orbiting vessel moved off its orbit on rails (op=shift dSma= dInc=) and
+            // put back (op=restore), so a lane moves a station off the orbit a route recorded
+            // (todo LSD5-SEPRATRON-NO-PUSH, lane LSD-5). Contract on TestCommandSetVesselOrbit;
+            // single-phase, RequiresFlight, world-mutating.
+            "SetVesselOrbit",
         };
 
         // Reserved (recognized, not implemented in v1): 4 verbs.
@@ -493,6 +595,13 @@ namespace Parsek.TestCommands
             // TAIL_ROLE_INERT). The marker tap it arms only records positions the marker
             // funnels already compute, and is disarmed after the capture.
             "DumpMapGeometry",       // writes one json, nothing else (hlib: TAIL_ROLE_INERT)
+            // MemoryProbe reads memory, object counts, store sizes and file sizes and logs
+            // one line; the garbage collection and the asset unload it runs free only what
+            // nothing references (hlib: TAIL_ROLE_INERT).
+            "MemoryProbe",           // reads and logs, nothing else (hlib: TAIL_ROLE_INERT)
+            // FrameProbe times frames and three Parsek passes it does not drive and logs one
+            // line (hlib: TAIL_ROLE_INERT).
+            "FrameProbe",            // reads and logs, nothing else (hlib: TAIL_ROLE_INERT)
             "FlushAndQuit",          // the reader of the latch, not a mutator of the world
         };
 

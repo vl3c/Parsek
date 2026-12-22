@@ -68,20 +68,24 @@ namespace Parsek.InGameTests
             AssertReconciles("funds",
                 funds.GetProjectionCurrentBalance(), funds.GetAvailableFunds(),
                 funds.GetProjectionMinBalance(), Funding.Instance.Funds,
-                CurrencyReservationOverlay.GetFundsTooltip(), tolerance: 1.0);
+                CurrencyReservationOverlay.GetFundsTooltip(), tolerance: 1.0,
+                debt: funds.GetOutstandingDebt());
             AssertReconciles("science",
                 science.GetProjectionCurrentBalance(), science.GetAvailableScience(),
                 science.GetProjectionMinBalance(), ResearchAndDevelopment.Instance.Science,
-                CurrencyReservationOverlay.GetScienceTooltip(), tolerance: 0.1);
+                CurrencyReservationOverlay.GetScienceTooltip(), tolerance: 0.1,
+                debt: science.GetOutstandingDebt());
         }
 
         private static void AssertReconciles(
             string pool, double running, double available, double minProjected, double bar,
-            string tooltip, double tolerance)
+            string tooltip, double tolerance, double debt)
         {
             InGameAssert.IsNotNull(tooltip, $"{pool} tooltip must render while the singletons exist");
+            // The same inputs the production tooltip reads, the debt included, so a career
+            // that holds one still matches exactly.
             string expected = CurrencyReservationOverlay.BuildTooltipFromLedger(
-                running, available, minProjected, bar, pool == "funds" ? "N0" : "F1");
+                running, available, minProjected, bar, pool == "funds" ? "N0" : "F1", debt);
             InGameAssert.AreEqual(expected, tooltip,
                 $"{pool} tooltip must be the ledger derivation of the live inputs " +
                 $"(running={running.ToString("R", IC)} available={available.ToString("R", IC)} " +

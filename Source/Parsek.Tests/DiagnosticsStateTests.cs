@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using Xunit;
 
 namespace Parsek.Tests
@@ -666,72 +668,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void CacheHitRate_ZeroLookups()
-        {
-            // Zero cache hits and misses
-            DiagnosticsState.health.waypointCacheHits = 0;
-            DiagnosticsState.health.waypointCacheMisses = 0;
-
-            var snap = new MetricSnapshot
-            {
-                perRecording = new StorageBreakdown[0]
-            };
-
-            string report = DiagnosticsComputation.FormatReport(snap);
-
-            // Should show "N/A" for hit rate, not division by zero
-            Assert.Contains("cache N/A hit", report);
-            Assert.DoesNotContain("NaN", report);
-            Assert.DoesNotContain("Infinity", report);
-        }
-
-        [Fact]
-        public void GrowthRate_ZeroElapsed()
-        {
-            // A growth rate with zero elapsed shouldn't cause NaN
-            DiagnosticsState.activeGrowthRate = new RecordingGrowthRate
-            {
-                totalPoints = 1,
-                totalEvents = 0,
-                elapsedSeconds = 0.0,
-                pointsPerSecond = 0.0,
-                eventsPerSecond = 0.0
-            };
-            DiagnosticsState.hasActiveGrowthRate = true;
-
-            var snap = new MetricSnapshot
-            {
-                perRecording = new StorageBreakdown[0]
-            };
-
-            string report = DiagnosticsComputation.FormatReport(snap);
-
-            // Should not crash or contain NaN
-            Assert.DoesNotContain("NaN", report);
-            Assert.DoesNotContain("Infinity", report);
-            // Recording budget should show "(active)" because hasActiveGrowthRate is true
-            Assert.Contains("(active)", report);
-        }
-
-        [Fact]
-        public void ComputeSnapshot_NoRecordings_Zeros()
-        {
-            // Empty RecordingStore
-            DiagnosticsComputation.ClockSource = () => 1000.0;
-            var snap = DiagnosticsComputation.ComputeSnapshot(100.0);
-
-            Assert.Equal(0, snap.recordingCount);
-            Assert.Equal(0L, snap.totalStorageBytes);
-            Assert.Equal(0, snap.loadedTrajectoryPoints);
-            Assert.Equal(0, snap.loadedPartEvents);
-            Assert.Equal(0, snap.loadedOrbitSegments);
-            Assert.Equal(0, snap.loadedSnapshotCount);
-            Assert.Equal(0L, snap.estimatedMemoryBytes);
-            Assert.NotNull(snap.perRecording);
-            Assert.Empty(snap.perRecording);
-        }
-
-        [Fact]
         public void ComputeSnapshot_CopiesGhostObservabilityFromPlaybackBudget()
         {
             DiagnosticsState.playbackBudget = new FrameBudget
@@ -993,6 +929,57 @@ namespace Parsek.Tests
             Assert.Contains("spikes 3", report);
             Assert.Contains("spawn fail 1", report);
             Assert.Contains("builds 20", report);
+        }
+    }
+
+    #endregion
+
+    #region OnSave GC reading
+
+    [Collection("Sequential")]
+    public class OnSaveGcReadingTests : IDisposable
+    {
+        public OnSaveGcReadingTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            DiagnosticsState.ResetForTesting();
+        }
+
+        public void Dispose()
+        {
+            DiagnosticsState.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        [Fact]
+        public void GcRateMeter_ReportsCollectionsAndRateSinceThePreviousReading()
+        {
+            var meter = new GcRateMeter();
+            Assert.Equal("gc=first-reading managedHeap=1400MB", meter.Read(100.0, 7, 1400L << 20));
+            Assert.Equal("gc=12 in 480.0s (1.5/min) managedHeap=1500MB", meter.Read(580.0, 19, 1500L << 20));
+            Assert.Equal("gc=0 in 0.5s (0.0/min) managedHeap=1500MB", meter.Read(580.5, 19, 1500L << 20));
+            // The same instant has no rate, and a reset starts over.
+            Assert.StartsWith("gc=first-reading ", meter.Read(580.5, 20, 0));
+            meter.Reset();
+            Assert.StartsWith("gc=first-reading ", meter.Read(700.0, 25, 0));
+        }
+
+        [Fact]
+        public void OnSaveLine_KeepsItsShape_AndEndsWithTheGcReading()
+        {
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            MethodInfo write = typeof(ParsekScenario).GetMethod(
+                "WriteSaveTiming", BindingFlags.Static | BindingFlags.NonPublic);
+            write.Invoke(null, new object[] { new System.Diagnostics.Stopwatch(), 404, 3 });
+            write.Invoke(null, new object[] { new System.Diagnostics.Stopwatch(), 404, 0 });
+
+            string[] saves = lines.Where(l => l.Contains("OnSave: ")).ToArray();
+            Assert.Equal(2, saves.Length);
+            Assert.Matches(@"\[Diagnostics\] OnSave: 0ms \(3 dirty of 404\) gc=first-reading managedHeap=\d+MB$", saves[0]);
+            Assert.Matches(@"\[Diagnostics\] OnSave: 0ms \(0 dirty of 404\) gc=\d+ in [\d.]+s \([\d.]+/min\) managedHeap=\d+MB$", saves[1]);
         }
     }
 

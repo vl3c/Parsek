@@ -20,6 +20,12 @@ namespace Parsek
 
     internal static partial class GhostMapPresence
     {
+        /// <summary>
+        /// How many times Parsek itself moved the map focus off a ghost whose icon went away. A
+        /// watch compares it between looks, so such a move is not read as the player's pick.
+        /// </summary>
+        internal static int AutomaticMapFocusMoves { get; private set; }
+
         // GHOST-MAP-TEARDOWN-NRE-WHEN-CAMERA-TARGETED. Stock PlanetariumCamera.OnVesselDestroy
         // (and RemoveTarget) retarget to FindNearestTarget() - the nearest celestial body - when
         // the destroyed vessel is the camera target, and SetTarget fires onPlanetariumTargetChange
@@ -108,6 +114,34 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A single ghost map vessel is about to die (a recording's or a chain's own removal): when
+        /// the planetarium camera targets it, move the camera off first, as
+        /// <see cref="RemoveAllGhostVessels"/> does. The camera is parented to its target, so a
+        /// target destroyed under it takes the camera along and every later map call throws (a
+        /// continuation coast handed to the later recording while the map camera sat on the
+        /// earlier ghost, lane FW-22, 2026-12-03). Nothing happens when the camera is elsewhere,
+        /// and nothing on an application quit (covered from <c>ParsekHarmony.OnApplicationQuit</c>).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void RetargetPlanetariumCameraOffDyingGhost(Vessel dying, string reason)
+        {
+            if (dying == null || ParsekProcess.IsApplicationQuitting)
+                return;
+            try
+            {
+                PlanetariumCamera camera = PlanetariumCamera.fetch;
+                MapObject target = camera != null ? camera.target : null;
+                if (target == null || !ReferenceEquals(target.vessel, dying))
+                    return;
+            }
+            catch (Exception)
+            {
+                return;
+            }
+            RetargetPlanetariumCameraOffDyingGhosts(new List<Vessel> { dying }, reason, sceneTeardown: false);
+        }
+
+        /// <summary>
         /// Thin live wrapper over <see cref="DecideCameraRetargetBeforeGhostRemoval"/>: reads the
         /// camera, the active vessel and the bodies, and calls <c>PlanetariumCamera.SetTarget</c>.
         /// Kept out of line so the callers' JIT never touches <c>FlightGlobals</c> /
@@ -190,6 +224,7 @@ namespace Parsek
                 }
 
                 camera.SetTarget(newTarget);
+                AutomaticMapFocusMoves++;
                 ParsekLog.Info(Tag, FormatCameraRetargetLine(
                     choice, dyingTarget.vesselName, dyingTarget.persistentId,
                     newTargetName, reason, sceneTeardown));

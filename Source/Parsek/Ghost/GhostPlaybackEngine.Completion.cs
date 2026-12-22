@@ -17,6 +17,11 @@ namespace Parsek
             if (completedEventFired.Contains(index))
                 return true;
 
+            // A linked old tip (split rule v4 5.4) keeps its Destroyed as commit evidence: its
+            // debris goes on in the chain's later piece, so it has no early end.
+            if (flags.endIsLinkedOldTip)
+                return false;
+
             if (!GhostPlaybackLogic.TryGetEarlyDestroyedDebrisExplosionUT(traj, out double explosionUT))
                 return false;
 
@@ -27,7 +32,12 @@ namespace Parsek
             earlyDestroyedDebrisCompleted.Add(index);
 
             if (ghostActive)
+            {
+                // P9 Y6, owner ruling Q1 (b): debris that dies in the sea splashes instead of exploding.
+                EvaluateGhostSplashAtEnd(index, traj, state, explosionUT,
+                    GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: true);
                 TriggerExplosionIfDestroyed(state, traj, index, ctx.warpRate);
+            }
 
             deferredCompletedEvents.Add(new PlaybackCompletedEvent
             {
@@ -122,6 +132,9 @@ namespace Parsek
                 // stale endpoint side effects.
                 state.anchorRetiredThisFrame = false;
 
+                // A seat dismount kept drawn on this ghost goes at its end, before any hold past it.
+                GhostPlaybackLogic.ReleaseHeldDismountKerbalPart(state, i);
+
                 // Position ghost at the true recording endpoint.
                 PositionGhostAtRecordingEndpoint(i, traj, state);
 
@@ -166,11 +179,34 @@ namespace Parsek
                 // A flag event recorded in the last frame can sit past the final sample.
                 GhostPlaybackLogic.ApplyFlagEventsAtTimelineEnd(state, traj, ctx.currentUT, "flight");
 
-                // Trigger explosion if destroyed
-                TriggerExplosionIfDestroyed(state, traj, i, ctx.warpRate);
+                // P9 Y6: the row's last pose may have its lowest part at the water (a row seam,
+                // a Destroyed ending): the end evaluation, before the explosion, which spares the
+                // parts it finds in the water (owner ruling Q1 b).
+                EvaluateGhostSplashAtEnd(i, traj, state, ResolveRecordingEndpointPlaybackUT(traj),
+                    GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: true,
+                    endIsChainSeam: f.endIsLinkedOldTip);
+
+                // Trigger explosion if destroyed; a linked old tip's end is a chain seam (split
+                // rule v4 5.4): the Destroyed it keeps was a prediction its later flight dropped.
+                if (ShouldPlayEndingEffectsAtPastEnd(f))
+                    TriggerExplosionIfDestroyed(state, traj, i, ctx.warpRate);
+                else
+                    ParsekLog.VerboseRateLimited("Engine", $"past-end-linked-old-tip-{i}",
+                        $"past-end ending effects skipped for ghost #{i} \"{traj?.VesselName}\": linked old tip " +
+                        $"(terminal={traj?.TerminalStateValue?.ToString() ?? "none"} kept as commit evidence; the chain goes on)");
             }
 
             QueuePastEndCompletedEvent(i, traj, f, ctx.currentUT, state, ghostActive, hasPointData);
+        }
+
+        /// <summary>
+        /// Pure: does the past-end path play the ending effects (the Destroyed explosion or quiet
+        /// end) from the row's terminal? Not for a linked old tip (split rule v4 5.4), whose end
+        /// is a chain seam like a version 1 to 3 chain middle's.
+        /// </summary>
+        internal static bool ShouldPlayEndingEffectsAtPastEnd(TrajectoryPlaybackFlags f)
+        {
+            return !f.endIsLinkedOldTip;
         }
 
         /// <summary>
@@ -231,13 +267,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether the slot's ghost is built and out of its first-frame hide. A continuation built this
+        /// frame but still hidden (a relative start) draws nothing yet, so the old ghost is bridged.
+        /// </summary>
+        private bool HasDrawnGhost(int index)
+        {
+            return ghostStates.TryGetValue(index, out GhostPlaybackState state)
+                && HasLoadedGhostVisuals(state) && !state.deferVisibilityUntilPlaybackSync;
+        }
+
+        /// <summary>
         /// The per-trajectory loop's stale past-end cleanup step for one slot: keep a held
         /// ghost, postpone a slot whose completion is still queued (see
         /// <see cref="RunStalePastEndCleanupsAfterCompletionDelivery"/>), otherwise clean up.
         /// </summary>
         private void ApplyStalePastEndCleanupStep(int i, IPlaybackTrajectory traj,
             TrajectoryPlaybackFlags f, double currentUT, GhostPlaybackState state,
-            int chainNextIndex, bool continuationHasActiveGhost)
+            int chainNextIndex, bool continuationIsDrawn)
         {
             if (state == null || !completedEventFired.Contains(i))
                 return;
@@ -248,19 +294,23 @@ namespace Parsek
                 completionFired: true,
                 ghostHeld: IsGhostHeld != null && IsGhostHeld(i),
                 completionPendingDelivery: pendingCompletion != null);
-            if (staleDecision == StalePastEndCleanupDecision.DeferUntilCompletionDelivered)
+            // A watched chain head is held here only because the watch moves to its continuation later
+            // in this frame: ask again after that hand-over (todo SEAM-DOUBLE-GHOST).
+            bool heldByThisFramesSeam = staleDecision == StalePastEndCleanupDecision.KeepHeld
+                && pendingCompletion != null && chainNextIndex >= 0;
+            if (staleDecision == StalePastEndCleanupDecision.DeferUntilCompletionDelivered
+                || heldByThisFramesSeam)
             {
                 staleCleanupsAwaitingCompletionDelivery.Add(new DeferredStaleCleanup
                 {
                     Completion = pendingCompletion,
                     ChainNextIndex = chainNextIndex,
-                    ContinuationHasActiveGhost = continuationHasActiveGhost,
                 });
             }
             else if (staleDecision == StalePastEndCleanupDecision.Destroy)
             {
                 RunStalePastEndCleanup(i, traj, f, currentUT,
-                    chainNextIndex, continuationHasActiveGhost);
+                    chainNextIndex, continuationIsDrawn);
             }
         }
 
@@ -315,8 +365,11 @@ namespace Parsek
                         "Stale past-end cleanup after completion delivery: ghost #"
                         + index.ToString(CultureInfo.InvariantCulture)
                         + " \"" + name + "\" not held by the policy, cleaning up");
+                    // Read now, not in the loop: the old piece's slot usually runs before the new
+                    // piece's, whose ghost is built later in the same frame (todo SEAM-DOUBLE-GHOST).
                     RunStalePastEndCleanup(index, evt.Trajectory, evt.Flags, currentUT,
-                        deferred.ChainNextIndex, deferred.ContinuationHasActiveGhost);
+                        deferred.ChainNextIndex,
+                        deferred.ChainNextIndex >= 0 && HasDrawnGhost(deferred.ChainNextIndex));
                 }
                 else if (decision == StalePastEndCleanupDecision.KeepHeld)
                 {
@@ -347,7 +400,7 @@ namespace Parsek
         /// </summary>
         private void RunStalePastEndCleanup(int i, IPlaybackTrajectory traj,
             TrajectoryPlaybackFlags f, double currentUT,
-            int chainNextIndex, bool continuationHasActiveGhost)
+            int chainNextIndex, bool continuationIsDrawn)
         {
             // === Chain-seam handoff: bridge-hold the head when its
             // chain continuation has not yet activated. Collapses the
@@ -361,7 +414,7 @@ namespace Parsek
                 bridgeOpenedUT = double.NaN;
             ChainBridgeAction bridge = ChainHandoffLogic.DecideBridgeHold(
                 chainNextIndex,
-                continuationHasActiveGhost,
+                continuationIsDrawn,
                 currentUT,
                 bridgeOpenedUT,
                 ChainHandoffLogic.DefaultBridgeMaxSeconds);
@@ -476,7 +529,8 @@ namespace Parsek
             }
 
             if (traj.HasOrbitSegments)
-                positioner.PositionFromOrbit(index, traj, state, traj.OrbitSegments[traj.OrbitSegments.Count - 1].endUT);
+                positioner.PositionFromOrbit(index, traj, state,
+                    traj.OrbitSegments[RecordingEndpointResolver.LastEndingOrbitSegmentIndex(traj.OrbitSegments)].endUT);
         }
 
         /// <summary>
@@ -517,7 +571,7 @@ namespace Parsek
             if (traj?.Points != null && traj.Points.Count > 0)
                 return traj.Points[traj.Points.Count - 1].ut;
             if (traj != null && traj.HasOrbitSegments)
-                return traj.OrbitSegments[traj.OrbitSegments.Count - 1].endUT;
+                return traj.OrbitSegments[RecordingEndpointResolver.LastEndingOrbitSegmentIndex(traj.OrbitSegments)].endUT;
             return traj?.EndUT ?? 0.0;
         }
 

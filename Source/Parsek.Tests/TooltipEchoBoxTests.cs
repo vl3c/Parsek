@@ -1,3 +1,6 @@
+using System;
+using System.IO;
+using System.Text.RegularExpressions;
 using Parsek;
 using Xunit;
 
@@ -78,6 +81,74 @@ namespace Parsek.Tests
             // The clamp applies here too: a bogus count measures the two-line probe,
             // matching what NormalizeLines-fed construction would reserve.
             Assert.Equal("Ay\nAy", TooltipEchoBox.ProbeText(0));
+        }
+
+        // catches: an empty strip painting no box (the Route Trim window's strip went
+        // missing while nothing was hovered), or the strip's wrapped label losing its
+        // fixed height or width options. Every window's strip draws its box always.
+        [Fact]
+        public void WrappedLabel_AlwaysDrawsTheBoxStyle_AtTheFixedHeight()
+        {
+            string draw = ReadDrawBody();
+            int at = draw.IndexOf("text,\n                    wrappedTooltipStyle,", StringComparison.Ordinal);
+            Assert.True(at >= 0, "the wrapped label does not draw wrappedTooltipStyle directly");
+            int close = draw.IndexOf(");", at, StringComparison.Ordinal);
+            string call = draw.Substring(at, close - at);
+            Assert.Contains("GUILayout.Height(fixedStripHeight)", call);
+            Assert.Contains("GUILayout.ExpandWidth(true)", call);
+            Assert.Equal(2, Regex.Matches(draw, @"GUILayout\.Label\(").Count);
+            Assert.DoesNotContain(".background = null", ReadSource());
+        }
+
+        private static string ReadSource()
+        {
+            string root = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
+            string src = File.ReadAllText(Path.Combine(
+                root, "Source", "Parsek", "UI", "TooltipEchoBox.cs"));
+            return Regex.Replace(src, @"//[^\n]*", "").Replace("\r\n", "\n");
+        }
+
+        private static string ReadDrawBody()
+        {
+            string src = ReadSource();
+            int start = src.IndexOf("internal void Draw(", StringComparison.Ordinal);
+            Assert.True(start >= 0, "TooltipEchoBox.Draw not found");
+            int end = src.IndexOf("private float AdvanceScroll(", start, StringComparison.Ordinal);
+            Assert.True(end > start, "TooltipEchoBox.AdvanceScroll not found after Draw");
+            return src.Substring(start, end - start);
+        }
+
+        // catches: the marquee label pinning GUILayout.Width to the measured strip width.
+        // A vertical layout group adds a fixed-width child's margins on top of its own
+        // padding, so the pinned width asked for 8 px (the stock box margins) more than the
+        // window had, and the window grew 8 px on every hover of an overflowing tooltip
+        // (the Missions window's long event-chain hover). The marquee label must stretch
+        // with a zero minimum width instead, so its text never sizes the window.
+        [Fact]
+        public void MarqueeLabel_StretchesWithZeroMinWidth_NeverPinsTheMeasuredWidth()
+        {
+            string root = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
+            string src = File.ReadAllText(Path.Combine(
+                root, "Source", "Parsek", "UI", "TooltipEchoBox.cs"));
+            src = Regex.Replace(src, @"//[^\n]*", "");
+
+            int start = src.IndexOf("internal void Draw(", StringComparison.Ordinal);
+            Assert.True(start >= 0, "TooltipEchoBox.Draw not found");
+            int end = src.IndexOf("private float AdvanceScroll(", start, StringComparison.Ordinal);
+            Assert.True(end > start, "TooltipEchoBox.AdvanceScroll not found after Draw");
+            string draw = src.Substring(start, end - start);
+
+            int marquee = draw.IndexOf("nowrapScrollStyle,", StringComparison.Ordinal);
+            Assert.True(marquee >= 0, "marquee label (nowrapScrollStyle) not found in Draw");
+            int close = draw.IndexOf(");", marquee, StringComparison.Ordinal);
+            string call = draw.Substring(marquee, close - marquee);
+
+            Assert.DoesNotContain("GUILayout.Width(", call);
+            Assert.Contains("GUILayout.ExpandWidth(true)", call);
+            Assert.Contains("GUILayout.MinWidth(0f)", call);
+            Assert.DoesNotContain("GUILayout.Width(", draw);
         }
     }
 }

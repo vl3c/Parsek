@@ -180,6 +180,7 @@ namespace Parsek
             var disposition = SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt(
                 LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard,
                 LedgerOrchestrator.PreserveIrreversibleRestoreAttemptTailsOnDiscard,
+                VesselNameStore.ForgetLegsOfScopedDiscard,
                 out discardReason);
 
             // In-flight (pre-stash) the committed clone is the live activeTree, not
@@ -433,8 +434,24 @@ namespace Parsek
             bool missedSwitchRecoveryActive =
                 host.currentVesselSwitchRecoveryDiagnosticContext.IsRecovery;
 
-            uint activeSessionFocusedPid =
-                scenario.ActiveSwitchSegmentSession?.FocusedVesselPersistentId ?? 0u;
+            // The committed-tree restore may already have continued this vessel in a
+            // resumed-spawn segment before this consume runs (a v1-3 committed row is never
+            // resumed in place, todo COMMITTED-ROW-IMMUTABILITY-GAPS gap 1). That segment is
+            // the restore's own, not an earlier click for the same target: the click adopts
+            // it (TryAdoptResumedSpawnSegmentForIntent), so it must not read as a duplicate.
+            SwitchSegmentSession activeSession = scenario.ActiveSwitchSegmentSession;
+            uint activeSessionFocusedPid = ParsekFlight.ResolveDuplicateGuardFocusedPid(
+                activeSession,
+                host.activeTree?.Id,
+                host.activeTree?.ActiveRecordingId,
+                newPid);
+            if (activeSession != null && activeSessionFocusedPid == 0u)
+            {
+                ParsekLog.Verbose("SwitchIntent",
+                    $"duplicate guard skips the restore's resumed-spawn session: " +
+                    $"sessionId={activeSession.SessionId:D} intentId={marker.IntentId:D} " +
+                    $"focusedPid={newPid} segmentRecId={activeSession.ActiveSegmentRecordingId ?? "<null>"}");
+            }
 
             float currentRealtime = Time.realtimeSinceStartup;
             double currentUT = Planetarium.fetch != null
@@ -519,9 +536,122 @@ namespace Parsek
                 return StartBgMemberContinuationSegment(newVessel, marker, switchUT, sourcePid);
             }
 
+            // Owner ruling Q1b: a vessel whose recording in the live tree already ended in a
+            // prediction (debris time limit, unload, stock deletion) is flown again: the
+            // continuation attaches under that recording, which drops the prediction.
+            if (host.activeTree != null)
+            {
+                string takeoverLeafId = PredictedTakeoverLeaf.ResolveInTree(
+                    host.activeTree, newPid,
+                    newVessel.id != Guid.Empty ? newVessel.id.ToString("N") : null);
+                if (!string.IsNullOrEmpty(takeoverLeafId))
+                {
+                    return StartEndedRecordingTakeoverSegment(
+                        newVessel, marker, switchUT, sourcePid, takeoverLeafId);
+                }
+            }
+
             return StartStandaloneContinuationSegment(newVessel, marker, switchUT, sourcePid,
                 fallthroughFromBgLookup: false,
                 fallthroughReason: null);
+        }
+
+        /// <summary>
+        /// Owner ruling Q1b: drops the predicted ending of the recording a continuation
+        /// segment attaches under, so the parent ends at its last real sample and its ghost
+        /// never plays a predicted fall beside the live vessel or the segment's own ghost.
+        /// </summary>
+        private void DropPredictedEndingOfContinuationParent(
+            string parentRecId, Vessel newVessel, double switchUT, string routeTag)
+        {
+            if (string.IsNullOrEmpty(parentRecId) || host.activeTree?.Recordings == null)
+                return;
+            if (host.activeTree.Recordings.TryGetValue(parentRecId, out Recording parentRec)
+                && parentRec != null)
+            {
+                ParsekFlight.DropPredictedEndingForLiveTakeover(
+                    parentRec, newVessel, switchUT, "SwitchSegment." + routeTag);
+            }
+        }
+
+        /// <summary>
+        /// Owner ruling Q1b route: the focused vessel is no background member of the live
+        /// tree, but the tree holds its ended recording with a predicted ending
+        /// (<see cref="PredictedTakeoverLeaf.ResolveInTree"/>). The prediction
+        /// is dropped and the continuation segment attaches under that recording (as the
+        /// BG-member route does, without the background close: nothing records the vessel).
+        /// Falls through to the standalone route when the attachment is refused.
+        /// </summary>
+        private StockActionIntentConsumeResult StartEndedRecordingTakeoverSegment(
+            Vessel newVessel,
+            StockActionIntentMarker marker,
+            double switchUT,
+            uint sourcePid,
+            string takeoverLeafId)
+        {
+            uint newPid = newVessel.persistentId;
+            var scenario = ParsekScenario.Instance;
+
+            DropPredictedEndingOfContinuationParent(takeoverLeafId, newVessel, switchUT, "ended-recording-takeover");
+
+            Guid sessionId = Guid.NewGuid();
+            string newRecordingId = Guid.NewGuid().ToString("D", CultureInfo.InvariantCulture);
+            string newBranchPointId = Guid.NewGuid().ToString("D", CultureInfo.InvariantCulture);
+            string priorActiveRecordingId = host.activeTree.ActiveRecordingId;
+
+            var creation = SwitchSegmentBuilder.CreateSwitchContinuationSegment(
+                host.activeTree,
+                takeoverLeafId,
+                newPid,
+                newVessel.vesselName ?? "Unknown",
+                switchUT,
+                ParsekFlight.MapIntentActionToEntryReason(marker.Action),
+                marker.IntentId,
+                sessionId,
+                newRecordingId,
+                newBranchPointId,
+                ut => ParsekFlight.BuildSwitchSegmentBoundaryPoint(newVessel, ut),
+                sourcePid);
+
+            if (!creation.Created)
+            {
+                ParsekLog.Warn("SwitchSegment",
+                    $"ended-recording-takeover-refused-start-standalone " +
+                    $"failureReason={creation.FailureReason ?? "<null>"} " +
+                    $"takeoverRecId={takeoverLeafId} focusedPid={newPid} intentId={marker.IntentId:D}");
+                return StartStandaloneContinuationSegment(newVessel, marker, switchUT,
+                    sourcePid, fallthroughFromBgLookup: false,
+                    fallthroughReason: "ended-recording-takeover-refused");
+            }
+
+            host.activeTree.BackgroundMap?.Remove(newPid);
+
+            BindLiveRecorderToSwitchSegment(
+                newVessel, priorActiveRecordingId, newRecordingId,
+                routeTag: "ended-recording-takeover", switchUT: switchUT);
+
+            ArmSwitchSegmentSessionForRoute(
+                marker, sessionId, host.activeTree.Id, takeoverLeafId,
+                newRecordingId, switchUT, newPid, sourcePid,
+                committedTreeId: null,
+                entryRoute: SwitchSegmentEntryRoute.StartedEndedRecordingTakeover);
+
+            scenario.ClearStockActionIntent("consumed-into-segment");
+
+            ParsekLog.Info("SwitchSegment",
+                $"route=ended-recording-takeover intentId={marker.IntentId:D} " +
+                $"sessionId={sessionId:D} treeId={host.activeTree.Id ?? "<null>"} " +
+                $"parentRecId={takeoverLeafId} segmentRecId={newRecordingId} " +
+                $"sourcePid={sourcePid} focusedPid={newPid}");
+
+            return new StockActionIntentConsumeResult
+            {
+                Route = SwitchSegmentEntryRoute.StartedEndedRecordingTakeover,
+                NewRecordingId = newRecordingId,
+                NewBranchPointId = newBranchPointId,
+                SessionId = sessionId,
+                DiagnosticReason = "consumed-into-segment",
+            };
         }
 
         /// <summary>
@@ -659,6 +789,7 @@ namespace Parsek
                 == SwitchContinuationParentStatus.UniqueTerminalLeafFound
                     ? resolution.TerminalLeafRecordingId
                     : null;
+            DropPredictedEndingOfContinuationParent(parentRecId, newVessel, switchUT, "committed-spawned-clone");
 
             Guid sessionId = Guid.NewGuid();
             string newRecordingId = Guid.NewGuid().ToString("D",
@@ -882,6 +1013,12 @@ namespace Parsek
                     fallthroughReason: "pid-collision");
             }
 
+            // Owner ruling Q1b: a predicted ending the member already carries is dropped
+            // before the flush appends the boundary sample, so it never overlaps the
+            // continuation.
+            ParsekFlight.DropPredictedEndingForLiveTakeover(
+                bgRec, newVessel, switchUT, "SwitchSegment.BgMemberContinuation");
+
             // 2. Plan §"Segment Creation" step 2: close+flush BG parent at switchUT.
             // The public OnVesselRemovedFromBackground samples the current UT
             // internally; that is acceptable here because consume runs in the
@@ -1041,8 +1178,8 @@ namespace Parsek
                     // it. This site is the only background close that knows the
                     // vessel is alive (the player just switched TO it), so a
                     // PREDICTED Destroyed from a ballistic-extrapolator cache must
-                    // be vetoed here — the scoping clamp pulls it back to switchUT,
-                    // so the applier's RejectedTerminalBeforeLastSample guard cannot.
+                    // be vetoed here: its terminal UT is at or after switchUT, so the
+                    // applier's RejectedTerminalBeforeLastSample guard cannot.
                     TerminalState? cacheTerminal;
                     host.backgroundRecorder.TryPeekFinalizationCacheTerminalForBackgroundEnd(
                         bgRec, focusedPid, switchUT, out cacheTerminal);
@@ -1071,6 +1208,10 @@ namespace Parsek
                                 allowStale: true,
                                 requireDestroyedTerminal: false,
                                 confirmedDestroyed: false,
+                                // The vessel goes on in the continuation segment, so a
+                                // predicted Landed / Splashed tail past switchUT would
+                                // overlap it: end this recording at the switch.
+                                retainPredictedTailPastEnd: false,
                                 out cacheResult))
                         {
                             source = "cache";
@@ -1340,6 +1481,32 @@ namespace Parsek
         /// recording keeps its accumulated samples and the new continuation
         /// starts clean.</para>
         /// </summary>
+        /// <summary>
+        /// Pure: is a live recorder bound to the parent across an unrecorded gap? Its first
+        /// buffered sample starts more than <see cref="ParsekFlight.ResumeInPlaceMaxGapSeconds"/>
+        /// after the parent's end (a restore that resumed the parent at the switch). A recorder
+        /// that has been sampling the parent since its end (or flushed into it) is contiguous.
+        /// </summary>
+        internal static bool ShouldDropPriorRecorderAcrossGap(double priorEndUT, double bufferedStartUT)
+        {
+            return !double.IsNaN(bufferedStartUT)
+                && ParsekFlight.IsResumeAcrossRecordingGap(priorEndUT, bufferedStartUT, out _);
+        }
+
+        /// <summary>The UT of a recorder's earliest buffered point or orbit segment, NaN when it holds none.</summary>
+        private static double FirstBufferedSampleUT(FlightRecorder recorder)
+        {
+            double first = double.NaN;
+            if (recorder == null)
+                return first;
+            if (recorder.Recording != null && recorder.Recording.Count > 0)
+                first = recorder.Recording[0].ut;
+            if (recorder.OrbitSegments != null && recorder.OrbitSegments.Count > 0
+                && (double.IsNaN(first) || recorder.OrbitSegments[0].startUT < first))
+                first = recorder.OrbitSegments[0].startUT;
+            return first;
+        }
+
         internal bool BindLiveRecorderToSwitchSegment(
             Vessel newVessel,
             string priorActiveRecordingId,
@@ -1357,6 +1524,27 @@ namespace Parsek
                 return false;
             }
 
+            // Never drop one (owner ruling 2026-11-18): branch what is pending off the prior
+            // recording before the new segment's recorder starts. CreateSwitchContinuationSegment
+            // already advanced tree.ActiveRecordingId to the new segment, so the flush runs
+            // under the same synchronous swap-back as the recorder flush below (the window's
+            // separations came off the prior recording, never off the new segment).
+            string activeIdBeforeSplitFlush = host.activeTree.ActiveRecordingId;
+            bool swapForSplitFlush = !string.IsNullOrEmpty(priorActiveRecordingId)
+                && !string.Equals(priorActiveRecordingId, activeIdBeforeSplitFlush, StringComparison.Ordinal);
+            try
+            {
+                if (swapForSplitFlush)
+                    host.activeTree.ActiveRecordingId = priorActiveRecordingId;
+                host.SplitBrancher.FlushPendingSplits(
+                    "BindLiveRecorderToSwitchSegment:" + routeTag, newVessel.persistentId);
+            }
+            finally
+            {
+                if (swapForSplitFlush)
+                    host.activeTree.ActiveRecordingId = activeIdBeforeSplitFlush;
+            }
+
             // If a prior recorder is live and bound to a different recording
             // (e.g. OnFlightReady's TryRestoreCommittedTreeForSpawnedActiveVessel
             // bound it to the parent leaf), flush it into the prior recording
@@ -1372,7 +1560,31 @@ namespace Parsek
             // (including the recorder's own sampling loop). If you need async
             // work in the flush, capture the prior id into a local, do the
             // async, then re-acquire the tree state and recompute the swap.
+            double priorEndUT = double.NaN;
+            double bufferedStartUT = double.NaN;
             if (host.recorder != null && host.recorder.IsRecording
+                && !string.IsNullOrEmpty(priorActiveRecordingId)
+                && !string.Equals(priorActiveRecordingId, newRecordingId, StringComparison.Ordinal)
+                && host.activeTree.Recordings.TryGetValue(priorActiveRecordingId, out Recording priorRec)
+                && priorRec != null)
+            {
+                priorEndUT = priorRec.EndUT;
+                bufferedStartUT = FirstBufferedSampleUT(host.recorder);
+            }
+            if (ShouldDropPriorRecorderAcrossGap(priorEndUT, bufferedStartUT))
+            {
+                // The prior recorder was bound to the parent by a restore at the switch, after
+                // the vessel coasted unrecorded: its samples belong to the new segment's time,
+                // and flushed into the parent they would bridge the gap by interpolation.
+                ParsekLog.Info("SwitchSegment", string.Format(CultureInfo.InvariantCulture,
+                    "recorder-prior-dropped-across-gap route={0} priorRecordingId={1} newRecordingId={2} " +
+                    "priorEndUT={3:F1} bufferedStartUT={4:F1} vesselPid={5}",
+                    routeTag, priorActiveRecordingId, newRecordingId, priorEndUT, bufferedStartUT,
+                    newVessel.persistentId));
+                host.recorder.IsRecording = false;
+                host.recorder = null;
+            }
+            else if (host.recorder != null && host.recorder.IsRecording
                 && !string.IsNullOrEmpty(priorActiveRecordingId)
                 && !string.Equals(priorActiveRecordingId, newRecordingId,
                     StringComparison.Ordinal))
@@ -1466,7 +1678,7 @@ namespace Parsek
         {
             if (host.committedSpawnedRestoreSuppressedPid != 0)
             {
-                Vessel suppressionActiveVessel = FlightGlobals.ActiveVessel;
+                Vessel suppressionActiveVessel = FarWatchPlayerVessel.Resolve();
                 ParsekFlight.TickCommittedSpawnedRestoreSuppression(
                     ref host.committedSpawnedRestoreSuppressedPid,
                     suppressionActiveVessel != null ? suppressionActiveVessel.persistentId : 0u,
@@ -1534,7 +1746,7 @@ namespace Parsek
                 return;
             }
 
-            if (GhostMapPresence.IsGhostMapVessel(activeVesselPid)) return;
+            if (GhostMapPresence.IsGhostOrDroneVessel(activeVesselPid)) return;
 
             var recoveryDiagnosticContext = new ParsekFlight.MissedVesselSwitchRecoveryDiagnosticContext
             {

@@ -1048,7 +1048,9 @@ namespace Parsek.Tests
                     break;
                 // VesselRecovered: the recovered vessel's name and pid are the row's
                 // payload; its RecordingId (the owner) comes from the skeleton.
+                // VesselTerminated carries the same payload for a terminated vessel.
                 case GameActionType.VesselRecovered:
+                case GameActionType.VesselTerminated:
                     action.RecoveredVesselName = "Vessel " + rng.Next(0, 8).ToString(IC);
                     action.RecoveredVesselPid = (uint)rng.Next(1, 1000000);
                     break;
@@ -1060,6 +1062,16 @@ namespace Parsek.Tests
                     break;
                 // ResourceScanUnlocked: the scanned body (and biome, for a surface scan)
                 // is the row's whole payload.
+                // MilestoneKindAchieved: a milestone id and the kind are the row's whole payload.
+                // MilestoneRecordReached: a world record id and the unpaid value.
+                case GameActionType.MilestoneRecordReached:
+                    action.MilestoneId = rng.Next(0, 2) == 0 ? "RecordsDepth" : "RecordsSpeed";
+                    action.MilestoneRecordReach = 0.5 + rng.Next(0, 4);
+                    break;
+                case GameActionType.MilestoneKindAchieved:
+                    action.MilestoneId = rng.Next(0, 2) == 0 ? "Mun/Flyby" : "Kerbin/Orbit";
+                    action.MilestoneKind = rng.Next(0, 2) == 0 ? "manned" : "unmanned";
+                    break;
                 case GameActionType.ResourceScanUnlocked:
                     action.ScanBodyName = rng.Next(0, 2) == 0 ? "Mun" : "Minmus";
                     action.ScanBiomeName = rng.Next(0, 2) == 0 ? null : "Highlands";

@@ -57,6 +57,44 @@ namespace Parsek.Reaim
         // arrivals, station docks, Drop mode, unsupported destinations, and declined trigger shapes.
         public bool ArrivalRestitchEligible;
 
+        // Orbit-arrival turn (todo REAIM-SOI-EDGE-ARRIVAL-JUMP): stamped by MissionLoopUnitBuilder
+        // when the transfer member's arrival STAYS IN ORBIT at the target and nothing else of the
+        // unit lives in the destination system after the arrival (OrbitArrivalTurn.DecideEligibility).
+        // When set, ReaimPlaybackResolver solves each window's heliocentric leg to the target's SOI
+        // shell and turns the recorded arrival chain about the target's spin axis to meet it.
+        // Separate from ArrivalRestitchEligible (that flag means "the descent trigger engaged").
+        // Default false => today's look (transfer to the target's centre, the jump at the seam).
+        public bool OrbitArrivalTurnEligible;
+
+        // The first failing eligibility reason when OrbitArrivalTurnEligible is false after the
+        // stamp ran (null when it never ran). Diagnostic only.
+        public string OrbitArrivalTurnDecline;
+
+        // Landing arrival turn (W1 landings PR E1, OrbitArrivalTurn.DecideLandingEligibility):
+        // stamped by MissionLoopUnitBuilder when a looped DIRECT landing may turn its arrival by
+        // psi_N and wait psi_N / 360 of a target day longer at the SOI edge, so the body-fixed
+        // descent lands on its recorded spot. When set, ReaimPlaybackResolver solves the SOI shell
+        // like an orbit arrival and the unit carries an ArrivalTurnSource reading the same window
+        // answer. Exclusive with OrbitArrivalTurnEligible (that one refuses a landing). Default
+        // false => today's look (the arrival hold alone, on the recorded spot).
+        public bool LandingTurnEligible;
+
+        // The first failing reason when LandingTurnEligible is false after the stamp ran (null
+        // when it never ran). Diagnostic only.
+        public string LandingTurnDecline;
+
+        // The loop riders (dropped stages) of a landing-turn plan whose orbit pieces on the target
+        // follow the ship (OrbitArrivalTurn.ClassifyLandingRider, todo
+        // REAIM-LANDING-DROPPED-STAGE-TURN); null or empty when none or not eligible. Carried to the
+        // unit's ArrivalTurnSource. Not in the window digest: a rider moves no clock and no solve.
+        public string[] LandingTurnRiderIds;
+
+        // The later pieces of the transfer member's vessel line at the target (W1 step D, todo
+        // REAIM-LATER-PIECE-TURN; OrbitArrivalTurn.IdentifyLaterPieces) and whether their use's switch
+        // is on for this unit; null when the plan never reached the turn decisions. Not in the window
+        // digest: with the switch off it moves no clock and no solve.
+        public LaterPieceSet LaterPieces;
+
         internal static ReaimMissionPlan Unsupported(string launchBody, string reason)
         {
             return new ReaimMissionPlan { Supported = false, LaunchBody = launchBody, Reason = reason };

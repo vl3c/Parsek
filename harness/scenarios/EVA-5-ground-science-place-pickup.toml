@@ -64,6 +64,14 @@ id = "EVA-5-ground-science-place-pickup"
 # least two full cycles and the member's whole window in the first (spawn + Placed apply at
 # ~1.8 s, Removed apply at ~2.3 s, retire at ~7.3 s). Re-pinned, not yet re-flown.
 #
+# THE HELD PART (2026-12-13, todo EVA-HELD-PART-INVISIBLE-ON-GHOST, design
+# docs/parsek-flight-recorder-design.md section 4.14). holdSeconds=2 keeps stock's placement
+# preview up for 2 s of real time before the confirm press, so the kerbal visibly holds the
+# seismometer. The recorder writes the hold as HeldPartPose events on the KERBAL's recording
+# (`Held part: start ... src=inventory`, then `released ... reason=let-go` at the placement),
+# and the replay builds the part's meshes on the kerbal's ghost and shows them while the
+# playhead is inside the hold (`[GhostHeldPart] Held part built` / `Held part shown`).
+#
 # SPAWN AT END is not witnessed here: this member is picked up (Disassembled, never spawned),
 # and a part left on the pad would be retired by the KSC exclusion zone rather than spawned.
 # The still-placed spawnable-leaf answer is pinned headlessly (GroundPartPlacementTests); the
@@ -92,7 +100,7 @@ steps = [
   { cmd = "StartRecording",                                                       expect = "OK" },
   { cmd = "MissionMark",      args = { label = "eva5 exit" },                     expect = "OK" },
   { cmd = "EvaExit",          args = { release = "true" },                        expect = "OK", budget = 120 },
-  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedSeismicSensor", faceAway = "true" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedSeismicSensor", faceAway = "true", holdSeconds = "2" }, expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "pickup", part = "DeployedSeismicSensor" }, expect = "OK", budget = 120 },
   { cmd = "EvaBoard",                                                             expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                        expect = "OK" },
@@ -151,11 +159,18 @@ required  = [
   "Ground part placed: tree member created [^\\r\\n]*rec=([0-9a-f]+) [\\s\\S]*startloopplayback complete:[\\s\\S]*phase=MeshSpawned rec=\\S+ recId=\\1 [^\\r\\n]*reason=ghost-created",
   "Ground part placed: tree member created [^\\r\\n]*partPid=([0-9]+) [\\s\\S]*startloopplayback complete:[\\s\\S]*\\[GhostPartEvents\\] apply family=InventoryPartPlaced surface=inventory rec=[0-9]+ pid=\\1 applied=1 skipped=0 reason=applied",
   "Ground part placed: tree member created [^\\r\\n]*partPid=([0-9]+) [\\s\\S]*startloopplayback complete:[\\s\\S]*\\[GhostPartEvents\\] apply family=InventoryPartRemoved surface=inventory rec=[0-9]+ pid=\\1 applied=1 skipped=0 reason=applied",
+  # THE HELD PART: recorded while the preview is up, released at the placement, and drawn on
+  # the kerbal's ghost in the replay.
+  "Held part: start part='DeployedSeismicSensor' variant='[^'\\r\\n]*' src=inventory kerbal='Jebediah Kerman'",
+  "Held part: released part='DeployedSeismicSensor' src=inventory reason=let-go samples=[1-9]",
+  "startloopplayback complete:[\\s\\S]*\\[GhostHeldPart\\] Held part built: [^\\r\\n]*part='DeployedSeismicSensor' [^\\r\\n]*meshes=[1-9]",
+  "startloopplayback complete:[\\s\\S]*\\[GhostHeldPart\\] Held part shown: [^\\r\\n]*part='DeployedSeismicSensor' src=inventory",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "evagroundscience failed",
   "evagroundscience refused",
+  "Held part not drawn",
   "Ground part placement not recorded",
   "Ground part placement dropped",
   # ONE Removed capture per pick-up.

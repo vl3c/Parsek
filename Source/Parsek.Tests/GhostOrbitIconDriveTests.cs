@@ -210,8 +210,9 @@ namespace Parsek.Tests
             Assert.Equal(arcEndRaw, GhostMapPresence.MapLiveUTToEffUT(endUTShifted, shift));
         }
 
-        // --- state-vector transition: the drive patch must DEFER (return true) for a
-        //     state-vector-reseeded ghost, so stock propagates the shifted-epoch orbit at live UT ---
+        // --- state-vector transition: the drive patch must DEFER to live-UT propagation for a
+        //     state-vector-reseeded ghost (since step 6 it propagates at the live clock itself
+        //     instead of returning true, so a NaN result can never reach stock's driver removal) ---
 
         [Fact]
         public void DrivePatchGate_StaleLoopShiftedSegmentBounds_WouldEngage()
@@ -242,8 +243,10 @@ namespace Parsek.Tests
             // before reseeding the shifted-epoch state-vector orbit. With the dicts cleared,
             // TryGetVisibleOrbitBoundsForGhostVessel returns false (no loop-shifted entry, no stored
             // bounds, no covering OrbitSegment for an unmapped pid), so GhostOrbitIconDrivePatch
-            // returns true and defers to stock's live-UT propagation of the shifted-epoch orbit
-            // (the correct state-vector behavior in BOTH the flight map and the Tracking Station).
+            // takes its no-bounds path, the live-UT propagation of the shifted-epoch orbit (the
+            // correct state-vector behavior in BOTH the flight map and the Tracking Station).
+            // Flipped by step 6: that path used to return true to stock; it now runs the same
+            // propagation in DriveAtLiveClock and keeps the last pose on a non-finite result.
             const uint pid = 4242u;
             GhostMapPresence.ghostOrbitBounds[pid] = (950.0, 1050.0);
             GhostMapPresence.ghostOrbitLoopShiftedPids.Add(pid);

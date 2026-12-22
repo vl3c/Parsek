@@ -28,9 +28,9 @@ namespace Parsek
                 {
                     string vesselName = traj.VesselName ?? "Unknown";
                     string branchRecId = traj.RecordingId ?? string.Empty;
-                    ParsekLog.VerboseRateLimited("Engine", "pending-playback-branch-1-" + branchRecId,
-                        FormattableString.Invariant(
-                            $"Pending playback interpolation: vessel='{vesselName}' UT={playbackUT:F1} surface track section active, skipping orbit precedence"),
+                    ParsekLog.VerboseRateLimited("Engine", $"pending-playback-branch-1-{branchRecId}",
+                        CultureInfo.InvariantCulture,
+                        $"Pending playback interpolation: vessel='{vesselName}' UT={playbackUT:F1} surface track section active, skipping orbit precedence",
                         2.0);
                 }
 
@@ -38,9 +38,9 @@ namespace Parsek
                 {
                     string vesselName = traj.VesselName ?? "Unknown";
                     string branchRecId = traj.RecordingId ?? string.Empty;
-                    ParsekLog.VerboseRateLimited("Engine", "pending-playback-branch-2-" + branchRecId,
-                        FormattableString.Invariant(
-                            $"Pending playback interpolation: vessel='{vesselName}' UT={playbackUT:F1} skipping orbit precedence: authored-frame gap body-fixed primary available"),
+                    ParsekLog.VerboseRateLimited("Engine", $"pending-playback-branch-2-{branchRecId}",
+                        CultureInfo.InvariantCulture,
+                        $"Pending playback interpolation: vessel='{vesselName}' UT={playbackUT:F1} skipping orbit precedence: authored-frame gap body-fixed primary available",
                         2.0);
                 }
 
@@ -71,9 +71,9 @@ namespace Parsek
                 {
                     string vesselName = traj.VesselName ?? "Unknown";
                     string branchRecId = traj.RecordingId ?? string.Empty;
-                    ParsekLog.VerboseRateLimited("Engine", "pending-playback-branch-3-" + branchRecId,
-                        FormattableString.Invariant(
-                            $"Pending playback interpolation: vessel='{vesselName}' UT={playbackUT:F1} relative section active with no body-fixed primary, skipping flat relative point metadata"),
+                    ParsekLog.VerboseRateLimited("Engine", $"pending-playback-branch-3-{branchRecId}",
+                        CultureInfo.InvariantCulture,
+                        $"Pending playback interpolation: vessel='{vesselName}' UT={playbackUT:F1} relative section active with no body-fixed primary, skipping flat relative point metadata",
                         2.0);
                 }
             }
@@ -237,9 +237,9 @@ namespace Parsek
             string vesselName = traj?.VesselName ?? "Unknown";
             string bodyName = result.bodyName ?? "(null)";
             string recId = traj?.RecordingId ?? string.Empty;
-            ParsekLog.VerboseRateLimited("Engine", "pending-playback-interp-" + recId + "-" + source,
-                FormattableString.Invariant(
-                    $"Pending playback interpolation: vessel='{vesselName}' UT={playbackUT:F1} resolved from {source} body='{bodyName}' altitude={result.altitude:F1}"),
+            ParsekLog.VerboseRateLimited("Engine", $"pending-playback-interp-{recId}-{source}",
+                CultureInfo.InvariantCulture,
+                $"Pending playback interpolation: vessel='{vesselName}' UT={playbackUT:F1} resolved from {source} body='{bodyName}' altitude={result.altitude:F1}",
                 2.0);
             return true;
         }
@@ -249,9 +249,9 @@ namespace Parsek
         {
             string vesselName = traj?.VesselName ?? "Unknown";
             string recId = traj?.RecordingId ?? string.Empty;
-            ParsekLog.VerboseRateLimited("Engine", "pending-playback-interp-unres-" + recId + "-" + reason,
-                FormattableString.Invariant(
-                    $"Pending playback interpolation: vessel='{vesselName}' UT={playbackUT:F1} unresolved ({reason})"),
+            ParsekLog.VerboseRateLimited("Engine", $"pending-playback-interp-unres-{recId}-{reason}",
+                CultureInfo.InvariantCulture,
+                $"Pending playback interpolation: vessel='{vesselName}' UT={playbackUT:F1} unresolved ({reason})",
                 2.0);
             return false;
         }

@@ -153,7 +153,10 @@ namespace Parsek
                     continue; // never kill the active Re-Fly target's own vessel
                 }
 
-                bool destroyedTerminal = rec.TerminalStateValue == TerminalState.Destroyed;
+                // A linked old tip's Destroyed (split rule v4 5.4) is commit evidence: its vessel
+                // went on in the chain's later piece, whose own ending decides.
+                bool destroyedTerminal = rec.TerminalStateValue == TerminalState.Destroyed
+                    && !LinkedOldTip.Is(rec, markerTree.Recordings.Values);
                 bool inSuppressedSubtree = suppressedSet != null
                     && !string.IsNullOrEmpty(rec.RecordingId)
                     && suppressedSet.Contains(rec.RecordingId);
@@ -641,6 +644,8 @@ namespace Parsek
                 var v = killTargets[i];
                 if (v == null) continue;
                 string name = v.vesselName ?? "<unnamed>";
+                // Stock contracts must not read the strip as the vessel being lost.
+                ParsekRemovalContractGuard.NoteRemoval(v, v.id, v.persistentId, "Re-Fly debris strip");
                 try
                 {
                     using (SuppressionGuard.Crew())
@@ -652,6 +657,8 @@ namespace Parsek
                 }
                 catch (Exception ex)
                 {
+                    ParsekRemovalContractGuard.OnRemovalFailed(
+                        v, v.state == Vessel.State.DEAD, v.persistentId, "Re-Fly debris strip");
                     ParsekLog.Warn(InvokeTag,
                         $"Strip post-supplement: Die() threw for v={v.persistentId} " +
                         $"name='{name}': {ex.Message}");

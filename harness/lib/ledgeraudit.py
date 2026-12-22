@@ -117,6 +117,7 @@ SRC_SCENARIO_SPLIT = (
     "ParsekScenario.InertPassthrough.cs",
     "ParsekScenario.LoadLedgerRecalc.cs",
     "ParsekScenario.LoadSteps.cs",
+    "ParsekScenario.OffTimeline.cs",
     "ParsekScenario.QuickloadDiscard.cs",
     "ParsekScenario.RewindLoad.cs",
     "ParsekScenario.RewindStaging.cs",
@@ -126,22 +127,27 @@ SRC_SCENARIO_SPLIT = (
     "ParsekScenario.TestBatchReconcile.cs",
     "ParsekScenario.TreeLoad.cs",
     "ParsekScenario.TreeRestore.cs",
+    "ParsekScenario.UninstallGap.cs",
     "ParsekScenario.VesselLifecycle.cs",
     "ParsekScenario.VesselStrip.cs",
 )
 SRC_SCENARIO_OTHER = (
+    "ParsekScenario.ChainHeadRepair.cs",
     "ParsekScenario.DiscardedFlightRestore.cs",
     "ParsekScenario.HydrationRepair.cs",
     "ParsekScenario.InSessionHandoff.cs",
     "ParsekScenario.LoadDroppedRecordings.cs",
     "ParsekScenario.RemovedReplayFlags.cs",
+    "ParsekScenario.RestoredWorldCarry.cs",
     "ParsekScenario.RevertLedgerSnapshot.cs",
     "ParsekScenario.RewindVesselHold.cs",
     "ParsekScenario.SessionReset.cs",
     "ParsekScenario.Trim.cs",
+    "ParsekScenario.UnrecordedWorldVessels.cs",
 )
 SRC_TERMINAL_ORBIT = "Source/Parsek/Controllers/ParsekFlight.TerminalOrbit.cs"
 SRC_FLIGHT_TREE_RESTORE = "Source/Parsek/Controllers/ParsekFlight.TreeRestore.cs"
+SRC_FLIGHT_RECORDER_SESSION = "Source/Parsek/Controllers/ParsekFlight.RecorderSession.cs"
 SRC_CONCLUSION = "Source/Parsek/Rewind/ReFlyConclusionRoute.cs"
 SRC_DOMINANCE = "Source/Parsek/Rewind/ReFlyMergeDominance.cs"
 SRC_CHAIN_WALKER = "Source/Parsek/Ghost/GhostChainWalker.cs"
@@ -195,6 +201,10 @@ LIT_COMMIT_FULL = "Commit ledger walk: full replay (cutoffUT=null), live clock n
 # The C# line continues with a non-ASCII dash before " reason="; key on the ASCII head.
 LIT_CURRENT_FULL = "Current-timeline recalc: full replay (cutoffUT=null) "
 LIT_INPUT_SUMMARY = "RecalculateAndPatch: actionsTotal="
+# A flight clock walk in a Mission Rewatch visit runs with its Verbose lines off, so its
+# input summary and drawdown-guard boundaries are missing; these Info lines bound it.
+LIT_QUIET_WALK_START = "Mission Rewatch visit: ledger walk starts reason="
+LIT_QUIET_WALK_END = "Mission Rewatch visit: ledger walk ended reason="
 # The revert follow-up walk (ParsekScenario.ApplyBudgetDeductionWhenReady): the
 # singletons line opens it on every build; the fixed build adds its own decision line.
 LIT_BUDGET_READY = "ApplyBudgetDeduction: singletons ready after "
@@ -270,6 +280,8 @@ SOURCE_ANCHORS: Tuple[Tuple[str, str, str], ...] = (
     ("walk-past-clock", SRC_ORCHESTRATOR, LIT_COMMIT_FULL),
     ("walk-past-clock", SRC_ORCHESTRATOR, LIT_CURRENT_FULL),
     ("walk-past-clock", SRC_ORCHESTRATOR, LIT_INPUT_SUMMARY),
+    ("walk-past-clock", SRC_FLIGHT_RECORDER_SESSION, LIT_QUIET_WALK_START),
+    ("walk-past-clock", SRC_FLIGHT_RECORDER_SESSION, LIT_QUIET_WALK_END),
     ("walk-past-clock", SRC_SCENARIO, LIT_BUDGET_READY),
     ("walk-past-clock", SRC_SCENARIO, LIT_REVERT_BUDGET),
     ("walk-past-clock", SRC_SCENARIO, LIT_BUDGET_DONE),
@@ -363,7 +375,8 @@ GAME_ACTION_TYPES: Dict[int, str] = {
     31: "KerbalExperience", 32: "StrategyScienceDebit", 33: "StrategyScienceCredit",
     34: "KerbalRecovered", 35: "VesselRecovered", 36: "RouteHeld",
     37: "ResourceScanUnlocked", 38: "ScienceLabEarning", 39: "StockPoolAdjustment",
-    40: "ContractParameterComplete", 41: "KerbalDismissal", 42: "VesselEnded",
+    40: "ContractParameterComplete", 41: "KerbalDismissal", 42: "VesselTerminated",
+    43: "MilestoneKindAchieved", 44: "MilestoneRecordReached", 45: "VesselEnded",
 }
 SEED_ACTION_TYPES = frozenset((20, 21, 22))
 
@@ -1256,7 +1269,14 @@ def split_patch_walks(recs: Sequence[Rec]) -> List[Dict]:
     ``RecalculateAndPatch: deferred KSP state patch (``, or ``patched`` at the
     ``drawdown-guard authoritativeReduction=`` line, after which every
     ``Patch<Pool>: a -> b`` line belongs to it until the next walk boundary (a
-    decision, an input summary, a guard / deferred line, a milestones reset)."""
+    decision, an input summary, a guard / deferred line, a milestones reset).
+
+    A flight clock walk in a Mission Rewatch visit writes no Verbose line, so none of
+    those boundaries; its Info ``Mission Rewatch visit: ledger walk starts reason=`` line
+    closes the unit before it and opens a ``rewatch-quiet`` unit that takes the walk's
+    patch lines, and its ``... ended reason=`` line closes it. Such a walk cuts at the
+    flight clock (a crossed row, a warp exit) or, for a crew hold release, cuts when rows
+    lie ahead, so it reads AHEAD_NONE."""
     units: List[Dict] = []
     cur: Optional[Dict] = None
     window = 0  # count of ``Load classified`` lines seen: the load each unit belongs to
@@ -1290,6 +1310,12 @@ def split_patch_walks(recs: Sequence[Rec]) -> List[Dict]:
             if cur is not None and cur["state"] == "await" and cur["input"] is None:
                 cur["input"] = r
                 cur["cutoff"] = cutoff
+                val = _num(cutoff)
+                if cur["ahead"] == AHEAD_UNKNOWN and val is not None and val < HORIZON_CUTOFF:
+                    # The walk the decision chose cut at a clock after all (the boot load's
+                    # walk at the loaded save's clock, REPUTATION-UNCUT-WALK-WRITES-FUTURE).
+                    cur["ahead"] = AHEAD_NONE
+                    cur["why"] = cur["why"] + "; its walk cut at cutoffUT=%s" % cutoff
                 continue
             close()
             val = _num(cutoff)
@@ -1302,6 +1328,19 @@ def split_patch_walks(recs: Sequence[Rec]) -> List[Dict]:
                           "cutoffUT=null with no decision line before it", cutoff)
             else:
                 cur = new(r, "cutoff", AHEAD_NONE, "cutoffUT=%s" % cutoff, cutoff)
+            continue
+        if r.sub == "LedgerOrchestrator" and r.msg.startswith(LIT_QUIET_WALK_START):
+            close()
+            reason = r.msg[len(LIT_QUIET_WALK_START):].split(" ", 1)[0]
+            cur = new(r, "rewatch-quiet", AHEAD_NONE,
+                      "Mission Rewatch visit walk reason=%s (cuts at the flight clock; its "
+                      "Verbose lines are off)" % reason, state="patch")
+            cur["outcome"] = "patched"
+            continue
+        if r.sub == "LedgerOrchestrator" and r.msg.startswith(LIT_QUIET_WALK_END):
+            if cur is not None and cur["kind"] == "rewatch-quiet":
+                close()
+                cur = None
             continue
         if r.sub == "Scenario" and r.msg.startswith(LIT_BUDGET_DONE):
             # The singletons line opened a revert walk that does not run.

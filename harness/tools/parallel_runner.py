@@ -68,6 +68,7 @@ for _p in (LIB_DIR, PROVISION_DIR):
 
 import hlib  # noqa: E402
 import machinelock  # noqa: E402
+import leaseio  # noqa: E402  (a live copy lease refuses the runner, like a held machine lock)
 import parallel  # noqa: E402
 import runindex  # noqa: E402
 import slots  # noqa: E402
@@ -173,7 +174,34 @@ def write_text_atomic(path: str, text: str) -> None:
     tmp = "%s.tmp-%d" % (path, os.getpid())
     with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
-    os.replace(tmp, path)
+    replace_with_retry(tmp, path)
+
+
+REPLACE_ATTEMPTS = 20
+REPLACE_RETRY_SECONDS = 0.5
+
+
+def replace_with_retry(src: str, dst: str, sleep: Callable[[float], None] = time.sleep) -> None:
+    """``os.replace`` that waits out a reader. On Windows the replace fails with
+    PermissionError while another process holds ``dst`` open without delete
+    sharing (a ``tail``, an antivirus scan), and an error here would end the run
+    and kill every lane in flight. A reader that never lets go (a ``tail -f``
+    left running) outlasts any budget, so past it the new text is copied over
+    ``dst`` in place, which such a reader allows; only when that fails too does
+    the error propagate."""
+    for attempt in range(REPLACE_ATTEMPTS):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == REPLACE_ATTEMPTS - 1:
+                break
+            sleep(REPLACE_RETRY_SECONDS)
+    shutil.copyfile(src, dst)
+    try:
+        os.remove(src)
+    except OSError:
+        pass
 
 
 def write_json_atomic(path: str, obj: Any) -> None:
@@ -712,8 +740,8 @@ class LockKeeper:
 
     def acquire(self) -> Tuple[bool, str]:
         lock_path = machinelock.lock_path_for(self.ctx.umbrella_root)
-        path, reason, holder = machinelock.acquire(
-            lock_path, payload_fn=self.payload, now_fn=time.time,
+        path, reason, holder = leaseio.acquire_machine(
+            lock_path, self.ctx.umbrella_root, payload_fn=self.payload, now_fn=time.time,
             pid_alive_fn=self.ctx.pid_alive_fn, log_fn=self._log_fn)
         if path is None:
             return False, "%s: %s" % (reason, machinelock.describe_holder(holder))

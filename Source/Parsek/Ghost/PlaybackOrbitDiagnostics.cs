@@ -38,39 +38,42 @@ namespace Parsek
             return found;
         }
 
-        internal static bool TryBuildPlaybackPredictedTailLog(
+        /// <summary>Logs, about once a second per recording, that a ghost is drawn on its predicted
+        /// tail past the recorded data. Runs every frame of such a tail.</summary>
+        internal static void NotePlaybackPredictedTail(
             int recordingIndex,
             IPlaybackTrajectory traj,
             OrbitSegment segment,
-            double ut,
-            out string key,
-            out string message)
+            double ut)
         {
-            key = null;
-            message = null;
+            if (!TryFindPlaybackPredictedTail(traj, segment, ut, out int segmentIndex, out double payloadEndUT))
+                return;
+
+            ParsekLog.VerboseRateLimited("Playback",
+                $"predicted-tail-{ResolveRecordingKey(recordingIndex, traj)}", ic,
+                $"Predicted-tail orbit playback rec={ResolveRecordingLabel(traj)} index={recordingIndex} " +
+                $"body={segment.bodyName ?? "(null)"} segmentIndex={segmentIndex} " +
+                $"ut={ut:F2} payloadEndUT={payloadEndUT:F2} segmentUT={segment.startUT:F2}-{segment.endUT:F2}",
+                1.0);
+        }
+
+        internal static bool TryFindPlaybackPredictedTail(
+            IPlaybackTrajectory traj,
+            OrbitSegment segment,
+            double ut,
+            out int segmentIndex,
+            out double payloadEndUT)
+        {
+            segmentIndex = -1;
+            payloadEndUT = 0.0;
 
             if (!segment.isPredicted
-                || !TryGetRecordedPayloadEndUT(traj, out double payloadEndUT)
+                || !TryGetRecordedPayloadEndUT(traj, out payloadEndUT)
                 || ut <= payloadEndUT + PayloadEndEpsilon)
                 return false;
 
-            int segmentIndex = FindOrbitSegmentIndex(traj?.OrbitSegments, segment);
-            if (segmentIndex < 0)
-                return false;
-
-            key = "predicted-tail-" + ResolveRecordingKey(recordingIndex, traj);
-            message = string.Format(ic,
-                "Predicted-tail orbit playback rec={0} index={1} body={2} segmentIndex={3} " +
-                "ut={4:F2} payloadEndUT={5:F2} segmentUT={6:F2}-{7:F2}",
-                ResolveRecordingLabel(traj),
-                recordingIndex,
-                segment.bodyName ?? "(null)",
-                segmentIndex,
-                ut,
-                payloadEndUT,
-                segment.startUT,
-                segment.endUT);
-            return true;
+            segmentIndex = FindOrbitSegmentIndex(traj?.OrbitSegments, segment);
+            return segmentIndex >= 0;
         }
 
         internal static bool TryBuildMapPredictedTailLog(

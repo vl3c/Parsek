@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -39,6 +40,163 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The default tier of a ledger action's row. A tech node unlock
+        /// (<see cref="GameActionType.ScienceSpending"/>) is a headline career step and
+        /// shows in Overview, although its entry type is T2: the strategy science debit
+        /// shares that entry type and stays a Details row, as do part purchases.
+        /// </summary>
+        internal static SignificanceTier GetGameActionTier(GameActionType actionType,
+            TimelineEntryType entryType)
+        {
+            if (actionType == GameActionType.ScienceSpending)
+                return SignificanceTier.T1;
+            return GetTier(entryType);
+        }
+
+        /// <summary>
+        /// The tier of a recording's start row. A Launch row is T1; an EVA row is T2: a
+        /// kerbal stepping out is a common event that changes neither the world nor the
+        /// career (owner request 2026-12-09), so it shows in Details only.
+        /// </summary>
+        internal static SignificanceTier GetRecordingStartTier(bool isEva)
+        {
+            return isEva ? SignificanceTier.T2 : GetTier(TimelineEntryType.RecordingStart);
+        }
+
+        /// <summary>
+        /// The tier of a recording's end row. A vessel that materializes is T1; an EVA
+        /// kerbal that boarded a vessel is T2 (owner request 2026-12-09, as for the EVA row):
+        /// the boarding puts no new vessel into the world. An EVA kerbal left standing
+        /// somewhere keeps its T1 Spawn row. A vessel the player cannot control directly
+        /// (<paramref name="uncontrollable"/>, <see cref="VesselSnapshotOps.IsUncontrollableSnapshot"/>:
+        /// deployed ground science, a placed or dropped part, no command part and no kerbal
+        /// aboard) is T2 too (owner request 2026-12-11): it is a by-product of an EVA, not a
+        /// ship the player flies next.
+        /// </summary>
+        internal static SignificanceTier GetVesselSpawnTier(bool isEva, TerminalState? state,
+            bool uncontrollable = false)
+        {
+            if (isEva && state == TerminalState.Boarded)
+                return SignificanceTier.T2;
+            if (!isEva && uncontrollable)
+                return SignificanceTier.T2;
+            return GetTier(TimelineEntryType.VesselSpawn);
+        }
+
+        /// <summary>The colour of a cheat row: pink, unlike any other row colour.</summary>
+        internal static readonly Color CheatColor = new Color(1f, 0.55f, 0.85f);
+
+        /// <summary>Pure: the row was filed under stock's <c>Cheating</c> reason.</summary>
+        internal static bool IsCheatRow(GameAction action)
+        {
+            return action != null
+                && string.Equals(action.IncomeReason, LiveOnlyIncome.CheatReason, System.StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Pure: the row is one cheat change of funds, science or reputation, in exactly the
+        /// shape <see cref="LiveOnlyIncome.BuildCheatChangeRow"/> files (a gain or a loss of one
+        /// currency). Other cheat-stamped rows (a contract the debug menu completed and its
+        /// strategy legs, a kerbal it created) keep their own row.
+        /// </summary>
+        internal static bool IsCheatCurrencyChangeRow(GameAction action)
+        {
+            if (!IsCheatRow(action)) return false;
+            switch (action.Type)
+            {
+                case GameActionType.FundsEarning:
+                    return action.FundsSource == FundsEarningSource.Other;
+                case GameActionType.FundsSpending:
+                    return action.FundsSpendingSource == FundsSpendingSource.LiveOnly;
+                case GameActionType.ScienceLabEarning:
+                    return true;
+                case GameActionType.ScienceSpending:
+                    return string.IsNullOrEmpty(action.NodeId);
+                case GameActionType.ReputationEarning:
+                    return action.RepSource == ReputationSource.LiveOnly
+                        || action.RepSource == ReputationSource.Other;
+                case GameActionType.ReputationPenalty:
+                    return action.RepPenaltySource == ReputationPenaltySource.LiveOnly;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Pure: the signed change a cheat currency row carries (positive = gain) and its
+        /// currency. False for any other row.
+        /// </summary>
+        internal static bool TryGetCheatChange(GameAction action, out StockPool pool, out double signed)
+        {
+            pool = StockPool.Funds;
+            signed = 0.0;
+            if (!IsCheatCurrencyChangeRow(action)) return false;
+            switch (action.Type)
+            {
+                case GameActionType.FundsEarning: pool = StockPool.Funds; signed = action.FundsAwarded; return true;
+                case GameActionType.FundsSpending: pool = StockPool.Funds; signed = -action.FundsSpent; return true;
+                case GameActionType.ScienceLabEarning: pool = StockPool.Science; signed = action.ScienceAwarded; return true;
+                case GameActionType.ScienceSpending: pool = StockPool.Science; signed = -action.Cost; return true;
+                case GameActionType.ReputationEarning: pool = StockPool.Reputation; signed = action.NominalRep; return true;
+                case GameActionType.ReputationPenalty: pool = StockPool.Reputation; signed = -action.NominalPenalty; return true;
+                default: return false;
+            }
+        }
+
+        /// <summary>
+        /// Pure: the text of a cheat row standing for <paramref name="actions"/>, e.g.
+        /// <c>Cheat: +100000 funds +100 sci +10 rep</c>: the net change of each currency the
+        /// rows touch, in the order funds, science, reputation (funds whole, science and
+        /// reputation to one decimal). A currency whose changes cancel out reads <c>+0</c>.
+        /// Rows that are not cheat currency rows are ignored.
+        /// </summary>
+        internal static string GetCheatText(IReadOnlyList<GameAction> actions)
+        {
+            double funds = 0, sci = 0, rep = 0;
+            bool hasFunds = false, hasSci = false, hasRep = false;
+            if (actions != null)
+            {
+                for (int i = 0; i < actions.Count; i++)
+                {
+                    StockPool pool;
+                    double signed;
+                    if (!TryGetCheatChange(actions[i], out pool, out signed)) continue;
+                    switch (pool)
+                    {
+                        case StockPool.Funds: funds += signed; hasFunds = true; break;
+                        case StockPool.Science: sci += signed; hasSci = true; break;
+                        case StockPool.Reputation: rep += signed; hasRep = true; break;
+                    }
+                }
+            }
+            var sb = new System.Text.StringBuilder("Cheat:");
+            if (hasFunds) sb.Append(' ').Append(FormatSignedAmount(funds, 0)).Append(" funds");
+            if (hasSci) sb.Append(' ').Append(FormatSignedAmount(sci, 1)).Append(" sci");
+            if (hasRep) sb.Append(' ').Append(FormatSignedAmount(rep, 1)).Append(" rep");
+            return sb.ToString();
+        }
+
+        /// <summary>Pure: "+12", "-7.5", "+0" (never "-0"), rounded to <paramref name="decimals"/>.</summary>
+        internal static string FormatSignedAmount(double value, int decimals)
+        {
+            double rounded = System.Math.Round(value, decimals, System.MidpointRounding.AwayFromZero);
+            if (rounded == 0.0 || double.IsNaN(rounded)) return "+0";
+            string body = System.Math.Abs(rounded).ToString(decimals > 0 ? "0.#" : "0", IC);
+            return (rounded > 0 ? "+" : "-") + body;
+        }
+
+        /// <summary>
+        /// The tier of a legacy GameStateEvent row (one with no ledger twin): a tech node
+        /// unlock is T1 like its ledger form; every other legacy row is T2.
+        /// </summary>
+        internal static SignificanceTier GetLegacyEventTier(GameStateEventType eventType)
+        {
+            return eventType == GameStateEventType.TechResearched
+                ? SignificanceTier.T1
+                : SignificanceTier.T2;
+        }
+
+        /// <summary>
         /// Returns true if this game action type is a deliberate player action (KSC decisions).
         /// Returns false for gameplay events (consequences of flight, milestones, etc.).
         /// </summary>
@@ -58,6 +216,7 @@ namespace Parsek
                 case TimelineEntryType.FundsInitial:         // career seed
                 case TimelineEntryType.ScienceInitial:       // career seed
                 case TimelineEntryType.ReputationInitial:    // career seed
+                case TimelineEntryType.Cheat:                // Alt+F12 menu / debug console
                     return true;
 
                 default:
@@ -65,10 +224,18 @@ namespace Parsek
             }
         }
 
-        /// <summary>Display text for a recording start event, including mission duration and location.</summary>
+        /// <summary>
+        /// Display text for a recording start event, including mission duration and location.
+        /// <paramref name="missionName"/> is the launch's mission display name
+        /// (<c>MissionStore.DisplayNameForTree</c>): on a Launch row whose mission name differs
+        /// from the vessel name the row reads "Launch: Mission (Vessel) ...", because one mission
+        /// can carry several ships and a mission rename never renames a ship (owner ruling
+        /// 2026-12-04). Equal, blank or an EVA row: the vessel name alone, as before.
+        /// </summary>
         internal static string GetRecordingStartText(string vesselName, double durationSeconds,
             bool isEva, string parentVesselName,
-            string startBodyName = null, string startBiome = null, string launchSiteName = null)
+            string startBodyName = null, string startBiome = null, string launchSiteName = null,
+            string missionName = null)
         {
             string prefix = isEva ? "EVA" : "Launch";
             string duration = FormatDuration(durationSeconds);
@@ -76,7 +243,17 @@ namespace Parsek
             var sb = new System.Text.StringBuilder();
             sb.Append(prefix);
             sb.Append(": ");
-            sb.Append(vesselName);
+            if (LaunchRowShowsMissionName(isEva, missionName, vesselName))
+            {
+                sb.Append(missionName);
+                sb.Append(" (");
+                sb.Append(vesselName);
+                sb.Append(")");
+            }
+            else
+            {
+                sb.Append(vesselName);
+            }
 
             // EVA shows source vessel: "EVA: Jeb from Mun Lander"
             if (isEva && !string.IsNullOrEmpty(parentVesselName))
@@ -97,6 +274,18 @@ namespace Parsek
                 sb.Append($" (MET {duration})");
 
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// Whether a start row names its mission ahead of the vessel: a Launch row (never an
+        /// EVA row) whose mission display name is set and differs from the vessel name (raw
+        /// ordinal compare, the vessel-name rule).
+        /// </summary>
+        internal static bool LaunchRowShowsMissionName(bool isEva, string missionName, string vesselName)
+        {
+            return !isEva
+                && !string.IsNullOrEmpty(missionName)
+                && !string.Equals(missionName, vesselName, System.StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -147,6 +336,23 @@ namespace Parsek
                 : $"Lost: {kerbalName ?? "unknown"} ({vesselName})";
             if (!double.IsNaN(respawnSeconds) && !double.IsInfinity(respawnSeconds) && respawnSeconds >= 0.0)
                 text += ", respawns after " + ParsekTimeFormat.FormatDuration(respawnSeconds);
+            return text;
+        }
+
+        /// <summary>
+        /// Display text for a flag plant: "Flag: Mun Base planted by Jebediah Kerman on Mun".
+        /// A part the recorder did not capture is left out ("Flag planted on Mun" when the flag
+        /// has no name, no "planted by" without a kerbal, no "on" without a body).
+        /// </summary>
+        internal static string GetFlagPlantText(string flagSiteName, string placedBy, string bodyName)
+        {
+            string text = string.IsNullOrEmpty(flagSiteName)
+                ? "Flag planted"
+                : "Flag: " + flagSiteName + (string.IsNullOrEmpty(placedBy) ? "" : " planted");
+            if (!string.IsNullOrEmpty(placedBy))
+                text += " by " + placedBy;
+            if (!string.IsNullOrEmpty(bodyName))
+                text += " on " + bodyName;
             return text;
         }
 
@@ -277,6 +483,31 @@ namespace Parsek
         internal static string HumanizeStrategyId(string strategyId)
             => StrategyDisplayNames.Resolve(strategyId);
 
+        /// <summary>
+        /// The text of a tech node unlock row, the same for the ledger row and for a legacy
+        /// <c>TechResearched</c> event with no ledger twin (owner request 2026-12-11):
+        /// <c>Tech: Heavy Rocketry -90 sci</c>, or <c>Tech: Heavy Rocketry (free)</c> for a
+        /// node stock unlocked without charging science, or <c>Tech: Heavy Rocketry</c> when
+        /// the cost is unknown (<paramref name="cost"/> null: a legacy event with no cost).
+        /// </summary>
+        internal static string GetTechUnlockText(string nodeId, float? cost)
+        {
+            string node = HumanizeTechNodeId(nodeId);
+            if (!cost.HasValue)
+                return "Tech: " + node;
+            return cost.Value > 0f
+                ? string.Format(IC, "Tech: {0} -{1:0.#} sci", node, cost.Value)
+                : string.Format(IC, "Tech: {0} (free)", node);
+        }
+
+        /// <summary>A tech node id as a title: <c>heavyRocketry</c> -> <c>Heavy Rocketry</c>.</summary>
+        internal static string HumanizeTechNodeId(string nodeId)
+        {
+            string node = InsertSpacesBeforeUppercase(string.IsNullOrEmpty(nodeId) ? "unknown" : nodeId);
+            if (node.Length > 0) node = char.ToUpper(node[0], CultureInfo.InvariantCulture) + node.Substring(1);
+            return node;
+        }
+
         private static string InsertSpacesBeforeUppercase(string s)
         {
             if (string.IsNullOrEmpty(s)) return s;
@@ -293,6 +524,115 @@ namespace Parsek
 
 
         /// <summary>
+        /// Display text of a seed row on a career Parsek joined mid-way, shown at the install
+        /// moment: <c>When Parsek started: 1.52m funds</c> (science, reputation alike), the
+        /// amount in the Timeline's compact number form. Empty for a non-seed row.
+        /// </summary>
+        internal static string GetParsekStartText(GameAction seed)
+        {
+            if (seed == null)
+                return "";
+            switch (seed.Type)
+            {
+                case GameActionType.FundsInitial:
+                    return "When Parsek started: " + FormatParsekStartAmount(seed.InitialFunds) + " funds";
+                case GameActionType.ScienceInitial:
+                    return "When Parsek started: " + FormatParsekStartAmount(seed.InitialScience) + " science";
+                case GameActionType.ReputationInitial:
+                    return "When Parsek started: " + FormatParsekStartAmount(seed.InitialReputation) + " reputation";
+                default:
+                    return "";
+            }
+        }
+
+        /// <summary>
+        /// Pure: the one Timeline row of an uninstall gap takeover, from the rows carrying its
+        /// id (design-uninstall-gap-takeover.md section 3): "Parsek resumed: +48.2k funds,
+        /// +120 science, -3 reputation; took over 3 contracts, 2 tech, 1 upgrade". The pools'
+        /// change is the adjustment rows plus the subject science rows; a zero amount and an
+        /// empty count are left out. Null when nothing changed (no row).
+        /// </summary>
+        internal static string GetGapTakeoverText(IReadOnlyList<GameAction> takeoverRows)
+        {
+            if (takeoverRows == null || takeoverRows.Count == 0)
+                return null;
+            double funds = 0, science = 0, rep = 0;
+            int contracts = 0, tech = 0, upgrades = 0, milestones = 0, strategies = 0, kerbals = 0;
+            for (int i = 0; i < takeoverRows.Count; i++)
+            {
+                GameAction a = takeoverRows[i];
+                if (a == null)
+                    continue;
+                switch (a.Type)
+                {
+                    case GameActionType.StockPoolAdjustment:
+                        if (a.AdjustmentPool == StockPool.Funds) funds += a.AdjustmentAmount;
+                        else if (a.AdjustmentPool == StockPool.Science) science += a.AdjustmentAmount;
+                        else rep += a.AdjustmentAmount;
+                        break;
+                    case GameActionType.ScienceEarning: science += a.ScienceAwarded; break;
+                    case GameActionType.ContractAccept:
+                    case GameActionType.ContractComplete:
+                    case GameActionType.ContractFail:
+                    case GameActionType.ContractCancel: contracts++; break;
+                    case GameActionType.ScienceSpending: tech++; break;
+                    case GameActionType.FacilityUpgrade: upgrades++; break;
+                    case GameActionType.MilestoneAchievement: milestones++; break;
+                    case GameActionType.StrategyActivate:
+                    case GameActionType.StrategyDeactivate: strategies++; break;
+                    case GameActionType.KerbalHire: kerbals++; break;
+                }
+            }
+            var amounts = new List<string>();
+            AddGapAmount(amounts, funds, "funds");
+            AddGapAmount(amounts, science, "science");
+            AddGapAmount(amounts, rep, "reputation");
+            var counts = new List<string>();
+            AddGapCount(counts, contracts, "contract", "contracts");
+            AddGapCount(counts, tech, "tech", "tech");
+            AddGapCount(counts, upgrades, "upgrade", "upgrades");
+            AddGapCount(counts, milestones, "milestone", "milestones");
+            AddGapCount(counts, strategies, "strategy", "strategies");
+            AddGapCount(counts, kerbals, "kerbal", "kerbals");
+            if (amounts.Count == 0 && counts.Count == 0)
+                return null;
+            string text = "Parsek resumed: " + string.Join(", ", amounts.ToArray());
+            if (counts.Count > 0)
+                text += (amounts.Count > 0 ? "; " : "") + "took over " + string.Join(", ", counts.ToArray());
+            return text;
+        }
+
+        private static void AddGapAmount(List<string> parts, double value, string unit)
+        {
+            string formatted = FormatParsekStartAmount(value);
+            if (formatted == "0")
+                return;
+            parts.Add((value > 0 ? "+" : "") + formatted + " " + unit);
+        }
+
+        private static void AddGapCount(List<string> parts, int count, string one, string many)
+        {
+            if (count <= 0)
+                return;
+            parts.Add(count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + (count == 1 ? one : many));
+        }
+
+        /// <summary>
+        /// The compact Timeline number (<see cref="TimelineResourceColumns.FormatCompact"/>)
+        /// with its sign: a career can hold negative funds or reputation at install, which the
+        /// column form (floored at 0) would hide.
+        /// </summary>
+        internal static string FormatParsekStartAmount(double value)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value))
+                return "0";
+            if (value >= 0)
+                return TimelineResourceColumns.FormatCompact(value);
+            string magnitude = TimelineResourceColumns.FormatCompact(-value);
+            return magnitude == "0" ? "0" : "-" + magnitude;
+        }
+
+        /// <summary>
         /// Display text for a game action timeline entry.
         /// Custom handling for science subjects (humanized), kerbal assignments (with vessel),
         /// ScienceInitial, and ReputationInitial. All others delegate to GameActionDisplay.
@@ -301,6 +641,15 @@ namespace Parsek
         {
             if (action == null)
                 return "";
+
+            // A live-only gain or loss (a cheat, design 3.15 step 9) reads as in the Actions
+            // window ("Loss (Cheating) -500"), never as a tech or a part purchase.
+            if (action.IsLiveOnlyIncome && action.Type != GameActionType.KerbalHire)
+            {
+                string liveOnly = GameActionDisplay.FormatLiveOnlyIncome(action);
+                if (liveOnly != null)
+                    return liveOnly;
+            }
 
             switch (action.Type)
             {
@@ -366,11 +715,7 @@ namespace Parsek
                 }
 
                 case GameActionType.ScienceSpending:
-                {
-                    string node = InsertSpacesBeforeUppercase(action.NodeId ?? "unknown");
-                    if (node.Length > 0) node = char.ToUpper(node[0]) + node.Substring(1);
-                    return string.Format(IC, "Tech: {0} -{1:0.#} sci", node, action.Cost);
-                }
+                    return GetTechUnlockText(action.NodeId, action.Cost);
 
                 case GameActionType.ScienceEarning:
                     return string.Format(IC, "{0} +{1:0.#} sci",
@@ -481,7 +826,10 @@ namespace Parsek
                 // here only so a direct caller gets no unknown-type WARN.
                 case GameActionType.StockPoolAdjustment:  return TimelineEntryType.LegacyEvent;
                 case GameActionType.VesselRecovered:      return TimelineEntryType.LegacyEvent;
+                case GameActionType.VesselTerminated:     return TimelineEntryType.LegacyEvent;
                 case GameActionType.VesselEnded:          return TimelineEntryType.LegacyEvent;
+                case GameActionType.MilestoneKindAchieved: return TimelineEntryType.LegacyEvent;
+                case GameActionType.MilestoneRecordReached: return TimelineEntryType.LegacyEvent;
 
                 default:
                     ParsekLog.Warn("Timeline",

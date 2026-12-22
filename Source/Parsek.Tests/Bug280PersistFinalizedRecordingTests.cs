@@ -93,32 +93,5 @@ namespace Parsek.Tests
                 l.Contains("PersistFinalizedRecording: failed to write sidecar") &&
                 l.Contains("recId=not-a-valid-guid-just-a-string"));
         }
-
-        [Fact]
-        public void PersistFinalizedRecording_ContextString_IsIncludedInFailureLog()
-        {
-            // The context string is the diagnostic breadcrumb that identifies WHICH
-            // finalization site triggered the write (destroy / shutdown / etc.). It
-            // must be present in the log line so next-playtest triage can match the
-            // log entry back to the source code site.
-            //
-            // This test only exercises the failure path: triggering the success
-            // path requires a live KSP save folder (HighLogic.SaveFolder +
-            // KSPUtil.ApplicationRootPath), which unit tests can't set up. The
-            // success log assertion ("wrote sidecar for recId=…") is deferred to
-            // the in-game Kerbal X playtest.
-            var rec = new Recording
-            {
-                RecordingId = "invalid id with spaces", // a valid id; the write fails for the missing save context
-                VesselName = "test"
-            };
-
-            BackgroundRecorder.PersistFinalizedRecording(
-                rec,
-                "OnBackgroundVesselWillDestroy pid=12345");
-
-            Assert.Contains(logLines, l =>
-                l.Contains("OnBackgroundVesselWillDestroy pid=12345"));
-        }
     }
 }

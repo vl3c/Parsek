@@ -59,6 +59,11 @@ namespace Parsek.Logistics
             /// <summary>The interval that was handed to the builder (echoed so a
             /// caller can report it without recomputing).</summary>
             internal double IntervalSeconds;
+
+            /// <summary>With a trim choice the analysis refused: the analysis reason
+            /// (<see cref="RouteAnalysisResult.TrimRefusalReason"/>, else its status) behind
+            /// <see cref="RejectReason"/> = <see cref="RouteTrimRefusals.NotEligible"/>.</summary>
+            internal string TrimRefusalDetail;
         }
 
         /// <summary>
@@ -76,12 +81,19 @@ namespace Parsek.Logistics
         /// snapped to <c>N * TransitDuration</c> there.</param>
         /// <param name="mode">The game mode (logged by the builder).</param>
         /// <param name="currentUT">Live UT for the manual-loop clear.</param>
+        /// <param name="trim">Optional loop trim (plan-route-loop-start-choice.md 2.1, R10):
+        /// null or a Default choice builds exactly today's route. Otherwise the tree is
+        /// analysed for the choice and built trimmed; the cadence multiplier N is the one
+        /// <paramref name="intervalSeconds"/> gives on the untrimmed span, so the route
+        /// equals an untrimmed create followed by a trim. A refused choice rejects
+        /// <see cref="RouteTrimRefusals.NotEligible"/>.</param>
         internal static RouteCreateOutcome CreatePausedFromCandidate(
             RouteCandidate candidate,
             string name,
             double intervalSeconds,
             Game.Modes mode,
-            double currentUT)
+            double currentUT,
+            RouteTrimChoice trim = null)
         {
             if (candidate == null || candidate.Analysis == null || candidate.Tree == null)
             {
@@ -104,20 +116,50 @@ namespace Parsek.Logistics
                     existingCount, name ?? string.Empty));
             }
 
+            RouteAnalysisResult analysis = candidate.Analysis;
+            double builderInterval = intervalSeconds;
+            bool trimmed = !RouteTrimChoice.IsDefaultChoice(trim);
+            if (trimmed)
+            {
+                analysis = RouteAnalysisEngine.AnalyzeTree(candidate.Tree, RouteAnalysisLogMode.Diagnostic, trim);
+                if (analysis == null || !analysis.IsEligible)
+                {
+                    string detail = analysis == null ? "<null>"
+                        : (string.IsNullOrEmpty(analysis.TrimRefusalReason) ? analysis.Status.ToString() : analysis.TrimRefusalReason);
+                    ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                        "CreatePausedFromCandidate rejected tree={0} {1} reason={2} detail={3}",
+                        RouteIds.Short(candidate.Tree.Id), RouteTrimChoice.Describe(trim),
+                        RouteTrimRefusals.NotEligible, detail));
+                    return new RouteCreateOutcome
+                    {
+                        RejectReason = RouteTrimRefusals.NotEligible,
+                        TrimRefusalDetail = detail,
+                        IntervalSeconds = intervalSeconds
+                    };
+                }
+                builderInterval = TrimmedInterval(candidate.Analysis, analysis, candidate.Tree, intervalSeconds);
+                ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "CreatePausedFromCandidate trimmed tree={0} {1} requestedInterval={2}s builderInterval={3}s",
+                    RouteIds.Short(candidate.Tree.Id), RouteTrimChoice.Describe(trim),
+                    intervalSeconds.ToString("R", CultureInfo.InvariantCulture),
+                    builderInterval.ToString("R", CultureInfo.InvariantCulture)));
+            }
+
             var inputs = new RouteBuilder.RouteCreationInputs
             {
                 Name = string.IsNullOrEmpty(name) ? null : name,
-                DispatchIntervalSeconds = intervalSeconds
+                DispatchIntervalSeconds = builderInterval
             };
 
             RouteBuilder.RouteBuildOutcome outcome = RouteBuilder.BuildRoute(
-                candidate.Analysis, candidate.Tree, inputs, mode,
+                analysis, candidate.Tree, inputs, mode,
                 idFactory: null,
                 initialStatus: RouteStatus.Paused,
                 // Belt-and-suspenders, carried over verbatim from the window path:
                 // the dock-based span should never be below transit, but a degenerate
                 // span must never reject an operator-initiated create.
-                allowIntervalBelowTransit: true);
+                allowIntervalBelowTransit: true,
+                trim: trimmed ? trim : null);
 
             if (outcome.Route == null)
             {
@@ -163,6 +205,25 @@ namespace Parsek.Logistics
                 PartnerMissionsCleared = partnerCleared,
                 IntervalSeconds = intervalSeconds
             };
+        }
+
+        /// <summary>
+        /// The interval a trimmed create hands the builder: N times the trimmed span, where N
+        /// is the multiplier <paramref name="intervalSeconds"/> gives on the untrimmed span
+        /// exactly as the builder derives it (clamped up to the span, rounded, at least 1).
+        /// </summary>
+        internal static double TrimmedInterval(
+            RouteAnalysisResult defaultAnalysis, RouteAnalysisResult trimmedAnalysis,
+            RecordingTree tree, double intervalSeconds)
+        {
+            double defaultSpan = RouteBuilder.ResolveRunSpanSeconds(defaultAnalysis, tree);
+            double trimmedSpan = RouteBuilder.ResolveRunSpanSeconds(trimmedAnalysis, tree);
+            if (!(defaultSpan > 0.0) || !(trimmedSpan > 0.0) || !(intervalSeconds > 0.0)
+                || double.IsInfinity(defaultSpan) || double.IsInfinity(trimmedSpan))
+                return intervalSeconds;
+            double clamped = intervalSeconds < defaultSpan ? defaultSpan : intervalSeconds;
+            int n = Route.ClampCadenceMultiplier((int)System.Math.Round(clamped / defaultSpan));
+            return n * trimmedSpan;
         }
 
         /// <summary>

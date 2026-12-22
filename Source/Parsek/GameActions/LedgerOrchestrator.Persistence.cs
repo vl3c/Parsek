@@ -22,11 +22,18 @@ namespace Parsek
         /// Committed recordings the loaded save names but that did not load (O3): their rows are
         /// kept, untagged, before the reconcile (<see cref="KeepRowsOfRecordingsThatFailedToLoad"/>).
         /// </param>
+        /// <param name="loadedSaveUT">
+        /// The loaded save's own <c>flightState.universalTime</c> (NaN when unknown). Read only
+        /// when <paramref name="maxUT"/> is not a ready clock (the boot load): the walk then cuts
+        /// at the save's clock (<see cref="DecideOnKspLoadSavedClockCutoff"/>). It never moves
+        /// the reconcile.
+        /// </param>
         internal static void OnKspLoad(
             HashSet<string> validRecordingIds,
             double maxUT,
             bool useCurrentUtCutoffForFutureActions = false,
-            ICollection<string> loadDroppedRecordingIds = null)
+            ICollection<string> loadDroppedRecordingIds = null,
+            double loadedSaveUT = double.NaN)
         {
             Initialize();
             InvalidateCommittedFutureSnapshot("ksp-load");
@@ -121,6 +128,16 @@ namespace Parsek
             {
                 RecalculateAndPatchForCurrentTimelineUT(maxUT, "ksp-load");
             }
+            else if (DecideOnKspLoadSavedClockCutoff(
+                useCurrentUtCutoffForFutureActions, currentUtReady, loadedSaveUT))
+            {
+                // The boot load (REPUTATION-UNCUT-WALK-WRITES-FUTURE): the Planetarium is not
+                // set yet, but the loaded save's own clock is, and the save's pools were written
+                // at it. A walk with no cutoff would patch the committed future (the running
+                // reputation, world-firsts, subject science) into stock until the deferred
+                // seed walk took it out.
+                RecalculateAndPatchForCurrentTimelineUT(loadedSaveUT, KspLoadSavedClockReason);
+            }
             else
             {
                 RecalculateAndPatch();
@@ -165,6 +182,34 @@ namespace Parsek
                 " currentUtReady=" + currentUtReady +
                 " hasFutureActions=" + hasFutureActions);
             return useCurrentUtCutoff;
+        }
+
+        /// <summary>Reason of the boot load's walk at the loaded save's clock.</summary>
+        internal const string KspLoadSavedClockReason = "ksp-load-saved-clock";
+
+        /// <summary>
+        /// The boot load's walk clock (REPUTATION-UNCUT-WALK-WRITES-FUTURE). When the load clock
+        /// is not ready (a load from the main menu: stock sets the Planetarium after the scenario
+        /// modules load) in a scene that keeps the committed future out of stock, the walk cuts
+        /// at the loaded save's own clock when that clock is ready and committed rows lie past
+        /// it. Otherwise (no usable save clock, nothing ahead of it, a scene without the cutoff,
+        /// or a ready load clock, which <see cref="DecideOnKspLoadCurrentUtCutoff"/> owns) false.
+        /// Logs the decision when the load clock is not ready in a cutoff scene.
+        /// </summary>
+        internal static bool DecideOnKspLoadSavedClockCutoff(
+            bool useCurrentUtCutoffForFutureActions, bool currentUtReady, double loadedSaveUT)
+        {
+            if (!useCurrentUtCutoffForFutureActions || currentUtReady)
+                return false;
+            bool saveClockReady = IsCurrentUtReadyForCutoff(loadedSaveUT);
+            bool hasFutureActions = saveClockReady && HasActionsAfterUT(loadedSaveUT);
+            ParsekLog.Info(Tag,
+                "OnKspLoad: load clock not ready, saved-clock walk decision: useSavedClockCutoff=" +
+                hasFutureActions +
+                " loadedSaveUT=" + loadedSaveUT.ToString("R", CultureInfo.InvariantCulture) +
+                " saveClockReady=" + saveClockReady +
+                " hasFutureActionsAfterSaveUT=" + hasFutureActions);
+            return hasFutureActions;
         }
 
         /// <summary>
@@ -777,11 +822,12 @@ namespace Parsek
 
         /// <summary>
         /// Called on a cold load. Loads the ledger from the save's <c>GAME_STATE/LEDGER</c>
-        /// node when <paramref name="saveLedgerNode"/> is given, else from the ledger file,
-        /// then runs the legacy repairs against the already loaded events (same order on
-        /// both sources) and seeds the KSC sequence counter from the loaded rows.
+        /// node when <paramref name="saveLedgerNode"/> is given, starts it empty (as with no
+        /// ledger file) when <paramref name="saveHasNoParsekData"/> is set, else reads the
+        /// ledger file, then runs the legacy repairs against the already loaded events (same
+        /// order on every source) and seeds the KSC sequence counter from the loaded rows.
         /// </summary>
-        internal static void OnLoad(ConfigNode saveLedgerNode = null)
+        internal static void OnLoad(ConfigNode saveLedgerNode = null, bool saveHasNoParsekData = false)
         {
             Initialize();
 
@@ -797,6 +843,13 @@ namespace Parsek
             {
                 Ledger.LoadFromNode(saveLedgerNode);
                 source = "the save's GAME_STATE node";
+            }
+            else if (saveHasNoParsekData)
+            {
+                // A save with no Parsek data starts the ledger as a first install does with
+                // no ledger file: no rows, no progress seed, no take-back era.
+                Ledger.ClearForFreshStart();
+                source = "nothing (the save has no Parsek data: empty, as on a first install)";
             }
             else
             {
@@ -816,6 +869,9 @@ namespace Parsek
             }
 
             SeedKscSequenceCounterFromLoadedLedger(Ledger.Actions);
+            // The one walk that may read an older build's milestone completion kinds from the
+            // loaded save (todo REPLAY-MANNED-UPGRADE-LOST).
+            KspStatePatcher.ArmLegacyKindRead();
             CareerSettingsLock.EnsureAndEnforce(KspStatePatcher.ReadLiveAllowNegativeCurrency(), "ledger-load");
             ParsekLog.Verbose(Tag, $"OnLoad: ledger loaded from {source}");
         }

@@ -7,9 +7,10 @@ namespace Parsek.TestCommands
 {
     /// <summary>
     /// The thin applier for the automation-only <c>RenameVessel</c> verb; the contract is on
-    /// <see cref="TestCommandRenameVessel"/>. SINGLE-PHASE: the stock accept callback (the vessel
-    /// rename dialog's, or with <c>part=</c> the part naming dialog's) runs synchronously, and
-    /// Parsek's capture pair runs inside it.
+    /// <see cref="TestCommandRenameVessel"/>. A live vessel's rename is SINGLE-PHASE: the stock
+    /// accept callback (the vessel rename dialog's, or with <c>part=</c> the part naming
+    /// dialog's) runs synchronously, and Parsek's capture pair runs inside it. A ghost's rename
+    /// (<c>rec=</c>) is two-phase, in the .RenameGhost.cs partial.
     /// </summary>
     public partial class ParsekTestCommandAddon
     {
@@ -39,9 +40,25 @@ namespace Parsek.TestCommands
                 RejectRenameVessel(reason, $"part={partArg ?? string.Empty} priority={priorityArg ?? string.Empty}");
                 return;
             }
+            string recArg = ArgOrNull(cmd, TestCommandRenameVessel.RecKey);
+            string typeArg = ArgOrNull(cmd, TestCommandRenameVessel.TypeKey);
+            reason = TestCommandRenameVessel.ParseGhostArgs(recArg, typeArg, hasPid,
+                !string.IsNullOrEmpty(partArg) || !string.IsNullOrEmpty(priorityArg),
+                out string recId, out VesselType? ghostType, out bool hasRec);
+            if (reason != null)
+            {
+                RejectRenameVessel(reason, $"rec={recArg ?? string.Empty} type={typeArg ?? string.Empty}");
+                return;
+            }
+            if (hasRec)
+            {
+                // The ghost rename, in the .RenameGhost.cs partial: two-phase, through stock's UI.
+                RenameGhostImpl(name, recId, ghostType);
+                return;
+            }
 
             Vessel v = hasPid ? FindLiveVesselByPid(pid) : FlightGlobals.ActiveVessel;
-            bool ghost = v != null && GhostMapPresence.IsGhostMapVessel(v.persistentId);
+            bool ghost = v != null && GhostMapPresence.IsGhostOrDroneVessel(v.persistentId);
             if (hasPart)
             {
                 // The vessel half of the gate; the part half (and the part accept) follow.

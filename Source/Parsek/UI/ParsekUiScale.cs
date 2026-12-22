@@ -72,6 +72,13 @@ namespace Parsek
             internal bool Held;
             internal int LastDrawFrame;
             internal string Title;
+
+            // The title the window last drew with through ClickThruBlocker (scale 1), whose
+            // per-draw lock ClickThroughBlocker names after the title and frees only from a
+            // later draw of the same window (or from its Space Center monitor). Null once
+            // released; a scaled draw after a scale-1 one leaves it set, so the record is
+            // released when the window stops drawing.
+            internal string ClickThroughTitle;
         }
 
         private static readonly Dictionary<int, ScaledLockState> scaledLocks =
@@ -79,6 +86,26 @@ namespace Parsek
 
         private static readonly Dictionary<int, float> lastDrawScaleByWindow =
             new Dictionary<int, float>();
+
+        private struct DrawnWindowRect
+        {
+            internal Rect PhysicalRect;
+            internal int Frame;
+        }
+
+        // The rect each window drew at its last Repaint, in physical GUI pixels (top-left
+        // origin), so an unscaled pass drawn BEFORE the windows (the flight map markers) can
+        // tell a press meant for a window: IMGUI runs a window's function at the end of the
+        // OnGUI pass, after the code drawn ahead of it has already seen (and could Use) the
+        // event. An entry older than DrawnWindowRectMaxFrameAge frames reads as absent.
+        private static readonly Dictionary<int, DrawnWindowRect> drawnWindowRects =
+            new Dictionary<int, DrawnWindowRect>();
+
+        /// <summary>
+        /// Frames a window's last Repaint rect stays valid: a mouse event of frame N is read
+        /// before frame N's Repaint, so the rect it meets is frame N-1's; one frame of slack.
+        /// </summary>
+        internal const int DrawnWindowRectMaxFrameAge = 2;
 
         // ----- pure -----
 
@@ -126,6 +153,88 @@ namespace Parsek
             if (y > maxY) y = maxY;
             if (y < 0f) y = 0f;
             return new Rect(x, y, rect.width, rect.height);
+        }
+
+        /// <summary>A scaled-root rect in physical GUI pixels (top-left origin).</summary>
+        internal static Rect ScaledRectToPhysical(Rect scaledRect, float scale)
+        {
+            if (!(scale > 0f)) return scaledRect;
+            return new Rect(scaledRect.x * scale, scaledRect.y * scale,
+                scaledRect.width * scale, scaledRect.height * scale);
+        }
+
+        /// <summary>
+        /// Pure: does a window drawn at <paramref name="drawFrame"/> with this physical rect
+        /// cover <paramref name="physicalPoint"/> now? Only a window drawn within
+        /// <see cref="DrawnWindowRectMaxFrameAge"/> frames (a closed window, or a host that
+        /// stopped drawing, ages out) and only a rect with a positive size.
+        /// </summary>
+        internal static bool IsPointOverRecentlyDrawnWindow(
+            Rect physicalRect, int drawFrame, int currentFrame, Vector2 physicalPoint)
+        {
+            int age = currentFrame - drawFrame;
+            return age >= 0
+                && age <= DrawnWindowRectMaxFrameAge
+                && physicalRect.width > 0f
+                && physicalRect.height > 0f
+                && physicalRect.Contains(physicalPoint);
+        }
+
+        /// <summary>Records the rect a window drew at <paramref name="frame"/> (Repaint only).</summary>
+        internal static void NoteDrawnWindowRect(int id, Rect scaledRect, float scale, int frame)
+        {
+            drawnWindowRects[id] = new DrawnWindowRect
+            {
+                PhysicalRect = ScaledRectToPhysical(scaledRect, scale),
+                Frame = frame,
+            };
+        }
+
+        /// <summary>
+        /// Every recently drawn Parsek window under a physical GUI point at
+        /// <paramref name="currentFrame"/>, appended to <paramref name="into"/>.
+        /// </summary>
+        internal static void CollectDrawnWindowIdsAt(Vector2 physicalPoint, int currentFrame,
+            List<int> into)
+        {
+            foreach (var kv in drawnWindowRects)
+            {
+                if (IsPointOverRecentlyDrawnWindow(
+                        kv.Value.PhysicalRect, kv.Value.Frame, currentFrame, physicalPoint))
+                    into.Add(kv.Key);
+            }
+        }
+
+        /// <summary>
+        /// The id of a recently drawn Parsek window under a physical GUI point at
+        /// <paramref name="currentFrame"/>, or -1 when none covers it.
+        /// </summary>
+        internal static int DrawnWindowIdAt(Vector2 physicalPoint, int currentFrame)
+        {
+            foreach (var kv in drawnWindowRects)
+            {
+                if (IsPointOverRecentlyDrawnWindow(
+                        kv.Value.PhysicalRect, kv.Value.Frame, currentFrame, physicalPoint))
+                    return kv.Key;
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// The id of the Parsek window under a physical GUI point this frame, or -1. Read
+        /// outside every host scope (identity <c>GUI.matrix</c>), where
+        /// <c>Event.current.mousePosition</c> is in physical GUI pixels.
+        /// </summary>
+        internal static int DrawnWindowIdAt(Vector2 physicalPoint)
+        {
+            if (drawnWindowRects.Count == 0) return -1;
+            return DrawnWindowIdAt(physicalPoint, ReadFrameCountCore());
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int ReadFrameCountCore()
+        {
+            return Time.frameCount;
         }
 
         internal enum LockAction { Keep, Set, Release }
@@ -310,13 +419,40 @@ namespace Parsek
             {
                 ReleaseScaledLock(id, "scale-1");
                 drawn = ClickThruBlocker.GUILayoutWindow(id, rect, func, title, style, options);
+                NoteClickThroughDraw(id, title);
             }
             else
             {
                 drawn = GUILayout.Window(id, rect, func, title, style, options);
                 UpdateScaledLock(id, title, drawn);
             }
-            return PullOnScreenAfterScaleChange(id, title, drawn, scale);
+            Rect placed = PullOnScreenAfterScaleChange(id, title, drawn, scale);
+            int frame = ReadFrameCountCore();
+            // Repaint only: a Layout pass returns the rect it was handed (zero height for a
+            // content-sized window).
+            if (Event.current != null && Event.current.type == EventType.Repaint)
+                NoteDrawnWindowRect(id, placed, scale, frame);
+            // The Esc key's window order (ParsekWindowFocus): a window that appears, or that
+            // a press lands on, moves to the front.
+            ParsekWindowFocus.NoteDrawn(id, frame);
+            if (Event.current != null && Event.current.type == EventType.MouseDown)
+                NoteMouseDownOverWindows(frame);
+            return placed;
+        }
+
+        // A press over the Parsek windows, read from the raw mouse (physical pixels, y up)
+        // so it compares with the physical rects of the drawn-rect table whatever matrix
+        // the calling host set.
+        private static void NoteMouseDownOverWindows(int frame)
+        {
+            Vector3 im = Input.mousePosition;
+            var point = new Vector2(im.x, Screen.height - im.y);
+            var ids = new List<int>();
+            CollectDrawnWindowIdsAt(point, frame, ids);
+            int? raised = ParsekWindowFocus.NoteMouseDown(point, frame, ids);
+            if (raised.HasValue)
+                ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Window raised by press: id={0} under={1}", raised.Value, ids.Count));
         }
 
         private static Rect PullOnScreenAfterScaleChange(int id, string title, Rect drawn,
@@ -378,6 +514,113 @@ namespace Parsek
             }
         }
 
+        private static void NoteClickThroughDraw(int id, string title)
+        {
+            NoteClickThroughDrawAt(id, title, ReadFrameCountCore());
+        }
+
+        private static void NoteClickThroughDrawAt(int id, string title, int frame)
+        {
+            ScaledLockState state;
+            if (!scaledLocks.TryGetValue(id, out state))
+            {
+                state = new ScaledLockState();
+                scaledLocks[id] = state;
+            }
+            state.LastDrawFrame = frame;
+            state.ClickThroughTitle = title;
+        }
+
+        internal static void NoteClickThroughDrawForTesting(int id, string title, int frame)
+            => NoteClickThroughDrawAt(id, title, frame);
+
+        /// <summary>The title a scale-1 window last drew with, until its lock is released.</summary>
+        internal static string ClickThroughTitleForTesting(int id)
+        {
+            ScaledLockState state;
+            return scaledLocks.TryGetValue(id, out state) ? state.ClickThroughTitle : null;
+        }
+
+        /// <summary>
+        /// Frees ClickThroughBlocker's input lock for a window that stopped drawing at
+        /// scale 1. ClickThroughBlocker sets that lock (every control but the cameras,
+        /// time warp included) while the pointer is over the window and frees it only on a
+        /// later draw of the same window or from its Space Center monitor, so a window
+        /// closed under the pointer in a flight reached without a Space Center visit kept
+        /// time warp locked. The release does what that monitor does for a window not
+        /// drawn for a few ticks: it destroys ClickThroughBlocker's record of the window
+        /// (`CTBWin.OnDestroy`, which drops the record, frees the lock under the name the
+        /// record was made with and clears its "we locked" flags), so a later draw of the
+        /// window builds a fresh record and locks again while the pointer is over it.
+        /// Removing only the lock would leave the record believing it still holds it, and a
+        /// window shown again under the pointer would then let clicks through. Returns
+        /// whether a record was destroyed.
+        /// </summary>
+        internal static bool ReleaseClickThroughLock(int id, string reason)
+        {
+            ScaledLockState state;
+            if (!scaledLocks.TryGetValue(id, out state) || string.IsNullOrEmpty(state.ClickThroughTitle))
+                return false;
+            string title = state.ClickThroughTitle;
+            state.ClickThroughTitle = null;
+            string failure;
+            bool destroyed = DestroyClickThroughWindowCore(id, out failure);
+            if (failure != null)
+            {
+                ParsekLog.WarnRateLimited(Tag, "ctb-window-destroy-unavailable", string.Format(
+                    CultureInfo.InvariantCulture,
+                    "ClickThroughBlocker window record not released: '{0}' id={1} reason={2} ({3})",
+                    title, id, reason, failure));
+                return false;
+            }
+            if (!destroyed) return false;
+            ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                "ClickThroughBlocker window lock released: '{0}' id={1} reason={2}", title, id, reason));
+            return true;
+        }
+
+        private static System.Reflection.FieldInfo ctbWinListField;
+        private static System.Reflection.MethodInfo ctbWinDestroyMethod;
+        private static bool ctbReflectionResolved;
+
+        /// <summary>
+        /// Calls ClickThroughBlocker's internal `CTBWin.OnDestroy` for the window id, if
+        /// ClickThroughBlocker holds a record of it (`ClickThruBlocker.winList`, internal
+        /// static, keyed by the id passed to `GUILayoutWindow`). Reflection because both
+        /// members are internal to ClickThroughBlocker 2.1.10.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool DestroyClickThroughWindowCore(int id, out string failure)
+        {
+            failure = null;
+            const System.Reflection.BindingFlags Any =
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            if (!ctbReflectionResolved)
+            {
+                ctbReflectionResolved = true;
+                ctbWinListField = typeof(ClickThruBlocker).GetField(
+                    "winList", Any | System.Reflection.BindingFlags.Static);
+                ctbWinDestroyMethod = typeof(ClickThruBlocker.CTBWin).GetMethod(
+                    "OnDestroy", Any | System.Reflection.BindingFlags.Instance,
+                    null, Type.EmptyTypes, null);
+            }
+            if (ctbWinListField == null || ctbWinDestroyMethod == null)
+            {
+                failure = "ClickThruBlocker.winList or CTBWin.OnDestroy not found";
+                return false;
+            }
+            var winList = ctbWinListField.GetValue(null) as System.Collections.IDictionary;
+            if (winList == null)
+            {
+                failure = "ClickThruBlocker.winList is not a dictionary";
+                return false;
+            }
+            object win = winList.Contains(id) ? winList[id] : null;
+            if (win == null) return false;
+            ctbWinDestroyMethod.Invoke(win, null);
+            return true;
+        }
+
         private static void ReleaseScaledLock(int id, string reason)
         {
             ScaledLockState state;
@@ -396,7 +639,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Frees every scaled-window lock whose window was not drawn last frame. Each draw
+        /// Frees every scaled-window lock, and ClickThroughBlocker's lock of every scale-1
+        /// window, whose window was not drawn last frame. Each draw
         /// host calls it at the top of its OnGUI, before any early return, so a window that
         /// closed (or a host that stopped drawing) never leaves the game input locked.
         /// </summary>
@@ -407,7 +651,8 @@ namespace Parsek
             List<int> stale = null;
             foreach (var kv in scaledLocks)
             {
-                if (kv.Value.Held && IsLockStale(kv.Value.LastDrawFrame, frame))
+                if ((kv.Value.Held || kv.Value.ClickThroughTitle != null)
+                    && IsLockStale(kv.Value.LastDrawFrame, frame))
                 {
                     if (stale == null) stale = new List<int>();
                     stale.Add(kv.Key);
@@ -415,7 +660,10 @@ namespace Parsek
             }
             if (stale == null) return;
             for (int i = 0; i < stale.Count; i++)
+            {
                 ReleaseScaledLock(stale[i], "window-not-drawn");
+                ReleaseClickThroughLock(stale[i], "window-not-drawn");
+            }
         }
 
         /// <summary>Frees every scaled-window lock; called when a draw host is destroyed.</summary>
@@ -441,6 +689,7 @@ namespace Parsek
             lastLoggedScaleByHost.Clear();
             scaledLocks.Clear();
             lastDrawScaleByWindow.Clear();
+            drawnWindowRects.Clear();
             LockTransitionCount = 0;
         }
     }

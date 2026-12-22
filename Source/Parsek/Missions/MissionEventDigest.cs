@@ -412,6 +412,10 @@ namespace Parsek
                 Recording rec = entry.Value;
                 if (rec == null || rec.IsDebris || !rec.TerminalStateValue.HasValue)
                     continue;
+                // A linked old tip (split rule v4 5.4) keeps its commit-time terminal, but its
+                // line goes on in the chain's later piece: no line end.
+                if (LinkedOldTip.Is(rec, tree.Recordings.Values))
+                    continue;
                 if (!string.IsNullOrEmpty(rec.ChildBranchPointId)
                     && !RecordingTree.IsVesselLineEnd(
                         rec, tree.Recordings, tree.BranchPoints, allowClosedAtBranch: true))

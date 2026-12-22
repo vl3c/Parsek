@@ -13,6 +13,8 @@ namespace Parsek
         private const string LightsShowcaseRecordingPrefix = "Part Showcase - Light";
         private const string RcsShowcaseRecordingPrefix = "Part Showcase - RCS";
         private const float LightsShowcaseVisualYOffset = 2f;
+        /// <summary>The TryBuildHeatInfo source whose clip stock plays through ModuleAnimationSetter.</summary>
+        internal const string HeatSourceAnimateHeat = "ModuleAnimateHeat";
         private const float LightMinimumIntensity = 1f;
         private const float LightMinimumRange = 8f;
         private const float LightShowcaseIntensityScale = 2f;
@@ -26,39 +28,12 @@ namespace Parsek
         private static readonly Color HeatTintColor = new Color(1f, 0.45f, 0.2f, 1f);
         private static readonly Color HeatEmissionColor = new Color(1.5f, 0.6f, 0.15f, 1f);
 
-        // Reentry FX thresholds — matched to KSP stock Physics.cfg aeroFX parameters
-        // KSP shows thermal FX (orange flames) starting at Mach 2.5, fully orange at Mach 3.75
-        // aeroFXStrength ∝ velocity^3.5 * (0.0091 * density^0.5 + 0.09 * density^2)
-        // Density fade starts at 0.0015 kg/m³ (near edge of atmosphere)
-        internal const float AeroFxThermalStartMach = 2.5f;
-        internal const float AeroFxThermalFullMach = 3.75f;
-        internal const float AeroFxVelocityExponent = 3.5f;
-        internal const float AeroFxDensityScalar1 = 0.0091f;
-        internal const float AeroFxDensityExponent1 = 0.5f;
-        internal const float AeroFxDensityScalar2 = 0.09f;
-        internal const float AeroFxDensityExponent2 = 2f;
-        internal const float AeroFxDensityFadeStart = 0.0015f;
+        // Reentry FX: the scalar and its constants are stock's AerodynamicsFX (GhostAeroFx,
+        // AeroFxConstants); these are the ghost-side glow ramp and the drive smoothing.
         internal static readonly Color ReentryHotEmissionLow = new Color(1.5f, 0.6f, 0.15f, 1f);
         internal static readonly Color ReentryHotEmissionHigh = new Color(2.0f, 1.5f, 0.8f, 1f);
         internal const float ReentrySmoothingRate = 18.0f;
         internal const float ReentryLayerAThreshold = 0.02f;
-        internal const float ReentryFireThreshold = 0.02f;
-
-        // Fire envelope particle configuration. Bug #538 targets roughly 2x the
-        // previous visible density; emission is the primary dial, while the cap only
-        // needs enough extra headroom to avoid clipping the denser stream.
-        internal const float ReentryFireDensityMultiplier = 2f;
-        internal const float ReentryFireLifetimeMin = 0.1f;
-        internal const float ReentryFireLifetimeMax = 0.35f;
-        internal const int ReentryFireMaxParticles = 2000;
-        internal const float ReentryFireEmissionMin = 300f * ReentryFireDensityMultiplier;
-        internal const float ReentryFireEmissionMax = 2000f * ReentryFireDensityMultiplier;
-
-        // Fire shell overlay: ghost meshes drawn at offsets along velocity
-        // Approximates KSP's FXCamera replacement shader (vertex displacement along airflow)
-        internal const int ReentryFireShellPasses = 4;
-        internal const float ReentryFireShellMaxOffset = 0.05f; // fraction of vesselLength
-        internal static readonly Color ReentryFireShellColor = new Color(1f, 0.45f, 0.12f, 1f);
 
         // Cache for PREFAB_PARTICLE fx_* prefabs found on PartLoader part prefabs.
         // Built once from PartLoader.LoadedPartsList (stable prefab templates).
@@ -74,7 +49,8 @@ namespace Parsek
             {
                 { "fx_exhaustFlame_yellow_tiny_Z", new[] { "fx_exhaustFlame_yellow_tiny" } },
                 { "fx_smokeTrail_veryLarge", new[] { "fx_smokeTrail_large", "fx_smokeTrail_light" } },
-                // RAPIER's smokePoint frame matches stock large-smoke setups more closely.
+                // Parts whose patches name this trail. The RAPIER loads its own trail exactly
+                // (EngineFxBuilder.IsRapierOwnTrail) and never reaches this substitution.
                 { "fx_smokeTrail_aeroSpike", new[] { "fx_smokeTrail_large", "fx_smokeTrail_light" } }
             };
 
@@ -105,16 +81,17 @@ namespace Parsek
         /// Builds a ghost GameObject from a recording's vessel snapshot, returning
         /// all per-module-type ghost info lists bundled in a GhostBuildResult.
         /// Returns null if the snapshot is missing or produces zero visuals.
+        /// <paramref name="options"/> null builds exactly the parts the snapshot names.
         /// </summary>
         internal static GhostBuildResult BuildTimelineGhostFromSnapshot(
-            IPlaybackTrajectory rec, string rootName)
+            IPlaybackTrajectory rec, string rootName, GhostBuildOptions options = null)
         {
             ConfigNode snapshotNode = GetGhostSnapshot(rec);
             HeaviestSpawnBuildType buildType = rec != null && rec.GhostVisualSnapshot != null
                 ? HeaviestSpawnBuildType.RecordingStartSnapshot
                 : HeaviestSpawnBuildType.VesselSnapshot;
             PendingGhostVisualBuild build =
-                TryBeginTimelineGhostBuild(rec, snapshotNode, rootName, buildType);
+                TryBeginTimelineGhostBuild(rec, snapshotNode, rootName, buildType, options);
             if (build == null)
                 return null;
 
@@ -123,7 +100,8 @@ namespace Parsek
         }
 
         internal static PendingGhostVisualBuild TryBeginTimelineGhostBuild(
-            IPlaybackTrajectory rec, ConfigNode snapshotNode, string rootName, HeaviestSpawnBuildType buildType)
+            IPlaybackTrajectory rec, ConfigNode snapshotNode, string rootName, HeaviestSpawnBuildType buildType,
+            GhostBuildOptions options = null)
         {
             if (snapshotNode == null)
             {
@@ -151,6 +129,8 @@ namespace Parsek
             }
 
             var root = new GameObject(rootName);
+            // Attached while the root is active, so its OnDestroy runs even for a ghost never shown.
+            GhostAssetOwner.Attach(root);
             root.SetActive(false);
 
             return new PendingGhostVisualBuild
@@ -167,6 +147,7 @@ namespace Parsek
                     !string.IsNullOrEmpty(rec?.VesselName)
                     && rec.VesselName.StartsWith(RcsShowcaseRecordingPrefix, System.StringComparison.Ordinal),
                 buildType = buildType,
+                options = options,
             };
         }
 
@@ -191,6 +172,10 @@ namespace Parsek
                 }
                 else
                 {
+                    partName = ResolveBuildPartName(partName, build.options, out bool substituted);
+                    if (substituted)
+                        build.substitutedParts++;
+
                     // Read persistentId for ghost part naming (enables O(1) lookup during playback)
                     string pidStr = partNode.GetValue("persistentId");
                     uint persistentId = 0;
@@ -204,8 +189,9 @@ namespace Parsek
                     }
                     else
                     {
+                        AccumulateAttitudeAxisContribution(build.attitudeAxes, partNode, ap.partPrefab);
                         int meshCount = 0;
-                        ParachuteGhostInfo parachuteInfo;
+                        List<ParachuteGhostInfo> partParachuteInfos;
                         JettisonGhostInfo jettisonInfo;
                         List<EngineGhostInfo> partEngineInfos;
                         DeployableGhostInfo deployableInfo;
@@ -218,12 +204,13 @@ namespace Parsek
                         SynthesizedMotionGhostInfos partSynthesizedMotionInfos;
                         List<ColorChangerGhostInfo> partColorChangerInfos;
                         CompoundPartGhostInfo compoundPartInfo;
+                        GhostAppliedSkin appliedSkin;
                         bool partVisualAdded = AddPartVisuals(build.visualsRoot, partNode, ap.partPrefab,
-                            persistentId, partName, out meshCount, out parachuteInfo, out jettisonInfo,
+                            persistentId, partName, out meshCount, out partParachuteInfos, out jettisonInfo,
                             out partEngineInfos, out deployableInfo, out wheelDamageInfo,
                             out heatInfo, out lightInfo, out fairingInfo,
                             out partRcsInfos, out partRoboticInfos, out partSynthesizedMotionInfos,
-                            out partColorChangerInfos, out compoundPartInfo,
+                            out partColorChangerInfos, out compoundPartInfo, out appliedSkin,
                             build.raiseLightVisualOnly, build.raiseRcsVisualOnly);
                         if (partVisualAdded)
                             build.visualCount++;
@@ -231,10 +218,13 @@ namespace Parsek
                             build.skippedMesh++;
                         build.addedAnyVisual = build.addedAnyVisual || partVisualAdded;
 
-                        if (parachuteInfo != null)
-                            build.parachuteInfos.Add(parachuteInfo);
+                        if (partParachuteInfos != null)
+                            build.parachuteInfos.AddRange(partParachuteInfos);
                         if (jettisonInfo != null)
+                        {
+                            ResolveJettisonCarrierPid(jettisonInfo, build.partNodes);
                             build.jettisonInfos.Add(jettisonInfo);
+                        }
                         if (partEngineInfos != null)
                             build.engineInfos.AddRange(partEngineInfos);
                         if (deployableInfo != null)
@@ -242,7 +232,10 @@ namespace Parsek
                         if (wheelDamageInfo != null)
                             build.wheelDamageInfos.Add(wheelDamageInfo);
                         if (heatInfo != null)
+                        {
+                            StampPersistedGlowLevels(heatInfo, build.snapshotNode, parseSnapshotBaselines);
                             build.heatInfos.Add(heatInfo);
+                        }
                         if (lightInfo != null)
                             build.lightInfos.Add(lightInfo);
                         if (fairingInfo != null)
@@ -250,13 +243,20 @@ namespace Parsek
                         if (partRcsInfos != null)
                             build.rcsInfos.AddRange(partRcsInfos);
                         if (partRoboticInfos != null)
+                        {
                             build.roboticInfos.AddRange(partRoboticInfos);
+                            CollectServoFollowerInputs(build, build.nextPartIndex - 1, partNode, partRoboticInfos);
+                        }
                         if (partSynthesizedMotionInfos != null)
                             MergeSynthesizedMotionInfos(build.synthesizedMotionInfos, partSynthesizedMotionInfos);
                         if (partColorChangerInfos != null)
                             build.colorChangerInfos.AddRange(partColorChangerInfos);
                         if (compoundPartInfo != null)
                             build.compoundPartInfos.Add(compoundPartInfo);
+                        // Read-only record of the skin the visuals were built with (the part
+                        // parity sweep's skin proof); nothing in the build or playback reads it.
+                        if (appliedSkin != null)
+                            build.appliedSkins[persistentId] = appliedSkin;
 
                         // Build audio sources for engines and RCS on this part
                         var partAudioInfos = TryBuildAudioFX(ap.partPrefab, persistentId, partName, build.root);
@@ -341,7 +341,8 @@ namespace Parsek
                 $"Ghost built: {build.visualCount}/{build.partNodes.Length} parts with visuals" +
                 (build.skippedName > 0 ? $", {build.skippedName} bad name" : "") +
                 (build.skippedPrefab > 0 ? $", {build.skippedPrefab} no prefab" : "") +
-                (build.skippedMesh > 0 ? $", {build.skippedMesh} no mesh" : ""), 60.0);
+                (build.skippedMesh > 0 ? $", {build.skippedMesh} no mesh" : "") +
+                (build.substitutedParts > 0 ? $", {build.substitutedParts} substituted" : ""), 60.0);
 
             if (!build.addedAnyVisual)
             {
@@ -350,6 +351,9 @@ namespace Parsek
                     $"Ghost build produced zero visuals for '{rec?.VesselName ?? "unknown"}' (parts={build.partNodes.Length})");
                 return null;
             }
+
+            BuildInheritedCarriedShrouds(build, rec);
+            AttachAttitudeAxisTag(build, rec);
 
             return new GhostBuildResult
             {
@@ -372,6 +376,8 @@ namespace Parsek
                 audioInfos = build.audioInfos.Count > 0 ? build.audioInfos : null,
                 snapshotBaselines =
                     build.snapshotBaselines.Count > 0 ? build.snapshotBaselines : null,
+                servoFollowerPlan = ResolveServoFollowerPlan(build, rec),
+                appliedSkins = build.appliedSkins.Count > 0 ? build.appliedSkins : null,
             };
         }
 
@@ -603,7 +609,8 @@ namespace Parsek
         /// alpha to 0 on ghosts, making smoke invisible. Needs vessel context to work correctly.
         /// ModelMultiParticlePersistFX/ModelParticleFX are EffectBehaviour subclasses that reference
         /// Host (the Part). KEPT ALIVE — stripping kills smoke trails. Any NREs are non-fatal.
-        /// FXPrefab registers particles with FloatingOrigin — pollutes global state on ghosts.
+        /// FXPrefab (stock's FloatingOrigin registration) is stripped: GhostWorldSpaceEmitter moves
+        /// every world-space system of the clone when the floating origin shifts.
         ///
         /// Audit #113: FXModuleAnimateThrottle and FXModuleAnimateRCS are PartModules (not
         /// MonoBehaviours) requiring Part/Vessel context. They are reimplemented via HeatGhostInfo
@@ -613,23 +620,16 @@ namespace Parsek
         /// ghosts and the reimplementation is intentionally minimal per the visual efficiency
         /// design principle.
         /// </summary>
-        // ReStock's SRB smoke models (restock-fx-srb-smoke-1/2/3) are world-space
-        // TRAIL assets: live, the plume column comes from the EMITTER (the flying
-        // vessel) moving away from emitted particles; the baked particle velocity is
-        // near zero (smoke-3 is exactly zero; in modern KSP both damping and
-        // emitterVelocityScale are dead fields, and the cfg speed curve maxes at 1.0,
-        // so live full-power velocity equals the baked value). A stationary ghost
-        // (static showcase fixture, hover) never moves, so every particle pools at
-        // the nozzle point. Give such emitters a minimum exhaust-ward flow so the
-        // smoke flows instead of gathering. Provably a no-op on non-ReStock installs:
-        // a 2026-06-12 scan of every Squad/SquadExpansion/ReStock/ReStockPlus .mu
-        // found ZERO stock world-space emitters; only ReStock's three srb-smoke
-        // models (and drill FX outside the engine FX path) are world-space.
-        // Accepted deviation for MOVING ghosts: the smoke column drifts a few m/s
-        // exhaust-ward on top of the motion-painted trail, visually minor next to
-        // vessel speed and physically plausible for exhaust flow.
+        // ReStock's SRB smoke models (restock-fx-srb-smoke-1/2/3) are world-space TRAIL assets
+        // with a baked velocity of 0 to 1 m/s: the column comes from the vessel flying away from
+        // it. A real booster that burns standing still gathers its smoke in a ball at the nozzle
+        // (1.0 m mean, measured), and a standing showcase ghost would too. Owner ruling 2026-11-24:
+        // the showcase keeps its flowing look, so a standing ghost's smoke leaves at
+        // WorldSpaceEmitterFloorSpeed, and a moving one's is not touched
+        // (GhostWorldSpaceEmitter.StandingFlow counts the ghost's own speed). Do not remove it, and
+        // do not let it reach a launched flight, without asking.
         internal const float WorldSpaceEmitterSlowSpeedThreshold = 4f;
-        internal const float WorldSpaceEmitterFloorSpeed = 6f;
+        internal const float WorldSpaceEmitterFloorSpeed = GhostWorldSpaceEmitter.StandingFlowSpeed;
 
         // #383: Ghost engine flames render undersized vs live stock because Parsek's FX
         // pipeline never applies stock's per-frame FXGroup.SetPower runPower multiplier
@@ -647,7 +647,6 @@ namespace Parsek
         //          already in scale with the tiny part, default boost over-sizes them.
         //   1.0x — Flea/Hammer SRBs; default boost reads ~30% too wide, pin to prefab.
         //   2.0x — Skipper/Mainsail; default boost reads ~30% too narrow.
-        //   2.7x — Rhino; prefab plume is visibly narrow even at 1.5x, ~80% wider.
         // Keys are runtime part names (KSP converts underscores to dots at runtime:
         // `smallRadialEngine_v2` registers as `smallRadialEngine.v2`).
         private static readonly Dictionary<string, float> engineFxSizeOverride =
@@ -662,13 +661,12 @@ namespace Parsek
                 { "solidBooster.v2",        1.0f  }, // RT-10 "Hammer" SRB
                 { "engineLargeSkipper.v2",  2.0f  }, // T-1 Toroidal "Skipper"
                 { "liquidEngineMainsail.v2",2.0f  }, // RE-M3 "Mainsail"
-                { "Size3AdvancedEngine",    2.7f  }, // KR-2L+ Rhino — widen prefab plume
             };
 
-        // Cache: partName → (semi-deployed + deployed canopy states) — sample once per part type, reuse across ghosts
-        private static readonly Dictionary<string, (Vector3 sdScale, Vector3 sdPos, Quaternion sdRot, bool semiDeployedSampled,
-            Vector3 dScale, Vector3 dPos, Quaternion dRot)> canopyCache =
-            new Dictionary<string, (Vector3, Vector3, Quaternion, bool, Vector3, Vector3, Quaternion)>();
+        // Cache: partName -> semi-deployed + deployed canopy states (root and animated bones);
+        // sampled once per part type, reused across ghosts.
+        private static readonly Dictionary<string, CanopySample> canopyCache =
+            new Dictionary<string, CanopySample>();
 
         // Unified cache for all animation-sampled transform states (deployable, gear, ladder, cargo bay).
         // Key collision is impossible: Deployable/Gear/CargoBay use plain part names but a part enters
@@ -798,16 +796,59 @@ namespace Parsek
             return false;
         }
 
-        private static bool HasCModuleLinkedMesh(ConfigNode partConfig)
+        internal const string StockLinkedMeshModuleName = "CModuleLinkedMesh";
+        internal const string ReStockLinkedMeshModuleName = "ModuleRestockLinkedMesh";
+
+        /// <summary>
+        /// The part config's linked-mesh MODULE node: the one named
+        /// <paramref name="linkedMeshModuleName"/> (the prefab module implementing
+        /// CModuleLinkedMesh, e.g. ReStock's ModuleRestockLinkedMesh subclass), else null.
+        /// </summary>
+        private static ConfigNode FindLinkedMeshModuleNode(ConfigNode partConfig, string linkedMeshModuleName)
         {
-            if (partConfig == null) return false;
+            if (partConfig == null || string.IsNullOrEmpty(linkedMeshModuleName)) return null;
             ConfigNode[] modules = partConfig.GetNodes("MODULE");
             for (int m = 0; m < modules.Length; m++)
             {
-                if (modules[m].GetValue("name") == "CModuleLinkedMesh")
-                    return true;
+                if (modules[m].GetValue("name") == linkedMeshModuleName)
+                    return modules[m];
             }
-            return false;
+            return null;
+        }
+
+        /// <summary>
+        /// ReStock's <c>stretchAxis</c> ("y" = 1, anything else = 0, as its OnStart reads it)
+        /// and <c>stretchTextures</c> (space-separated, default <c>_MainTex</c>).
+        /// </summary>
+        internal static void ParseReStockStretch(ConfigNode moduleNode, out string[] textures, out int axisIndex)
+        {
+            string axis = moduleNode?.GetValue("stretchAxis") ?? "x";
+            axisIndex = axis != "y" ? 0 : 1;
+            string list = moduleNode?.GetValue("stretchTextures") ?? "_MainTex";
+            textures = list.Split(' ');
+        }
+
+        /// <summary>
+        /// ReStock <c>UpdateStretch</c>: stretch = line z scale / part scaleFactor; the texture
+        /// scale on the stretched axis is the stretch and its offset (1 - stretch) / 2, the
+        /// other axis keeps scale 1 and offset 0.
+        /// </summary>
+        internal static void ComputeReStockTextureStretch(float lineLocalScaleZ, float scaleFactor,
+            int axisIndex, out Vector2 scale, out Vector2 offset)
+        {
+            float stretch = scaleFactor != 0f ? lineLocalScaleZ / scaleFactor : lineLocalScaleZ;
+            scale = Vector2.one;
+            offset = Vector2.zero;
+            if (axisIndex == 1)
+            {
+                scale.y = stretch;
+                offset.y = (1f - stretch) / 2f;
+            }
+            else
+            {
+                scale.x = stretch;
+                offset.x = (1f - stretch) / 2f;
+            }
         }
 
         /// <summary>
@@ -819,6 +860,17 @@ namespace Parsek
             ConfigNode partNode, ConfigNode partConfig, bool isCompoundPart,
             uint persistentId, string partName,
             out CompoundPartData data)
+            => TryParseCompoundPartData(partNode, partConfig, isCompoundPart, persistentId, partName,
+                StockLinkedMeshModuleName, out data);
+
+        /// <summary>
+        /// <paramref name="linkedMeshModuleName"/> is the moduleName of the prefab module that
+        /// implements CModuleLinkedMesh (stock's own, or a subclass such as ReStock's).
+        /// </summary>
+        internal static bool TryParseCompoundPartData(
+            ConfigNode partNode, ConfigNode partConfig, bool isCompoundPart,
+            uint persistentId, string partName, string linkedMeshModuleName,
+            out CompoundPartData data)
         {
             data = new CompoundPartData
             {
@@ -829,7 +881,8 @@ namespace Parsek
 
             // Only process parts that have CModuleLinkedMesh — avoids false positives
             // from non-compound parts that happen to have a PARTDATA node.
-            if (!HasCModuleLinkedMesh(partConfig))
+            ConfigNode linkedMeshModule = FindLinkedMeshModuleNode(partConfig, linkedMeshModuleName);
+            if (linkedMeshModule == null)
                 return false;
 
             ConfigNode partData = partNode.GetNode("PARTDATA");
@@ -858,25 +911,23 @@ namespace Parsek
                 uint.TryParse(targetPidStr, NumberStyles.Integer, CultureInfo.InvariantCulture,
                     out data.targetPersistentId);
 
-            // Read transform names from CModuleLinkedMesh part config (varies: fuel line
-            // uses obj_line, strut uses obj_strut).
-            if (partConfig != null)
-            {
-                ConfigNode[] modules = partConfig.GetNodes("MODULE");
-                for (int m = 0; m < modules.Length; m++)
-                {
-                    if (modules[m].GetValue("name") == "CModuleLinkedMesh")
-                    {
-                        data.lineObjName = modules[m].GetValue("lineObjName") ?? data.lineObjName;
-                        data.targetAnchorName = modules[m].GetValue("targetAnchorName") ?? data.targetAnchorName;
-                        data.targetCapName = modules[m].GetValue("targetCapName") ?? data.targetCapName;
-                        break;
-                    }
-                }
-            }
+            // Read transform names from the linked-mesh module config (varies: fuel line
+            // uses obj_line, strut uses obj_strut, ReStock line / strut).
+            data.lineObjName = linkedMeshModule.GetValue("lineObjName") ?? data.lineObjName;
+            data.targetAnchorName = linkedMeshModule.GetValue("targetAnchorName") ?? data.targetAnchorName;
+            data.targetCapName = linkedMeshModule.GetValue("targetCapName") ?? data.targetCapName;
+            if (linkedMeshModuleName == ReStockLinkedMeshModuleName)
+                ParseReStockStretch(linkedMeshModule, out data.stretchTextures, out data.stretchAxisIndex);
 
             return true;
         }
+
+        /// <summary>
+        /// Pure: a compound part whose persisted target pid is 0 has no target; stock
+        /// <c>CompoundPart.OnSave</c> always writes <c>tpersID</c>, 0 when unconnected.
+        /// </summary>
+        internal static bool IsUnconnectedLinkedMesh(uint targetPersistentId)
+            => targetPersistentId == 0;
 
         /// <summary>
         /// Fixes up compound part visuals (fuel lines, struts) by repositioning the
@@ -888,9 +939,14 @@ namespace Parsek
             Dictionary<Transform, Transform> cloneMap,
             uint persistentId, string partName)
         {
+            // The module is found by TYPE: ReStock replaces CModuleLinkedMesh with its
+            // ModuleRestockLinkedMesh subclass, whose config node carries that name.
+            CompoundParts.CModuleLinkedMesh linkedMesh =
+                prefab.FindModuleImplementing<CompoundParts.CModuleLinkedMesh>();
+            string linkedMeshModuleName = linkedMesh != null ? linkedMesh.moduleName : StockLinkedMeshModuleName;
             CompoundPartData data;
             if (!TryParseCompoundPartData(partNode, prefab.partInfo?.partConfig,
-                    prefab is CompoundPart, persistentId, partName, out data))
+                    prefab is CompoundPart, persistentId, partName, linkedMeshModuleName, out data))
                 return null;
 
             var compoundPartInfo = new CompoundPartGhostInfo
@@ -909,6 +965,20 @@ namespace Parsek
             if (srcLine != null) cloneMap.TryGetValue(srcLine, out ghostLine);
             if (srcTargetAnchor != null) cloneMap.TryGetValue(srcTargetAnchor, out ghostTargetAnchor);
             if (srcTargetCap != null) cloneMap.TryGetValue(srcTargetCap, out ghostTargetCap);
+
+            if (IsUnconnectedLinkedMesh(data.targetPersistentId))
+            {
+                // Stock CModuleLinkedMesh.OnStart hides the line and the target anchor (the end
+                // cap rides on it) and only OnTargetSet shows them; an unconnected strut or fuel
+                // line (PARTDATA tpersID = 0) never gets a target.
+                if (ghostLine != null) ghostLine.gameObject.SetActive(false);
+                if (ghostTargetAnchor != null) ghostTargetAnchor.gameObject.SetActive(false);
+                ParsekLog.VerboseRateLimited("GhostVisual", $"compound-unconnected-{partName}",
+                    $"  Compound part '{partName}' pid={persistentId}: no target (tpersID=0); " +
+                    $"line '{data.lineObjName}' found={ghostLine != null} and target anchor " +
+                    $"'{data.targetAnchorName}' found={ghostTargetAnchor != null} hidden as stock does", 60.0);
+                return compoundPartInfo;
+            }
 
             if (ghostLine == null)
             {
@@ -956,6 +1026,8 @@ namespace Parsek
                 if (ghostTargetCap != null)
                     ghostTargetCap.rotation = ghostLine.rotation;
 
+                if (data.stretchTextures != null)
+                    ApplyReStockLineTextureStretch(ghostLine, data, prefab.scaleFactor, partName, persistentId);
             }
             else
             {
@@ -965,9 +1037,45 @@ namespace Parsek
             return compoundPartInfo;
         }
 
+        /// <summary>
+        /// ReStock <c>UpdateStretch</c> on the ghost: the first material of each line renderer
+        /// (stock reads <c>Renderer.material</c>; cloned here, the prefab's is shared) gets the
+        /// stretched texture scale and offset for every listed texture property it has.
+        /// </summary>
+        private static void ApplyReStockLineTextureStretch(Transform ghostLine, CompoundPartData data,
+            float scaleFactor, string partName, uint persistentId)
+        {
+            ComputeReStockTextureStretch(ghostLine.localScale.z, scaleFactor, data.stretchAxisIndex,
+                out Vector2 scale, out Vector2 offset);
+            MeshRenderer[] renderers = ghostLine.GetComponentsInChildren<MeshRenderer>(true);
+            int written = 0;
+            for (int r = 0; r < renderers.Length; r++)
+            {
+                Material[] slots = renderers[r].sharedMaterials;
+                if (slots == null || slots.Length == 0 || slots[0] == null) continue;
+                Material clone = null;
+                for (int t = 0; t < data.stretchTextures.Length; t++)
+                {
+                    string property = data.stretchTextures[t];
+                    if (string.IsNullOrEmpty(property) || !slots[0].HasProperty(property)) continue;
+                    if (clone == null) clone = GhostAssetOwner.CopyMaterial(slots[0], renderers[r]);
+                    clone.SetTextureScale(property, scale);
+                    clone.SetTextureOffset(property, offset);
+                }
+                if (clone == null) continue;
+                slots[0] = clone;
+                renderers[r].materials = slots;
+                written++;
+            }
+            ParsekLog.VerboseRateLimited("GhostVisual", $"compound-stretch-{partName}",
+                $"  Compound part '{partName}' pid={persistentId}: ReStock texture stretch " +
+                $"scale=({scale.x.ToString("0.###", CultureInfo.InvariantCulture)}," +
+                $"{scale.y.ToString("0.###", CultureInfo.InvariantCulture)}) on {written} renderer(s)", 60.0);
+        }
+
         private static bool AddPartVisuals(Transform root, ConfigNode partNode, Part prefab,
             uint persistentId, string partName, out int meshCount,
-            out ParachuteGhostInfo parachuteInfo, out JettisonGhostInfo jettisonInfo,
+            out List<ParachuteGhostInfo> parachuteInfos, out JettisonGhostInfo jettisonInfo,
             out List<EngineGhostInfo> engineInfos, out DeployableGhostInfo deployableInfo,
             out WheelDamageGhostInfo wheelDamageInfo,
             out HeatGhostInfo heatInfo,
@@ -975,11 +1083,14 @@ namespace Parsek
             out List<RcsGhostInfo> rcsInfos, out List<RoboticGhostInfo> roboticInfos,
             out SynthesizedMotionGhostInfos synthesizedMotionInfos,
             out List<ColorChangerGhostInfo> colorChangerInfos, out CompoundPartGhostInfo compoundPartInfo,
-            bool raiseLightVisualOnly, bool raiseRcsVisualOnly)
+            out GhostAppliedSkin appliedSkin,
+            bool raiseLightVisualOnly, bool raiseRcsVisualOnly,
+            bool meshesAndJettisonOnly = false)
         {
             meshCount = 0;
+            appliedSkin = null;
             synthesizedMotionInfos = null;
-            parachuteInfo = null;
+            parachuteInfos = null;
             jettisonInfo = null;
             engineInfos = null;
             deployableInfo = null;
@@ -997,7 +1108,7 @@ namespace Parsek
             // Search from the Part root (not just modelRoot) to catch siblings of "model".
             bool isEnginePart = prefab.FindModuleImplementing<ModuleEngines>() != null;
             bool hasJettison = prefab.FindModuleImplementing<ModuleJettison>() != null;
-            if (isEnginePart)
+            if (isEnginePart && !meshesAndJettisonOnly)
                 LogEnginePartHierarchyDump(prefab, modelRoot, partName, persistentId);
 
             // Parts with ModulePartVariants have multiple visual variants where only
@@ -1062,6 +1173,12 @@ namespace Parsek
                 hasPartVariants, hasVariantGameObjectRules, partName,
                 selectedVariantName, variantResolutionPath, selectedVariantGameObjects,
                 filterInactiveVariantRenderers, activeMR, activeSMR);
+            if (hasPartVariants)
+                appliedSkin = new GhostAppliedSkin
+                {
+                    variantName = selectedVariantName,
+                    variantResolutionPath = variantResolutionPath,
+                };
 
             // Name by persistentId for O(1) lookup during playback; fall back to part name
             string partLabel = persistentId != 0
@@ -1125,6 +1242,36 @@ namespace Parsek
             // "blueish missing texture" on ReStock claws and jet exhausts). Skip them.
             HashSet<string> depthMaskNames = GetDepthMaskTransformNames(partConfig);
             LogPartRendererExclusionNames(depthMaskNames, partName, persistentId, damagedWheelNames);
+
+            // Transforms a stock module hides on every flight start (a flag part's other flag
+            // meshes, a hinge's piston arm): their renderers are left off the ghost, on the same name-or-ancestor
+            // test as the busted wheel names.
+            HashSet<string> stockHiddenNames = ResolveStockHiddenTransformNames(
+                prefab, partConfig, partNode, selectedVariantName, partName, persistentId);
+            if (stockHiddenNames.Count > 0)
+            {
+                if (damagedFilterNames != null)
+                    stockHiddenNames.UnionWith(damagedFilterNames);
+                damagedFilterNames = stockHiddenNames;
+            }
+
+            // B9PartSwitch: the prefab carries no subtype, so the shown subtype of each module
+            // decides which transforms the ghost hides (same filter) and, after cloning, which
+            // cloned transforms it moves, turns and scales.
+            List<B9ModuleSelection> b9Selections = ResolveB9Subtypes(
+                partConfig, partNode, modelRoot, partName, persistentId, out HashSet<string> b9HiddenNames);
+            if (b9HiddenNames != null)
+            {
+                if (damagedFilterNames != null)
+                    b9HiddenNames.UnionWith(damagedFilterNames);
+                damagedFilterNames = b9HiddenNames;
+            }
+            if (b9Selections.Count > 0)
+            {
+                if (appliedSkin == null)
+                    appliedSkin = new GhostAppliedSkin();
+                appliedSkin.b9Subtypes = ToAppliedB9Subtypes(b9Selections);
+            }
 
             // Asteroids and comets: stock builds the rock at runtime from the persisted seed and
             // destroys the prefab's placeholder lump, so the ghost does the same (null for any
@@ -1190,6 +1337,8 @@ namespace Parsek
             if (skinnedCloned > 0)
                 added = true;
 
+            ApplyB9TransformModifiers(b9Selections, modelRoot, cloneMap, partName, persistentId);
+
             LogPartCloneSummary(meshCount, skinnedCloned, partName, persistentId,
                 nullMeshSkipped, damagedSkipped, depthMaskSkipped);
 
@@ -1213,14 +1362,30 @@ namespace Parsek
                 }
             }
 
+            // Flag decals: stock paints the vessel's flag on its flight start, which a prefab
+            // never runs, so the cloned flag quad would keep the model's black placeholder.
+            ApplyFlagDecals(partConfig, partNode, modelRoot, cloneMap, partName, persistentId);
+
             // Fix up compound part visuals (fuel lines, struts) — CModuleLinkedMesh
             // normally stretches the line mesh at runtime; ghosts need manual fixup.
             compoundPartInfo = TryFixupCompoundPartVisuals(prefab, partNode, partRoot.transform,
                 cloneMap, persistentId, partName);
 
             // Detect parachute parts via cloneMap (after cloneMap is fully populated)
-            parachuteInfo = TryBuildParachuteInfo(prefab, partName, persistentId,
+            ParachuteGhostInfo parachuteInfo = TryBuildParachuteInfo(prefab, partName, persistentId,
                 cloneMap, modelRoot, partRoot.transform, ref meshCount, ref added);
+            if (parachuteInfo != null)
+            {
+                parachuteInfo.symmetryCount = GhostPlaybackLogic.StockParachuteSymmetryCount(
+                    partNode != null ? partNode.GetValues("sym").Length : 0);
+                parachuteInfos = new List<ParachuteGhostInfo> { parachuteInfo };
+            }
+            else
+            {
+                // A RealChute part: one info per canopy (its events' moduleIndex).
+                parachuteInfos = TryBuildRealChuteInfos(prefab, partNode, partName, persistentId,
+                    cloneMap, partRoot.transform);
+            }
 
             // Detect jettison parts (shrouds/fairings) via cloneMap.
             jettisonInfo = ResolveJettisonTransforms(
@@ -1230,24 +1395,36 @@ namespace Parsek
             ApplyDynamicNodeMeshVisibility(
                 prefab.partInfo?.partConfig, partNode, modelNode.transform, persistentId, partName);
 
-            // If the snapshot MODULE data shows the shroud is already jettisoned,
-            // hide the transforms immediately. Continuation recordings (tree
-            // promotions) skip seed events to avoid poisoning FindLastInterestingUT,
-            // so the ghost would otherwise display the shroud until the first
-            // playback event — which never comes for continuations (#290).
-            if (ShouldHideJettisonTransformsAtBuild(jettisonInfo, partNode))
+            // A snapshot that shows any ModuleJettison jettisoned hides every jettison transform
+            // of the part (#290: continuation recordings carry no seed event to hide it later).
+            // The resolver already marked the per-module stock flight-start hides (an empty
+            // bottom node, a hide override); both land in spawnHiddenTransforms so a loop cycle
+            // restarts from the same look.
+            bool wholePartJettisoned = ShouldHideJettisonTransformsAtBuild(jettisonInfo, partNode);
+            if (wholePartJettisoned)
             {
-                for (int ji = 0; ji < jettisonInfo.jettisonTransforms.Count; ji++)
-                {
-                    var jt = jettisonInfo.jettisonTransforms[ji];
-                    if (jt != null) jt.gameObject.SetActive(false);
-                }
+                jettisonInfo.spawnHiddenTransforms = new List<Transform>(jettisonInfo.jettisonTransforms);
+                // A shroud the part starts without is never carried off.
+                jettisonInfo.carrierAttachIndex = -1;
+                jettisonInfo.carriedTransforms = null;
+                jettisonInfo.carriedShroudNames = null;
+            }
+            int jettisonHidden = GhostPlaybackLogic.ApplyJettisonSpawnBaseline(jettisonInfo);
+            if (jettisonHidden > 0)
+            {
                 ParsekLog.VerboseRateLimited("GhostVisual",
                     $"jettison-hidden-{partName}-{persistentId}",
-                    $"    Part '{partName}' pid={persistentId}: jettison transforms hidden " +
-                    $"(isJettisoned=True in snapshot MODULE data)",
+                    $"    Part '{partName}' pid={persistentId}: {jettisonHidden} jettison transform(s) hidden at build " +
+                    (wholePartJettisoned
+                        ? "(isJettisoned=True in snapshot MODULE data)"
+                        : "(stock flight-start rule: empty bottom node or hide override)"),
                     5.0);
             }
+
+            // A carried-shroud donor build (BuildInheritedCarriedShrouds) needs only the
+            // meshes and the jettison transforms; no FX, animation or module infos.
+            if (meshesAndJettisonOnly)
+                return added;
 
             // Detect engine parts and clone FX particle systems
             // selectedVariantGameObjects is null when no variant rules exist or when
@@ -1291,14 +1468,10 @@ namespace Parsek
                 hasAnimateHeat, animateHeatAnimName,
                 hasAnimateThrottle, animateThrottleAnimName,
                 animateRcsAnimName);
-            string aeroSurfaceTransformName;
-            float aeroSurfaceDeployAngle;
-            bool hasAeroSurfaceDeploy = TryGetAeroSurfaceDeployInfo(
-                prefab, out aeroSurfaceTransformName, out aeroSurfaceDeployAngle);
-            string controlSurfaceTransformName;
-            float controlSurfaceDeployAngle;
-            bool hasControlSurfaceDeploy = TryGetControlSurfaceDeployInfo(
-                prefab, out controlSurfaceTransformName, out controlSurfaceDeployAngle);
+            SurfaceDeployConfig aeroSurfaceConfig;
+            bool hasAeroSurfaceDeploy = TryGetAeroSurfaceDeployInfo(prefab, out aeroSurfaceConfig);
+            SurfaceDeployConfig controlSurfaceConfig;
+            bool hasControlSurfaceDeploy = TryGetControlSurfaceDeployInfo(prefab, out controlSurfaceConfig);
             List<string> robotArmScannerAnimCandidates;
             bool hasRobotArmScannerDeploy = TryGetRobotArmScannerDeployAnimations(
                 prefab, out robotArmScannerAnimCandidates);
@@ -1342,8 +1515,8 @@ namespace Parsek
                 hasRetractableLadder, ladderAnimName, ladderAnimRootName,
                 hasAnimationGroupDeploy, animationGroupDeployAnimName,
                 hasStandaloneAnimateGenericDeploy, standaloneAnimateGenericAnimName,
-                hasAeroSurfaceDeploy, aeroSurfaceTransformName, aeroSurfaceDeployAngle,
-                hasControlSurfaceDeploy, controlSurfaceTransformName, controlSurfaceDeployAngle,
+                hasAeroSurfaceDeploy, aeroSurfaceConfig,
+                hasControlSurfaceDeploy, controlSurfaceConfig,
                 hasRobotArmScannerDeploy, robotArmScannerAnimCandidates);
 
             // Detect ModuleAnimateHeat / FXModuleAnimateThrottle / FXModuleAnimateRCS visual states
@@ -1351,11 +1524,11 @@ namespace Parsek
             {
                 string heatSource = SelectHeatAnimationSourceModule(hasAnimateHeat, hasAnimateThrottle);
                 heatInfo = TryBuildHeatInfo(prefab, heatAnimName, heatSource,
-                    modelNode.transform, partName, persistentId);
+                    modelNode.transform, partName, persistentId, modelRoot, cloneMap);
             }
 
             // Detect light parts and clone Light components for ghost playback
-            lightInfo = BuildLightGhostInfo(prefab, modelRoot, modelNode.transform, cloneMap,
+            lightInfo = BuildLightGhostInfo(prefab, partNode, modelRoot, modelNode.transform, cloneMap,
                 persistentId, partName, raiseLightVisualOnly);
 
             // Detect ModuleColorChanger: cabin lights (Pattern A) and heat shield char (Pattern B)
@@ -1363,13 +1536,47 @@ namespace Parsek
             // field this builder reads is config-only and so never survives into a persisted
             // snapshot node - GS6-GHOST-HAS-NO-COLORCHANGER-STATE. Same source the fairing
             // structure hider already uses two calls below.
+            List<ThrottleGlowDriver> throttleGlowDrivers = CollectThrottleGlowDrivers(prefab, partNode);
             colorChangerInfos = BuildColorChangerInfos(
-                partNode, prefab.partInfo?.partConfig, modelNode.transform, persistentId, partName);
+                partNode, prefab.partInfo?.partConfig, modelNode.transform, persistentId, partName,
+                ThrottleDrivenModuleIds(throttleGlowDrivers));
+
+            // Material / active-state clips the live part holds at rest (the ion engine's glow,
+            // ReStock's scanner screen): written after the heat, light and colour-changer infos
+            // so it reuses their material clones and leaves their properties to them.
+            // A standalone ModuleAnimateGeneric deploy clip that animates only colours joins the
+            // deployable info here, so its deploy event switches the colours.
+            ApplyAnimationRestStates(prefab, partNode, modelRoot, modelNode.transform, cloneMap,
+                heatAnimName, ref heatInfo, lightInfo, colorChangerInfos, persistentId, partName,
+                hasStandaloneAnimateGenericDeploy ? standaloneAnimateGenericAnimName : null,
+                ref deployableInfo);
+
+            // Engine / RCS nozzle glow: FXModuleAnimateThrottle / FXModuleAnimateRCS clips and the
+            // colour changers an FXModuleThrottleEffects names, driven by the recorded engine / RCS
+            // power. After the rest-state write, whose material clones it reuses.
+            BuildNozzleGlows(prefab, partNode, modelRoot, modelNode.transform, cloneMap,
+                ref heatInfo, lightInfo, colorChangerInfos, throttleGlowDrivers, persistentId, partName);
 
             // Procedural fairings: stock-built panel shell + stock truss / cap visibility rule
             fairingInfo = BuildFairingVisual(partNode, prefab, modelNode.transform, persistentId, partName);
             if (fairingInfo != null)
                 added = true;
+
+            // ModuleStructuralNode on a part that is not a procedural fairing (the Making
+            // History MEM lander's Adapter): stock applies the same CheckDisplay rule.
+            if (ShouldBuildNonFairingStructureNodes(partNode, prefab.partInfo?.partConfig))
+            {
+                BuildFairingStructureNodes(
+                    prefab.partInfo?.partConfig, partNode, modelNode.transform, persistentId, partName);
+            }
+
+            // FXModuleLookAtConstraint / ReStock ModuleRestockConstraints: the live part re-aims
+            // gimbal, door, claw and wheel linkages every frame; the ghost applies them once here,
+            // after every build-time pose, and again after each gimbal / deployable / robotic
+            // pose write.
+            BuildLookAtConstraints(prefab.partInfo?.partConfig, modelRoot, modelNode.transform,
+                partRoot.transform, cloneMap, synthesizedMotionInfos, deployableInfo, roboticInfos,
+                persistentId, partName);
 
             // Wheel damage swap: resolved LAST, against the fully populated cloneMap, so every
             // cloned busted transform is found and hidden before the ghost is ever shown.
@@ -1548,162 +1755,95 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Scans part config for ModuleColorChanger instances and builds ColorChangerGhostInfo
-        /// for each. Pattern A (toggleInFlight=True, _EmissiveColor) handles cabin lights.
-        /// Pattern B (toggleInFlight=False, _BurnColor) handles heat shield ablation char.
-        /// Returns null if no ColorChanger modules are detected.
-        ///
-        /// <paramref name="prefabPartConfig"/> is the prefab's own PART config
-        /// (<c>AvailablePart.partPrefab.partInfo.partConfig</c>) and supplies the config-only
-        /// fields a persisted snapshot node cannot carry - see
-        /// <see cref="ResolveColorChangerConfigNodes"/>.
+        /// Resolves the char scalars stock ModuleAblator writes into the ModuleColorChanger
+        /// whose moduleID equals the ablator's <c>charModuleName</c>: the snapshot's current
+        /// char (<c>charMin + (charMax - charMin) * fraction</c>, fraction = remaining ablator
+        /// amount times the persisted <c>nominalAmountRecip</c>, capped at 1) and the fully
+        /// charred end (<c>charMin</c>). Config-only ablator fields come from the prefab config.
+        /// Returns false when no ablator with <c>useChar</c> and a non-empty
+        /// <c>ablativeResource</c> drives this colour changer (stock then never calls SetScalar).
         /// </summary>
-        internal static List<ColorChangerGhostInfo> BuildColorChangerInfos(
-            ConfigNode partNode, ConfigNode prefabPartConfig, Transform ghostModelNode,
-            uint persistentId, string partName)
+        internal static bool TryResolveAblationCharScalars(
+            ConfigNode snapshotPartNode, ConfigNode prefabPartConfig, string colorChangerModuleId,
+            out float currentScalar, out float charredScalar)
         {
-            if (partNode == null || ghostModelNode == null)
-                return null;
+            currentScalar = 0f;
+            charredScalar = 0f;
+            string moduleId = string.IsNullOrEmpty(colorChangerModuleId)
+                ? "colorChanger" : colorChangerModuleId;
 
-            List<ConfigNode> colorChangerNodes =
-                ResolveColorChangerConfigNodes(partNode, prefabPartConfig);
-            if (colorChangerNodes.Count == 0)
-                return null;
+            ConfigNode ablatorConfig = FindModuleNode(prefabPartConfig, "ModuleAblator");
+            ConfigNode ablatorSnapshot = FindModuleNode(snapshotPartNode, "ModuleAblator");
+            if (ablatorConfig == null)
+                ablatorConfig = ablatorSnapshot;
+            if (ablatorConfig == null)
+                return false;
 
-            List<ColorChangerGhostInfo> results = null;
-            int skippedNoShaderProperty = 0;
-            int skippedUnrecognisedPattern = 0;
+            bool useChar = true;
+            string useCharStr = ablatorConfig.GetValue("useChar");
+            if (!string.IsNullOrEmpty(useCharStr) && bool.TryParse(useCharStr, out bool parsedUseChar))
+                useChar = parsedUseChar;
+            if (!useChar)
+                return false;
 
-            for (int m = 0; m < colorChangerNodes.Count; m++)
+            string charModuleName = ablatorConfig.GetValue("charModuleName");
+            if (string.IsNullOrEmpty(charModuleName))
+                charModuleName = "shieldChar";
+            if (!string.Equals(charModuleName, moduleId, System.StringComparison.Ordinal))
+                return false;
+
+            string ablativeResource = ablatorConfig.GetValue("ablativeResource");
+            if (string.IsNullOrEmpty(ablativeResource))
+                return false;
+
+            float charMax = ParseFloatOr(ablatorConfig.GetValue("charMax"), 0.85f);
+            float charMin = ParseFloatOr(ablatorConfig.GetValue("charMin"), 0.1f);
+
+            float fraction = 1f;
+            ConfigNode resourceNode = FindResourceNode(snapshotPartNode, ablativeResource);
+            if (resourceNode != null
+                && double.TryParse(resourceNode.GetValue("amount"), NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out double amount))
             {
-                string shaderProperty = colorChangerNodes[m].GetValue("shaderProperty");
-                if (string.IsNullOrEmpty(shaderProperty))
+                double recip = -1.0;
+                if (ablatorSnapshot != null)
+                    double.TryParse(ablatorSnapshot.GetValue("nominalAmountRecip"), NumberStyles.Float,
+                        CultureInfo.InvariantCulture, out recip);
+                if (recip <= 0.0
+                    && double.TryParse(resourceNode.GetValue("maxAmount"), NumberStyles.Float,
+                        CultureInfo.InvariantCulture, out double maxAmount)
+                    && maxAmount > 0.0)
                 {
-                    skippedNoShaderProperty++;
-                    continue;
+                    recip = 1.0 / maxAmount;
                 }
-
-                string toggleStr = colorChangerNodes[m].GetValue("toggleInFlight");
-                bool toggleInFlight = false;
-                if (!string.IsNullOrEmpty(toggleStr))
-                    bool.TryParse(toggleStr, out toggleInFlight);
-
-                bool isCabinLight = toggleInFlight && shaderProperty == "_EmissiveColor";
-                bool isAblationChar = !toggleInFlight && shaderProperty == "_BurnColor";
-
-                if (!isCabinLight && !isAblationChar)
-                {
-                    skippedUnrecognisedPattern++;
-                    continue;
-                }
-
-                // Evaluate color curves from config to get off/on colors
-                // Pattern A: off = curves at t=0 (black), on = curves at t=1 (warm glow)
-                // Pattern B: off = curves at t=0 (unburnt), on = curves at t=1 (fully charred)
-                Color offColor = EvaluateColorCurves(colorChangerNodes[m], 0f);
-                Color onColor = EvaluateColorCurves(colorChangerNodes[m], 1f);
-
-                // Find renderers on the ghost model that have this shader property
-                var renderers = ghostModelNode.GetComponentsInChildren<Renderer>(true);
-                if (renderers == null || renderers.Length == 0)
-                {
-                    continue;
-                }
-
-                var materialStates = CollectColorChangerMaterials(
-                    renderers, shaderProperty, offColor, onColor);
-
-                if (materialStates.Count > 0)
-                {
-                    if (results == null)
-                        results = new List<ColorChangerGhostInfo>();
-
-                    var info = new ColorChangerGhostInfo
-                    {
-                        partPersistentId = persistentId,
-                        shaderProperty = shaderProperty,
-                        isCabinLight = isCabinLight,
-                        materials = materialStates
-                    };
-                    results.Add(info);
-
-                    // Initialize to off state
-                    for (int i = 0; i < materialStates.Count; i++)
-                    {
-                        if (materialStates[i].material != null)
-                            materialStates[i].material.SetColor(shaderProperty, offColor);
-                    }
-
-                }
+                if (recip > 0.0)
+                    fraction = (float)System.Math.Max(0.0, System.Math.Min(1.0, amount * recip));
             }
 
-            // Batch counting convention: one summary per part, never one line per module.
-            ParsekLog.VerboseRateLimited("GhostVisual", $"colorchanger-{partName}",
-                $"ColorChanger resolve '{partName}' pid={persistentId}: " +
-                $"modules={colorChangerNodes.Count} built={(results != null ? results.Count : 0)} " +
-                $"noShaderProperty={skippedNoShaderProperty} " +
-                $"unrecognisedPattern={skippedUnrecognisedPattern}", 60.0);
-
-            return results;
+            currentScalar = charMin + (charMax - charMin) * fraction;
+            charredScalar = charMin;
+            return true;
         }
 
-        /// <summary>
-        /// Scans all renderers for materials with the given shader property, clones matching
-        /// materials, and builds ColorChangerMaterialState entries. Swaps renderer material
-        /// arrays in place for renderers that had any cloned materials.
-        /// </summary>
-        private static List<ColorChangerMaterialState> CollectColorChangerMaterials(
-            Renderer[] renderers, string shaderProperty, Color offColor, Color onColor)
+        private static ConfigNode FindResourceNode(ConfigNode partNode, string resourceName)
         {
-            var materialStates = new List<ColorChangerMaterialState>();
-
-            for (int r = 0; r < renderers.Length; r++)
+            if (partNode == null) return null;
+            ConfigNode[] resources = partNode.GetNodes("RESOURCE");
+            if (resources == null) return null;
+            for (int i = 0; i < resources.Length; i++)
             {
-                Renderer renderer = renderers[r];
-                if (renderer == null) continue;
-
-                // Skip particle and trail renderers
-                if (renderer is ParticleSystemRenderer || renderer is TrailRenderer)
-                    continue;
-
-                Material[] sourceMaterials = renderer.sharedMaterials;
-                if (sourceMaterials == null || sourceMaterials.Length == 0)
-                    continue;
-
-                bool clonedAny = false;
-                var cloned = new Material[sourceMaterials.Length];
-                for (int mi = 0; mi < sourceMaterials.Length; mi++)
-                {
-                    Material source = sourceMaterials[mi];
-                    if (source == null)
-                    {
-                        cloned[mi] = null;
-                        continue;
-                    }
-
-                    if (!source.HasProperty(shaderProperty))
-                    {
-                        cloned[mi] = source;
-                        continue;
-                    }
-
-                    Material materialClone = new Material(source);
-                    cloned[mi] = materialClone;
-                    clonedAny = true;
-
-                    materialStates.Add(new ColorChangerMaterialState
-                    {
-                        material = materialClone,
-                        offColor = offColor,
-                        onColor = onColor
-                    });
-                }
-
-                if (clonedAny)
-                    renderer.materials = cloned;
+                if (resources[i] != null && resources[i].GetValue("name") == resourceName)
+                    return resources[i];
             }
+            return null;
+        }
 
-            return materialStates;
+        private static float ParseFloatOr(string value, float fallback)
+        {
+            if (!string.IsNullOrEmpty(value)
+                && float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed))
+                return parsed;
+            return fallback;
         }
 
         /// <summary>
@@ -1787,6 +1927,7 @@ namespace Parsek
 
         // Cached soft-circle texture for explosion FX (avoids per-explosion allocation in looping playback)
         private static Texture2D cachedExplosionTexture;
+        private static Texture2D cachedExplosionPuffTexture;
 
         // Cached FieldInfo for FXMonger's private static `fetch` singleton. Reading this
         // field directly mirrors FXMonger.Explode's own null-check (`if (!(fetch != null)) return;`)
@@ -1802,14 +1943,51 @@ namespace Parsek
 
         /// <summary>
         /// S4: the puff's steady emission rate. A jetpack has no throttle a player can set, so
-        /// there is one rate rather than a power curve.
+        /// there is one rate rather than a power curve. Stock's kerbal jet emitters
+        /// (<c>fx_gasJet_*</c> on the <c>kerbalEVA</c> prefab, measured by lane H37's
+        /// <c>S4 stock kerbal FX</c> lines) each emit 150/s; a burst fires about two of them at
+        /// once, and the ghost has one cone, so it emits two jets' worth.
         /// </summary>
-        internal const float EvaJetpackPlumeEmissionRate = 45f;
+        internal const float EvaJetpackPlumeEmissionRate = 300f;
 
         /// <summary>
-        /// Builds a ghost GameObject for a planted flag from the flag part prefab.
-        /// Returns the ghost (initially inactive). Applies flag texture to the mesh_flag quad.
+        /// Particles emitted at once on every thrust START edge (<c>ParticleSystem.Emit</c>), so a
+        /// burst of a frame or two, or one whose Started and Stopped land in the same frame at
+        /// warp, still shows one puff. Stock's own jetpack FXGroups latch on for the frame the
+        /// input is held (<c>KerbalEVA.updateJetpackEffects</c>, every Update), so a stock tap
+        /// shows too.
         /// </summary>
+        internal const int EvaJetpackPuffBurstCount = 8;
+
+        /// <summary>Smallest start size of one puff particle, metres: stock's jet emitters
+        /// start at 0.08 to 0.1 m (lane H37, <c>S4 stock kerbal FX</c>).</summary>
+        internal const float EvaJetpackPlumeStartSizeMin = 0.08f;
+
+        /// <summary>Largest start size of one puff particle, metres (stock: 0.1).</summary>
+        internal const float EvaJetpackPlumeStartSizeMax = 0.1f;
+
+        /// <summary>Lifetime of one puff particle, seconds: stock's jet emitters live 0.2 s.</summary>
+        internal const float EvaJetpackPlumeLifetime = 0.2f;
+
+        /// <summary>
+        /// Start alpha of one puff particle. Parsek's own value: neither the decompiled
+        /// <c>KerbalEVA</c> / <c>FXGroup</c> code nor the H37 lines give stock's jet material or
+        /// colour, so this is not a stock match.
+        /// </summary>
+        internal const float EvaJetpackPlumeStartAlpha = 0.7f;
+
+        /// <summary>
+        /// Particle cap: the steady rate times the lifetime (60) plus a burst's worth of room,
+        /// rounded up.
+        /// </summary>
+        internal const int EvaJetpackPlumeMaxParticles = 80;
+
+        /// <summary>Pure: the vessel name a replayed flag is planted under.</summary>
+        internal static string FlagVesselNameOf(FlagEvent evt)
+        {
+            return !string.IsNullOrEmpty(evt.flagSiteName) ? evt.flagSiteName : "Flag";
+        }
+
         /// <summary>
         /// Spawns a real KSP flag vessel at the recorded position via ProtoVessel.
         /// Returns the flag vessel's root GameObject, or null on failure.
@@ -1846,7 +2024,7 @@ namespace Parsek
                 Orbit orbit = new Orbit(0, 0, body.Radius + evt.altitude, 0, 0, 0, 0, body);
                 ConfigNode[] partNodes = new ConfigNode[] { partNode };
 
-                string vesselName = !string.IsNullOrEmpty(evt.flagSiteName) ? evt.flagSiteName : "Flag";
+                string vesselName = FlagVesselNameOf(evt);
                 ConfigNode vesselNode = ProtoVessel.CreateVesselNode(
                     vesselName, VesselType.Flag, orbit, 0, partNodes);
 
@@ -1925,7 +2103,8 @@ namespace Parsek
                 Shader shader = Shader.Find("KSP/Emissive/Diffuse");
                 if (shader != null)
                 {
-                    Material mat = new Material(shader);
+                    GhostAssetOwner.Attach(ghost);
+                    Material mat = GhostAssetOwner.NewMaterial(shader, ghost.transform);
                     mat.color = color;
                     mat.SetColor("_EmissiveColor", color);
                     renderer.material = mat;

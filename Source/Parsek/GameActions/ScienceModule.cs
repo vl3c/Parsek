@@ -21,8 +21,18 @@ namespace Parsek
     ///
     /// Pure computation — no KSP state access.
     /// </summary>
-    internal class ScienceModule : IResourceModule, ICashflowProjectionModule, IStockPoolModule, IReservedFloorModule
+    internal class ScienceModule : IResourceModule, ICashflowProjectionModule, IStockPoolModule, IReservedFloorModule,
+        ISpendableCurveModule
     {
+        /// <summary>What is spendable at every UT after the last visible walk
+        /// (<see cref="Parsek.SpendableCurve"/>); the Timeline's columns read it.</summary>
+        public SpendableCurve SpendableCurve { get; private set; }
+
+        public void SetSpendableCurve(SpendableCurve curve)
+        {
+            SpendableCurve = curve;
+        }
+
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         /// <summary>Per-subject tracking state for the hard-cap walk.</summary>
@@ -37,7 +47,31 @@ namespace Parsek
             /// <summary>Pool science (subject units times each row's multiplier) credited to
             /// this subject so far in the walk: what the top-up floor subtracts.</summary>
             public double CreditedPool;
+
+            /// <summary>The part of <see cref="CreditedTotal"/> that is the save's pre-ledger
+            /// subject seed (<see cref="PreLedgerSubjectSeed"/>): science R&amp;D held before the
+            /// ledger began, not earned by any row.</summary>
+            public double SeededTotal;
         }
+
+        /// <summary>The save's pre-ledger subject seed, installed before each walk by
+        /// <c>LedgerOrchestrator.PrepareRecalculationWalk</c>. Not cleared by
+        /// <see cref="Reset"/>: it is a save-level fact, not walk state.</summary>
+        private PreLedgerSubjectSeed subjectSeed = PreLedgerSubjectSeed.NotCaptured;
+
+        internal void SetPreLedgerSubjectSeed(PreLedgerSubjectSeed seed)
+        {
+            subjectSeed = seed ?? PreLedgerSubjectSeed.NotCaptured;
+        }
+
+        /// <summary>
+        /// True once the save's pre-ledger subject seed has been captured. Until then the
+        /// credited totals say nothing about science R&amp;D held before the ledger, so the
+        /// per-subject patch must not run from them.
+        /// </summary>
+        internal bool HasSubjectSeed => subjectSeed.Captured;
+
+        internal PreLedgerSubjectSeed SubjectSeed => subjectSeed;
 
         /// <summary>One walked earning row of a subject as its own timeline saw it: when it
         /// was captured, at what UT, and what stock paid it in pool units.</summary>
@@ -206,7 +240,9 @@ namespace Parsek
 
             // Rule 4 (see FundsModule.ProcessAction): the floor and the debt where a committed
             // cost was captured ahead of the loss, else stock's 0 clamp.
-            bool exempt = IsScienceCostRow(action.Type) || action.Type == GameActionType.StockPoolAdjustment;
+            // A cheat's loss is never held at a reserved floor (owner ruling Q3 2026-12-11).
+            bool exempt = IsScienceCostRow(action) || action.Type == GameActionType.StockPoolAdjustment
+                || IsLiveOnlyScienceLoss(action);
             double floor = 0.0;
             bool floored = !exempt && floorState.TryGetLossFloor(action, out floor);
             if (!floored)
@@ -267,8 +303,8 @@ namespace Parsek
         {
             if (!TryGetRowDelta(action, out delta))
                 delta = 0.0;
-            isCost = action != null && IsScienceCostRow(action.Type) && delta < 0.0;
-            floorLimited = false;
+            isCost = IsScienceCostRow(action) && delta < 0.0;
+            floorLimited = IsLiveOnlyScienceLoss(action);
         }
 
         /// <inheritdoc />
@@ -327,6 +363,23 @@ namespace Parsek
         /// setup, plus the exchange debit, which is the science half of a currency conversion
         /// as the funds half (a <c>FundsSpending</c> row) is a cost row in funds.
         /// </summary>
+        internal static bool IsScienceCostRow(GameAction action)
+        {
+            return action != null && IsScienceCostRow(action.Type) && !IsLiveOnlyScienceLoss(action);
+        }
+
+        /// <summary>
+        /// A live-only science loss (a cheat's minus button or console Set): a node-less
+        /// <c>ScienceSpending</c> row, no tech. Owner ruling Q3 2026-12-11: re-applied after a
+        /// rewind it stops at 0 and nothing is held back for it in advance.
+        /// </summary>
+        internal static bool IsLiveOnlyScienceLoss(GameAction action)
+        {
+            return action != null && action.Type == GameActionType.ScienceSpending
+                && action.IsLiveOnlyIncome && string.IsNullOrEmpty(action.NodeId);
+        }
+
+        /// <summary>The cost-row types; a row is judged by <see cref="IsScienceCostRow(GameAction)"/>.</summary>
         internal static bool IsScienceCostRow(GameActionType type)
         {
             switch (type)
@@ -345,7 +398,7 @@ namespace Parsek
         {
             double forgiven = StockCurrencyClamp.ForgivenBelowZero(
                 before, runningScience,
-                IsScienceCostRow(action.Type) || action.Type == GameActionType.StockPoolAdjustment,
+                IsScienceCostRow(action) || action.Type == GameActionType.StockPoolAdjustment,
                 allowNegativeCurrency);
             if (forgiven <= 0.0)
                 return;
@@ -489,13 +542,7 @@ namespace Parsek
             // Get or initialize subject state
             SubjectState state;
             if (!subjects.TryGetValue(subjectId, out state))
-            {
-                state = new SubjectState
-                {
-                    CreditedTotal = 0.0,
-                    MaxValue = subjectMaxValue
-                };
-            }
+                state = StartSubject(subjectId, subjectMaxValue);
 
             // Update maxValue if the incoming action reports a higher cap
             // (in practice this should be consistent, but be defensive). Mirror of
@@ -623,6 +670,32 @@ namespace Parsek
                     $"runningScience={runningScience.ToString("R", IC)}, " +
                     $"recordingId={action.RecordingId ?? "(none)"}");
             }
+        }
+
+        /// <summary>
+        /// The state a subject starts from at its first earning row in the walk: empty, or,
+        /// when the save's pre-ledger subject seed names it, the seed's science already
+        /// credited (under the larger of the row's and the seed's cap), so a later row earns
+        /// only the headroom R&amp;D really had and the patch writes seed plus earnings.
+        /// </summary>
+        private SubjectState StartSubject(string subjectId, float rowMaxValue)
+        {
+            var state = new SubjectState { CreditedTotal = 0.0, MaxValue = rowMaxValue };
+            PreLedgerSubjectSeed.Entry seed;
+            if (!subjectSeed.TryGet(subjectId, out seed))
+                return state;
+
+            double startCredited, startCap;
+            PreLedgerSubjectSeed.ResolveStart(seed.Science, seed.Cap, rowMaxValue,
+                out startCredited, out startCap);
+            state.CreditedTotal = startCredited;
+            state.SeededTotal = startCredited;
+            state.MaxValue = startCap;
+            ParsekLog.Verbose("ScienceModule",
+                $"Subject starts from the pre-ledger seed: subject={subjectId}, " +
+                $"seed={seed.Science.ToString("R", IC)}, start={startCredited.ToString("R", IC)}, " +
+                $"maxValue={startCap.ToString("R", IC)}");
+            return state;
         }
 
         /// <summary>
@@ -792,6 +865,19 @@ namespace Parsek
         {
             float cost = action.Cost;
             action.UnaffordableRunningScience = null;
+
+            // A live-only cheat loss (owner ruling 2026-12-07) is no tech: no node, nothing owned,
+            // no debt. It removes what stock removed; below 0 stock's 0 clamp in ProcessAction
+            // stops it (owner ruling Q3 2026-12-11).
+            if (IsLiveOnlyScienceLoss(action))
+            {
+                runningScience -= (double)cost;
+                action.Affordable = true;
+                ParsekLog.Verbose("ScienceModule",
+                    $"Live-only science loss: cost={cost.ToString("R", IC)} reason={action.IncomeReason} " +
+                    $"ut={action.UT.ToString("R", IC)} runningScience={runningScience.ToString("R", IC)}");
+                return;
+            }
 
             string holder;
             if (techOwnership.IsAlreadyOwned(action, out holder))
@@ -969,7 +1055,9 @@ namespace Parsek
         /// </summary>
         internal void ProcessLabEarning(GameAction action)
         {
-            double credit = (double)action.ScienceAwarded;
+            // Mission and mod income another timeline already earned is not credited again
+            // (LiveOnlyIncome.DecideAbsorb; 0 on every other row).
+            double credit = (double)action.ScienceAwarded - (double)action.LiveOnlyAbsorbed;
             if (!(credit > 0.0))
             {
                 action.EffectiveScience = 0f;
@@ -1092,6 +1180,17 @@ namespace Parsek
             double cost = (double)action.SetupScienceCost;
             if (cost <= 0.0)
                 return;
+            if (!action.Effective)
+            {
+                // Owner ruling 9: repeats an activation an uninstall gap takeover kept
+                // (StrategiesModule.MarkTakeoverRepeats); charges nothing.
+                UncountPrePassSpending(cost);
+                ParsekLog.Verbose("ScienceModule",
+                    $"StrategyActivate science not charged: strategyId={action.StrategyId ?? "(none)"} " +
+                    $"cost={cost.ToString("R", IC)} ({action.NotCountedReason}), " +
+                    $"runningScience={runningScience.ToString("R", IC)}");
+                return;
+            }
 
             bool affordable = runningScience >= cost;
             runningScience -= cost;
@@ -1274,8 +1373,18 @@ namespace Parsek
             return totalEffectiveEarnings - totalCommittedSpendings + forgivenBelowZero + floorState.Debt;
         }
 
+        /// <summary>
+        /// The delta a future row moves the projected balance by. A cheat's loss is not held
+        /// for in advance (owner ruling Q3 2026-12-11): it is applied when the clock reaches it
+        /// and stopped at 0, so it lowers no availability before then.
+        /// </summary>
         public bool TryGetProjectionDelta(GameAction action, out double delta)
         {
+            if (IsLiveOnlyScienceLoss(action))
+            {
+                delta = 0.0;
+                return false;
+            }
             return TryGetRowDelta(action, out delta);
         }
 
@@ -1344,9 +1453,11 @@ namespace Parsek
                 case GameActionType.ScienceLabEarning:
                     // A repeated orbital survey is not counted (3.15 step 7).
                     if (!action.Effective) return false;
-                    delta = (double)action.ScienceAwarded;
+                    delta = (double)action.ScienceAwarded - (double)action.LiveOnlyAbsorbed;
                     return true;
                 case GameActionType.StrategyActivate:
+                    // A repeat of an activation an uninstall gap takeover kept charges nothing.
+                    if (!action.Effective) return false;
                     delta = -(double)action.SetupScienceCost;
                     return true;
                 case GameActionType.StockPoolAdjustment:

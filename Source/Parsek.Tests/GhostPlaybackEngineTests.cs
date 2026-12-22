@@ -629,7 +629,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ShouldUseOrbitTailPlayback_AfterLastFlatPointOutsideOrbitSegment_ReturnsFalse()
+        public void ShouldUseOrbitTailPlayback_AfterLastFlatPointOutsideOrbitSegment_SlidesNotBridges()
         {
             var traj = new MockTrajectory().WithTimeRange(100.0, 158.971);
             traj.EndUTOverride = 1971.0;
@@ -642,7 +642,11 @@ namespace Parsek.Tests
                 isPredicted = true,
             });
 
-            Assert.False(GhostPlaybackEngine.ShouldUseOrbitTailPlayback(traj, 161.482));
+            // A 41 s gap is past the bridge cap: no back-propagated bridge, a slide instead
+            // (owner ruling L5), which the orbit-tail dispatch carries.
+            Assert.False(GhostPlaybackEngine.TryFindOrbitTailPlaybackSegment(traj, 161.482, out _, out _));
+            Assert.True(GhostPlaybackEngine.TryFindPredictedOrbitTailSlide(traj, 161.482, out _, out _, out _));
+            Assert.True(GhostPlaybackEngine.ShouldUseOrbitTailPlayback(traj, 161.482));
         }
 
         [Fact]
@@ -714,7 +718,10 @@ namespace Parsek.Tests
                 isPredicted = true,
             });
 
-            Assert.False(GhostPlaybackEngine.ShouldUseOrbitTailPlayback(traj, 500.0));
+            Assert.False(GhostPlaybackEngine.TryFindOrbitTailPlaybackSegment(traj, 500.0, out _, out _));
+            // Owner ruling L5: the gap is not bridged, the ghost slides across it to the tail.
+            Assert.True(GhostPlaybackEngine.TryFindPredictedOrbitTailSlide(traj, 500.0, out _, out _, out _));
+            Assert.True(GhostPlaybackEngine.ShouldUseOrbitTailPlayback(traj, 500.0));
         }
 
         [Fact]
@@ -874,7 +881,9 @@ namespace Parsek.Tests
                 semiMajorAxis = 700000.0,
                 isPredicted = true,
             });
-            Assert.False(GhostPlaybackEngine.ShouldUseOrbitTailPlayback(beyondCap, playbackUT));
+            Assert.False(GhostPlaybackEngine.TryFindOrbitTailPlaybackSegment(beyondCap, playbackUT, out _, out _));
+            Assert.False(GhostPlaybackEngine.TryFindPredictedOrbitTailSlide(atCap, playbackUT, out _, out _, out _));
+            Assert.True(GhostPlaybackEngine.TryFindPredictedOrbitTailSlide(beyondCap, playbackUT, out _, out _, out _));
         }
 
         [Fact]
@@ -3357,7 +3366,6 @@ namespace Parsek.Tests
                 fidelityReduced = true,
                 distanceLodReduced = true,
                 simplified = true,
-                materials = new List<Material>(),
                 partTree = new Dictionary<uint, List<uint>> { [1] = new List<uint> { 2, 3 } },
                 logicalPartIds = new HashSet<uint> { 1, 2, 3 },
                 engineInfos = new Dictionary<ulong, EngineGhostInfo> { [1] = new EngineGhostInfo() },
@@ -3382,7 +3390,6 @@ namespace Parsek.Tests
             Assert.NotNull(state.partTree);
             Assert.NotNull(state.logicalPartIds);
             Assert.Contains(2u, state.logicalPartIds);
-            Assert.Null(state.materials);
             Assert.Null(state.engineInfos);
             Assert.Null(state.rcsInfos);
             Assert.Null(state.audioInfos);
@@ -5760,6 +5767,52 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ClearLoadedVisualReferences_ResetsSpawnedAtSeatDismount()
+        {
+            var state = new GhostPlaybackState { spawnedAtSeatDismount = true, heldDismountKerbalPartPid = 7u };
+            Assert.True(state.SpawnedAtContinuousSeam);
+            state.ClearLoadedVisualReferences();
+            Assert.False(state.spawnedAtSeatDismount);
+            Assert.False(state.SpawnedAtContinuousSeam);
+            Assert.Equal(0u, state.heldDismountKerbalPartPid);
+        }
+
+        [Theory]
+        [InlineData(false, false, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        public void ShouldHoldInitialActivationHiddenThisFrame_SeatDismountSuccessor_SkipsActivationSettle(
+            bool chainSeam, bool seatDismount, bool expectSettle)
+        {
+            // A seat dismount's EVA ghost continues the kerbal the parent ghost drew in his seat
+            // until its end (todo SEAT-DISMOUNT-KERBAL-BLINK-2026-11-24): the same carve-out as a
+            // chain seam. Without either the first frame hides for activation-settle.
+            var traj = new MockTrajectory().WithTimeRange(100.0, 110.0);
+            traj.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Absolute,
+                startUT = 100.0,
+                endUT = 105.0,
+                frames = new List<TrajectoryPoint>
+                {
+                    new TrajectoryPoint { ut = 100.0, bodyName = "Kerbin" },
+                    new TrajectoryPoint { ut = 100.52, bodyName = "Kerbin" }
+                },
+            });
+            var state = new GhostPlaybackState
+            {
+                deferVisibilityUntilPlaybackSync = true,
+                appearanceCount = 0,
+                spawnedAtChainSeam = chainSeam,
+                spawnedAtSeatDismount = seatDismount,
+            };
+            bool hidden = GhostPlaybackEngine.ShouldHoldInitialActivationHiddenThisFrame(
+                traj, state, 100.25, out string reason);
+            Assert.Equal(expectSettle, hidden);
+            Assert.Equal(expectSettle ? "activation-settle" : null, reason);
+        }
+
+        [Fact]
         public void ShouldHoldInitialActivationHiddenThisFrame_ChainSeamSuccessorWithinUtWindow_StillHidesForPhysicalReason()
         {
             // Regression guard: the chain-seam exempt must skip ONLY the activation-settle
@@ -6634,6 +6687,65 @@ namespace Parsek.Tests
 
             Assert.False(resolved);
             Assert.Equal(500.0, loopUT, 6);
+        }
+
+        // catches: FW-31 (todo FAR-WATCH-MISSION-COPY-WATCH-EXITS), the far watch reading a mission
+        // that waits for its next launch as a flying copy: between launches the span clock is
+        // pinned at the span end, the last member's own end UT, so only the tail flag tells the
+        // wait apart from a copy at its last instant.
+        [Fact]
+        public void TryResolveUnitMemberPlaybackUT_InterCycleWait_ReportsBetweenLaunches()
+        {
+            // FW-31's shape: a 9 s mission looped every 490 s.
+            var engine = new GhostPlaybackEngine(null);
+            engine.SetLoopUnits(BuildSingleMemberUnit(
+                memberIndex: 0, spanStartUT: 1000.0, spanEndUT: 1009.0,
+                cadenceSeconds: 490.0, phaseAnchorUT: 1000.0));
+
+            bool resolved = engine.TryResolveUnitMemberPlaybackUT(
+                0, currentUT: 1100.0, memberStartUT: 1000.0, memberEndUT: 1009.0,
+                out double loopUT, out bool betweenLaunches);
+
+            Assert.True(resolved);
+            Assert.True(betweenLaunches);
+            Assert.Equal(1009.0, loopUT, 6);
+            Assert.False(FarWatchGapDecisions.IsCopyFlying(loopUT, 1000.0, 1009.0, betweenLaunches));
+        }
+
+        [Fact]
+        public void TryResolveUnitMemberPlaybackUT_InsideTheSpan_IsNotBetweenLaunches()
+        {
+            var engine = new GhostPlaybackEngine(null);
+            engine.SetLoopUnits(BuildSingleMemberUnit(
+                memberIndex: 0, spanStartUT: 1000.0, spanEndUT: 1009.0,
+                cadenceSeconds: 490.0, phaseAnchorUT: 1000.0));
+
+            // Second cycle, 4 s after its launch at 1490.
+            bool resolved = engine.TryResolveUnitMemberPlaybackUT(
+                0, currentUT: 1494.0, memberStartUT: 1000.0, memberEndUT: 1009.0,
+                out double loopUT, out bool betweenLaunches);
+
+            Assert.True(resolved);
+            Assert.False(betweenLaunches);
+            Assert.Equal(1004.0, loopUT, 6);
+            Assert.True(FarWatchGapDecisions.IsCopyFlying(loopUT, 1000.0, 1009.0, betweenLaunches));
+        }
+
+        [Fact]
+        public void TryResolveUnitMemberPlaybackUT_NonMember_IsNotBetweenLaunches()
+        {
+            var engine = new GhostPlaybackEngine(null);
+            engine.SetLoopUnits(BuildSingleMemberUnit(
+                memberIndex: 0, spanStartUT: 1000.0, spanEndUT: 1009.0,
+                cadenceSeconds: 490.0, phaseAnchorUT: 1000.0));
+
+            bool resolved = engine.TryResolveUnitMemberPlaybackUT(
+                3, currentUT: 1100.0, memberStartUT: 1000.0, memberEndUT: 1009.0,
+                out double loopUT, out bool betweenLaunches);
+
+            Assert.False(resolved);
+            Assert.False(betweenLaunches);
+            Assert.Equal(1100.0, loopUT, 6);
         }
 
         [Fact]

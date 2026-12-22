@@ -39,6 +39,8 @@ namespace Parsek
                 case PartEventType.EvaJetpackThrustStopped:
                 case PartEventType.EvaRagdollStarted:
                 case PartEventType.EvaRagdollEnded:
+                // A science run is a Log entry; nothing on the ghost changes.
+                case PartEventType.ScienceExperimentRun:
                     return false;
 
                 // All structural / mechanical / deployment events — trigger ghost rebuild
@@ -61,6 +63,7 @@ namespace Parsek
                 case PartEventType.RCSActivated:
                 case PartEventType.RCSStopped:
                 case PartEventType.RCSThrottle:
+                case PartEventType.RCSNozzles:
                 case PartEventType.Docked:
                 case PartEventType.Undocked:
                 case PartEventType.InventoryPartPlaced:
@@ -147,6 +150,9 @@ namespace Parsek
                 case SegmentEventType.CrewTransfer:
                 case SegmentEventType.TimeJump:  // recording discontinuity marker, not a physical state change
                 case SegmentEventType.FlagPickedUp:  // the kerbal's own shape does not change; the flag is its own vessel
+                case SegmentEventType.CrossBodyTeleport:  // a split-rule fence, not a change of the vessel's shape
+                case SegmentEventType.HeldPartPose:       // a part the kerbal holds while placing it; drawn beside him, not part of him
+                case SegmentEventType.HeldPartReleased:
                     return false;
 
                 default:

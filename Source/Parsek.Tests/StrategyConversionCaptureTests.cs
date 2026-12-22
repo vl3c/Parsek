@@ -1099,7 +1099,14 @@ namespace Parsek.Tests
                 "DecideRecalcDispatch call not found in OnStrategyCurrencyConversion");
             Assert.True(addIdx < dispatchIdx,
                 "the ledger write must precede the recalc dispatch decision");
-            Assert.Contains("WarpToTimeConsumer.RunNextFrame(", src);
+            // The deferred walk goes through the KSC door's one-frame host (WarpToTimeConsumer's
+            // next frame) and cuts at the clock once it has passed the rows
+            // (todo CHEAT-REAPPLY-STALE-CUTOFF).
+            int hostIdx = src.IndexOf("deferHost(() => RecalculateAndPatchForLiveTimelineEvent(", dispatchIdx, StringComparison.Ordinal);
+            Assert.True(hostIdx > dispatchIdx, "the door's deferred recalc must run through the frame host");
+            Assert.True(src.IndexOf("ResolveDeferredLiveEventUT(deferredUt, TryReadNowUTForDeferredRecalc(), \"strategy-conversion\")",
+                hostIdx, StringComparison.Ordinal) > hostIdx, "the deferred walk must resolve its cutoff at run time");
+            Assert.Contains("(Action<Action>)WarpToTimeConsumer.RunNextFrame", src);
         }
 
         // ================================================================

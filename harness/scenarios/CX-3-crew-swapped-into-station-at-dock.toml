@@ -80,8 +80,11 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The fixture's recordings after the scene-entry promotion plus the two undock children: 33,
-# pinned exactly from the 2026-10-24_2319 flight.
-count = { min = 33, max = 33 }
+# pinned exactly from the 2026-10-24_2319 flight. 34 since #3142 (todo
+# COMMITTED-ROW-IMMUTABILITY-GAPS gap 1): the restored Kerbal X row was committed under split
+# rules v1, so its flight continues in a new segment instead of in place (re-pinned
+# 2026-12-13 off the nightly `2026-12-13_0323`).
+count = { min = 34, max = 34 }
 
 [expectations.logContracts]
 required = [
@@ -99,8 +102,9 @@ required = [
   "(?s)Tree branch created: type=Undock.*?InferCrewEndState: crew='Jebediah Kerman' terminalState=\\w+ inSnapshot=True -> Aboard",
   "(?s)Tree branch created: type=Undock.*?InferCrewEndState: crew='Valentina Kerman' terminalState=\\w+ inSnapshot=True -> Aboard",
   # His hold on the docked recording ends at the undock, handed to the Station half (the
-  # active child).
-  "(?s)Tree branch created: type=Undock, bp=([0-9a-f]+), activeChild=([0-9a-f]+) .*?Reservation bounded by split handoff: 'Jebediah Kerman' recording '[0-9a-f]+' \\((?:Aboard|Unknown)\\) endUT=[0-9.]+ bp='\\1' child='\\2'",
+  # active child). Since #3142 the docked recording is the resumed-spawn segment the
+  # restore of the version-1 fixture row starts, whose id is a hyphenated guid.
+  "(?s)Tree branch created: type=Undock, bp=([0-9a-f]+), activeChild=([0-9a-f]+) .*?Reservation bounded by split handoff: 'Jebediah Kerman' recording '[0-9a-f-]+' \\((?:Aboard|Unknown)\\) endUT=[0-9.]+ bp='\\1' child='\\2'",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

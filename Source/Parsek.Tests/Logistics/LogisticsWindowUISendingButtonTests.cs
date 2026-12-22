@@ -164,10 +164,10 @@ namespace Parsek.Tests.Logistics
     }
 
     /// <summary>
-    /// Pins <see cref="LogisticsWindowUI.FormatIntervalFieldValue"/>, the pure
-    /// formatter for the M1 inline interval text field's displayed value: a friendly
-    /// duration WITH a unit (s / m / h / d via <see cref="LogisticsWindowUI.FormatDuration"/>)
-    /// that round-trips through the unit-aware
+    /// Pins <see cref="LogisticsWindowUI.FormatIntervalFieldValue"/> and
+    /// <see cref="LogisticsWindowUI.FormatDuration"/>: a route interval or transit reads in
+    /// the house game-time format (every non-zero part of y d h m s, on the player's
+    /// calendar), and the field's text round-trips through
     /// <see cref="RouteCadence.ParseAndSnapInterval"/>, with a "0" fallback for a
     /// non-positive / non-finite interval so the field is always editable. Unity-free,
     /// so exercised directly.
@@ -185,49 +185,62 @@ namespace Parsek.Tests.Logistics
             ParsekTimeFormat.KerbinTimeOverrideForTesting = null;
         }
 
+        // catches: the old decimal form ("4.7m", "1.6d") coming back. Kerbin calendar:
+        // 6 h days, 426 d years; zero parts are left out.
         [Theory]
-        [InlineData(45.0, "45s")]       // under a minute
-        [InlineData(600.0, "10.0m")]    // 10 minutes
-        [InlineData(1800.0, "30.0m")]   // 30 minutes
-        [InlineData(7200.0, "2.0h")]    // 2 hours
-        [InlineData(18000.0, "5.0h")]   // 5 hours, still under one Kerbin day
-        [InlineData(21600.0, "1.0d")]   // exactly one Kerbin day
-        [InlineData(86400.0, "4.0d")]   // 4 Kerbin days (21600 s each)
-        // InvariantCulture: the decimal point is always "." regardless of locale.
-        [InlineData(599.6, "10.0m")]
-        public void FormatIntervalFieldValue_FormatsFriendlyDurationWithUnit(double seconds, string expected)
+        [InlineData(45.0, "45s")]
+        [InlineData(282.0, "4m 42s")]                 // the play-test's "every 4.7m"
+        [InlineData(120.0, "2m")]                     // the play-test's "every 2.0m"
+        [InlineData(3605.0, "1h 5s")]
+        [InlineData(21600.0, "1d")]                   // exactly one Kerbin day
+        [InlineData(86400.0 + 3723.0, "4d 1h 2m 3s")]
+        [InlineData(426.0 * 21600.0 + 3.0 * 21600.0 + 60.0, "1y 3d 1m")]
+        [InlineData(599.6, "9m 59s")]                 // whole seconds, never rounded up
+        [InlineData(0.4, "0s")]
+        public void FormatIntervalFieldValue_HouseGameTimeFormat(double seconds, string expected)
         {
             Assert.Equal(expected, LogisticsWindowUI.FormatIntervalFieldValue(seconds));
+            Assert.Equal(expected, LogisticsWindowUI.FormatDuration(seconds));
         }
 
-        // catches: the old hard-coded formatter, which switched to days at 86400 s but
-        // divided by 21600 s, so on the Earth calendar 24 h read "4.0d" and 12 h read "12.0h"
-        // while a typed "1d" meant a different length. On the Earth calendar a day is 24 h.
+        // catches: a fixed Kerbin day / year on the Earth calendar (24 h days, 365 d years).
         [Theory]
-        [InlineData(7200.0, "2.0h")]
-        [InlineData(21600.0, "6.0h")]   // one Kerbin day is only a quarter Earth day
-        [InlineData(43200.0, "12.0h")]
-        [InlineData(86400.0, "1.0d")]
-        [InlineData(129600.0, "1.5d")]
+        [InlineData(21600.0, "6h")]
+        [InlineData(86400.0, "1d")]
+        [InlineData(129600.0, "1d 12h")]
+        [InlineData(365.0 * 86400.0 + 86400.0, "1y 1d")]
         public void FormatIntervalFieldValue_EarthCalendar_UsesTwentyFourHourDay(double seconds, string expected)
         {
             ParsekTimeFormat.KerbinTimeOverrideForTesting = false;
             Assert.Equal(expected, LogisticsWindowUI.FormatIntervalFieldValue(seconds));
         }
 
-        // catches: a displayed "Nd" value that parses back to a different length on
-        // either calendar (the field shows FormatDuration and re-parses what it shows).
+        // catches: a shown value that parses back to another multiplier, so pressing Enter
+        // on an untouched field would change the route. The interval is N x span with a
+        // fractional span; the shown text drops the fraction, which must still snap to N.
         [Theory]
-        [InlineData(true, 86400.0, 21600.0, 4)]
-        [InlineData(false, 172800.0, 86400.0, 2)]
-        public void FormatIntervalFieldValue_DayValue_RoundTripsThroughParse(
-            bool kerbinTime, double seconds, double span, int expectedN)
+        [InlineData(true, 141.2, 2)]
+        [InlineData(true, 3917.37, 7)]
+        [InlineData(true, 21600.0, 4)]
+        [InlineData(true, 1234567.891, 3)]
+        [InlineData(false, 86400.0, 2)]
+        [InlineData(false, 9876543.21, 5)]
+        public void FormatIntervalFieldValue_RoundTripsThroughParse(bool kerbinTime, double span, int n)
         {
             ParsekTimeFormat.KerbinTimeOverrideForTesting = kerbinTime;
-            string shown = LogisticsWindowUI.FormatIntervalFieldValue(seconds);
-            Assert.EndsWith("d", shown);
-            Assert.True(RouteCadence.ParseAndSnapInterval(shown, span, out int n));
-            Assert.Equal(expectedN, n);
+            string shown = LogisticsWindowUI.FormatIntervalFieldValue(span * n);
+            Assert.True(RouteCadence.ParseAndSnapInterval(shown, span, out int parsedN), shown);
+            Assert.Equal(n, parsedN);
+        }
+
+        // catches: an unknown span reading as "0s" instead of a dash in a read-only cell.
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(-5.0)]
+        [InlineData(double.NaN)]
+        public void FormatDuration_UnknownIsDash(double seconds)
+        {
+            Assert.Equal("-", LogisticsWindowUI.FormatDuration(seconds));
         }
 
         // catches: a zero / negative / NaN / Infinity interval rendering "-" or empty

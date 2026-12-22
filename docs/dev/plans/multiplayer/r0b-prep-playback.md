@@ -73,7 +73,8 @@ ghost-map-vessel primitive (P3), the trajectory codec change (P6), the ghost-cou
   - Implementers: `Recording.cs:49` (auto-property, default -1; cloned at :1139),
     `Reaim/ReaimedTrajectory.cs:117` (get and set forward to the inner trajectory),
     `Source/Parsek.Tests/MockTrajectory.cs:43`, six test trajectories in
-    `InGameTests/RuntimeTests.cs` (27179, 27276, 27377, 27427, 27510, 27578).
+    `InGameTests/RuntimeTests.cs` (27179, 27276, 27377, 27427, 27510, 27578) and a seventh,
+    `PrimitiveWitnessTrajectory` in `InGameTests/GhostMapPrimitiveRuntimeTest.cs:360`.
   - Test setters: `ZoneRenderingTests.cs` 629-851, `Issue316WatchProtectionTests.cs` 155, 165.
   - Runtime-only: `SaveRoundTrip/RecordingSaveRoundTripTests.cs:41` excludes it from round trip.
 - Engine diagnostics writes into the static `Diagnostics/DiagnosticsState.cs`:
@@ -290,12 +291,14 @@ differences, with the leftovers (accessor, host field, constructor) named in the
 
 - **Change:** `IPlaybackTrajectory.cs:82` becomes `int LoopSyncParentIdx { get; }`. `Recording`
   keeps `{ get; set; }` (`Recording.cs:49`), so `CommittedListOptimizer` is untouched.
-  `Reaim/ReaimedTrajectory.cs:117` drops its setter. `MockTrajectory` and the six in-game test
+  `Reaim/ReaimedTrajectory.cs:117` drops its setter. `MockTrajectory` and the seven in-game test
   trajectories keep their auto-properties (a class may keep a setter). Any test that sets the value
   through an `IPlaybackTrajectory`-typed variable sets it through the concrete type instead.
 - **Proof:** full xUnit suite; `il_compare` without a fold lists exactly two removed members
   (`IPlaybackTrajectory::set_LoopSyncParentIdx`, `ReaimedTrajectory::set_LoopSyncParentIdx`) and
-  no body differences.
+  no body differences. The eight setters that stay (`Recording` and the seven in-game test
+  trajectories) no longer implement an interface member, so their method flags drop
+  `final newslot virtual`; that is a flags-only difference, not a body difference.
 - **Registers:** `scripts/arch/facts_pins.toml` re-pin if `uncalledInAssembly` falls (slack is not
   enforced, so optional). CLAUDE.md: none.
 - **Size:** S. **Depends on:** none. **PC:** no.
@@ -330,7 +333,9 @@ differences, with the leftovers (accessor, host field, constructor) named in the
   carrying the six fields of `GhostPlaybackEngine.cs:882-887` with their present types,
   `AppendPlaybackFrame(float realtime, long totalMicroseconds)` (:889) and
   `CheckPlaybackBudgetThreshold(...)` with the argument list of :928. The global sink bodies are
-  the present statements verbatim. The engine keeps the order of these calls.
+  the present statements verbatim. The engine keeps the order of these calls. (Re-anchored on the
+  P2c-02 base: the resets are :398, :403, :408, the six fields :892-897, the append :899 and the
+  threshold call, `DiagnosticsComputation.CheckPlaybackBudgetThresholdWithBreakdown`, :938.)
 - **Proof:** sink unit tests for each member against `DiagnosticsState` (budget fields equal, one
   history sample, the threshold check reached with the same arguments through a log-sink capture of
   its existing line); the source gate widens to every `DiagnosticsState.` and
@@ -344,15 +349,25 @@ differences, with the leftovers (accessor, host field, constructor) named in the
 **P2c-04 Spawn budget object an engine can share**
 
 - **Change:** new `Source/Parsek/Ghost/GhostSpawnFrameBudget.cs` (module Ghost): a class with
-  `int Used`, `int MaxPerFrame` (from `GhostPlayback.MaxSpawnsPerFrame`), `bool IsExhausted`
-  (through `GhostPlaybackLogic.ShouldThrottleSpawn(Used, MaxPerFrame)`), `void Consume()`,
-  `void ResetForFrame()`. The engine gets `spawnBudget` and `ownsSpawnBudget`: a constructor
+  `int Used`, `int MaxPerFrame` (from `GhostPlayback.MaxSpawnsPerFrame`), `void Consume()`,
+  `void ResetForFrame()`. (Corrected when built: no `bool IsExhausted` member. Calling
+  `GhostPlaybackLogic.ShouldThrottleSpawn` from the budget put the budget in the 437-type knot,
+  since `GhostPlaybackLogic` and the engine are both in it; the engine keeps the decision at its
+  one site as `GhostPlaybackLogic.ShouldThrottleSpawn(spawnBudget.Used, spawnBudget.MaxPerFrame)`,
+  so the budget references no knot type and no canary moves.) The engine gets `spawnBudget` and `ownsSpawnBudget`: a constructor
   overload takes an optional external budget; null creates a private budget and owns it, a
   budget passed in is not owned. The existing constructors chain to it with null, so the
   overload has a production caller before R3W-09 (section 8).
   `ResetPerFramePlaybackCounters` calls `spawnBudget.ResetForFrame()`
-  only when it owns the budget. `TryReserveSpawnSlot` checks `spawnBudget.IsExhausted`; the
+  only when it owns the budget. `TryReserveSpawnSlot` checks the budget's `Used` against its
+  `MaxPerFrame`; the
   increment at `GhostPlaybackEngine.GhostVisuals.cs:25` also calls `spawnBudget.Consume()`.
+  (Re-anchored on the P2c-03 base: the constructors are `GhostPlaybackEngine.cs:364` (one
+  argument) and :369 (positioner and sink, P2c-02); the overload is a third constructor
+  `(IGhostPositioner, IGhostPlaybackDiagnosticsSink, GhostSpawnFrameBudget)` that the two-argument
+  one chains to with null, so `ParsekFlight.cs:1210` is unchanged; the reset is :1071, the frame
+  log :922, the test hooks :1327-1348. A shared budget also logs one extra `[Engine]` line at
+  construction naming it; the owned case logs only the existing `GhostPlaybackEngine created`.)
   `frameSpawnCount` stays as the engine's own count for its log lines (`GhostPlaybackEngine.cs:911`,
   `Diagnostics.cs:297`) and the throttle log at `SpawnDestroy.cs:444` keeps its text, printing
   the budget's `Used`. The test hooks keep their names and drive both counters. With one engine
@@ -368,8 +383,8 @@ differences, with the leftovers (accessor, host field, constructor) named in the
   `LoopFirstRunSpawnTests`, `ChainLoopFirstRunSpawnTests`, `Bug406GhostReuseLoopCycleTests` and
   `StalePastEndCleanupDeferralTests` stay green. In-game `GhostPlayback` (lane S1.4, daily) and
   `GhostLifecycle` (LT-5, nightly).
-- **Registers:** knot canary if the budget class joins the knot (it references only
-  `GhostPlaybackLogic`; re-pin if it moves). No static, so no lifetime entry.
+- **Registers:** none: the budget references only the `GhostPlayback` constants and stays out of
+  the knot (measured: knots `[437, 9, 4, 3, 2]` unchanged). No static, so no lifetime entry.
 - **Size:** S. **Depends on:** P2c-02 (both edit the engine constructor at :362).
 - **PC:** in-game `GhostPlayback`, lanes S1.4, LT-5.
 - **Risk:** low; one engine sees one budget whose count equals today's field.

@@ -77,8 +77,9 @@ delivers the plan's daily cadence.
   seam commands each with the seam verdict the run REQUIRES to proceed, optionally
   plus an M-A3 autorun-batch env configuration. The `autopilot` driver kind is
   RESERVED for M-B1 and rejected by v1 spec validation.
-- **Automation instance**: a provisioned KSP directory (M-A6), one of two
-  profiles (`stock-minimal`, `modded-compat`), carrying a
+- **Automation instance**: a provisioned KSP directory (M-A6), one of the
+  profiles in `hlib.INSTANCE_PROFILES` (`stock-minimal`, `modded-compat`,
+  `stock-tree`, `modded-restock`, `c1-career`, `steam-mirror`, `modded-realchute`), carrying a
   `provision-manifest.json` the harness admits against.
 - **Admission**: the pre-launch gate that compares the instance's provision
   manifest against the pins the harness expects (reusing the M-A6 pure
@@ -383,11 +384,15 @@ forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 #   expected = ["Decoupled:launchClamp1", ...]
 #   acceptableExtraGroups = [ { part = "R8winglet", types = ["Decoupled", "Destroyed"] } ]
 # RF-9 carries it (hlib.evaluate_forwarded_seeds).
+# ghostPairBow (optional) gates how far a ghost bows off the line between its recorded samples,
+# from the [GhostNearVessel] lines. MRW-17 carries it; keys and rule in harness/lib/ghostbow.py.
 # allowedAnomalies belongs in the [expectations] table ABOVE, not here. See the note
 # there; a bare key at this point in the file binds to logContracts and is never read.
 # [expectations.perRecording] terminalState / endUT / predictedTail / mergeState -> reserved
 # [expectations.world]  vesselPid -> resource totals / roster (M-B2)          -> ACTIVE (verifier 8)
 # [expectations.rewind] supersedeRows / tombstones / rewindPoints (M-C2/R9)   -> ACTIVE (verifier 7b, report-only until gating = true)
+#   + rewindPointFiles / unlistedRewindPointFiles (the Parsek/RewindPoints folder beside the
+#   save, read by run.read_save_structure; absent when unmeasured, never zero)
 # [expectations.recordings.structure] trees / committedTrees / recordings /
 #   terminalStates / branchPoints / ghostChainNodes (M-C2/R9)                 -> ACTIVE (verifier 7b, report-only until gating = true)
 # [expectations.recordings.points] total / largest / smallest /
@@ -400,7 +405,9 @@ forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 #   destinationVesselPids (M-C2/R9, the ROUTES node)                          -> ACTIVE (verifier 7b, report-only until gating = true)
 # [expectations.unityExceptions] maxTotal / maxParsekFrames / maxParsekThrowSite
 #   (raw Unity exception count, less the frameless ones logged after Parsek's quit
-#   marker - stock / mod scene teardown, todo L2-AFTER-QUIT-STOCK-NRE; Parsek frame
+#   marker - stock / mod scene teardown, todo L2-AFTER-QUIT-STOCK-NRE - and less the
+#   Parsek-free stacks named in hlib.UNITY_KNOWN_THIRD_PARTY_STACKS, todo
+#   MECHJEB-NODEEXEC-BACKGROUNDJOB-NRE; Parsek frame
 #   anywhere on the stack; Parsek frame at the throw site - status doc
 #   known-gate 11)                                                           -> ACTIVE (verifier 6b, report-only until a key is armed)
 # [expectations.loop]   LoopStartUT / LoopEndUT / first-play floor (M-C2)     -> reserved (zero declarers)
@@ -492,7 +499,7 @@ own `[expectations.logContracts]` does not declare (such a signature could never
 match, so the quarantine would silently stop absorbing its defect).
 
 Spec-validation rules (pure, `hlib.validate_spec`): `id` unique + filename-safe;
-`tier` in the enum; `instanceProfile` in `{stock-minimal, modded-compat}`;
+`tier` in the enum; `instanceProfile` in `hlib.INSTANCE_PROFILES`;
 `fixture.injectedRecordings` in `{none, all-synthetic}` (v1 value set; any other
 value rejected, per S4); `driver.kind == "seam"` (autopilot rejected); the FIRST
 step is a `LoadGame` (the boot handshake owner) whose `save` arg is exactly
@@ -1198,8 +1205,8 @@ its runner died. The same boundary refreshes the held slot locks; one no longer
 ours stops the selection `INVALID(slot-locked)`.
 
 **kRPC ports, stamped.** Ports are derived, never parsed: profile base
-(stock-minimal 50000, stock-tree 50020, modded-compat 50040) + `2*(k-1)` for
-RPC, + 1 for the stream. Before EVERY launch, serial or slot, run.py writes the
+(stock-minimal 50000, stock-tree 50020, modded-compat 50040, modded-restock
+50060, c1-career 50080, steam-mirror 50100, modded-realchute 50120) + `2*(k-1)` for RPC, + 1 for the stream. Before EVERY launch, serial or slot, run.py writes the
 golden kRPC settings with the instance's slot ports (`provlib.stamp_krpc_settings`,
 the bytes provisioning stamps; written only when they differ) and passes the
 same ports to the mission. It then refuses `INVALID(port-busy)` when either
@@ -1245,12 +1252,34 @@ last KSP exited; the snapshot doubles as a crash marker restored by the next
 start. Slot children never touch it. Pure half `harness/lib/unityprefs.py`,
 shell `harness/tools/unity_prefs.py`; a failure is one Warn.
 
-**INVALID subkinds.** `port-busy`, `runner-token`, `slot-locked` and
-`slot-profile-mismatch` (`hlib.PARALLEL_RUN_INVALID_SUBKINDS`) are pre-boot
-refusals about the machine: not retryable, and in
-`FLAKE_EXEMPT_INVALID_SUBKINDS`. `partner-lost` (`hlib.PAIR_INVALID_SUBKINDS`, kept
-apart) is a paired lane's lost partner, also terminal and flake-exempt ("Paired
-lanes" below).
+**INVALID subkinds.** `port-busy`, `runner-token`, `slot-locked`,
+`slot-profile-mismatch`, `lease-invalid` and `lease-exclusive`
+(`hlib.PARALLEL_RUN_INVALID_SUBKINDS`) are pre-boot refusals about the
+machine: not retryable, and in `FLAKE_EXEMPT_INVALID_SUBKINDS`. So is
+`disk-floor` (2026-12-02, every run mode): each attempt's preflight, after the
+zombie check and before staging, refuses when the instance's disk has less free
+space than `hlib.disk_floor_bytes` (15 GB, `PARSEK_HARNESS_DISK_FLOOR_GB`
+overrides, `0` turns it off); an unreadable free space passes. `partner-lost`
+(`hlib.PAIR_INVALID_SUBKINDS`, kept apart) is a paired lane's lost partner, also
+terminal and flake-exempt ("Paired lanes" below).
+
+#### Copy leases (AMENDED 2026-11-27)
+
+A second way to share the PC, beside the parallel runner: one agent thread
+(one worktree) LEASES one copy across many calls, so two threads fly at once.
+The lease registry `automation/.ksp-lease-<slot>.json` (pure contract
+`harness/lib/leases.py`, I/O `harness/provision/leaseio.py`, CLI
+`harness/tools/ksp_lease.py`) carries a token, the owner, the worktree, a time
+to live (no pid: a lease spans processes) and the DLL pin. Claims are written
+under a momentary machine lock and capped (2, or 3 when the owner is away);
+every machine owner checks the registry while holding the machine lock and
+refuses on a live lease (`leaseio.acquire_machine`), so the two modes exclude
+each other. `provision.py --lease` and `run.py --lease` take only the leased
+copy's slot lock; the run admits against the lease's DLL pin instead of copy 1's
+DLL, renews the lease at every attempt boundary, scopes the zombie probe and
+spaces launches like a slot child, and refuses lanes that need the whole
+machine (`lease-exclusive`). Operator contract: `harness/README.md` "Copy
+leases".
 
 #### The parallel runner (`harness/tools/parallel_runner.py`)
 
@@ -1400,8 +1429,13 @@ a live recorder, plan 3.3); (4) stage any `craft` files into `Ships/`;
 (5) DELETE / rotate any stale `<instanceDir>/parsek-test-results.txt` left by a
 prior run, so this attempt's results parse cannot read a previous run's rows
 (the in-game runner appends/overwrites this file at batch end; a leftover from an
-earlier attempt would otherwise contaminate the verifier). Staging never touches
-the dev install (only the automation instance) and never runs KSP.
+earlier attempt would otherwise contaminate the verifier). Staging also clears the
+instance's Mission Rewatch return points (`GameData/Parsek/PluginData/Rewatch/`, so a
+lane killed mid-rewatch cannot have the next boot's recovery restore its folder over the
+next lane's save) and removes any set-aside boot log (`KSP.boot<N>.log` /
+`Player.boot<N>.log`) a two-boot lane killed between its boots left (see "Two-boot
+lanes"). Staging never touches the dev install (only the automation instance) and never
+runs KSP.
 
 ### KSP launch and env
 
@@ -1544,6 +1578,12 @@ a handle and act on it; (c) the seam's `ListHandles` verb
 (`design-autotest-command-seam.md`, "#### ListHandles"), the enumeration those references
 read. Every decision is pure in `hlib` / `mlib`; `run.py` and `mission_runner.py` do only
 the file I/O around it.
+
+Amendment (watch lanes, 2026-11-22): a reference may carry a numeric offset,
+`${ref.field+N}` / `${ref.field-N}` (`N` a decimal), added to the captured value at
+substitution time (`hlib.substitute_handle_refs`; written back as `repr(float)`). A
+non-numeric field with an offset is unresolved (`no-such-field`). The watch lanes use it to
+land 5 s after `StartLoopPlayback`'s captured `relaunchUt`.
 
 **The capture store.** After a step's FIRST terminal response line (the first-wins rule
 above) with `verdict=OK`, every payload field except the four envelope keys `id`, `cmd`,
@@ -1814,6 +1854,127 @@ seam surfaces its (retryable driver-INVALID) TIMEOUT. `hlib.dispatch_deferral_bu
 spec-pinned larger per-step budget still wins; capped at the run budget). This closes
 the gap where only the two-phase `RunTests`/`LoadGame`/`InvokeRewind`/`TimeJump` verbs
 were protected.
+
+### Two-boot lanes (the relaunch)
+
+Added 2026-12-01 for lane MRW-4 (`docs/dev/design-mission-rewatch.md` 6.4: a KSP that dies
+mid-rewatch, and the next start's main-menu recovery that puts the save back). One
+attempt may run KSP more than once on the SAME install, staged once.
+
+- **Grammar.** A seam step may carry the step-level key `relaunchAfter`, which ends the
+  current boot once the step answered its expect: `"exit"` on a step whose OK makes the
+  game quit by itself (`FlushAndQuit`, `Rewatch op=abandon`), where run.py waits for the
+  process to exit (bounded by `hlib.RELAUNCH_EXIT_WAIT_SECONDS` = 120 s and the run
+  budget; past it the tree is killed, `KILLED` scope `relaunch-exit`: the seam answered OK
+  for a quit that never came); `"kill"` on any other seam step, where run.py kills the
+  process tree right after the answer (a crash: nothing in the game runs after it).
+  `hlib.validate_relaunch_steps` refuses a bool or any other value, a mission-phase step,
+  `"exit"` on a step that does not quit, `"kill"` on one that does, an expect other than
+  `OK`, the last step, a next step other than a `LoadGame` of the staged save
+  (`${runSave}` or the runSaveName), and an `autorun` driver (its env hook would fire the
+  batch at every boot).
+- **An old file between the boots.** The optional companion key `relaunchOldFile` on the same
+  step (2026-12-15, MRW-4) names a plain relative path inside the run save; `run.plant_old_file`
+  writes a small file there once the boot's process is down, with a last write time
+  `hlib.RELAUNCH_OLD_FILE_AGE_SECONDS` (30 days) in the past, the shape of a file moved during
+  the previous boot. It is the one thing written between the boots, and never over an existing
+  file.
+- **Between the boots.** `drive_seam` (`_relaunch_between_boots`) moves the finished
+  boot's `KSP.log` / `Player.log` aside as `KSP.boot<N>.log` / `Player.boot<N>.log` and
+  relaunches through the attempt's own launch path (same exe, env, args, launch spacing,
+  window handling, a fresh boot-stall watch whose stale-log baseline is "none"). Nothing
+  is staged: the save, the four channel files and `GameData/Parsek/PluginData/` stay as
+  the boot left them, and the slot lock (or the copy lease) the attempt holds covers
+  every boot. The seam's journal replay (M-A2) keeps the next boot from re-running an id
+  an earlier boot answered; the drive counts only responses past the boot's start toward
+  "a response was seen", so a next boot that dies before its first answer is a boot crash
+  (`INVALID boot-crash`), not a batch crash.
+- **After the drive.** Once the last KSP is down (`_stitch_after_drive`; a hold stitches
+  after the owner closed the game) each per-boot log is rewritten as every boot's text in
+  order (`hlib.stitch_boot_logs`), with the line `[harness] ---- relaunch: boot <n> of this
+  attempt starts here ----` in front of every boot after the first, and the set-aside
+  files are removed; everything after the drive (the verifier chain, the post-quit copy,
+  collect-logs, the archive) reads one log. A logContract may pin the marker to order a
+  boot's lines. The result record gains `kspExit.boots` and one `kspExit.relaunches` row
+  per relaunch (`afterStep`, `mode`, `boot`, `exitCode`, `exitWaitSeconds`, `setAside`);
+  a one-boot run's record is byte-identical to before.
+- **Log validation.** The C# validator reads the latest `SessionStart` session only, which
+  is the last boot's, so its recording rules follow the last boot's steps
+  (`hlib.spec_expects_live_recording_in_last_boot`; identical to
+  `spec_expects_live_recording` for a one-boot spec). An earlier boot's Parsek lines are
+  read by the logContract only.
+
+### Attended hold mode (watch lanes)
+
+Owner decision 2026-11-22 (`docs/dev/plans/remove-player-looping.md` section 10.5 item 2,
+on branch `mission-clone-removal`): the visual checks the owner does by looping a mission in
+the Advanced Missions tab (a liftoff, a landing near a base, a docking, a transfer in map
+view) move into the harness, so he can say "take this mission, make a test out of it, I
+want to watch it". Four pieces, all additive:
+
+**1. `run.py --hold`.** One scenario (`--id` or `--spec PATH`), seam driver only
+(`watchlane.hold_refusal`: no `phase = "mission"` step, no `[driver.autorun]`), never in a
+slot. The run takes the machine lock as any run does, admits, stages and launches as
+usual, and drives the steps before the HOLD POINT (`watchlane.plan_hold`: the step labelled
+by the optional `[watch] holdBefore = "<label>"`, else the first `FlushAndQuit`, else the
+end of the list). Steps from the hold point on are not written to the channel. During the
+setup the run budget is not enforced; a step that misses its `expect`, outwaits its step
+wait or carries an unresolved `${...}` reference starts the hold at once instead of killing
+the game (the owner sees the state it stopped in). The boot-stall watchdog stays on. Then it HOLDS: no verifier chain, no budget,
+only `poll_exit`, until KSP exits (the owner closes it: `owner-closed`), a stop request is
+dropped (`stop-request`, the harness closes KSP) or `--hold-max-minutes` (default 240; 0 =
+none) runs out (`hold-ceiling`). The hold heartbeats the machine and slot locks every 60 s
+and logs a status line every 5 min.
+
+**The result.** `watchlane.classify_hold`: `OBSERVED`, never `PASS` (the run asserted
+nothing), with subkind `setup-incomplete` when a setup step did not come back as expected;
+`INVALID(boot-crash | boot-hang)` when the boot never reached the seam. A hold refused
+before launch (admission, preflight, staging, seed) keeps the refusal's own INVALID
+verdict and is tagged like any hold record (`hold.endReason = refused-before-launch`). OBSERVED is
+deliberately not a member of `hlib.VERDICTS`. The record carries `mode = "hold"` and a
+`hold` block (hold index and source, setup complete, the unmet step, end reason, held
+seconds, the ceiling, the skipped steps), collect-logs runs (as on every non-PASS run), and
+the produced-save snapshot, artifact harvest (screenshots, KSP.log) and contact sheet run
+as usual. One attempt, no retry. Kept out of every counted surface: `run._run_hold` never
+archives or indexes the run and skips the coverage / flake refresh, `run.load_all_results`
+drops a `mode = "hold"` record (so coverage, flake and the duration ledger never see one),
+and `runindex.build_row` refuses one (so an `archive_results.py` back-fill cannot index
+it either); `hlib.is_hold_result` is the one predicate. Exit code 0 on OBSERVED, 1
+otherwise.
+
+**2. The view preamble** (`watchlane.view_preamble_steps`), one per scene kind. Flight
+scenes (`liftoff`, `landing`, `docking`): `EnterWatchMode tree=<id>` (the Watch button;
+the ghost must be on the active vessel's body and within the 300 km watch-entry range,
+so the lane's focus vessel matters: `LoadGame focusPid=`) then `CaptureScreenshot`. Map
+scenes (`transfer`): `EnterMapView`, `MapCamera focus=<body> pitch= heading=0 distance=
+hold=4.5` (the picture protocol of design-map-mirror.md), `CaptureScreenshot` and
+`DumpMapGeometry` under one label. The setup before it (`watchlane.setup_steps`): LoadGame,
+StopRecording / DiscardTree, the recorder and tracer settings, `MissionConfig loop=true`,
+`StartLoopPlayback` (lands 15 s before the next launch); then either a `--at` instant
+(`TimeJump ut=T`, `WarpToUT ut=T+5 maxRate=1`, the TP picture lanes' pattern, with T read
+off a reading run's log) or, without one, `WarpToUT ut=${slp.relaunchUt+5} maxRate=1` (ride
+the 15 s lead to 5 s past the launch at 1x so the ghost exists when the camera looks; a warp that targets the launch UT itself stops a fraction of a second short of it). No seam verb targets a
+ghost in map view; in a hold the owner clicks it.
+
+**3. The tree handle.** `tree=` on `MissionConfig`, `StartLoopPlayback` and
+`EnterWatchMode` also takes `first` / `latest` (committed-tree list order, the save's
+order) or `name:<mission name>` (the tree's display name, `MissionStore.DisplayNameForTree`,
+case-insensitive, exactly one match), resolved by the pure
+`TestCommands/TestCommandTreeHandle.cs` (REJECTED `tree-handle-no-trees` /
+`tree-handle-no-match` / `tree-handle-ambiguous`). A plain id is not a handle and passes
+through unchanged, so every id-pinned spec is byte-identical in behaviour. The offline twin
+`watchlane.resolve_tree_handle` / `read_save_trees` resolves the same vocabulary against a
+save file; `test_watchlane.TreeHandleSourceSyncTests` keeps the literals equal.
+
+**4. The authoring path.** `harness/tools/make_watch_lane.py --save <fixture> --tree
+<handle> --scene <kind> --id <lane>` (`--list` shows the save's trees) writes a spec whose
+header records the generator command; the spec pins the resolved tree id (the handle is
+kept in `[watch] treeHandle`). A committed fixture's lane goes to `scenarios/<id>.toml`
+(`test_watchlane.CommittedWatchLaneSyncTests` regenerates every committed `[watch]` spec
+and reds on a hand edit); an operator-local fixture's lane (`fixtures/local-saves/`) goes to
+the gitignored `scenarios/local/`, flown with `run.py --spec`. Watch lanes are `tier =
+"operator"`. Flown unattended they are ordinary light lanes (the TP picture lanes'
+expectations: the verbs' ok lines, no refusal or error line).
 
 ### Pipelined post-quit verification
 
@@ -2140,6 +2301,16 @@ runs sequentially and each script builds for itself.
      `REC-001`/`REC-003` (a kill legitimately truncates the tail mid-session) while
      keeping `FMT-001`/`FMT-002`/`WRN-001`. In killed-run mode only those
      format/level/warning rules can fail.
+   - **Background-end mode (2026-11-28, lane FW-16).** A spec that records live
+     (`spec_expects_live_recording`) and declares `[expectations]
+     recordingEndsInBackground = true` gets `-RecordingEndsInBackground`, which
+     suppresses `REC-003` alone. Always-tree mode never stops a recorder at a switch
+     away from its vessel (it goes background), `FlushAndQuit` never commits, and the
+     quit's ForceStop prints `Recording stopped` only for a live recorder that is not
+     backgrounded, so a run whose recording legitimately ends in the background has no
+     stop line. `REC-001` stays mandatory. `validate_spec` refuses a non-bool value and
+     a true one on a spec that records nothing live (inert there: B1 already suppresses
+     both). The result row carries `recStopSuppressed`.
 5. **parsek-test-results.txt parse** (any `FAIL` rows in the autorun categories)
    -> PARSEK-FAIL. Cross-checked against the BATCH_COMPLETE `failed=` count; a
    disagreement between the two is itself a PARSEK-FAIL (the runner's own
@@ -2263,6 +2434,22 @@ runs sequentially and each script builds for itself.
    readable save with NO ParsekScenario node (AddToAllGames: its absence from
    a produced save means Parsek never loaded; `scenarioFound` is recorded on
    the row either way).
+7e. **Part ghost parity** (`partParity`, `harness/lib/partparity.py`, added
+   2026-11-21; contract in `design-part-ghost-parity.md` sections 5.1, 6 and 10):
+   only for a lane that drives `PartParitySweep`. Right after the drive, inside
+   the lock, `run.py` MOVES each swept label directory out of the instance into
+   `results/<runId>_partparity/<label>/`, so the row reads it in place and the
+   pipelined private copy never carries it. Five instrument gates from the
+   start, each a terminal INVALID placed ahead of the contract verifiers
+   (`parity-host-damaged` when the C# host-integrity guard stopped the sweep,
+   ranked first, `parity-controls`, `parity-state-press` when more than half of
+   one family's state cases of a state run failed their press or timed out
+   (`design-part-ghost-parity.md` D.6), `parity-instrument` for a Python
+   recompute of the shape measures that disagrees with the C# sidecar,
+   `parity-incomplete`); the
+   per-part verdicts are report-only until `[expectations.partParity] gating =
+   true`, then PARSEK-FAIL (part-parity). Over a driver-INVALID run the row is
+   triage only.
 8. **Ledger oracle** (M-B2 hook): on a run whose expectations declare a world /
    ledger block AND M-B2 has landed, run the world-diff verifier; drift ->
    PARSEK-FAIL (ledger). In v1 this is SKIPPED with a recorded reason.
@@ -2340,8 +2527,10 @@ retry_policy)` maps to the taxonomy:
   MAINMENU, or at the main menu before the seam's first receipt; retryable like boot-crash, checked right after it and ahead of every
   verifier flag; there is no repeated variant, a second boot-hang is terminal by the
   attempt cap), instance-locked (lock race) / instance-busy (zombie KSP), verifier tooling
-  timeout, analyzer-error, spec invalid, or fixture STALE / fixture-authoring
-  (BASELINE-FORBIDDEN-only), or an armed raceParse leak scan that proved nothing
+  timeout, analyzer-error, spec invalid, fixture STALE / fixture-authoring
+  (BASELINE-FORBIDDEN-only), the part ghost parity instrument gates
+  (parity-host-damaged / parity-controls / parity-state-press / parity-instrument /
+  parity-incomplete, terminal), or an armed raceParse leak scan that proved nothing
   (race-parse, multiplayer T-38: terminal, and checked after every red, so it only
   ever replaces a PASS). Retryable-once for driver / tooling
   stages (`retry.policy = once`): a first INVALID triggers one retry; a second

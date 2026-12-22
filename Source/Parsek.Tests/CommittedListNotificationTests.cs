@@ -35,6 +35,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            SplitRuleV4.CurrentVersionForTesting = 0;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
             ParsekScenario.ResetInstanceForTesting();
@@ -169,13 +170,19 @@ namespace Parsek.Tests
             Assert.Empty(inserted);
         }
 
-        [Fact]
-        public void TreeCommitReplace_SwapsTheRowInPlaceThroughThePrimitive_RaisingNothing()
+        // Split rules 1 to 3 (forced to 3): TreeCommitService.FinalizeTreeCommit replaces an
+        // already committed recording of the same id at its own index (ReplaceCommittedAt) and
+        // appends the tree's new ones (AppendCommittedUnbumped). Split rules 4 (the current
+        // version): the later-flight append keeps the committed version-4 row in place
+        // (design-split-rule-v4.md 5.4) and appends the new ones. Either way index-keyed ghost
+        // state keeps its slots, so no notification fires, and StateVersion moves.
+        [Theory]
+        [InlineData(3)]
+        [InlineData(4)]
+        public void TreeCommitReplace_SwapsTheRowInPlaceThroughThePrimitive_RaisingNothing(int version)
         {
-            // TreeCommitService.FinalizeTreeCommit replaces an already committed recording of
-            // the same id at its own index (ReplaceCommittedAt) and appends the tree's new ones
-            // (AppendCommittedUnbumped): index-keyed ghost state keeps its slots, so no
-            // notification fires, and StateVersion moves.
+            SplitRuleV4.CurrentVersionForTesting = version == 4 ? 0 : version;
+            Assert.Equal(version, RecordingOptimizer.SplitRuleVersionCurrent);
             RecordingSidecarStore.SkipSidecarCurrencyCheckForTesting = true;
             RecordingStore.AddRecordingWithTreeForTesting(MakeRecording("other"));
             var first = new RecordingTree { Id = "tree-r", TreeName = "R", RootRecordingId = "a", ActiveRecordingId = "a" };
@@ -200,7 +207,7 @@ namespace Parsek.Tests
 
             TreeCommitService.CommitTree(second);
 
-            Assert.Same(a2, RecordingStore.CommittedRecordings[indexOfA]);
+            Assert.Same(version == 4 ? a1 : a2, RecordingStore.CommittedRecordings[indexOfA]);
             Assert.Equal(3, RecordingStore.CommittedRecordings.Count);
             Assert.Equal("b", RecordingStore.CommittedRecordings[2].RecordingId);
             Assert.Same(second, Assert.Single(RecordingStore.CommittedTrees, t => t.Id == "tree-r"));

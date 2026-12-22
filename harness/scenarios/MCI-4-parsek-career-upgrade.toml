@@ -1,0 +1,71 @@
+schema = 1
+id = "MCI-4-parsek-career-upgrade"
+# TIER = operator. LIVE-PROVEN 2026-12-18_1806 (PASS) on its first flight;
+# AUTHORED 2026-12-18. One boot: one cold load and the quit.
+tier = "operator"
+#
+# WHAT THIS SPEC IS FOR (todo MID-CAREER-INSTALL and MID-CAREER-REINSTALL-GAP, the
+# control). A Parsek career written by a build from before the mid-career install work,
+# loaded by this one. None of the new paths may fire on it: its node holds Parsek data, so
+# it is no fresh start; it carries no `savedAtUT` stamp, so no gap is read (design
+# section 4 R4: an older build's save never reads as a reinstall); and every Active
+# contract is the ledger's already, so the contract adoption adopts nothing. Tech,
+# contracts and facilities stay as the ledger has them.
+#
+# THE FIXTURE `mci-upgrade-career` is `cs-career-mc1` verbatim but for its Title, with its
+# whole Parsek folder (tools/build_preparsek_midcareer.py): three Active contracts each
+# with a ledger accept row, Mission Control upgraded by a ledger row, one committed Flea
+# hop, no stamp.
+description = "Load a Parsek career written before the mid-career install work: no fresh start, no uninstall gap, no contract adopted, and nothing in the career changes."
+instanceProfile = "stock-minimal"
+tags = ["career", "mid-career-install", "uninstall-gap", "MCI", "MCI-4", "pending-operator"]
+
+[fixture]
+saveTemplate = "fixtures/saves/mci-upgrade-career"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",   args = { name = "autoRecordOnLaunch", value = "false" },                    expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                             expect = "OK" },
+]
+
+[dimensionsCovered]
+D16 = ["mid-career-install", "uninstall-gap"]
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's one committed Flea hop, loaded and saved back.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Backup\\] Skip: reason=already-parsek-footprint save='mci-upgrade-career'",
+  "\\[UninstallGap\\] No gap: reason=no-stamp ",
+  "OnSave: saving 1 committed recordings",
+]
+forbidden = [
+  "Cold load starts Parsek fresh: ",
+  "Gap detected: ",
+  "Takeover gap_[0-9a-f]{12} armed ",
+  "Contract adoption: took over [^\\n]* adopted=[1-9]",
+  "PatchTechTree: available=[0-9]+, madeAvailable=[0-9]+, madeUnavailable=[1-9]",
+  "PatchContracts: removedStale=[1-9]",
+  "PatchFacilities: '[^']+' level [0-9]+ -> ",
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+budgetSeconds = 600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

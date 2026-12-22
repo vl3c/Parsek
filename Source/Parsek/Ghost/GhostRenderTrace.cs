@@ -22,11 +22,13 @@ namespace Parsek
         internal const double VelocityDeltaSlackMeters = 25.0;
         // Loop-seam teleport instrument (Tier-C, the FLIGHT-scene sibling of
         // MapRenderTrace's icon-teleport). Floor calibrated against the two
-        // populations it separates: healthy recorded-segment seams measure
-        // ~7-10 km (S1.8's pinned 10,146.3 / 7,284.0 m continuity gaps) while
-        // the re-aim endpoint defect class measures ~one SOI radius
-        // (49-88 THOUSAND km, the 2026-06-15 forensics). 1,000 km sits three
-        // orders above healthy and well below the defect class.
+        // populations it separates: healthy recorded-segment seams agree to
+        // under a metre at the seam UT (S1.8's corpus, SoiSeamWorldGapTests;
+        // its older 10,146.3 / 7,284.0 m readings were 1 s of heliocentric
+        // travel, an upper bound) while the re-aim endpoint defect class
+        // measures ~one SOI radius (49-88 THOUSAND km, the 2026-06-15
+        // forensics). 1,000 km sits two orders above that bound and well below
+        // the defect class.
         internal const double LoopSeamTeleportFloorMeters = 1_000_000.0;
         internal const double LoopSeamExpectedMotionMultiplier = 4.0;
         // A playback-clock step larger than this (and larger than 4x the real
@@ -86,6 +88,9 @@ namespace Parsek
             public bool hasSectionIndex;
             public bool hasLastRenderedPose;
             public Vector3 lastRenderedPosition;
+            // World-frame regime the last rendered pose was sampled in, so the next frame's delta
+            // can take out the turn of KSP's rotating frame (RotatingFrameCompensation).
+            public RotatingFrameSample lastRenderedFrame;
             public double lastPlaybackUT;
             // Last position observed while the deferred ghost was activation-
             // hidden. Read on the first-visible transition to compute the
@@ -452,9 +457,19 @@ namespace Parsek
             Vector3 position = hasGhost ? ReadGhostPosition(playbackState) : default(Vector3);
             Quaternion rotation = hasGhost ? ReadGhostRotation(playbackState) : default(Quaternion);
 
-            double deltaMeters = state.hasLastRenderedPose
-                ? Vector3.Distance(state.lastRenderedPosition, position)
-                : 0.0;
+            RotatingFrameSample frameNow = hasGhost
+                ? RotatingFrameReader.Read()
+                : default(RotatingFrameSample);
+            bool frameRegimeChanged;
+            double deltaMeters = ResolvePoseDeltaMeters(
+                state.hasLastRenderedPose, state.lastRenderedPosition, state.lastRenderedFrame,
+                position, frameNow, out frameRegimeChanged);
+            if (frameRegimeChanged)
+                ParsekLog.VerboseRateLimited("GhostRenderTrace", "large-delta-frame-regime",
+                    "large-delta step not judged across a world-frame regime change: rec="
+                    + ShortId(recordingId) + " index=" + ghostIndex.ToString(CultureInfo.InvariantCulture)
+                    + " mainBody=" + Token(state.lastRenderedFrame.MainBodyName)
+                    + "->" + Token(frameNow.MainBodyName), 1.0);
             double expectedDeltaMeters = 0.0;
             if (state.hasLastRenderedPose && playbackState != null)
             {
@@ -468,7 +483,8 @@ namespace Parsek
             bool largeDeltaSuppressed = IsLargeDeltaSignalSuppressed(
                 lastVelocity,
                 CurrentFrameCount(),
-                LastFloatingOriginShiftFrame());
+                LastFloatingOriginShiftFrame())
+                || frameRegimeChanged;
             bool anomaly = !largeDeltaSuppressed
                 && IsLargePoseDelta(deltaMeters, expectedDeltaMeters);
             if (anomaly)
@@ -548,6 +564,7 @@ namespace Parsek
                 state.firstSeenUT = currentUT;
             state.hasLastRenderedPose = hasGhost;
             state.lastRenderedPosition = position;
+            state.lastRenderedFrame = frameNow;
             state.lastPlaybackUT = playbackUT;
             states[key] = state;
         }
@@ -751,6 +768,10 @@ namespace Parsek
             double currentUT,
             string reason)
         {
+            // The gates run here, in a method with no lambda: a lambda that captures the
+            // parameters makes the compiler allocate its closure at method entry, before any
+            // gate, and the playback loop calls this for every guard-skipped slot every frame
+            // (todo PLAYBACK-ZERO-GHOST-SPIKES-1207).
             if (!IsEnabled)
                 return;
             string recordingId = trajectory?.RecordingId;
@@ -763,6 +784,16 @@ namespace Parsek
             if (!ShouldEmitPhase(recordingId, currentUT))
                 return;
 
+            WriteGuardSkip(trajectory, recordingId, ghostIndex, currentUT, reason);
+        }
+
+        private static void WriteGuardSkip(
+            IPlaybackTrajectory trajectory,
+            string recordingId,
+            int ghostIndex,
+            double currentUT,
+            string reason)
+        {
             string key = "guard-skip-"
                 + ShortId(recordingId)
                 + "-"
@@ -929,6 +960,39 @@ namespace Parsek
             if (sectionChanged)
                 return Decision(true, false, "section-change");
             return Decision(false, false, "closed");
+        }
+
+        /// <summary>
+        /// The ghost's frame-to-frame world displacement for the <c>large-delta</c> check. Two
+        /// non-rotating samples read exactly the old <c>Vector3.Distance</c>. In KSP's rotating
+        /// world frame (pad / low altitude) a ghost fixed in inertial space (an orbit, a held
+        /// heliocentric pose) sweeps round the main body with the frame while a ghost fixed to
+        /// the main body's surface stands still, and the trace does not know which this one is,
+        /// so the step is the smaller of the raw and the frame-carried difference
+        /// (<see cref="RotatingFrameCompensation.EitherFrameWorldStepMeters"/>); a real teleport
+        /// is large under both. A pair across a regime or main-body change sets
+        /// <paramref name="regimeChanged"/> and the caller does not raise on it. Pure.
+        /// </summary>
+        internal static double ResolvePoseDeltaMeters(
+            bool hasLast, Vector3 lastPosition, RotatingFrameSample lastFrame,
+            Vector3 position, RotatingFrameSample frameNow, out bool regimeChanged)
+        {
+            regimeChanged = false;
+            if (!hasLast)
+                return 0.0;
+            RotatingFrameCompensation.PairKind pair =
+                RotatingFrameCompensation.ClassifyPair(lastFrame, frameNow);
+            if (pair == RotatingFrameCompensation.PairKind.NotRotating)
+                return Vector3.Distance(lastPosition, position);
+            if (pair == RotatingFrameCompensation.PairKind.RegimeChanged)
+            {
+                regimeChanged = true;
+                return Vector3.Distance(lastPosition, position);
+            }
+            return RotatingFrameCompensation.EitherFrameWorldStepMeters(
+                new Vector3d(lastPosition.x, lastPosition.y, lastPosition.z), lastFrame.MainBodyPosition,
+                new Vector3d(position.x, position.y, position.z), frameNow.MainBodyPosition,
+                RotatingFrameCompensation.FrameTurnDegrees(lastFrame, frameNow));
         }
 
         /// <summary>

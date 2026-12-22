@@ -24,6 +24,9 @@ namespace Parsek
         public int ChainIndex;
         public double StartUT;
         public double EndUT;
+        // The last recorded UT (PredictedEndingTakeover.ResolveRecordedEndUT), EndUT when the leg carries no predicted tail, NaN when
+        // it holds predicted data only. Route timing reads it; playback reads EndUT.
+        public double RecordedEndUT = double.NaN;
         public TerminalState? TerminalStateValue;
 
         // Crew name if this leg is an EVA kerbal (its own controllable craft); null
@@ -185,6 +188,7 @@ namespace Parsek
                     ChainIndex = rec.ChainIndex,
                     StartUT = rec.StartUT,
                     EndUT = rec.EndUT,
+                    RecordedEndUT = PredictedEndingTakeover.ResolveRecordedEndUT(rec),
                     TerminalStateValue = rec.TerminalStateValue,
                     EvaCrewName = rec.EvaCrewName,
                     IsAnchoredOffshoot = !string.IsNullOrEmpty(rec.ParentAnchorRecordingId)
@@ -405,6 +409,18 @@ namespace Parsek
                         if (cid != null) pleg.NonContinuingChildIds.Add(cid);
                 }
 
+                // A kerbal's recording does not end at a placed ground part or a foreign
+                // inventory transfer: the child is another vessel, never the kerbal going on.
+                // Without this the first such child (child[0], so IsBranchContinuation) became
+                // the kerbal's through-line, and its own end (a placed part Landed seconds
+                // later) read as the kerbal's end (a Mission Rewatch ended there).
+                if (IsMidRecordingOffshoot(bp.Type))
+                {
+                    foreach (var pleg in controlledParents)
+                        foreach (var cid in bp.ChildRecordingIds)
+                            if (cid != null) pleg.NonContinuingChildIds.Add(cid);
+                }
+
                 // The recorder lists the CONTINUING vessel first in ChildRecordingIds (the
                 // active vessel a split follows, or the single merged child of a Dock/Board),
                 // so mark it as the branch continuation. ContinuationSuccessor consults this
@@ -438,5 +454,12 @@ namespace Parsek
             }
             return edges;
         }
+
+        /// <summary>
+        /// A branch point whose parent recording goes on past it (BranchPoint.cs): its
+        /// children are never the parent's continuation.
+        /// </summary>
+        internal static bool IsMidRecordingOffshoot(BranchPointType type)
+            => type == BranchPointType.GroundPartPlaced || type == BranchPointType.InventoryTransfer;
     }
 }

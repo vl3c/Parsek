@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 
 namespace Parsek
 {
@@ -257,6 +256,10 @@ namespace Parsek
             }
             int missingQuicksaveRps = SweepMissingRewindPointQuicksaves(scenario);
             SweepValueSealedSlots(scenario);
+            // Design section 1.8 rule 3: a slot a committed tree uses is sealed for good;
+            // write it for saves made before the commit-time write existed (skipped while a
+            // valid Re-Fly marker is live).
+            SupersedeCommit.PersistInteractionSeals(scenario, "load-sweep");
 
             // ----------------------------------------------------------------
             // Step 8.6 (#688 follow-up): defensive backstop for orphan
@@ -316,7 +319,9 @@ namespace Parsek
                 string absolutePath = RewindPointReaper.ResolveQuicksaveAbsolutePath(rp.RewindPointId);
                 if (string.IsNullOrEmpty(absolutePath))
                     continue;
-                if (File.Exists(absolutePath))
+                // The stored file is <rpId>.sfs.gz (compressed) or <rpId>.sfs: a reader blind to
+                // the compressed name would seal and reap every compressed point here.
+                if (RewindPointReaper.ResolveStoredQuicksavePath(rp.RewindPointId) != null)
                     continue;
                 // Mirror RewindPointReaper's active-marker guard: the live
                 // Re-Fly session still owns this RP, so load-time recovery must

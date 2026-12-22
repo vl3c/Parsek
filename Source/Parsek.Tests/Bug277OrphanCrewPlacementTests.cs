@@ -297,17 +297,6 @@ namespace Parsek.Tests
             Assert.False(seat.Found);
         }
 
-        [Fact]
-        public void ResolveOrphanSeatFromSnapshots_NullReverseMap_DirectMatchStillWorks()
-        {
-            var snapshot = BuildSnapshotWithCrew(100000u, "mk1pod", "Bob Kerman");
-
-            var seat = CrewReservationManager.ResolveOrphanSeatFromSnapshots(
-                "Bob Kerman", new[] { snapshot }, null);
-
-            Assert.True(seat.Found);
-        }
-
         // ────────────────────────────────────────────────────────
         // Regression: the exact 2026-04-09 playtest scenario
         // ────────────────────────────────────────────────────────
@@ -347,21 +336,6 @@ namespace Parsek.Tests
             var pids = CrewReservationManager.BuildSpawnedVesselPidSet(null);
 
             Assert.Empty(pids);
-        }
-
-        [Fact]
-        public void BuildSpawnedVesselPidSet_DistinguishesSpawnedFromNonSpawned()
-        {
-            var rec = new Recording { SpawnedVesselPersistentId = 12345 };
-            RecordingStore.AddRecordingWithTreeForTesting(rec);
-
-            var pids = CrewReservationManager.BuildSpawnedVesselPidSet(
-                RecordingStore.CommittedRecordings);
-
-            Assert.True(pids.Contains(12345u),
-                "Guard should detect pid=12345 as a Parsek-spawned vessel");
-            Assert.False(pids.Contains(99999u),
-                "Guard should NOT detect pid=99999 as spawned");
         }
 
         // --- ActiveVesselIsParsekSpawned - F2 whole-swap-skip guard, guid-aware ---

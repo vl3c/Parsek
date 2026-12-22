@@ -106,6 +106,18 @@ The borrow-at-launch / repay-at-SOI-exit model above closes the seam on loops wi
 - region A caps the SAME instance N (launching in cycle N-1) to `slack_{N-1}` — NOT `slack_N`. This is the internal-consistency fix: region A and region B for one instance now use the SAME capped advance (the launching cycle's slack), so the cycle boundary is continuous even when `W_N != W_{N-1}` makes `slack_N != slack_{N-1}`. (Previously region A capped instance N to `slack_N`, so when the two slacks differed and `delta_N` exceeded them differently, the region-A render and the region-B launch instant used different advances — a discontinuity at the boundary.)
 - `MissionsWindowUI.ComputeNextRelaunchUT` uses it for window n (and the fall-forward to n+1), so the navigable launch time matches the clock's actual launch instant.
 
+### 3.6 The first instance (window 0)
+
+Instance 0 has no previous cycle to borrow `delta_0` from: before the anchor only the real first run exists (operator ruling 2026-09-24, the anchor never before the recorded span's end). So instance 0 borrows from the time before the anchor, floored at the span end: `A0 = ComputeBoundaryOverlapAdvanceSeconds(win 0)`, `room = phaseAnchorUT - spanEndUT`, first advance `= min(A0, room)` (`GhostPlaybackLogic.ComputeFirstInstanceLaunchAdvanceSeconds`).
+
+- The clock (`ComputeSpanLoopFrame`) resolves from `phaseAnchorUT - firstAdvance` on: cycle 0, negative `phaseInCycle`, region A with the first advance, so the copy lifts off from the pad there and reaches the anchor exactly `firstAdvance` into its flight (continuous). Cycle 0 uses the same first advance for its SOI-exit repay, so from the SOI exit on it plays at baseline timing.
+- Every scene goes live at that launch: `IsLoopUnitBeforeFirstInstance` compares against `ComputeFirstLoopInstanceStartUT`, which `LoopUnitSet.LiveAt` (flight engine, KSC, Tracking Station, map presence, watch) reads.
+- `MissionsWindowUI.ComputeNextRelaunchUT` names `phaseAnchorUT - firstAdvance` for window 0, so the Missions "Warp to" lands on the pad 15 s before liftoff. On `duna-park-recorded` that is the flown `relaunchUt=5336958314.5075293` (`delta_0 = 8172.437 s`), which before this rule named a time where nothing rendered.
+- **When the floor bites** (`room < A0`): the copy still lifts off from the pad, at the span end, with the shorter advance `room`. Both rules hold: no pad absence, and the copy never flies beside the real first run. The cost is that loop alone: its launch->escape seam keeps a residual of `A0 - room` seconds of launch-body rotation, the same trade the cap makes on later loops. It logs one Info line per mission (`first loop launch advance floored at the recorded span end`), not the capped-seam WARN.
+- An anchor at or before the span end (`room <= 0`) has no room. It is rare but reachable: the window planner floors the departure, not the anchor, at the span end, so a window opening less than the compressed launch-to-departure time after the span end puts the anchor before it. Then nothing launches before the anchor and cycle 0 keeps `A0`.
+
+A loop without the launch hold is unchanged: its first copy starts at the anchor.
+
 ### 3.4 Boundary rollback
 
 The non-aligned clock's epsilon-tolerant boundary rollback (show the prior cycle's spanEnd at `phaseInCycle ~ 0`) is SKIPPED when the launch alignment is engaged: under borrow-repay the boundary is already continuous (region B of the prior window hands off to region A of this window at `phaseFromLaunch == delta`), and a rollback would wrongly show the prior instance's landed frame.
@@ -156,7 +168,7 @@ The resolver computes `windowIndex` from `TryComputeSpanLoopUT(..., schedule:nul
 
 1. Seam collapses: launch->escape gap drops from 82-220 deg to ~0-3 deg.
 2. Launch starts on the real pad, EARLIER than the nominal window. `ComputeNextRelaunchUT` returns the ACTUAL launch instant `L_N - ComputeBoundaryOverlapAdvanceSeconds(...)` (the FULL raw advance on the engaged zero-slack loops, the old capped advance on the aligned loops); the warp site applies a SINGLE 15 s lead via `ApplyJumpLead`, so warping forward lands on the pad ~15 s before lift-off. The `launch instant:` Verbose line names the real launch UT to compare against.
-3. No pad absence: the ghost is never absent on the pad before launch.
+3. No pad absence: the ghost is never absent on the pad before launch, the first loop included (section 3.6).
 4. SOI-exit coast hold visible: the ghost briefly holds at the SOI boundary, then continues on the heliocentric transfer at baseline timing.
 5. Targeting unchanged: the transfer resolves for consecutive `windowIndex`; departure UT byte-identical to baseline.
 6. Duna arrival hold unchanged: the deorbit lands at the recorded rotation phase, with no `Hlaunch` term in the per-loop arrival-hold line.

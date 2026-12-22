@@ -82,6 +82,18 @@ namespace Parsek
             if (result != null)
                 return result;
 
+            result = FindBuiltinEffectsPrefab(prefabName);
+            fromBuiltinEffects = result != null;
+            return result;
+        }
+
+        /// <summary>
+        /// KSP's builtin "Effects/{name}" asset for the exact name, the load stock
+        /// <c>PrefabParticleFX.OnInitialize</c> does. Substitutes nothing and neither reads nor
+        /// writes the shared fxPrefabCache.
+        /// </summary>
+        internal static GameObject FindBuiltinEffectsPrefab(string prefabName)
+        {
             string normalized = NormalizeFxPrefabName(prefabName);
             if (string.IsNullOrEmpty(normalized))
                 return null;
@@ -94,10 +106,7 @@ namespace Parsek
             if (builtinFxPrefabCache.TryGetValue(normalized, out GameObject cached))
             {
                 if (cached != null)
-                {
-                    fromBuiltinEffects = true;
                     return cached;
-                }
                 builtinFxPrefabCache.Remove(normalized);
             }
 
@@ -113,7 +122,6 @@ namespace Parsek
             }
 
             builtinFxPrefabCache[normalized] = builtin;
-            fromBuiltinEffects = true;
             ParsekLog.Verbose("GhostVisual",
                 $"FX prefab loaded from builtin Effects: '{normalized}'");
             return builtin;
@@ -376,10 +384,36 @@ namespace Parsek
                 srcPartLocalPos, srcPartLocalRot, srcFxTransform.forward, srcFxTransform.up,
                 ghostPartLocalPos, ghostPartLocalRot, ghostFxParent.forward, ghostFxParent.up);
 
-            ParsekLog.VerboseRateLimited("GhostVisual", $"ghost-build-{partName}",
+            ParsekLog.VerboseRateLimited("GhostVisual", $"fx-parent-align-{partName}",
                 $"    [DIAG] FX parent align '{partName}' midx={moduleIndex} " +
                 $"type={fxKind} transform='{transformName}' {diagnostic} " +
                 $"srcLocalRot={srcFxTransform.localRotation.eulerAngles} parentLocalRot={ghostFxParent.localRotation.eulerAngles}", 60.0);
+        }
+
+        /// <summary>
+        /// Pure: the local scale stock gives one instance of a MODEL_MULTI_PARTICLE model
+        /// (<c>ModelMultiParticleFX.OnInitialize</c>, decompiled). <c>NestToParent</c> keeps the world
+        /// scale, so the first mount's instance divides out its mount's scale. Every later instance is
+        /// a copy of the first made AFTER it was nested, so the first's local scale is its world
+        /// scale: on a part rescaled by 1.25 the first nozzle reads 0.8 and the rest 0.64. The node's
+        /// own <c>localScale</c> multiplies each nesting, so a copy takes it twice.
+        /// </summary>
+        internal static Vector3 NestedModelFxScale(
+            Vector3 assetScale, Vector3 firstMountScale, Vector3 mountScale, bool isFirstMount, Vector3 configScale)
+        {
+            Vector3 first = Vector3.Scale(DivideFxScale(assetScale, firstMountScale), configScale);
+            return isFirstMount
+                ? first
+                : Vector3.Scale(DivideFxScale(first, mountScale), configScale);
+        }
+
+        /// <summary>Per axis; a mount scaled to nothing keeps the value (nothing under it draws).</summary>
+        private static Vector3 DivideFxScale(Vector3 scale, Vector3 mount)
+        {
+            return new Vector3(
+                System.Math.Abs(mount.x) > 1e-6f ? scale.x / mount.x : scale.x,
+                System.Math.Abs(mount.y) > 1e-6f ? scale.y / mount.y : scale.y,
+                System.Math.Abs(mount.z) > 1e-6f ? scale.z / mount.z : scale.z);
         }
 
         internal static void LogFxInstancePlacementDiagnostic(
@@ -421,7 +455,7 @@ namespace Parsek
                 fxPartLocalPos, fxPartLocalRot, fxTransform.forward, fxTransform.up);
 
             string safeAssetName = string.IsNullOrEmpty(fxAssetName) ? "<none>" : fxAssetName;
-            ParsekLog.VerboseRateLimited("GhostVisual", $"ghost-build-{partName}",
+            ParsekLog.VerboseRateLimited("GhostVisual", $"fx-placement-{partName}",
                 $"    [DIAG] FX placement '{partName}' midx={moduleIndex} " +
                 $"type={fxKind} transform='{transformName}' asset='{safeAssetName}' " +
                 $"cfgOffset={configuredLocalOffset} cfgRot={configuredLocalRotation.eulerAngles} hasCfgRot={hasConfiguredLocalRotation} " +
@@ -459,10 +493,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Applies the world-space emitter velocity floor to every KSPParticleEmitter
-        /// under a freshly cloned engine FX instance. Call AFTER StripKspFxControllers
-        /// (the clone is ghost-owned by then). No-op for local-space emitters, i.e.
-        /// every stock FX asset.
+        /// Marks every KSPParticleEmitter under a freshly cloned engine FX instance that takes the
+        /// world-space emitter velocity floor; the floor itself is applied while the ghost stands
+        /// still (<see cref="GhostWorldSpaceEmitter.StandingFlow"/>), never written to the emitter's
+        /// own velocity. Call AFTER StripKspFxControllers, which attaches the component. No-op for
+        /// local-space emitters, i.e. every stock FX asset.
         /// </summary>
         internal static void ApplyWorldSpaceEmitterVelocityFloor(
             GameObject fxInstance, string partName, int moduleIndex, Vector3 exhaustAxisEmitterLocal)
@@ -487,9 +522,10 @@ namespace Parsek
                     $"world-space emitter velocity floor: '{partName}' midx={moduleIndex} " +
                     $"fx='{fxInstance.name}' localVelocity {emitters[i].localVelocity} -> {floored} " +
                     $"(exhaust axis, emitter-local: {exhaustAxisEmitterLocal}; trail-by-motion " +
-                    "asset would pool particles at the nozzle on a static ghost)",
+                    "asset would pool particles at the nozzle on a static ghost); standing ghosts only",
                     5.0);
-                emitters[i].localVelocity = floored;
+                var origin = emitters[i].GetComponent<GhostWorldSpaceEmitter>();
+                if (origin != null) origin.standingAxis = floored / WorldSpaceEmitterFloorSpeed;
             }
         }
 
@@ -533,10 +569,9 @@ namespace Parsek
         /// <c>baseline * throttleRatio</c> instead of an absolute value.
         ///
         /// ONE capture point per info, called after the whole FX build for that module has run.
-        /// That placement is load-bearing: <c>ApplyGhostEngineFxSizeBoost</c> (#383) and
-        /// <c>ApplyWorldSpaceEmitterVelocityFloor</c> both mutate exactly the fields captured here
-        /// and both run AFTER <c>StripKspFxControllers</c>, so capturing at strip time would pin a
-        /// pre-fix baseline and runtime scaling would quietly undo those fixes.
+        /// That placement is load-bearing: <c>ApplyGhostEngineFxSizeBoost</c> (#383) mutates exactly
+        /// the fields captured here and runs AFTER <c>StripKspFxControllers</c>, so capturing at
+        /// strip time would pin a pre-fix baseline and runtime scaling would quietly undo it.
         ///
         /// The three emitter fields are resolved reflectively even though <c>KSPParticleEmitter</c>
         /// is compile-time reachable: a KSP build that renames one then degrades that emitter to
@@ -568,12 +603,6 @@ namespace Parsek
                     r.minEmissionField = ResolveScalarMagnitudeField(t, "minEmission", partName, moduleIndex);
                     r.maxEmissionField = ResolveScalarMagnitudeField(t, "maxEmission", partName, moduleIndex);
                     r.localVelocityField = ResolveVectorMagnitudeField(t, "localVelocity", partName, moduleIndex);
-
-                    // World-space-ness rides along with the baseline: the captured localVelocity may
-                    // BE the minimum-flow floor applied just above, and the playback scaler has to
-                    // know not to scale it back under the pooling threshold the floor cleared.
-                    r.baselineUseWorldSpace =
-                        r.emitter is KSPParticleEmitter kspEmitter && kspEmitter.useWorldSpace;
 
                     try
                     {
@@ -629,13 +658,22 @@ namespace Parsek
             }
 
             ParsekLog.VerboseRateLimited("GhostVisual",
-                $"fx-baseline-{partName}-{moduleIndex}",
+                $"fx-baseline-captured-{partName}-{moduleIndex}",
                 $"FX magnitude baselines: '{partName}' midx={moduleIndex} " +
                 $"emitters={capturedEmitters}/{emitters?.Count ?? 0} " +
                 $"systems={baselineSink?.Count ?? 0}", 30.0);
         }
 
         internal static void StripKspFxControllers(GameObject fxClone, List<KspEmitterRef> kspEmitterSink)
+            => StripKspFxControllers(fxClone, kspEmitterSink, null);
+
+        /// <summary>
+        /// As above; an engine build also passes <paramref name="smokeFadeSink"/>, which receives
+        /// each stripped <c>SmokeTrailControl</c>'s fade (its own serialized values and the renderer
+        /// it drives) so the ghost can apply stock's air-density rule itself.
+        /// </summary>
+        internal static void StripKspFxControllers(GameObject fxClone, List<KspEmitterRef> kspEmitterSink,
+            List<GhostSmokeTrailFade> smokeFadeSink)
         {
             if (fxClone == null) return;
 
@@ -656,14 +694,23 @@ namespace Parsek
                             kspEmitterSink?.Add(new KspEmitterRef
                             {
                                 emitter = behaviours[i],
-                                emitField = emitField
+                                emitField = emitField,
+                                phaseField = GhostEngineFxPower.ResolveEmitterPhaseField(behaviours[i].GetType())
                             });
                         }
                         break;
                     case "SmokeTrailControl":
-                        // Stripped — tested keeping alive (audit #113) but it makes smoke
-                        // invisible on ghosts. SmokeTrailControl sets material alpha to 0
-                        // without valid vessel context.
+                        // Stripped: stock's Update reads FlightGlobals.ship_dns, the ACTIVE
+                        // vessel's air density, not the ghost's, so a live copy fades the ghost's
+                        // smoke by the wrong vessel (audit #113 saw alpha 0). Its fade is captured
+                        // first and re-driven from the ghost's own altitude.
+                        CaptureSmokeTrailFade(behaviours[i] as SmokeTrailControl, smokeFadeSink);
+                        Object.Destroy(behaviours[i]);
+                        break;
+                    case "FXFadeByPressure":
+                        // The RAPIER trail's version of the same rule (renderer on / off only),
+                        // also driven by the ACTIVE vessel's density.
+                        CapturePressureFade(behaviours[i] as FXFadeByPressure, smokeFadeSink);
                         Object.Destroy(behaviours[i]);
                         break;
                     case "ModelMultiParticlePersistFX":
@@ -674,10 +721,78 @@ namespace Parsek
                         // Keep alive — any NREs are caught by Unity and don't crash.
                         break;
                     case "FXPrefab":
+                        // GhostWorldSpaceEmitter moves the system instead; both would move it twice.
                         Object.Destroy(behaviours[i]);
                         break;
                 }
             }
+            GhostWorldSpaceEmitter.AttachAll(fxClone);
+        }
+
+        private static void CaptureSmokeTrailFade(SmokeTrailControl control, List<GhostSmokeTrailFade> sink)
+        {
+            if (control == null || sink == null) return;
+            Renderer renderer = control.GetComponent<Renderer>();
+            if (renderer == null)
+            {
+                ParsekLog.VerboseRateLimited("GhostVisual", "smoke-fade-no-renderer",
+                    $"SmokeTrailControl on '{control.gameObject.name}' has no Renderer; " +
+                    "its smoke is not faded on the ghost", 60.0);
+                return;
+            }
+            sink.Add(new GhostSmokeTrailFade
+            {
+                renderer = renderer,
+                maxAlpha = control.maxAlpha,
+                fadeStartDns = control.fadeStartDns,
+                fadeEndDns = control.fadeEndDns,
+                shaderColorName = control.shaderColorName,
+                fadedColor = control.fadedColor,
+                fadeToColor = control.fadeToColor
+            });
+            ParsekLog.VerboseRateLimited("GhostVisual", $"smoke-fade-capture-{control.gameObject.name}",
+                $"Smoke trail fade captured: fx='{control.gameObject.name}' " +
+                $"fadeStartDns={control.fadeStartDns.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
+                $"fadeEndDns={control.fadeEndDns.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
+                $"maxAlpha={control.maxAlpha.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
+                $"fadeToColor={control.fadeToColor}", 60.0);
+        }
+
+        /// <summary>
+        /// Captures a stock <c>FXFadeByPressure</c> as a visibility-only fade: its <c>Update</c>
+        /// computes an alpha and discards it, so only the renderer switch is visible. Its
+        /// <c>Start</c> also enables colour over lifetime, which a destroyed component never does.
+        /// </summary>
+        private static void CapturePressureFade(FXFadeByPressure control, List<GhostSmokeTrailFade> sink)
+        {
+            if (control == null) return;
+            ParticleSystem system = control.GetComponent<ParticleSystem>();
+            if (system != null)
+            {
+                var colorOverLifetime = system.colorOverLifetime;
+                colorOverLifetime.enabled = true;
+            }
+            if (sink == null) return;
+            ParticleSystemRenderer renderer = control.GetComponent<ParticleSystemRenderer>();
+            if (renderer == null)
+            {
+                ParsekLog.VerboseRateLimited("GhostVisual", "smoke-fade-no-renderer",
+                    $"FXFadeByPressure on '{control.gameObject.name}' has no Renderer; " +
+                    "its smoke is not faded on the ghost", 60.0);
+                return;
+            }
+            sink.Add(new GhostSmokeTrailFade
+            {
+                renderer = renderer,
+                maxAlpha = control.maxAlpha,
+                fadeStartDns = control.fadeStartDns,
+                fadeEndDns = control.fadeEndDns
+            });
+            ParsekLog.VerboseRateLimited("GhostVisual", $"smoke-fade-capture-{control.gameObject.name}",
+                $"Smoke trail fade captured: fx='{control.gameObject.name}' kind=pressure-visibility " +
+                $"fadeStartDns={control.fadeStartDns.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
+                $"fadeEndDns={control.fadeEndDns.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
+                $"maxAlpha={control.maxAlpha.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}", 60.0);
         }
 
         /// <summary>

@@ -874,8 +874,7 @@ class RatifiedTableTests(unittest.TestCase):
             "SeamEndpointOracle.DefaultRatioTolerance": 1.005,
             "GhostTrajectoryPolylineRenderer.BridgeMergeSampleCount": 60.0,
             "GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians": 0.7853981633974483,
-            "GhostTrajectoryPolylineRenderer.BridgeMinAngleRadians": 0.08726646259971647,
-            "GhostTrajectoryPolylineRenderer.BridgeChordMinAngleRadians": 0.008726646259971648,
+            "GhostTrajectoryPolylineRenderer.BridgeMeetFloorRadians": 0.0017453292519943296,
             "GhostTrajectoryPolylineRenderer.BridgeMaxSeamGapSeconds": 120.0,
             "GhostTrajectoryPolylineRenderer.BridgeSeamSharedBoundaryToleranceSeconds": 1.0,
             "GhostTrajectoryPolylineRenderer.AnchorMaxResidualKm": 50.0,
@@ -2114,6 +2113,91 @@ class OracleIndependenceTests(unittest.TestCase):
             variant(("detailA = 10700.0", "detailA = 10750.0")))
         self.assertTrue(all("leg 1" in f.message for f in fails(leg1)))
         self.assertTrue(all("leg 2" in f.message for f in fails(leg2)))
+
+
+# The cycle-1 descent event of POSITIVE_MANIFEST, as the anchor the per-window
+# capture shift cells rewrite.
+CYCLE1_DESCENT_ANCHOR = ("\t\t\tcycleIndex = 1\n\t\t\tut = 16700.0\n"
+                         "\t\t\tdetailA = 16700.0\n\t\t\tdetailB = 14400.0\n"
+                         "\t\t\tdetailC = 0.0\n\t\t\tdetailS = Descent\n"
+                         "\t\t\tdetailD = 1700.0\n")
+
+
+class DescentWindowCaptureShiftTests(unittest.TestCase):
+    """RC-DESCENT leg 2 on a heliocentric parking-path unit (W1 landings A3): the
+    trigger of each window is timed off that window's APPLIED capture shift, which
+    the writer stamps on the event as ``detailE``. The plan unit's
+    ``captureShiftSeconds`` is the builder's one geometric estimate, so a recompute
+    from it alone reds a correct render."""
+
+    WINDOW_SHIFT = -1000.0
+
+    def _window_timing(self):
+        snap = rc.parse_render_manifest(fill(POSITIVE_MANIFEST))
+        unit = [u for u in snap.units if 1 in u.descent_member_indices][0]
+        self.assertEqual(0.0, unit.capture_shift_seconds)
+        _c, entry, trigger = rc.compute_descent_timing(
+            1, unit.phase_anchor_ut, unit.cadence_seconds, unit.span_start_ut,
+            unit.recorded_deorbit_ut, unit.destination_body_rotation_period_seconds,
+            self.WINDOW_SHIFT, unit.loiter_cuts)
+        # The window shift must move BOTH instants, or the cells below prove nothing.
+        self.assertNotAlmostEqual(16700.0, trigger)
+        self.assertNotAlmostEqual(14400.0, entry)
+        return entry, trigger
+
+    def _event(self, entry, trigger, detail_e=None):
+        tail = "" if detail_e is None else "\t\t\tdetailE = %r\n" % detail_e
+        return ("\t\t\tcycleIndex = 1\n\t\t\tut = %r\n\t\t\tdetailA = %r\n"
+                "\t\t\tdetailB = %r\n\t\t\tdetailC = 0.0\n\t\t\tdetailS = Descent\n"
+                "\t\t\tdetailD = 1700.0\n%s" % (trigger, trigger, entry, tail))
+
+    def test_a_build_shift_only_recompute_reds_the_window_timed_event(self):
+        entry, trigger = self._window_timing()
+        _s, (findings, _u, _m) = rules_for(variant(
+            (CYCLE1_DESCENT_ANCHOR, self._event(entry, trigger))))
+        descent = fails(findings, rc.RULE_DESCENT)
+        self.assertEqual(2, len(descent), [f.message for f in descent])
+        self.assertTrue(all("leg 2 (render drift)" in f.message for f in descent))
+        self.assertTrue(any("triggerUT" in f.message for f in descent))
+        self.assertTrue(any("entryUT" in f.message for f in descent))
+
+    def test_the_events_own_shift_makes_the_same_event_pass(self):
+        entry, trigger = self._window_timing()
+        _s, (findings, _u, _m) = rules_for(variant(
+            (CYCLE1_DESCENT_ANCHOR, self._event(entry, trigger, self.WINDOW_SHIFT))))
+        self.assertEqual([], fails(findings, rc.RULE_DESCENT))
+
+    def test_the_events_shift_still_reds_a_real_drift(self):
+        entry, trigger = self._window_timing()
+        _s, (findings, _u, _m) = rules_for(variant(
+            (CYCLE1_DESCENT_ANCHOR,
+             self._event(entry, trigger + 50.0, self.WINDOW_SHIFT))))
+        descent = fails(findings, rc.RULE_DESCENT)
+        self.assertEqual(1, len(descent))
+        self.assertIn("triggerUT", descent[0].message)
+
+    def test_a_faithful_window_stamps_zero_and_is_read_as_zero(self):
+        # A window that falls back faithful applies shift 0 on a unit whose build
+        # shift is not 0: the event's 0.0 must be USED, not treated as absent.
+        text = variant(("captureShiftSeconds = 0.0", "captureShiftSeconds = -1000.0"),
+                       (CYCLE1_DESCENT_ANCHOR, self._event(14400.0, 16700.0, 0.0)))
+        _s, (findings, _u, _m) = rules_for(text)
+        descent = fails(findings, rc.RULE_DESCENT)
+        self.assertEqual([], [f for f in descent if "cycle=1" in f.target])
+        # The cycle-0 event carries no detailE, so it is recomputed from the plan
+        # unit's (now -1000 s) build shift and reds: the fallback is the plan value.
+        self.assertTrue([f for f in descent if "cycle=0" in f.target])
+
+    def test_detail_e_parses_and_is_nan_when_absent(self):
+        snap = rc.parse_render_manifest(fill(variant(
+            (CYCLE1_DESCENT_ANCHOR, self._event(14400.0, 16700.0, -1234.5)))))
+        descent = {e.cycle_index: e for e in snap.clock_events
+                   if e.kind == "descent-phase"}
+        self.assertAlmostEqual(-1234.5, descent[1].detail_e)
+        self.assertTrue(math.isnan(descent[0].detail_e))
+        for e in snap.clock_events:
+            if e.kind != "descent-phase":
+                self.assertTrue(math.isnan(e.detail_e), e.kind)
 
 
 # ---------------------------------------------------------------------------
@@ -3922,3 +4006,89 @@ class PendingReconciliationTests(unittest.TestCase):
           detail-field conventions end to end.
         """
         raise AssertionError("unreachable: this cell is skipped by design")
+
+
+# ---------------------------------------------------------------------------
+# RC-OWN and the placement mode (map icons step 6b).
+# ---------------------------------------------------------------------------
+
+ANCHOR_FIRST_DWELL_MARKER = (
+    "\t\t\tcloseZ = 330.0\n\t\t\tmarkerDecision = True\n\t\t\tmarkerTracedPath = True\n"
+    "\t\t\tmarkerPolyline = True\n\t\t\tmarkerIconSuppressed = False\n")
+
+
+def blank_marker_dwell(icon_mode_line=""):
+    """The positive fixture's first visible TracedPath dwell (pid 5001) with no marker
+    drawn and no icon suppression, optionally carrying an `iconMode` line."""
+    return variant((ANCHOR_FIRST_DWELL_MARKER,
+                    "\t\t\tcloseZ = 330.0\n\t\t\tmarkerDecision = False\n"
+                    "\t\t\tmarkerTracedPath = False\n\t\t\tmarkerPolyline = False\n"
+                    "\t\t\tmarkerIconSuppressed = False\n" + icon_mode_line))
+
+
+def blank_icon_warns(findings):
+    return [f for f in findings
+            if f.level == rc.LEVEL_WARN and f.rule_id == rc.RULE_OWN
+            and "a blank icon" in f.message]
+
+
+class PlacedIconOwnershipTests(unittest.TestCase):
+    """A Placed ghost shows stock's icon at the record pose with no Parsek marker, so
+    the RC-OWN blank-icon WARN must stand down for it, and only for it."""
+
+    def test_a_manifest_without_the_key_keeps_the_blank_icon_warn(self):
+        _s, (findings, _u, metrics) = rules_for(blank_marker_dwell())
+        warns = blank_icon_warns(findings)
+        self.assertEqual(1, len(warns))
+        self.assertIn("pid=5001", warns[0].target)
+        self.assertEqual(0, metrics["ownPlacedIconDwells"])
+
+    def test_a_placed_dwell_is_not_a_blank_icon(self):
+        s, (findings, _u, metrics) = rules_for(
+            blank_marker_dwell("\t\t\ticonMode = placed\n"))
+        self.assertEqual("placed", [d for d in s.dwells if d.pid == 5001][0].icon_mode)
+        self.assertEqual([], blank_icon_warns(findings))
+        self.assertEqual(1, metrics["ownPlacedIconDwells"])
+
+    def test_every_other_mode_still_warns(self):
+        # Mutation guard: the stand-down is the placed token alone.
+        for mode in ("conic", "fallback", "hidden", "none", "Placed"):
+            _s, (findings, _u, metrics) = rules_for(
+                blank_marker_dwell("\t\t\ticonMode = %s\n" % mode))
+            self.assertEqual(1, len(blank_icon_warns(findings)), mode)
+            self.assertEqual(0, metrics["ownPlacedIconDwells"], mode)
+
+    def test_a_drawn_marker_is_untouched_by_the_mode(self):
+        _s, (findings, _u, metrics) = rules_for(variant(
+            (ANCHOR_FIRST_DWELL_MARKER, ANCHOR_FIRST_DWELL_MARKER + "\t\t\ticonMode = placed\n")))
+        self.assertEqual([], blank_icon_warns(findings))
+        self.assertEqual(0, metrics["ownPlacedIconDwells"])
+
+    def test_the_shipped_sample_carries_the_mode_key(self):
+        # The C# sample fixture writes the default on one dwell and a token on the other.
+        import os
+        lib_dir = os.path.dirname(os.path.abspath(__file__))
+        repo_root = os.path.dirname(os.path.dirname(lib_dir))
+        path = os.path.join(repo_root, "Source", "Parsek.Tests", "Fixtures",
+                            "RenderManifest", "sample-manifest.txt")
+        with open(path, "r", encoding="utf-8") as fh:
+            s = rc.parse_render_manifest(fh.read())
+        self.assertTrue(s.parsed, s.error)
+        self.assertEqual(["none"], [d.icon_mode for d in s.dwells])
+        self.assertEqual(["conic"], [d.icon_mode for d in s.open_dwells])
+
+    def test_the_placed_token_and_the_key_are_the_csharp_writers(self):
+        # Cross-language: GhostIconPlacement owns the token, the manifest writes the key.
+        import os
+        import re
+        lib_dir = os.path.dirname(os.path.abspath(__file__))
+        repo_root = os.path.dirname(os.path.dirname(lib_dir))
+        with open(os.path.join(repo_root, "Source", "Parsek", "Ghost",
+                               "GhostIconPlacement.cs"), encoding="utf-8") as fh:
+            placement = fh.read()
+        declared = re.findall(r'const\s+string\s+ModeTokenPlaced\s*=\s*"([^"]+)"', placement)
+        self.assertEqual([rc.ICON_MODE_PLACED], declared)
+        with open(os.path.join(repo_root, "Source", "Parsek", "MapRender",
+                               "RenderCompositionManifest.cs"), encoding="utf-8") as fh:
+            manifest = fh.read()
+        self.assertIn('n.AddValue("iconMode",', manifest)

@@ -1,0 +1,151 @@
+# Plan: which popular part mods to support next (todo PART-MOD-SUPPORT-PRIORITY)
+
+Status: PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later").
+Rank 3 (RealChute) built 2026-12-20 on request; the rest not built. The ranking below is the owner's order of 2026-12-16 (13:46Z to 13:56Z);
+the per-mod gaps are read from Parsek's code and notes plus the mods' public pages, and are
+not yet checked in the mods' source or in game. Working copy of the same list:
+https://claude.ai/artifact/CzNgq5CMoBiUfzQ3iweqVF
+
+## 1. Owner rulings (2026-12-16)
+
+- "we will stay close to the stock systems, so KIS we will not support".
+- Infernal Robotics goes lower: "stock has robotics".
+- Procedural parts mods go to the bottom: "not worth the investment unless really requested
+  by players".
+- Order: the KAS check higher, SCANsat middle towards the end, Waterfall plumes on replays in
+  the middle ("we might need to do"), texture recolouring at the bottom, small and medium jobs
+  at the top; DMagic and Station Science at rank 4.
+- SystemHeat: does not overlap Parsek (see rank 5). The owner's Steam install may already run
+  it; to check another time.
+
+## 2. What support means for a part mod
+
+A replay is built from the part's loaded model plus the states Parsek recorded, so a part mod
+works out of the box when it uses KSP's own modules. `PartStatePoller` records engines, lights,
+`ModuleAnimateGeneric` deploys, `ModuleDeployablePart` (solar panels, radiators, antennas),
+wheels, cargo bays, chutes, stock robotics, and the ghost applies B9PartSwitch `TRANSFORM`
+subtypes; the polls cast to the stock type, so a mod's subclass counts too. Supply routes move
+any resource by name, so Community Resource Pack resources need nothing.
+
+What a mod's own code changes after the part loads is not in the loaded model, so it replays as
+the default. Four kinds of gap:
+
+- Looks: size, shape or colour set at runtime (TweakScale, procedural parts, texture switchers).
+- Motion: a mod's own deploy, spin or servo module (DMagic experiments, station centrifuges,
+  Infernal Robotics, RealChute canopies).
+- Effects: engine plumes from Waterfall or SmokeScreen. On a Waterfall install a replayed engine
+  falls back to the part's original particle plume (`docs/dev/mod-compatibility-notes.md`,
+  Waterfall section), proven for stock and ReStock engines only.
+- Game state: science paid outside KSP's normal path, mod save data that a rewind brings back
+  to the rewind point, and links between vessels that are not docking ports.
+
+Already supported and tested: B9PartSwitch, ReStock and ReStock+, Waterfall with Stock
+Waterfall Effects, Utility Weight, PicoPort, PersistentRotation, Community Tech Tree. Handled in
+code but not flown: RealChute landings of abandoned stages and RealChute canopies on replays
+(rank 3, built 2026-12-20), StageRecovery, Firefly.
+
+## 3. The ranked list
+
+Downloads are CKAN lifetime totals (section 6).
+
+| Rank | Mod or family | CKAN downloads | What a player sees wrong today | Work |
+| --- | --- | --- | --- | --- |
+| 1 | TweakScale (classic and Rescaled) | 1.53M + 1.09M | Replays draw every resized part at its default size | Small |
+| 2 | KAS | 0.61M | Risk to check: a winch or pipe link may read as a dock, or be missed | Small to check; large if links read as docks |
+| 3 | RealChute | 0.99M | Built 2026-12-20 (canopies replay per canopy, case size, VAB looks); not flown | Small |
+| 4 | DMagic Orbital Science, Station Science | 0.76M / 0.19M + 0.14M | Deploy animations not replayed; science pay path unchecked | Small to medium |
+| 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | Mostly fine; to measure: station centrifuges that never spin or inflate, reactor and engine glow | Medium, measure first |
+| 6 | Spaceplane and rocket part packs (Mk2 and Mk3 Expansion, OPT, AirplanePlus, Mk IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra) | 0.23M to 0.51M each | Probably fine: stock modules plus B9 and Waterfall; to measure | Small, measure only |
+| 7 | Kerbal Planetary Base Systems | 0.95M | Base modules replay folded or as the wrong variant; matters for supply route depots | Medium |
+| 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | A replayed engine shows its original particle plume, not the Waterfall plume the real engine shows | Large; covers every Waterfall user |
+| 9 | SCANsat | 1.45M | Scanners never deploy on replays; map coverage does not follow rewinds | Small for the scanners; large for maps, needs an owner ruling |
+| 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Servos stand still on replays; low because stock robotics already replay | Medium |
+| 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | Replays draw the default colour or model variant | Small for B9, medium each for the rest, large for Textures Unlimited |
+| 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | Replays draw the part's default shape, not the tank, fairing or wing the player built | Medium to hard each; only if players ask |
+
+## 4. What each one needs
+
+1. TweakScale. The player's chosen scale is saved on the part, so the replay can scale the
+   part model from the recording, the way ghosts already apply B9 shape offsets
+   (`Ghost/GhostB9Subtypes.cs`). Both forks are in use, so read both. The part parity sweep
+   lists `TweakScale` in `PartParityCaseAuthoring.InertModules` (no visual effect); that tag
+   goes when this is built. Then pin it on the modded test install and photograph scaled parts
+   beside their replays.
+2. KAS. One test flight first: whether a KAS winch or pipe link fires KSP's docking events
+   (`onPartCouple`), which Parsek would read as a dock. If it does, the fix runs through
+   docking, undocking and supply route logic.
+3. RealChute. Parsek already reads RealChute canopies for abandoned-stage landings
+   (`RealChuteLiveRead`, `ParachuteProtoModuleRead`). Built 2026-12-20 (todo REALCHUTE-SUPPORT):
+   both recorders poll every canopy (event `moduleIndex` = canopy index) and the ghost builds and
+   opens each canopy on its own, with the case at the picked size; a second step draws the
+   canopy model and textures a texture library swaps in (todo REALCHUTE-VAB-LOOKS).
+4. DMagic and Station Science. Their experiments deploy through their own modules
+   (`DMModuleScienceAnimate` derives from the stock science experiment, not from
+   `ModuleAnimateGeneric`), so replays never unfold them. Science paid through KSP's normal
+   path should already reach the timeline; a unit test per mod confirms it.
+5. Near Future family. The largest pack (Solar, Electrical, Propulsion, Spacecraft,
+   Construction, Launch Vehicles, Aeronautics, Exploration) is mostly stock modules plus B9 and
+   Waterfall, so most of it should already replay. Pin it, run the existing part parity sweeps,
+   and fix what they flag: likely candidates are Station Parts Expansion centrifuges and
+   inflatable habitats (`ModuleDeployableCentrifuge`, `ModuleDeployableHabitat`) and reactor
+   glow. SystemHeat keeps its state inside the parts and runs only on the flown ship, so it does
+   not overlap Parsek; its own glow module is the one likely visual gap. Supply routes carrying
+   xenon, lithium, liquid hydrogen or uranium need only a check.
+6. Part packs. Pin a few on a test install and run the parity sweep. Expect little to fix
+   beyond what ranks 5 and 11 cover.
+7. Kerbal Planetary Base Systems. Inflatable and folding modules and model switches use their
+   own modules. Worth doing alongside the 1.0.6 supply route depot work, since bases are where
+   depots live.
+8. Waterfall plumes on replays. Replays draw Waterfall lamp flares only
+   (`GhostVisualBuilder.WaterfallLightFx.cs`); engines fall back to their original particle
+   plume. Matching the real Waterfall look means building Waterfall's engine effects on
+   replays, driven by the recorded throttle. It helps every Waterfall install, stock engines
+   with Stock Waterfall Effects included, not only Near Future.
+9. SCANsat. The scanner deploy animations are small. SCANsat keeps its maps in its own save
+   data, which a rewind brings back to the rewind point, and replays do not scan; keeping maps
+   in step with the timeline needs an owner ruling before any build.
+10. Infernal Robotics Next. A new recorded state for its servos, mirroring the stock robotics
+    recording (`PartStatePoller.PollRobotics`), so replayed arms and hinges move.
+11. Skin, mesh and recolour switchers. The parity sweep already tags these modules as not
+    modelled (`PartParityCaseAuthoring.TextureSwitchModules`, `skin-not-modelled:b9`). One
+    adapter per switcher reads the chosen skin from the recording and applies it. B9 texture
+    subtypes are the cheapest; Textures Unlimited uses its own shaders and is the hardest.
+12. Procedural parts. Each mod builds its mesh from saved numbers (lengths, diameters, wing
+    spans), so the replay must rebuild it: by calling the mod's own builder (as
+    `GhostVisualBuilder.Fairings.cs` does for stock fairings; the mod code usually expects a
+    live part), by redoing its maths in Parsek, or by saving the built mesh in the recording
+    (bigger files and a save format addition; the old `.pcrf` ghost geometry sidecar was
+    retired). Procedural Parts and Procedural Fairings medium, B9 Procedural Wings hard.
+
+## 5. Left out or only noted
+
+| Mod | CKAN downloads | Decision |
+| --- | --- | --- |
+| KIS | 0.58M | Not supported (owner, 2026-12-16): Parsek stays close to KSP's own systems, and stock inventories and EVA construction cover what KIS did. |
+| Kerbalism | 0.71M | Recommended unsupported: replaces science, life support and background resource use with its own simulation, which overlaps the career timeline and supply routes. |
+| Realism Overhaul, RP-1, Real Fuels | 0.99M / 0.58M / 0.77M | Recommended unsupported: whole-game overhauls with their own career. |
+| KSP Interstellar Extended | 1.01M | Recommended unsupported: its own power, heat and resource physics; its warp engines also break on-rails replays (planet pack analysis, 2026-12-16). |
+| BDArmory | 0.99M | Recommended unsupported: combat, outside what Parsek is for. |
+| Life support: TAC LS, USI-LS, Snacks | 0.84M / 0.58M / 0.13M | Work with a stated limit: kerbal supply timers live in the mod's own save data, so a rewind rolls them back (the existing rewind limit). A user guide line, not unsupported. |
+| Community Resource Pack | 2.34M | Nothing to build: supply routes already move its resources. |
+
+None of these is in the README yet; a "not supported" line for KIS and whichever of the
+recommended four the owner confirms is owed when this resumes.
+
+## 6. Suggested first step when this resumes
+
+Measure before building: one test install with TweakScale, the Near Future family,
+SystemHeat, Station Parts Expansion and two or three part packs, then the existing part parity
+sweeps (stowed, deployed, effects, motion; `harness/partparity/README.md`) photograph every part
+beside its replay. That turns ranks 5 and 6 from guesses into a list of real gaps per mod with
+no code written, at the cost of one PC turn. Each mod then lands as: the fix, the mod pinned on
+a test install with a parity baseline (`harness/provision/pins.toml`), and a row in the
+README's Supported Mods table.
+
+## 7. How popularity was measured
+
+CKAN's own download totals for 3,902 mods, read 2026-12-16 from
+https://github.com/KSP-CKAN/CKAN-meta/blob/master/download_counts.json . They are lifetime
+totals, so older mods rank higher than their current use. A library installed as a dependency
+(Firespitter, Interstellar Fuel Switch, Community Resource Pack) counts every mod that needs
+it, and manual installs from SpaceDock or CurseForge are not counted.

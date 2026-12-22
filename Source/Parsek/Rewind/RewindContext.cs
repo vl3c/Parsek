@@ -23,6 +23,11 @@ namespace Parsek
             internal float RewindBaselineRep;
             internal HashSet<uint> RewindQuicksaveVesselPids;
             internal HashSet<string> RewindHistoricalSpawnKeepRecordingIds;
+            internal RewindSpawnScope.RewindSaveInventory RewindSaveInventory;
+            internal HashSet<string> RewindMaterializeRecordingIds;
+            internal RewindSpawnScope.RewindSaveInventory PendingRestoredWorldInventory;
+            internal string PendingRestoredWorldContext;
+            internal string PendingRestoredWorldExemptTreeId;
             internal IReadOnlyList<Logistics.Route> RewindSaveRoutes;
             internal double RewindSaveClockUT = double.NaN;
             internal double RewindSaveOwnClockUT = double.NaN;
@@ -78,6 +83,22 @@ namespace Parsek
         /// pre-process a save.
         /// </summary>
         internal static HashSet<string> RewindHistoricalSpawnKeepRecordingIds { get => state.RewindHistoricalSpawnKeepRecordingIds; private set => state.RewindHistoricalSpawnKeepRecordingIds = value; }
+
+        /// <summary>
+        /// What the rewind save itself holds, read from the file before the strip resolver runs
+        /// (<see cref="RewindSpawnScope.RewindSaveInventory"/>): its vessels by (pid, launch guid)
+        /// and the recording ids its Parsek scenario knew. Null when no save was pre-processed.
+        /// </summary>
+        internal static RewindSpawnScope.RewindSaveInventory RewindSaveInventory { get => state.RewindSaveInventory; private set => state.RewindSaveInventory = value; }
+
+        /// <summary>
+        /// Ids of committed recordings the plain rewind must bring back although they are
+        /// historical (<see cref="RewindSpawnScope.ResolveRewindMaterializePlan"/>): committed
+        /// history the rewind save does not hold. The OnLoad playback reset latches them into
+        /// replay scope, so their remaining ghost plays and their end vessel and flags come back.
+        /// Null when there is nothing to bring back.
+        /// </summary>
+        internal static HashSet<string> RewindMaterializeRecordingIds { get => state.RewindMaterializeRecordingIds; private set => state.RewindMaterializeRecordingIds = value; }
 
         /// <summary>
         /// The committed routes the rewind save's own <c>ParsekScenario</c> node carries, read
@@ -145,6 +166,8 @@ namespace Parsek
             RewindUT = ut;
             RewindGameWrittenToPersistent = false;
             RewindHistoricalSpawnKeepRecordingIds = null;
+            RewindSaveInventory = null;
+            RewindMaterializeRecordingIds = null;
             RewindSaveRoutes = null;
             RewindSaveClockUT = double.NaN;
             RewindSaveOwnClockUT = double.NaN;
@@ -177,6 +200,8 @@ namespace Parsek
             RewindBaselineRep = 0;
             RewindQuicksaveVesselPids = null;
             RewindHistoricalSpawnKeepRecordingIds = null;
+            RewindSaveInventory = null;
+            RewindMaterializeRecordingIds = null;
             RewindSaveRoutes = null;
             RewindSaveClockUT = double.NaN;
             RewindSaveOwnClockUT = double.NaN;
@@ -247,6 +272,72 @@ namespace Parsek
             int count = RewindHistoricalSpawnKeepRecordingIds?.Count ?? 0;
             ParsekLog.Verbose("RewindContext",
                 $"SetHistoricalSpawnKeepRecordingIds: {count} recording(s)");
+        }
+
+        /// <summary>
+        /// Sets what the rewind save holds (see <see cref="RewindSaveInventory"/>). Called from
+        /// the rewind save pre-process before the strip resolver reads it.
+        /// </summary>
+        internal static void SetRewindSaveInventory(RewindSpawnScope.RewindSaveInventory inventory)
+        {
+            RewindSaveInventory = inventory;
+            ParsekLog.Verbose("RewindContext",
+                "SetRewindSaveInventory: " + (inventory == null ? "none" : inventory.Describe()));
+        }
+
+        /// <summary>
+        /// Sets the ids of the historical recordings the rewind brings back (see
+        /// <see cref="RewindMaterializeRecordingIds"/>). Called from the rewind strip-scope resolver.
+        /// </summary>
+        internal static void SetRewindMaterializeRecordingIds(HashSet<string> ids)
+        {
+            RewindMaterializeRecordingIds = ids != null && ids.Count > 0 ? ids : null;
+            int count = RewindMaterializeRecordingIds?.Count ?? 0;
+            ParsekLog.Verbose("RewindContext",
+                $"SetRewindMaterializeRecordingIds: {count} recording(s)");
+        }
+
+        /// <summary>
+        /// Parks what a rewind point's quicksave knew (its recordings and chains; the vessels are
+        /// added when the world is read) for the restored-world reconcile of the load it starts
+        /// (<paramref name="context"/>: <see cref="RewindSpawnScope.RestoredWorldContextReFlyStart"/>
+        /// or <see cref="RewindSpawnScope.RestoredWorldContextDiscardReFly"/>), with the tree the
+        /// reconcile leaves alone (the Re-Fly session's own). Replaces any parked one.
+        /// </summary>
+        internal static void SetPendingRestoredWorldInventory(
+            RewindSpawnScope.RewindSaveInventory inventory, string context, string exemptTreeId)
+        {
+            state.PendingRestoredWorldInventory = inventory;
+            state.PendingRestoredWorldContext = inventory != null ? context : null;
+            state.PendingRestoredWorldExemptTreeId = inventory != null ? exemptTreeId : null;
+            ParsekLog.Verbose("RewindContext",
+                "SetPendingRestoredWorldInventory: context=" + (context ?? "<none>") +
+                " exemptTree=" + (exemptTreeId ?? "<none>") + " " +
+                (inventory == null ? "none" : inventory.Describe()));
+        }
+
+        /// <summary>
+        /// Takes the parked restored-world inventory for <paramref name="context"/> and clears
+        /// the slot. One parked for another context is dropped (logged) and null returned.
+        /// </summary>
+        internal static RewindSpawnScope.RewindSaveInventory TakePendingRestoredWorldInventory(
+            string context, out string exemptTreeId)
+        {
+            RewindSpawnScope.RewindSaveInventory inventory = state.PendingRestoredWorldInventory;
+            string parkedContext = state.PendingRestoredWorldContext;
+            exemptTreeId = state.PendingRestoredWorldExemptTreeId;
+            state.PendingRestoredWorldInventory = null;
+            state.PendingRestoredWorldContext = null;
+            state.PendingRestoredWorldExemptTreeId = null;
+            if (inventory != null && !string.Equals(parkedContext, context, System.StringComparison.Ordinal))
+            {
+                ParsekLog.Info("RewindContext",
+                    "TakePendingRestoredWorldInventory: dropped an inventory parked for " +
+                    (parkedContext ?? "<none>") + " (asked for " + (context ?? "<none>") + ")");
+                exemptTreeId = null;
+                return null;
+            }
+            return inventory;
         }
 
         /// <summary>

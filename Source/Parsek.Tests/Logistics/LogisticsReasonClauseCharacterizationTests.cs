@@ -458,7 +458,7 @@ namespace Parsek.Tests.Logistics
                     RouteAnalysisStatus.Eligible, false, 0)));
 
             c.Add(C("RejectMissingRouteProof",
-                "No dock was recorded on this flight, so there is nothing to repeat.",
+                "The route is not valid because the flight did not end with an undocking.",
                 Reject(RouteAnalysisStatus.MissingRouteProof)));
             c.Add(C("RejectMultipleConnectionWindows",
                 "Two transfers happened at the same recorded time and cannot be ordered."

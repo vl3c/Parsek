@@ -9,8 +9,8 @@
 # reds nothing. A count may fall without a re-pin; the slack is not enforced until
 # someone re-pins, so re-pin in the PR that lowers a count, and raise one only for a
 # deliberate change the PR explains.
-# 52 backward module pairs, 440 type pairs.
-# Pinned from Parsek.dll 2026-11-17
+# 52 backward module pairs, 441 type pairs.
+# Pinned from Parsek.dll 2026-12-22
 
 [[backward]]
 edge = "Rewind -> Controllers"
@@ -296,9 +296,9 @@ pairs = [
 [[backward]]
 edge = "Recording -> Ghost"
 layers = "model -> features"
-count = 21
+count = 22
 pairs = [
-    "BackgroundRecorder -> GhostMapVessels",
+    "BackgroundRecorder -> GhostMapPresence",
     "ChainTipRouteCargo -> ChainLink",
     "ChainTipRouteCargo -> GhostChain",
     "ChainTipRouteCargo -> GhostChainWalker",
@@ -312,6 +312,7 @@ pairs = [
     "ChainTipStaleVessel -> PlaybackScopeTracker",
     "DebrisRelativeRecorderPolicy -> DebrisRelativeCoveragePrimitives",
     "FlightRecorder -> GhostFairingStructureStamp",
+    "FlightRecorder -> GhostMapPresence",
     "FlightRecorder -> GhostMapVessels",
     "RecordingEndpointResolver -> GhostExtender",
     "RecordingOptimizer -> GhostPlaybackLogic",
@@ -390,25 +391,6 @@ pairs = [
 ]
 
 [[backward]]
-edge = "GameActions -> UI"
-layers = "model -> presentation"
-count = 12
-pairs = [
-    "ClickReservationGate -> CommittedActionDialog",
-    "ClickReservationGate -> ReservationExplanation",
-    "ClickReservationGate -> ReservationText",
-    "ClickReservationGate -> StockUiDecoration",
-    "ClickReservationGate -> StockUiReservationPredicates",
-    "ContractSlotReservation -> ReservationExplanation",
-    "ContractSlotReservation -> ReservationText",
-    "ContractSlotReservation -> StockUiReservationPredicates",
-    "GameActionDisplay -> FacilityDisplayNames",
-    "StrategyReservationPredicates -> ReservationExplanation",
-    "StrategyReservationPredicates -> ReservationText",
-    "StrategyReservationPredicates -> StockUiText",
-]
-
-[[backward]]
 edge = "UI -> Patches"
 layers = "presentation -> entry"
 count = 12
@@ -428,6 +410,24 @@ pairs = [
 ]
 
 [[backward]]
+edge = "GameActions -> UI"
+layers = "model -> presentation"
+count = 11
+pairs = [
+    "ClickReservationGate -> CommittedActionDialog",
+    "ClickReservationGate -> ReservationExplanation",
+    "ClickReservationGate -> ReservationText",
+    "ClickReservationGate -> StockUiDecoration",
+    "ContractSlotReservation -> ReservationExplanation",
+    "ContractSlotReservation -> ReservationText",
+    "ContractSlotReservation -> StockUiReservationPredicates",
+    "GameActionDisplay -> FacilityDisplayNames",
+    "StrategyReservationPredicates -> ReservationExplanation",
+    "StrategyReservationPredicates -> ReservationText",
+    "StrategyReservationPredicates -> StockUiText",
+]
+
+[[backward]]
 edge = "Core -> Recording"
 layers = "floor -> model"
 count = 10
@@ -442,20 +442,6 @@ pairs = [
     "MilestoneStore -> SaveFormat",
     "MilestoneStore -> SaveFormatClass",
     "VesselLaunchIdentity -> Recording",
-]
-
-[[backward]]
-edge = "Logistics -> UI"
-layers = "features -> presentation"
-count = 7
-pairs = [
-    "LogisticsIntervalPresentation -> RouteWindowBasisPresentation",
-    "RouteCadence -> ParsekTimeFormat",
-    "RouteCreationFormatters -> ParsekTimeFormat",
-    "RouteCreationFormatters -> RouteCreationDialog",
-    "RouteSendOncePresentation -> LogisticsDormantPresentation",
-    "RouteSendOncePresentation -> LogisticsHoldPresentation",
-    "RouteStore -> StockFontText",
 ]
 
 [[backward]]
@@ -512,6 +498,31 @@ pairs = [
 ]
 
 [[backward]]
+edge = "Logistics -> UI"
+layers = "features -> presentation"
+count = 6
+pairs = [
+    "LogisticsIntervalPresentation -> RouteWindowBasisPresentation",
+    "RouteCadence -> ParsekTimeFormat",
+    "RouteCreationFormatters -> ParsekTimeFormat",
+    "RouteSendOncePresentation -> LogisticsDormantPresentation",
+    "RouteSendOncePresentation -> LogisticsHoldPresentation",
+    "RouteStore -> StockFontText",
+]
+
+[[backward]]
+edge = "Recording -> Missions"
+layers = "model -> features"
+count = 5
+pairs = [
+    "CommittedListOptimizer -> VesselNameStore",
+    "RecordingStore -> MissionStore",
+    "RecordingStore -> VesselNameStore",
+    "TreeCommitService -> MissionStore",
+    "TreeCommitService -> VesselNameStore",
+]
+
+[[backward]]
 edge = "Config -> UI"
 layers = "floor -> presentation"
 count = 4
@@ -556,17 +567,6 @@ pairs = [
 ]
 
 [[backward]]
-edge = "Recording -> Missions"
-layers = "model -> features"
-count = 4
-pairs = [
-    "CommittedListOptimizer -> VesselNameStore",
-    "RecordingStore -> MissionStore",
-    "RecordingStore -> VesselNameStore",
-    "TreeCommitService -> VesselNameStore",
-]
-
-[[backward]]
 edge = "Recording -> Rendering"
 layers = "model -> features"
 count = 4
@@ -585,6 +585,16 @@ pairs = [
     "CrewReservationManager -> ParsekScenario",
     "KerbalsModule -> ParsekScenario",
     "KerbalsModule -> VesselSpawner",
+]
+
+[[backward]]
+edge = "GameActions -> Ghost"
+layers = "model -> features"
+count = 3
+pairs = [
+    "GameStateRecorder -> GhostMapPresence",
+    "GameStateRecorder -> GhostMapVessels",
+    "RecoveryDispatchScope -> GhostMapPresence",
 ]
 
 [[backward]]
@@ -631,15 +641,6 @@ count = 2
 pairs = [
     "Driver -> ParsekFlight",
     "Driver -> ParsekTrackingStation",
-]
-
-[[backward]]
-edge = "GameActions -> Ghost"
-layers = "model -> features"
-count = 2
-pairs = [
-    "GameStateRecorder -> GhostMapVessels",
-    "RecoveryDispatchScope -> GhostMapVessels",
 ]
 
 [[backward]]

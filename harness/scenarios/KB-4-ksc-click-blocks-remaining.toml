@@ -83,6 +83,14 @@ id = "KB-4-ksc-click-blocks-remaining"
 # reason=blocked-committed` (or `button-no-effect` for press-strategy, whose allowed path
 # opens stock's confirmation dialog and so changes nothing either) tokens, beside each
 # backstop's own Blocking line, are what say the committed-timeline backstop refused.
+#
+# STILL BLOCKED AFTER THE 2026-12-06 RULING (todo FACILITY-UPGRADE-EARLIER-THAN-COMMITTED,
+# design 14.4 "Bought earlier than the timeline"). A part may now be purchased earlier than
+# a committed purchase row that carries a capture number, with free money. This host's rows
+# carry none (a ledger load stamps no `cseq`), and an unnumbered row still holds the part, so
+# the R&D part purchase and purchase-all blocks stand with no token change; the forbidden
+# `Allowing part purchase: 'probeCoreSphere.v2'` line is what would red if an unnumbered row
+# stopped holding. Contracts, strategies and dismissals are outside the ruling.
 tier = "nightly"
 description = "Rewound career whose committed timeline accepts an offer, completes the Active contract, needs both contract slots, swaps strategies, holds Bill Kerman and buys the Stayputnik after the clock: Mission Control's Decline, Cancel and a slot-starved Accept, Administration's Accept and Cancel (after an allowed Administration upgrade frees a slot), the Astronaut Complex dismiss, the R&D part purchase and purchase-all, and the VAB crew-dialog seat are each refused at the stock call with the blocked dialog carrying the control's own explanation, changing no state, funds, science, reputation or ledger row."
 instanceProfile = "stock-minimal"
@@ -285,6 +293,8 @@ forbidden = [
   "allowing cancel for guid=07c8e34d-0464-4416-a973-1e2b472bc347",
   "allowing accept for guid=375b4446-c861-4b4d-bf97-ef38407246a4",
   "kscaction action=(decline-contract|cancel-contract|accept-contract|press-strategy|activate-strategy|sack-kerbal|purchase-part|purchase-all|assign-crew) .*applied=true",
+  # An unnumbered committed purchase row still holds the part (2026-12-06 ruling).
+  "Allowing part purchase: 'probeCoreSphere\\.v2'",
 ]
 
 [runtime]

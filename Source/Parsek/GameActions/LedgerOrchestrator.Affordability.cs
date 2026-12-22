@@ -51,6 +51,9 @@ namespace Parsek
                         continue;
                     if (action.Type != GameActionType.ScienceSpending)
                         continue;
+                    // A live-only cheat loss is no tech purchase (no RnDTechResearch event).
+                    if (action.IsLiveOnlyIncome)
+                        continue;
                     if (!string.IsNullOrEmpty(action.RecordingId))
                         continue;
                     if (Math.Abs(LedgerHeldWindow.CaptureMomentUT(action) - nowUt) > KscReconcileEpsilonSeconds)

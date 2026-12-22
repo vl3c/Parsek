@@ -93,47 +93,87 @@ namespace Parsek
                 1.0);
         }
 
+        // The keys the per-frame engine-iteration trace and frame summary are rate-limited
+        // under (the same entries the string-keyed overloads use), composed once.
+        private static readonly string EngineFrameIterRateKey =
+            ParsekLog.ComposeKey("Engine", "engine-frame-iter");
+        private static readonly string FrameSummaryRateKey =
+            ParsekLog.ComposeKey("Engine", "frame-summary");
+
+        /// <summary>
+        /// The engine-iteration trace for this frame (todo PLAYBACK-ZERO-GHOST-SPIKES-1207): the
+        /// rate limiter emits it at most once a second, and the entry list is built only on the
+        /// frame that emits (its inputs ride in a value tuple to a lambda that captures nothing),
+        /// so the frames in between allocate nothing for it (it was built and
+        /// thrown away every frame of a Re-Fly session, about 170 KB a frame at 200 recordings).
+        /// </summary>
         private void EmitEngineIterTraceForFrame(
             IReadOnlyList<IPlaybackTrajectory> trajectories,
             TrajectoryPlaybackFlags[] flags,
             bool engineIterTraceEnabled)
         {
-            if (engineIterTraceEnabled)
-            {
-                var engineIterBuilder =
-                    new System.Text.StringBuilder(trajectories.Count * 64);
-                for (int i = 0; i < trajectories.Count; i++)
-                {
-                    var iterTraj = trajectories[i];
-                    var iterFlags = flags[i];
-                    if (engineIterBuilder.Length > 0)
-                        engineIterBuilder.Append(',');
-                    engineIterBuilder.Append(FormatEngineIterEntry(
-                        index: i,
-                        recordingId: iterTraj?.RecordingId,
-                        skipReason: iterFlags.skipGhost
-                            ? iterFlags.skipReason
-                            : GhostPlaybackSkipReason.None,
-                        anchorReFlyUnstable: iterFlags.anchorReFlyUnstable,
-                        hasRenderableData: HasRenderableGhostData(iterTraj),
-                        inGhostStates: ghostStates.ContainsKey(i),
-                        endUT: iterTraj?.EndUT ?? double.NaN));
+            if (!engineIterTraceEnabled)
+                return;
+            ParsekLog.VerboseRateLimitedComposed(
+                "Engine",
+                EngineFrameIterRateKey,
+                (engine: this, trajectories, flags),
+                input => FormatEngineIterMessage(
+                    input.engine.BuildEngineIterEntries(input.trajectories, input.flags)),
+                1.0);
+        }
 
-                    GhostPlaybackState iterState;
-                    ghostStates.TryGetValue(i, out iterState);
-                    bool hasGhost = iterState != null;
-                    bool meshVisible = hasGhost
-                        && iterState.ghost != null
-                        && iterState.ghost.activeSelf;
-                    engineIterBuilder.Append(FormatEngineIterOutcome(
-                        hasGhost,
-                        meshVisible,
-                        anchorRetiredThisFrame: hasGhost && iterState.anchorRetiredThisFrame,
-                        zone: hasGhost ? iterState.currentZone : RenderingZone.Physics,
-                        renderDistance: hasGhost ? iterState.lastRenderDistance : double.NaN));
-                }
-                EmitEngineIterTrace(engineIterBuilder.ToString());
+        /// <summary>
+        /// The frame summary line, built only when the rate limiter emits it (it was formatted,
+        /// 22 boxed counters, every frame any skip counter was non-zero).
+        /// </summary>
+        private static void EmitFrameSummary(GhostPlaybackFrameCounters counters)
+        {
+            ParsekLog.VerboseRateLimitedComposed(
+                "Engine",
+                FrameSummaryRateKey,
+                counters,
+                c => BuildFrameSummaryMessage(c));
+        }
+
+        /// <summary>One entry per trajectory: its loop-top inputs and its end-of-frame visibility outcome.</summary>
+        private string BuildEngineIterEntries(
+            IReadOnlyList<IPlaybackTrajectory> trajectories,
+            TrajectoryPlaybackFlags[] flags)
+        {
+            var engineIterBuilder =
+                new System.Text.StringBuilder(trajectories.Count * 64);
+            for (int i = 0; i < trajectories.Count; i++)
+            {
+                var iterTraj = trajectories[i];
+                var iterFlags = flags[i];
+                if (engineIterBuilder.Length > 0)
+                    engineIterBuilder.Append(',');
+                engineIterBuilder.Append(FormatEngineIterEntry(
+                    index: i,
+                    recordingId: iterTraj?.RecordingId,
+                    skipReason: iterFlags.skipGhost
+                        ? iterFlags.skipReason
+                        : GhostPlaybackSkipReason.None,
+                    anchorReFlyUnstable: iterFlags.anchorReFlyUnstable,
+                    hasRenderableData: HasRenderableGhostData(iterTraj),
+                    inGhostStates: ghostStates.ContainsKey(i),
+                    endUT: iterTraj?.EndUT ?? double.NaN));
+
+                GhostPlaybackState iterState;
+                ghostStates.TryGetValue(i, out iterState);
+                bool hasGhost = iterState != null;
+                bool meshVisible = hasGhost
+                    && iterState.ghost != null
+                    && iterState.ghost.activeSelf;
+                engineIterBuilder.Append(FormatEngineIterOutcome(
+                    hasGhost,
+                    meshVisible,
+                    anchorRetiredThisFrame: hasGhost && iterState.anchorRetiredThisFrame,
+                    zone: hasGhost ? iterState.currentZone : RenderingZone.Physics,
+                    renderDistance: hasGhost ? iterState.lastRenderDistance : double.NaN));
             }
+            return engineIterBuilder.ToString();
         }
 
         /// <summary>

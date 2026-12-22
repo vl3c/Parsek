@@ -14,7 +14,12 @@ namespace Parsek
             int recIdx, IPlaybackTrajectory rec, double currentUT, GhostPlaybackState state,
             bool allowTransientEffects = true)
         {
-            if (rec.PartEvents == null || rec.PartEvents.Count == 0) return;
+            if (rec.PartEvents == null || rec.PartEvents.Count == 0)
+            {
+                // A warm nozzle cools in a recording with no events (the KSC path reaches only here).
+                UpdateNozzleGlows(state, currentUT);
+                return;
+            }
             if (state.ghost == null)
             {
                 ParsekLog.VerboseRateLimited("Flight", $"apply-part-events-null-ghost-{recIdx}",
@@ -34,10 +39,34 @@ namespace Parsek
             // frame (cursor already caught up, loop body never entered) pays nothing.
             GhostPartEventApplyTally tally = null;
 
+            // The walk starts over (spawn, scrub, loop): the nozzle glows replay from the start too.
+            if (evtIdx == 0 && rec.PartEvents[0].ut <= currentUT)
+                RestartNozzleGlows(state);
+            // Same: the servos re-arm their interpolation segments from the replayed events.
+            if (evtIdx == 0)
+                ClearRoboticSegments(state);
+            // And the chutes: a canopy an earlier walk opened is stowed again before the replay.
+            if (ShouldRestoreParachuteSpawnLookOnWalkRestart(evtIdx, state.parachuteEventsApplied))
+                RestoreParachuteSpawnLookForWalkRestart(state);
+
+            // An end-marked deploy event reads its floor (the part's previous event) from the
+            // trajectory's schedule while the walk consumes it.
+            PrepareEndMarkedDeploySchedule(state, rec);
+            // A chute stage recorded after the trajectory's start grows from its event; a start
+            // seed shows the open canopy at once.
+            state.parachuteGrowthFloorUT = ResolveParachuteGrowthFloorUT(rec);
+
+            // The trajectory's start UT, read once per walk that consumes an event (the jetpack
+            // puff burst skips a thrust start at a piece's start: a continuation, not a start).
+            double trajectoryStartUT = double.NaN;
             while (evtIdx < rec.PartEvents.Count && rec.PartEvents[evtIdx].ut <= currentUT)
             {
                 var evt = rec.PartEvents[evtIdx];
-                if (tally == null) tally = new GhostPartEventApplyTally();
+                if (tally == null)
+                {
+                    tally = new GhostPartEventApplyTally();
+                    trajectoryStartUT = rec.StartUT;
+                }
                 ApplyOnePartEvent(
                     tally,
                     state,
@@ -50,11 +79,21 @@ namespace Parsek
                     ref visibilityChanged,
                     ref needsReentryMeshRebuild,
                     ref audioPowerTouched,
-                    ref placedTargetPartIds);
+                    ref placedTargetPartIds,
+                    trajectoryStartUT);
+                ApplyNozzleGlowEvent(state, evt);
+                if (IsParachutePartEvent(evt.eventType))
+                    state.parachuteEventsApplied = true;
+                if (evt.eventType == PartEventType.RoboticMotionStarted
+                    || evt.eventType == PartEventType.RoboticPositionSample)
+                    ArmRoboticInterpolation(state, rec.PartEvents, evtIdx);
                 evtIdx++;
             }
 
             FinishPartEventWalk(recIdx, state, evtIdx, audioPowerTouched, tally);
+            // A deploy whose event is still ahead may already be moving: stock's motion ended at
+            // the event. Armed here, posed by UpdateActiveDeployables below.
+            ArmUpcomingEndMarkedDeployMotions(recIdx, state, rec, currentUT);
             if (visibilityChanged)
                 RefreshGhostAfterPartVisibilityChange(
                     state, ghost, placedTargetPartIds, ref needsReentryMeshRebuild);
@@ -82,6 +121,27 @@ namespace Parsek
             // in one frame is a no-op: the progress is a pure function of the event UT, so the
             // second pass recomputes the same fraction and writes the same pose.
             UpdateActiveDeployables(state, currentUT);
+            // Same reason again: the KSC-scene and preview ghosts reach only ApplyPartEvents.
+            // A second call in one frame holds (same UT), so the flight engine's call is a no-op.
+            UpdateParachuteCanopyAim(state, currentUT);
+            // Same again: a pure function of the recorded UTs, so a second call writes nothing.
+            UpdateNozzleGlows(state, currentUT);
+        }
+
+        /// <summary>
+        /// A deploy also starts (a retract stops) the part's deploy-driven ModuleAnimationGroup
+        /// loop, the orbital scanner's spin, keyed on the recorded event UT. Tallied only for a
+        /// part that has one, so a plain deployable adds no converter-loop line.
+        /// </summary>
+        internal static void RecordDeployDrivenLoop(
+            GhostPartEventApplyTally tally, GhostPlaybackState state, PartEvent evt, bool deployed)
+        {
+            if (!HasDeployDrivenLoop(state, evt.partPersistentId)) return;
+            tally.Record(
+                evt.eventType,
+                GhostPartEventSurface.ConverterLoop,
+                evt.partPersistentId,
+                ApplyDeployDrivenLoopStateWithOutcome(state, evt.partPersistentId, deployed, evt.ut));
         }
 
         /// <summary>
@@ -101,11 +161,40 @@ namespace Parsek
             ref bool visibilityChanged,
             ref bool needsReentryMeshRebuild,
             ref bool audioPowerTouched,
-            ref HashSet<uint> placedTargetPartIds)
+            ref HashSet<uint> placedTargetPartIds,
+            double trajectoryStartUT = double.NaN)
         {
             switch (evt.eventType)
             {
                 case PartEventType.Decoupled:
+                    // A false joint break on the snapshot's root part: applied, it would hide the
+                    // whole ghost (every part is under the root). Recorded data stays as it is.
+                    if (IsRootPartDecoupledOnGhost(state, evt))
+                    {
+                        ParsekLog.VerboseRateLimited("GhostPartEvents",
+                            $"root-decouple-skip-{evt.partPersistentId}",
+                            $"Decoupled event on the ghost's root part '{evt.partName}' " +
+                            $"pid={evt.partPersistentId} ut={evt.ut.ToString("F2", CultureInfo.InvariantCulture)} " +
+                            $"vessel='{state.vesselName}' skipped (reason=root-part: the root cannot separate " +
+                            $"from its own vessel)");
+                        tally.Record(
+                            evt.eventType,
+                            GhostPartEventSurface.Visibility,
+                            evt.partPersistentId,
+                            GhostPartEventOutcome.IgnoredRecordedSignal);
+                        break;
+                    }
+                    // A seat dismount the recording ends on: the kerbal stays in his seat until
+                    // the ghost ends (ReleaseHeldDismountKerbalPart), then his EVA ghost takes over.
+                    if (IsHeldDismountEvent(state, evt))
+                    {
+                        tally.Record(
+                            evt.eventType,
+                            GhostPartEventSurface.Visibility,
+                            evt.partPersistentId,
+                            GhostPartEventOutcome.HeldUntilGhostEnd);
+                        break;
+                    }
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.Visibility,
@@ -139,14 +228,14 @@ namespace Parsek
                         evt.eventType,
                         GhostPartEventSurface.Parachute,
                         evt.partPersistentId,
-                        ApplyParachuteCutEvent(state, evt.partPersistentId));
+                        ApplyParachuteCutEvent(state, evt.partPersistentId, evt.moduleIndex));
                     break;
                 case PartEventType.ParachuteRepacked:
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.Parachute,
                         evt.partPersistentId,
-                        ApplyParachuteRepackedEvent(state, evt.partPersistentId));
+                        ApplyParachuteRepackedEvent(state, evt.partPersistentId, evt.moduleIndex));
                     break;
                 case PartEventType.ShroudJettisoned:
                     tally.Record(
@@ -172,14 +261,14 @@ namespace Parsek
                         evt.eventType,
                         GhostPartEventSurface.Parachute,
                         evt.partPersistentId,
-                        ApplyParachuteSemiDeployedEvent(state, evt.partPersistentId));
+                        ApplyParachuteSemiDeployedEvent(state, evt.partPersistentId, evt.ut, evt.moduleIndex));
                     break;
                 case PartEventType.ParachuteDeployed:
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.Parachute,
                         evt.partPersistentId,
-                        ApplyParachuteDeployedEvent(state, ghost, evt.partPersistentId));
+                        ApplyParachuteDeployedEvent(state, ghost, evt.partPersistentId, evt.ut, evt.moduleIndex));
                     break;
                 case PartEventType.EngineIgnited:
                     // Producers never emit a zero-throttle ignition (#165,
@@ -203,6 +292,7 @@ namespace Parsek
                         evt.partPersistentId,
                         ApplyDeployableStateWithOutcome(
                             state, evt, deployed: true, immediate: false));
+                    RecordDeployDrivenLoop(tally, state, evt, deployed: true);
                     break;
                 case PartEventType.DeployableRetracted:
                     tally.Record(
@@ -211,6 +301,7 @@ namespace Parsek
                         evt.partPersistentId,
                         ApplyDeployableStateWithOutcome(
                             state, evt, deployed: false, immediate: false));
+                    RecordDeployDrivenLoop(tally, state, evt, deployed: false);
                     break;
                 // S6: a break is a SNAP, never an animation. The panel is gone in the frame it
                 // broke (stock flings the subtree off as debris), so there is no pose to
@@ -271,7 +362,9 @@ namespace Parsek
                         evt.eventType,
                         GhostPartEventSurface.Eva,
                         evt.partPersistentId,
-                        ApplyEvaStateWithOutcome(state, evt.eventType));
+                        ApplyEvaStateWithOutcome(
+                            state, evt.eventType, allowTransientEffects, evt.ut, currentUT,
+                            trajectoryStartUT));
                     break;
                 case PartEventType.ThermalAnimationHot:
                     tally.Record(
@@ -374,6 +467,13 @@ namespace Parsek
                         evt.partPersistentId,
                         SetRcsEmissionWithOutcome(state, evt, evt.value));
                     break;
+                case PartEventType.RCSNozzles:
+                    tally.Record(
+                        evt.eventType,
+                        GhostPartEventSurface.RcsFx,
+                        evt.partPersistentId,
+                        ApplyRcsNozzleMaskWithOutcome(state, evt));
+                    break;
                 case PartEventType.RoboticMotionStarted:
                 case PartEventType.RoboticPositionSample:
                 case PartEventType.RoboticMotionStopped:
@@ -408,9 +508,10 @@ namespace Parsek
                     break;
                 default:
                     // Docked / Undocked are chain-segment boundary markers with no ghost
-                    // pose, and an older build reading a NEWER sidecar can materialise an
-                    // undefined member here (the binary reader raw-casts). Both land in
-                    // this arm; naming them in the log is the whole point of the
+                    // pose, ScienceExperimentRun is a Log entry with none, and an older
+                    // build reading a NEWER sidecar can materialise an undefined member
+                    // here (the binary reader raw-casts). All of them land in this arm;
+                    // naming them in the log is the whole point of the
                     // unhandled-event-type reason class.
                     tally.Record(
                         evt.eventType,
@@ -512,7 +613,8 @@ namespace Parsek
                 evt.partPersistentId,
                 on,
                 out GhostPartEventOutcome lightOutcome,
-                out GhostPartEventOutcome colorChangerOutcome);
+                out GhostPartEventOutcome colorChangerOutcome,
+                evt.ut);
             tally.Record(
                 evt.eventType, GhostPartEventSurface.Light, evt.partPersistentId, lightOutcome);
             tally.Record(
@@ -577,6 +679,13 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True for a Decoupled event on the root part of the snapshot the ghost was built from
+        /// (<see cref="RootPartDecouple"/>). False when the ghost carries no readable snapshot.
+        /// </summary>
+        internal static bool IsRootPartDecoupledOnGhost(GhostPlaybackState state, PartEvent evt)
+            => state != null && RootPartDecouple.IsRootPartDecoupled(evt, state.decoupleSnapshotRootPid);
+
+        /// <summary>
         /// P8 step 1: unconditional - the subtree is hidden and dropped from logical
         /// presence on every path - so Applied on the VISIBILITY surface is always the
         /// honest report. There is no ghost lookup here that can miss.
@@ -599,8 +708,9 @@ namespace Parsek
             // part visual no longer takes the audio with it. Walk the whole subtree.
             StopFxAndAudioForSubtree(state, evt.partPersistentId, tree);
             ApplyHeatState(state, evt, HeatLevel.Cold);
+            // Before the subtree is hidden: the decoupler that fired may be the joint child.
             if (allowTransientEffects)
-                SpawnPartPuffAtPart(ghost, evt.partPersistentId);
+                SpawnDecoupleBurstForJoint(state, ghost, evt);
             if (tree != null)
             {
                 HidePartSubtree(ghost, evt.partPersistentId, tree);
@@ -611,9 +721,106 @@ namespace Parsek
                 HideGhostPart(ghost, evt.partPersistentId);
                 RemovePartSubtreeFromLogicalPresence(logicalPartIds, evt.partPersistentId, null);
             }
+            if (HasAnyCarriedShroud(state))
+                ApplyCarriedOffShrouds(state, evt, CollectSubtreePids(evt.partPersistentId, tree), logicalPartIds);
             visibilityChanged = true;
             needsReentryMeshRebuild = true;
             return GhostPartEventOutcome.Applied;
+        }
+
+        /// <summary>What a part leaving the ghost does to one carried shroud (pure).</summary>
+        internal enum CarriedShroudDecision
+        {
+            NoCarrier,
+            CarrierStays,
+            LeftTogether,
+            OwnerGone,
+            AlreadyHidden,
+            Hide
+        }
+
+        /// <summary>
+        /// Pure: stock re-parents an isFairing + decoupleEnabled shroud onto the part on the
+        /// engine's bottom node at flight start, so the shroud leaves when that part leaves. A
+        /// shroud hides when its carrier is among <paramref name="removedPids"/>, its owner part
+        /// is not and is still on the ghost, and nothing hid it already (a ShroudJettisoned event
+        /// or an earlier carry-off).
+        /// </summary>
+        internal static CarriedShroudDecision ClassifyCarriedShroudOnPartsLeaving(
+            uint ownerPid, uint carrierPid, bool alreadyHidden,
+            List<uint> removedPids, HashSet<uint> logicalPartIds)
+        {
+            if (carrierPid == 0) return CarriedShroudDecision.NoCarrier;
+            if (removedPids == null || !removedPids.Contains(carrierPid))
+                return CarriedShroudDecision.CarrierStays;
+            if (removedPids.Contains(ownerPid)) return CarriedShroudDecision.LeftTogether;
+            if (logicalPartIds != null && !logicalPartIds.Contains(ownerPid))
+                return CarriedShroudDecision.OwnerGone;
+            if (alreadyHidden) return CarriedShroudDecision.AlreadyHidden;
+            return CarriedShroudDecision.Hide;
+        }
+
+        internal static bool HasAnyCarriedShroud(GhostPlaybackState state)
+        {
+            if (state == null || state.jettisonInfos == null) return false;
+            foreach (var kvp in state.jettisonInfos)
+                if (kvp.Value != null && kvp.Value.carrierPartPersistentId != 0) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Hides every carried shroud whose carrier is in <paramref name="removedPids"/> (todo
+        /// GHOST-SHROUD-KEPT-AFTER-STAGING). Runs once per Decoupled / Destroyed event, never
+        /// per frame. Recordings made before the recorder learned the carry-off carry no
+        /// ShroudJettisoned event for it; a recording that has one hid the shroud already and
+        /// is skipped. Returns how many shrouds it hid. The Unity write sits in a NoInlining
+        /// helper reached only for a non-empty transform list, so xUnit drives the rest.
+        /// </summary>
+        internal static int ApplyCarriedOffShrouds(
+            GhostPlaybackState state, PartEvent evt, List<uint> removedPids, HashSet<uint> logicalPartIds)
+        {
+            if (state == null || state.jettisonInfos == null) return 0;
+            int hidden = 0;
+            foreach (var kvp in state.jettisonInfos)
+            {
+                JettisonGhostInfo info = kvp.Value;
+                if (info == null || info.carrierPartPersistentId == 0) continue;
+                CarriedShroudDecision decision = ClassifyCarriedShroudOnPartsLeaving(
+                    info.partPersistentId, info.carrierPartPersistentId, info.shroudHidden,
+                    removedPids, logicalPartIds);
+                if (decision == CarriedShroudDecision.CarrierStays) continue;
+                if (decision != CarriedShroudDecision.Hide)
+                {
+                    ParsekLog.Verbose("GhostVisual",
+                        $"Carried shroud kept as is: part '{info.partName}' pid={info.partPersistentId} " +
+                        $"shroud '{info.carriedShroudNames}' carrier pid={info.carrierPartPersistentId} " +
+                        $"{evt.eventType} pid={evt.partPersistentId}: {decision} " +
+                        $"(vessel='{state.vesselName ?? "unknown"}')");
+                    continue;
+                }
+                if (info.carriedTransforms != null && info.carriedTransforms.Count > 0)
+                    HideCarriedShroudTransforms(info);
+                info.shroudHidden = true;
+                hidden++;
+                ParsekLog.Verbose("GhostVisual",
+                    $"Carried shroud hidden: part '{info.partName}' pid={info.partPersistentId} " +
+                    $"shroud '{info.carriedShroudNames}' left with carrier pid={info.carrierPartPersistentId} " +
+                    $"on {evt.eventType} pid={evt.partPersistentId} at ut={evt.ut.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
+                    "(stock re-parents an isFairing + decoupleEnabled shroud onto its bottom-node part) " +
+                    $"(vessel='{state.vesselName ?? "unknown"}')");
+            }
+            return hidden;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void HideCarriedShroudTransforms(JettisonGhostInfo info)
+        {
+            for (int i = 0; i < info.carriedTransforms.Count; i++)
+            {
+                Transform t = info.carriedTransforms[i];
+                if (t == null) continue;
+                t.gameObject.SetActive(false);
+            }
         }
 
         /// <summary>
@@ -694,34 +901,54 @@ namespace Parsek
             StopEngineFxForPart(state, evt.partPersistentId);
             StopRcsFxForPart(state, evt.partPersistentId);
             StopAudioForPart(state, evt.partPersistentId);
-            if (allowTransientEffects)
+            if (allowTransientEffects && !SkipExplosionForWaterDeath(state, evt))
+            {
+                double surfaceSpeed = PartExplosionSurfaceSpeed(state, out string speedSource);
                 PlayPartDestroyedFxAtPart(
                     ghost,
                     evt.partPersistentId,
                     evt.partName,
                     state.audioPaused,
                     state.atmosphereFactor,
-                    ResolveAudioPriorityDistance(state));
+                    ResolveAudioPriorityDistance(state),
+                    surfaceSpeed,
+                    speedSource);
+            }
             ApplyHeatState(state, evt, HeatLevel.Cold);
             HideGhostPart(ghost, evt.partPersistentId);
             RemovePartSubtreeFromLogicalPresence(logicalPartIds, evt.partPersistentId, null);
+            if (HasAnyCarriedShroud(state))
+                ApplyCarriedOffShrouds(state, evt, new List<uint> { evt.partPersistentId }, logicalPartIds);
             visibilityChanged = true;
             needsReentryMeshRebuild = true;
             return GhostPartEventOutcome.Applied;
         }
 
         /// <summary>
+        /// Owner ruling Q1 (b): true, with the explosion-suppressed line, when the destroyed part
+        /// was judged in the water by the splash evaluation that ran before this walk (it drew the
+        /// part's splash, under its own gates), so the part plays no explosion.
+        /// </summary>
+        internal static bool SkipExplosionForWaterDeath(GhostPlaybackState state, PartEvent evt)
+        {
+            if (state == null || !ShouldReplaceExplosionWithSplash(
+                    state.splashWaterDeathPids != null && state.splashWaterDeathPids.Contains(evt.partPersistentId)))
+                return false;
+            ParsekLog.Info("SplashFx", FormatWaterDeathExplosionSuppressedLine(
+                "destroyed part of \"" + (state.vesselName ?? "?") + "\"", evt.partPersistentId, evt.partName,
+                double.NaN));
+            return true;
+        }
+
+        /// <summary>
         /// Spawn a stock-style explosion (visual + audio) at an individual destroyed part's world
         /// position. The flight scene path delegates to <see cref="FXMonger.Explode(Part, Vector3d, double)"/>
-        /// with the part's recorded `explosionPotential` so KSP picks the size-appropriate clip
-        /// from its `explosionSounds[]` array — decompiled `Part.cs:11610` calls
-        /// `FXMonger.Explode(this, partTransform.position, explosionPotential + speedOffset)` and
-        /// most stock parts default to `explosionPotential = 0.5f` (decompiled `Part.cs:591`),
-        /// which lands on slot 1 (`sound_explosion_debris2`) for the 3-element stock array.
-        /// We omit the speedOffset (0/0.12/0.25 by surface speed) because ghost playback doesn't
-        /// know the live ship speed at destruction time; that produces audio one bucket lower
-        /// than stock for fast-moving destruction events but the alternative would require
-        /// recording the speed in every PartEvent.
+        /// with the power stock's `Part.explode()` uses, so KSP picks the size-appropriate prefab
+        /// and clip: decompiled `Part.explode` calls
+        /// `FXMonger.Explode(this, partTransform.position, explosionPotential + speedOffset)`,
+        /// most stock parts default to `explosionPotential = 0.5f` (decompiled `Part.cs:591`), and
+        /// the speed offset (0.25 from 2000 m/s surface speed on) is read from the ghost's own
+        /// surface speed <paramref name="surfaceSpeedMps"/> (<see cref="StockPartExplosionPower"/>).
         ///
         /// Replaces the old `PlayOneShotAtGhost(Destroyed)` path which always played
         /// <c>sound_explosion_large</c> through the ghost's per-vessel cameraPivot-anchored
@@ -734,11 +961,13 @@ namespace Parsek
         /// path is skipped — `FXMonger.Explode` would queue a SHIP_VOLUME `PlayOneShot` on a fresh
         /// AudioSource that does NOT respect the engine-side pause, so a destroyed-part event
         /// applied in the same frame the player opens Esc would punch through the pause and
-        /// regress the flight pause-audio fix. The puff fallback runs instead so the destruction
-        /// still produces a visual cue without queuing audio.
+        /// regress the flight pause-audio fix. A silent copy of stock's explosion for the same
+        /// power runs instead (<see cref="GhostVisualBuilder.SpawnFallbackExplosionFx"/>), so the
+        /// destruction looks as it does in flight without queuing audio.
         ///
         /// FXMonger isn't loaded outside the flight scene; KSC playback (and any other scene
-        /// where the singleton is not live) falls back to the small Parsek particle puff PLUS
+        /// where the singleton is not live) falls back to that silent stock copy (Parsek's hand-built
+        /// explosion before the session's first flight) PLUS
         /// an independent positional explosion AudioSource via
         /// <see cref="TryPlayIndependentExplosionOneShot"/> so destroyed-part events at KSC stay
         /// audible (pre-fix the per-vessel `oneShotAudio.audioSource.PlayOneShot` covered this;
@@ -753,7 +982,9 @@ namespace Parsek
             string partName,
             bool audioPaused,
             float atmosphereFactor,
-            double audioPriorityDistanceMeters)
+            double audioPriorityDistanceMeters,
+            double surfaceSpeedMps,
+            string speedSource)
         {
             if (ghost == null) return;
             if (ShouldSuppressVisualFx(TimeWarp.CurrentRate)) return;
@@ -761,7 +992,9 @@ namespace Parsek
             var t = GhostVisualBuilder.FindGhostPartTransform(ghost, persistentId);
             if (t == null || !t.gameObject.activeSelf) return;
 
-            double power = ResolvePartExplosionPower(partName);
+            float potential = ResolvePartExplosionPotential(partName);
+            double power = StockPartExplosionPower(potential, surfaceSpeedMps);
+            string powerDetail = FormatPartExplosionPower(potential, surfaceSpeedMps, speedSource, power);
 
             // Flight scene: FXMonger handles audio + visual + spatial coalescing in one call.
             // We only take this branch when audio isn't paused (FXMonger.Explode would queue a
@@ -775,14 +1008,14 @@ namespace Parsek
                     ParsekLog.VerboseRateLimited("ExplosionFx", $"part-destroyed-fxmonger-{persistentId}",
                         $"FXMonger.Explode queued for destroyed part pid={persistentId} part='{partName ?? "?"}' " +
                         $"at ({t.position.x:F1},{t.position.y:F1},{t.position.z:F1}) " +
-                        $"power={power.ToString("F2", CultureInfo.InvariantCulture)}",
+                        $"{powerDetail}",
                         5.0);
                     return;
                 }
 
                 ParsekLog.VerboseRateLimited("ExplosionFx", $"part-destroyed-fxmonger-failed-{persistentId}",
                     $"FXMonger.Explode failed for destroyed part pid={persistentId}: {failure}; " +
-                    $"falling back to puff + independent audio",
+                    $"falling back to puff + independent audio ({powerDetail})",
                     10.0);
             }
             else if (audioPaused)
@@ -795,10 +1028,12 @@ namespace Parsek
 
             // Fallback path — runs when (a) FXMonger isn't loaded (KSC scene and other non-flight
             // scenes), (b) FXMonger.Explode itself failed, or (c) the stock pause menu is open.
-            // The puff is always spawned as the visual cue. Audio is queued via the independent
+            // Stock's explosion for this power is always drawn, as a silent copy kept from the
+            // flight scene (the hand-built explosion before the first flight of the session).
+            // Audio is queued via the independent
             // explosion one-shot path UNLESS audio is paused — then we deliberately keep the
             // event silent so destroyed-part events applied during pause don't punch through.
-            SpawnPartPuffAtPart(ghost, persistentId);
+            GhostVisualBuilder.SpawnFallbackExplosionFx(t.position, power, ResolveGhostPartScale(t));
             if (!audioPaused && atmosphereFactor > 0.001f)
             {
                 TryPlayIndependentExplosionOneShot(
@@ -811,30 +1046,29 @@ namespace Parsek
             else
             {
                 ParsekLog.VerboseRateLimited("ExplosionFx", $"part-destroyed-puff-only-{persistentId}",
-                    $"Particle puff spawned for destroyed part pid={persistentId} " +
-                    $"(audio suppressed: paused={audioPaused} atmosphereFactor={atmosphereFactor.ToString("F2", CultureInfo.InvariantCulture)})",
+                    $"Fallback explosion spawned for destroyed part pid={persistentId} " +
+                    $"(audio suppressed: paused={audioPaused} atmosphereFactor={atmosphereFactor.ToString("F2", CultureInfo.InvariantCulture)}) " +
+                    $"{powerDetail}",
                     5.0);
             }
         }
 
         /// <summary>
-        /// Resolves the FXMonger power bucket for a destroyed part by looking up the part prefab's
-        /// `explosionPotential` (matching stock `Part.explode()` which calls
-        /// <c>FXMonger.Explode(this, pos, explosionPotential + speedOffset)</c>). Returns
-        /// <see cref="GhostAudioPresets.DefaultPartExplosionPotential"/> (0.5 — stock default) when
-        /// the part name is missing or doesn't resolve to a loaded `AvailablePart`. Power is
-        /// clamped to [0,1] so a custom-cfg part with `explosionPotential` outside that range still
-        /// produces a valid index pick. Pure helper with optional <paramref name="lookup"/> seam
-        /// for unit tests; production callers leave it null and use PartLoader.
+        /// The part prefab's `explosionPotential`, the value stock's `Part.explode()` adds its speed
+        /// term to (<see cref="StockPartExplosionPower"/> sums and clamps). Returns
+        /// <see cref="GhostAudioPresets.DefaultPartExplosionPotential"/> (0.5, stock's default) when
+        /// the part name is missing, does not resolve to a loaded `AvailablePart`, or names a
+        /// non-finite potential. Pure helper with optional <paramref name="lookup"/> seam for unit
+        /// tests; production callers leave it null and use PartLoader.
         /// </summary>
-        internal static double ResolvePartExplosionPower(
+        internal static float ResolvePartExplosionPotential(
             string partName, ExplosionPotentialLookup lookup = null)
         {
             ExplosionPotentialLookup resolve = lookup ?? DefaultExplosionPotentialLookup;
             float? potential = resolve(partName);
-            if (!potential.HasValue)
-                return GhostAudioPresets.DefaultPartExplosionPotential;
-            return Mathf.Clamp01(potential.Value);
+            if (!potential.HasValue || float.IsNaN(potential.Value) || float.IsInfinity(potential.Value))
+                return (float)GhostAudioPresets.DefaultPartExplosionPotential;
+            return potential.Value;
         }
 
         internal delegate float? ExplosionPotentialLookup(string partName);
@@ -862,15 +1096,21 @@ namespace Parsek
         /// ApplyPartEvents switch so the M1 snapshot baseline can reach the same code —
         /// a pack whose snapshot says SEMIDEPLOYED must render half-open at spawn, not
         /// stowed. No-ops unless the build sampled a semi-deployed pose for this pack.
-        /// </summary>
+        /// <remarks>
+        /// Stock plays the semi clip from the event at <c>semiDeploymentSpeed</c>, so a recorded
+        /// event (<paramref name="eventUT"/>) arms the growth the per-frame canopy pass plays out;
+        /// a snapshot baseline or a start seed (NaN, or at the trajectory's start) shows the end.
+        /// </remarks>
         private static GhostPartEventOutcome ApplyParachuteSemiDeployedEvent(
             GhostPlaybackState state,
-            uint partPersistentId)
+            uint partPersistentId,
+            double eventUT = double.NaN,
+            int moduleIndex = 0)
         {
             if (state?.parachuteInfos == null) return GhostPartEventOutcome.NoFamilyState;
 
             ParachuteGhostInfo semiInfo;
-            if (!state.parachuteInfos.TryGetValue(partPersistentId, out semiInfo)
+            if (!TryGetParachuteInfo(state.parachuteInfos, partPersistentId, moduleIndex, out semiInfo)
                 || semiInfo == null)
                 return GhostPartEventOutcome.NoInfoForPart;
             if (semiInfo.canopyTransform == null)
@@ -881,9 +1121,14 @@ namespace Parsek
             if (!semiInfo.semiDeployedSampled)
                 return GhostPartEventOutcome.PoseNotSampled;
 
-            semiInfo.canopyTransform.localScale = semiInfo.semiDeployedCanopyScale;
-            semiInfo.canopyTransform.localPosition = semiInfo.semiDeployedCanopyPos;
-            semiInfo.canopyTransform.localRotation = semiInfo.semiDeployedCanopyRot;
+            if (TryBeginCanopyGrowth(state, semiInfo, CanopyPoseStage.SemiDeployed, eventUT))
+                AdvanceCanopyGrowth(semiInfo, eventUT);
+            else
+                WriteCanopyStageEndPose(semiInfo, CanopyPoseStage.SemiDeployed);
+            semiInfo.shownStage = CanopyPoseStage.SemiDeployed;
+            BeginCanopyAim(state, semiInfo, CanopyPoseStage.SemiDeployed);
+            if (TryResolveParachuteCanopyActive(PartEventType.ParachuteSemiDeployed, out bool semiCanopyActive))
+                SetGhostCanopyActive(semiInfo, semiCanopyActive, "semi-deployed");
             if (semiInfo.capTransform != null)
                 semiInfo.capTransform.gameObject.SetActive(false);
             return GhostPartEventOutcome.Applied;
@@ -921,24 +1166,167 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The canopy GameObject's active state on a stowed chute: stock
+        /// <c>ModuleParachute.OnStart</c> (and <c>ModuleEvaChute.OnStart</c>) call
+        /// <c>canopy.gameObject.SetActive(false)</c>, so a stowed or armed chute's canopy
+        /// renderers are inactive, not merely scaled away.
+        /// </summary>
+        internal const bool StowedCanopyActive = false;
+
+        /// <summary>
+        /// The canopy-visibility half of every parachute event's ghost pose, the canopy twin of
+        /// <see cref="TryResolveParachuteCapActive"/> (pure). Stock (decompiled
+        /// <c>ModuleParachute</c>, KSP 1.12.5): the semi-deploy in <c>FixedUpdate</c> and the load
+        /// path <c>SetUIEVents</c> for SEMIDEPLOYED / DEPLOYED call
+        /// <c>canopy.gameObject.SetActive(true)</c>; <c>CutParachute</c> and <c>Repack</c> call
+        /// <c>SetActive(false)</c>. A destroyed part is hidden whole, and its canopy goes back to
+        /// the stowed state with it. Returns false for event types that say nothing about a canopy.
+        /// </summary>
+        internal static bool TryResolveParachuteCanopyActive(PartEventType type, out bool canopyActive)
+        {
+            switch (type)
+            {
+                case PartEventType.ParachuteSemiDeployed:
+                case PartEventType.ParachuteDeployed:
+                    canopyActive = true;
+                    return true;
+                case PartEventType.ParachuteCut:
+                case PartEventType.ParachuteRepacked:
+                case PartEventType.ParachuteDestroyed:
+                    canopyActive = StowedCanopyActive;
+                    return true;
+                default:
+                    canopyActive = false;
+                    return false;
+            }
+        }
+
+        /// <summary>The parachute event types, the ones that move a ghost canopy (pure).</summary>
+        internal static bool IsParachutePartEvent(PartEventType type)
+            => TryResolveParachuteCanopyActive(type, out _);
+
+        /// <summary>
+        /// Whether a part-event walk that starts over (cursor 0) must first put every chute back
+        /// to its spawn look (pure): only when an earlier walk applied a parachute event to this
+        /// ghost, so a fresh ghost (already at its spawn look) and a recording with no chute
+        /// events pay nothing. Without it a canopy a deploy event opened stays open when
+        /// playback goes back before the deploy (watch sync, the watch loop reset).
+        /// </summary>
+        internal static bool ShouldRestoreParachuteSpawnLookOnWalkRestart(
+            int eventCursor, bool parachuteEventsApplied)
+            => eventCursor == 0 && parachuteEventsApplied;
+
+        /// <summary>
+        /// Sets a ghost canopy's GameObject active state the way stock sets the real canopy's.
+        /// Returns true when the state changed. Unity-touching, so kept out of the pure paths.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static bool SetGhostCanopyActive(ParachuteGhostInfo info, bool active, string reason)
+        {
+            Transform canopy = info?.canopyTransform;
+            if (canopy == null) return false;
+            // A canopy that resolved to the part root would hide the whole part.
+            if (info.partTransform != null && canopy == info.partTransform) return false;
+            GameObject go = canopy.gameObject;
+            if (go.activeSelf == active) return false;
+            go.SetActive(active);
+            ParsekLog.VerboseRateLimited("GhostVisual",
+                "canopy-active-" + info.partPersistentId.ToString(CultureInfo.InvariantCulture) + "-" +
+                (active ? "on" : "off") + "-" + reason,
+                $"Canopy {(active ? "shown" : "hidden")}: pid={info.partPersistentId.ToString(CultureInfo.InvariantCulture)} " +
+                $"canopy='{canopy.name}' reason={reason}", 5.0);
+            return true;
+        }
+
+        /// <summary>
+        /// Puts one chute back to its build-time (stowed) look: canopy at the captured stowed
+        /// pose and inactive, bones stowed, cap on, growth and aim stopped. Shared by the loop
+        /// cycle baseline and the walk restart.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static void RestowParachuteCanopy(ParachuteGhostInfo info, string reason)
+        {
+            if (info == null) return;
+            StopCanopyAim(info);
+            StopCanopyGrowth(info);
+            info.shownStage = CanopyPoseStage.Stowed;
+            if (info.canopyTransform != null)
+            {
+                info.canopyTransform.localScale = info.stowedCanopyScale;
+                info.canopyTransform.localPosition = info.stowedCanopyPos;
+                info.canopyTransform.localRotation = info.stowedCanopyRot;
+                ApplyCanopyBonePoses(info, CanopyPoseStage.Stowed);
+                SetGhostCanopyActive(info, StowedCanopyActive, reason);
+            }
+            if (info.capTransform != null)
+                info.capTransform.gameObject.SetActive(true);
+        }
+
+        /// <summary>
+        /// A part-event walk starting over on a ghost an earlier walk posed: every chute back to
+        /// its stowed look, fake canopies gone, then the snapshot's parachute baseline re-applied
+        /// (a chute recorded open at the start is open again), so the walk replays the chute
+        /// events from the spawn look exactly as on a fresh ghost.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void RestoreParachuteSpawnLookForWalkRestart(GhostPlaybackState state)
+        {
+            int restowed = 0;
+            if (state.parachuteInfos != null)
+            {
+                foreach (var kvp in state.parachuteInfos)
+                {
+                    if (kvp.Value == null) continue;
+                    RestowParachuteCanopy(kvp.Value, "walk-restart");
+                    restowed++;
+                }
+            }
+            DestroyAllFakeCanopies(state);
+            int baselines = 0;
+            if (state.snapshotBaselines != null)
+            {
+                foreach (var kvp in state.snapshotBaselines)
+                {
+                    if (kvp.Value == null) continue;
+                    SnapshotBaselineActions actions = ResolveSnapshotBaselineActions(kvp.Value);
+                    if (ApplySnapshotParachuteBaseline(state, kvp.Key, actions.parachuteAction))
+                        baselines++;
+                    baselines += ApplySnapshotRealChuteBaseline(state, kvp.Key, actions.realChuteCanopyActions);
+                }
+            }
+            state.parachuteEventsApplied = false;
+            ParsekLog.VerboseRateLimited("GhostVisual", "parachute-walk-restart-" + (state.vesselName ?? "unknown"),
+                $"Part-event walk restart: restowed {restowed.ToString(CultureInfo.InvariantCulture)} chute(s), " +
+                $"re-applied {baselines.ToString(CultureInfo.InvariantCulture)} snapshot chute baseline(s) " +
+                $"(vessel='{state.vesselName ?? "unknown"}')", 5.0);
+        }
+
         private static GhostPartEventOutcome ApplyParachuteCutEvent(
             GhostPlaybackState state,
-            uint partPersistentId)
+            uint partPersistentId,
+            int moduleIndex = 0)
         {
             GhostPartEventOutcome outcome = GhostPartEventOutcome.NoFamilyState;
             if (state.parachuteInfos != null)
             {
                 ParachuteGhostInfo cutInfo;
-                if (!state.parachuteInfos.TryGetValue(partPersistentId, out cutInfo))
+                if (!TryGetParachuteInfo(state.parachuteInfos, partPersistentId, moduleIndex, out cutInfo)
+                    || cutInfo == null)
                 {
                     outcome = GhostPartEventOutcome.NoInfoForPart;
                 }
                 else
                 {
                     bool touched = false;
+                    StopCanopyAim(cutInfo);
+                    StopCanopyGrowth(cutInfo);
+                    cutInfo.shownStage = CanopyPoseStage.Stowed;
                     if (cutInfo.canopyTransform != null)
                     {
                         cutInfo.canopyTransform.localScale = Vector3.zero;
+                        if (TryResolveParachuteCanopyActive(PartEventType.ParachuteCut, out bool cutCanopyActive))
+                            SetGhostCanopyActive(cutInfo, cutCanopyActive, "cut");
                         touched = true;
                     }
                     if (cutInfo.capTransform != null &&
@@ -973,24 +1361,32 @@ namespace Parsek
         /// </summary>
         private static GhostPartEventOutcome ApplyParachuteRepackedEvent(
             GhostPlaybackState state,
-            uint partPersistentId)
+            uint partPersistentId,
+            int moduleIndex = 0)
         {
             GhostPartEventOutcome outcome = GhostPartEventOutcome.NoFamilyState;
             if (state.parachuteInfos != null)
             {
                 ParachuteGhostInfo repackInfo;
-                if (!state.parachuteInfos.TryGetValue(partPersistentId, out repackInfo))
+                if (!TryGetParachuteInfo(state.parachuteInfos, partPersistentId, moduleIndex, out repackInfo)
+                    || repackInfo == null)
                 {
                     outcome = GhostPartEventOutcome.NoInfoForPart;
                 }
                 else
                 {
                     bool touched = false;
+                    StopCanopyAim(repackInfo);
+                    StopCanopyGrowth(repackInfo);
+                    repackInfo.shownStage = CanopyPoseStage.Stowed;
                     if (repackInfo.canopyTransform != null)
                     {
                         repackInfo.canopyTransform.localScale = repackInfo.stowedCanopyScale;
                         repackInfo.canopyTransform.localPosition = repackInfo.stowedCanopyPos;
                         repackInfo.canopyTransform.localRotation = repackInfo.stowedCanopyRot;
+                        ApplyCanopyBonePoses(repackInfo, CanopyPoseStage.Stowed);
+                        if (TryResolveParachuteCanopyActive(PartEventType.ParachuteRepacked, out bool repackCanopyActive))
+                            SetGhostCanopyActive(repackInfo, repackCanopyActive, "repacked");
                         touched = true;
                     }
                     if (repackInfo.capTransform != null &&
@@ -1021,14 +1417,23 @@ namespace Parsek
             uint partPersistentId,
             ref bool visibilityChanged)
         {
-            // Clean up canopy visuals before hiding the part
+            // Clean up canopy visuals before hiding the part (every canopy of a RealChute part).
             if (state.parachuteInfos != null)
             {
-                ParachuteGhostInfo destroyedInfo;
-                if (state.parachuteInfos.TryGetValue(partPersistentId, out destroyedInfo))
+                foreach (var kvp in state.parachuteInfos)
                 {
+                    ParachuteGhostInfo destroyedInfo = kvp.Value;
+                    if (destroyedInfo == null || destroyedInfo.partPersistentId != partPersistentId)
+                        continue;
+                    StopCanopyAim(destroyedInfo);
+                    StopCanopyGrowth(destroyedInfo);
+                    destroyedInfo.shownStage = CanopyPoseStage.Stowed;
                     if (destroyedInfo.canopyTransform != null)
+                    {
                         destroyedInfo.canopyTransform.localScale = Vector3.zero;
+                        if (TryResolveParachuteCanopyActive(PartEventType.ParachuteDestroyed, out bool destroyedCanopyActive))
+                            SetGhostCanopyActive(destroyedInfo, destroyedCanopyActive, "destroyed");
+                    }
                 }
             }
             DestroyFakeCanopy(state, partPersistentId);
@@ -1088,37 +1493,134 @@ namespace Parsek
                && GhostVisualBuilder.FindGhostPartTransform(state.ghost, persistentId) != null;
 
         /// <summary>
-        /// Spawns a small smoke puff + spark FX at a ghost part's world position.
-        /// Called before hiding the part on Decoupled/Destroyed events.
+        /// A ghost part's size for an explosion that falls back to the part's length (half its
+        /// first renderer's bounds diagonal; 1 m with no renderer).
         /// </summary>
-        internal static void SpawnPartPuffAtPart(GameObject ghost, uint persistentId)
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static float ResolveGhostPartScale(Transform t)
+        {
+            var renderer = t != null ? t.GetComponentInChildren<Renderer>() : null;
+            return renderer != null ? renderer.bounds.size.magnitude * 0.5f : 1f;
+        }
+
+        /// <summary>
+        /// Y4: the FX a recorded joint break draws on the ghost, which is what stock draws: the
+        /// decoupler that fired bursts its own stock FX group (<see cref="GhostDecoupleBurst"/>
+        /// reads which one from the ghost's snapshot), and a joint that just broke (a plain part
+        /// decoupled, a structural failure) draws nothing. One burst per decoupler per firing: an
+        /// omni decoupler's several joints, written at one UT and applied in one frame, burst once.
+        /// </summary>
+        internal static void SpawnDecoupleBurstForJoint(GhostPlaybackState state, GameObject ghost, PartEvent evt)
         {
             if (ghost == null) return;
             if (ShouldSuppressVisualFx(TimeWarp.CurrentRate)) return;
-            var t = GhostVisualBuilder.FindGhostPartTransform(ghost, persistentId);
-            if (t == null)
+            uint childPid = evt.partPersistentId;
+            GhostDecoupleBurstChoice choice = GhostDecoupleBurst.ResolveFiredDecoupler(
+                state.EnsureDecoupleTopology(GhostVisualBuilder.TryExtractPartName), childPid,
+                GhostVisualBuilder.ReadPrefabDecouplerModules, DecoupleFire.Read(evt));
+            string ut = evt.ut.ToString("F2", CultureInfo.InvariantCulture);
+            // A recording without the fire state keeps the Y4 line as it was.
+            string fire = choice.Fire == DecoupleFireState.Unrecorded
+                ? "" : $" fire={DecoupleFire.Word(choice.Fire)}";
+            if (!choice.Fires)
             {
+                string torn = choice.Reason == GhostDecoupleBurstReason.DecouplerTornOff
+                    ? $" decoupler='{choice.DecouplerPartName}'" : "";
+                ParsekLog.Verbose("DecoupleFx",
+                    $"Joint break draws nothing: '{state.vesselName}' child pid={childPid} " +
+                    $"part='{evt.partName ?? "?"}' parent pid={choice.ParentPid} " +
+                    $"reason={GhostDecoupleBurst.ReasonWord(choice.Reason)}{torn}{fire} ut={ut}");
                 return;
             }
-            if (!t.gameObject.activeSelf)
+            int frame = ReadDecoupleBurstFrame();
+            if (GhostDecoupleBurst.IsRepeatBurst(state.lastDecoupleBurstPid, state.lastDecoupleBurstUT,
+                    state.lastDecoupleBurstFrame, choice.DecouplerPid, evt.ut, frame))
             {
+                ParsekLog.Verbose("DecoupleFx",
+                    $"Decouple burst already drawn this frame: '{state.vesselName}' decoupler pid={choice.DecouplerPid} " +
+                    $"child pid={childPid} ut={ut}");
                 return;
             }
+            state.lastDecoupleBurstPid = choice.DecouplerPid;
+            state.lastDecoupleBurstUT = evt.ut;
+            state.lastDecoupleBurstFrame = frame;
 
-            // Estimate part scale from its renderer bounds
-            float partScale = 1f;
-            var renderer = t.GetComponentInChildren<Renderer>();
-            if (renderer != null)
-                partScale = renderer.bounds.size.magnitude * 0.5f;
-
-            var pos = t.position;
-            GhostVisualBuilder.SpawnPartPuffFx(pos, partScale);
+            Transform t = GhostVisualBuilder.FindGhostPartTransform(ghost, choice.DecouplerPid);
+            if (t == null || !t.gameObject.activeSelf)
+            {
+                ParsekLog.Verbose("DecoupleFx",
+                    $"Decouple burst skipped: '{state.vesselName}' decoupler pid={choice.DecouplerPid} " +
+                    $"part='{choice.DecouplerPartName}' is {(t == null ? "not on the ghost" : "hidden")} ut={ut}");
+                return;
+            }
+            GameObject fx = GhostVisualBuilder.SpawnDecoupleBurstFx(
+                t, choice.DecouplerPartName, choice.Module.FxGroupName, out string failure);
+            ParsekLog.Verbose("DecoupleFx",
+                $"Decoupler fired: '{state.vesselName}' decoupler pid={choice.DecouplerPid} " +
+                $"part='{choice.DecouplerPartName}' module={choice.Module.ModuleName} " +
+                $"node={choice.Module.ExplosiveNodeId} omni={(choice.Module.IsOmni ? "T" : "F")} " +
+                $"child pid={childPid} parent pid={choice.ParentPid} " +
+                $"reason={GhostDecoupleBurst.ReasonWord(choice.Reason)}{fire} ut={ut} " +
+                (fx != null ? "burst=played" : $"burst=none ({failure})"));
         }
+
+        // Unity's frame clock, kept out of the method a headless test enters.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static int ReadDecoupleBurstFrame() => Time.frameCount;
 
         internal static void HideGhostPart(GameObject ghost, uint persistentId)
         {
             var t = GhostVisualBuilder.FindGhostPartTransform(ghost, persistentId);
             if (t != null) t.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// Hides the parts <paramref name="units"/> masks for member <paramref name="index"/> (a
+        /// supply route's docked stretch at a middle stop draws only the transporter, not the
+        /// station it docked to). Called after the frame's part events by the flight engine and
+        /// the Space Center driver. Re-applies only when the part-event cursor moved, the ghost
+        /// was re-primed (cursor reset to -1) or the unit set changed (<paramref name="generation"/>),
+        /// so an unmasked ghost costs one dictionary lookup on those frames and nothing otherwise.
+        /// </summary>
+        internal static void ApplyLoopUnitPartMask(
+            LoopUnitSet units, int generation, int index, GhostPlaybackState state)
+        {
+            if (state?.ghost == null || units == null || units.Count == 0)
+                return;
+            if (state.loopPartMaskCursor == state.partEventIndex
+                && state.loopPartMaskGeneration == generation)
+                return;
+            state.loopPartMaskCursor = state.partEventIndex;
+            state.loopPartMaskGeneration = generation;
+            if (!units.TryGetUnitForMember(index, out LoopUnit unit)
+                || !unit.TryGetMemberHiddenPartPids(index, out HashSet<uint> pids))
+                return;
+            int hidden = HideGhostParts(state, pids);
+            if (hidden > 0)
+                ParsekLog.VerboseRateLimited("Engine", "loop-part-mask-" + index.ToString(CultureInfo.InvariantCulture),
+                    $"Ghost #{index} \"{state.vesselName}\" loop part mask: hid {hidden.ToString(CultureInfo.InvariantCulture)} " +
+                    $"of {pids.Count.ToString(CultureInfo.InvariantCulture)} station part(s) (route middle stop draws the transporter only)",
+                    5.0);
+        }
+
+        /// <summary>
+        /// Hides each listed part of the ghost (and silences its audio) that is still active.
+        /// Returns how many were hidden this call. Used for a loop unit's member part mask.
+        /// </summary>
+        internal static int HideGhostParts(GhostPlaybackState state, HashSet<uint> persistentIds)
+        {
+            if (state?.ghost == null || persistentIds == null)
+                return 0;
+            int hidden = 0;
+            foreach (uint pid in persistentIds)
+            {
+                Transform t = GhostVisualBuilder.FindGhostPartTransform(state.ghost, pid);
+                if (t == null || !t.gameObject.activeSelf)
+                    continue;
+                SetGhostPartActive(state, pid, false);
+                hidden++;
+            }
+            return hidden;
         }
 
         internal static void SetGhostPartActive(GameObject ghost, uint persistentId, bool active)
@@ -1252,11 +1754,16 @@ namespace Parsek
         /// a per-recording flag cursor (for example deferred spawn flushes at warp end).
         /// Returns how many flag events were eligible at the requested UT, and how many
         /// actually spawned new flag vessels after dedup, were already present, or failed.
+        /// <paramref name="settledFlagMatch"/> widens the world dedup to
+        /// <see cref="RemovedReplayFlags.MatchToleranceMeters"/> for a flag of the same name
+        /// (<see cref="IsStandingFlagOfEvent"/>): a walk that runs at every scene load
+        /// (<see cref="ReplayedFlagCatchUp"/>) must not plant again next to a flag that toppled
+        /// or that stock lifted off a craft since it was planted.
         /// </summary>
         internal static (int eligibleCount, int spawnedCount, int alreadyPresentCount, int failedCount,
             int removedByPlayerCount)
             SpawnFlagVesselsUpToUT(
-            IPlaybackTrajectory rec, double currentUT)
+            IPlaybackTrajectory rec, double currentUT, bool settledFlagMatch = false)
         {
             if (rec == null)
                 return (0, 0, 0, 0, 0);
@@ -1276,7 +1783,7 @@ namespace Parsek
                     break;
 
                 eligibleCount++;
-                switch (TrySpawnFlagVessel(evt))
+                switch (TrySpawnFlagVessel(evt, settledFlagMatch))
                 {
                     case FlagReplayOutcome.Spawned:
                         spawnedCount++;
@@ -1495,7 +2002,7 @@ namespace Parsek
             Failed
         }
 
-        private static FlagReplayOutcome TrySpawnFlagVessel(FlagEvent evt)
+        private static FlagReplayOutcome TrySpawnFlagVessel(FlagEvent evt, bool settledFlagMatch = false)
         {
             // A flag is planted once, at its moment; once the player removed it, no later walk
             // over the event (a loop cycle, an overlap ghost, a fresh playback state after a
@@ -1514,7 +2021,7 @@ namespace Parsek
                 return FlagReplayOutcome.RemovedByPlayer;
             }
 
-            if (FlagExistsAtPosition(evt))
+            if (FlagExistsAtPosition(evt, settledFlagMatch))
                 return FlagReplayOutcome.AlreadyPresent;
 
             if (spawnFlagOverrideForTesting != null)
@@ -1528,10 +2035,28 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Checks if a flag vessel already exists within 1m of the event position (prevents duplicates on loop).
+        /// Pure: is a standing flag of the given name, at the given squared distance from the event's
+        /// spot, the flag the event plants? Within 1 m always; with <paramref name="settledFlagMatch"/>
+        /// also within <see cref="RemovedReplayFlags.MatchToleranceMeters"/> when it carries the name
+        /// the event plants it under.
+        /// </summary>
+        internal static bool IsStandingFlagOfEvent(
+            double distanceSquaredMeters, string standingName, FlagEvent evt, bool settledFlagMatch)
+        {
+            if (distanceSquaredMeters < 1.0)
+                return true;
+            return settledFlagMatch
+                && distanceSquaredMeters
+                    <= RemovedReplayFlags.MatchToleranceMeters * RemovedReplayFlags.MatchToleranceMeters
+                && string.Equals(standingName, GhostVisualBuilder.FlagVesselNameOf(evt), StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Checks if a flag vessel already exists at the event position (<see cref="IsStandingFlagOfEvent"/>;
+        /// prevents duplicates on loop).
         /// Uses world-space 3D distance rather than lat/lon to handle high-latitude and small-body cases correctly.
         /// </summary>
-        private static bool FlagExistsAtPosition(FlagEvent evt)
+        private static bool FlagExistsAtPosition(FlagEvent evt, bool settledFlagMatch)
         {
             if (flagExistsOverrideForTesting != null)
                 return flagExistsOverrideForTesting(evt);
@@ -1552,7 +2077,7 @@ namespace Parsek
                 double dx = flagPos.x - eventPos.x;
                 double dy = flagPos.y - eventPos.y;
                 double dz = flagPos.z - eventPos.z;
-                if (dx * dx + dy * dy + dz * dz < 1.0) // within 1m
+                if (IsStandingFlagOfEvent(dx * dx + dy * dy + dz * dz, v.vesselName, evt, settledFlagMatch))
                     return true;
             }
             return false;
@@ -1628,23 +2153,39 @@ namespace Parsek
         /// non-applied outcome is "neither the real canopy nor the fake one resolved".
         /// </summary>
         private static GhostPartEventOutcome ApplyParachuteDeployedEvent(
-            GhostPlaybackState state, GameObject ghost, uint partPersistentId)
+            GhostPlaybackState state, GameObject ghost, uint partPersistentId,
+            double eventUT = double.NaN, int moduleIndex = 0)
         {
             bool usedRealCanopy = false;
 
             if (state.parachuteInfos != null)
             {
                 ParachuteGhostInfo info;
-                if (state.parachuteInfos.TryGetValue(partPersistentId, out info) && info.canopyTransform != null)
+                if (TryGetParachuteInfo(state.parachuteInfos, partPersistentId, moduleIndex, out info)
+                    && info != null && info.canopyTransform != null)
                 {
-                    info.canopyTransform.localScale = info.deployedCanopyScale;
-                    info.canopyTransform.localPosition = info.deployedCanopyPos;
-                    info.canopyTransform.localRotation = info.deployedCanopyRot;
+                    if (info.isRealChute)
+                        BeginRealChuteDeployedGrowth(state, info, eventUT);
+                    // Stock plays the full clip from the event at deploymentSpeed (see the semi
+                    // applier); a baseline or a start seed shows the open canopy.
+                    else if (TryBeginCanopyGrowth(state, info, CanopyPoseStage.Deployed, eventUT))
+                        AdvanceCanopyGrowth(info, eventUT);
+                    else
+                        WriteCanopyStageEndPose(info, CanopyPoseStage.Deployed);
+                    info.shownStage = CanopyPoseStage.Deployed;
+                    BeginCanopyAim(state, info, CanopyPoseStage.Deployed);
+                    if (TryResolveParachuteCanopyActive(PartEventType.ParachuteDeployed, out bool deployedCanopyActive))
+                        SetGhostCanopyActive(info, deployedCanopyActive, "deployed");
                     if (info.capTransform != null)
                         info.capTransform.gameObject.SetActive(false);
                     usedRealCanopy = true;
                 }
             }
+
+            // A RealChute part whose ghost lacks this one canopy draws nothing for it: its other
+            // canopies are real, and a fabricated sphere would sit over them.
+            if (!usedRealCanopy && GhostHasRealChuteCanopies(state, partPersistentId))
+                return GhostPartEventOutcome.NoInfoForPart;
 
             if (!usedRealCanopy)
             {
@@ -1660,6 +2201,116 @@ namespace Parsek
             return GhostPartEventOutcome.Applied;
         }
 
+        /// <summary>
+        /// A RealChute deploy event: the plan of <see cref="ResolveRealChuteDeployPlan"/> armed
+        /// on the canopy (the pre clip first from packed, the full clip after a pre clip still
+        /// playing, else the full clip from the event; a seed or baseline shows the open canopy).
+        /// </summary>
+        private static void BeginRealChuteDeployedGrowth(GhostPlaybackState state, ParachuteGhostInfo info, double eventUT)
+        {
+            double floor = state != null ? state.parachuteGrowthFloorUT : double.NaN;
+            bool growFromEvent = ShouldGrowCanopyFromEvent(eventUT, floor);
+            bool semiUsable = info.semiDeployedSampled && IsUsableGrowthCurve(info.semiGrowth);
+            float semiSeconds = semiUsable ? info.semiGrowth.durationSeconds : float.NaN;
+            RealChuteDeployPlan plan = ResolveRealChuteDeployPlan(info.shownStage, growFromEvent, semiUsable,
+                info.growthStage, info.growthStartUT, semiSeconds, eventUT, out double deployedStartUT);
+            switch (plan)
+            {
+                case RealChuteDeployPlan.SemiThenDeployed:
+                    if (TryBeginCanopyGrowth(state, info, CanopyPoseStage.SemiDeployed, eventUT))
+                    {
+                        info.chainedDeployedStartUT = deployedStartUT;
+                        AdvanceCanopyGrowth(info, eventUT);
+                    }
+                    else
+                        WriteCanopyStageEndPose(info, CanopyPoseStage.Deployed);
+                    break;
+                case RealChuteDeployPlan.ChainAfterSemi:
+                    info.chainedDeployedStartUT = deployedStartUT;
+                    AdvanceCanopyGrowth(info, eventUT);
+                    break;
+                default:
+                    if (TryBeginCanopyGrowth(state, info, CanopyPoseStage.Deployed, eventUT))
+                        AdvanceCanopyGrowth(info, eventUT);
+                    else
+                        WriteCanopyStageEndPose(info, CanopyPoseStage.Deployed);
+                    break;
+            }
+            ParsekLog.VerboseRateLimited("GhostVisual",
+                "realchute-deploy-" + info.partPersistentId.ToString(CultureInfo.InvariantCulture) + "-" +
+                info.canopyIndex.ToString(CultureInfo.InvariantCulture),
+                $"RealChute canopy deploy: pid={info.partPersistentId.ToString(CultureInfo.InvariantCulture)} " +
+                $"canopy={info.canopyIndex.ToString(CultureInfo.InvariantCulture)} plan={plan} " +
+                $"eventUT={eventUT.ToString("0.###", CultureInfo.InvariantCulture)} " +
+                $"fullClipUT={deployedStartUT.ToString("0.###", CultureInfo.InvariantCulture)} " +
+                $"vessel='{state?.vesselName ?? "unknown"}'", 5.0);
+        }
+
+        /// <summary>Whether the ghost carries any RealChute canopy of this part.</summary>
+        internal static bool GhostHasRealChuteCanopies(GhostPlaybackState state, uint partPersistentId)
+        {
+            if (state?.parachuteInfos == null) return false;
+            foreach (var kvp in state.parachuteInfos)
+            {
+                ParachuteGhostInfo info = kvp.Value;
+                if (info != null && info.isRealChute && info.partPersistentId == partPersistentId)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Picks a canopy bone's local pose for a stage. False when the stage was not sampled
+        /// for this bone (the semi-deployed clip was missing), so the caller leaves the bone.
+        /// </summary>
+        internal static bool TrySelectCanopyBonePose(
+            CanopyBonePose bone, CanopyPoseStage stage,
+            out Vector3 pos, out Quaternion rot, out Vector3 scale)
+        {
+            pos = Vector3.zero;
+            rot = Quaternion.identity;
+            scale = Vector3.one;
+            if (bone == null)
+                return false;
+            switch (stage)
+            {
+                case CanopyPoseStage.Stowed:
+                    pos = bone.stowedPos; rot = bone.stowedRot; scale = bone.stowedScale;
+                    return true;
+                case CanopyPoseStage.SemiDeployed:
+                    if (!bone.semiDeployedSampled)
+                        return false;
+                    pos = bone.semiPos; rot = bone.semiRot; scale = bone.semiScale;
+                    return true;
+                case CanopyPoseStage.Deployed:
+                    pos = bone.deployedPos; rot = bone.deployedRot; scale = bone.deployedScale;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Poses the animated bones under a rigged canopy (see ParachuteGhostInfo.canopyBones)
+        /// for a stage. No-op for canopies without sampled bones.
+        /// </summary>
+        internal static void ApplyCanopyBonePoses(ParachuteGhostInfo info, CanopyPoseStage stage)
+        {
+            if (info?.canopyBones == null)
+                return;
+            for (int i = 0; i < info.canopyBones.Count; i++)
+            {
+                CanopyBonePose bone = info.canopyBones[i];
+                if (bone?.bone == null)
+                    continue;
+                if (!TrySelectCanopyBonePose(bone, stage, out Vector3 pos, out Quaternion rot, out Vector3 scale))
+                    continue;
+                bone.bone.localPosition = pos;
+                bone.bone.localRotation = rot;
+                bone.bone.localScale = scale;
+            }
+        }
+
         internal static void TrackFakeCanopy(GhostPlaybackState state, uint partPid, GameObject canopy)
         {
             if (state.fakeCanopies == null)
@@ -1667,7 +2318,7 @@ namespace Parsek
             // Destroy previous canopy for this part if one exists (prevents leak)
             GameObject existing;
             if (state.fakeCanopies.TryGetValue(partPid, out existing) && existing != null)
-                DestroyCanopyAndMaterial(existing);
+                UnityEngine.Object.Destroy(existing);
             state.fakeCanopies[partPid] = canopy;
         }
 
@@ -1676,7 +2327,7 @@ namespace Parsek
             if (state.fakeCanopies == null) return;
             GameObject canopy;
             if (state.fakeCanopies.TryGetValue(partPid, out canopy) && canopy != null)
-                DestroyCanopyAndMaterial(canopy);
+                UnityEngine.Object.Destroy(canopy);
             state.fakeCanopies.Remove(partPid);
         }
 
@@ -1684,16 +2335,8 @@ namespace Parsek
         {
             if (state.fakeCanopies == null) return;
             foreach (var kv in state.fakeCanopies)
-                if (kv.Value != null) DestroyCanopyAndMaterial(kv.Value);
+                if (kv.Value != null) UnityEngine.Object.Destroy(kv.Value);
             state.fakeCanopies = null;
-        }
-
-        internal static void DestroyCanopyAndMaterial(GameObject canopy)
-        {
-            var renderer = canopy.GetComponent<Renderer>();
-            if (renderer != null && renderer.material != null)
-                UnityEngine.Object.Destroy(renderer.material);
-            UnityEngine.Object.Destroy(canopy);
         }
 
         #endregion

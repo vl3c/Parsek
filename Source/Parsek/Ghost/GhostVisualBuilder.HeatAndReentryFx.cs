@@ -17,6 +17,9 @@ namespace Parsek
             // remembers to call. S7's loop-phase cache is prefab-derived on the same terms.
             animationClipLengthCache.Clear();
             converterLoopSampleCache.Clear();
+            animationRestSampleCache.Clear();
+            nozzleGlowSampleCache.Clear();
+            waterfallLightFxPlanCache.Clear();
         }
 
         private static bool TryGetAnimateHeatAnimation(
@@ -208,8 +211,10 @@ namespace Parsek
                 animState.enabled = true;
                 animState.weight = 1f;
 
-                // Collect all transforms under the clone
+                // Collect all transforms under the clone; a repeated path keeps its first transform.
                 var allTransforms = tempClone.GetComponentsInChildren<Transform>(true);
+                string[] heatPaths = GetTransformPaths(allTransforms, tempClone.transform);
+                bool[] heatFirst = MarkFirstPathOccurrences(heatPaths);
 
                 // Sample at t=0.0 (cold)
                 animState.normalizedTime = 0f;
@@ -218,8 +223,8 @@ namespace Parsek
                 for (int i = 0; i < allTransforms.Length; i++)
                 {
                     Transform t = allTransforms[i];
-                    if (t == tempClone.transform) continue;
-                    string path = GetTransformPath(t, tempClone.transform);
+                    if (t == tempClone.transform || !heatFirst[i]) continue;
+                    string path = heatPaths[i];
                     coldSnap[path] = (t.localPosition, t.localRotation, t.localScale);
                 }
 
@@ -230,8 +235,8 @@ namespace Parsek
                 for (int i = 0; i < allTransforms.Length; i++)
                 {
                     Transform t = allTransforms[i];
-                    if (t == tempClone.transform) continue;
-                    string path = GetTransformPath(t, tempClone.transform);
+                    if (t == tempClone.transform || !heatFirst[i]) continue;
+                    string path = heatPaths[i];
                     medSnap[path] = (t.localPosition, t.localRotation, t.localScale);
                 }
 
@@ -242,8 +247,8 @@ namespace Parsek
                 for (int i = 0; i < allTransforms.Length; i++)
                 {
                     Transform t = allTransforms[i];
-                    if (t == tempClone.transform) continue;
-                    string path = GetTransformPath(t, tempClone.transform);
+                    if (t == tempClone.transform || !heatFirst[i]) continue;
+                    string path = heatPaths[i];
                     hotSnap[path] = (t.localPosition, t.localRotation, t.localScale);
                 }
 
@@ -269,40 +274,18 @@ namespace Parsek
             }
             finally
             {
-                Object.Destroy(tempClone);
+                Object.DestroyImmediate(tempClone);
             }
 
             return result;
         }
 
         /// <summary>
-        /// Collect CombineInstance entries from ghost mesh filters, transforming each
-        /// mesh into the ghost root's local space.
-        /// When <paramref name="filterActiveInHierarchy"/> is true, only meshes on
-        /// active GameObjects are included.
-        /// </summary>
-        private static List<CombineInstance> CombineGhostMeshFilters(
-            MeshFilter[] meshFilters, Transform ghostRootTransform, bool filterActiveInHierarchy)
-        {
-            var combines = new System.Collections.Generic.List<CombineInstance>();
-            Matrix4x4 rootWorldToLocal = ghostRootTransform.worldToLocalMatrix;
-            for (int m = 0; m < meshFilters.Length; m++)
-            {
-                MeshFilter mf = meshFilters[m];
-                if (mf == null || mf.sharedMesh == null) continue;
-                if (filterActiveInHierarchy && !mf.gameObject.activeInHierarchy) continue;
-                CombineInstance ci = default;
-                ci.mesh = mf.sharedMesh;
-                ci.transform = rootWorldToLocal * mf.transform.localToWorldMatrix;
-                combines.Add(ci);
-            }
-            return combines;
-        }
-
-        /// <summary>
-        /// Collect FireShellMesh entries from mesh filters for fire-shell overlay rendering.
-        /// When <paramref name="filterActiveInHierarchy"/> is true, only meshes on
-        /// active GameObjects are included.
+        /// Collect the FireShellMesh entries the reentry sheath redraws (each mesh filter with a
+        /// mesh renderer beside it). When <paramref name="filterActiveInHierarchy"/> is true, only
+        /// meshes on active GameObjects are included. The sheath collects every part, active or
+        /// not, because a ghost can be built or rebuilt while its root is inactive (the whole list
+        /// would then be empty for good); the renderer skips a hidden or disabled part per frame.
         /// </summary>
         private static List<FireShellMesh> CollectFireShellMeshes(
             MeshFilter[] meshFilters, bool filterActiveInHierarchy)
@@ -313,7 +296,13 @@ namespace Parsek
                 MeshFilter mf = meshFilters[m];
                 if (mf == null || mf.sharedMesh == null) continue;
                 if (filterActiveInHierarchy && !mf.gameObject.activeInHierarchy) continue;
-                shellMeshes.Add(new FireShellMesh { mesh = mf.sharedMesh, transform = mf.transform });
+                // A lamp's Waterfall flare and beam are light, not hull: no sheath over them.
+                if (IsUnderWaterfallFx(mf.transform, null)) continue;
+                // A watched ghost carries the flight camera, and mods hang helper quads on it.
+                if (GhostMapPresence.IsUnderFlightCamera(mf.transform)) continue;
+                MeshRenderer mr = mf.GetComponent<MeshRenderer>();
+                if (mr == null) continue;
+                shellMeshes.Add(new FireShellMesh { mesh = mf.sharedMesh, transform = mf.transform, renderer = mr });
             }
             return shellMeshes;
         }
@@ -449,7 +438,7 @@ namespace Parsek
                     }
 
                     // Clone only materials that will be tracked
-                    Material materialClone = new Material(source);
+                    Material materialClone = GhostAssetOwner.CopyMaterial(source, renderer);
                     cloned[m] = materialClone;
                     clonedMaterials++;
                     hasTrackedMaterial = true;
@@ -506,7 +495,72 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Creates reentry FX layers (glow materials + fire streak trails)
+        /// Pure: the clip samples a heat level shows. Stock <c>ModuleAnimateHeat</c> sets the clip's
+        /// normalized time to its 0..1 heat; the recorded levels stand for 0, 0.5 and 1, the poses
+        /// <see cref="SampleHeatAnimation3State"/> samples.
+        /// </summary>
+        internal static void SelectHeatClipColors(
+            Color[] samples, out Color cold, out Color medium, out Color hot)
+        {
+            cold = samples[0];
+            medium = samples[(samples.Length - 1) / 2];
+            hot = samples[samples.Length - 1];
+        }
+
+        /// <summary>
+        /// The colours a ModuleAnimateHeat clip writes, per renderer slot and property, on per-ghost
+        /// material clones. Stock plays the clip on every Animation of the model that holds it
+        /// (<c>ModuleAnimationSetter.AnimStartup</c>). Null when the clip animates no colour.
+        /// </summary>
+        private static List<HeatMaterialState> BuildClipHeatMaterialStates(
+            Part prefab, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap,
+            string animName, string partName, uint persistentId)
+        {
+            if (prefab == null || modelRoot == null || modelNode == null || cloneMap == null) return null;
+            List<NozzleGlowColorSample> samples = GetClipColorSamples(
+                modelRoot, animName, false, prefab.partInfo?.name ?? prefab.name);
+            if (samples.Count == 0) return null;
+
+            Renderer[] modelRenderers = modelRoot.GetComponentsInChildren<Renderer>(true);
+            var perGhost = new HashSet<Material>();
+            List<HeatMaterialState> states = null;
+            for (int i = 0; i < samples.Count; i++)
+            {
+                NozzleGlowColorSample s = samples[i];
+                if (s.rendererIndex >= modelRenderers.Length) continue;
+                Renderer ghostRenderer = ResolveGhostRenderer(
+                    modelRenderers[s.rendererIndex], modelRoot, modelNode, cloneMap);
+                if (ghostRenderer == null) continue;
+                Material[] slots = ghostRenderer.sharedMaterials;
+                if (slots == null || s.slot >= slots.Length || slots[s.slot] == null) continue;
+                Material material = slots[s.slot];
+                if (!material.HasProperty(s.property)) continue;
+                if (!perGhost.Contains(material))
+                {
+                    material = GhostAssetOwner.CopyMaterial(material, ghostRenderer);
+                    slots[s.slot] = material;
+                    ghostRenderer.sharedMaterials = slots;
+                    perGhost.Add(material);
+                }
+                SelectHeatClipColors(s.samples, out Color cold, out Color medium, out Color hot);
+                if (states == null) states = new List<HeatMaterialState>();
+                states.Add(new HeatMaterialState
+                {
+                    material = material,
+                    emissiveProperty = s.property,
+                    coldEmission = cold,
+                    mediumEmission = medium,
+                    hotEmission = hot
+                });
+            }
+            ParsekLog.VerboseRateLimited("GhostVisual", $"heat-clip-colors-{partName}",
+                $"Heat clip '{partName}' pid={persistentId}: '{animName}' colours={samples.Count} " +
+                $"bound={(states != null ? states.Count : 0)}", 60.0);
+            return states;
+        }
+
+        /// <summary>
+        /// Creates reentry FX layers (glow materials + the mesh list stock's sheath redraws)
         /// on a ghost root GameObject.
         /// Called once at ghost spawn time; FX start dormant and are driven by UpdateReentryFx.
         /// </summary>
@@ -514,7 +568,8 @@ namespace Parsek
             GameObject ghostRoot,
             Dictionary<uint, HeatGhostInfo> heatInfos,
             int ghostIndex,
-            string vesselName)
+            string vesselName,
+            Dictionary<Material, string> ghostOwnedMaterials = null)
         {
             var info = new ReentryFxInfo();
             int skippedHeatCount = 0;
@@ -522,205 +577,84 @@ namespace Parsek
             // --- Layer A: Collect glow materials ---
             var renderers = ghostRoot.GetComponentsInChildren<Renderer>(true);
             skippedHeatCount = CollectReentryGlowMaterials(
-                ghostRoot, heatInfos, renderers, info.glowMaterials, info.allClonedMaterials);
+                ghostRoot, heatInfos, renderers, info.glowMaterials,
+                ghostOwnedMaterials);
 
             // --- Measure vessel bounds for streak sizing ---
             // Reuse the renderers array already fetched for Layer A to avoid a second hierarchy scan
             float vesselLength = ComputeGhostLength(ghostRoot, renderers);
             info.vesselLength = vesselLength;
 
-            // --- Fire streak trails ---
-            // --- Fire envelope particles (mesh-surface emission) ---
-            // Emulates KSP's stock aeroFX approach: fire originates from the vessel's
-            // own geometry surface. We combine all ghost meshes into one, use it as the
-            // particle emission shape, and simulate in world space. As the vessel moves
-            // through the air, particles stay in place and naturally streak backward
-            // along the airflow — the same visual result as the stock replacement shader.
-            Shader particleShader = Shader.Find("KSP/Particles/Additive");
-            if (particleShader == null)
-            {
-                ParsekLog.Warn("ReentryFx",
-                    $"Shader 'KSP/Particles/Additive' not found — fire particles will not be created for ghost #{ghostIndex}");
-            }
-            else
-            {
-                BuildReentryFireParticleSystem(ghostRoot, particleShader, vesselLength, info, ghostIndex);
-            }
-
-            // --- Fire shell overlay: collect mesh+transform pairs for DrawMesh ---
-            BuildReentryFireShellOverlay(ghostRoot, info, ghostIndex);
+            // --- The sheath: the ghost meshes stock's FX shaders redraw (GhostAeroFxRenderer) ---
+            int sheathDrawCalls = BuildReentryFireShellOverlay(ghostRoot, info);
+            ParsekLog.Verbose("ReentryFx", GhostAeroFx.FormatBuildCost(ghostIndex, vesselName,
+                info.glowMaterials.Count, info.fireShellMeshes.Count, sheathDrawCalls));
 
             return info;
         }
 
         /// <summary>
-        /// Creates the mesh-surface-emitting fire particle system for reentry FX.
-        /// Combines all ghost meshes into a single emission shape, configures lifetime/color/noise,
-        /// and attaches the result to the ghost root.
+        /// Collects the mesh / transform / renderer triples the reentry sheath redraws through
+        /// stock's FX shaders (GhostAeroFxRenderer); the ghost's own materials are drawn, so no
+        /// material is made here. Returns the draw calls one drawn frame of the sheath costs.
         /// </summary>
-        private static void BuildReentryFireParticleSystem(
-            GameObject ghostRoot, Shader particleShader, float vesselLength,
-            ReentryFxInfo info, int ghostIndex)
+        private static int BuildReentryFireShellOverlay(GameObject ghostRoot, ReentryFxInfo info)
         {
-            // Combine all ghost meshes into a single emission shape
-            MeshFilter[] meshFilters = ghostRoot.GetComponentsInChildren<MeshFilter>(true);
-            var combines = CombineGhostMeshFilters(meshFilters, ghostRoot.transform, true);
-
-            Mesh combinedMesh = null;
-            if (combines.Count > 0)
-            {
-                combinedMesh = new Mesh();
-                combinedMesh.CombineMeshes(combines.ToArray(), true, true);
-            }
-
-            GameObject fireObj = new GameObject("ReentryFire");
-            fireObj.transform.SetParent(ghostRoot.transform, false);
-            fireObj.transform.localPosition = Vector3.zero;
-            fireObj.transform.localRotation = Quaternion.identity;
-
-            ParticleSystem ps = fireObj.AddComponent<ParticleSystem>();
-
-            var main = ps.main;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(ReentryFireLifetimeMin, ReentryFireLifetimeMax);
-            // Small outward push from surface normal — particles drift slightly away from hull
-            main.startSpeed = new ParticleSystem.MinMaxCurve(1f, 4f);
-            main.startSize = new ParticleSystem.MinMaxCurve(vesselLength * 0.06f, vesselLength * 0.2f);
-            main.maxParticles = ReentryFireMaxParticles;
-            main.playOnAwake = false;
-            main.prewarm = false;
-            main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(1f, 0.8f, 0.3f, 0.8f),
-                new Color(1f, 0.5f, 0.15f, 0.9f));
-
-            // Shape: emit from vessel mesh surface
-            var shape = ps.shape;
-            if (combinedMesh != null)
-            {
-                shape.shapeType = ParticleSystemShapeType.Mesh;
-                shape.mesh = combinedMesh;
-                shape.meshShapeType = ParticleSystemMeshShapeType.Triangle;
-                shape.normalOffset = 0.05f;
-            }
-            else
-            {
-                // Fallback: sphere if no meshes available
-                shape.shapeType = ParticleSystemShapeType.Sphere;
-                shape.radius = vesselLength * 0.3f;
-            }
-
-            // Emission: driven by DriveReentryLayers
-            var emission = ps.emission;
-            emission.enabled = true;
-            emission.rateOverTimeMultiplier = 0f;
-
-            // Color over lifetime: bright yellow-white �� orange → deep red → fade out
-            var colorOverLifetime = ps.colorOverLifetime;
-            colorOverLifetime.enabled = true;
-            var fireGradient = new Gradient();
-            fireGradient.SetKeys(
-                new GradientColorKey[]
-                {
-                    new GradientColorKey(new Color(1f, 0.9f, 0.5f), 0f),
-                    new GradientColorKey(new Color(1f, 0.5f, 0.1f), 0.3f),
-                    new GradientColorKey(new Color(0.8f, 0.2f, 0.05f), 0.7f),
-                    new GradientColorKey(new Color(0.4f, 0.1f, 0.02f), 1f)
-                },
-                new GradientAlphaKey[]
-                {
-                    new GradientAlphaKey(0.8f, 0f),
-                    new GradientAlphaKey(0.5f, 0.3f),
-                    new GradientAlphaKey(0.15f, 0.7f),
-                    new GradientAlphaKey(0f, 1f)
-                }
-            );
-            colorOverLifetime.color = fireGradient;
-
-            // Size over lifetime: particles expand as they cool
-            var sizeOverLifetime = ps.sizeOverLifetime;
-            sizeOverLifetime.enabled = true;
-            sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f,
-                new AnimationCurve(new Keyframe(0f, 0.6f), new Keyframe(0.5f, 1.2f), new Keyframe(1f, 1.6f)));
-
-            // Noise: turbulence for organic fire look
-            var noise = ps.noise;
-            noise.enabled = true;
-            noise.strength = vesselLength * 0.06f;
-            noise.frequency = 3f;
-            noise.scrollSpeed = 2f;
-            noise.damping = true;
-
-            // Material: additive shader with runtime soft-circle texture
-            var psRenderer = fireObj.GetComponent<ParticleSystemRenderer>();
-            psRenderer.renderMode = ParticleSystemRenderMode.Billboard;
-            psRenderer.maxParticleSize = 10f;
-
-            Texture2D softCircle = CreateSoftCircleTexture(32);
-            info.generatedTexture = softCircle;
-
-            var fireMat = new Material(particleShader);
-            fireMat.mainTexture = softCircle;
-            fireMat.SetColor("_TintColor", new Color(1f, 0.6f, 0.2f, 0.5f));
-            psRenderer.material = fireMat;
-            info.allClonedMaterials.Add(fireMat);
-
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            ps.Clear(true);
-
-            info.fireParticles = ps;
-            info.combinedEmissionMesh = combinedMesh;
-
-            ParsekLog.VerboseRateLimited("ReentryFx", "emission-build",
-                $"combined {combines.Count} meshes into emission shape " +
-                $"({(combinedMesh != null ? combinedMesh.vertexCount : 0)} verts) for ghost #{ghostIndex}");
-        }
-
-        /// <summary>
-        /// Collects mesh+transform pairs for the fire shell overlay (DrawMesh re-draw of ghost
-        /// geometry offset along velocity with additive blending). Creates the shell material.
-        /// </summary>
-        private static void BuildReentryFireShellOverlay(
-            GameObject ghostRoot, ReentryFxInfo info, int ghostIndex)
-        {
+            // Every part, active or not: a root built inactive must not lose its sheath for good.
             MeshFilter[] allMeshFilters = ghostRoot.GetComponentsInChildren<MeshFilter>(true);
-            info.fireShellMeshes = CollectFireShellMeshes(allMeshFilters, true);
+            info.fireShellMeshes = CollectFireShellMeshes(allMeshFilters, false);
 
-            Shader shellShader = Shader.Find("KSP/Particles/Additive");
-            if (shellShader != null)
+            int drawCalls = 0;
+            for (int m = 0; m < info.fireShellMeshes.Count; m++)
             {
-                var shellMat = new Material(shellShader);
-                shellMat.SetColor("_TintColor", ReentryFireShellColor);
-                info.fireShellMaterial = shellMat;
-                info.allClonedMaterials.Add(shellMat);
+                FireShellMesh fsm = info.fireShellMeshes[m];
+                Material[] materials = fsm.renderer != null ? fsm.renderer.sharedMaterials : null;
+                drawCalls += GhostAeroFx.SubmeshDraws(fsm.mesh != null ? fsm.mesh.subMeshCount : 0,
+                    materials != null ? materials.Length : 0);
             }
-
-            ParsekLog.VerboseRateLimited("ReentryFx", "shell-build",
-                $"{info.fireShellMeshes.Count} meshes collected for fire shell overlay on ghost #{ghostIndex}");
+            return drawCalls;
         }
 
         /// <summary>
         /// Walks all renderers on the ghost root, skips parts managed by HeatGhostInfo,
         /// clones materials, and builds HeatMaterialState entries for reentry glow.
-        /// Populates the provided glowMaterials and allClonedMaterials lists in place.
+        /// Populates the provided glowMaterials list in place; the clones belong to the ghost's asset owner.
         /// Returns the count of renderers skipped due to HeatGhostInfo management.
         /// </summary>
+        /// <summary>
+        /// Pure: whether the reentry glow leaves the part alone. It does for every heat-managed
+        /// part, but not for one whose heat clip is missing or whose only glow is a colour changer:
+        /// nothing else drives that part's materials (a colour changer's own are protected
+        /// material by material), and stock lights it through its blackbody like any other.
+        /// </summary>
+        internal static bool HeatInfoOwnsPartMaterials(HeatGhostInfo info)
+        {
+            if (info == null) return false;
+            if (!info.heatClipMissing && !info.throttleGlowsOnly) return true;
+            for (int i = 0; info.nozzleGlows != null && i < info.nozzleGlows.Count; i++)
+                if (!info.nozzleGlows[i].isColorChanger && !info.nozzleGlows[i].MovesOnly) return true;
+            return false;
+        }
+
         private static int CollectReentryGlowMaterials(
             GameObject ghostRoot,
             Dictionary<uint, HeatGhostInfo> heatInfos,
             Renderer[] renderers,
             List<HeatMaterialState> glowMaterials,
-            List<Material> allClonedMaterials)
+            Dictionary<Material, string> ghostOwnedMaterials)
         {
             int skippedHeatCount = 0;
+            int reusedOwned = 0;
             var heatPartIds = new HashSet<uint>();
             if (heatInfos != null)
             {
                 foreach (var kvp in heatInfos)
-                    heatPartIds.Add(kvp.Key);
+                    if (HeatInfoOwnsPartMaterials(kvp.Value)) heatPartIds.Add(kvp.Key);
             }
 
             if (renderers == null)
                 return skippedHeatCount;
+            GhostAssetOwner assetOwner = GhostAssetOwner.Resolve(ghostRoot.transform);
 
             for (int r = 0; r < renderers.Length; r++)
             {
@@ -737,8 +671,11 @@ namespace Parsek
                 uint partPid = 0;
                 bool foundPart = false;
                 Transform current = renderer.transform;
+                bool waterfallFx = false;
                 while (current != null && current != ghostRoot.transform)
                 {
+                    // A lamp's Waterfall flare and beam keep their own additive material.
+                    if (IsWaterfallFxObjectName(current.name)) { waterfallFx = true; break; }
                     if (current.name.StartsWith("ghost_part_"))
                     {
                         string pidStr = current.name.Substring("ghost_part_".Length);
@@ -752,6 +689,7 @@ namespace Parsek
                     }
                     current = current.parent;
                 }
+                if (waterfallFx) continue;
 
                 // Skip renderers on parts managed by HeatGhostInfo
                 if (foundPart && heatPartIds.Contains(partPid))
@@ -775,15 +713,33 @@ namespace Parsek
                         continue;
                     }
 
-                    Material materialClone = new Material(source);
+                    string ownerProperty = null;
+                    bool owned = ghostOwnedMaterials != null
+                        && ghostOwnedMaterials.TryGetValue(source, out ownerProperty);
+                    string sourceEmissive = TryGetHeatEmissiveProperty(source);
+                    ReentryGlowMaterialPlan plan = DecideReentryGlowMaterial(
+                        owned, ownerProperty, sourceEmissive);
+
+                    Material materialClone;
+                    if (plan.cloneMaterial)
+                    {
+                        materialClone = assetOwner.Copy(source);
+                    }
+                    else
+                    {
+                        // Already a per-ghost instance another ghost info holds and writes
+                        // (light lens / flare, colour changer): reuse it so that reference
+                        // stays the drawn material; its owner destroys nothing and neither do we.
+                        materialClone = source;
+                        reusedOwned++;
+                    }
                     cloned[m] = materialClone;
-                    allClonedMaterials.Add(materialClone);
                     hasAnyMaterial = true;
 
                     string colorProperty = materialClone.HasProperty("_Color")
                         ? "_Color"
                         : null;
-                    string emissiveProperty = TryGetHeatEmissiveProperty(materialClone);
+                    string emissiveProperty = plan.driveEmissive ? sourceEmissive : null;
 
                     // Clear inherited emissive — see BuildHeatMaterialStates comment
                     if (emissiveProperty != null)
@@ -824,53 +780,68 @@ namespace Parsek
                 }
 
                 if (hasAnyMaterial)
-                    renderer.materials = cloned;
+                    renderer.sharedMaterials = cloned;
+            }
+
+            if (reusedOwned > 0)
+            {
+                ParsekLog.VerboseRateLimited("ReentryFx", "glow-reused-owned",
+                    $"Reentry glow reused {reusedOwned} per-ghost material(s) owned by light / " +
+                    $"colour-changer infos instead of re-cloning them", 60.0);
             }
 
             return skippedHeatCount;
         }
 
+        /// <summary>What the reentry glow collector does with one material slot.</summary>
+        internal struct ReentryGlowMaterialPlan
+        {
+            public bool cloneMaterial;
+            public bool driveEmissive;
+        }
+
         /// <summary>
-        /// Rebuilds the combined emission mesh and fire shell mesh list from currently active
-        /// ghost parts. Call after decouple/destroy events so particles and fire shell overlays
-        /// no longer emit from removed parts.
+        /// Pure: how the reentry glow treats one material. A material another ghost info
+        /// already holds as a per-ghost instance (a light's lens / flare, a colour changer's
+        /// cabin-light or ablation-char material) is REUSED, never re-cloned: a clone would
+        /// leave that info writing to a material no renderer draws (a switched-on lens staying
+        /// dark, a heat shield never darkening). Reuse was chosen over remapping every info
+        /// through an old -> new map because it keeps one material per slot and needs no
+        /// knowledge of each info's list shapes. The glow also leaves alone the emissive
+        /// property the owner itself drives (the lens / cabin-light <c>_EmissiveColor</c>), so
+        /// the reentry glow neither blacks a lit lens nor fights its owner; any other material
+        /// is cloned and its emissive cleared and driven, as before.
+        /// </summary>
+        internal static ReentryGlowMaterialPlan DecideReentryGlowMaterial(
+            bool ownedByGhostInfo, string ownerDrivenProperty, string emissiveProperty)
+        {
+            bool ownerDrivesEmissive = ownedByGhostInfo
+                && !string.IsNullOrEmpty(emissiveProperty)
+                && string.Equals(ownerDrivenProperty, emissiveProperty, System.StringComparison.Ordinal);
+            return new ReentryGlowMaterialPlan
+            {
+                cloneMaterial = !ownedByGhostInfo,
+                driveEmissive = !string.IsNullOrEmpty(emissiveProperty) && !ownerDrivesEmissive,
+            };
+        }
+
+        /// <summary>
+        /// Rebuilds the sheath's mesh list from the ghost's parts. Call after decouple/destroy
+        /// events so a destroyed part leaves the list; a hidden (inactive) part stays listed and the
+        /// renderer skips it per frame, so a rebuild while the root is inactive keeps the sheath.
         /// </summary>
         internal static void RebuildReentryMeshes(GameObject ghostRoot, ReentryFxInfo info)
         {
             if (info == null || ghostRoot == null) return;
 
-            // Rebuild combined emission mesh
-            MeshFilter[] meshFilters = ghostRoot.GetComponentsInChildren<MeshFilter>(false); // false = only active
-            var combines = CombineGhostMeshFilters(meshFilters, ghostRoot.transform, false);
-
-            // Destroy old combined mesh
-            if (info.combinedEmissionMesh != null)
-                Object.Destroy(info.combinedEmissionMesh);
-
-            if (combines.Count > 0)
-            {
-                Mesh newMesh = new Mesh();
-                newMesh.CombineMeshes(combines.ToArray(), true, true);
-                info.combinedEmissionMesh = newMesh;
-
-                if (info.fireParticles != null)
-                {
-                    var shape = info.fireParticles.shape;
-                    shape.shapeType = ParticleSystemShapeType.Mesh;
-                    shape.mesh = newMesh;
-                }
-            }
-            else
-            {
-                info.combinedEmissionMesh = null;
-            }
-
-            // Rebuild fire shell mesh list from active parts only
+            MeshFilter[] meshFilters = ghostRoot.GetComponentsInChildren<MeshFilter>(true);
             info.fireShellMeshes = CollectFireShellMeshes(meshFilters, false);
+            int activeNow = 0;
+            for (int i = 0; i < info.fireShellMeshes.Count; i++)
+                if (info.fireShellMeshes[i].transform.gameObject.activeInHierarchy) activeNow++;
 
-            ParsekLog.Verbose("ReentryFx", $"rebuilt emission mesh ({combines.Count} meshes, " +
-                $"{(info.combinedEmissionMesh != null ? info.combinedEmissionMesh.vertexCount : 0)} verts) " +
-                $"and {info.fireShellMeshes.Count} fire shell meshes after decouple");
+            ParsekLog.Verbose("ReentryFx",
+                $"rebuilt {info.fireShellMeshes.Count} reentry sheath meshes after decouple ({activeNow} active now, rootActive={ghostRoot.activeInHierarchy})");
         }
 
         /// <summary>
@@ -895,6 +866,8 @@ namespace Parsek
                 // Skip particle system renderers — their bounds encompass all active
                 // particles which can span hundreds of meters (engine plumes, RCS jets)
                 if (renderers[i] is ParticleSystemRenderer) continue;
+                // A lamp's Waterfall beam is light, not hull.
+                if (IsUnderWaterfallFx(renderers[i].transform, ghostRoot.transform)) continue;
                 Bounds b = renderers[i].bounds;
                 if (b.size.sqrMagnitude < 0.0001f) continue;
 
@@ -925,60 +898,21 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Computes reentry visual intensity matched to KSP stock aeroFX from Physics.cfg.
-        /// Pure function — no Unity dependencies, no side effects.
-        /// Returns 0-1 float: 0 = no effect, 1 = maximum reentry FX.
-        ///
-        /// KSP stock formula:
-        ///   aeroFXStrength = velocity^3.5 * (0.0091 * density^0.5 + 0.09 * density^2)
-        ///   Thermal FX (orange flames) starts at Mach 2.5, fully at Mach 3.75
-        ///   Density fade below 0.0015 kg/m³
+        /// The ghost reentry intensity: stock's <c>AerodynamicsFX</c> <c>FxScalar</c> for these
+        /// conditions (<see cref="GhostAeroFx.ComputeFxScalar"/>), clamped to 0..1, and stock's
+        /// thermal blend (<paramref name="state"/>: 0 = condensation, 1 = reentry heat).
+        /// 0 = no effect (stock draws nothing), 1 = full effect. Pure; no Unity calls.
         /// </summary>
-        internal static float ComputeReentryIntensity(float speed, float density, float machNumber)
+        internal static float ComputeReentryIntensity(float speed, float density, float machNumber,
+            in AeroFxConstants constants, out float state)
         {
-            // Guard: NaN or negative inputs
-            if (float.IsNaN(speed) || speed < 0f)
-                return 0f;
-            if (float.IsNaN(density) || density < 0f)
-                return 0f;
-            if (float.IsNaN(machNumber) || machNumber < 0f)
-                return 0f;
-
-            // Mach gate: KSP thermal FX starts at Mach 2.5
-            if (machNumber < AeroFxThermalStartMach)
-                return 0f;
-
-            // Density gate: FX fades near the edge of atmosphere
-            if (density < AeroFxDensityFadeStart)
-                return 0f;
-
-            // Handle infinities
-            if (float.IsPositiveInfinity(speed) || float.IsPositiveInfinity(density))
-                return 1f;
-
-            // KSP aeroFX strength: velocity^3.5 * (s1 * density^e1 + s2 * density^e2)
-            double velTerm = System.Math.Pow(speed, AeroFxVelocityExponent);
-            double densityTerm = AeroFxDensityScalar1 * System.Math.Pow(density, AeroFxDensityExponent1)
-                               + AeroFxDensityScalar2 * System.Math.Pow(density, AeroFxDensityExponent2);
-            double rawStrength = velTerm * densityTerm;
-
-            // Normalize so intensity=1.0 at Mach 3.75 / ~20km altitude (density≈0.1).
-            // Reentry heating is visible at high altitude, not sea level — calibrating to
-            // sea level (density 1.225) produces a denominator 100x too large, making all
-            // real reentry conditions round to zero intensity.
-            double refSpeed = 340.0 * AeroFxThermalFullMach;
-            double refDensity = 0.1;
-            double refStrength = System.Math.Pow(refSpeed, AeroFxVelocityExponent)
-                               * (AeroFxDensityScalar1 * System.Math.Pow(refDensity, AeroFxDensityExponent1)
-                               +  AeroFxDensityScalar2 * System.Math.Pow(refDensity, AeroFxDensityExponent2));
-
-            float intensity = (float)(rawStrength / refStrength);
-
-            // Clamp
-            if (intensity < 0f) intensity = 0f;
-            if (intensity > 1f) intensity = 1f;
-
-            return intensity;
+            state = 0f;
+            if (float.IsNaN(speed) || speed < 0f) return 0f;
+            if (float.IsNaN(density) || density < 0f) return 0f;
+            if (float.IsNaN(machNumber) || machNumber < 0f) return 0f;
+            float fx = GhostAeroFx.ComputeFxScalar(density, speed, machNumber, constants, out state);
+            if (float.IsNaN(fx)) { state = 0f; return 0f; }
+            return Mathf.Clamp01(fx);
         }
     }
 }

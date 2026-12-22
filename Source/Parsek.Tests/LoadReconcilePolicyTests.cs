@@ -382,6 +382,33 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: owner ruling 2026-12-11 (todo CHEAT-REAPPLY-ON-TIMELINE-TRAVEL) drifting from
+        // the table: Parsek's own time travel keeps every live-only row (cheats, and mission and
+        // mod income counted once), a stock revert or quickload drops the ones the loaded state
+        // did not hold, a cold load reads the save's ledger.
+        [Fact]
+        public void LiveOnlyLedgerRowsCells_MatchTheLiveOnlyIncomeRule()
+        {
+            foreach (LoadKind kind in AllKinds())
+            {
+                var d = LoadReconcilePolicy.Decide(kind, LoadStateCategory.LiveOnlyLedgerRows);
+                Assert.Null(d.KnownGapTodoId);
+                Assert.Equal(StockShadowTakeBack.IsTimeTravelLoad(kind) && !LiveOnlyIncome.IsTimelineTravelLoad(kind)
+                        ? LoadReconcileAction.Prune
+                        : (kind == LoadKind.Cold ? LoadReconcileAction.Save : LoadReconcileAction.Keep),
+                    d.Action);
+                Assert.Equal(LiveOnlyIncome.IsTimelineTravelLoad(kind), d.Reason.Contains("keeps every cheat row"));
+                Assert.Equal(LiveOnlyIncome.IsTimelineTravelLoad(kind), d.Reason.Contains("keeps mission and mod income")
+                    && d.Reason.Contains("LiveOnlyIncome.DecideAbsorb"));
+                Assert.Equal(kind == LoadKind.StockRevert || kind == LoadKind.QuickloadFlight,
+                    d.Reason.Contains("ResolveRowsHeldByLoadedState"));
+            }
+            Assert.False(LoadReconcilePolicy.IsConsumedEarly(LoadStateCategory.LiveOnlyLedgerRows));
+            Assert.Contains("LiveOnlyLedgerRows",
+                LoadReconcilePolicy.Decide(LoadKind.Cold, LoadStateCategory.UntaggedLedgerRowsAfterCutoff).Reason
+                + LoadReconcilePolicy.Decide(LoadKind.QuickloadFlight, LoadStateCategory.UntaggedLedgerRowsAfterCutoff).Reason);
+        }
+
         [Fact]
         public void InSessionHandoffCells_HoldTheDecisionsStepAAndStepBRead()
         {
@@ -453,6 +480,37 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void RaceLinkCells_TakeTheLoadedSavesCopyOnEveryKind()
+        {
+            // Design 15.7: the race mark is identity fixed at creation, so every load kind takes
+            // the loaded save's copy, one cell with one reason, and no cell is a known gap.
+            foreach (LoadKind kind in AllKinds())
+            {
+                var d = LoadReconcilePolicy.Decide(kind, LoadStateCategory.RaceLink);
+                Assert.Equal(LoadReconcileAction.Save, d.Action);
+                Assert.False(d.IsKnownGap, kind + " x RaceLink");
+                Assert.Equal(LoadReconcilePolicy.RaceLinkFromSave, d.Reason);
+            }
+            Assert.Contains("identity that never changes after creation; every load takes the loaded save's copy",
+                LoadReconcilePolicy.RaceLinkFromSave);
+            // The reason names the reader; a rename of either reds here.
+            Assert.Contains(nameof(ParsekRaceScenario) + "." + nameof(ParsekRaceScenario.OnLoad),
+                LoadReconcilePolicy.RaceLinkFromSave);
+            Assert.Contains(nameof(RaceLinkCodec) + "." + nameof(RaceLinkCodec.TryRead),
+                LoadReconcilePolicy.RaceLinkFromSave);
+            // The race scenario's OnLoad sees no load kind, so the early decision is the same Save
+            // for every early kind, InSession included.
+            Assert.True(LoadReconcilePolicy.IsConsumedEarly(LoadStateCategory.RaceLink));
+            foreach (EarlyLoadKind early in Enum.GetValues(typeof(EarlyLoadKind)).Cast<EarlyLoadKind>())
+            {
+                Assert.Equal(LoadReconcileAction.Save,
+                    LoadReconcilePolicy.DecideEarly(early, LoadStateCategory.RaceLink).Action);
+            }
+            // The mark lives in its own scenario node, never among the PARSEK staging nodes.
+            Assert.DoesNotContain(LoadStateCategory.RaceLink, LoadReconcilePolicy.StagingNodeCategories.Values);
+        }
+
+        [Fact]
         public void QuickloadFlightColumn_IsDocumentedAsUnreachedByStockF9()
         {
             // Plan Phase 2 step 6: stock F9 is a save-file load and classifies Cold, so every
@@ -472,8 +530,8 @@ namespace Parsek.Tests
                 other++;
                 Assert.DoesNotContain("an F9 at the Space Center", o);
             }
-            Assert.Equal(6, quickload);
-            Assert.Equal(6, other);
+            Assert.Equal(10, quickload);
+            Assert.Equal(10, other);
             // No other kind carries the notes.
             foreach (LoadKind kind in AllKinds())
             {

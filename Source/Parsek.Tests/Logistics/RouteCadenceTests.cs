@@ -234,7 +234,7 @@ namespace Parsek.Tests.Logistics
         // M1 (units): the typed value may carry a trailing unit (s / m / min / h /
         // d = one calendar day, 21600 s on Kerbin time); a plain number is read as seconds. The target in
         // seconds is number * unit, then ceiled to the next whole span multiple. The
-        // friendly displayed form (e.g. "14.0m") round-trips back through here.
+        // older decimal display form (e.g. "14.0m") still parses.
         [Theory]
         [InlineData("600s", 300.0, 2)]    // 600 s = 2 x 300
         [InlineData("10m", 600.0, 1)]     // 10 min = 600 s = 1 x 600
@@ -279,6 +279,54 @@ namespace Parsek.Tests.Logistics
             bool ok = RouteCadence.ParseAndSnapInterval(text, 300.0, out int n);
             Assert.False(ok);
             Assert.Equal(0, n);
+        }
+
+        // catches: the window's own game-time text ("4m 42s", "1y 3d 2h") being rejected
+        // when the player edits a value the field shows. Kerbin calendar (the fixture's
+        // default): 6 h days, 426 d years.
+        [Theory]
+        [InlineData("4m 42s", 282.0)]
+        [InlineData("1h 5s", 3605.0)]
+        [InlineData("4d 1h 2m 3s", 4.0 * 21600.0 + 3723.0)]
+        [InlineData("1y 3d", 429.0 * 21600.0)]
+        [InlineData("1Y 3D", 429.0 * 21600.0)]
+        [InlineData("  2m   30s ", 150.0)]
+        [InlineData("1d 30 min", 21600.0 + 1800.0)]
+        [InlineData("2 h", 7200.0)]
+        [InlineData("20 min", 1200.0)]
+        [InlineData("1.5h", 5400.0)]
+        [InlineData("90", 90.0)]
+        [InlineData("2y", 2.0 * 426.0 * 21600.0)]
+        public void TryParseDurationText_ReadsHouseFormatAndSingleUnits(string text, double expectedSeconds)
+        {
+            Assert.True(RouteCadence.TryParseDurationText(text, out double seconds));
+            Assert.Equal(expectedSeconds, seconds, 6);
+        }
+
+        // catches: a multi-part text with a unitless part, an unknown unit, a negative
+        // part or a zero total being accepted.
+        [Theory]
+        [InlineData("4m 42")]
+        [InlineData("4 42s")]
+        [InlineData("1 2")]
+        [InlineData("3w")]
+        [InlineData("4m -42s")]
+        [InlineData("0m 0s")]
+        [InlineData("4m,42s")]
+        [InlineData("s m")]
+        public void TryParseDurationText_RejectsMalformed(string text)
+        {
+            Assert.False(RouteCadence.TryParseDurationText(text, out double seconds));
+            Assert.Equal(0.0, seconds);
+        }
+
+        // catches: a year that does not follow the calendar setting.
+        [Fact]
+        public void TryParseDurationText_EarthYear()
+        {
+            ParsekTimeFormat.KerbinTimeOverrideForTesting = false;
+            Assert.True(RouteCadence.TryParseDurationText("1y 1d", out double seconds));
+            Assert.Equal(366.0 * 86400.0, seconds);
         }
 
         // catches: a typed time below a single span snapping below the 1x floor. Any

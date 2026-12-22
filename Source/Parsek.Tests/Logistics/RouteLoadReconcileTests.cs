@@ -282,6 +282,25 @@ namespace Parsek.Tests.Logistics
             Assert.True(RouteEventLog.HasEventsAfterUT(1200.0));
         }
 
+        // catches: an Add docked modules press after a load's cutoff read as route activity,
+        // running a reconcile for a player setting the in-memory route keeps.
+        [Fact]
+        public void LogEvidence_IgnoresTheDepotConfigurationRow()
+        {
+            RouteEventLog.Add(new RouteEvent
+            {
+                Type = RouteEventType.RouteDepotConfigurationUpdated,
+                UT = 200.0,
+                RouteId = "r",
+                RouteDepotPartsAdded = 1,
+            });
+
+            Assert.False(RouteEventLog.HasEventsAfterUT(100.0));
+            Assert.False(RouteLoadReconcile.HasRouteStateAfterUT(
+                100.0, new List<Route>(), RouteEventLog.HasEventsAfterUT(100.0), out string evidence));
+            Assert.Equal("none", evidence);
+        }
+
         // ------------------------------------------------------------------
         // RestoreLoopPositionFromSave
         // ------------------------------------------------------------------
@@ -329,6 +348,34 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(-1, kept.LastObservedLoopCycleIndex);
             Assert.False(RouteLoadReconcile.ClockDefinitionMatches(kept, saved));
             Assert.True(RouteLoadReconcile.ClockDefinitionMatches(saved, Clone(saved)));
+        }
+
+        // catches (plan-route-loop-start-choice.md 2.6): a trim moves the loop's span
+        // start, so a saved cursor taken under another start is in another index space.
+        [Theory]
+        [InlineData("kind")]
+        [InlineData("window")]
+        [InlineData("originUndock")]
+        [InlineData("end")]
+        public void ClockDefinition_LoopStartChanged_DoesNotMatch(string field)
+        {
+            var saved = MakeLoopRoute();
+            saved.StartKind = RouteStartKind.Stop;
+            saved.StartWindowId = "w-b";
+            saved.RecordedOriginUndockUT = 1500.0;
+            var kept = Clone(saved);
+            Assert.True(RouteLoadReconcile.ClockDefinitionMatches(kept, saved));
+
+            if (field == "kind")
+                kept.StartKind = RouteStartKind.Default;
+            else if (field == "window")
+                kept.StartWindowId = "w-c";
+            else if (field == "end")
+                kept.EndWindowId = "w-a";
+            else
+                kept.RecordedOriginUndockUT = 2500.0;
+
+            Assert.False(RouteLoadReconcile.ClockDefinitionMatches(kept, saved));
         }
 
         [Fact]

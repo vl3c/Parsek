@@ -42,6 +42,13 @@ namespace Parsek.Logistics
         public double RejectHarvested;
         /// <summary>Formatted reject detail, e.g. "Ore: 120.0 gained, 100.0 harvested".</summary>
         public string RejectDetail;
+        /// <summary>
+        /// In-span harvest windows and bridged boundaries left uncredited because
+        /// stock's Infinite propellant or Infinite electricity cheat was on
+        /// (<see cref="RouteHarvestWindow.FreeInputsCheat"/>, todo
+        /// CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE).
+        /// </summary>
+        public int FreeInputsCheatSkipped;
         /// <summary>Witnessed harvested totals per routable resource within the checked span.</summary>
         public Dictionary<string, double> HarvestedManifest;
         /// <summary>
@@ -55,6 +62,21 @@ namespace Parsek.Logistics
         public Dictionary<string, double> PlausibleHarvestedManifest;
         /// <summary>The resources whose witnessed harvest exceeded the plausible amount (ordinal order).</summary>
         public List<HarvestCapEntry> HarvestCaps;
+        /// <summary>
+        /// The input the transport's converters turned into route cargo over the
+        /// checked span (owner ruling 2026-12-19, "Charge the converted input";
+        /// <see cref="RouteHarvestCapture.ComputeWindowConvertedInputs"/> summed over the
+        /// same windows and bridges as <see cref="HarvestedManifest"/>), witnessed.
+        /// The harvest-origin verdict reads it: harvest must cover it as well as the
+        /// delivery. Empty (never null) once the check engaged.
+        /// </summary>
+        public Dictionary<string, double> ConvertedInputManifest;
+        /// <summary>
+        /// <see cref="ConvertedInputManifest"/> scaled by each window's plausible share
+        /// of its output, the per-run figure the route's source is charged for beside
+        /// the D8 debit (it pairs with <see cref="PlausibleHarvestedManifest"/>).
+        /// </summary>
+        public Dictionary<string, double> PlausibleConvertedInputManifest;
         /// <summary>
         /// Per-resource production the in-span windows can miss at their edges
         /// (HARVEST-WINDOW-EDGE-FRAME, <see cref="RouteHarvestCapture.ComputeWindowEdgeSlack"/>
@@ -220,15 +242,36 @@ namespace Parsek.Logistics
                 lineage, anchorIdx, arrivalIdx, anchorLeg.StartUT, dockUT,
                 out RouteHarvestWindow firstWindow,
                 out Dictionary<string, double> plausible,
-                out Dictionary<string, double> edgeSlack);
+                out Dictionary<string, double> edgeSlack,
+                out int freeInputsCheatSkipped,
+                out Dictionary<string, double> converted,
+                out Dictionary<string, double> plausibleConverted,
+                out int convertedInputUnknown);
+            if (freeInputsCheatSkipped > 0)
+                Diag(logMode, "harvest-free-inputs-cheat",
+                    $"RouteAnalysis harvest: {freeInputsCheatSkipped.ToString(IC)} harvest window(s) or " +
+                    $"boundary(ies) not credited source={source.RecordingId ?? "<none>"}: produced with " +
+                    "Infinite propellant or Infinite electricity on (stock converters skip their inputs)");
 
             Dictionary<string, double> gains =
                 ComputeFullRunGains(anchorLeg.RouteRunManifest, window);
 
             HarvestGainCheckResult result = EvaluateGainVerdict(
                 source, logMode, lineage, anchorLeg, harvested, gains, firstWindow,
-                loadedManifest, edgeSlack);
+                loadedManifest, edgeSlack, freeInputsCheatSkipped);
+            result.FreeInputsCheatSkipped = freeInputsCheatSkipped;
             result.PlausibleHarvestedManifest = plausible;
+            result.ConvertedInputManifest = converted;
+            result.PlausibleConvertedInputManifest = plausibleConverted;
+            if (converted.Count > 0)
+                Diag(logMode, "harvest-converted-input",
+                    $"RouteAnalysis harvest: converted input source={source.RecordingId ?? "<none>"} " +
+                    $"witnessed=[{FormatAmountsForLog(converted)}] plausible=[{FormatAmountsForLog(plausibleConverted)}]");
+            if (convertedInputUnknown > 0)
+                Diag(logMode, "harvest-converted-input-unknown",
+                    $"RouteAnalysis harvest: {convertedInputUnknown.ToString(IC)} harvest window(s) made route " +
+                    $"cargo with no converter input list source={source.RecordingId ?? "<none>"}: recorded before " +
+                    "the list existed, so no converted input is charged for them");
             result.HarvestEdgeSlack = edgeSlack;
             result.HarvestCaps = ComputeHarvestCaps(harvested, plausible);
             if (result.HarvestCaps.Count > 0)
@@ -492,7 +535,8 @@ namespace Parsek.Logistics
             Dictionary<string, double> gains,
             RouteHarvestWindow firstWindow,
             Dictionary<string, double> loadedManifest,
-            Dictionary<string, double> edgeSlack)
+            Dictionary<string, double> edgeSlack,
+            int freeInputsCheatSkipped)
         {
             // M3 composition (plan D3 / item 7): the covered totals are the
             // witnessed HARVEST plus the window's pickup LOAD term. A pickup
@@ -556,7 +600,7 @@ namespace Parsek.Logistics
                         RejectResource = name,
                         RejectGained = gained,
                         RejectHarvested = harvestedAmount,
-                        RejectDetail = FormatGainDetail(name, gained, harvestedAmount),
+                        RejectDetail = FormatGainDetail(name, gained, harvestedAmount, freeInputsCheatSkipped),
                         HarvestedManifest = harvested,
                         AnchorLeg = anchorLeg,
                         FirstHarvestWindow = firstWindow
@@ -604,6 +648,22 @@ namespace Parsek.Logistics
         {
             return string.Format(IC, "{0}: {1:F1} gained, {2:F1} harvested",
                 string.IsNullOrEmpty(name) ? "unknown" : name, gained, harvested);
+        }
+
+        /// <summary>The cheat note appended to a reject detail when a harvest was left uncredited.</summary>
+        internal const string FreeInputsCheatDetailNote =
+            "; harvest made with Infinite propellant or electricity on is not counted";
+
+        /// <summary>
+        /// <see cref="FormatGainDetail(string, double, double)"/>, plus
+        /// <see cref="FreeInputsCheatDetailNote"/> when <paramref name="freeInputsCheatSkipped"/>
+        /// windows or boundaries were left uncredited, so the reject says why the harvest
+        /// reads short.
+        /// </summary>
+        internal static string FormatGainDetail(string name, double gained, double harvested, int freeInputsCheatSkipped)
+        {
+            string detail = FormatGainDetail(name, gained, harvested);
+            return freeInputsCheatSkipped > 0 ? detail + FreeInputsCheatDetailNote : detail;
         }
 
         /// <summary>
@@ -741,20 +801,134 @@ namespace Parsek.Logistics
             return lineage;
         }
 
+        /// <summary>
+        /// The carrier line of a trimmed route (plan-route-loop-start-choice.md R2): the
+        /// recording ids of the vessel that arrives at the route's last cargo window,
+        /// walked back from <paramref name="lastWindowSource"/> the way
+        /// <see cref="CollectTransportLineage"/> walks the transport the untrimmed harvest
+        /// check credits (parent branch point, chain parent, chain predecessor; a branch
+        /// point found by its child list when the recording names none; a merge with
+        /// several parents takes the one whose run-manifest pids overlap
+        /// <paramref name="windowScope"/>). Only harvest windows on this line are the
+        /// transport's own mining: a separated stage, a depot's own leg after an undock
+        /// and an in-tree station that docked are other vessels. Where a parent cannot
+        /// be resolved (an ambiguous merge, a parent outside the tree, a cycle) the walk
+        /// stops and keeps what it reached, so nothing past the break is credited (fails
+        /// closed); <paramref name="stopReason"/> names the break, null when the walk
+        /// reached the line's first leg. Pure.
+        /// </summary>
+        internal static HashSet<string> CollectCarrierLineIds(
+            RecordingTree tree,
+            Recording lastWindowSource,
+            HashSet<uint> windowScope,
+            out string stopReason)
+        {
+            stopReason = null;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            if (tree?.Recordings == null || lastWindowSource == null)
+            {
+                stopReason = "no-source";
+                return ids;
+            }
+
+            var bpById = new Dictionary<string, BranchPoint>(StringComparer.Ordinal);
+            if (tree.BranchPoints != null)
+            {
+                for (int i = 0; i < tree.BranchPoints.Count; i++)
+                {
+                    BranchPoint bp = tree.BranchPoints[i];
+                    if (bp != null && !string.IsNullOrEmpty(bp.Id))
+                        bpById[bp.Id] = bp;
+                }
+            }
+
+            Recording current = lastWindowSource;
+            while (current != null)
+            {
+                if (string.IsNullOrEmpty(current.RecordingId))
+                {
+                    stopReason = "leg-without-id";
+                    break;
+                }
+                if (!ids.Add(current.RecordingId))
+                {
+                    stopReason = $"lineage-cycle leg={current.RecordingId}";
+                    break;
+                }
+
+                BranchPoint parentBp = null;
+                if (!string.IsNullOrEmpty(current.ParentBranchPointId))
+                {
+                    if (!bpById.TryGetValue(current.ParentBranchPointId, out parentBp) || parentBp == null)
+                    {
+                        stopReason = $"parent-bp-unresolvable leg={current.RecordingId}";
+                        break;
+                    }
+                }
+                else if (!string.IsNullOrEmpty(current.ParentRecordingId))
+                {
+                    if (!tree.Recordings.TryGetValue(current.ParentRecordingId, out Recording chainParent)
+                        || chainParent == null)
+                    {
+                        stopReason = $"chain-parent-unresolvable leg={current.RecordingId}";
+                        break;
+                    }
+                    current = chainParent;
+                    continue;
+                }
+                else
+                {
+                    Recording predecessor = FindChainPredecessor(tree, current);
+                    if (predecessor != null)
+                    {
+                        current = predecessor;
+                        continue;
+                    }
+                    parentBp = FindBranchPointByChild(tree, current.RecordingId);
+                    if (parentBp == null)
+                        break; // the line's first leg
+                }
+
+                Recording parent = ResolveTransportParent(tree, parentBp, windowScope, out string parentFallback);
+                if (parent == null)
+                {
+                    stopReason = parentFallback;
+                    break;
+                }
+                current = parent;
+            }
+            return ids;
+        }
+
+        // The first branch point that lists recordingId as a child; null when none.
+        private static BranchPoint FindBranchPointByChild(RecordingTree tree, string recordingId)
+        {
+            if (tree?.BranchPoints == null || string.IsNullOrEmpty(recordingId))
+                return null;
+            for (int i = 0; i < tree.BranchPoints.Count; i++)
+            {
+                BranchPoint bp = tree.BranchPoints[i];
+                if (bp?.ChildRecordingIds != null && bp.ChildRecordingIds.Contains(recordingId))
+                    return bp;
+            }
+            return null;
+        }
+
         // The single recording in the tree that precedes this one in its split chain
-        // (same ChainId and ChainBranch, ChainIndex - 1); null when none or ambiguous.
+        // (same ChainId and ChainBranch, the previous chain index); null when none or ambiguous.
         private static Recording FindChainPredecessor(RecordingTree tree, Recording rec)
         {
             if (tree?.Recordings == null || rec == null
                 || string.IsNullOrEmpty(rec.ChainId) || rec.ChainIndex <= 0)
                 return null;
             Recording found = null;
+            int previousIdx = RecordingChainQueries.PreviousChainIndexBefore(rec, tree.Recordings);
             foreach (Recording candidate in tree.Recordings.Values)
             {
                 if (candidate == null || ReferenceEquals(candidate, rec)) continue;
                 if (!string.Equals(candidate.ChainId, rec.ChainId, StringComparison.Ordinal)
                     || candidate.ChainBranch != rec.ChainBranch
-                    || candidate.ChainIndex != rec.ChainIndex - 1)
+                    || candidate.ChainIndex != previousIdx)
                     continue;
                 if (found != null) return null;
                 found = candidate;
@@ -1025,6 +1199,21 @@ namespace Parsek.Logistics
         /// (HARVEST-WINDOW-EDGE-FRAME, <see cref="RouteHarvestCapture.ComputeWindowEdgeSlack"/>)
         /// over the same in-span windows. Bridges add none: a bridge credits the
         /// whole boundary delta already.</para>
+        /// <para>The totals leave out every in-span window marked
+        /// <see cref="RouteHarvestWindow.FreeInputsCheat"/> and every bridged boundary
+        /// whose qualifying window is so marked (stock's converters produced there from
+        /// inputs that were not drained, todo CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE):
+        /// no harvest, plausible or edge-slack credit, and such a window is never the
+        /// first window. <paramref name="freeInputsCheatSkipped"/> counts them.</para>
+        /// <para>Over the same windows and bridges it also sums the input the converters
+        /// turned into route cargo: <paramref name="converted"/> witnessed and
+        /// <paramref name="plausibleConverted"/> scaled by each window's (bridge's)
+        /// plausible share of its output
+        /// (<see cref="RouteHarvestCapture.ComputeWindowConvertedInputs"/>): only losses
+        /// of the inputs of converters that make a routable output, so a fuel cell's
+        /// propellant is never converted input. <paramref name="convertedInputUnknown"/>
+        /// counts the in-span windows that made route cargo with no converter input
+        /// list (recorded before it existed); they charge nothing.</para>
         /// </summary>
         internal static Dictionary<string, double> ComputeHarvestedTotals(
             List<LineageLeg> lineage,
@@ -1034,8 +1223,16 @@ namespace Parsek.Logistics
             double dockUT,
             out RouteHarvestWindow firstWindow,
             out Dictionary<string, double> plausible,
-            out Dictionary<string, double> edgeSlack)
+            out Dictionary<string, double> edgeSlack,
+            out int freeInputsCheatSkipped,
+            out Dictionary<string, double> converted,
+            out Dictionary<string, double> plausibleConverted,
+            out int convertedInputUnknown)
         {
+            freeInputsCheatSkipped = 0;
+            convertedInputUnknown = 0;
+            converted = new Dictionary<string, double>(StringComparer.Ordinal);
+            plausibleConverted = new Dictionary<string, double>(StringComparer.Ordinal);
             var harvested = new Dictionary<string, double>(StringComparer.Ordinal);
             plausible = new Dictionary<string, double>(StringComparer.Ordinal);
             edgeSlack = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -1063,6 +1260,11 @@ namespace Parsek.Logistics
                         continue;
                     if (hw.StartUT < anchorStartUT || hw.StartUT > dockUT)
                         continue;
+                    if (hw.FreeInputsCheat)
+                    {
+                        freeInputsCheatSkipped++;
+                        continue;
+                    }
 
                     if (firstWindow == null || hw.StartUT < firstWindow.StartUT)
                         firstWindow = hw;
@@ -1077,6 +1279,10 @@ namespace Parsek.Logistics
                         AddTo(plausible, kvp.Key, kvp.Value);
                     foreach (KeyValuePair<string, double> kvp in RouteHarvestCapture.ComputeWindowEdgeSlack(hw))
                         AddTo(edgeSlack, kvp.Key, kvp.Value);
+                    AddAllTo(converted, RouteHarvestCapture.ComputeWindowConvertedInputs(hw, plausible: false));
+                    AddAllTo(plausibleConverted, RouteHarvestCapture.ComputeWindowConvertedInputs(hw, plausible: true));
+                    if (RouteHarvestCapture.IsConvertedInputUnknown(hw))
+                        convertedInputUnknown++;
                 }
             }
 
@@ -1109,29 +1315,138 @@ namespace Parsek.Logistics
                 if (!WindowOpenAtBoundary(legN, legN1))
                     continue;
 
+                // (d) the boundary's qualifying window was not produced under the
+                // free-inputs cheat.
+                if (BoundaryWindowFreeInputsCheat(legN, legN1))
+                {
+                    freeInputsCheatSkipped++;
+                    continue;
+                }
+
                 // Positive deltas, routable names only (admission direction:
                 // an undefined-name boundary delta must NOT count as
                 // harvested).
                 if (mN1.StartTransportResources == null)
                     continue;
-                Dictionary<string, double> boundaryRates = BoundaryPlausibleRates(legN, legN1);
-                double gapSeconds = legN1.StartUT - legN.EndUT;
-                foreach (KeyValuePair<string, ResourceAmount> kvp in mN1.StartTransportResources)
-                {
-                    if (!ResourceTransferability.IsRoutableResource(kvp.Key, out _))
-                        continue;
-                    double delta = kvp.Value.amount - GetAmount(mN.EndTransportResources, kvp.Key);
-                    if (delta > 0.0)
-                    {
-                        AddTo(harvested, kvp.Key, delta);
-                        double limit = RouteHarvestCapture.ComputePlausibleLimit(
-                            boundaryRates, kvp.Key, gapSeconds);
-                        AddTo(plausible, kvp.Key, Math.Min(delta, limit));
-                    }
-                }
+                BridgedHarvestGain bridge = TryBridge(legN, legN1);
+                if (bridge == null)
+                    continue;
+                AddAllTo(harvested, bridge.Witnessed);
+                AddAllTo(plausible, bridge.Plausible);
+                AddAllTo(converted, bridge.Converted);
+                AddAllTo(plausibleConverted, bridge.PlausibleConverted);
             }
 
             return harvested;
+        }
+
+        /// <summary>One D5 bridged boundary gain (plan D5) found for a mining-site start.</summary>
+        internal sealed class BridgedHarvestGain
+        {
+            /// <summary>Where the gain lands: the later leg's StartUT.</summary>
+            public double BoundaryUT;
+            public Dictionary<string, double> Witnessed;
+            public Dictionary<string, double> Plausible;
+            /// <summary>The input the converters used across the seam to make <see cref="Witnessed"/>.</summary>
+            public Dictionary<string, double> Converted;
+            /// <summary><see cref="Converted"/> scaled by the bridge's plausible share of what it made.</summary>
+            public Dictionary<string, double> PlausibleConverted;
+        }
+
+        /// <summary>
+        /// The D5 bridged boundary gains of a mining-site start
+        /// (plan-route-loop-start-choice.md 2.4): every chain seam leg N -> N+1
+        /// where both legs are on <paramref name="carrierLine"/> (the transport's own
+        /// line, <see cref="CollectCarrierLineIds"/>, so a seam of another vessel never
+        /// credits the transport), the seam lies
+        /// at or after <paramref name="fromUT"/> (leg N ended at or after it, so
+        /// both legs' sides of the seam are inside the loop), both legs carry a
+        /// run manifest of the same pid scope, a converter was open at the
+        /// boundary and its window was not under the free-inputs cheat. The same
+        /// gates as <see cref="ComputeHarvestedTotals"/>; an optimizer-cut piece
+        /// carries no run manifest, so a cut seam never bridges (the split keeps
+        /// a straddling window whole on the first half instead). Pure.
+        /// </summary>
+        internal static List<BridgedHarvestGain> CollectBridgedHarvestGains(
+            RecordingTree tree, HashSet<string> carrierLine, double fromUT)
+        {
+            var gains = new List<BridgedHarvestGain>();
+            if (tree?.Recordings == null || carrierLine == null || carrierLine.Count == 0)
+                return gains;
+
+            var ids = new List<string>(tree.Recordings.Keys);
+            ids.Sort(StringComparer.Ordinal);
+            for (int r = 0; r < ids.Count; r++)
+            {
+                Recording legN1 = tree.Recordings[ids[r]];
+                Recording legN = FindChainPredecessor(tree, legN1);
+                if (legN == null || legN.RecordingId == null || legN1?.RecordingId == null
+                    || !carrierLine.Contains(legN.RecordingId) || !carrierLine.Contains(legN1.RecordingId))
+                    continue;
+                if (legN.EndUT < fromUT)
+                    continue;
+                BridgedHarvestGain gain = TryBridge(legN, legN1);
+                if (gain != null)
+                    gains.Add(gain);
+            }
+            return gains;
+        }
+
+        private static BridgedHarvestGain TryBridge(Recording legN, Recording legN1)
+        {
+            RouteRunCargoManifest mN = legN.RouteRunManifest;
+            RouteRunCargoManifest mN1 = legN1.RouteRunManifest;
+            if (mN == null || mN1 == null || mN1.StartTransportResources == null)
+                return null;
+            if (!ScopeEquals(ToScopeSet(mN.TransportPartPersistentIds), ToScopeSet(mN1.TransportPartPersistentIds)))
+                return null;
+            if (!WindowOpenAtBoundary(legN, legN1) || BoundaryWindowFreeInputsCheat(legN, legN1))
+                return null;
+
+            var gain = new BridgedHarvestGain
+            {
+                BoundaryUT = legN1.StartUT,
+                Witnessed = new Dictionary<string, double>(StringComparer.Ordinal),
+                Plausible = new Dictionary<string, double>(StringComparer.Ordinal)
+            };
+            Dictionary<string, double> rates = BoundaryPlausibleRates(legN, legN1);
+            double gapSeconds = legN1.StartUT - legN.EndUT;
+            foreach (KeyValuePair<string, ResourceAmount> kvp in mN1.StartTransportResources)
+            {
+                if (!ResourceTransferability.IsRoutableResource(kvp.Key, out _))
+                    continue;
+                double delta = kvp.Value.amount - GetAmount(mN.EndTransportResources, kvp.Key);
+                if (delta <= 0.0)
+                    continue;
+                AddTo(gain.Witnessed, kvp.Key, delta);
+                AddTo(gain.Plausible, kvp.Key,
+                    Math.Min(delta, RouteHarvestCapture.ComputePlausibleLimit(rates, kvp.Key, gapSeconds)));
+            }
+            if (gain.Witnessed.Count == 0)
+                return null;
+            List<string> inputNames = BoundaryConverterInputs(legN, legN1);
+            gain.Converted = RouteHarvestCapture.ComputeConvertedInputs(
+                mN.EndTransportResources, mN1.StartTransportResources, gain.Witnessed, 1.0, inputNames);
+            gain.PlausibleConverted = RouteHarvestCapture.ComputeConvertedInputs(
+                mN.EndTransportResources, mN1.StartTransportResources, gain.Witnessed,
+                RouteHarvestCapture.PlausibleShare(gain.Witnessed, gain.Plausible), inputNames);
+            return gain;
+        }
+
+        // The converted-input names of the window(s) that made the D5 bridge legal
+        // (leg N's last window closed at the stop, leg N+1's first opened at the
+        // start), unioned; a qualifying window recorded before the list existed adds
+        // none, and null when no qualifying window carries one (nothing is charged).
+        private static List<string> BoundaryConverterInputs(Recording legN, Recording legN1)
+        {
+            List<string> names = null;
+            RouteHarvestWindow last = LastWindowByStartUT(legN?.RouteHarvestWindows);
+            if (last != null && last.ClosedAtRecordingStop)
+                names = RouteHarvestCapture.MergeConverterInputs(names, last.ConverterInputs);
+            RouteHarvestWindow first = FirstWindowByStartUT(legN1?.RouteHarvestWindows);
+            if (first != null && first.OpenedAtRecordingStart)
+                names = RouteHarvestCapture.MergeConverterInputs(names, first.ConverterInputs);
+            return names;
         }
 
         // D5 bridge condition (c): leg N's LAST window closed at the recording
@@ -1144,6 +1459,17 @@ namespace Parsek.Logistics
 
             RouteHarvestWindow first = FirstWindowByStartUT(legN1?.RouteHarvestWindows);
             return first != null && first.OpenedAtRecordingStart;
+        }
+
+        // Bridge condition (d): either qualifying boundary window (leg N's last, closed
+        // at the stop; leg N+1's first, opened at the start) carries the free-inputs mark.
+        private static bool BoundaryWindowFreeInputsCheat(Recording legN, Recording legN1)
+        {
+            RouteHarvestWindow last = LastWindowByStartUT(legN?.RouteHarvestWindows);
+            if (last != null && last.ClosedAtRecordingStop && last.FreeInputsCheat)
+                return true;
+            RouteHarvestWindow first = FirstWindowByStartUT(legN1?.RouteHarvestWindows);
+            return first != null && first.OpenedAtRecordingStart && first.FreeInputsCheat;
         }
 
         // The rate bound of the window(s) that made the D5 bridge legal: the
@@ -1265,6 +1591,27 @@ namespace Parsek.Logistics
         {
             manifest.TryGetValue(name, out double existing);
             manifest[name] = existing + amount;
+        }
+
+        private static void AddAllTo(Dictionary<string, double> manifest, Dictionary<string, double> amounts)
+        {
+            if (amounts == null)
+                return;
+            foreach (KeyValuePair<string, double> kvp in amounts)
+                AddTo(manifest, kvp.Key, kvp.Value);
+        }
+
+        /// <summary><c>Ore:100,LiquidFuel:2.5</c> in ordinal order (InvariantCulture, R format).</summary>
+        internal static string FormatAmountsForLog(Dictionary<string, double> amounts)
+        {
+            if (amounts == null || amounts.Count == 0)
+                return string.Empty;
+            var names = new List<string>(amounts.Keys);
+            names.Sort(StringComparer.Ordinal);
+            var parts = new List<string>(names.Count);
+            for (int i = 0; i < names.Count; i++)
+                parts.Add(names[i] + ":" + amounts[names[i]].ToString("R", IC));
+            return string.Join(",", parts);
         }
 
         // M2 logging plan: the legacy fallback is logged once per analysis in

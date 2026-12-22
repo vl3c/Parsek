@@ -437,7 +437,13 @@ feature:
 - the escape burn / departure SOI exit (`L3`);
 - the per-window HELIOCENTRIC TRANSFER regeneration
   (`ReaimPlaybackResolver.BuildWindowSegments` /
-  `ReaimSegmentAssembler.ReplaceHeliocentricLeg`) and the accepted SOI-edge geometric seam;
+  `ReaimSegmentAssembler.ReplaceHeliocentricLeg`) and the accepted SOI-edge geometric seam
+  (since 2026-12-19 an arrival that STAYS IN ORBIT at the target no longer has that seam on the
+  arrival side: the orbit-arrival turn, `Reaim/OrbitArrivalTurn.cs`, solves the window's leg to
+  the target's SOI shell and turns the recorded arrival chain about the spin axis to meet it, owner
+  ruling 2026-12-18 reopening the 2026-11-07 acceptance for orbit arrivals; landings, station and
+  moon missions, a stage or debris dropped at the target, a transfer between moons of one planet
+  and the departure side keep the seam; todo REAIM-SOI-EDGE-ARRIVAL-JUMP);
 - everything up to and INCLUDING destination-SOI ENTRY.
 
 **This feature is CONFINED to the destination-side in-SOI arrival temporal / rotation
@@ -911,6 +917,15 @@ All five hard dead-ends are honored, including under composition:
    inertial.
 3. **No body-fixed-to-inertial longitude LIFT:** positions come from the recorded arcs
    replayed at the chosen window; only time phases are computed (`CircularPhaseError`).
+   Exception (owner ruling 2026-12-09, "Burn stays with its orbit"): in a looped replay
+   an Absolute body-fixed stretch near a body the replayed set never lands on and never
+   flies through the air of is turned back by that body's rotation over the replay
+   offset, so it joins its own conic (see "What determines `P`", rules 1 and 2). This is
+   a per-placement turn of the recorded longitude about the spin axis, not a lift of the
+   descent or a scheduling input: landing and atmosphere bodies, the descent (`L9`), the
+   schedule and the arrival holds are untouched. In a looped replay a burn flown near a
+   moon or planet the mission never lands on stays with its orbit; only the ground
+   passing below differs from the original flight.
 4. **The heliocentric transfer draw window is not extended into the SOI:** handoff is at
    the recorded boundary (full-recorded-span render, unchanged).
 5. **No single joint resonance of all bodies in one launch instant:** the launch
@@ -1068,6 +1083,36 @@ Each INCLUDED segment contributes only the phase constraint its own frame impose
    included inertial orbit of B exist?), so trimming away EITHER side removes the
    constraint (the surviving bare arc/orbit is free). The orbit alone contributes no
    NEW constraint - it only completes the pair rule 1 needs.
+
+   **Premise of rules 1 and 2, and the orbit-only exception (owner ruling 2026-12-09,
+   "Burn stays with its orbit", todo LOOP-BODY-FIXED-PHASE-MISMATCH).** Rules 1 and 2
+   read every recorded stretch as either surface-relative (rotates with B) or inertial
+   (faithful at any UT). An off-rails stretch flown in space near B (a capture burn, a
+   correction, the frames around a warp-in / warp-out) is recorded body-fixed
+   (lat / lon / alt) but is part of the orbit, not of the ground: replayed at a loop UT
+   with B's current rotation it lands B's extra turn over the replay offset away from
+   the conic it joins (GA-2, Minmus, 241.2 deg / about 170 km at cycle 1). So in a
+   looped replay a body-fixed Absolute stretch near B is turned back by B's rotation
+   over the replay offset (loop UT minus recorded UT), and then rides with the conic
+   like rule 2's orbit, when B is ORBIT-ONLY for the replayed set: no member of the set
+   (the loop unit's members, or the recording alone for a standalone loop, plus every
+   loop-synced debris) has a surface, atmospheric or approach section on B, a
+   Landed / Splashed / Destroyed ending there, or points-only data naming B
+   (`GhostPlaybackLogic.LoopTurnBack.cs`, `BuildLoopTurnBackBodies`). A body the mission
+   lands on or flies through the air of keeps rule 1 and the phasing knob unchanged, so
+   the turn-back adds no constraint and moves no launch, schedule or arrival hold. For
+   an orbit-only body the turn-back REPLACES the phasing knob's shift (the knob is a
+   part of the same offset: offset = knob + (launch - span start)), never adds to it.
+   A partner placed relative to a ship (a Relative section's recorded anchor pose,
+   its body-fixed primary and its body-fixed shadow: a chaser beside its station, an
+   EVA kerbal beside its vessel, debris beside its parent) turns with that ship: it is
+   turned iff its anchor is drawn turned, that is the anchor replays on a loop clock
+   and B is orbit-only for the anchor's own replayed set
+   (`LoopTurnBackBodies.DrawnBodiesFor`), so the docking stays on the station. A
+   partner beside a ship drawn on the live clock, and the live-anchor loop path (a real
+   vessel), are never turned. A non-loop replay (offset 0) is byte-identical. Player wording: "in a looped replay a burn
+   flown near a moon or planet the mission never lands on stays with its orbit; only
+   the ground passing below differs from the original flight".
 
 3. **SOI entry into body C** (any intercept inside the included span - a capture, a
    transient flyby, OR a gravity assist; a non-capturing pass is just as binding as a

@@ -88,6 +88,13 @@ version did not move:
   time), never from re-running the hold formula, so the comparison is not circular.
 - ``CLOCK_EVENT.detailD`` (decision 3) - the resolved descent head on a
   ``descent-phase`` event, which is what makes RC-DESCENT's head clauses evaluable.
+- ``CLOCK_EVENT.detailE`` (W1 landings A3, later than the decisions file) - the
+  capture shift a ``descent-phase`` event's triggerUT / entryUT were timed off. A
+  heliocentric parking-path unit applies each window's OWN shift (0 on a window
+  that falls back faithful), so the plan unit's one ``captureShiftSeconds`` is not
+  the trigger's input there; RC-DESCENT leg 2 recomputes from ``detailE`` when it
+  is present and from the plan unit's build shift when it is absent. Not part of
+  the writer's debounce key.
 - ``DWELL.openLoopUT`` / ``DWELL.closeLoopUT`` (decision 4) - the dwell's own
   interval on the RECORDED clock, which is the only clock a loiter cut lives on, so
   RC-CUT's containment clause becomes evaluable.
@@ -415,10 +422,10 @@ RATIFIED_TOLERANCES: Dict[str, float] = {
     "GhostTrajectoryPolylineRenderer.BridgeMergeSampleCount": 60.0,
     # :1670 (45 degrees in radians)
     "GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians": 0.7853981633974483,
-    # :1699 (5 degrees in radians)
-    "GhostTrajectoryPolylineRenderer.BridgeMinAngleRadians": 0.08726646259971647,
-    # :1713 (0.5 degrees in radians)
-    "GhostTrajectoryPolylineRenderer.BridgeChordMinAngleRadians": 0.008726646259971648,
+    # BridgeMeetFloorRadians (0.1 degrees in radians; replaced the 5 deg merge-slice
+    # floor and the 0.5 deg chord floor when the bridge became one smooth curve,
+    # todo MAP-SEAM-BRIDGE-SMOOTH-CURVES)
+    "GhostTrajectoryPolylineRenderer.BridgeMeetFloorRadians": 0.0017453292519943296,
     # :1677
     "GhostTrajectoryPolylineRenderer.BridgeMaxSeamGapSeconds": 120.0,
     # :1685
@@ -904,6 +911,10 @@ class Dwell:
     marker_traced_path: Optional[bool] = None
     marker_polyline: Optional[bool] = None
     marker_icon_suppressed: Optional[bool] = None
+    # Additive DWELL key `iconMode` (map icons step 6b): the ghost's placement mode of the same
+    # sample as the marker triple - conic / placed / fallback / hidden / none, None on a manifest
+    # written before the key existed. `placed` = stock's icon drawn at the record pose.
+    icon_mode: Optional[str] = None
     anomaly_echoes: Tuple[Tuple[str, int], ...] = ()
     truncated: bool = False
     is_open: bool = False
@@ -977,6 +988,10 @@ class ClockEvent:
     # kinds that measure one. `descent-phase` carries the RESOLVED descent head UT
     # there. NaN = the key was absent = not measured, never "measured zero".
     detail_d: float = NAN
+    # The OPTIONAL fifth numeric slot. `descent-phase` carries the capture shift its
+    # triggerUT / entryUT were timed off (the window's APPLIED shift on a parking-path
+    # unit). NaN = absent, and RC-DESCENT leg 2 then uses the plan unit's build shift.
+    detail_e: float = NAN
 
 
 @dataclass(frozen=True)
@@ -1124,6 +1139,7 @@ def _parse_dwell(node: saveparse.SfsNode, is_open: bool) -> Dwell:
         marker_traced_path=_flag(node, "markerTracedPath"),
         marker_polyline=_flag(node, "markerPolyline"),
         marker_icon_suppressed=_flag(node, "markerIconSuppressed"),
+        icon_mode=node.value("iconMode"),
         anomaly_echoes=echoes,
         truncated=bool(_flag(node, "truncated", False)),
         is_open=is_open)
@@ -1358,7 +1374,8 @@ def parse_render_manifest(text: Optional[str]) -> ManifestSnapshot:
                     ut=_num(child, "ut"),
                     detail_a=_num(child, "detailA"), detail_b=_num(child, "detailB"),
                     detail_c=_num(child, "detailC"), detail_s=_text(child, "detailS"),
-                    detail_d=_num(child, "detailD")))
+                    detail_d=_num(child, "detailD"),
+                    detail_e=_num(child, "detailE")))
             elif name == "LINE_BRANCH":
                 line_branches.append(LineBranch(
                     pid=_int(child, "pid"), rec_id=_text(child, "recId"),
@@ -3158,15 +3175,21 @@ def _rule_descent(ctx: _Ctx) -> None:
             ctx.uneval(UNEVAL_DESCENT_PRIMITIVES_ABSENT)
             continue
         t_rot = unit.destination_body_rotation_period_seconds
+        # The capture shift this window was timed off: the event's own detailE when the
+        # writer stamped one (a parking-path unit applies each window's own shift, 0 on a
+        # window that fell back faithful), else the plan unit's one build shift (older
+        # manifests, and units whose every window applies the build value).
+        capture_shift = (e.detail_e if _finite(e.detail_e)
+                         else unit.capture_shift_seconds)
         needed = (unit.phase_anchor_ut, unit.cadence_seconds, unit.span_start_ut,
-                  unit.recorded_deorbit_ut, t_rot, unit.capture_shift_seconds)
+                  unit.recorded_deorbit_ut, t_rot, capture_shift)
         if not all(_finite(v) for v in needed) or t_rot <= 0.0:
             ctx.uneval(UNEVAL_DESCENT_PRIMITIVES_ABSENT)
             continue
         _conic, entry_ut, trigger_ut = compute_descent_timing(
             int(e.cycle_index), unit.phase_anchor_ut, unit.cadence_seconds,
             unit.span_start_ut, unit.recorded_deorbit_ut, t_rot,
-            unit.capture_shift_seconds, unit.loiter_cuts)
+            capture_shift, unit.loiter_cuts)
         if _finite(e.detail_a) and _finite(trigger_ut):
             if abs(e.detail_a - trigger_ut) > CLOCK_RECOMPUTE_TOLERANCE_SECONDS:
                 ctx.add(RULE_DESCENT, LEVEL_FAIL,
@@ -3444,6 +3467,18 @@ def _rule_route(ctx: _Ctx) -> None:
 # --- RC-OWN -----------------------------------------------------------------
 
 
+#: The DWELL `iconMode` token of a Placed ghost (`GhostIconPlacement.ModeTokenPlaced`,
+#: `Source/Parsek/Ghost/GhostIconPlacement.cs`; pinned by a source-sync cell).
+ICON_MODE_PLACED = "placed"
+
+
+def is_placed_icon_mode(icon_mode: Optional[str]) -> bool:
+    """True when a dwell's sampled placement mode is Placed: stock's icon is drawn at the
+    record pose with no Parsek marker, which RC-OWN must not read as a blank icon. A
+    manifest without the key (None) keeps the old reading."""
+    return isinstance(icon_mode, str) and icon_mode.strip() == ICON_MODE_PLACED
+
+
 def _rule_own(ctx: _Ctx) -> None:
     """One treatment per pid per instant, ownership conservation both
     directions, and the (WARN-capped) marker half."""
@@ -3515,6 +3550,7 @@ def _rule_own(ctx: _Ctx) -> None:
     publish_no_draw = 0
     publish_exempt_protoless = 0
     publish_exempt_stockconic = 0
+    own_placed_icon = 0
     owned_intervals: Dict[str, List[Tuple[float, float]]] = {}
     for ch in snap.ownership_changes:
         ctx.unknown_token(
@@ -3591,6 +3627,10 @@ def _rule_own(ctx: _Ctx) -> None:
                     "published ownership interval %r" % (d.open_ut, d.close_ut, spans))
         if d.marker_decision is None:
             ctx.uneval(UNEVAL_MARKER_DECISION_ABSENT)
+        elif d.marker_decision is False and is_placed_icon_mode(d.icon_mode):
+            # Map icons step 6b: a Placed ghost shows stock's icon at the pose the placement
+            # pass wrote, so no Parsek marker is the intended state, not a blank icon.
+            own_placed_icon += 1
         elif d.marker_decision is False and d.marker_icon_suppressed is not True:
             # WARN-capped by the design's stated blind spot: IMGUI marker records
             # are DECISION-ONLY (no truth read) until V6's post-OnGUI reconcile.
@@ -3602,6 +3642,7 @@ def _rule_own(ctx: _Ctx) -> None:
     ctx.metrics["ownPublishWithoutDraw"] = publish_no_draw
     ctx.metrics["ownPublishExemptProtoless"] = publish_exempt_protoless
     ctx.metrics["ownPublishExemptStockConic"] = publish_exempt_stockconic
+    ctx.metrics["ownPlacedIconDwells"] = own_placed_icon
 
 
 # --- RC-WARP ----------------------------------------------------------------

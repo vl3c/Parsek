@@ -517,6 +517,7 @@ namespace Parsek
             if (disposition == TrackSectionCloseDisposition.DiscardPayloadFree)
             {
                 trackSectionActive = false;
+                NoteForeignAnchorIfSectionPersisted(persisted: false);
                 ParsekLog.Verbose("Recorder",
                     "TrackSection discarded (payload-free: no frames, bodyFixedFrames or checkpoints): " +
                     $"env={currentTrackSection.environment} ref={currentTrackSection.referenceFrame} " +
@@ -574,6 +575,7 @@ namespace Parsek
             if (disposition == TrackSectionCloseDisposition.DiscardSeedOnlyRelativeTransient)
             {
                 trackSectionActive = false;
+                NoteForeignAnchorIfSectionPersisted(persisted: false);
                 ParsekLog.Verbose("Recorder",
                     $"TrackSection discarded (seed-only Relative transient, frames={frameCount} " +
                     $"duration={sectionDuration.ToString("F4", CultureInfo.InvariantCulture)}s): " +
@@ -584,6 +586,7 @@ namespace Parsek
 
             TrackSections.Add(currentTrackSection);
             trackSectionActive = false;
+            NoteForeignAnchorIfSectionPersisted(persisted: true);
             ParsekLog.Info("Recorder",
                 $"TrackSection closed: env={currentTrackSection.environment} ref={currentTrackSection.referenceFrame} " +
                 $"frames={frameCount} checkpoints={checkpointCount} " +
@@ -685,10 +688,59 @@ namespace Parsek
             if (currentTrackSection.referenceFrame != ReferenceFrame.OrbitalCheckpoint) return;
             if (currentTrackSection.checkpoints == null) return;
 
-            currentTrackSection.checkpoints.Add(segment);
+            // A save mid-rails closes the open checkpoint section and opens a new one
+            // (CheckpointOpenTrackSectionForSerialization) while the rails segment stays
+            // open with its original start. The section keeps only its own span of it; the
+            // span before belongs to the earlier section, which the checkpoint bridge fills
+            // from the flat list (todo ORBIT-SEGMENT-DUPLICATE-RAILS-SPAN).
+            CheckpointSegmentClip clip = ClipCheckpointSegmentToSectionStart(
+                segment, currentTrackSection.startUT, out OrbitSegment sectionSegment);
+            if (clip == CheckpointSegmentClip.EndsBeforeSection)
+            {
+                ParsekLog.Verbose("Recorder",
+                    "Orbit segment not added to TrackSection checkpoints: it ends at the section start " +
+                    $"(segment UT={segment.startUT.ToString("F2", CultureInfo.InvariantCulture)}-" +
+                    $"{segment.endUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                    $"sectionStartUT={currentTrackSection.startUT.ToString("F2", CultureInfo.InvariantCulture)})");
+                return;
+            }
+
+            currentTrackSection.checkpoints.Add(sectionSegment);
             ParsekLog.Verbose("Recorder",
-                $"Orbit segment added to TrackSection checkpoints: body={segment.bodyName} " +
-                $"UT={segment.startUT.ToString("F2", CultureInfo.InvariantCulture)}-{segment.endUT.ToString("F2", CultureInfo.InvariantCulture)}");
+                $"Orbit segment added to TrackSection checkpoints: body={sectionSegment.bodyName} " +
+                $"UT={sectionSegment.startUT.ToString("F2", CultureInfo.InvariantCulture)}-{sectionSegment.endUT.ToString("F2", CultureInfo.InvariantCulture)}" +
+                (clip == CheckpointSegmentClip.ClippedToSectionStart
+                    ? $" (clipped from startUT={segment.startUT.ToString("F2", CultureInfo.InvariantCulture)} to the section start)"
+                    : ""));
+        }
+
+        /// <summary>How a closed rails segment fits the checkpoint section it is added to.</summary>
+        internal enum CheckpointSegmentClip
+        {
+            Unchanged,
+            ClippedToSectionStart,
+            EndsBeforeSection,
+        }
+
+        /// <summary>
+        /// Pure: the part of a closed rails segment that belongs to a checkpoint section
+        /// opened at <paramref name="sectionStartUT"/>. A segment that starts before the
+        /// section (the section was reopened mid-rails) keeps only the span from the section
+        /// start; one that ends at or before it has nothing in the section. The orbital
+        /// elements are unchanged: startUT is only the span bound.
+        /// </summary>
+        internal static CheckpointSegmentClip ClipCheckpointSegmentToSectionStart(
+            OrbitSegment segment, double sectionStartUT, out OrbitSegment sectionSegment)
+        {
+            const double tol = 1e-6;
+            sectionSegment = segment;
+            if (double.IsNaN(sectionStartUT) || double.IsInfinity(sectionStartUT)
+                || segment.startUT >= sectionStartUT - tol)
+                return CheckpointSegmentClip.Unchanged;
+            if (segment.endUT <= sectionStartUT + tol)
+                return CheckpointSegmentClip.EndsBeforeSection;
+            sectionSegment.startUT = sectionStartUT;
+            return CheckpointSegmentClip.ClippedToSectionStart;
         }
 
         /// <summary>
@@ -776,6 +828,9 @@ namespace Parsek
             TrajectoryPoint? boundaryPoint = GetLastTrackSectionFrame();
             TrajectoryPoint? absoluteBoundaryPoint = GetLastTrackSectionBodyFixedFrame();
 
+            if (currentRef == ReferenceFrame.OrbitalCheckpoint && isOnRails)
+                SplitOpenRailsSegmentForSerialization(ut);
+
             CloseCurrentTrackSection(ut);
             StartNewTrackSection(currentEnv, currentRef, ut, currentSource);
 
@@ -795,6 +850,66 @@ namespace Parsek
                 $"Serialization checkpoint: env={currentEnv} ref={currentRef} " +
                 $"source={currentSource} at UT={ut.ToString("F2", CultureInfo.InvariantCulture)}");
         }
+
+        /// <summary>
+        /// A save while the recorded vessel is on rails: the open rails segment is not in
+        /// <see cref="OrbitSegments"/> until it closes, so the save would carry the checkpoint
+        /// section it closes with no orbit, and a load of that save restarts the recorder at
+        /// the load UT, leaving the span uncovered for good (todo
+        /// ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP). The segment is closed at the save UT
+        /// into the section being closed and reopened at the save UT with the same elements
+        /// (with no recorded spin, playback reads the attitude from the orbital frame at each
+        /// UT, so startUT is only the span bound), so the save holds the span and the live
+        /// recorder goes on exactly as before. A segment opened at the save UT has no span and
+        /// is kept, and so is a spin-forward segment, whose attitude is decoded from its start.
+        /// </summary>
+        private void SplitOpenRailsSegmentForSerialization(double ut)
+        {
+            const double tol = 1e-6;
+            OrbitSegment closed = currentOrbitSegment;
+            if (double.IsNaN(ut) || double.IsInfinity(ut) || !(ut > closed.startUT + tol))
+            {
+                ParsekLog.Verbose("Recorder",
+                    "Serialization checkpoint: open rails segment kept whole (no span before the save) " +
+                    $"segmentStartUT={closed.startUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                    $"saveUT={ut.ToString("F2", CultureInfo.InvariantCulture)}");
+                return;
+            }
+
+            // A spin-forward segment (PersistentRotation, recorded angular velocity) is
+            // decoded from its own start: playback rebuilds the attitude at startUT from
+            // orbitalFrameRotation and turns it by the spin since then, so a reopened half
+            // carrying the go-on-rails rotation would snap back at the save. Kept whole
+            // (the save keeps the earlier gap for it; residue in the todo entry).
+            if (closed.angularVelocity.sqrMagnitude > 0f)
+            {
+                ParsekLog.Verbose("Recorder",
+                    "Serialization checkpoint: open rails segment kept whole (spin-forward segment) " +
+                    $"segmentStartUT={closed.startUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                    $"saveUT={ut.ToString("F2", CultureInfo.InvariantCulture)}");
+                return;
+            }
+
+            closed.endUT = ut;
+            OrbitSegments.Add(closed);
+            AddOrbitSegmentToCurrentTrackSection(closed);
+            currentOrbitSegment.startUT = ut;
+            // A time-jump re-captured segment is still the one the go-off-rails closes:
+            // its boundary-gap line keys on the open segment's start.
+            if (!double.IsNaN(timeJumpRecaptureStartUT)
+                && Math.Abs(timeJumpRecaptureStartUT - closed.startUT) <= tol)
+                timeJumpRecaptureStartUT = ut;
+            ParsekLog.Info("Recorder",
+                "Serialization checkpoint: open rails segment split at the save " +
+                $"body={closed.bodyName} " +
+                $"UT={closed.startUT.ToString("F2", CultureInfo.InvariantCulture)}-" +
+                $"{ut.ToString("F2", CultureInfo.InvariantCulture)} saved, reopened at " +
+                $"{ut.ToString("F2", CultureInfo.InvariantCulture)}");
+        }
+
+        /// <summary>Test seam: the open rails segment's start (NaN when off rails).</summary>
+        internal double OpenRailsSegmentStartUTForTesting =>
+            isOnRails ? currentOrbitSegment.startUT : double.NaN;
 
         #endregion
 

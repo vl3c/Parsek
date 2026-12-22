@@ -345,6 +345,116 @@ namespace Parsek.Tests
             return hits;
         }
 
+        // ----- drawn window rects (the flight map marker pass reads them) -----
+
+        [Fact]
+        public void ScaledRectToPhysical_MultipliesEveryEdgeByTheScale()
+        {
+            Assert.Equal(new Rect(300f, 150f, 450f, 600f),
+                ParsekUiScale.ScaledRectToPhysical(new Rect(200f, 100f, 300f, 400f), 1.5f));
+            Assert.Equal(new Rect(200f, 100f, 300f, 400f),
+                ParsekUiScale.ScaledRectToPhysical(new Rect(200f, 100f, 300f, 400f), 1f));
+            Assert.Equal(new Rect(200f, 100f, 300f, 400f),
+                ParsekUiScale.ScaledRectToPhysical(new Rect(200f, 100f, 300f, 400f), 0f));
+        }
+
+        [Theory]
+        [InlineData(100, 100, 250f, 250f, true)]     // drawn this frame, inside
+        [InlineData(99, 100, 250f, 250f, true)]      // last frame's Repaint
+        [InlineData(98, 100, 250f, 250f, true)]      // one frame of slack
+        [InlineData(97, 100, 250f, 250f, false)]     // closed or not drawn: aged out
+        [InlineData(101, 100, 250f, 250f, false)]    // a frame from the future reads as absent
+        [InlineData(100, 100, 50f, 250f, false)]     // outside
+        public void IsPointOverRecentlyDrawnWindow_RecentAndInsideOnly(
+            int drawFrame, int currentFrame, float x, float y, bool expected)
+        {
+            Assert.Equal(expected, ParsekUiScale.IsPointOverRecentlyDrawnWindow(
+                new Rect(200f, 200f, 100f, 100f), drawFrame, currentFrame, new Vector2(x, y)));
+        }
+
+        [Fact]
+        public void IsPointOverRecentlyDrawnWindow_ZeroSizedRectNeverCovers()
+        {
+            Assert.False(ParsekUiScale.IsPointOverRecentlyDrawnWindow(
+                new Rect(200f, 200f, 100f, 0f), 100, 100, new Vector2(200f, 200f)));
+        }
+
+        [Fact]
+        public void DrawnWindowIdAt_HitTestsInPhysicalPixelsAtTheWindowsScale()
+        {
+            // A window at scaled rect (200,100) 300x400 drawn at 1.5x covers physical
+            // (300,150)-(750,750): a press at physical (700,700) is over it, though the
+            // scaled rect alone would not contain that point.
+            ParsekUiScale.NoteDrawnWindowRect(7, new Rect(200f, 100f, 300f, 400f), 1.5f, 50);
+            Assert.Equal(7, ParsekUiScale.DrawnWindowIdAt(new Vector2(700f, 700f), 50));
+            Assert.Equal(-1, ParsekUiScale.DrawnWindowIdAt(new Vector2(250f, 120f), 50));
+            Assert.Equal(-1, ParsekUiScale.DrawnWindowIdAt(new Vector2(700f, 700f), 53));
+
+            // A redraw replaces the window's rect.
+            ParsekUiScale.NoteDrawnWindowRect(7, new Rect(0f, 0f, 10f, 10f), 1f, 51);
+            Assert.Equal(-1, ParsekUiScale.DrawnWindowIdAt(new Vector2(700f, 700f), 51));
+            Assert.Equal(7, ParsekUiScale.DrawnWindowIdAt(new Vector2(5f, 5f), 51));
+
+            ParsekUiScale.ResetForTesting();
+            Assert.Equal(-1, ParsekUiScale.DrawnWindowIdAt(new Vector2(5f, 5f), 51));
+        }
+
+        [Fact]
+        public void ReleaseClickThroughLock_NothingNoted_ReleasesNothing()
+        {
+            Assert.False(ParsekUiScale.ReleaseClickThroughLock(42, "test"));
+            Assert.Null(ParsekUiScale.ClickThroughTitleForTesting(42));
+        }
+
+        [Fact]
+        public void ReleaseClickThroughLock_NotedTitle_IsForgottenAfterRelease()
+        {
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            ParsekUiScale.NoteClickThroughDrawForTesting(42, "Parsek - Missions", 10);
+            Assert.Equal("Parsek - Missions", ParsekUiScale.ClickThroughTitleForTesting(42));
+
+            // ClickThroughBlocker holds no record of window 42 here, so nothing is destroyed,
+            // and the window is not tried again. Its internal members still resolve (no
+            // "record not released" warning), so the shipped ClickThroughBlocker keeps the
+            // shape the release reflects over.
+            Assert.False(ParsekUiScale.ReleaseClickThroughLock(42, "test"));
+            Assert.Null(ParsekUiScale.ClickThroughTitleForTesting(42));
+            Assert.DoesNotContain(lines, l => l.Contains("ClickThroughBlocker window lock released"));
+            Assert.DoesNotContain(lines, l => l.Contains("window record not released"));
+        }
+
+        [Fact]
+        public void ClickThroughWindowLock_IsNotedAtEveryScaleOneDraw_AndFreedBySweepAndSeamClose()
+        {
+            string scale = SourceScanText.StripCommentsAndMaskLiterals(
+                File.ReadAllText(Path.Combine(SourceRoot(), "UI", "ParsekUiScale.cs")));
+            int ctb = scale.IndexOf("ClickThruBlocker.GUILayoutWindow(", StringComparison.Ordinal);
+            int note = scale.IndexOf("NoteClickThroughDraw(id, title);", StringComparison.Ordinal);
+            Assert.True(ctb > 0 && note > ctb, "the scale-1 draw must note its ClickThroughBlocker title");
+            int sweep = scale.IndexOf("internal static void SweepStaleLocks()", StringComparison.Ordinal);
+            int sweepRelease = scale.IndexOf("ReleaseClickThroughLock(stale[i], ", sweep, StringComparison.Ordinal);
+            int nextMember = scale.IndexOf("internal static void ReleaseAllScaledLocks(", sweep, StringComparison.Ordinal);
+            Assert.True(sweep > 0 && sweepRelease > sweep && sweepRelease < nextMember,
+                "the stale sweep must free ClickThroughBlocker's lock of a window no longer drawn");
+
+            string seam = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(
+                Path.Combine(SourceRoot(), "TestCommands", "ParsekTestCommandAddon.UiAction.cs")));
+            Assert.Contains("ParsekUiScale.ReleaseClickThroughLock(handle.GetWindowId(), ", seam);
+        }
+
+        [Fact]
+        public void Window_RecordsItsRepaintRect()
+        {
+            string src = SourceScanText.StripCommentsAndMaskLiterals(
+                File.ReadAllText(Path.Combine(SourceRoot(), "UI", "ParsekUiScale.cs")));
+            int window = src.IndexOf("internal static Rect Window(", StringComparison.Ordinal);
+            Assert.True(window >= 0);
+            int note = src.IndexOf("NoteDrawnWindowRect(id, placed, scale, frame);", window, StringComparison.Ordinal);
+            int ret = src.IndexOf("return placed;", window, StringComparison.Ordinal);
+            Assert.True(note > window && ret > note, "every Parsek window must record the rect it drew");
+        }
+
         private static string SourceRoot()
         {
             string dir = AppContext.BaseDirectory;

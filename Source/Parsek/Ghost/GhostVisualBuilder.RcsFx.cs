@@ -21,7 +21,8 @@ namespace Parsek
             ref FloatCurve speedCurve)
         {
             ConfigNode[] mmpNodes = effectGroup.GetNodes("MODEL_MULTI_PARTICLE_PERSIST");
-            if (mmpNodes.Length == 0)
+            bool stockNodes = mmpNodes.Length == 0;
+            if (stockNodes)
                 mmpNodes = effectGroup.GetNodes("MODEL_MULTI_PARTICLE");
 
             for (int mp = 0; mp < mmpNodes.Length; mp++)
@@ -34,7 +35,11 @@ namespace Parsek
                     Vector3 localScale = Vector3.one;
                     Quaternion localRotation = Quaternion.identity;
                     Vector3 parsedVector;
-                    if (TryParseVector3(mmpNodes[mp].GetValue("localOffset"), out parsedVector))
+                    // Stock ModelMultiParticleFX reads localPosition; it has no localOffset key.
+                    string rawOffset = mmpNodes[mp].GetValue("localPosition");
+                    if (string.IsNullOrEmpty(rawOffset) && !stockNodes)
+                        rawOffset = mmpNodes[mp].GetValue("localOffset");
+                    if (TryParseVector3(rawOffset, out parsedVector))
                         localOffset = parsedVector;
                     if (TryParseVector3(mmpNodes[mp].GetValue("localScale"), out parsedVector))
                         localScale = parsedVector;
@@ -46,7 +51,11 @@ namespace Parsek
                         modelName = modelName ?? "",
                         localOffset = localOffset,
                         localRotation = localRotation,
-                        localScale = localScale
+                        localScale = localScale,
+                        stockNested = stockNodes,
+                        curves = stockNodes
+                            ? GhostEngineFxCurves.ForNode("MODEL_MULTI_PARTICLE", mmpNodes[mp])
+                            : null
                     });
 
                     if (emissionCurve == null)
@@ -221,6 +230,11 @@ namespace Parsek
 
                 info.emissionCurve = emissionCurve;
                 info.speedCurve = speedCurve;
+                CountRcsNozzles(prefab, rcs, modelRoot, selectedVariantGameObjects, info);
+                // The recorded nozzle mask is usable only when every FX transform of every definition
+                // is a stock nozzle's emitter (no mixing of mapped and unmapped puffs in a block).
+                bool maskUsable = true;
+                int mappedDefinitions = 0;
 
                 for (int f = 0; f < fxDefinitions.Count; f++)
                 {
@@ -231,9 +245,28 @@ namespace Parsek
                     // directly). If a thrusterTransforms-based path is added in the future,
                     // it would also need variant filtering here.
                     var fxTransforms = FindTransformsRecursive(prefab.transform, transformName);
+                    // The unfiltered walk keeps each transform's thruster index (RcsParticleThruster).
+                    List<Transform> allFxTransforms = fxTransforms;
+                    if (fxTransforms.Count > 0)
+                    {
+                        mappedDefinitions++;
+                        Transform[] modelFxTransforms = prefab.FindModelTransforms(transformName);
+                        for (int t = 0; t < fxTransforms.Count; t++)
+                        {
+                            int modelIndex = modelFxTransforms != null
+                                ? System.Array.IndexOf(modelFxTransforms, fxTransforms[t])
+                                : -1;
+                            if (!GhostEngineFxPower.IsRcsFxNozzleMapped(t, modelIndex, info.recordedNozzles))
+                            {
+                                maskUsable = false;
+                                break;
+                            }
+                        }
+                    }
                     // #242c: exclude transforms under disabled variant GameObjects
                     if (selectedVariantGameObjects != null && selectedVariantGameObjects.Count > 0)
                     {
+                        allFxTransforms = new List<Transform>(fxTransforms);
                         int preFilter = fxTransforms.Count;
                         fxTransforms.RemoveAll(t =>
                             !IsRendererEnabledByVariantRule(
@@ -280,9 +313,21 @@ namespace Parsek
                                 fxInstance.transform.SetParent(ghostFxParent, false);
                                 fxInstance.transform.localPosition = fxDefinitions[f].localOffset;
                                 fxInstance.transform.localRotation = fxDefinitions[f].localRotation;
-                                fxInstance.transform.localScale = fxDefinitions[f].localScale;
+                                fxInstance.transform.localScale = fxDefinitions[f].stockNested
+                                    ? NestedModelFxScale(fxPrefab.transform.localScale,
+                                        allFxTransforms[0].lossyScale, srcFxTransform.lossyScale,
+                                        srcFxTransform == allFxTransforms[0], fxDefinitions[f].localScale)
+                                    : fxDefinitions[f].localScale;
 
+                                int nozzleIndex = allFxTransforms.IndexOf(srcFxTransform);
+                                int emittersBefore = info.kspEmitters.Count;
                                 StripKspFxControllers(fxInstance, info.kspEmitters);
+                                for (int e = emittersBefore; e < info.kspEmitters.Count; e++)
+                                    info.kspEmitterNozzles.Add(nozzleIndex);
+                                int rulesBefore = info.fxRules.Count;
+                                AddRcsFxRule(info, fxInstance, fxDefinitions[f].curves);
+                                for (int r2 = rulesBefore; r2 < info.fxRules.Count; r2++)
+                                    info.fxRuleNozzles.Add(nozzleIndex);
 
                                 // Configure ALL particle systems in the FX hierarchy (not just the first).
                                 // KSP RCS FX models have multiple child systems (plume + glow/smoke).
@@ -312,6 +357,13 @@ namespace Parsek
                                         psRenderer.enabled = raiseRcsVisualOnly;
 
                                     info.particleSystems.Add(ps);
+                                    info.particleThrusters.Add(new RcsParticleThruster
+                                    {
+                                        transformName = transformName,
+                                        thrusterIndex = allFxTransforms.IndexOf(srcFxTransform),
+                                    });
+                                    if (nozzleIndex >= 0 && nozzleIndex < RcsNozzleMask.MaxNozzles)
+                                        info.mappedNozzleMask |= 1 << nozzleIndex;
                                 }
                                 if (allPs.Length > 0)
                                 {
@@ -337,6 +389,16 @@ namespace Parsek
 
                 if (info.particleSystems.Count > 0)
                 {
+                    info.maskUsable = maskUsable && mappedDefinitions > 0
+                        && info.kspEmitterNozzles.Count == info.kspEmitters.Count
+                        && info.fxRuleNozzles.Count == info.fxRules.Count;
+                    ParsekLog.VerboseRateLimited("GhostVisual", $"rcs-nozzle-map-{partName}-{moduleIndex}",
+                        $"RCS '{partName}' midx={moduleIndex}: nozzle mask " +
+                        (info.maskUsable ? "usable" : "ignored") +
+                        $" thrusterTransform='{rcs.thrusterTransformName}' nozzles={info.recordedNozzles} " +
+                        $"mapped={FlightRecorder.FormatRcsNozzleMask(info.mappedNozzleMask)} " +
+                        $"systems={info.particleSystems.Count} emitters={info.kspEmitters.Count} rules={info.fxRules.Count}",
+                        60.0);
                     result.Add(info);
                 }
             }
@@ -349,9 +411,83 @@ namespace Parsek
                 CaptureFxMagnitudeBaselines(
                     result[i].kspEmitters, result[i].particleSystems, result[i].particleBaselines,
                     partName, result[i].moduleIndex);
+                MarkStockRuledRcsFx(result[i], partName);
             }
 
             return result.Count > 0 ? result : null;
+        }
+
+        /// <summary>
+        /// The nozzles the recorded power is the mean over (stock's <c>thrusterTransforms</c> walk,
+        /// other part variants' included) and those the selected variant leaves active.
+        /// </summary>
+        private static void CountRcsNozzles(
+            Part prefab, ModuleRCS rcs, Transform modelRoot,
+            Dictionary<string, bool> selectedVariantGameObjects, RcsGhostInfo info)
+        {
+            Transform[] nozzles = prefab.FindModelTransforms(rcs.thrusterTransformName);
+            if (nozzles == null || nozzles.Length == 0) return;
+            int active = nozzles.Length;
+            if (selectedVariantGameObjects != null && selectedVariantGameObjects.Count > 0)
+                for (int i = 0; i < nozzles.Length; i++)
+                    if (!IsRendererEnabledByVariantRule(
+                            nozzles[i], modelRoot, selectedVariantGameObjects, out _, out _))
+                        active--;
+            info.recordedNozzles = nozzles.Length;
+            info.activeNozzles = active > 0 ? active : nozzles.Length;
+        }
+
+        /// <summary>
+        /// The rule of one nozzle's model instance: stock drives the first <c>KSPParticleEmitter</c>
+        /// of the model. None without the node's stock curves (a SmokeScreen node).
+        /// </summary>
+        private static void AddRcsFxRule(RcsGhostInfo info, GameObject fxInstance, GhostEngineFxCurves curves)
+        {
+            KSPParticleEmitter emitter = curves != null
+                ? fxInstance.GetComponentInChildren<KSPParticleEmitter>(true)
+                : null;
+            if (emitter == null) return;
+            info.fxRules.Add(new GhostEngineFxRule
+            {
+                kind = GhostEngineFxRuleKind.ModelEmitter,
+                curves = curves,
+                emitter = emitter,
+                minEmission = emitter.minEmission,
+                maxEmission = emitter.maxEmission,
+                minEnergy = emitter.minEnergy,
+                maxEnergy = emitter.maxEnergy,
+                localVelocity = emitter.localVelocity,
+            });
+        }
+
+        /// <summary>
+        /// Takes every emitter a stock rule drives, and its particle system, out of the S1 ratio,
+        /// which would write over it.
+        /// </summary>
+        private static void MarkStockRuledRcsFx(RcsGhostInfo info, string partName)
+        {
+            for (int r = 0; r < info.fxRules.Count; r++)
+            {
+                KSPParticleEmitter emitter = info.fxRules[r].emitter;
+                for (int e = 0; e < info.kspEmitters.Count; e++)
+                {
+                    KspEmitterRef emitterRef = info.kspEmitters[e];
+                    if (emitterRef.emitter != emitter) continue;
+                    emitterRef.stockRuled = true;
+                    info.kspEmitters[e] = emitterRef;
+                }
+                ParticleSystem ruled = emitter.GetComponent<ParticleSystem>();
+                for (int s = 0; s < info.particleBaselines.Count && s < info.particleSystems.Count; s++)
+                {
+                    if (ruled == null || info.particleSystems[s] != ruled) continue;
+                    GhostFxMagnitudeBaseline baseline = info.particleBaselines[s];
+                    baseline.stockRuled = true;
+                    info.particleBaselines[s] = baseline;
+                }
+            }
+            ParsekLog.VerboseRateLimited("GhostVisual", $"rcs-stock-rules-{partName}-{info.moduleIndex}",
+                $"RCS '{partName}' midx={info.moduleIndex}: {info.fxRules.Count} of {info.particleSystems.Count} " +
+                $"particle systems follow stock's power rule, nozzles={info.activeNozzles}/{info.recordedNozzles}", 60.0);
         }
     }
 }

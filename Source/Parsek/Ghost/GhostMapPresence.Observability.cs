@@ -20,7 +20,7 @@ namespace Parsek
             public int mapObjectMissing;
             public int orbitRendererMissing;
             public int orbitRendererDisabled;
-            public int drawIconsNotAll;
+            public int drawIconsNone;
             public int iconSuppressed;
         }
 
@@ -89,6 +89,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The recording-index ghost map vessel, for the seam's map Watch entry
+        /// (<c>FarWatch op=start via=map</c>, design-far-watch.md 12.2). False when none is bound.
+        /// </summary>
+        internal static bool TryGetGhostMapVesselForRecording(int recordingIndex, out Vessel vessel)
+        {
+            if (vesselsByRecordingIndex.TryGetValue(recordingIndex, out vessel) && vessel != null)
+                return true;
+            vessel = null;
+            return false;
+        }
+
+        /// <summary>
         /// Emit the per-tick lifecycle summary line and reset the counters.
         /// Called from the two map-presence drivers
         /// (<see cref="UpdateTrackingStationGhostLifecycle"/> and
@@ -136,7 +148,7 @@ namespace Parsek
                 "lifecycle-summary: scope={0} vesselsTracked={1} recordingTracked={2} chainTracked={3} " +
                 "created={4} destroyed={5} updated={6} currentUT={7:F1} scene={8} " +
                 "mapVisibility[mapObjMissing={9} orbitRendererMissing={10} orbitRendererDisabled={11} " +
-                "drawIconsNotAll={12} iconSuppressed={13}]",
+                "drawIconsNone={12} iconSuppressed={13}]",
                 scope ?? "(unspecified)",
                 visibility.uniqueTracked,
                 visibility.recordingTracked,
@@ -149,7 +161,7 @@ namespace Parsek
                 visibility.mapObjectMissing,
                 visibility.orbitRendererMissing,
                 visibility.orbitRendererDisabled,
-                visibility.drawIconsNotAll,
+                visibility.drawIconsNone,
                 visibility.iconSuppressed);
         }
 
@@ -170,8 +182,8 @@ namespace Parsek
                 visibilityReason = "orbit-renderer-disabled";
             else if (rendererForceEnabled)
                 visibilityReason = "renderer-force-enabled";
-            else if (!string.Equals(drawIcons, OrbitRendererBase.DrawIcons.ALL.ToString(), StringComparison.Ordinal))
-                visibilityReason = "draw-icons-not-all";
+            else if (string.Equals(drawIcons, OrbitRendererBase.DrawIcons.NONE.ToString(), StringComparison.Ordinal))
+                visibilityReason = "draw-icons-none";
             else if (nativeIconSuppressed)
                 visibilityReason = "native-icon-suppressed";
             else
@@ -229,8 +241,8 @@ namespace Parsek
             {
                 if (!vessel.orbitRenderer.enabled)
                     counters.orbitRendererDisabled++;
-                if (vessel.orbitRenderer.drawIcons != OrbitRendererBase.DrawIcons.ALL)
-                    counters.drawIconsNotAll++;
+                if (vessel.orbitRenderer.drawIcons == OrbitRendererBase.DrawIcons.NONE)
+                    counters.drawIconsNone++;
             }
             if (pid != 0 && ghostsWithSuppressedIcon.Contains(pid))
                 counters.iconSuppressed++;

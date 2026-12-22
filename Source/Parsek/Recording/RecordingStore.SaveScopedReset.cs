@@ -12,6 +12,14 @@ namespace Parsek
         internal static string CommittedTreeRestoreAttemptReason =>
             CommittedTreeRestoreAttempt.CommittedTreeRestoreAttemptReason;
 
+        /// <summary>Forwarder to <see cref="CommittedTreeRestoreAttempt.CommittedTreeRestoreAttemptResumedRecordingId"/>.</summary>
+        internal static string CommittedTreeRestoreAttemptResumedRecordingId =>
+            CommittedTreeRestoreAttempt.CommittedTreeRestoreAttemptResumedRecordingId;
+
+        /// <summary>Forwarder to <see cref="CommittedTreeRestoreAttempt.CommittedTreeRestoreAttemptResumeUT"/>.</summary>
+        internal static double CommittedTreeRestoreAttemptResumeUT =>
+            CommittedTreeRestoreAttempt.CommittedTreeRestoreAttemptResumeUT;
+
         /// <summary>
         /// Production reset for a cold load (<c>ParsekScenario.ResetSaveScopedSessionState</c>,
         /// design-load-restores-the-save.md section 4.2). Forgets the save-scoped session
@@ -63,6 +71,8 @@ namespace Parsek
             InertRecordingTrees.ResetForLoad("save-scoped-reset");
             // Each recording carries its own auto-group key, which the cold load restores.
             RecordingGroupStore.ResetForSaveLoad();
+            // The first save after a Cold load deep-checks every recording's sidecars again.
+            SidecarVerifiedStamps.Clear();
             return pendingDropped;
         }
     }

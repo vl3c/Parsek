@@ -459,7 +459,10 @@ class KrpcMissionControl(MissionControl):
                  read_camera: bool = False,
                  read_science: bool = False,
                  read_vessel_name: bool = False,
-                 read_klaw: bool = False) -> None:
+                 read_klaw: bool = False,
+                 read_aircraft: bool = False,
+                 read_air_target: bool = False,
+                 read_depth: bool = False) -> None:
         self._use_mechjeb = use_mechjeb
         self._client_name = client_name
         # OPT-IN B-DOCK docking/rendezvous/transfer telemetry (design section 5.2).
@@ -513,6 +516,34 @@ class KrpcMissionControl(MissionControl):
         # the B11 flight-1 NodeExecutor defect, the B1 chute latch and the
         # EVA-4 ladder release.
         self._read_landing = bool(read_landing)
+        # OPT-IN aircraft telemetry (AIR-1): heading / roll / pitch off the local
+        # horizon (the vessel's surface frame) and latitude / longitude / surface
+        # speed off the body frame. OFF everywhere else so every other mission's
+        # read_snapshot stays byte-identical (the five fields keep their NaN UNREAD
+        # sentinels; the AIR machine refuses to stage on a dark channel). SEVEN extra
+        # RPCs per poll: a surface-frame Flight handle plus heading / roll / pitch on
+        # it, and latitude / longitude / speed on the body-frame handle already read.
+        self._read_aircraft = bool(read_aircraft)
+        self._warned_aircraft_read = False
+        # OPT-IN air-target telemetry (AIR-3): the WATCHED SIBLING's position relative
+        # to the active vessel in its surface frame and both vessels' part counts
+        # (_read_air_target). It reuses the handle the sibling sweep matched on the
+        # same poll, so it adds three RPCs (Vessel.Position, two Parts.All) and no
+        # second enumeration. OFF everywhere else so every other mission's
+        # read_snapshot stays byte-identical (NaN triple / -1 sentinels).
+        self._read_air_target = bool(read_air_target)
+        self._warned_air_target_read = False
+        # OPT-IN depth telemetry (the submarine kit's psub_dive): the altitude above
+        # SEA LEVEL (kRPC Flight.MeanAltitude; ``altitude`` is SurfaceAltitude, which
+        # under water is the height above the sea FLOOR), the terrain elevation under
+        # the vessel (Flight.Elevation, negative over the sea: the sea floor), the
+        # current stage number (Control.CurrentStage) and the active vessel's part
+        # count (len(Parts.All), the drop-confirmation signal). OFF everywhere else so
+        # every other mission's read_snapshot stays byte-identical (NaN / -1 / 0
+        # UNREAD sentinels, and every psub gate fails closed on them). FOUR extra RPCs
+        # per poll.
+        self._read_depth = bool(read_depth)
+        self._warned_depth_read = False
         # OPT-IN camera-mode telemetry (V1 map-dwell lane). OFF everywhere else
         # so every other mission's read_snapshot stays byte-identical
         # (camera_mode keeps its "" UNREAD sentinel, which fails the V1
@@ -678,6 +709,10 @@ class KrpcMissionControl(MissionControl):
         # means _read_sibling_situation returns the UNREAD pair without issuing an
         # RPC, so every mission that does not watch a sibling is untouched.
         self._sibling_watch_name: str = ""
+        # The handle the last sibling sweep matched (None when it matched nothing or
+        # did not run). Read only by _read_air_target on the SAME poll, never across
+        # polls: the watched vessel is created mid-flight by a split.
+        self._sibling_match = None
         self.client_version = ""
         self.server_version = ""
         # Native-warp service (Path A): built lazily on the first warp_to_ut
@@ -792,6 +827,7 @@ class KrpcMissionControl(MissionControl):
             transfer_amount = float("nan")
             monopropellant = float("nan")
             angular_velocity = float("nan")
+            target_angular_velocity = float("nan")
             sas_enabled = False
             rcs_enabled = False
             docking_ap_status = ""
@@ -824,6 +860,8 @@ class KrpcMissionControl(MissionControl):
                 # fault degrades to the sentinel and never trips the vessel-lost
                 # read-fail streak.
                 angular_velocity = self._read_angular_velocity(v)
+                if target_set:
+                    target_angular_velocity = self._read_target_angular_velocity(sc)
                 try:
                     sas_enabled = bool(control_handle.sas)
                 except Exception:
@@ -859,6 +897,36 @@ class KrpcMissionControl(MissionControl):
             # same fail-closed discipline as the chute and roster reads, and it never
             # counts toward the vessel-lost read-fail streak.
             sibling_situation, sibling_present = self._read_sibling_situation(sc)
+            # AIR TARGET channel (opt-in, AIR-3). Own try/except inside the helper with
+            # the NaN / -1 sentinels; never counts toward the vessel-lost read-fail
+            # streak.
+            air_target_rel = mlib.NAN3
+            air_target_parts = -1
+            own_parts = -1
+            if self._read_air_target:
+                air_target_rel, air_target_parts, own_parts = self._read_air_target_channel(v)
+            # DEPTH channel (opt-in, psub_dive). One try/except per surface; the
+            # UNREAD sentinel on a fault, one Warn per run naming the surface.
+            mean_altitude = float("nan")
+            sea_floor = float("nan")
+            current_stage = -1
+            if self._read_depth:
+                try:
+                    mean_altitude = float(flight_srf.mean_altitude)
+                    sea_floor = float(flight_srf.elevation)
+                except Exception as exc:
+                    self._warn_depth_read("Flight(body frame) mean_altitude/elevation", exc)
+                try:
+                    current_stage = int(control_handle.current_stage)
+                except Exception as exc:
+                    current_stage = -1
+                    self._warn_depth_read("Control.current_stage", exc)
+                if part_count <= 0:
+                    try:
+                        part_count = len(v.parts.all)
+                    except Exception as exc:
+                        part_count = 0
+                        self._warn_depth_read("Parts.All", exc)
             # MechJeb NodeExecutor.Enabled (opt-in, B11/B12). Own try/except with
             # the -1 UNREAD sentinel: an executor read fault must degrade to
             # fail-closed (no executor verdict is granted on a blind frame),
@@ -984,6 +1052,30 @@ class KrpcMissionControl(MissionControl):
                             "dwell and the phase flakes landed-never-stable. "
                             "Logged once per run."
                             % (type(exc).__name__, str(exc)[:160])))
+            # AIRCRAFT channel (opt-in, AIR-1). One try/except per surface; NaN on a
+            # fault, one Warn per run naming the surface that went dark.
+            heading = float("nan")
+            roll = float("nan")
+            latitude = float("nan")
+            longitude = float("nan")
+            surface_speed = float("nan")
+            if self._read_aircraft:
+                try:
+                    horizon = v.flight(v.surface_reference_frame)
+                    heading = float(horizon.heading)
+                    roll = float(horizon.roll)
+                    if not math.isfinite(surface_pitch):
+                        surface_pitch = float(horizon.pitch)
+                except Exception as exc:
+                    self._warn_aircraft_read("Flight(surface frame) heading/roll/pitch",
+                                             exc)
+                try:
+                    latitude = float(flight_srf.latitude)
+                    longitude = float(flight_srf.longitude)
+                    surface_speed = float(flight_srf.speed)
+                except Exception as exc:
+                    self._warn_aircraft_read("Flight(body frame) latitude/longitude/speed",
+                                             exc)
             # CAREER SCIENCE / RECOVERY channels (opt-in, science_bench_recover).
             # Two helpers, each with its own try/except and its own fail-closed
             # sentinels, because the two families answer different questions and
@@ -1096,6 +1188,7 @@ class KrpcMissionControl(MissionControl):
                 seam_command_payload=self._seam_command_payload,
                 # Prox-ops observability (flight-10): tumble / control / AP-status.
                 angular_velocity=angular_velocity,
+                target_angular_velocity=target_angular_velocity,
                 sas_enabled=sas_enabled,
                 rcs_enabled=rcs_enabled,
                 docking_ap_status=docking_ap_status,
@@ -1121,6 +1214,17 @@ class KrpcMissionControl(MissionControl):
                 # OBSERVED camera mode ("" = not read / read failed; fails the
                 # V1 staged-map-camera gate closed).
                 camera_mode=camera_mode,
+                # Aircraft channel (NaN unless read_aircraft; the AIR machine
+                # refuses to stage on a dark channel).
+                heading=heading,
+                roll=roll,
+                latitude=latitude,
+                longitude=longitude,
+                surface_speed=surface_speed,
+                # Air-target channel (NaN triple / -1 unless read_air_target).
+                air_target_rel_position=air_target_rel,
+                air_target_part_count=air_target_parts,
+                own_part_count=own_parts,
                 # OBSERVED active-vessel name ("" = not read / read failed; fails
                 # every launch-identity gate closed).
                 vessel_name=vessel_name,
@@ -1143,6 +1247,11 @@ class KrpcMissionControl(MissionControl):
                 vessel_mass=vessel_mass,
                 atmosphere_depth=atmosphere_depth,
                 surface_gravity=surface_gravity,
+                # Depth channel (NaN / -1 unless read_depth; every psub gate fails
+                # closed on them).
+                mean_altitude=mean_altitude,
+                sea_floor=sea_floor,
+                current_stage=current_stage,
             )
             self._read_fail_streak = 0
             self._warp_watchdog(sc, snapshot.ut)
@@ -1187,6 +1296,17 @@ class KrpcMissionControl(MissionControl):
             career_science = float("nan")
             if self._read_science and sc is not None:
                 career_funds, career_science = self._read_career_pools(sc)
+            # THE AIR TARGET OUTLIVES THE CHASER (AIR-3, read_air_target only): the
+            # watched vessel is not the active one, so its presence, situation and
+            # part count stay readable when the chaser is gone, and they are what the
+            # mission's collision and aftermath gates read. The relative position
+            # needs the active vessel and stays NaN.
+            lost_sibling_situation, lost_sibling_present = "", -1
+            lost_target_parts = -1
+            if self._read_air_target and sc is not None:
+                lost_sibling_situation, lost_sibling_present = \
+                    self._read_sibling_situation(sc)
+                _rel, lost_target_parts, _own = self._read_air_target_channel(None)
             _stdout_sink(mlib.format_mission_log_line(
                 "Warn", "Telemetry",
                 "vessel-lost: telemetry read failed %d consecutive samples; "
@@ -1241,7 +1361,10 @@ class KrpcMissionControl(MissionControl):
                                           # could set it, and every good recovery
                                           # would be condemned as a break-up
                                           # before the recovery.
-                                          recover_request_result=self._recover_request_result)
+                                          recover_request_result=self._recover_request_result,
+                                          sibling_situation=lost_sibling_situation,
+                                          sibling_present=lost_sibling_present,
+                                          air_target_part_count=lost_target_parts)
 
     def _perform_launch_vessel(self, sc, action: "mlib.Action") -> None:
         """ACTION_LAUNCH_VESSEL: put a fresh craft on the pad.
@@ -1343,6 +1466,59 @@ class KrpcMissionControl(MissionControl):
             "mlib.VESSEL_FREE_ACTION_KINDS declares %r but _perform_vessel_free "
             "has no branch for it" % (kind,))
 
+    # How long the throttle readback waits for the game's UT to advance (one
+    # physics tick applies a kRPC control set) before it reads the value back.
+    THROTTLE_TICK_WAIT_SECONDS = 0.25
+
+    def _wait_one_physics_tick(self, sc) -> None:
+        """Return once ``sc.ut`` advanced, or after THROTTLE_TICK_WAIT_SECONDS (a
+        paused game, or a client with no readable UT, waits the full bound)."""
+        deadline = time.monotonic() + self.THROTTLE_TICK_WAIT_SECONDS
+        try:
+            ut0 = float(sc.ut)
+        except Exception:
+            ut0 = None
+        while time.monotonic() < deadline:
+            time.sleep(0.02)
+            if ut0 is None:
+                continue
+            try:
+                if float(sc.ut) != ut0:
+                    return
+            except Exception:
+                ut0 = None
+
+    def _confirm_throttle(self, sc, control, want: float) -> None:
+        """Read the throttle back after a set: straight away, after one physics tick,
+        and after one re-assert and another tick. Silent when the immediate read
+        matches, Verbose when only the tick-delayed read does, Info when the re-assert
+        took, Warn naming all three readbacks when none did."""
+        first = float(control.throttle)
+        if abs(first - want) <= 0.01:
+            return
+        self._wait_one_physics_tick(sc)
+        second = float(control.throttle)
+        if abs(second - want) <= 0.01:
+            _stdout_sink(mlib.format_mission_log_line(
+                "Verbose", "Throttle",
+                "set_throttle %.2f read back %.2f at once and %.2f after a physics tick "
+                "(the readback lags the set by a tick)" % (want, first, second)))
+            return
+        control.throttle = want
+        self._wait_one_physics_tick(sc)
+        third = float(control.throttle)
+        if abs(third - want) <= 0.01:
+            _stdout_sink(mlib.format_mission_log_line(
+                "Info", "Throttle",
+                "set_throttle %.2f took on the re-assert (readbacks %.2f at once, %.2f "
+                "after a tick, %.2f after the re-assert)" % (want, first, second, third)))
+            return
+        _stdout_sink(mlib.format_mission_log_line(
+            "Warn", "Throttle",
+            "set_throttle %.2f did not stick (readbacks %.2f at once, %.2f after a "
+            "physics tick, %.2f after a re-assert): another controller holds the "
+            "throttle" % (want, first, second, third)))
+
     def perform(self, action: "mlib.Action") -> None:
         # THE VESSEL-FREE SET IS DISPATCHED FIRST, and the set - not this line - is
         # where membership is decided (mlib.VESSEL_FREE_ACTION_KINDS). Everything
@@ -1358,17 +1534,18 @@ class KrpcMissionControl(MissionControl):
         control = v.control
         kind = action.kind
         if kind == mlib.ACTION_SET_THROTTLE:
-            control.throttle = float(action.value if action.value is not None else 0.0)
-            # Immediate readback (thirteenth flight diagnosability): a set that
-            # does not stick means another controller (MechJeb thrust module)
-            # is zeroing the throttle every frame -- name it loudly.
+            want = float(action.value if action.value is not None else 0.0)
+            control.throttle = want
+            # Readback (thirteenth flight diagnosability): a set that does not stick
+            # means another controller (MechJeb thrust module) is zeroing the
+            # throttle every frame -- name it loudly. But kRPC applies a control set
+            # at the next physics tick, so the read straight after the set returns
+            # the PREVIOUS tick's value (every AIR-1 flight read 0.00 after its 1.00
+            # brake-release set and 1.00 on the next frame, and the abort's 0.00 cut
+            # read 1.00): the check waits for a tick, re-asserts once, and warns
+            # only when the value still does not stick.
             try:
-                back = float(control.throttle)
-                if abs(back - float(action.value or 0.0)) > 0.01:
-                    _stdout_sink(mlib.format_mission_log_line(
-                        "Warn", "Throttle",
-                        "set_throttle %.2f did not stick (readback %.2f): another "
-                        "controller holds the throttle" % (float(action.value or 0.0), back)))
+                self._confirm_throttle(sc, control, want)
             except Exception:
                 pass
         elif kind == mlib.ACTION_CUT_THROTTLE:
@@ -1401,6 +1578,20 @@ class KrpcMissionControl(MissionControl):
             control.gear = bool(action.value)
         elif kind == mlib.ACTION_SET_BRAKES:
             control.brakes = bool(action.value)
+        elif kind == mlib.ACTION_SET_WHEEL_STEERING:
+            # AIR-1 ground roll: steer the nose wheel from the machine's heading
+            # error (sign per the pinned kRPC client: +1 steers left). Only the AIR
+            # machine emits it, so no other mission sees a change.
+            control.wheel_steering = max(-1.0, min(1.0, float(action.value or 0.0)))
+        elif kind == mlib.ACTION_SET_PITCH_INPUT:
+            # AIR-1 elevator: the rotation and the in-flight pitch loop, no AutoPilot
+            # (the machine's rotatePitchSign carries the sign). Only the AIR machine
+            # emits it.
+            control.pitch = max(-1.0, min(1.0, float(action.value or 0.0)))
+        elif kind == mlib.ACTION_SET_ROLL_INPUT:
+            # AIR-1 ailerons: the in-flight bank loop, no AutoPilot (the machine's
+            # rollInputSign carries the sign). Only the AIR machine emits it.
+            control.roll = max(-1.0, min(1.0, float(action.value or 0.0)))
         elif kind == mlib.ACTION_TOGGLE_ACTION_GROUP:
             control.toggle_action_group(int(action.value))
         elif kind == mlib.ACTION_SET_DEPLOYABLES:
@@ -1667,6 +1858,28 @@ class KrpcMissionControl(MissionControl):
             ap = v.auto_pilot
             ap.reference_frame = v.surface_reference_frame
             ap.target_pitch_and_heading(float(pitch), float(heading))
+            ap.engage()
+        elif kind == mlib.ACTION_AP_SET_PITCH_HEADING_ROLL:
+            # The branch above plus a ROLL target. Written for AIR-1, which no longer
+            # emits it: engaged at 16.9 m on the third flight (2026-11-16_2126) it
+            # rolled the Mallard inverted within 3.5 s, so AIR-1 flies raw inputs. Kept
+            # for any later mission that holds a roll target. kRPC
+            # (0.5.x AutoPilot.target_roll / roll_threshold; NOT verified against
+            # the pinned client in the authoring environment, which had no venv)
+            # applies the roll target only while the pointing error is under
+            # roll_threshold (default 5 deg); a banked turn is exactly when it is
+            # not, so the threshold is widened to 180. Best-effort: a missing
+            # roll_threshold leaves the default and the machine's turn-sign check
+            # and leg timeouts name the outcome. COMMANDED ONLY.
+            pitch, heading = action.pitch_heading
+            ap = v.auto_pilot
+            ap.reference_frame = v.surface_reference_frame
+            ap.target_pitch_and_heading(float(pitch), float(heading))
+            ap.target_roll = float(action.value if action.value is not None else 0.0)
+            try:
+                ap.roll_threshold = 180.0
+            except Exception:
+                pass
             ap.engage()
         elif kind == mlib.ACTION_WARP_TO:
             # Blocking RAILS warp to the machine-chosen target UT (bounded hops;
@@ -2473,6 +2686,14 @@ class KrpcMissionControl(MissionControl):
             except Exception as exc:
                 _stdout_sink(mlib.format_mission_log_line(
                     "Warn", "Dock", "remove_nodes at DOCK entry failed: %s" % (exc,)))
+        elif kind == mlib.ACTION_SET_SAS and action.value is not None \
+                and float(action.value) == 0.0:
+            # SAS OFF (station_pair_dock's phasing burns, before the kRPC AutoPilot).
+            try:
+                control.sas = False
+            except Exception as exc:
+                _stdout_sink(mlib.format_mission_log_line(
+                    "Warn", "Attitude", "set sas=False failed: %s" % (exc,)))
         elif kind == mlib.ACTION_SET_SAS:
             # Flight-10 tumble fix: hold attitude after a stage separation / before
             # the docking AP takes over. control.sas is the primary; sas_mode is a
@@ -4484,6 +4705,32 @@ class KrpcMissionControl(MissionControl):
             % (" ".join(applied) or "(none applied)", observed,
                status or "?")))
 
+    def _warn_depth_read(self, surface: str, exc: BaseException) -> None:
+        """One Warn per run for a dark depth channel (psub_dive): its UNREAD
+        sentinels hold the dive machine in place until a phase budget runs out, so the
+        fault must name itself."""
+        if self._warned_depth_read:
+            return
+        self._warned_depth_read = True
+        _stdout_sink(mlib.format_mission_log_line(
+            "Warn", "Telemetry",
+            "%s UNREADABLE (%s: %s); the depth channel degrades to its UNREAD "
+            "sentinels. Logged once per run."
+            % (surface, type(exc).__name__, str(exc)[:160])))
+
+    def _warn_aircraft_read(self, surface: str, exc: BaseException) -> None:
+        """One Warn per run for a dark aircraft channel (AIR-1): its NaN sentinels
+        keep the machine on the ground (a dark channel before the stage click) or
+        wings level (after it), so the fault must name itself."""
+        if self._warned_aircraft_read:
+            return
+        self._warned_aircraft_read = True
+        _stdout_sink(mlib.format_mission_log_line(
+            "Warn", "Telemetry",
+            "%s UNREADABLE (%s: %s); the aircraft channel degrades to its NaN "
+            "UNREAD sentinels. Logged once per run."
+            % (surface, type(exc).__name__, str(exc)[:160])))
+
     def _read_landing_autopilot(self) -> Tuple[int, str]:
         """OBSERVED MechJeb LandingAutopilot state as
         ``(enabled_tristate, status)``: enabled is 1 = armed, 0 = down,
@@ -4720,6 +4967,7 @@ class KrpcMissionControl(MissionControl):
         handle: the watched vessel is CREATED MID-FLIGHT by a staging split, and a
         handle taken across that split is exactly the stale-handle trap that blinded
         the B-DOCK docking gates post-reload."""
+        self._sibling_match = None
         name = self._sibling_watch_name
         if not name:
             return "", -1
@@ -4754,11 +5002,57 @@ class KrpcMissionControl(MissionControl):
         if match is None:
             # A CLEAN sweep that did not find the name: a real observation.
             return "", 0
+        self._sibling_match = match
         try:
             return str(getattr(match.situation, "name", "")).upper(), 1
         except Exception:
             # Present but unreadable: report presence, withhold the situation.
             return "", 1
+
+    def _read_air_target_channel(self, v):
+        """AIR-3's target read: ``(rel_up_north_east, target_parts, own_parts)``.
+
+        The target is the vessel the sibling sweep matched on THIS poll (it must run
+        first). ``rel`` is the target's centre of mass in the active vessel's surface
+        reference frame (kRPC: x up, y north, z east, origin at the active vessel's
+        centre of mass), a NaN triple when there is no match, no active vessel
+        (``v`` None, the vessel-lost path) or the read faulted. A part count is -1
+        when unread. One Warn per run names the surface that went dark."""
+        rel = mlib.NAN3
+        target_parts = -1
+        own_parts = -1
+        target = self._sibling_match
+        if target is not None:
+            try:
+                target_parts = len(target.parts.all)
+            except Exception as exc:
+                target_parts = -1
+                self._warn_air_target_read("target Parts.All", exc)
+            if v is not None:
+                try:
+                    pos = target.position(v.surface_reference_frame)
+                    rel = (float(pos[0]), float(pos[1]), float(pos[2]))
+                except Exception as exc:
+                    rel = mlib.NAN3
+                    self._warn_air_target_read("target Position(surface frame)", exc)
+        if v is not None:
+            try:
+                own_parts = len(v.parts.all)
+            except Exception as exc:
+                own_parts = -1
+                self._warn_air_target_read("own Parts.All", exc)
+        return rel, target_parts, own_parts
+
+    def _warn_air_target_read(self, surface: str, exc: BaseException) -> None:
+        if self._warned_air_target_read:
+            return
+        self._warned_air_target_read = True
+        _stdout_sink(mlib.format_mission_log_line(
+            "Warn", "Telemetry",
+            "air-target %s UNREADABLE (%s: %s); the channel degrades to its NaN / -1 "
+            "UNREAD sentinels, which fail every AIR-3 pursuit and collision gate "
+            "CLOSED. Logged once per run." % (surface, type(exc).__name__,
+                                              str(exc)[:160])))
 
     def _read_available_thrust(self, v) -> float:
         """Vessel available thrust with flamed-out engines excluded (todo
@@ -5007,6 +5301,23 @@ class KrpcMissionControl(MissionControl):
         tumble-killed progress)."""
         try:
             av = v.angular_velocity(v.orbital_reference_frame)
+            return math.sqrt(sum(float(c) * float(c) for c in av))
+        except Exception:
+            return float("nan")
+
+    def _read_target_angular_velocity(self, sc) -> float:
+        """|angular velocity| (rad/s) of the TARGET vessel in its own orbital frame:
+        the targeted vessel, or a targeted docking port's vessel (the DOCK phase
+        targets the port). Fail-closed NaN on any read fault or with no target.
+        Diagnosability only (a turning target swings its port around)."""
+        try:
+            tv = sc.target_vessel
+            if tv is None:
+                tp = sc.target_docking_port
+                tv = tp.part.vessel if tp is not None else None
+            if tv is None:
+                return float("nan")
+            av = tv.angular_velocity(tv.orbital_reference_frame)
             return math.sqrt(sum(float(c) * float(c) for c in av))
         except Exception:
             return float("nan")
@@ -5901,6 +6212,15 @@ def _fly_loop_body(control, state, decide, log, deadline, clock, sleep,
                 if hasattr(state, "flake_reason"):
                     terminal["flake_reason"] = reason
                 return replace(state, **terminal), frames
+        # AIR-3 RELEASE diagnostic (the 2026-11-17 re-flights loitered the whole
+        # 600 s ASCEND bound with no line naming the release gate that held): the
+        # machine's own whitespace-free kv line of every release gate's reading,
+        # the ready streak, the roll-out latch and the loiter point, on the
+        # telemetry cadence. Gated on the AIR-3 machine field (empty outside ASCEND),
+        # so every other mission's log is byte-identical.
+        release_note = getattr(state, "release_note", "")
+        if release_note:
+            log.verbose_rate_limited("release", state.phase, release_note)
         # MATCH-VELOCITY diagnostic (flight-5: the phase had NO per-frame line, so
         # a stuck rel-speed silently ate the whole wall). Rate-limited per-phase
         # key carrying the fields the gate reads, so a stall is greppable + rides
@@ -5918,10 +6238,11 @@ def _fly_loop_body(control, state, decide, log, deadline, clock, sleep,
         if state.phase == mlib.BDOCK_DOCK:
             log.verbose_rate_limited(
                 "dock", state.phase,
-                "dock dist=%s relSpd=%s dockState=%s angVel=%s sas=%s rcs=%s "
-                "apStatus=%s apEnabled=%s ut=%s"
+                "dock dist=%s relSpd=%s dockState=%s angVel=%s tgtAngVel=%s sas=%s "
+                "rcs=%s apStatus=%s apEnabled=%s ut=%s"
                 % (_fmt(snapshot.target_distance), _fmt(snapshot.target_rel_speed),
                    snapshot.docking_state or "?", _fmt(snapshot.angular_velocity),
+                   _fmt(snapshot.target_angular_velocity),
                    snapshot.sas_enabled, snapshot.rcs_enabled,
                    snapshot.docking_ap_status or "?", snapshot.mj_docking_enabled,
                    _fmt(snapshot.ut)))
@@ -5977,6 +6298,12 @@ def _fly_loop_body(control, state, decide, log, deadline, clock, sleep,
             opt_token += " landAP=%d" % snapshot.landing_ap_enabled
         if math.isfinite(snapshot.horizontal_speed):
             opt_token += " hspd=%s" % _fmt(snapshot.horizontal_speed)
+        # AIRCRAFT channel (AIR-1): the guidance inputs, each only when read.
+        for _key, _val in (("hdg", snapshot.heading), ("roll", snapshot.roll),
+                           ("lat", snapshot.latitude), ("lon", snapshot.longitude),
+                           ("srfSpd", snapshot.surface_speed)):
+            if math.isfinite(_val):
+                opt_token += " %s=%s" % (_key, _fmt(_val))
         opt_token += split_token
         log.verbose_rate_limited(
             "telemetry", state.phase,

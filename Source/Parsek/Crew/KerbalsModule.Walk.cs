@@ -98,6 +98,7 @@ namespace Parsek
                     TreeId = rec.TreeId,
                     StartUT = rec.StartUT,
                     EndUT = rec.EndUT,
+                    RecoveryEndUT = RecoveryHoldEndUT(rec),
                     ParentBranchPointId = rec.ParentBranchPointId,
                     ChildBranchPointId = rec.ChildBranchPointId,
                     VesselPid = rec.VesselPersistentId,
@@ -106,7 +107,7 @@ namespace Parsek
                     DeathRespawnSeconds = rec.CrewDeathRespawnSeconds
                 };
 
-                var rawCrew = ExtractRawCrewFromRecording(rec);
+                var rawCrew = CrewNamesOf(rec);
                 if (rawCrew.Count > 0)
                 {
                     rawRecordingCrew[rec.RecordingId] = new HashSet<string>(rawCrew);
@@ -136,7 +137,8 @@ namespace Parsek
                     rawCrewRecordings,
                     rawCrewMembers,
                     loopingChainIds.Count)
-                + " walkClockUT=" + FormatClockUT(walkClockUT));
+                + " walkClockUT=" + FormatClockUT(walkClockUT)
+                + TakeCrewNameCacheCounts());
 
             int closureRows = CollectRecoveryClosures(actions, recoveryClosures);
             if (closureRows > 0)
@@ -144,6 +146,14 @@ namespace Parsek
                 ParsekLog.Verbose(Tag,
                     $"PrePass: {closureRows.ToString(CultureInfo.InvariantCulture)} KerbalRecovered " +
                     $"row(s) for {recoveryClosures.Count.ToString(CultureInfo.InvariantCulture)} kerbal(s)");
+            }
+
+            int terminationClosures = CollectTerminationClosures(actions, recoveryClosures);
+            if (terminationClosures > 0)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"PrePass: {terminationClosures.ToString(CultureInfo.InvariantCulture)} aboard crew " +
+                    "hold(s) end at a VesselTerminated row (not a recovery)");
             }
 
             if (kscRetiredEndUTs.Count > 0)
@@ -202,10 +212,18 @@ namespace Parsek
             if (action == null)
                 return;
 
+            NoteUntaggedRecoveryFunds(action);
+
             string rosterKerbalName;
             if (TryGetRosterCreatedKerbalName(action, out rosterKerbalName))
             {
                 ledgerCreatedKerbals.Add(rosterKerbalName);
+                // The latest roster-creating row decides whether the name is a rescued
+                // kerbal (stock reuses names: a later hire or stand-in is somebody else).
+                if (action.Type == GameActionType.KerbalRescue)
+                    rescueRecordingByKerbal[rosterKerbalName] = action.RecordingId ?? "";
+                else
+                    rescueRecordingByKerbal.Remove(rosterKerbalName);
                 ParsekLog.Verbose(Tag,
                     $"Roster-created kerbal retained by ledger: '{rosterKerbalName}' type={action.Type}");
                 return;
@@ -317,9 +335,10 @@ namespace Parsek
                 && (endState == KerbalEndState.Aboard || endState == KerbalEndState.Unknown))
             {
                 string handoffChild;
+                bool atMergePastTolerance;
                 double handoffUT = ResolveSplitHandoffUT(
                     splitHandoffs, meta.TreeId, meta.ChildBranchPointId, meta.EndUT, name,
-                    out handoffChild);
+                    out handoffChild, out atMergePastTolerance);
                 if (!double.IsPositiveInfinity(handoffUT))
                 {
                     endUT = handoffUT;
@@ -327,7 +346,10 @@ namespace Parsek
                     ParsekLog.Verbose(Tag,
                         $"Reservation bounded by split handoff: '{name}' recording '{recordingId}' " +
                         $"({endState}) endUT={handoffUT.ToString("F1", CultureInfo.InvariantCulture)} " +
-                        $"bp='{meta.ChildBranchPointId}' child='{handoffChild}'");
+                        $"bp='{meta.ChildBranchPointId}' child='{handoffChild}'" +
+                        (atMergePastTolerance
+                            ? " (merge parent ended past the child start: accepted at a Dock / Board point)"
+                            : ""));
                 }
             }
 
@@ -394,12 +416,15 @@ namespace Parsek
             {
                 string closingOwner;
                 bool closedByKscRetirement;
+                bool closedByTermination;
                 double closedAtUT = ResolveRecoveryClosureUT(
-                    name, recordingId, meta, out closingOwner, out closedByKscRetirement);
+                    name, recordingId, meta, out closingOwner, out closedByKscRetirement,
+                    out closedByTermination);
                 if (!double.IsPositiveInfinity(closedAtUT))
                 {
                     endUT = closedAtUT;
-                    string closedBy = closedByKscRetirement ? "KSC retirement" : "recovery";
+                    string closedBy = closedByKscRetirement ? "KSC retirement"
+                        : closedByTermination ? "termination" : "recovery";
                     ParsekLog.Verbose(Tag,
                         $"Reservation bounded by {closedBy}: '{name}' recording '{recordingId}' " +
                         $"({endState}) endUT={closedAtUT.ToString("F1", CultureInfo.InvariantCulture)} " +
@@ -419,6 +444,7 @@ namespace Parsek
                 // earliest open-ended co-row start kept
                 if (permanent) existing.IsPermanent = true;
                 if (touristRow) existing.IsTouristPassenger = true;
+                AddRowTreeEnd(existing.RowTreeEndUT, meta);
                 if (!double.IsNaN(openEndedStartUT)
                     && (double.IsNaN(existing.OpenEndedCoRowStartUT)
                         || openEndedStartUT < existing.OpenEndedCoRowStartUT))
@@ -428,12 +454,9 @@ namespace Parsek
                     && (double.IsNaN(existing.DeathRespawnUT) || deathRespawnUT > existing.DeathRespawnUT))
                     existing.DeathRespawnUT = deathRespawnUT;
                 existing.LatestRowStartUT = LaterRowStartUT(existing.LatestRowStartUT, meta.StartUT);
-                ParsekLog.Verbose(Tag,
-                    $"Reservation extended: '{name}' endUT->{existing.ReservedUntilUT:F1} " +
-                    $"(permanent={existing.IsPermanent})" +
-                    (double.IsNaN(existing.DeathRespawnUT)
-                        ? ""
-                        : $" respawnUT={FormatClockUT(existing.DeathRespawnUT)}"));
+                int extendedRows;
+                extendedRowCounts.TryGetValue(name, out extendedRows);
+                extendedRowCounts[name] = extendedRows + 1;
             }
             else
             {
@@ -447,6 +470,7 @@ namespace Parsek
                     IsTouristPassenger = touristRow,
                     LatestRowStartUT = LaterRowStartUT(double.NaN, meta.StartUT)
                 };
+                AddRowTreeEnd(reservations[name].RowTreeEndUT, meta);
                 ParsekLog.Verbose(Tag,
                     $"Reservation: '{name}' endUT={( permanent ? "INDEFINITE" : endUT.ToString("F1") )} " +
                     $"({endState}" +
@@ -485,6 +509,71 @@ namespace Parsek
                 collected++;
             }
             return collected;
+        }
+
+        /// <summary>
+        /// Crew side of a player termination (SPAWNED-VESSEL-TERMINATED-RESPAWNS): for every
+        /// <see cref="GameActionType.VesselTerminated"/> row (owner recording, finite UT) and
+        /// every <see cref="GameActionType.KerbalAssignment"/> row of that owner whose kerbal
+        /// is still aboard at the end (Aboard, or Unknown) and is held
+        /// (<see cref="RoleHoldsKerbal(string)"/>), adds a closure owned by the owner at the
+        /// row's UT, flagged <see cref="RecoveryClosure.IsTermination"/>.
+        /// <see cref="RecoveryClosesHold"/> then scopes it exactly like a recovery (the owner
+        /// and the earlier segments of its tree). Without it the hold of a terminated
+        /// vessel's crew stayed open forever, since the vessel no longer respawns for a later
+        /// recovery to close it. The closure ends the reservation only; it is not a recovery.
+        /// A tombstoned row is absent from the walk's action list, so the hold reopens with
+        /// it. One closure per (kerbal, owner): the earliest row. Returns the closures added.
+        /// Pure.
+        /// </summary>
+        internal static int CollectTerminationClosures(
+            IReadOnlyList<GameAction> actions,
+            Dictionary<string, List<RecoveryClosure>> into)
+        {
+            if (actions == null || into == null) return 0;
+            var terminatedAtByOwner = new Dictionary<string, double>(StringComparer.Ordinal);
+            for (int i = 0; i < actions.Count; i++)
+            {
+                var a = actions[i];
+                if (a == null || a.Type != GameActionType.VesselTerminated) continue;
+                if (string.IsNullOrEmpty(a.RecordingId)) continue;
+                if (double.IsNaN(a.UT) || double.IsInfinity(a.UT)) continue;
+                double prior;
+                if (!terminatedAtByOwner.TryGetValue(a.RecordingId, out prior) || a.UT < prior)
+                    terminatedAtByOwner[a.RecordingId] = a.UT;
+            }
+            if (terminatedAtByOwner.Count == 0) return 0;
+
+            int added = 0;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < actions.Count; i++)
+            {
+                var a = actions[i];
+                if (a == null || a.Type != GameActionType.KerbalAssignment) continue;
+                if (string.IsNullOrEmpty(a.KerbalName) || string.IsNullOrEmpty(a.RecordingId)) continue;
+                if (!RoleHoldsKerbal(a.KerbalRole)) continue;
+                if (a.KerbalEndStateField != KerbalEndState.Aboard
+                    && a.KerbalEndStateField != KerbalEndState.Unknown)
+                    continue;
+                double terminatedUT;
+                if (!terminatedAtByOwner.TryGetValue(a.RecordingId, out terminatedUT)) continue;
+                if (!seen.Add(a.KerbalName + "|" + a.RecordingId)) continue;
+
+                List<RecoveryClosure> list;
+                if (!into.TryGetValue(a.KerbalName, out list))
+                {
+                    list = new List<RecoveryClosure>();
+                    into[a.KerbalName] = list;
+                }
+                list.Add(new RecoveryClosure
+                {
+                    OwnerRecordingId = a.RecordingId,
+                    RecoveryUT = terminatedUT,
+                    IsTermination = true,
+                });
+                added++;
+            }
+            return added;
         }
 
         /// <summary>
@@ -610,7 +699,7 @@ namespace Parsek
             for (int i = 0; i < closures.Count; i++)
             {
                 var c = closures[i];
-                if (c.IsKscRetirement) continue;
+                if (c.IsKscRetirement || c.IsTermination) continue;
                 string ownerTreeId = null;
                 bool ownerKnown = treeIdByRecordingId != null
                     && treeIdByRecordingId.TryGetValue(c.OwnerRecordingId ?? "", out ownerTreeId);
@@ -673,10 +762,11 @@ namespace Parsek
         /// </summary>
         private double ResolveRecoveryClosureUT(
             string kerbalName, string recordingId, RecordingMeta holdMeta, out string closingOwner,
-            out bool closedByKscRetirement)
+            out bool closedByKscRetirement, out bool closedByTermination)
         {
             closingOwner = null;
             closedByKscRetirement = false;
+            closedByTermination = false;
             List<RecoveryClosure> closures;
             if (!recoveryClosures.TryGetValue(kerbalName, out closures))
                 return double.PositiveInfinity;
@@ -688,7 +778,9 @@ namespace Parsek
                 RecordingMeta ownerMeta;
                 if (!recordingMeta.TryGetValue(c.OwnerRecordingId, out ownerMeta))
                     continue;
-                if (!RecoveryClosesHold(recordingId, holdMeta.TreeId, holdMeta.EndUT,
+                // A predicted touchdown is measured from its predicted descent start, the
+                // same end the recovery row writer picked its owner by.
+                if (!RecoveryClosesHold(recordingId, holdMeta.TreeId, holdMeta.RecoveryEndUT,
                         c.OwnerRecordingId, ownerMeta.TreeId, c.RecoveryUT))
                     continue;
                 if (c.RecoveryUT < best)
@@ -696,6 +788,7 @@ namespace Parsek
                     best = c.RecoveryUT;
                     closingOwner = c.OwnerRecordingId;
                     closedByKscRetirement = c.IsKscRetirement;
+                    closedByTermination = c.IsTermination;
                 }
             }
             return best;
@@ -707,6 +800,8 @@ namespace Parsek
         /// </summary>
         public void PostWalk()
         {
+            LogExtendedReservations();
+
             // Permanent-loss state is derived from the current reservation walk, not
             // sticky historical state. Rebuild it each pass from the current timeline.
             foreach (var slot in slots.Values)
@@ -723,6 +818,7 @@ namespace Parsek
             int respawnPendingReservations = 0;
             int slotsCreated = 0;
             int touristHolds = 0;
+            int rescueHolds = 0;
             foreach (var kvp in reservations)
             {
                 if (kvp.Value.IsPermanent)
@@ -786,6 +882,31 @@ namespace Parsek
                     continue;
                 }
 
+                // A rescued kerbal (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER, rewind
+                // design section 1.8 rule 7): his fate is sealed on the committed timeline,
+                // so until the flight that rescued him ends he is still the stranded kerbal:
+                // unusable, and nobody stands in for him (a stand-in would be a free hired
+                // kerbal, as for a tourist). From that end on, ordinary rules: a later
+                // flight's hold gets its slot and stand-in.
+                string rescueTreeId;
+                if (TryGetRescueTreeId(kvp.Key, out rescueTreeId))
+                {
+                    double rescueEndUT = ResolveRescueFlightEndUT(kvp.Key, rescueTreeId, kvp.Value);
+                    if (IsFiniteUT(rescueEndUT))
+                        kvp.Value.RescueFlightEndUT = rescueEndUT;
+                    if (IsStrandedByRescueFlight(walkClockUT, rescueEndUT, rescueTreeId,
+                            kvp.Value.RowTreeEndUT.Keys))
+                    {
+                        rescueHolds++;
+                        ParsekLog.Verbose(Tag,
+                            $"Rescued kerbal hold: '{kvp.Key}' stranded until the flight that rescued " +
+                            $"him ends (tree '{rescueTreeId}' endUT={FormatClockUT(rescueEndUT)} " +
+                            $"walkClockUT={FormatClockUT(walkClockUT)} holdEndUT=" +
+                            $"{FormatClockUT(kvp.Value.ReservedUntilUT)}) - no slot or stand-in");
+                        continue;
+                    }
+                }
+
                 // Ensure slot exists
                 KerbalSlot slot;
                 if (!slots.TryGetValue(kvp.Key, out slot))
@@ -832,9 +953,135 @@ namespace Parsek
                 + (touristHolds > 0
                     ? " touristHolds=" + touristHolds.ToString(CultureInfo.InvariantCulture)
                     : "")
+                + (rescueHolds > 0
+                    ? " rescueHolds=" + rescueHolds.ToString(CultureInfo.InvariantCulture)
+                    : "")
                 + (provisional ? " provisional=True" : "")
                 + " walkClockUT=" + FormatClockUT(walkClockUT)
                 + " nextReleaseUT=" + FormatClockUT(nextReservationReleaseUT));
+        }
+
+        /// <summary>
+        /// One line per kerbal whose reservation later rows of this walk extended, with the
+        /// merged reservation as the rows left it (the reserved-until UT only grows, so the
+        /// line says what the last per-row line used to), then forgets the counts.
+        /// </summary>
+        private void LogExtendedReservations()
+        {
+            if (extendedRowCounts.Count == 0)
+                return;
+            foreach (var kvp in reservations)
+            {
+                if (!ParsekLog.WritesVerbose)
+                    break;
+                int rows;
+                if (!extendedRowCounts.TryGetValue(kvp.Key, out rows))
+                    continue;
+                ParsekLog.Verbose(Tag, FormatReservationExtended(kvp.Key, kvp.Value, rows));
+            }
+            extendedRowCounts.Clear();
+        }
+
+        internal static string FormatReservationExtended(string name, KerbalReservation reservation, int rows)
+        {
+            return $"Reservation extended: '{name}' endUT->{reservation.ReservedUntilUT.ToString("F1", CultureInfo.InvariantCulture)} " +
+                $"(permanent={reservation.IsPermanent})" +
+                (double.IsNaN(reservation.DeathRespawnUT)
+                    ? ""
+                    : $" respawnUT={FormatClockUT(reservation.DeathRespawnUT)}") +
+                " rows=" + rows.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// The tree of the recording behind <paramref name="kerbalName"/>'s rescue row, when
+        /// the walk's latest roster-creating row for that name is a
+        /// <see cref="GameActionType.KerbalRescue"/> tagged to a known recording.
+        /// </summary>
+        private bool TryGetRescueTreeId(string kerbalName, out string treeId)
+        {
+            treeId = null;
+            string recordingId;
+            RecordingMeta meta;
+            if (string.IsNullOrEmpty(kerbalName)
+                || !rescueRecordingByKerbal.TryGetValue(kerbalName, out recordingId)
+                || string.IsNullOrEmpty(recordingId)
+                || !recordingMeta.TryGetValue(recordingId, out meta)
+                || string.IsNullOrEmpty(meta.TreeId))
+                return false;
+            treeId = meta.TreeId;
+            return true;
+        }
+
+        private static void AddRowTreeEnd(Dictionary<string, double> treeEnds, RecordingMeta meta)
+        {
+            if (treeEnds == null || string.IsNullOrEmpty(meta.TreeId)) return;
+            double end = IsFiniteUT(meta.EndUT) ? meta.EndUT : double.NaN;
+            double known;
+            if (!treeEnds.TryGetValue(meta.TreeId, out known))
+                treeEnds[meta.TreeId] = end;
+            else if (!double.IsNaN(end) && (double.IsNaN(known) || end > known))
+                treeEnds[meta.TreeId] = end;
+        }
+
+        private static bool IsFiniteUT(double ut)
+        {
+            return !double.IsNaN(ut) && !double.IsInfinity(ut);
+        }
+
+        /// <summary>
+        /// The end of the flight that rescued <paramref name="kerbalName"/>: the latest
+        /// EndUT among the rescue row's recording and the recordings of his rows in the
+        /// rescue tree (the same reading as <c>LedgerOrchestrator.ResolveRescueFlightEndUT</c>).
+        /// NaN when none is known.
+        /// </summary>
+        private double ResolveRescueFlightEndUT(string kerbalName, string rescueTreeId,
+            KerbalReservation reservation)
+        {
+            double end = double.NaN;
+            string recordingId;
+            RecordingMeta meta;
+            if (rescueRecordingByKerbal.TryGetValue(kerbalName, out recordingId)
+                && !string.IsNullOrEmpty(recordingId)
+                && recordingMeta.TryGetValue(recordingId, out meta)
+                && IsFiniteUT(meta.EndUT))
+                end = meta.EndUT;
+            double treeEnd;
+            if (reservation != null && reservation.RowTreeEndUT.TryGetValue(rescueTreeId, out treeEnd)
+                && !double.IsNaN(treeEnd) && (double.IsNaN(end) || treeEnd > end))
+                end = treeEnd;
+            return end;
+        }
+
+        /// <summary>
+        /// Pure: whether a rescued kerbal is still the stranded kerbal at
+        /// <paramref name="walkClockUT"/>: before the end of the flight that rescued him
+        /// (<paramref name="rescueFlightEndUT"/>). With no readable clock or no known end the
+        /// time cannot be judged, so the hold counts as the rescue flight's only when every
+        /// row comes from the rescue tree (<see cref="IsRescueFlightHold"/>).
+        /// </summary>
+        internal static bool IsStrandedByRescueFlight(double walkClockUT, double rescueFlightEndUT,
+            string rescueTreeId, ICollection<string> rowTreeIds)
+        {
+            if (string.IsNullOrEmpty(rescueTreeId)) return false;
+            if (double.IsNaN(walkClockUT) || double.IsInfinity(walkClockUT)
+                || !IsFiniteUT(rescueFlightEndUT))
+                return IsRescueFlightHold(rescueTreeId, rowTreeIds);
+            return walkClockUT < rescueFlightEndUT;
+        }
+
+        /// <summary>
+        /// Pure: a hold whose every row comes from the tree that rescued the kerbal
+        /// (<paramref name="rescueTreeId"/>) is the rescue flight's own hold, which demands no
+        /// stand-in. A hold with no known tree, or with a row from another tree, is not.
+        /// </summary>
+        internal static bool IsRescueFlightHold(string rescueTreeId, ICollection<string> rowTreeIds)
+        {
+            if (string.IsNullOrEmpty(rescueTreeId) || rowTreeIds == null || rowTreeIds.Count == 0)
+                return false;
+            foreach (string treeId in rowTreeIds)
+                if (!string.Equals(treeId, rescueTreeId, StringComparison.Ordinal))
+                    return false;
+            return true;
         }
 
         /// <summary>
@@ -843,7 +1090,9 @@ namespace Parsek
         /// walk passes its in-force view), or +inf when none will lapse by time alone. A
         /// recorded death's respawn instant strictly after a known clock counts as well,
         /// also when a later flight extends the hold past it (the Lost -> held-with-stand-in
-        /// flip is a transition the clock must trigger). Pure.
+        /// flip is a transition the clock must trigger), and so does the end of the flight
+        /// that rescued the kerbal when a later flight extends the hold past it (the
+        /// stranded -> held-with-stand-in flip). Pure.
         /// </summary>
         internal static double ComputeNextReleaseUT(
             IEnumerable<KerbalReservation> reservationSet, double nowUT)
@@ -868,6 +1117,13 @@ namespace Parsek
                     && !double.IsNaN(nowUT) && nowUT < respawn
                     && respawn < next)
                     next = respawn;
+                // The rescue flight's end is the same kind of transition, under the same
+                // known-clock rule (the stranded rescued kerbal starts taking a stand-in).
+                double rescueEnd = reservation.RescueFlightEndUT;
+                if (!double.IsNaN(rescueEnd) && !double.IsInfinity(rescueEnd)
+                    && !double.IsNaN(nowUT) && nowUT < rescueEnd
+                    && rescueEnd < next)
+                    next = rescueEnd;
             }
             return next;
         }

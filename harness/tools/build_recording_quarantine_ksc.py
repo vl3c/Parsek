@@ -45,6 +45,8 @@ QR-1 needs a save whose files ARE those states before boot. This tool derives on
     * O2 `9f1e5000000000000000000000000002` in `_quarantine/2020-01-01/`: expired, purged.
     * O3 `9f1e5000000000000000000000000003` FLAT in `_quarantine/` (the pre-fix
       undated layout): filed into today's folder.
+    Each set's `.prec.txt` readable mirror is derived data and is deleted at once in the
+    same pass, never quarantined, dated or kept waiting (owner ruling 2026-12-01).
   One unnamed expired version:
     * O4 `9f1e5000000000000000000000000004` as `_versions/_quarantine/2020-01-01/
       <O4>.<hash>_ghost.craft` (R2's ghost bytes plus its own trailer): purged.
@@ -126,14 +128,20 @@ def derived_values() -> dict:
     ghost = _base("%s/%s_ghost.craft" % (REC, R1))
     o4 = _base("%s/%s_ghost.craft" % (REC, R2)) + TRAILER_O4
     o2_bytes = sum(len(_base("%s/%s%s" % (REC, R2, s))) for s in SET_SUFFIXES)
+    # Owner ruling 2026-12-01: a readable `.prec.txt` mirror is deleted at once, never
+    # quarantined, so O1's and O3's mirrors go in the same pass as O2's expired set.
+    mirror_bytes = len(_base("%s/%s.prec.txt" % (REC, R2)))
     return {
         "r1VesselNamedHash": content_hash(vessel),
         "r1GhostNamedHash": content_hash(ghost),
         "r1VesselNewerHash": content_hash(vessel + TRAILER_VESSEL),
         "r1GhostNewerHash": content_hash(ghost + TRAILER_GHOST),
         "o4Hash": content_hash(o4),
-        # TryDelete adds each purged file's length: O2's five files and O4's version.
-        "bytesFreed": o2_bytes + len(o4),
+        # TryDelete adds each deleted file's length: O2's five files, O4's version and the
+        # O1 and O3 mirrors.
+        "bytesFreed": o2_bytes + len(o4) + 2 * mirror_bytes,
+        # The three deleted mirrors (O1, O2, O3), counted apart as `mirrorBytes=`.
+        "mirrorBytes": 3 * mirror_bytes,
     }
 
 

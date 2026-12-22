@@ -56,7 +56,7 @@ namespace Parsek
             float recoveryFactor)
         {
             if (pv == null) return;
-            if (GhostMapPresence.IsGhostMapVessel(pv.persistentId)) return;
+            if (GhostMapPresence.IsGhostOrDroneVessel(pv.persistentId)) return;
             if (RewindContext.IsRewinding) return;
             if (string.IsNullOrEmpty(pv.vesselName)) return;
 
@@ -117,7 +117,7 @@ namespace Parsek
         {
             if (pv == null) return;
             if (recoveryDialog == null) return;
-            if (GhostMapPresence.IsGhostMapVessel(pv.persistentId)) return;
+            if (GhostMapPresence.IsGhostOrDroneVessel(pv.persistentId)) return;
             if (RewindContext.IsRewinding) return;
             if (string.IsNullOrEmpty(pv.vesselName)) return;
 
@@ -159,7 +159,7 @@ namespace Parsek
         {
             if (v == null) return;
             if (HighLogic.LoadedScene != GameScenes.FLIGHT) return;
-            if (GhostMapPresence.IsGhostMapVessel(v.persistentId)) return;
+            if (GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) return;
             if (RewindContext.IsRewinding)
             {
                 ParsekLog.Info("Scenario",
@@ -184,9 +184,30 @@ namespace Parsek
                 ParsekLog.Warn("Scenario",
                     $"Recovery request: reading lab science for '{v.vesselName}' threw: {ex.Message}");
             }
+            List<string> crewNames = null;
+            try
+            {
+                var crew = v.GetVesselCrew();
+                crewNames = new List<string>();
+                if (crew != null)
+                {
+                    for (int i = 0; i < crew.Count; i++)
+                    {
+                        if (crew[i] != null && !string.IsNullOrEmpty(crew[i].name))
+                            crewNames.Add(crew[i].name);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                crewNames = null;
+                ParsekLog.Warn("Scenario",
+                    $"Recovery request: reading the crew of '{v.vesselName}' threw: {ex.Message} - " +
+                    "the recording's crew fall back to their start seats");
+            }
             InFlightRecoveryRequest.Arm(
                 v.persistentId, guid, v.vesselName, Planetarium.GetUniversalTime(),
-                boundRecordingId, labStoredScience);
+                boundRecordingId, labStoredScience, crewNames);
 
             if (PendingTreeSlot.HasPendingTree
                 && PendingTreeSlot.PendingTreeStateValue == PendingTreeState.Finalized)
@@ -202,7 +223,7 @@ namespace Parsek
         private void OnVesselRecovered(ProtoVessel pv, bool quick)
         {
             if (pv == null) return;
-            if (GhostMapPresence.IsGhostMapVessel(pv.persistentId)) return;
+            if (GhostMapPresence.IsGhostOrDroneVessel(pv.persistentId)) return;
 
             // During rewind, vessels are stripped from the save which fires onVesselRecovered.
             // Ignore these — the recordings must keep their snapshots for ghost playback and spawning.
@@ -216,6 +237,9 @@ namespace Parsek
             // A recovered flag is never planted again by a replay (todo
             // LOOP-REPLAY-REPLANTS-REMOVED-FLAG).
             NoteFlagProtoRemoved(pv, "recovered");
+            // A vessel no recording covers leaves a departure, so a later rewind never pays its
+            // recovery twice (todo REWIND-RESTORED-WORLD-PHASE-3 part B).
+            NoteUnrecordedProtoDeparture(pv, UnrecordedDepartures.KindRecovered, "recovered");
 
             // KERBAL-XP-RECOVERY-PICK-IS-NAME-AND-UT-ONLY stage 1: carry the live launch guid
             // on the identity. It rides all the way into
@@ -239,10 +263,37 @@ namespace Parsek
                 now,
                 out RecoveryPayoutContext payoutContext);
 
+            // The crew stock recovers with the vessel, read before anything drops the end
+            // snapshot: a kerbal named here reads Recovered whatever seat he started in.
+            List<string> recoveredCrew = ReadRecoveredCrewNames(pv, identity);
+
+            // StageRecovery recovers a stage of this flight's tree in FLIGHT as KSP deletes it:
+            // the deferred destruction check then ends that recording Recovered (todo
+            // ABANDONED-STAGE-STAGERECOVERY-DOUBLE-PAY). No-op for any vessel the live tree does
+            // not record in the background, and for Parsek's own programmatic recoveries.
+            if (!GameStateRecorder.SuppressCrewEvents && HighLogic.LoadedScene == GameScenes.FLIGHT)
+            {
+                var liveFlight = ParsekFlight.Instance;
+                if (liveFlight != null)
+                    liveFlight.NoteStageRecoveryOfBackgroundVessel(
+                        pv.persistentId, VesselLaunchIdentity.ReadLaunchGuid(pv),
+                        identity.DisplayName, now, recoveredCrew);
+            }
+
             bool updated = UpdateRecordingsForTerminalEvent(
-                identity, TerminalState.Recovered, now, pv.persistentId);
+                identity, TerminalState.Recovered, now, pv.persistentId, recoveredCrew);
             if (updated)
                 ParsekLog.Info("Scenario", $"Vessel '{identity.DisplayName}' recovered — recording(s) updated with Recovered terminal state");
+
+            // Owner rulings Q13 / Q13b: a COMMITTED recording of this launch that ends in a
+            // crash Parsek only predicted (at any UT), or a predicted chute touchdown recovered
+            // before the touchdown, follows the recovery (stock still had the vessel). Before
+            // the ledger rows below, so the funds pick, the crew close and the VesselRecovered
+            // row read the Recovered ending. Parsek's own programmatic recoveries are not the
+            // player's outcome.
+            if (!GameStateRecorder.SuppressCrewEvents)
+                ReconcileRecoveredCommittedPredictions(
+                    VesselLaunchIdentity.ReadLaunchGuid(pv), now, recoveredCrew, identity.DisplayName, pv.persistentId);
 
             // #444: when recovery happens outside the Flight scene (tracking station or
             // post-flight summary at KSC), KSP's FundsChanged(VesselRecovery) event lies
@@ -299,6 +350,36 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The names of the kerbals aboard the recovered vessel (the crew stock recovers), or
+        /// null when the vessel's crew cannot be read (the recording then falls back to the
+        /// per-part rule over the start seats).
+        /// </summary>
+        private static List<string> ReadRecoveredCrewNames(ProtoVessel pv, RecoveredVesselIdentity identity)
+        {
+            try
+            {
+                var crew = pv.GetVesselCrew();
+                var names = new List<string>();
+                if (crew != null)
+                {
+                    for (int i = 0; i < crew.Count; i++)
+                    {
+                        if (crew[i] != null && !string.IsNullOrEmpty(crew[i].name))
+                            names.Add(crew[i].name);
+                    }
+                }
+                return names;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("Scenario",
+                    $"Recovered crew read: GetVesselCrew threw for '{identity.DisplayName}': {ex.Message} - " +
+                    "the recording's crew fall back to their start seats");
+                return null;
+            }
+        }
+
         private static void CloseCrewReservationsForRecoveredVessel(
             ProtoVessel pv,
             RecoveredVesselIdentity identity,
@@ -333,19 +414,242 @@ namespace Parsek
                 names);
         }
 
+        /// <summary>
+        /// Owner ruling Q13, the live shell of <see cref="ApplyRecoveryOfCommittedPredictions"/>:
+        /// the trees a live session owns (the flight's active tree, the pending tree) are left
+        /// to that session's commit, and nothing is touched while a Re-Fly session runs (its
+        /// Merge / Discard decide): the recovery is noted on the session marker instead, and
+        /// only a Merge turns it into the ledger row the predicted-crash pass (a crash) or the
+        /// stock-fate pass (a touchdown) converts from
+        /// (<see cref="SupersedeCommit.CommitSkippedRecoveriesOnMerge"/>). Matches by launch
+        /// guid only.
+        /// </summary>
+        private void ReconcileRecoveredCommittedPredictions(
+            string launchGuid, double now, IEnumerable<string> recoveredCrew,
+            string vesselName, uint vesselPid)
+        {
+            if (string.IsNullOrEmpty(launchGuid))
+                return;
+            if (ActiveReFlySessionMarker != null)
+            {
+                bool noted = ActiveReFlySessionMarker.NoteSkippedRecovery(launchGuid, now, vesselName, vesselPid);
+                ParsekLog.Info("Scenario",
+                    $"Committed predicted-ending recovery deferred for guid={launchGuid} " +
+                    $"vessel='{vesselName ?? ""}' ut={now.ToString("F1", CultureInfo.InvariantCulture)}: " +
+                    $"a Re-Fly session is active (sess={ActiveReFlySessionMarker.SessionId ?? "<no-id>"}, " +
+                    $"noted={(noted ? "new" : "kept")}); written to the ledger only if the session merges");
+                return;
+            }
+            var flight = ParsekFlight.Instance;
+            string activeTreeId = flight != null ? flight.ActiveTreeForSerialization?.Id : null;
+            string pendingTreeId = PendingTreeSlot.PendingTree?.Id;
+            Func<Recording, bool> ownedElsewhere = rec =>
+                (activeTreeId != null && string.Equals(rec.TreeId, activeTreeId, StringComparison.Ordinal))
+                || (pendingTreeId != null && string.Equals(rec.TreeId, pendingTreeId, StringComparison.Ordinal));
+            int converted;
+            try
+            {
+                converted = ApplyRecoveryOfCommittedPredictions(
+                    EffectiveState.ComputeERS(), launchGuid, now, ownedElsewhere,
+                    "OnVesselRecovered:" + HighLogic.LoadedScene, recoveredCrew);
+            }
+            catch (Exception ex)
+            {
+                // The recovery's own ledger rows below must still be written.
+                ParsekLog.Warn("Scenario",
+                    $"Committed predicted-ending recovery threw for guid={launchGuid}: " +
+                    $"{ex.GetType().Name}: {ex.Message}");
+                return;
+            }
+            if (converted > 0)
+                ParsekLog.Info("Scenario",
+                    $"Recovery of guid={launchGuid} at ut={now.ToString("F1", CultureInfo.InvariantCulture)}: " +
+                    $"{converted.ToString(CultureInfo.InvariantCulture)} committed predicted ending(s) now end Recovered");
+        }
+
+        /// <summary>
+        /// The committed-history half of owner ruling Q13: for every recording
+        /// <see cref="PredictedEndingRecovery.SelectRecoveryTargets"/> picks, deep-clones its
+        /// committed tree, converts the recording on the clone
+        /// (<see cref="PredictedEndingRecovery.ConvertToRecovered"/>), commits the clone over the
+        /// committed tree (same-id replace, which retires the forecast's crew rows and death
+        /// penalty, <see cref="LedgerOrchestrator.ShouldRefreshCrewRowsOnReplace"/>) and files
+        /// the tree's ledger rows (the crew Recovered). <paramref name="recoveredCrew"/> is the
+        /// recovered vessel's crew (null: not known). A committed tree is untouched when
+        /// anything before its commit refuses. Returns the recordings converted.
+        /// </summary>
+        internal static int ApplyRecoveryOfCommittedPredictions(
+            IReadOnlyList<Recording> effectiveRecordings, string launchGuid, double recoveryUT,
+            Func<Recording, bool> ownedElsewhere, string context, IEnumerable<string> recoveredCrew = null)
+        {
+            List<Recording> targets = PredictedEndingRecovery.SelectRecoveryTargets(
+                effectiveRecordings, launchGuid, recoveryUT, ownedElsewhere, context);
+            int applied = 0;
+            for (int i = 0; i < targets.Count; i++)
+            {
+                Recording target = targets[i];
+                RecordingTree committedTree = RecordingStore.FindCommittedTreeById(target.TreeId);
+                if (committedTree?.Recordings == null
+                    || !committedTree.Recordings.TryGetValue(target.RecordingId, out Recording committedRec)
+                    || committedRec == null)
+                {
+                    PredictedEndingRecovery.LogRefused(context, target.TreeId, target.RecordingId, "tree-not-found");
+                    continue;
+                }
+                TerminalState? previous = committedRec.TerminalStateValue;
+                bool touchdown = PredictedTouchdownStockFate.IsPredictedTouchdown(committedRec);
+                double predictedEndUT = committedRec.EndUT;
+
+                RecordingTree clone = RecordingTree.DeepClone(committedTree);
+                if (clone?.Recordings == null
+                    || !clone.Recordings.TryGetValue(target.RecordingId, out Recording rec) || rec == null)
+                {
+                    PredictedEndingRecovery.LogRefused(context, committedTree.Id, target.RecordingId, "clone-failed");
+                    continue;
+                }
+                if (!PredictedEndingRecovery.ConvertToRecovered(
+                        rec, recoveryUT, context, out PredictedEndingDropResult drop, out string reason,
+                        recoveredCrew))
+                {
+                    PredictedEndingRecovery.LogRefused(context, committedTree.Id, target.RecordingId, reason);
+                    continue;
+                }
+                if (!TreeCommitService.CommitTree(clone, TreeCommitKind.EndingRewrite))
+                {
+                    PredictedEndingRecovery.LogRefused(context, committedTree.Id, target.RecordingId, "commit-refused");
+                    continue;
+                }
+                RecordingTree committed = TreeCommitService.ResolveCommittedTreeAfterCommit(clone, context);
+                LedgerOrchestrator.NotifyLedgerTreeCommitted(committed);
+                applied++;
+                PredictedEndingRecovery.LogApplied(
+                    context, committedTree.Id, rec, previous, touchdown, predictedEndUT, recoveryUT, drop.CutUT);
+            }
+            return applied;
+        }
+
+        /// <summary>
+        /// Owner rulings Q13 / Q13b, applied late (todos ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY
+        /// and ABANDONED-STAGE-REFLY-RECOVERY-TOUCHDOWN): the predicted-crash pass, or the
+        /// stock-fate pass for a predicted touchdown, found these committed predictions gone
+        /// from the world with a recovery or termination row tagged to them
+        /// (<see cref="PredictedCrashReconcileOutcome.RemovedByPlayer"/>,
+        /// <see cref="PredictedTouchdownOutcome.RemovedByPlayer"/>). A recovery the live
+        /// handler could not convert (a Re-Fly session was running) is converted now, through
+        /// the same clone and same-id replace as
+        /// <see cref="ApplyRecoveryOfCommittedPredictions"/>, at the UT of the earliest
+        /// <see cref="GameActionType.VesselRecovered"/> row (<paramref name="recoveryRowUT"/>,
+        /// NaN when there is none: a termination row, or a payout row a Discarded session left,
+        /// is never read as the recovery). That row is written only outside a Re-Fly session or
+        /// by the session's Merge (<see cref="SupersedeCommit.CommitSkippedRecoveriesOnMerge"/>),
+        /// per recording id and only for the recovered vessel's own launch (launch guid, never a
+        /// bare pid); the recovered crew are not known here (the start seats decide). A predicted
+        /// touchdown whose row is at or after its touchdown UT is an ordinary landed recovery
+        /// and stays as committed, as the live handler leaves it
+        /// (<see cref="PredictedEndingRecovery.IsRecoveryInsidePredictedEnding"/>).
+        /// Nothing is converted while a Re-Fly session runs. A converted recording ends
+        /// Recovered and is no longer a predicted crash or touchdown, so a later pass or a
+        /// reload never converts it again. <paramref name="notConverted"/> lists the recordings
+        /// with a recovery row that stayed as committed (the caller skips them for the scene).
+        /// </summary>
+        internal static int ApplyDeferredRecoveryOfCommittedPredictions(
+            IReadOnlyList<Recording> removedByPlayer,
+            Func<Recording, double> recoveryRowUT,
+            Func<Recording, bool> ownedElsewhere,
+            string context,
+            out List<string> notConverted)
+        {
+            notConverted = new List<string>();
+            if (removedByPlayer == null || removedByPlayer.Count == 0 || recoveryRowUT == null)
+                return 0;
+            ParsekScenario scenario = Instance;
+            if (!ReferenceEquals(scenario, null) && scenario.ActiveReFlySessionMarker != null)
+            {
+                ParsekLog.Verbose(PredictedEndingRecovery.LogTag,
+                    $"Deferred recovery of committed predicted endings skipped: context={context ?? "(none)"} " +
+                    $"candidates={removedByPlayer.Count.ToString(CultureInfo.InvariantCulture)} - " +
+                    "a Re-Fly session is active");
+                return 0;
+            }
+
+            int applied = 0, noVesselRecoveredRow = 0, afterPredictedEnd = 0;
+            for (int i = 0; i < removedByPlayer.Count; i++)
+            {
+                Recording rec = removedByPlayer[i];
+                if (rec == null || string.IsNullOrEmpty(rec.RecordingId))
+                    continue;
+                double ut = recoveryRowUT(rec);
+                if (double.IsNaN(ut) || double.IsInfinity(ut))
+                {
+                    noVesselRecoveredRow++;
+                    continue;
+                }
+                bool touchdown = PredictedTouchdownStockFate.IsPredictedTouchdown(rec);
+                if (!PredictedEndingRecovery.IsRecoveryInsidePredictedEnding(rec, ut))
+                {
+                    afterPredictedEnd++;
+                    notConverted.Add(rec.RecordingId);
+                    ParsekLog.Verbose(PredictedEndingRecovery.LogTag,
+                        $"Deferred recovery left as committed: context={context ?? "(none)"} rec={rec.RecordingId} " +
+                        $"vessel='{rec.VesselName ?? ""}' recoveryUT={ut.ToString("F3", CultureInfo.InvariantCulture)} " +
+                        $"endUT={rec.EndUT.ToString("F3", CultureInfo.InvariantCulture)} - recovered at or after " +
+                        "the predicted touchdown: an ordinary landed recovery, the touchdown stays");
+                    continue;
+                }
+                int converted = ApplyRecoveryOfCommittedPredictions(
+                    new List<Recording> { rec }, rec.RecordedVesselGuid, ut, ownedElsewhere, context);
+                if (converted > 0)
+                {
+                    applied += converted;
+                    ParsekLog.Info(PredictedEndingRecovery.LogTag,
+                        $"Deferred recovery applied: context={context ?? "(none)"} rec={rec.RecordingId} " +
+                        $"vessel='{rec.VesselName ?? ""}' kind={(touchdown ? "touchdown" : "crash")} " +
+                        $"recoveryUT={ut.ToString("F3", CultureInfo.InvariantCulture)} - " +
+                        "the recovery row outlived the session that skipped it; the predicted " +
+                        (touchdown ? "touchdown" : "crash") + " now ends Recovered");
+                }
+                else
+                {
+                    notConverted.Add(rec.RecordingId);
+                }
+            }
+
+            ParsekLog.Verbose(PredictedEndingRecovery.LogTag,
+                $"Deferred recovery pass: context={context ?? "(none)"} " +
+                $"candidates={removedByPlayer.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"applied={applied.ToString(CultureInfo.InvariantCulture)} " +
+                $"noVesselRecoveredRow={noVesselRecoveredRow.ToString(CultureInfo.InvariantCulture)} " +
+                $"afterPredictedEnd={afterPredictedEnd.ToString(CultureInfo.InvariantCulture)} " +
+                $"leftAsCommitted={notConverted.Count.ToString(CultureInfo.InvariantCulture)}");
+            return applied;
+        }
+
         private void OnVesselTerminated(ProtoVessel pv)
         {
             if (pv == null) return;
-            if (GhostMapPresence.IsGhostMapVessel(pv.persistentId)) return;
+            if (GhostMapPresence.IsGhostOrDroneVessel(pv.persistentId)) return;
             if (RewindContext.IsRewinding) return;
             NoteFlagProtoRemoved(pv, "terminated");
+            NoteUnrecordedProtoDeparture(pv, UnrecordedDepartures.KindTerminated, "terminated");
+            string launchGuid = VesselLaunchIdentity.ReadLaunchGuid(pv);
             RecoveredVesselIdentity identity = RecoveredVesselIdentity.FromRawName(
-                pv.vesselName, VesselLaunchIdentity.ReadLaunchGuid(pv));
+                pv.vesselName, launchGuid);
+            double now = Planetarium.GetUniversalTime();
+
+            // The player removed the vessel: a committed recording it continues (a vessel
+            // Parsek spawned at the recording's end, or the recorded launch itself) gets a
+            // VesselTerminated row, so the next flight scene does not read the vanished
+            // vessel as a spawn death and spawn it again. The pending-tree stamp below cannot
+            // reach a committed recording.
+            LedgerOrchestrator.OnRealVesselTerminated(
+                now, pv.persistentId, launchGuid, identity.DisplayName);
+
             if (!identity.HasName) return;
 
-            double now = Planetarium.GetUniversalTime();
-            // onVesselTerminated also fires after onVesselRecovered for the same vessel.
-            // The guard in UpdateRecordingsForTerminalEvent prevents overwriting Recovered with Destroyed.
+            // Stock fires onVesselTerminated only from SpaceTracking.OnVesselDeleteConfirm
+            // (Tracking Station Terminate / Delete), never from a recovery. The guard in
+            // UpdateRecordingsForTerminalEvent still keeps a Recovered stamp from being
+            // overwritten with Destroyed.
             bool updated = UpdateRecordingsForTerminalEvent(
                 identity, TerminalState.Destroyed, now, pv.persistentId);
             if (updated)
@@ -362,8 +666,7 @@ namespace Parsek
         /// a stock KSC-declutter autoclean of an unrelated "&lt;Craft&gt; Debris" stamped every
         /// same-named pending debris recording Recovered and dropped its snapshot.
         /// Recovered/Destroyed can overwrite situation-based terminal states (Orbiting, Landed, etc.)
-        /// that were set by OnSceneChangeRequested. Only prevents Destroyed from overwriting Recovered
-        /// (onVesselTerminated fires after onVesselRecovered for the same vessel).
+        /// that were set by OnSceneChangeRequested. Only prevents Destroyed from overwriting Recovered.
         /// </summary>
         internal static bool UpdateRecordingsForTerminalEvent(string vesselName, TerminalState state, double ut)
         {
@@ -377,7 +680,8 @@ namespace Parsek
             RecoveredVesselIdentity identity,
             TerminalState state,
             double ut,
-            uint vesselPid = 0)
+            uint vesselPid = 0,
+            IEnumerable<string> recoveredCrew = null)
         {
             bool anyUpdated = false;
 
@@ -396,7 +700,7 @@ namespace Parsek
                 {
                     VesselMatchKind matchKind = ClassifyVesselMatch(rec, identity, vesselPid);
                     if (matchKind == VesselMatchKind.None
-                        || !CanOverwriteTerminalState(rec.TerminalStateValue, state))
+                        || !CanOverwriteTerminalState(rec.TerminalStateValue, state, rec.TerminalPredicted))
                         continue;
 
                     // An earlier segment of the same vessel (split parent, dock dominant
@@ -419,7 +723,7 @@ namespace Parsek
                     if (matchKind == VesselMatchKind.LaunchIdentity
                         && !identity.MatchesName(rec.VesselName))
                         stampedRenamedCount++;
-                    ApplyTerminalEventStamp(rec, state, ut, "UpdateRecordingsForTerminalEvent");
+                    ApplyTerminalEventStamp(rec, state, ut, "UpdateRecordingsForTerminalEvent", recoveredCrew);
                     anyUpdated = true;
                     stampedCount++;
                     ParsekLog.Verbose("Scenario", $"Updated pending tree recording '{rec.VesselName}' with {state}");
@@ -464,12 +768,26 @@ namespace Parsek
         /// recording: end at the event UT, release the snapshot's crew, drop the vessel
         /// snapshot, stamp the terminal. Shared by the pending-tree path above and the
         /// in-flight Recover path (<see cref="InFlightRecoveryRequest"/>), so a recording
-        /// committed after either reads exactly the same.
+        /// committed after either reads exactly the same. <paramref name="recoveredCrew"/> (a
+        /// recovery only) is the recovered vessel's crew, carried on the stamp because the
+        /// snapshot that names the kerbals' last seats is dropped here.
         /// </summary>
         internal static void ApplyTerminalEventStamp(
-            Recording rec, TerminalState state, double ut, string source)
+            Recording rec, TerminalState state, double ut, string source,
+            IEnumerable<string> recoveredCrew = null)
         {
             if (rec == null) return;
+            if (state == TerminalState.Recovered
+                && rec.TerminalStateValue == TerminalState.Destroyed && rec.TerminalPredicted)
+            {
+                // The vessel a predicted ending gave up on was recovered: it was never
+                // destroyed, and the Recovered stamp below re-infers its crew as recovered.
+                rec.VesselDestroyed = false;
+                ParsekLog.Info("Scenario",
+                    $"{source ?? "(none)"}: predicted Destroyed of '{rec.RecordingId ?? "(null)"}' " +
+                    $"overwritten by Recovered at ut={ut.ToString("F2", CultureInfo.InvariantCulture)} " +
+                    $"(remnantSurvives={rec.TerminalRemnantSurvives}; KSP still had the vessel and the player recovered it)");
+            }
             rec.ExplicitEndUT = ut;
             CrewReservationManager.UnreserveCrewInSnapshot(rec.VesselSnapshot);
             // Snapshot first, stamp second: CanOverwriteTerminalState
@@ -479,7 +797,8 @@ namespace Parsek
             // re-derivability against the surface that survives this block
             // (the ghost snapshot), not the snapshot being dropped here.
             rec.VesselSnapshot = null;
-            rec.StampTerminalState(state, source);
+            rec.StampTerminalState(state, source,
+                recoveredCrew: state == TerminalState.Recovered ? recoveredCrew : null);
         }
 
         /// <summary>
@@ -513,6 +832,10 @@ namespace Parsek
             if (rec == null)
                 return false;
             if (IsReplacedByReFly(rec, tree, supersedes))
+                return false;
+            // A linked old tip (split rule v4, design-split-rule-v4.md 5.4) ends at a chain seam:
+            // its vessel goes on in the chain's later piece, which is the target.
+            if (tree?.Recordings != null && LinkedOldTip.Is(rec, tree.Recordings.Values))
                 return false;
             if (string.IsNullOrEmpty(rec.ChildBranchPointId))
                 return true;
@@ -590,15 +913,23 @@ namespace Parsek
         /// <summary>
         /// Determines whether a new terminal state can overwrite the existing one.
         /// Recovered/Destroyed can overwrite null or situation-based states (Orbiting, Landed, etc.).
-        /// Destroyed cannot overwrite Recovered (onVesselTerminated fires after onVesselRecovered).
+        /// Destroyed cannot overwrite Recovered (a guard: stock fires onVesselTerminated only
+        /// from the Tracking Station delete confirm, never after a recovery). Disassembled,
+        /// Docked and Boarded are final too.
         /// </summary>
-        internal static bool CanOverwriteTerminalState(TerminalState? existing, TerminalState incoming)
+        internal static bool CanOverwriteTerminalState(
+            TerminalState? existing, TerminalState incoming, bool existingPredicted = false)
         {
             if (!existing.HasValue) return true;
 
             // Recovered and Destroyed are "final" — only Recovered blocks further overwrite
             if (existing.Value == TerminalState.Recovered) return false;
-            if (existing.Value == TerminalState.Destroyed) return false;
+            // A Destroyed Parsek only predicted (Recording.TerminalPredicted: a crash forecast
+            // while KSP still had the vessel, or an identity loss over a remnant KSP keeps) is
+            // not final against a recovery: KSP still had the vessel and the player recovered
+            // it, so the recovery is what happened and the crew come home.
+            if (existing.Value == TerminalState.Destroyed)
+                return existingPredicted && incoming == TerminalState.Recovered;
 
             // Disassembled is final for the same reason, and has to be named separately
             // because the caller's match (MatchesVessel) still falls back to the VESSEL NAME
@@ -609,6 +940,28 @@ namespace Parsek
             // ResurrectionRetirementEligibility key on, so the overwrite would start
             // paying recovery funds for a part that was merely put in a pocket.
             if (existing.Value == TerminalState.Disassembled) return false;
+
+            // Docked and Boarded end the vessel by merging it into another one: what is
+            // recovered or destroyed later is that other vessel, reached here only through the
+            // name fallback or the shared pid of the absorbed craft. Overwriting would stamp a
+            // dock or a boarding as a recovery (funds paired at commit) and drop the snapshot.
+            // An ending this build does not know (held verbatim from a newer build) is final:
+            // only the build that wrote it knows what it means.
+            if (!Enum.IsDefined(typeof(TerminalState), existing.Value))
+            {
+                ParsekLog.Verbose("Scenario",
+                    $"CanOverwriteTerminalState: refused existing={(int)existing.Value} incoming={incoming} " +
+                    "(an ending unknown to this build, held from a newer build, is final)");
+                return false;
+            }
+
+            if (existing.Value == TerminalState.Docked || existing.Value == TerminalState.Boarded)
+            {
+                ParsekLog.Verbose("Scenario",
+                    $"CanOverwriteTerminalState: refused existing={existing.Value} incoming={incoming} " +
+                    "(the vessel merged into another one; its ending is final)");
+                return false;
+            }
 
             // Situation-based states (Orbiting, Landed, Splashed, SubOrbital) can be overwritten
             // by Recovered or Destroyed (lifecycle events take precedence over scene-exit situation)

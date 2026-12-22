@@ -436,6 +436,66 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(1500.25, shuttleBack.RecordedOriginUndockUT);
         }
 
+        // catches (plan-route-loop-start-choice.md 2.6): the sparse loop-start keys.
+        // A Default route writes neither key (byte-stable saves) and reads back
+        // Default / null; a Stop-start route round-trips both; an unknown kind from
+        // a newer build is held as its number and written back unchanged.
+        [Fact]
+        public void RoundTrip_LoopStartKeys_SparseOnDefault()
+        {
+            var leanStop = new RouteStop
+            {
+                Endpoint = BuildMunStopEndpoint(),
+                ConnectionKind = RouteConnectionKind.DockingPort,
+                DeliveryManifest = new Dictionary<string, double> { { "LiquidFuel", 100.0 } },
+                SegmentIndexBefore = 0,
+                DeliveryOffsetSeconds = 0.0
+            };
+
+            var plainRoute = new RouteFixtureBuilder()
+                .WithId("plain-start-route")
+                .WithOrigin(BuildKscOrigin())
+                .WithStop(leanStop)
+                .Build();
+            var plainNode = new ConfigNode("ROUTE");
+            plainRoute.SerializeInto(plainNode);
+            Assert.False(plainNode.HasValue("startKind"));
+            Assert.False(plainNode.HasValue("startWindowId"));
+            Assert.False(plainNode.HasValue("endWindowId"));
+            Route plainBack = Route.DeserializeFrom(plainNode);
+            Assert.NotNull(plainBack);
+            Assert.Equal(RouteStartKind.Default, plainBack.StartKind);
+            Assert.Null(plainBack.StartWindowId);
+            Assert.Null(plainBack.EndWindowId);
+
+            var stopRoute = new RouteFixtureBuilder()
+                .WithId("stop-start-route")
+                .WithOrigin(BuildKscOrigin())
+                .WithStop(leanStop)
+                .Build();
+            stopRoute.StartKind = RouteStartKind.Stop;
+            stopRoute.StartWindowId = "w-depot-b";
+            stopRoute.EndWindowId = "w-depot-a";
+            var stopNode = new ConfigNode("ROUTE");
+            stopRoute.SerializeInto(stopNode);
+            Assert.Equal("1", stopNode.GetValue("startKind"));
+            Assert.Equal("w-depot-b", stopNode.GetValue("startWindowId"));
+            Assert.Equal("w-depot-a", stopNode.GetValue("endWindowId"));
+            Route stopBack = Route.DeserializeFrom(stopNode);
+            Assert.NotNull(stopBack);
+            Assert.Equal(RouteStartKind.Stop, stopBack.StartKind);
+            Assert.Equal("w-depot-b", stopBack.StartWindowId);
+            Assert.Equal("w-depot-a", stopBack.EndWindowId);
+
+            stopNode.SetValue("startKind", "7");
+            Route newerBack = Route.DeserializeFrom(stopNode);
+            Assert.NotNull(newerBack);
+            Assert.Equal(7, (int)newerBack.StartKind);
+            var rewritten = new ConfigNode("ROUTE");
+            newerBack.SerializeInto(rewritten);
+            Assert.Equal("7", rewritten.GetValue("startKind"));
+        }
+
         // catches (M5 D3/D6): the sparse windowed-basis pair. Defaults (-1
         // anchor / false marker) must write NOTHING (pre-M5 route nodes stay
         // byte-identical); set values must round-trip; absent keys must read
@@ -468,6 +528,37 @@ namespace Parsek.Tests.Logistics
             Assert.NotNull(windowedBack);
             Assert.Equal(7L, windowedBack.WindowAnchorCycleIndex);
             Assert.True(windowedBack.ReaimWindowBasisEngaged);
+        }
+
+        // catches (warp catch-up step 1, plan 4.2): the cursor seed request lost across a
+        // save (a save between an anchor-keeping reset and the next tick would then read
+        // the whole old anchor's history as an owed backlog), or written when false (a
+        // route node without a pending seed must stay byte-identical).
+        [Fact]
+        public void RoundTrip_CursorSeedPending_SparseOmittedWhenFalse()
+        {
+            Route plain = BuildLeanSingleStopRoute("seed-default");
+            var plainNode = new ConfigNode("ROUTE");
+            plain.SerializeInto(plainNode);
+            Assert.False(plainNode.HasValue("cursorSeedPending"),
+                "cursorSeedPending must be omitted at the false default");
+            Route plainBack = Route.DeserializeFrom(plainNode);
+            Assert.NotNull(plainBack);
+            Assert.False(plainBack.CursorSeedPending);
+
+            Route pending = BuildLeanSingleStopRoute("seed-set");
+            pending.CursorSeedPending = true;
+            var pendingNode = new ConfigNode("ROUTE");
+            pending.SerializeInto(pendingNode);
+            Assert.Equal("True", pendingNode.GetValue("cursorSeedPending"));
+            Route pendingBack = Route.DeserializeFrom(pendingNode);
+            Assert.NotNull(pendingBack);
+            Assert.True(pendingBack.CursorSeedPending);
+
+            // A second save of the loaded route writes the same key (no drift).
+            var rewritten = new ConfigNode("ROUTE");
+            pendingBack.SerializeInto(rewritten);
+            Assert.Equal("True", rewritten.GetValue("cursorSeedPending"));
         }
 
         // catches (ROUTE-INTERBODY-SCOPE-NEVER-REACHABLE): the scope fix moved the

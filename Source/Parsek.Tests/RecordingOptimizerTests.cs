@@ -351,6 +351,21 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void CanAutoMerge_FolderMergeHoldOnEitherSide_ReturnsFalse()
+        {
+            // A load that folded a hand-made folder away must not let the pass join rows the
+            // player's folders kept apart (ManualFolderFoldBack, todo MANUAL-FOLDERS-REMOVED).
+            var a = MakeChainSegment("chain1", 0);
+            var b = MakeChainSegment("chain1", 1);
+            Assert.True(RecordingOptimizer.CanAutoMerge(a, b));
+            b.FolderMergeHold = true;
+            Assert.False(RecordingOptimizer.CanAutoMerge(a, b));
+            b.FolderMergeHold = false;
+            a.FolderMergeHold = true;
+            Assert.False(RecordingOptimizer.CanAutoMerge(a, b));
+        }
+
+        [Fact]
         public void CanAutoMerge_SameGroups_ReturnsTrue()
         {
             var a = MakeChainSegment("chain1", 0);
@@ -588,11 +603,19 @@ namespace Parsek.Tests
                 new List<uint>(), new List<uint>()));
         }
 
-        // catches (plan D13): a split half keeping a run manifest whose END
-        // describes the original full span, or harvest windows landing on the
-        // wrong half - BOTH new fields must be nulled on BOTH halves.
+        private static RouteHarvestWindow MakeSpanWindow(string id, double startUT, double endUT)
+        {
+            return new RouteHarvestWindow { WindowId = id, StartUT = startUT, EndUT = endUT };
+        }
+
+        // catches (logistics D13, revised by plan-route-loop-start-choice step A): a split
+        // half keeping a run manifest whose END describes the original full span (the run
+        // manifest stays voided on BOTH halves), harvest windows dropped instead of kept,
+        // a window landing on the half that does not hold its StartUT, a window that
+        // straddles the cut being clipped or copied to both halves, or a window copied
+        // rather than moved.
         [Fact]
-        public void Split_NullsRunManifestAndHarvestWindows_BothHalves()
+        public void Split_VoidsRunManifest_PartitionsHarvestWindowsByStartUT_Whole()
         {
             EnableLogCapture();
             Recording rec = MakeRecordingWithSections(
@@ -600,17 +623,122 @@ namespace Parsek.Tests
                 SegmentEnvironment.ExoBallistic, SegmentEnvironment.Atmospheric);
             rec.RecordingId = "split-harvest";
             rec.RouteRunManifest = MakeRunManifest(0.0, 120.0);
-            rec.RouteHarvestWindows = MakeHarvestWindows(2);
+            RouteHarvestWindow before = MakeSpanWindow("before", 17010, 17050);
+            RouteHarvestWindow across = MakeSpanWindow("across", 17080, 17150);
+            RouteHarvestWindow openAcross = MakeSpanWindow("open-across", 17090, double.NaN);
+            RouteHarvestWindow atCut = MakeSpanWindow("at-cut", 17100, 17110);
+            RouteHarvestWindow after = MakeSpanWindow("after", 17120, 17180);
+            // List order is not time order: the partition reads each window's StartUT.
+            rec.RouteHarvestWindows = new List<RouteHarvestWindow> { after, across, before, atCut, openAcross };
 
             Recording second = RecordingOptimizer.SplitAtSection(rec, 1);
 
             Assert.NotNull(second);
             Assert.Null(rec.RouteRunManifest);
-            Assert.Null(rec.RouteHarvestWindows);
             Assert.Null(second.RouteRunManifest);
-            Assert.Null(second.RouteHarvestWindows);
+            Assert.Equal(new[] { "across", "before", "open-across" },
+                rec.RouteHarvestWindows.Select(w => w.WindowId).ToArray());
+            Assert.Equal(new[] { "after", "at-cut" },
+                second.RouteHarvestWindows.Select(w => w.WindowId).ToArray());
+            // Moved, not copied, and never clipped at the cut.
+            Assert.Same(across, rec.RouteHarvestWindows[0]);
+            Assert.Equal(17080, across.StartUT);
+            Assert.Equal(17150, across.EndUT);
+            Assert.True(openAcross.IsOpen);
+            Assert.Same(after, second.RouteHarvestWindows[0]);
             Assert.Contains(logLines, l => l.Contains("[Optimizer]")
-                && l.Contains("Split: run manifest + 2 harvest window(s) voided on both halves"));
+                && l.Contains("Split: run manifest voided on both halves (had=1)")
+                && l.Contains("harvest windows kept by start UT first=3 second=2 straddling=2")
+                && l.Contains("recording=split-harvest"));
+        }
+
+        // catches: a half left with an empty (non-null) window list, which the hasher and the
+        // codec would read as a different shape than null; and a split of a recording with
+        // windows only after the cut leaving the windows on the first half.
+        [Fact]
+        public void Split_HarvestWindowsAllAfterCut_FirstHalfNull_RunManifestAbsentLogsHad0()
+        {
+            EnableLogCapture();
+            Recording rec = MakeRecordingWithSections(
+                17000, 17100, 17200,
+                SegmentEnvironment.ExoBallistic, SegmentEnvironment.Atmospheric);
+            rec.RecordingId = "split-harvest-late";
+            rec.RouteHarvestWindows = new List<RouteHarvestWindow> { MakeSpanWindow("late", 17150, 17190) };
+
+            Recording second = RecordingOptimizer.SplitAtSection(rec, 1);
+
+            Assert.Null(rec.RouteHarvestWindows);
+            Assert.Equal("late", Assert.Single(second.RouteHarvestWindows).WindowId);
+            Assert.Null(rec.RouteRunManifest);
+            Assert.Null(second.RouteRunManifest);
+            Assert.Contains(logLines, l => l.Contains("Split: run manifest voided on both halves (had=0)")
+                && l.Contains("first=0 second=1 straddling=0"));
+        }
+
+        // catches: the pure partition helper diverging from the split (null entries, a window
+        // with no StartUT, a NaN cut, an empty list normalised to null on both halves).
+        [Fact]
+        public void MoveRouteHarvestWindowsTo_EdgeCases()
+        {
+            var first = new Recording
+            {
+                RouteHarvestWindows = new List<RouteHarvestWindow>
+                {
+                    null, MakeSpanWindow("no-start", double.NaN, 10), MakeSpanWindow("early", 5, 20),
+                },
+            };
+            var second = new Recording();
+            first.MoveRouteHarvestWindowsTo(second, 10, out int moved, out int kept, out int straddling);
+            Assert.Equal(2, moved);
+            Assert.Equal(1, kept);
+            Assert.Equal(1, straddling);
+            Assert.Equal("early", Assert.Single(first.RouteHarvestWindows).WindowId);
+            Assert.Null(second.RouteHarvestWindows[0]);
+            Assert.Equal("no-start", second.RouteHarvestWindows[1].WindowId);
+
+            var nanCut = new Recording { RouteHarvestWindows = new List<RouteHarvestWindow> { MakeSpanWindow("w", 5, 6) } };
+            var nanSecond = new Recording();
+            nanCut.MoveRouteHarvestWindowsTo(nanSecond, double.NaN, out moved, out kept, out _);
+            Assert.Equal(1, moved);
+            Assert.Equal(0, kept);
+            Assert.Null(nanCut.RouteHarvestWindows);
+
+            var empty = new Recording { RouteHarvestWindows = new List<RouteHarvestWindow>() };
+            var emptySecond = new Recording { RouteHarvestWindows = new List<RouteHarvestWindow>() };
+            empty.MoveRouteHarvestWindowsTo(emptySecond, 10, out moved, out kept, out straddling);
+            Assert.Equal(0, moved + kept + straddling);
+            Assert.Null(empty.RouteHarvestWindows);
+            Assert.Null(emptySecond.RouteHarvestWindows);
+        }
+
+        // catches: the Re-Fly HEAD / TIP split (SplitAtUT inside a section, which clones the
+        // straddled section at the cut) partitioning by a different rule than the optimizer's.
+        [Fact]
+        public void SplitAtUT_PartitionsHarvestWindowsByStartUT_SameRuleAsSplitAtSection()
+        {
+            Recording rec = MakeRecordingWithSections(
+                17000, 17100, 17200,
+                SegmentEnvironment.ExoBallistic, SegmentEnvironment.Atmospheric);
+            rec.RecordingId = "splitut-harvest";
+            // A sample exactly at the cut, so the split interpolates no boundary point
+            // (Quaternion.Slerp is a Unity internal call the headless host cannot run).
+            rec.Points.Insert(3, new TrajectoryPoint { ut = 17150, altitude = 5000, bodyName = "Kerbin" });
+            rec.RouteRunManifest = MakeRunManifest(0.0, 120.0);
+            rec.RouteHarvestWindows = new List<RouteHarvestWindow>
+            {
+                MakeSpanWindow("head", 17010, 17040),
+                MakeSpanWindow("straddle", 17140, 17160),
+                MakeSpanWindow("tip", 17150, 17190),
+            };
+
+            Recording tip = RecordingOptimizer.SplitAtUT(rec, 17150);
+
+            Assert.NotNull(tip);
+            Assert.Null(rec.RouteRunManifest);
+            Assert.Null(tip.RouteRunManifest);
+            Assert.Equal(new[] { "head", "straddle" }, rec.RouteHarvestWindows.Select(w => w.WindowId).ToArray());
+            Assert.Equal(new[] { "tip" }, tip.RouteHarvestWindows.Select(w => w.WindowId).ToArray());
+            Assert.Equal(17160, rec.RouteHarvestWindows[1].EndUT);
         }
 
         [Fact]
@@ -625,7 +753,9 @@ namespace Parsek.Tests
             Recording second = RecordingOptimizer.SplitAtSection(rec, 1);
 
             Assert.NotNull(second);
-            Assert.DoesNotContain(logLines, l => l.Contains("voided on both halves"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Split: run manifest voided"));
+            Assert.Null(rec.RouteHarvestWindows);
+            Assert.Null(second.RouteHarvestWindows);
         }
 
         // A Re-Fly slot's open/closed bit is read from the slot's effective chain
@@ -741,6 +871,48 @@ namespace Parsek.Tests
             b.RecordingId = "b_id";
 
             Assert.False(RecordingOptimizer.CanAutoMerge(a, b));
+        }
+
+        [Fact]
+        public void CanAutoMerge_JournalActive_RejectsHeadPlusTipBeforeTheRowsExist()
+        {
+            // M8: a crash between the split save and Durable Save #1 leaves HEAD + TIP on
+            // disk with no supersede row yet; the cold OnLoad's pass runs before the
+            // finisher and must not glue them back.
+            EnableLogCapture();
+            var scenario = InstallScenarioWithSupersedes();
+            scenario.ActiveReFlySessionMarker = new ReFlySessionMarker
+            {
+                SessionId = "sess_m8",
+                OriginChildRecordingId = "head_id",
+                ActiveReFlyRecordingId = "fork_id",
+                SupersedeTargetId = "tip_id",
+            };
+            scenario.ActiveMergeJournal = new MergeJournal { SessionId = "sess_m8", Phase = MergeJournal.Phases.Split };
+
+            var head = MakeChainSegment("chain1", 0);
+            head.RecordingId = "head_id";
+            var tip = MakeChainSegment("chain1", 1);
+            tip.RecordingId = "tip_id";
+
+            Assert.False(RecordingOptimizer.CanAutoMerge(head, tip, CommittedListOptimizer.CollectLiveReFlyMergeHeldIds()));
+            Assert.Contains(logLines, l => l.Contains("[Optimizer]")
+                && l.Contains("rejecting merge of 'head_id' + 'tip_id'")
+                && l.Contains("Re-Fly merge not finished"));
+
+            // The provisional is protected only while the journal is active.
+            var forkA = MakeChainSegment("chain2", 0);
+            forkA.RecordingId = "fork_id";
+            var forkB = MakeChainSegment("chain2", 1);
+            forkB.RecordingId = "fork_tail_id";
+            Assert.False(RecordingOptimizer.CanAutoMerge(forkA, forkB, CommittedListOptimizer.CollectLiveReFlyMergeHeldIds()));
+            scenario.ActiveMergeJournal = null;
+            Assert.True(RecordingOptimizer.CanAutoMerge(forkA, forkB, CommittedListOptimizer.CollectLiveReFlyMergeHeldIds()));
+            // The marker alone still protects its supersede target.
+            Assert.False(RecordingOptimizer.CanAutoMerge(head, tip, CommittedListOptimizer.CollectLiveReFlyMergeHeldIds()));
+
+            scenario.ActiveReFlySessionMarker = null;
+            Assert.True(RecordingOptimizer.CanAutoMerge(head, tip, CommittedListOptimizer.CollectLiveReFlyMergeHeldIds()));
         }
 
         [Fact]
@@ -2205,6 +2377,36 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void RunOptimizationPass_LiveContinuation_KeepsBoringTail_PlainPassTrimsIt()
+        {
+            // INFLIGHT-COMMIT-TRIMS-LIVE-TAIL: an in-flight commit after which the player keeps
+            // flying passes the active recording id; its quiet tail stays so the restore resumes
+            // it in place. The plain pass (the next commit, a cold load) trims it as before.
+            RecordingStore.SuppressLogging = true;
+            RecordingStore.ResetForTesting();
+            try
+            {
+                var rec = MakeRecordingWithBoringTail(17000, 17030, 17630,
+                    SegmentEnvironment.SurfaceMobile, SegmentEnvironment.SurfaceStationary);
+                rec.RecordingId = "live_rover";
+                rec.VesselName = "Rover";
+                RecordingStore.AddRecordingWithTreeForTesting(rec);
+
+                CommittedListOptimizer.RunOptimizationPass("live_rover");
+                Assert.Equal(17630, Assert.Single(RecordingStore.CommittedRecordings).EndUT);
+
+                CommittedListOptimizer.RunOptimizationPass();
+                double trimmedEnd = Assert.Single(RecordingStore.CommittedRecordings).EndUT;
+                Assert.True(trimmedEnd < 17630 && trimmedEnd >= 17030,
+                    $"plain pass should trim the tail, endUT={trimmedEnd}");
+            }
+            finally
+            {
+                RecordingStore.ResetForTesting();
+            }
+        }
+
+        [Fact]
         public void RunOptimizationPass_UnsplitDrillRecording_KeepsResourceChangingTail_OnEveryPass()
         {
             // A recording that stays on the surface (rover drive, then parked with the drill
@@ -2241,12 +2443,12 @@ namespace Parsek.Tests
         public void RunOptimizationPass_FlownThenLandedDrillRecording_KeepsConverterTail_OnEveryPass()
         {
             // TAIL-TRIM-KEEPS-COMMIT-SNAPSHOT, owner ruling 2026-10-07. Fly, land, drill: the
-            // split at the Atmospheric -> Surface boundary runs before the trim in the same pass
-            // and voids the harvest windows on BOTH halves (logistics D13), so the windows cannot
-            // witness the drilling tail. The drill's ConverterActivated part event lands on the
-            // surface half and is still the drill's last converter event at the end, so the tail
-            // is kept - on this pass and on every later one (load, next commit), which read the
-            // same voided windows.
+            // split at the Atmospheric -> Surface boundary runs before the trim in the same pass.
+            // The drill's window opened after the cut, so it goes whole to the surface half
+            // (logistics D13 as revised by plan-route-loop-start-choice step A) and the head keeps
+            // none; the drill's ConverterActivated part event lands on the surface half too, so
+            // the tail is kept - on this pass and on every later one (load, next commit). The
+            // window on the leaf also keeps the halves apart (CanAutoMerge refuses windows).
             RecordingStore.SuppressLogging = true;
             RecordingStore.ResetForTesting();
             try
@@ -2272,12 +2474,14 @@ namespace Parsek.Tests
                 var head = RecordingStore.CommittedRecordings[0];
                 var leaf = RecordingStore.CommittedRecordings[1];
                 Assert.Null(head.RouteHarvestWindows);
-                Assert.Null(leaf.RouteHarvestWindows);
+                RouteHarvestWindow kept = Assert.Single(leaf.RouteHarvestWindows);
+                Assert.Equal(17035, kept.StartUT);
+                Assert.Equal(17630, kept.EndUT);
                 Assert.Equal(17630, leaf.EndUT);
 
                 CommittedListOptimizer.RunOptimizationPass();
                 Assert.Equal(2, RecordingStore.CommittedRecordings.Count);
-                Assert.Null(RecordingStore.CommittedRecordings[1].RouteHarvestWindows);
+                Assert.Single(RecordingStore.CommittedRecordings[1].RouteHarvestWindows);
                 Assert.Equal(17630, RecordingStore.CommittedRecordings[1].EndUT);
             }
             finally
@@ -2341,6 +2545,86 @@ namespace Parsek.Tests
 
                 Assert.Equal(2, RecordingStore.CommittedRecordings.Count);
                 Assert.Equal(17060, RecordingStore.CommittedRecordings[1].EndUT);
+            }
+            finally
+            {
+                RecordingStore.ResetForTesting();
+            }
+        }
+
+        [Fact]
+        public void RunOptimizationPass_WindowStraddlingTheLandingCut_StaysOnHead_LeafKeepsTailThroughConverterStop()
+        {
+            // Step A of plan-route-loop-start-choice: a window that opened before the cut stays
+            // whole on the head, so the surface leaf cannot read it; the leaf still keeps its
+            // tail through the converter stop event the split left on it, so no trim cuts the
+            // window's measured change off the leaf. The head keeps the window whole although
+            // it ends past the head's end.
+            RecordingStore.SuppressLogging = true;
+            RecordingStore.ResetForTesting();
+            try
+            {
+                var rec = MakeRecordingWithBoringTail(17000, 17030, 17630,
+                    SegmentEnvironment.Atmospheric, SegmentEnvironment.SurfaceStationary,
+                    boringPointCount: 60);
+                rec.RecordingId = "drill_straddle";
+                rec.VesselName = "Drill";
+                rec.RouteHarvestWindows = new List<RouteHarvestWindow>
+                {
+                    MakeHarvestWindow(17010, 17400, oreStart: 0.0, oreEnd: 300.0),
+                };
+                rec.PartEvents.Add(MakeConverterEvent(17010, 4242, PartEventType.ConverterActivated));
+                rec.PartEvents.Add(MakeConverterEvent(17400, 4242, PartEventType.ConverterDeactivated));
+                RecordingStore.AddRecordingWithTreeForTesting(rec);
+
+                CommittedListOptimizer.RunOptimizationPass();
+                CommittedListOptimizer.RunOptimizationPass();
+
+                Assert.Equal(2, RecordingStore.CommittedRecordings.Count);
+                var head = RecordingStore.CommittedRecordings[0];
+                var leaf = RecordingStore.CommittedRecordings[1];
+                RouteHarvestWindow kept = Assert.Single(head.RouteHarvestWindows);
+                Assert.Equal(17010, kept.StartUT);
+                Assert.Equal(17400, kept.EndUT);
+                Assert.Null(leaf.RouteHarvestWindows);
+                Assert.True(leaf.EndUT >= 17400, $"leaf trimmed before the converter stop, endUT={leaf.EndUT}");
+                Assert.True(leaf.EndUT < 17630, $"leaf tail after the stop should trim, endUT={leaf.EndUT}");
+            }
+            finally
+            {
+                RecordingStore.ResetForTesting();
+            }
+        }
+
+        [Fact]
+        public void RunOptimizationPass_WindowOnLeafWithNoConverterEvents_KeepsTailThroughWindowEnd()
+        {
+            // Step A: a window that opened after the cut now reaches the surface leaf, so the
+            // leaf's trim keeps its tail through the window's measured change even with no
+            // converter part event (before step A the split dropped the window and this leaf
+            // trimmed to 17060 like the no-converter control above).
+            RecordingStore.SuppressLogging = true;
+            RecordingStore.ResetForTesting();
+            try
+            {
+                var rec = MakeRecordingWithBoringTail(17000, 17030, 17630,
+                    SegmentEnvironment.Atmospheric, SegmentEnvironment.SurfaceStationary,
+                    boringPointCount: 60);
+                rec.RecordingId = "drill_window_only";
+                rec.VesselName = "Drill";
+                rec.RouteHarvestWindows = new List<RouteHarvestWindow>
+                {
+                    MakeHarvestWindow(17100, 17300, oreStart: 0.0, oreEnd: 80.0),
+                };
+                RecordingStore.AddRecordingWithTreeForTesting(rec);
+
+                CommittedListOptimizer.RunOptimizationPass();
+
+                Assert.Equal(2, RecordingStore.CommittedRecordings.Count);
+                var leaf = RecordingStore.CommittedRecordings[1];
+                Assert.Single(leaf.RouteHarvestWindows);
+                Assert.True(leaf.EndUT >= 17300, $"leaf trimmed into its window, endUT={leaf.EndUT}");
+                Assert.True(leaf.EndUT < 17630, $"leaf tail after the window should trim, endUT={leaf.EndUT}");
             }
             finally
             {
@@ -2522,6 +2806,27 @@ namespace Parsek.Tests
             var candidates = RecordingOptimizer.FindSplitCandidatesForOptimizer(committed);
             Assert.Single(candidates);
             Assert.Equal((0, 1), candidates[0]);
+        }
+
+        [Fact]
+        public void FindSplitCandidatesForOptimizer_NotCommittedRecording_KeptWhole()
+        {
+            // A live Re-Fly provisional: the marker and the supersede commit name it by id and
+            // read its terminal, so a split would hand the terminal to an unnamed second half.
+            EnableLogCapture();
+            var live = MakeRecordingWithSections(17000, 17030, 17060,
+                SegmentEnvironment.ExoBallistic, SegmentEnvironment.Atmospheric);
+            live.MergeState = MergeState.NotCommitted;
+            var committedRow = MakeRecordingWithSections(17000, 17030, 17060,
+                SegmentEnvironment.ExoBallistic, SegmentEnvironment.Atmospheric);
+            committedRow.MergeState = MergeState.CommittedProvisional;
+
+            var candidates = RecordingOptimizer.FindSplitCandidatesForOptimizer(
+                new List<Recording> { live, committedRow });
+
+            Assert.Equal((1, 1), Assert.Single(candidates));
+            Assert.Contains(logLines, l => l.Contains("[Optimizer]")
+                && l.Contains("kept 1 NotCommitted recording(s) whole"));
         }
 
         [Fact]

@@ -61,6 +61,29 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void DriverWalk_ReadsTheGhostVisibilityGate_BeforeAnyDraw()
+        {
+            // Todo MAP-FORWARD-LINE-OF-LIVE-VESSEL: the walk-inclusion decision takes the shared
+            // ghost-visibility answer, so a recording with no visible ghost reaches no leg, owned
+            // TracedPath draw, forward run or leg-less entry; the forward run refuses a run whose
+            // head member is hidden; FLIGHT reads its own suppression set.
+            string src = StripComments(ReadParsekSource(RendererPath));
+            int gate = src.IndexOf("ResolveMapLineHide(recordingIndex, rec)", StringComparison.Ordinal);
+            int include = src.IndexOf("ghostVisible: ghostVisible,", StringComparison.Ordinal);
+            int legless = src.IndexOf("leglessRunScratch.Add(", StringComparison.Ordinal);
+            int owned = src.IndexOf("TracedPathTreatment.TryDrawOwnedLeg(", StringComparison.Ordinal);
+            Assert.True(gate > 0, "the walk must resolve the ghost-visibility answer");
+            Assert.True(include > gate, "the walk-inclusion decision must take that answer");
+            Assert.True(legless > include && owned > include,
+                "the gate must come before the leg-less entry and the owned TracedPath draw");
+            Assert.Contains("FindRunMemberHoldingHead(chainRunMemberScratch, headUT, isMapLineShown)", src);
+            // FLIGHT reads the engine's own skips, never the Tracking Station's parent hide.
+            Assert.Contains("flightSuppressedIds = ComputeFlightPolylineSuppressedIds(RecordingStore.CommittedRecordings);", src);
+            Assert.Contains("GhostMapPresence.ResolveMapLineGhostHideReasonNow(", src);
+            Assert.Contains("scene == GameScenes.FLIGHT ? RefreshFlightSuppressedIds() : null", src);
+        }
+
+        [Fact]
         public void DriverWalk_RetainedFallbackMechanisms_StayWired()
         {
             // The 5b fence: the walk is the SOLE feeder of the kept ownership source (8e S3b) and the
@@ -71,6 +94,33 @@ namespace Parsek.Tests
             Assert.Contains("TracedPathTreatment.TryDrawOwnedLeg(", src);
             Assert.Contains("EvaluateDescentSeamTangents(", src);
             Assert.Contains("ShouldEvaluateTangentSeamAtDraw(", src);
+        }
+
+        [Fact]
+        public void DriverWalk_HeadPublish_IsWiredAfterTheHeadClips_AndOwnsNothing()
+        {
+            // Map icons step 5: the decide pass publishes each primary leg's head after the head
+            // clips (so it reads the drawn range) and before the draw handoff, cleared at the top
+            // of every LateUpdate. The publish only reads: drewNonOrbitalLegRecordings stays the
+            // sole ownership source (published on an actual draw) and no line-intent stamp site
+            // is added (Appendix A of design-map-ts-render-architecture.md).
+            string all = StripComments(ReadRendererClassSource());
+            int clips = all.IndexOf("ApplyHeadLegClips();", StringComparison.Ordinal);
+            int publish = all.IndexOf("PublishPolylineHeads(drawFrame);", StringComparison.Ordinal);
+            int handoff = all.IndexOf("pendingDrawsFrame = drawFrame;", StringComparison.Ordinal);
+            Assert.True(clips >= 0 && clips < publish && publish < handoff,
+                "PublishPolylineHeads must run after ApplyHeadLegClips and before the draw handoff");
+            Assert.Contains("ClearPublishedHeads();", all);
+
+            string publishFile = StripComments(ReadParsekSource(
+                "Display/" + GhostTrajectoryPolylineRendererSourceFiles.HeadPublish));
+            Assert.DoesNotContain("drewNonOrbitalLegRecordings", publishFile);
+            Assert.DoesNotContain("RecordLineIntent", publishFile);
+            Assert.DoesNotContain("MapRenderTrace.", publishFile);
+
+            // The draw's anchor and the published head share one slerp-fraction rule.
+            Assert.Contains("PolylineHeadMath.AnchorSlerpFraction(", all);
+            Assert.Contains("PolylineHeadMath.AnchorSlerpFraction(", publishFile);
         }
 
         [Fact]

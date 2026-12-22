@@ -28,6 +28,12 @@ namespace Parsek
             CloseParentRecording(parentRec, parentPid, branchPointId, branchUT, parentBoundaryPoint);
         }
 
+        /// <summary>For testing: the vessel-free half of an on-rails SOI change; false with no on-rails state.</summary>
+        internal bool CloseOnRailsSegmentForSoiChangeForTesting(uint pid, double ut)
+        {
+            return CloseOnRailsSegmentForSoiChange(pid, ut) != null;
+        }
+
         internal bool GetOnRailsHasOpenSegment(uint pid)
         {
             BackgroundOnRailsState state;
@@ -65,6 +71,17 @@ namespace Parsek
         }
 
         /// <summary>
+        /// For testing: marks an engine / RCS module as running on an injected loaded state.
+        /// </summary>
+        internal void InjectActiveEngineKeysForTesting(uint vesselPid, ulong engineKey, ulong rcsKey)
+        {
+            BackgroundVesselState state;
+            if (!loadedStates.TryGetValue(vesselPid, out state)) return;
+            state.activeEngineKeys.Add(engineKey);
+            state.activeRcsKeys.Add(rcsKey);
+        }
+
+        /// <summary>
         /// For testing: gets the decoupledPartIds set for a given vessel PID.
         /// Returns null if no loaded state exists.
         /// </summary>
@@ -80,14 +97,22 @@ namespace Parsek
         /// For testing: injects an open orbit segment into the on-rails state for a vessel PID.
         /// The vessel must already have an on-rails state (created by constructor or OnVesselBackgrounded).
         /// </summary>
-        internal void InjectOpenOrbitSegmentForTesting(uint vesselPid, OrbitSegment segment)
+        internal void InjectOpenOrbitSegmentForTesting(
+            uint vesselPid, OrbitSegment segment, bool packedInsideAtmosphere = false)
         {
             BackgroundOnRailsState state;
             if (onRailsStates.TryGetValue(vesselPid, out state))
             {
                 state.currentOrbitSegment = segment;
                 state.hasOpenOrbitSegment = true;
+                state.packedInsideAtmosphere = packedInsideAtmosphere;
             }
+        }
+
+        internal bool GetOnRailsPackedInsideAtmosphereForTesting(uint pid)
+        {
+            BackgroundOnRailsState state;
+            return onRailsStates.TryGetValue(pid, out state) && state.packedInsideAtmosphere;
         }
 
         internal bool RefreshOnRailsFinalizationCacheForTesting(
@@ -437,6 +462,7 @@ namespace Parsek
             Vector3 currentVelocity,
             Quaternion currentWorldRotation,
             bool highFidelityActive,
+            bool beyondRange,
             float effectiveMinSampleInterval,
             float effectiveMaxSampleInterval,
             float minSampleInterval,
@@ -451,6 +477,7 @@ namespace Parsek
                 currentVelocity,
                 currentWorldRotation,
                 highFidelityActive,
+                beyondRange,
                 effectiveMinSampleInterval,
                 effectiveMaxSampleInterval,
                 minSampleInterval,
@@ -639,7 +666,8 @@ namespace Parsek
             SegmentEnvironment nextEnv,
             bool willHavePlayableOnRailsPayload,
             TrajectoryPoint boundaryPoint,
-            double ut)
+            double ut,
+            TrajectoryPoint? closingFrame = null)
         {
             BackgroundVesselState loadedState;
             Recording flushRec;
@@ -655,6 +683,7 @@ namespace Parsek
                 nextEnv,
                 willHavePlayableOnRailsPayload,
                 boundaryPoint,
+                closingFrame,
                 ut);
 
             EmitBackgroundRailsTerminalEvents(loadedState, ut);
