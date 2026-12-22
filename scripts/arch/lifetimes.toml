@@ -336,6 +336,10 @@ rowsByRoute = "save: the per-route index derived from the event list; every muta
 rowsByRouteCycle = "save: the per-route, per-cycle half of the same index, kept and rebuilt with it"
 runStampRouteId = "scoped: the run queue sets it around one window and clears it after, so rows the window writes carry the run instant"
 runStampUT = "scoped: set and cleared with runStampRouteId around one window"
+tablesByRoute = "save: the folded-run half of the same index, kept and rebuilt with it"
+eventsView = "save: the expanded view of the event list, built when read; LoadFrom clears it"
+eventsViewVersion = "save: the StateVersion eventsView was built at; cleared with it"
+catchUpUT = "save: the warp catch-up under way, stamped on its runs' rows; LoadFrom ends it"
 
 [[type]]
 name = "Parsek.Logistics.RouteOrchestrator"
@@ -346,6 +350,7 @@ catchUpBacklogOpen = "save: whether the run queue left owed runs for the next ti
 timeJumpDrainPending = "save: a Parsek time jump raised the run budget until the backlog drains; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
 noLoopUnitSinceUT = "save: when each route's loop unit went missing, for the no-loop-unit seed grace; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
 loopRunPool = "process: pooled per-tick scratch rows of the run queue, refilled on every tick"
+clockRate = "process: the game clock's rate, handed in by the scenario before every route tick"
 
 [[type]]
 name = "Parsek.GroupHierarchyStore"
