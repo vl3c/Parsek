@@ -24,6 +24,8 @@ Not released yet.
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
 - **Watching a recorded flight no longer stutters where one part of it ends and the next starts:**
   the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
+- **A watched loop that ends in orbit keeps flying at its end,** and a watch left with no ghost of
+  the mission to follow ends by itself after 45 s. (LOOP-WATCH-HOLD-HAS-NO-LIMIT)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
 - **Parts you drop on purpose are now recorded whatever their size:** a heat shield or the small

@@ -781,6 +781,7 @@ reason = "watch-mode camera follow"
 CurrentUTNow = "test-hook: clock provider; only the type initialiser writes it in production"
 CurrentWarpRateNow = "test-hook: warp-rate provider; only the type initialiser writes it in production"
 RealtimeNow = "test-hook: real-time clock provider; only the type initialiser writes it in production"
+UnpausedFrameSecondsNow = "test-hook: frame time provider; only the type initialiser writes it in production"
 
 [[type]]
 name = "Parsek.MarkerValidator"

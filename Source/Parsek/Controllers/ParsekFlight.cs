@@ -1416,6 +1416,7 @@ namespace Parsek
             engine.ResolvePlaybackActiveVesselDistanceOverride = Positioner.ResolvePlaybackActiveVesselDistanceForEngine;
             engine.ResolvePlaybackPlace = Positioner.TryResolvePlaybackWorldPosition;
             engine.ResolveHeldGhostPlace = PlaybackHost.TryResolveHeldGhostPlace;
+            engine.CoastLineEndGhost = PlaybackHost.TryCoastLineEndGhost;
             // Mission Rewatch countdown (owner ruling 2026-12-01): the rewatched root's ghost is
             // drawn standing at its first point before its start.
             engine.IsPreStartHeld = idx => farWatch != null && farWatch.IsRewatchRootIndex(idx);
@@ -2308,6 +2309,7 @@ namespace Parsek
 
         /// <summary>The engine keeps the ended watched ghost drawn at its end spot (a mission line's end).</summary>
         internal bool IsWatchedLineEndHeldForFarWatch(int index) => engine != null && engine.IsUnitLineEndHeld(index);
+        internal bool IsWatchedLineEndCoastingForFarWatch(int index) => engine != null && engine.IsUnitLineEndCoasting(index);
 
         internal bool IsLoopUnitMemberForFarWatch(int index) => engine != null && engine.IsLoopUnitMember(index);
 
