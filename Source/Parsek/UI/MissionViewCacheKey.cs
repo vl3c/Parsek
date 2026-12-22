@@ -13,7 +13,7 @@ namespace Parsek
     ///   - <see cref="SupersedeVersion"/>: supersede rows (the dock event graph reads them);
     ///   - <see cref="NameVersion"/>: player vessel names (DisplayNames.Version);
     ///   - <see cref="MissionSignature"/>: every mission's tree and name (partner mission names);
-    ///   - <see cref="KerbinTime"/>: the calendar the summary dates are printed in;
+    ///   - <see cref="Calendar"/>: the calendar the summary dates are printed in;
     ///   - <see cref="TreesFingerprint"/>: the committed trees' content, which can change with
     ///     no StateVersion step (a trim, a terminal state, a finalized tail).
     /// A committed tree that is also the live flight's active tree grows every sample; its
@@ -28,7 +28,7 @@ namespace Parsek
         internal int SupersedeVersion;
         internal int NameVersion;
         internal int MissionSignature;
-        internal bool KerbinTime;
+        internal GameCalendar Calendar;
         internal int TreesFingerprint;
 
         public bool Equals(MissionViewCacheKey other)
@@ -36,7 +36,7 @@ namespace Parsek
                && SupersedeVersion == other.SupersedeVersion
                && NameVersion == other.NameVersion
                && MissionSignature == other.MissionSignature
-               && KerbinTime == other.KerbinTime
+               && Calendar.Equals(other.Calendar)
                && TreesFingerprint == other.TreesFingerprint;
 
         public override bool Equals(object obj) => obj is MissionViewCacheKey k && Equals(k);
@@ -50,7 +50,7 @@ namespace Parsek
                 h = h * 31 + SupersedeVersion;
                 h = h * 31 + NameVersion;
                 h = h * 31 + MissionSignature;
-                h = h * 31 + (KerbinTime ? 1 : 0);
+                h = h * 31 + Calendar.GetHashCode();
                 h = h * 31 + TreesFingerprint;
                 return h;
             }
@@ -76,7 +76,7 @@ namespace Parsek
             Append(sb, previous.SupersedeVersion != current.SupersedeVersion, "supersede-version");
             Append(sb, previous.NameVersion != current.NameVersion, "vessel-names");
             Append(sb, previous.MissionSignature != current.MissionSignature, "mission-names");
-            Append(sb, previous.KerbinTime != current.KerbinTime, "calendar");
+            Append(sb, !previous.Calendar.Equals(current.Calendar), "calendar");
             Append(sb, previous.TreesFingerprint != current.TreesFingerprint, "tree-content");
             return sb.ToString();
         }

@@ -1642,7 +1642,8 @@ namespace Parsek
             IReadOnlyList<StationCommittedLaunch> committedLaunches = null,
             bool loneStation = false,
             StationLadderBase ladderBase = default,
-            string ladderTag = null)
+            string ladderTag = null,
+            StationLadderCoast ladderCoast = null)
         {
             schedule = null;
             if (support != Support.Supported)
@@ -1657,7 +1658,7 @@ namespace Parsek
             if (StationLadder.IsLadderConstraintSet(constraints))
                 return StationLadder.TryBuildSchedule(
                     constraints, ut0, floorUT, out schedule, minSpacingSeconds,
-                    committedLaunches, ladderBase, ladderTag);
+                    committedLaunches, ladderBase, ladderTag, ladderCoast);
             // The lone station (lock plan gap 5, rung 4 and owner ruling Q6): a locked station
             // that is the mission's only constraint builds a schedule anchored on that station,
             // ahead of the two-constraint guards below, so no other input reaches this branch.
@@ -4070,42 +4071,64 @@ namespace Parsek
         // clock's tail boundary.
         private LaunchTimingEntry BuildTimingEntry(long d, double residualSeconds, bool withinTolerance)
         {
-            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = knob.StaticCuts;
+            return ComposeTimingEntry(
+                knob.RunStartUT, knob.RunEndUT, knob.PeriodSeconds, knob.RecordedRevs, knob.StaticCuts,
+                knob.SpanSeconds, d, residualSeconds, withinTolerance);
+        }
+
+        // The timing of one launch that flies d more whole laps of a recorded run than the
+        // recording did: the phasing knob's and the station ladder's rung 2 alike.
+        private static LaunchTimingEntry ComposeTimingEntry(
+            double runStartUT, double runEndUT, double periodSeconds, long recordedRevs,
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> staticCuts, double spanSeconds,
+            long d, double residualSeconds, bool withinTolerance)
+        {
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = staticCuts;
             double extension = 0.0;
             if (d < 0)
             {
                 var merged = new List<GhostPlaybackLogic.LoopCut>(
-                    (knob.StaticCuts?.Count ?? 0) + 1);
-                if (knob.StaticCuts != null)
-                    merged.AddRange(knob.StaticCuts);
+                    (staticCuts?.Count ?? 0) + 1);
+                if (staticCuts != null)
+                    merged.AddRange(staticCuts);
                 merged.Add(new GhostPlaybackLogic.LoopCut
                 {
-                    StartUT = knob.RunStartUT,
-                    LengthSeconds = -d * knob.PeriodSeconds,
+                    StartUT = runStartUT,
+                    LengthSeconds = -d * periodSeconds,
                 });
                 cuts = merged;
             }
             else if (d > 0)
             {
-                extension = d * knob.PeriodSeconds;
+                extension = d * periodSeconds;
             }
             double totalCut = GhostPlaybackLogic.TotalCutLength(cuts);
             return new LaunchTimingEntry
             {
-                KeptRevs = knob.RecordedRevs + d,
+                KeptRevs = recordedRevs + d,
                 ResidualSeconds = residualSeconds,
                 WithinTolerance = withinTolerance,
                 Cuts = cuts,
                 ExtensionSeconds = extension,
-                ExtensionWrapStartUT = knob.RunEndUT - knob.PeriodSeconds,
-                ExtensionWrapPeriod = knob.PeriodSeconds,
-                EffectiveSpanSeconds = knob.SpanSeconds - totalCut + extension,
+                ExtensionWrapStartUT = runEndUT - periodSeconds,
+                ExtensionWrapPeriod = periodSeconds,
+                EffectiveSpanSeconds = spanSeconds - totalCut + extension,
             };
         }
 
         /// <summary>True when this schedule was built with the M4b phasing-loiter knob (per-launch
         /// timing entries exist for every cached launch).</summary>
         internal bool HasPhasingKnob => knob != null;
+
+        /// <summary>True when launch <paramref name="cycleIndex"/> flies more or fewer laps than
+        /// the recording: every launch of a knob-engaged schedule (d = 0 included, today's rule)
+        /// and a station ladder launch with extra laps. The body-fixed shift is computed only
+        /// then, so every other launch keeps it at exactly 0.</summary>
+        internal bool LaunchRetimesCoast(long cycleIndex)
+        {
+            return knob != null
+                || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l) && l.Laps != 0);
+        }
 
         /// <summary>
         /// The per-launch loop-clock timing for schedule entry <paramref name="cycleIndex"/> (the
@@ -4117,6 +4140,10 @@ namespace Parsek
         internal bool TryGetLaunchTiming(long cycleIndex, out LaunchTimingEntry entry)
         {
             entry = default;
+            // A station ladder has an entry only for a launch with extra or fewer laps (rung 2).
+            if (ladder != null)
+                return TryGetLadderLaunch(cycleIndex, out _)
+                    && ladderTimings.TryGetValue(cycleIndex, out entry);
             // timings is index-aligned with launches BY CONSTRUCTION: ResolveLaunch is the only
             // appender of timings and every true return is immediately followed by the caller's
             // launches.Add (ctor L_0 + ExtendOnce). The long-vs-Count comparison also makes the
@@ -4138,6 +4165,13 @@ namespace Parsek
         internal bool TryGetLaunchEventShiftSeconds(long cycleIndex, double eventUT, out double shiftSeconds)
         {
             shiftSeconds = 0.0;
+            if (ladder != null)
+            {
+                if (!TryGetLadderLaunch(cycleIndex, out LadderLaunch l))
+                    return false;
+                shiftSeconds = LadderEventShiftSeconds(l, eventUT);
+                return true;
+            }
             if (knob == null || cycleIndex < 0 || cycleIndex >= timings.Count)
                 return false;
             if (eventUT >= knob.RunEndUT - 1e-6)

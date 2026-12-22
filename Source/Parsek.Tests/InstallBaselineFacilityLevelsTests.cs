@@ -240,7 +240,7 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(OptimizerRepeatPassSweepTests.RepoRoot(),
                 "Source", "Parsek", "GameActions", "GameStateBaseline.cs");
-            string text = SourceTextCache.ReadAllText(path);
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             int start = text.IndexOf("public static GameStateBaseline CaptureCurrentState()", StringComparison.Ordinal);
             int end = text.IndexOf("internal static bool TryCompleteDeferredFacilityLevels(", StringComparison.Ordinal);
             Assert.True(start >= 0 && end > start);

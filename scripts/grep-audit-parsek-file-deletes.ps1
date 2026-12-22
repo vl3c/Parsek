@@ -22,6 +22,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "grep-audit-lib.ps1")
 
 if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
     $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -80,6 +81,7 @@ $hitsTotal = 0
 
 $files = Get-ChildItem -Path $sourceRoot -Recurse -Filter *.cs -File
 foreach ($file in $files) {
+    if (-not (Test-GrepAuditFileHoldsToken $file.FullName $patterns)) { continue }
     $fullPath = $file.FullName -replace '\\', '/'
     $rel = $fullPath
     if ($rel.StartsWith($repoRootFull, [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -92,11 +94,11 @@ foreach ($file in $files) {
     }
 
     $hitLines = New-Object System.Collections.Generic.List[string]
-    $lines = @(Get-Content -LiteralPath $file.FullName)
+    $lines = [System.IO.File]::ReadAllLines($file.FullName)
     for ($i = 0; $i -lt $lines.Length; $i++) {
         $text = $lines[$i]
         foreach ($pat in $patterns) {
-            if ($text -clike "*$pat*") {
+            if ($text.Contains($pat)) {
                 $lineNum = $i + 1
                 $trimmed = $text.Trim()
                 $hitLines.Add("${rel}:${lineNum}: ${trimmed}")

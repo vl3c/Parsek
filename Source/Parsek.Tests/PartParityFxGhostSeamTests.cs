@@ -302,7 +302,7 @@ namespace Parsek.Tests
             foreach (string file in Directory.GetFiles(GhostDir(), "*.cs"))
             {
                 if (Path.GetFileName(file) == "GhostTypes.cs") continue;
-                string src = PartParityStateRulesTests.StripComments(File.ReadAllText(file));
+                string src = PartParityStateRulesTests.StripComments(SourceTextCache.ReadAllText(file));
                 Assert.DoesNotMatch(@"particleThrusters\s*\[", src);
             }
         }

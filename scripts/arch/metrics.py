@@ -13,9 +13,10 @@ parse and facts that step already holds). The row gates nothing.
         [--tests-dll Source/Parsek.Tests/bin/Debug/net472/Parsek.Tests.dll] [--out row.json]
 
 Nothing here measures anything new. The numbers come from the tools that
-already report them, called in one process so the assembly is disassembled
-and parsed once (`ilgraph.load_parsed`) for both the semantic graph and the
-code facts:
+already report them. The assembly is disassembled and parsed once
+(`ilgraph.load_parsed`) for both the semantic graph and the code facts, or not
+at all when the compiled-IL suite left both in the job's cache (jobcache.py);
+the test assembly's facts are built in a second process at the same time:
 
 - text: archview.build_model over Source/Parsek (no DLL needed);
 - semantic: semantic.build over that model and the Parsek.dll parse;
@@ -115,6 +116,7 @@ Pure functions build each half from the tool outputs; `main` is the I/O shell.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import datetime
 import importlib.util
 import json
@@ -465,6 +467,17 @@ def row_from_tools(sha, date, model, forbidden, semantic_result=None, report=Non
     )
 
 
+def _tests_facts(tests_dll):
+    """The test assembly's facts, for the worker process `measure` runs beside itself."""
+    import ilanalysis  # noqa: PLC0415
+    import ilgraph  # noqa: PLC0415
+
+    try:
+        return ilanalysis.load_facts(tests_dll, None)[0]
+    finally:
+        ilgraph.drop_disassembly()
+
+
 def measure(sha, date, dll=None, tests_dll=None, source=archview.DEFAULT_SOURCE,
             modules=archview.DEFAULT_MODULES):
     """Run every tool and return the row. Raises when a given input cannot be measured."""
@@ -473,26 +486,28 @@ def measure(sha, date, dll=None, tests_dll=None, source=archview.DEFAULT_SOURCE,
         raise ValueError("--tests-dll needs --dll (test reach is measured against Parsek.dll)")
     source = str(archview.REPO_ROOT / source) if not Path(source).is_absolute() else source
     rules, tooling, forbidden, _allowed = archview.load_rules(modules)
-    model = archview.build_model(source, rules, tooling)
     semantic_result = report = None
-    if dll:
+    if not dll:
+        model = archview.build_model(source, rules, tooling, measure_sizes=False)
+        counts = load_count_code().collect()
+    else:
         import ilanalysis  # noqa: PLC0415
         import ilfacts  # noqa: PLC0415
-        import ilgraph  # noqa: PLC0415
         import semantic  # noqa: PLC0415
 
         dll = Path(dll)
         if not dll.is_file():
             raise FileNotFoundError("--dll %s does not exist (build Parsek first)" % dll)
-        parsed = ilgraph.load_parsed(dll)
-        semantic_result = semantic.build(model, None, source, parsed=parsed)
-        facts = ilfacts.build(parsed, ilfacts.source_type_modules(source, rules))
-        tests_facts = None
-        if tests_dll:
-            tests_dll = Path(tests_dll)
-            if not tests_dll.is_file():
-                raise FileNotFoundError("--tests-dll %s does not exist" % tests_dll)
-            tests_facts = ilanalysis.load_facts(tests_dll, None)[0]
+        if tests_dll and not Path(tests_dll).is_file():
+            raise FileNotFoundError("--tests-dll %s does not exist" % tests_dll)
+        # The test assembly is the larger one and nothing else here reads its
+        # parse, so its facts are measured in a second process meanwhile.
+        with concurrent.futures.ProcessPoolExecutor(max_workers=1) as worker:
+            tests_facts = worker.submit(_tests_facts, tests_dll) if tests_dll else None
+            model, semantic_result = semantic.real_tree(dll, source, modules)
+            facts = ilfacts.real_tree(dll, source, modules)
+            counts = load_count_code().collect()
+            tests_facts = tests_facts.result() if tests_facts else None
         import headless  # noqa: PLC0415
 
         report = ilanalysis.report(facts, tooling, ilanalysis.load_config(), tests_facts,
@@ -505,7 +520,7 @@ def measure(sha, date, dll=None, tests_dll=None, source=archview.DEFAULT_SOURCE,
 
     history, _growth = archview.read_history(archview.REPO_ROOT, model, rules, rev=sha, growth=False)
     return row_from_tools(sha, date, model, forbidden, semantic_result, report,
-                          load_count_code().collect(), tests_dll=bool(tests_dll),
+                          counts, tests_dll=bool(tests_dll),
                           layer_table=layers.load_layers(modules), history=history)
 
 

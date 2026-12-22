@@ -291,7 +291,7 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", ".."));
             string mergeDialogPath = System.IO.Path.Combine(
                 projectRoot, "Source", "Parsek", "Rewind", "MergeDialog.cs");
-            string source = ParsekFlightSourceFiles.ReadText(mergeDialogPath);
+            string source = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(mergeDialogPath));
 
             // The committed-slot guard must exist verbatim.
             Assert.Contains(
@@ -779,7 +779,7 @@ namespace Parsek.Tests
             parts.AddRange(relativeParts);
             string path = Path.Combine(parts.ToArray());
             Assert.True(File.Exists(path), $"source not found at {path}");
-            return ParsekFlightSourceFiles.ReadText(path);
+            return SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(path));
         }
 
         // Fails if: AutoDiscardActiveTreeCore stops clearing the armed

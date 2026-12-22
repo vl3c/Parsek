@@ -60,7 +60,9 @@ namespace Parsek.Tests
             int resolved = 0;
             foreach (string path in Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
             {
-                foreach (Lookup lookup in ScanUntypedLookups(path, File.ReadAllText(path)))
+                string raw = SourceTextCache.ReadAllText(path);
+                if (!SourceScanText.HoldsAny(raw, "GetMethod")) continue;
+                foreach (Lookup lookup in ScanUntypedLookups(path, raw))
                 {
                     string shortName = lookup.TypeName.Contains(".")
                         ? lookup.TypeName.Substring(lookup.TypeName.LastIndexOf('.') + 1)

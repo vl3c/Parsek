@@ -174,7 +174,7 @@ namespace Parsek.Tests
         {
             string path = System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "TestCommands", "ParsekTestCommandAddon.FarWatch.cs");
-            string src = System.IO.File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(path));
             int start = src.IndexOf("private void FarWatchCleanShip(FarWatchController fw)", System.StringComparison.Ordinal);
             Assert.True(start >= 0);
             int end = src.IndexOf("private void ", start + 10, System.StringComparison.Ordinal);
@@ -188,7 +188,7 @@ namespace Parsek.Tests
         {
             string path = System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "TestCommands", "ParsekTestCommandAddon.FarWatch.cs");
-            string src = System.IO.File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(path));
             int decide = src.IndexOf("TestCommandFarWatch.IsButtonPressDuringFarWatch(", System.StringComparison.Ordinal);
             int refuse = src.IndexOf("RejectFarWatch(TestCommandFarWatch.AlreadyRunningReason", System.StringComparison.Ordinal);
             Assert.True(decide >= 0 && refuse > decide);

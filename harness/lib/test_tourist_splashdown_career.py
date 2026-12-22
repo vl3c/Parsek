@@ -18,8 +18,9 @@ from __future__ import annotations
 import importlib.util
 import os
 import sys
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _HARNESS = os.path.dirname(_HERE)
@@ -69,8 +70,7 @@ class TouristSplashdownCareerFixtureTests(unittest.TestCase):
         self.assertEqual(parsek_node(src), parsek_node(out))
 
     def test_the_spec_pins_this_fixtures_guid_and_tourist(self):
-        with open(_SPEC, "rb") as fh:
-            spec = tomllib.load(fh)
+        spec = load_toml(_SPEC)
         self.assertEqual("fixtures/saves/" + self.builder.TARGET, spec["fixture"]["saveTemplate"])
         cancel = [s for s in spec["driver"]["steps"] if s.get("cmd") == "KscAction"]
         self.assertEqual(1, len(cancel))
