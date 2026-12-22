@@ -111,6 +111,13 @@ namespace Parsek.Tests
             return this;
         }
 
+        /// <summary>One part event (an RCS firing's start or stop, say) at <paramref name="ut"/>.</summary>
+        internal ProfilePiece PartEvent(double ut, PartEventType type, uint pid, float value = 0f, int moduleIndex = 0)
+        {
+            b.AddPartEvent(ut, pid, (int)type, "rcsBlock", value, moduleIndex);
+            return this;
+        }
+
         internal ProfilePiece Chute(double ut)
         {
             b.AddPartEvent(ut, 900, (int)PartEventType.ParachuteDeployed, "parachuteSingle");

@@ -914,7 +914,7 @@ namespace Parsek
         private static void StampKscBodyFixedPrimaryTurnSource(
             ref KscPoseResolution pose, TrackSection section, string bodyName)
         {
-            pose.TurnSourceRecordingId = NormalizeKscAnchorRecordingId(section);
+            pose.TurnSourceRecordingId = GhostPlaybackLogic.TurnBackAnchorKey(section);
             pose.TurnSourceBodyName = bodyName;
         }
 

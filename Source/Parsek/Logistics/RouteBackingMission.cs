@@ -1917,7 +1917,10 @@ namespace Parsek.Logistics
             // chain starts at the route's base, or at one derived from its cursors on the first
             // ladder build (an existing route switches at once, owner ruling Q5).
             if (originStation && destination.Found)
+            {
                 CopyLadderChain(route, mission, currentUT);
+                mission.RouteReturnDockUT = ResolveReturnDockUT(route, destination.StopIndex);
+            }
 
             mission.LoopPlayback = true;
             mission.LoopIntervalSeconds = route.DispatchInterval;
@@ -1937,7 +1940,8 @@ namespace Parsek.Logistics
                 $"originStation={(originStation ? route.Origin.VesselPersistentId.ToString(ic) : "none")} " +
                 $"destinationStation={(destination.Found ? destination.StationPid.ToString(ic) : "none")} " +
                 (destination.Found
-                    ? $"destinationStop={destination.StopIndex.ToString(ic)} dockUT={destination.DockUT.ToString("R", ic)} "
+                    ? $"destinationStop={destination.StopIndex.ToString(ic)} dockUT={destination.DockUT.ToString("R", ic)} " +
+                      $"returnDockUT={mission.RouteReturnDockUT.ToString("R", ic)} "
                     : "") +
                 $"loopInterval={route.DispatchInterval.ToString("R", ic)} " +
                 $"loopAnchorUT={route.LoopAnchorUT.ToString("R", ic)} " +
@@ -2064,6 +2068,26 @@ namespace Parsek.Logistics
                 StationGuid = stop.Endpoint.LaunchGuid,
                 DockUT = dockUT,
             };
+        }
+
+        /// <summary>
+        /// The recorded dock at which <paramref name="route"/> comes back to its start station
+        /// after the destination stop (a round trip A to B to A, lock plan 5.4): the first later
+        /// stop that is the start station and has a recorded dock UT, NaN when none is. Pure apart
+        /// from the link rows <see cref="VesselLaunchIdentity"/> reads.
+        /// </summary>
+        internal static double ResolveReturnDockUT(Route route, int destinationStopIndex)
+        {
+            if (route?.Stops == null || destinationStopIndex < 0)
+                return double.NaN;
+            for (int i = destinationStopIndex + 1; i < route.Stops.Count; i++)
+            {
+                RouteStop stop = route.Stops[i];
+                if (stop != null && !stop.Endpoint.IsSurface && IsFiniteDockUT(stop.RecordedDockUT)
+                    && IsStartStation(route, stop.Endpoint))
+                    return stop.RecordedDockUT;
+            }
+            return double.NaN;
         }
 
         private static bool IsFiniteDockUT(double ut)
