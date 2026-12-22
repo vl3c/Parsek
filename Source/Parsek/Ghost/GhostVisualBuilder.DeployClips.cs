@@ -42,6 +42,7 @@ namespace Parsek
                     {
                         moduleIndex = m, row = row,
                         animationName = ResolveModPartClipName(row, prefab.Modules[m]),
+                        layer = ResolveModPartClipLayer(row, prefab.Modules[m]),
                     };
                 }
                 else
@@ -154,9 +155,12 @@ namespace Parsek
                         transforms = new List<DeployableTransformState>(),
                     };
                 JoinDeployClip(clips, clip, prefab, module);
+                if (module.row != null && module.row.startMarked)
+                    StampStartMarkedDeploy(clip, module.row, prefab.Modules[module.moduleIndex]);
                 if (!moves) continue;
                 built++;
-                StampEndMarkedDeployMotion(clip, partName, persistentId, label, 1f, 1f, 1f);
+                if (!clip.startSeedSnaps)
+                    StampEndMarkedDeployMotion(clip, partName, persistentId, label, 1f, 1f, 1f);
             }
             if (built == 0) return null;
             GhostPlaybackLogic.BindSharedDeployTransforms(clips);
@@ -165,6 +169,18 @@ namespace Parsek
                 $"sharedTransforms={clips[0].sharedPoses?.Count ?? 0} [{DescribeDeployClips(clips, modules)}]", 60.0);
             return clips[0];
         }
+
+        /// <summary>A start-marked row's event starts its clip, at the module's own speed.</summary>
+        private static void StampStartMarkedDeploy(DeployableGhostInfo info, ModPartModuleRow row, PartModule module)
+        {
+            info.clipLengthSeconds = ResolveModPartClipSeconds(info.clipLengthSeconds, row.speedField, 1f, module);
+            info.startSeedSnaps = true;
+        }
+
+        /// <summary>The animation layer a deploy row's module puts its clip on; 0 when it names none.</summary>
+        internal static int ResolveModPartClipLayer(ModPartModuleRow row, object module)
+            => row.layerField != null && ModPartMember.TryReadFloat(module, row.layerField, out float layer)
+                ? (int)layer : 0;
 
         private static void JoinDeployClip(
             List<DeployableGhostInfo> clips, DeployableGhostInfo clip, Part prefab, DeployClipModule module)

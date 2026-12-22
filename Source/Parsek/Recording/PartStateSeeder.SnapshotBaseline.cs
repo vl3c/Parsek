@@ -449,7 +449,7 @@ namespace Parsek
                         ReadSnapshotModPartModule(modules[i], i, row, baseline, ref deploys);
                         // Modules that share the clip and disagree do not say where it stands: no
                         // opinion, and the recording's start seed, read live, decides.
-                        if (row.startMarked && !SharersAgree(modules, names, i, row))
+                        if (row.startMarked && !row.ownClip && !SharersAgree(modules, names, i, row))
                             baseline.animateGenericDeployed = null;
                     }
             }
@@ -468,7 +468,7 @@ namespace Parsek
         {
             ModPartStateRead state = row.ReadSaved(modules[owner]);
             for (int i = owner + 1; i < modules.Length; i++)
-                if (ModPartModuleTable.IsStartMarkedDeploy(names[i]) && row.ReadSaved(modules[i]) != state)
+                if (ModPartModuleTable.SharesDeployClip(names[i]) && row.ReadSaved(modules[i]) != state)
                     return false;
             return true;
         }
