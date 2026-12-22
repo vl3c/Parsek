@@ -96,6 +96,8 @@ namespace Parsek.Tests
             InOrder(FarWatchSource.Body(far, "private void TickModeEase()"), "HoldPitchRange(", "if (done)", "ReleasePitchRange(");
             Assert.Contains("ReleasePitchRange(", FarWatchSource.Body(near, "private void StopNearModeEase("));
             Assert.Contains("ReleasePitchRange(", FarWatchSource.Body(far, "private void StopModeEase("));
+            string farMain = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.cs"));
+            Assert.Contains("StopModeEase(", FarWatchSource.Body(farMain, "internal void OnSceneExit()"));
         }
 
         // catches: the watch found again after it was lost coming back in the fresh entry's framing.

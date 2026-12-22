@@ -36,6 +36,8 @@ Not released yet.
   or break between them. (MAP-FORWARD-ONESIDED-LEG-ROTATED)
 - **The map line ahead of a ghost no longer disappears while a kerbal is outside,** and no longer
   stops at an EVA, a staging or an undock ahead. (MAP-LINE-ENDS-AT-EVA)
+- **A ghost ship no longer vanishes from the Tracking Station while its kerbal is outside,** icon
+  and line both. (TS-EVA-HIDES-SHIP)
 - **Map view no longer draws ghost lines or markers beside your own flying ships** after a
   merge, or for a past flight that is not replaying. (MAP-FORWARD-LINE-OF-LIVE-VESSEL)
 - **Fewer hitches when time warp starts with far-away ghosts in orbit:** their models are no

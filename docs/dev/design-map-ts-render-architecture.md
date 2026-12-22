@@ -1398,7 +1398,7 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   membership (`GhostMapPresence.ComputeFlightMapSuppressedRecordingIds`: superseded and
   rewind-retired recordings, and the active Re-Fly session's suppressed recordings except the
   origin's companion debris the engine still renders), refreshed on a committed-list change and
-  every 0.25 s. It never holds the Tracking Station's hide of a parent whose child started: in
+  every 0.25 s. It never holds the Tracking Station's hide of a parent whose continuation started: in
   flight the parent's ghost replays past its children (a kerbal left on the surface by an EVA).
   The Tracking Station keeps reading its own cache (`SelectPolylineSuppressedIds`).
 - The walk and the Tracking Station's non-proto marker read the answer through one call,
@@ -1552,7 +1552,7 @@ orbit" holds between groups.
 
 Lanes: `FRM-2-map-draws-no-passed-segments`, `FRM-3-map-lines-by-section`, FW-23, RF-7M and
 V1-map-dwell-mun-orbit pin the groups, the full stay and the head clip; `FRM-5-map-line-across-eva`
-the line across an EVA.
+(Tracking Station) and `FRM-6-flight-map-line-across-eva` (flight map) the line across an EVA.
 
 ### The supply route overview line - RETIRED 2026-11-12
 

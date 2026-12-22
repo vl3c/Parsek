@@ -2063,6 +2063,8 @@ namespace Parsek
                 DropCameraCarry("scene-exit");
                 return;
             }
+            // The camera object outlives the scene: give stock's pitch range back first.
+            StopModeEase("scene-exit");
             endReason = FarWatchEndReason.SceneExit;
             Transition(FarWatchTrigger.SceneExit, FarWatchEndReason.SceneExit);
             ClearRewatch();
