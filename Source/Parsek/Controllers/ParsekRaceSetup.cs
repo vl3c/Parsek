@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -28,17 +29,21 @@ namespace Parsek
     }
 
     /// <summary>
-    /// Makes a race (design 7.2, plan R1-10): the creator's save and the race's files in the shared
-    /// folder. Called at the main menu. The setup dialog and the automation seam both come through
-    /// here, so both are refused for the same reasons.
+    /// Makes a race, or takes a seat in one (design 7.2, plan R1-10 and R1-11): the player's save and
+    /// the files in the shared folder. Called at the main menu. The setup dialog and the automation
+    /// seam both come through here, so both are refused for the same reasons.
     ///
     /// <para>The order is the save first and the shared folder last, <c>race.cfg</c> at the very end:
-    /// that file is what makes the folder a race, so a crash at any point leaves no race nobody can
-    /// play. A step that fails undoes the ones before it.</para>
+    /// that file is what makes the folder a race, and a player's record is what takes a seat, so a
+    /// crash at any point leaves neither a race nor a seat nobody can play. A step that fails undoes
+    /// the ones before it.</para>
     /// </summary>
     internal static class ParsekRaceSetup
     {
         private const string Tag = "Race";
+
+        /// <summary>A race has three seats for joiners, so nobody can lose one more often.</summary>
+        internal const int SeatAttempts = 3;
 
         /// <summary>
         /// Every check, with nothing made: the plan of the race and its shared folder. Sets the
@@ -65,10 +70,14 @@ namespace Parsek
                         ?? CheckSaveName(plan.SaveName);
                 }
             }
-            if (reason == null)
-                return true;
-            ParsekLog.Info(Tag, "Create refused: reason=" + reason);
-            return false;
+            return Accept("Create", reason);
+        }
+
+        private static bool Accept(string action, string reason)
+        {
+            if (reason != null)
+                ParsekLog.Info(Tag, action + " refused: reason=" + reason);
+            return reason == null;
         }
 
         /// <summary>
@@ -84,16 +93,86 @@ namespace Parsek
                 && Run(plan, new NewRaceSave(plan.SaveName, mode, parameters, flagUrl), shared, out reason);
         }
 
+        /// <summary>Every check of a join or a start over, with nothing made.</summary>
+        internal static bool TryPrepareJoin(RaceJoinRequest request, out RaceJoinPlan plan, out string reason)
+        {
+            GameParameters parameters;
+            IRaceSharedFolder shared;
+            return TryPrepareJoin(request, out plan, out parameters, out shared, out reason);
+        }
+
+        private static bool TryPrepareJoin(RaceJoinRequest request, out RaceJoinPlan plan,
+            out GameParameters parameters, out IRaceSharedFolder shared, out string reason)
+        {
+            plan = null;
+            parameters = null;
+            shared = null;
+            string frozen, folder = null;
+            RaceJoinView view;
+            if (!RaceFreeze.WritesAllowed(out frozen))
+                reason = RaceSetupReasons.With(RaceSetupReasons.Frozen, frozen);
+            else
+                reason = RaceSavePlan.CheckFolderPath(request.SharedFolderPath, out folder);
+            if (reason == null)
+            {
+                shared = RaceSharedFolder.Open(folder);
+                reason = RaceFolderCheck.CheckUsable(shared, folder.Length);
+            }
+            if (reason == null && RaceJoinView.TryRead(shared, out view, out reason))
+            {
+                RaceInstall install = ReadInstallForRace(view.Race, out parameters, out reason);
+                if (install != null && RaceJoinPlan.TryBuild(request, view, install, NewRaceSave.IsTaken, out plan, out reason))
+                    reason = CheckSaveName(plan.SaveName);
+            }
+            return Accept(request.StartOverPlayerId != null ? "StartOver" : "Join", reason);
+        }
+
+        /// <summary>
+        /// Takes a seat and starts its game, or gives an existing player a fresh save. False with a
+        /// reason, and then nothing is left behind, as for <see cref="Create"/>. When somebody else took
+        /// the seat meanwhile, the join is undone and made again with the next free one.
+        /// </summary>
+        internal static bool Join(RaceJoinRequest request, string flagUrl, out RaceJoinPlan plan, out string reason)
+        {
+            RaceJoinPlan joined = null;
+            reason = TryForASeat(() =>
+            {
+                GameParameters parameters;
+                IRaceSharedFolder shared;
+                string why;
+                if (TryPrepareJoin(request, out joined, out parameters, out shared, out why))
+                    Run(joined, new NewRaceSave(joined.SaveName, ModeOf(joined.Link.GameMode), parameters, flagUrl), shared, out why);
+                return why;
+            });
+            plan = joined;
+            return reason == null;
+        }
+
+        /// <summary>Runs <paramref name="join"/> again while its whole answer is <see cref="RaceSetupReasons.SeatTaken"/>.</summary>
+        internal static string TryForASeat(Func<string> join)
+        {
+            string reason = null;
+            for (int attempt = 0; attempt < SeatAttempts; attempt++)
+            {
+                reason = join();
+                if (reason != RaceSetupReasons.SeatTaken)
+                    break;
+            }
+            return reason;
+        }
+
+        private static Game.Modes ModeOf(string gameMode)
+        {
+            return (Game.Modes)Enum.Parse(typeof(Game.Modes), gameMode);
+        }
+
         /// <summary>The writes, in order, and their undoing.</summary>
-        internal static bool Run(RaceCreatePlan plan, IRaceNewSave save, IRaceSharedFolder shared, out string reason)
+        internal static bool Run(RaceSavePlan plan, IRaceNewSave save, IRaceSharedFolder shared, out string reason)
         {
             // Asked here and not trusted from the check: from the next line on the folder is ours to remove.
-            if (save.Exists)
-            {
-                reason = RaceSetupReasons.SaveExists;
-                ParsekLog.Info(Tag, "Create refused: reason=" + reason);
+            reason = save.Exists ? RaceSetupReasons.SaveExists : null;
+            if (!Accept(plan.Action, reason))
                 return false;
-            }
             string detail = null, step = RaceSetupReasons.SaveNotCreated;
             bool made = false;
             try
@@ -107,17 +186,24 @@ namespace Parsek
                         && save.Mark(plan.Link, out detail))
                     {
                         step = RaceSetupReasons.FolderNotWritten;
-                        made = shared.SafeWriteNew(plan.SharedPlayerPath, plan.PlayerFile, out detail)
-                            && shared.SafeWriteNew(RaceManifestCodec.RaceFileName, plan.RaceFile, out detail);
+                        made = true;
+                        foreach (KeyValuePair<string, byte[]> file in plan.SharedFiles)
+                            made = made && shared.SafeWriteNew(file.Key, file.Value, out detail);
                         if (detail == RaceReadReasons.AlreadyExists)
                             step = RaceSetupReasons.FolderHasRace;
+                        if (made && !plan.HasSeat(shared))
+                        {
+                            made = false;
+                            step = RaceSetupReasons.SeatTaken;
+                        }
                     }
                 }
             }
             catch (Exception ex)
             {
                 detail = ex.GetType().Name;
-                ParsekLog.Error(Tag, "Create: " + ex);
+                made = false;
+                ParsekLog.Error(Tag, plan.Action + ": " + ex);
             }
             if (!made)
             {
@@ -125,15 +211,16 @@ namespace Parsek
                 bool folderClean = shared.UndoWrites(), saveClean = save.Discard();
                 reason = RaceSetupReasons.With(RaceSetupReasons.With(step, detail),
                     folderClean && saveClean ? null : RaceSetupReasons.LeftBehind);
-                ParsekLog.Warn(Tag, "Create undone: reason=" + reason + " folderClean=" + folderClean
+                ParsekLog.Warn(Tag, plan.Action + " undone: reason=" + reason + " folderClean=" + folderClean
                     + " saveClean=" + saveClean);
                 return false;
             }
 
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                "Create: raceId={0} playerId={1} save={2} slot={3} look={4} mode={5} partSets={6}",
-                plan.Link.RaceId, plan.Link.PlayerId, plan.SaveName, plan.Link.SiteSlot, plan.Look,
-                plan.Link.GameMode, plan.Link.PartSets.Length > 0 ? string.Join(",", plan.Link.PartSets) : "none"));
+                "{0}: raceId={1} playerId={2} save={3} slot={4} look={5} mode={6} partSets={7}{8}",
+                plan.Action, plan.Link.RaceId, plan.Link.PlayerId, plan.SaveName, plan.Link.SiteSlot, plan.Look,
+                plan.Link.GameMode, plan.Link.PartSets.Length > 0 ? string.Join(",", plan.Link.PartSets) : "none",
+                plan.LogTail));
             try
             {
                 save.Start();
@@ -141,11 +228,34 @@ namespace Parsek
             catch (Exception ex)
             {
                 reason = RaceSetupReasons.With(RaceSetupReasons.StartFailed, ex.GetType().Name);
-                ParsekLog.Error(Tag, "Create: the race is made but its game did not start: " + ex);
+                ParsekLog.Error(Tag, plan.Action + ": the save is made but its game did not start: " + ex);
                 return false;
             }
             reason = null;
             return true;
+        }
+
+        /// <summary>This install, and the settings a game of the race starts with; null with a reason.</summary>
+        private static RaceInstall ReadInstallForRace(RaceManifest race, out GameParameters parameters, out string reason)
+        {
+            parameters = null;
+            string problem;
+            Game.Modes mode = ModeOf(race.GameMode);
+            try
+            {
+                parameters = RaceInstallFacts.BuildParameters(mode, race, out problem);
+            }
+            catch (Exception ex)
+            {
+                // Every mod with difficulty settings of its own runs in it.
+                ParsekLog.Error(Tag, "Join: " + ex);
+                reason = RaceSetupReasons.With(RaceSetupReasons.InstallUnreadable, ex.GetType().Name);
+                return null;
+            }
+            if (problem == null)
+                return ReadInstall(mode, parameters, out reason);
+            reason = RaceSetupReasons.With(RaceSetupReasons.DifficultyUnreadable, problem);
+            return null;
         }
 
         private static RaceInstall ReadInstall(Game.Modes mode, GameParameters parameters, out string reason)
@@ -158,7 +268,7 @@ namespace Parsek
             catch (Exception ex)
             {
                 // The reads go through the expansions and every loaded plugin.
-                ParsekLog.Error(Tag, "Create: " + ex);
+                ParsekLog.Error(Tag, "Reading this install: " + ex);
                 reason = RaceSetupReasons.With(RaceSetupReasons.InstallUnreadable, ex.GetType().Name);
                 return null;
             }
@@ -262,7 +372,7 @@ namespace Parsek
                 }
                 catch (Exception ex)
                 {
-                    ParsekLog.Error(Tag, "Create: the unfinished save could not be removed: " + ex.GetType().Name);
+                    ParsekLog.Error(Tag, "The unfinished race save could not be removed: " + ex.GetType().Name);
                     return false;
                 }
             }

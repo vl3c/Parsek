@@ -46,13 +46,28 @@ namespace Parsek
         internal readonly int SiteSlot;
         internal readonly DateTime JoinedRealTime;
 
-        internal PlayerManifest(string playerId, string displayName, int look, int siteSlot, DateTime joinedRealTime)
+        /// <summary>
+        /// Not in the file: the player has launched, as far as this PC can tell. Of another player
+        /// that is a standing he has shared (<see cref="RacePlayerFolders"/>), of this PC's own
+        /// player what the save holds.
+        /// </summary>
+        internal readonly bool HasLaunched;
+
+        internal PlayerManifest(string playerId, string displayName, int look, int siteSlot, DateTime joinedRealTime,
+            bool hasLaunched = false)
         {
+            HasLaunched = hasLaunched;
             PlayerId = playerId;
             DisplayName = displayName;
             Look = look;
             SiteSlot = siteSlot;
             JoinedRealTime = joinedRealTime;
+        }
+
+        /// <summary>The same join brought up to date.</summary>
+        internal PlayerManifest AsNow(string displayName, int look, int siteSlot, bool hasLaunched)
+        {
+            return new PlayerManifest(PlayerId, displayName, look, siteSlot, JoinedRealTime, hasLaunched);
         }
     }
 
@@ -99,6 +114,9 @@ namespace Parsek
         internal const string NodePartSets = "PART_SETS";
         internal const string KeySet = "SET";
         internal const string NodeModList = "MOD_LIST";
+        internal const string NodeMod = "MOD";
+        internal const string KeyModId = "id";
+        internal const string KeyModVersion = "version";
 
         internal const string KeyDisplayName = "displayName";
         internal const string KeyKind = "kind";
@@ -115,7 +133,7 @@ namespace Parsek
         internal const string ReasonKindUnsupported = "kind-unsupported";
 
         /// <summary>The longest race name or display name; a longer one is a damaged or made-up file.</summary>
-        internal const int MaxNameLength = 64;
+        internal const int MaxNameLength = RaceText.MaxNameLength;
 
         internal static bool TryReadRace(ConfigNode node, out RaceManifest manifest, out string reason)
         {

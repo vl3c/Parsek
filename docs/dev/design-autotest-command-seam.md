@@ -808,7 +808,8 @@ the updates below record how each verb arrived.
 
 > Update (RaceSetup, 2026-12-22): one ADDITIVE verb, `RaceSetup action=create`, taking the table
 > to **78 implemented / 4 reserved**: a multiplayer race made in a shared folder, with the save it
-> is played in (multiplayer R1-10). Full contract below (`#### RaceSetup`).
+> is played in (multiplayer R1-10). R1-11 adds `action=join`, no verb. Full contract below
+> (`#### RaceSetup`).
 
 > Update (MenusKey, 2026-12-14): one ADDITIVE verb, `MenusKey op=press|bind|status`, taking the
 > table to **75 implemented / 4 reserved** (CheatTeleport took it to 74). The Parsek menus key
@@ -6226,9 +6227,9 @@ OK payload, in this order; a field with nothing to say reads `none`:
 | `seat1` .. `seat4` | one per taken seat, in join order | `<player id>,<site>,<look>,<name>`; the name is last and may hold a comma |
 | `ignored` | folder | ids of players who joined a full race at the same moment |
 | `refused` `firstRefused` | folder | player folders whose record does not read, and the first one's `<player id>:<why>` |
-| `freeSlot` `freeLooks` | folder | the site and looks a joiner would get (-1, `none`: all taken) |
+| `freeSlot` `freeLooks` | folder | the site (1 to 3; 0 is the creator's) and the looks a joiner would get (-1, `none`: the race is full, refused folders counted) |
 | `seated` | folder | whether this player has a seat |
-| `sameSiteAs` `laterAtSite` | seated | the player on the same site, and whether this one joined later |
+| `sameSiteAs` `laterAtSite` `moveToSlot` | seated | the player on the same site, whether this one joined later, and the site he moves to before his first launch (-1: he stays) |
 | `settledLook` `lookChanged` | seated | this player's look once clashes are settled, and whether it is not the chosen one |
 | `nameTaken` | folder | whether another seat has this display name |
 
@@ -6238,19 +6239,25 @@ half `TestCommandRaceCommand`, applier `ParsekTestCommandAddon.RaceCommand.cs`, 
 `TestCommandRaceCommandTests` and `RaceSessionTests`, mirrored by `RaceCommandSourceSyncTests`
 (`RACECOMMAND_ACTIONS`, `validate_race_command_step`).
 
-#### RaceSetup (additive; a multiplayer race created with its save)
+#### RaceSetup (additive; a multiplayer race created or joined with its save)
 
 **Why.** A race lane has to make a race the way the setup dialog does, and to drive each refusal the
 dialog can show. The verb and the dialog share one core (`ParsekRaceSetup`) and its words.
 
-**Grammar.** `cmd=RaceSetup action=create race=<name> name=<display name> folder=<absolute path>
+**Grammar, create.** `cmd=RaceSetup action=create race=<name> name=<display name> folder=<absolute path>
 mode=<M> preset=<P>`, all required (`missing-arg <key>`; another action is `unknown-action`), with
 `NewGame`'s mode and preset tokens. Optional: `look=0..3` (0), `sites=on|off` (alternate launch
 sites, off), `noRetakes=on|off` (off), `parts=` (a comma list of `mh`, `bg`, `rsp`, or `installed`
 for the sets this install has, the dialog's first offer; left out means none, so a lane never
 depends on the install by accident), `endDate=yyyy-MM-ddTHH:mm:ssZ` (never ends), `as=<save
-folder>` (`<race> - <name>`). A bad value is `racesetup-arg-invalid <key>=<value>`. `join` and
-`startover` are R1-11's.
+folder>` (`<race> - <name>`). A bad value is `racesetup-arg-invalid <key>=<value>`.
+
+**Grammar, join.** `cmd=RaceSetup action=join folder=<absolute path> name=<display name>`, both
+required. Optional: `look=0..3` (the first free one), `anyway=on|off` (off: `players-arriving`
+refuses while a player's record has not arrived), `as=` as above. To start over in a player's seat,
+`startOverPlayerId=<player id>` takes the place of `name=` and `look=`: the seat keeps its own, so
+either beside it is `racesetup-arg-invalid`. The race file gives the mode, the difficulty, the part
+sets and the sites, and the site is the first free one of 1 to 3 (0 is the creator's).
 
 **Behavior.** TWO-PHASE on `NewGame`'s machinery, `RequiresGameLoaded`, 300 s. At the Space Center
 it asks the race's own checks first, so a refusal leaves the loaded game alone, and then `NewGame`'s
@@ -6260,6 +6267,14 @@ shared folder, `race.cfg` last) and answers once the Space Center has settled on
 the race gate says that very race is active. It never overwrites: a save or a race that is there is
 a refusal. A step that fails removes what the create had written.
 
+A join does the same with `ParsekRaceSetup.Join`: the new save is whole (the race's copy of
+`race.cfg` byte for byte, `own/player.cfg`, `local.cfg` with `FIRST_IMPORT_DONE = False`) before
+`players/<player id>/player.cfg` takes the seat, its one shared write. It then reads the players
+again: when somebody who joined at the same moment has that seat, everything is undone and the join
+is tried again with what is free now, three times at most (`seat-taken` after the third). Starting
+over writes nothing to the shared folder and always makes a new save (`<race> - <name> 2` and up
+when the name is taken).
+
 **Reasons.** `RaceSetupReasons.All`, one token, a cause after a space where one is known:
 
 - REJECTED, nothing happened: `race-name-empty|too-long|characters`,
@@ -6268,20 +6283,31 @@ a refusal. A step that fails removes what the create had written.
   `folder-path-unsafe`, `folder-characters`, `folder-path-too-long`, `folder-missing`,
   `folder-not-writable`, `folder-unreadable`, `folder-has-race`, `folder-has-players`,
   `install-unreadable`, `save-path-too-long`, `save-name-unusable`, `save-exists`, `race-frozen`.
-  The same words are an ERROR when the check at the main menu gives them.
-- ERROR: `save-not-created`, `save-not-written`, `folder-not-written` (all undone; `left-behind` is
-  added when something could not be removed), `start-failed` (the race and its save are whole),
+- REJECTED, of a join: `folder-no-race`, `race-unreadable <why>` (still arriving, or damaged),
+  `race-format-newer`, `difficulty-unreadable <key or digest>`, `ladder-unknown`,
+  `site-table-unknown`, `players-arriving [<player id>:<why>]` (a player folder that does not read,
+  or the creator's not there), `race-full`, `display-name-taken <player id> [nothing-shared]` (that
+  player's seat can be started over; the suffix when he has shared no flight yet), `look-taken`,
+  `player-unknown`, `player-unreadable <player id>:<why>`. A folder that does not read counts as a
+  seat, so `anyway=on` can still answer `race-full`.
+- The same words are an ERROR when the check at the main menu gives them.
+- ERROR: `save-not-created`, `save-not-written`, `folder-not-written`, `seat-taken` (all undone;
+  `left-behind` is added when something could not be removed), `start-failed` (the race and its save are whole),
   `racesetup-not-active gate=<reason>`, and `NewGame`'s waits (`newgame-exit-timeout`,
   `newgame-returned-to-menu`, `newgame-mismatch`, `newgame-start-timeout`).
 
-OK payload: `action raceId playerId slot sites partSets`, then `NewGame`'s (`mode preset save scene
-seed` and the mode's pools). No path is printed: a path holds the player's PC user name.
+OK payload: `action raceId playerId slot sites partSets`, then of a join `look startedOver late`
+(somebody has shared a flight) `onlyUntouchedFirsts` (late in a race without retakes: only
+milestones nobody has count) `setsMissing modsMissing modsExtra modsChanged` (the installs'
+differences by name, at most 20 each and `+<n>`, `none` when there is none; a changed one reads
+`<mod> <creator's version> (here <own>)`), then `NewGame`'s (`mode preset save scene seed` and the
+mode's pools). No path is printed: a path holds the player's PC user name.
 
 **In a spec.** `folder` takes `${raceShared}` only; `as` is required, `<runSaveName>-<suffix>`, and
 listed in `[fixture] snapshotSaves`, which removes the save an earlier flight left. World-mutating
 tail role, `recording` post-mission role. Pure half `TestCommandRaceSetup`, applier
-`ParsekTestCommandAddon.RaceSetup.cs`, xUnit `TestCommandRaceSetupTests`, `RaceCreatePlanTests` and
-`RaceSetupRunTests`, mirrored by `RaceSetupSourceSyncTests` (`RACESETUP_*`,
+`ParsekTestCommandAddon.RaceSetup.cs`, xUnit `TestCommandRaceSetupTests`, `RaceCreatePlanTests`,
+`RaceSetupRunTests`, `RaceJoinPlanTests` and `RaceJoinRunTests`, mirrored by `RaceSetupSourceSyncTests` (`RACESETUP_*`,
 `validate_race_setup_step`).
 
 #### EvaSeatBoard / EvaSeatLeave (additive; the external command seat, a dismount is an EVA)

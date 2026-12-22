@@ -36,7 +36,7 @@
 #           allow Source/Parsek/RaceWorld/RaceSites.cs SpaceCenter the same, the space center's cached position
 #   R5-11:  allow Source/Parsek/RaceWorld/RaceLooks.cs .suit the suit of the player's OWN kerbals, stock roster field, cosmetic (design 15.4)
 # Not a design 15.4 write but expected: Controllers/ParsekRaceSetup.cs creates the race save
-# (R1-10), before any race runs in it; its allow lines say so.
+# (R1-10, R1-11), before any race runs in it; its allow lines say so.
 
 # --- persistence writers of the save (stock) ---
 deny type GamePersistence writes persistent.sfs, quicksaves and new games
@@ -106,6 +106,6 @@ deny type Ledger save lifetime (lifetimes.toml)
 
 # --- allowed ---
 allow Source/Parsek/Controllers/ParsekRaceBoot.cs .scenarios reads the race mark's node of the game being entered, before its scenario modules exist; writes nothing
-allow Source/Parsek/Controllers/ParsekRaceSetup.cs NewSaveStarter creates and starts the new race's own save at the main menu, and removes it when the create fails
+allow Source/Parsek/Controllers/ParsekRaceSetup.cs NewSaveStarter creates and starts the new race's own save at the main menu, and removes it when the create or join fails
 allow Source/Parsek/Controllers/ParsekRaceSetup.cs ProtoScenarioModule the race mark's node, put in that new save before its first start
 allow Source/Parsek/Controllers/ParsekRaceSetup.cs GamePersistence writes that new save's persistent.sfs again, with the race mark in it

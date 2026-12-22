@@ -1,0 +1,461 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Parsek.Tests.Generators;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>Who may take which seat of a race, and what is made of it (multiplayer R1-11).</summary>
+    public class RaceJoinPlanTests
+    {
+        internal const string CreatorId = InMemoryRaceFolder.LocalPlayerId;
+
+        internal static RaceJoinRequest Request(string name = "Dan")
+        {
+            return new RaceJoinRequest { SharedFolderPath = " C:\\Sync\\Race ", DisplayName = name };
+        }
+
+        /// <summary>The race <see cref="RaceCreatePlanTests"/> makes, with one mod the joiner lacks; its creator has site 0 and look 2.</summary>
+        internal static InMemoryRaceFolder Shared(bool noRetakes = false, bool creator = true)
+        {
+            RaceCreateRequest request = RaceCreatePlanTests.Request();
+            request.NoRetakes = noRetakes;
+            RaceInstall install = RaceCreatePlanTests.Install();
+            ConfigNode mod = install.ModList.AddNode("MOD");
+            mod.AddValue("id", "Mech");
+            mod.AddValue("version", "2.0");
+            RaceCreatePlan plan;
+            string reason;
+            Assert.True(RaceCreatePlan.TryBuild(request, install, out plan, out reason), reason);
+            var shared = new InMemoryRaceFolder().With("race.cfg", System.Text.Encoding.UTF8.GetString(plan.RaceFile));
+            return creator ? shared.WithPlayer(Player(CreatorId, "Vera", 2, 0, 0)) : shared;
+        }
+
+        private static ConfigNode Player(string id, string name, int look, int slot, int minute)
+        {
+            return InMemoryRaceFolder.PlayerCfg(id, name, look, slot, "2026-12-22T18:" + (31 + minute) + ":00Z");
+        }
+
+        private static ConfigNode Player(char id, string name, int look, int slot, int minute = 1)
+        {
+            return Player(InMemoryRaceFolder.PlayerId(id), name, look, slot, minute);
+        }
+
+        /// <summary>The joiner's PC: no Making History, no Mech, another Parsek, and Kopernicus.</summary>
+        internal static RaceInstall Install()
+        {
+            RaceInstall install = RaceCreatePlanTests.Install();
+            install.UtcNow = RaceCreatePlanTests.Now.AddHours(1);
+            install.PartSets = new[] { "restock-plus" };
+            install.ModList = new ConfigNode("MOD_LIST");
+            foreach (string mod in new[] { "Parsek 1.0.4.0", "Kopernicus 1.12" })
+            {
+                ConfigNode node = install.ModList.AddNode("MOD");
+                node.AddValue("id", mod.Split(' ')[0]);
+                node.AddValue("version", mod.Split(' ')[1]);
+            }
+            return install;
+        }
+
+        private static string Try(RaceJoinRequest request, InMemoryRaceFolder shared, out RaceJoinPlan plan,
+            Action<RaceInstall> change = null, Func<string, bool> taken = null)
+        {
+            plan = null;
+            RaceInstall install = Install();
+            change?.Invoke(install);
+            RaceJoinView view;
+            string reason;
+            bool ok = RaceJoinView.TryRead(shared, out view, out reason)
+                && RaceJoinPlan.TryBuild(request, view, install, taken ?? (name => false), out plan, out reason);
+            Assert.Equal(ok, reason == null);
+            Assert.Equal(ok, plan != null);
+            Assert.Empty(shared.Writes);
+            if (!ok)
+                Assert.Contains(reason.Split(' ')[0], RaceSetupReasons.All);
+            return reason;
+        }
+
+        internal static RaceJoinPlan Plan(RaceJoinRequest request, InMemoryRaceFolder shared)
+        {
+            RaceJoinPlan plan;
+            Assert.Null(Try(request, shared, out plan));
+            return plan;
+        }
+
+        private static string Refused(RaceJoinRequest request, InMemoryRaceFolder shared, Action<RaceInstall> change = null)
+        {
+            RaceJoinPlan plan;
+            return Try(request, shared, out plan, change);
+        }
+
+        [Fact]
+        public void TheFirstJoiner()
+        {
+            InMemoryRaceFolder shared = Shared();
+            RaceJoinPlan plan = Plan(Request(" Dan "), shared);
+            PlayerManifest player;
+            RaceLocal local;
+            string reason;
+            Assert.True(RaceManifestCodec.TryReadPlayer(RaceCreatePlanTests.Parse(plan.PlayerFile), out player, out reason), reason);
+            Assert.True(RaceManifestCodec.TryReadLocal(RaceCreatePlanTests.Parse(plan.LocalFile), out local, out reason), reason);
+
+            Assert.Equal(shared.Files["race.cfg"], plan.RaceFile);
+            Assert.True(RaceIds.IsPlayerId(player.PlayerId));
+            Assert.NotEqual(CreatorId, player.PlayerId);
+            Assert.Equal("Dan", player.DisplayName);
+            Assert.Equal(1, player.SiteSlot);
+            Assert.Equal(0, player.Look);
+            Assert.Equal(RaceCreatePlanTests.Now.AddHours(1), player.JoinedRealTime);
+            Assert.Equal("C:\\Sync\\Race", local.SharedFolderPath);
+            Assert.Equal("Dan", local.DisplayName);
+            Assert.False(local.FirstImportDone.Value);
+
+            RaceManifest race;
+            Assert.True(RaceManifestCodec.TryReadRace(RaceCreatePlanTests.Parse(plan.RaceFile), out race, out reason), reason);
+            Assert.Equal(race.RaceId, plan.Link.RaceId);
+            Assert.Equal(player.PlayerId, plan.Link.PlayerId);
+            Assert.Equal(1, plan.Link.SiteSlot);
+            Assert.Equal(race.DifficultyDigest, plan.Link.DifficultyDigest);
+            Assert.Equal("CAREER", plan.Link.GameMode);
+            Assert.Equal("Mun or Bust - Dan", plan.SaveName);
+            Assert.Equal(new[] { "players/" + player.PlayerId + "/player.cfg" }, plan.SharedFiles.Select(f => f.Key));
+            Assert.False(plan.Late || plan.OnlyUntouchedFirsts || plan.StartsOver);
+        }
+
+        [Fact]
+        public void DifferencesAreNamed_AndRefuseNothing()
+        {
+            RaceJoinPlan plan = Plan(Request(), Shared());
+            Assert.Equal(new[] { "Mech" }, plan.Mods.Missing);
+            Assert.Equal(new[] { "Kopernicus" }, plan.Mods.Extra);
+            Assert.Equal(new[] { "Parsek 1.0.3.0 (here 1.0.4.0)" }, plan.Mods.Changed);
+            Assert.Equal(new[] { "making-history" }, plan.MissingPartSets);
+            Assert.Equal("none", RaceJoinPlan.Names(new string[0]));
+            string many = RaceJoinPlan.Names(Enumerable.Range(1, 25).Select(i => "m" + i).ToArray());
+            Assert.EndsWith(",m20,+5", many);
+        }
+
+        [Fact]
+        public void EveryoneInTurn_ThenTheRaceIsFull()
+        {
+            InMemoryRaceFolder shared = Shared().WithPlayer(Player('a', "Ana", 0, 1));
+            RaceJoinPlan third = Plan(Request(), shared);
+            Assert.Equal(2, third.Link.SiteSlot);
+            Assert.Equal(1, third.Look);
+            shared.WithPlayer(Player('b', "Bob", 1, 2));
+            Assert.Equal(3, Plan(Request(), shared).Link.SiteSlot);
+            shared.WithPlayer(Player('c', "Carol", 3, 3));
+            Assert.Equal("race-full", Refused(Request(), shared));
+        }
+
+        [Fact]
+        public void ALateJoiner_IsToldWhatIsLeftToWin()
+        {
+            string standing = "players/" + CreatorId + "/standings/00001.pstd";
+            RaceJoinPlan plan = Plan(Request(), Shared().With(standing, "x"));
+            Assert.True(plan.Late);
+            Assert.False(plan.OnlyUntouchedFirsts);
+            Assert.True(Plan(Request(), Shared(noRetakes: true).With(standing, "x")).OnlyUntouchedFirsts);
+            Assert.False(Plan(Request(), Shared(noRetakes: true)).OnlyUntouchedFirsts);
+        }
+
+        [Fact]
+        public void NamesAndLooks()
+        {
+            InMemoryRaceFolder shared = Shared();
+            Assert.Equal("display-name-empty", Refused(Request(" "), shared));
+            Assert.Equal("display-name-characters", Refused(Request("a{b"), shared));
+            // A name nobody has flown under yet is offered back; losing it costs nothing.
+            Assert.Equal("display-name-taken " + CreatorId + " nothing-shared", Refused(Request(" vera"), shared));
+            Assert.Equal("display-name-taken " + CreatorId + " nothing-shared", Refused(Request("<Vera>"), shared));
+            shared.With("players/" + CreatorId + "/standings/00001.pstd", "x");
+            Assert.Equal("display-name-taken " + CreatorId, Refused(Request("Vera"), shared));
+
+            RaceJoinRequest request = Request();
+            request.Look = 2;
+            Assert.Equal("look-taken", Refused(request, shared));
+            request.Look = 4;
+            Assert.Equal("look-invalid", Refused(request, shared));
+            request.Look = 3;
+            Assert.Equal(3, Plan(request, shared).Look);
+        }
+
+        // Two who joined at the same moment and are both at site 1: the later one will move to 2.
+        [Fact]
+        public void ASiteSomebodyIsAboutToMoveTo_IsNotGivenAway()
+        {
+            InMemoryRaceFolder shared = Shared().WithPlayer(Player('a', "Ana", 0, 1)).WithPlayer(Player('b', "Bob", 0, 1));
+            RaceJoinPlan plan = Plan(Request(), shared);
+            Assert.Equal(3, plan.Link.SiteSlot);
+            Assert.Equal(3, plan.Look);
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("raceFormat = 1\r\n")]
+        [InlineData(null)]
+        public void AFolderThatDoesNotRead_KeepsItsSeat(string record)
+        {
+            string id = InMemoryRaceFolder.PlayerId('a');
+            // null: the folder has come and its record has not.
+            InMemoryRaceFolder shared = Shared().With("players/" + id + (record != null ? "/player.cfg" : "/other.txt"), record ?? "x");
+            string refused = Refused(Request(), shared);
+            Assert.StartsWith("players-arriving " + id + ":", refused);
+            RaceJoinRequest anyway = Request();
+            anyway.JoinAnyway = true;
+            Assert.Equal(1, Plan(anyway, shared).Link.SiteSlot);
+
+            shared.WithPlayer(Player('b', "Bob", 0, 1)).WithPlayer(Player('c', "Carol", 1, 2));
+            Assert.Equal("race-full", Refused(anyway, shared));
+
+            RaceJoinRequest startOver = Request(null);
+            startOver.StartOverPlayerId = id;
+            Assert.StartsWith("player-unreadable " + id + ":", Refused(startOver, shared));
+        }
+
+        [Fact]
+        public void ACreatorWhoseRecordIsNotThereYet_KeepsTheFirstSite()
+        {
+            RaceJoinRequest anyway = Request();
+            anyway.JoinAnyway = true;
+            InMemoryRaceFolder shared = Shared(creator: false);
+            Assert.Equal("players-arriving", Refused(Request(), shared));
+            Assert.Equal(1, Plan(anyway, shared).Link.SiteSlot);
+            shared.WithPlayer(Player('a', "Ana", 0, 1)).WithPlayer(Player('b', "Bob", 1, 2));
+            Assert.Equal(3, Plan(anyway, shared).Link.SiteSlot);
+            shared.WithPlayer(Player('c', "Carol", 3, 3));
+            Assert.Equal("race-full", Refused(anyway, shared));
+        }
+
+        [Fact]
+        public void TheRaceFile()
+        {
+            Assert.Equal("folder-no-race", Refused(Request(), new InMemoryRaceFolder()));
+            Assert.Equal("folder-no-race", Refused(Request(), new InMemoryRaceFolder().WithPlayer(Player('a', "Ana", 0, 1))));
+            Assert.Equal("race-unreadable io:IOException", Refused(Request(), new InMemoryRaceFolder { FailWith = "io:IOException" }));
+            string whole = System.Text.Encoding.UTF8.GetString(Shared().Files["race.cfg"]);
+            Assert.StartsWith("race-unreadable ", Refused(Request(), Shared().With("race.cfg", whole.Substring(0, whole.Length / 2))));
+            Assert.Equal("race-format-newer",
+                Refused(Request(), Shared().With("race.cfg", whole.Replace("raceFormat = 1", "raceFormat = 2"))));
+            Assert.Equal("ladder-unknown",
+                Refused(Request(), Shared().With("race.cfg", whole.Replace("standard-1", "standard-9"))));
+            Assert.Equal("making-history-missing",
+                Refused(Request(), Shared().With("race.cfg", whole.Replace("alternateSites = False", "alternateSites = True"))));
+            Assert.Equal("save-path-too-long", Refused(Request(), Shared(), i => i.SavesRootLength = 120));
+        }
+
+        [Fact]
+        public void StartingOver_KeepsTheSeat()
+        {
+            InMemoryRaceFolder shared = Shared().WithPlayer(Player('a', "Ana", 0, 1)).WithPlayer(Player('b', "Bob", 1, 2))
+                .WithPlayer(Player('c', "Carol", 3, 3));
+            string id = InMemoryRaceFolder.PlayerId('b');
+            var request = new RaceJoinRequest { SharedFolderPath = "C:\\Sync\\Race", StartOverPlayerId = id };
+            RaceJoinPlan plan;
+            Assert.Null(Try(request, shared, out plan, taken: name => name == "Mun or Bust - Bob" || name == "Mun or Bust - Bob 2"));
+            Assert.True(plan.StartsOver);
+            Assert.Equal(id, plan.Link.PlayerId);
+            Assert.Equal(2, plan.Link.SiteSlot);
+            Assert.Equal(1, plan.Look);
+            Assert.Equal("Mun or Bust - Bob 3", plan.SaveName);
+            Assert.Empty(plan.SharedFiles);
+            Assert.Equal(shared.Files["players/" + id + "/player.cfg"], plan.PlayerFile);
+            RaceLocal local;
+            string reason;
+            Assert.True(RaceManifestCodec.TryReadLocal(RaceCreatePlanTests.Parse(plan.LocalFile), out local, out reason), reason);
+            Assert.Equal("Bob", local.DisplayName);
+            Assert.False(local.FirstImportDone.Value);
+
+            request.StartOverPlayerId = InMemoryRaceFolder.PlayerId('e');
+            Assert.Equal("player-unknown", Refused(request, shared));
+            // A fifth who never got a seat has none to start over in.
+            shared.WithPlayer(Player('e', "Eve", 3, 3, 9));
+            Assert.Equal("race-full", Refused(request, shared));
+        }
+
+        [Fact]
+        public void AFreshSaveName_StaysWithinItsLength()
+        {
+            string name = RaceNames.BuildFreshSaveName(new string('r', 64), "Vera", 30, n => !n.EndsWith("7"));
+            Assert.Equal(30, name.Length);
+            Assert.EndsWith(" - Vera 7", name);
+            Assert.EndsWith(" 99", RaceNames.BuildFreshSaveName("a", "b", 30, n => true));
+        }
+    }
+
+    /// <summary>The order of a join's writes, and what happens when the seat goes to somebody else (<see cref="ParsekRaceSetup.Run"/>).</summary>
+    [Collection("Sequential")]
+    public class RaceJoinRunTests : IDisposable
+    {
+        private readonly List<string> log = new List<string>();
+
+        public RaceJoinRunTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = log.Add;
+        }
+
+        public void Dispose()
+        {
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private static string Run(RaceJoinPlan plan, RaceSetupRunTests.FakeSave save, InMemoryRaceFolder shared)
+        {
+            string reason;
+            bool ok = ParsekRaceSetup.Run(plan, save, shared, out reason);
+            Assert.Equal(ok, reason == null);
+            return reason;
+        }
+
+        private static void Arrive(InMemoryRaceFolder shared, char id, int slot, string joined)
+        {
+            shared.WithPlayer(InMemoryRaceFolder.PlayerCfg(InMemoryRaceFolder.PlayerId(id), "Player " + id, 3, slot, joined));
+        }
+
+        [Fact]
+        public void TheSaveIsWholeBeforeTheSeatIsTaken()
+        {
+            InMemoryRaceFolder shared = RaceJoinPlanTests.Shared();
+            byte[] race = shared.Files["race.cfg"];
+            RaceJoinPlan plan = RaceJoinPlanTests.Plan(RaceJoinPlanTests.Request(), shared);
+            var save = new RaceSetupRunTests.FakeSave();
+            save.BeforeStart = () => Assert.Equal(new[] { plan.SharedPlayerPath }, shared.Writes);
+            Assert.Null(Run(plan, save, shared));
+            Assert.Equal(new[] { "create", "mark", "start" }, save.Steps);
+            Assert.Equal(new[] { "local.cfg", "race.cfg", "own/player.cfg" }, save.Folder.Writes);
+            Assert.Equal(race, save.Folder.Files["race.cfg"]);
+            Assert.Contains(log, l => l.Contains("[Race]") && l.Contains("Join: raceId=race_") && l.Contains(" slot=1 look=0")
+                && l.Contains(" late=false") && l.Contains(" modsMissing=Mech"));
+            Assert.DoesNotContain(log, l => l.Contains("Sync"));
+        }
+
+        [Fact]
+        public void AFailedJoin_LeavesNoSaveAndNoSeat()
+        {
+            InMemoryRaceFolder shared = RaceJoinPlanTests.Shared();
+            string[] before = shared.Files.Keys.ToArray();
+            RaceJoinPlan plan = RaceJoinPlanTests.Plan(RaceJoinPlanTests.Request(), shared);
+            shared.FailWriteTo = plan.SharedPlayerPath;
+            var save = new RaceSetupRunTests.FakeSave();
+            Assert.Equal("folder-not-written io:IOException", Run(plan, save, shared));
+            Assert.Equal("discard", save.Steps.Last());
+            Assert.Equal(before, shared.Files.Keys);
+            Assert.Contains(log, l => l.Contains("Join undone: reason=folder-not-written"));
+        }
+
+        [Fact]
+        public void TheLaterOfTwoOnOneSite_IsUndone_AndTheEarlierStays()
+        {
+            InMemoryRaceFolder shared = RaceJoinPlanTests.Shared();
+            RaceJoinPlan plan = RaceJoinPlanTests.Plan(RaceJoinPlanTests.Request(), shared);
+            // Both were given site 1; this join is stamped 19:30:05.
+            Arrive(shared, 'a', 1, "2026-12-22T19:30:04Z");
+            var save = new RaceSetupRunTests.FakeSave();
+            Assert.Equal("seat-taken", Run(plan, save, shared));
+            Assert.Equal(new[] { "create", "mark", "discard" }, save.Steps);
+            Assert.DoesNotContain(plan.SharedPlayerPath, shared.Files.Keys);
+            Assert.Equal(2, RaceJoinPlanTests.Plan(RaceJoinPlanTests.Request(), Fresh(shared)).Link.SiteSlot);
+
+            shared = RaceJoinPlanTests.Shared();
+            Arrive(shared, 'a', 1, "2026-12-22T19:30:06Z");
+            Assert.Null(Run(plan, new RaceSetupRunTests.FakeSave(), shared));
+        }
+
+        [Fact]
+        public void TheFifth_IsUndone()
+        {
+            InMemoryRaceFolder shared = RaceJoinPlanTests.Shared();
+            Arrive(shared, 'a', 1, "2026-12-22T18:40:00Z");
+            Arrive(shared, 'b', 2, "2026-12-22T18:41:00Z");
+            RaceJoinPlan plan = RaceJoinPlanTests.Plan(RaceJoinPlanTests.Request(), shared);
+            Arrive(shared, 'c', 3, "2026-12-22T19:00:00Z");
+            Assert.Equal("seat-taken", Run(plan, new RaceSetupRunTests.FakeSave(), shared));
+            Assert.DoesNotContain(plan.SharedPlayerPath, shared.Files.Keys);
+        }
+
+        [Fact]
+        public void StartingOver_WritesNothingToTheSharedFolder()
+        {
+            InMemoryRaceFolder shared = RaceJoinPlanTests.Shared();
+            var request = new RaceJoinRequest { SharedFolderPath = "C:\\Sync\\Race", StartOverPlayerId = RaceJoinPlanTests.CreatorId };
+            RaceJoinPlan plan = RaceJoinPlanTests.Plan(request, shared);
+            var save = new RaceSetupRunTests.FakeSave();
+            Assert.Null(Run(plan, save, shared));
+            Assert.Empty(shared.Writes);
+            Assert.Equal(shared.Files[plan.SharedPlayerPath], save.Folder.Files["own/player.cfg"]);
+            Assert.Contains(log, l => l.Contains("StartOver: raceId=") && l.Contains(" slot=0 look=2"));
+
+            save = new RaceSetupRunTests.FakeSave { FailAt = "mark" };
+            Assert.Equal("save-not-written why", Run(plan, save, shared));
+            Assert.True(shared.Files.ContainsKey(plan.SharedPlayerPath));
+        }
+
+        [Fact]
+        public void OnlyALostSeat_IsTriedAgain()
+        {
+            var answers = new Queue<string>(new[] { "seat-taken", null, "never" });
+            Assert.Null(ParsekRaceSetup.TryForASeat(answers.Dequeue));
+            Assert.Single(answers);
+            answers = new Queue<string>(new[] { "seat-taken", "race-full", "never" });
+            Assert.Equal("race-full", ParsekRaceSetup.TryForASeat(answers.Dequeue));
+            answers = new Queue<string>(new[] { "seat-taken left-behind", "never" });
+            Assert.Equal("seat-taken left-behind", ParsekRaceSetup.TryForASeat(answers.Dequeue));
+            int asked = 0;
+            Assert.Equal("seat-taken", ParsekRaceSetup.TryForASeat(() => { asked++; return "seat-taken"; }));
+            Assert.Equal(ParsekRaceSetup.SeatAttempts, asked);
+        }
+
+        // The write log is per object, as the real folder's is per attempt.
+        private static InMemoryRaceFolder Fresh(InMemoryRaceFolder shared)
+        {
+            var fresh = new InMemoryRaceFolder();
+            foreach (KeyValuePair<string, byte[]> file in shared.Files)
+                fresh.Files[file.Key] = file.Value;
+            return fresh;
+        }
+    }
+
+    /// <summary>What is left of a text another player wrote (<see cref="RaceText"/>).</summary>
+    public class RaceTextTests
+    {
+        [Theory]
+        [InlineData("<size=80><color=red>Ana", "size=80color=redAna")]
+        [InlineData("Ana <<1>>", "Ana 1")]
+        [InlineData(" Ana\tB ", "Ana B")]
+        [InlineData("Ana\r\nBob", "Ana Bob")]
+        [InlineData("A\u0007n\u202ea", "Ana")]
+        [InlineData("<>", "(no name)")]
+        [InlineData(null, "(no name)")]
+        public void OneLine(string text, string expected)
+        {
+            Assert.Equal(expected, RaceText.CleanName(text));
+        }
+
+        [Fact]
+        public void LengthAndLines()
+        {
+            // Half a character, which attribute data cannot carry.
+            Assert.Equal("\ud83d\ude80 Ana", RaceText.CleanName("\ud83d\ude80 Ana \ud83d"));
+            Assert.Equal(64, RaceText.CleanName(new string('a', 65)).Length);
+            Assert.Equal("ab", RaceText.Clean("ab\ud83d\ude80", 3, 1));
+            Assert.Equal("a\nb c", RaceText.Clean("a\r\nb\nc", 400, 2));
+        }
+    }
+
+    /// <summary>Which plugins differ, by name (<see cref="RaceModDiff"/>).</summary>
+    public class RaceModDiffTests
+    {
+        [Fact]
+        public void ARaceFileWithoutAList_AndAModWithoutAVersion()
+        {
+            var own = new ConfigNode("MOD_LIST");
+            own.AddNode("MOD").AddValue("id", "b<i>");
+            own.AddNode("MOD").AddValue("id", "a");
+            Assert.Equal(new[] { "a", "bi" }, RaceModDiff.Compare(null, own).Extra);
+            RaceModDiff same = RaceModDiff.Compare(own, own);
+            Assert.Empty(same.Missing.Concat(same.Extra).Concat(same.Changed));
+        }
+    }
+}

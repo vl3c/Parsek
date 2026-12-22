@@ -100,8 +100,8 @@ namespace Parsek.Tests
             string line = Line(true, true, "race", session.Link, session, session.Runtime.ReadStatus(shared));
             Assert.Equal(Marked + "lastSync=2026-12-22T19:00:00Z folder=ok seats=2"
                 + " seat1=" + PlayerId('a') + ",2,1,Bob, Jr seat2=" + LocalPlayerId + ",2,1,Vera"
-                + " ignored=none refused=1 firstRefused=" + PlayerId('b') + ":empty freeSlot=0 freeLooks=0,2,3"
-                + " seated=true sameSiteAs=" + PlayerId('a') + " laterAtSite=true settledLook=0 lookChanged=true"
+                + " ignored=none refused=1 firstRefused=" + PlayerId('b') + ":empty freeSlot=3 freeLooks=2,3"
+                + " seated=true sameSiteAs=" + PlayerId('a') + " laterAtSite=true moveToSlot=1 settledLook=0 lookChanged=true"
                 + " nameTaken=false", line);
         }
 

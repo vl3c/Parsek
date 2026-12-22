@@ -262,7 +262,7 @@ namespace Parsek.Tests
         [Fact]
         public void NoFolder()
         {
-            RaceStatus status = RaceSession.Open(Link(), new InMemoryRaceFolder()).Runtime.ReadStatus();
+            RaceStatus status = RaceSession.Open(Link(), new InMemoryRaceFolder()).Runtime.ReadStatus(false);
             Assert.Equal("missing", status.Folder);
             Assert.Empty(status.Seats);
             Assert.Null(status.Clash);
@@ -274,7 +274,7 @@ namespace Parsek.Tests
             string gone = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "parsek-gone-" + Guid.NewGuid().ToString("N"));
             RaceSession session = RaceSession.Open(Link(), WholeLocal().With("local.cfg", LocalCfg(sharedFolder: gone)));
             Assert.True(session.HasFolder);
-            RaceStatus status = session.Runtime.ReadStatus();
+            RaceStatus status = session.Runtime.ReadStatus(false);
             Assert.Equal("no-race:not-found", status.Folder);
             Assert.Equal("not-found", status.PlayersReason);
         }
@@ -290,7 +290,7 @@ namespace Parsek.Tests
             Assert.Null(status.PlayersReason);
             Assert.Equal("a:1:1 f:2:2", Seats(status));
             Assert.Equal("Vera", status.Seats[1].DisplayName);
-            Assert.Equal(0, status.FreeSlot);
+            Assert.Equal(3, status.FreeSlot);
             Assert.Equal(new[] { 0, 3 }, status.FreeLooks);
             Assert.Null(status.Clash.SameSiteAs);
             Assert.False(status.NameTaken);
@@ -303,6 +303,7 @@ namespace Parsek.Tests
                 .WithPlayer(PlayerCfg(PlayerId('a'), " vera", 1, 2, "2026-12-22T18:00:00Z")).WithPlayer(PlayerCfg()));
             Assert.Equal(PlayerId('a'), status.Clash.SameSiteAs);
             Assert.True(status.Clash.LaterAtSite);
+            Assert.Equal(1, status.Clash.MoveToSlot);
             Assert.Equal(0, status.Clash.Look);
             Assert.True(status.Clash.LookChanged);
             Assert.True(status.NameTaken);

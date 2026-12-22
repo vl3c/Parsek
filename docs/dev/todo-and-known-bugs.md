@@ -4140,8 +4140,8 @@ Decided in it:
   `SafeFileId`), and only a folder named exactly like a player id is opened.
 - **No path is logged or sent over the seam.**
 
-Owed by R1-11: a refused player folder may be a record still arriving, so its site and look are not
-free yet. (What the writers owed is in MP-RACE-CREATE below.)
+~~Owed by R1-11: a refused player folder may be a record still arriving, so its site and look are not
+free yet.~~ Done, MP-RACE-JOIN below. (What the writers owed is in MP-RACE-CREATE.)
 
 Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `RaceSlotsTests`,
 `RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
@@ -4172,6 +4172,37 @@ Decided in it:
 Gates: `RaceCreatePlanTests`, `RaceSetupRunTests`, `RaceFolderCheckTests`, `RaceInstallCheckTests`,
 `RaceManifestWriteTests`, `RaceDifficultyTests`, `RaceFolderWriteTests`, `TestCommandRaceSetupTests`,
 harness `RaceSetupSourceSyncTests`. Owed: the in-game proof, lane RACE-1 (T-13).
+
+## MP-RACE-JOIN: a player joins a race, or starts over in his seat [BUILT 2026-12-22, branch `mp/r1-11-join-race`; multiplayer R1-11, design 6.1 to 6.5, 7.2 to 7.4; no player-visible change: only the seam verb `RaceSetup action=join` reaches it until the setup dialog (R1-15)]
+
+What: `ParsekRaceSetup.Join` makes the save of a race that is already in the shared folder.
+`RaceJoinPlan` (pure) picks the seat, site and look, refuses with one reason or builds the bytes;
+the write order and undo are the create's (`RaceSavePlan` is the shared half).
+
+Decided in it:
+
+- **All or nothing.** The save first, then the one shared write, `players/<id>/player.cfg`. Then the
+  players are read again; when somebody who joined at the same moment holds that seat, everything is
+  undone and the join runs again with what is free now, three times at most.
+- **Of two on one site the later one moves before his first launch** (owner, 2026-12-22). The rule
+  is `RaceSlots.Settle`: launched players first, then join time, then player id, so every PC gets
+  the same answer; `moveToSlot` of `RaceCommand action=status` tells it.
+- **A late record with an early join time never pushes out a player who has launched.** Launched
+  means `standings/` holds a file; a listing that fails counts as launched.
+- **A player folder that does not read keeps its seat**, and so does a creator whose record has not
+  come. A join is then refused (`players-arriving`) unless the player says to join anyway, and site 0
+  is never handed out.
+- **Starting over keeps the seat, the site, the look and the name.** It writes nothing to the shared
+  folder, always makes a new save, and never deletes a file of any player.
+- **Install differences are told by name** and refuse nothing, except Making History when the race
+  uses the other launch sites.
+
+Owed: R1-27 moves a seated player's own mark to `moveToSlot`; R3E-18 narrows "launched" to a standing
+that lists a flight; once standings carry a look block, starting over must take the name, look and
+site from the newest standing, not from `player.cfg`; the in-game proof, lane RACE-1 (T-13).
+
+Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests`, `RaceModDiffTests`,
+`RaceDifficultyTests`, `TestCommandRaceSetupTests`, harness `RaceSetupSourceSyncTests`.
 
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 
