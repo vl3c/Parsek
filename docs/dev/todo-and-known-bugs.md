@@ -331,8 +331,9 @@ Small items, listed only here ("once" = read once, not checked again):
 - Cause: stock `PauseMenu.saveAndExit` clears the persistentId tables before the scene load that `SceneExitInterceptor` blocks; nothing refills them.
 - Proof: by reading; the look on the map needs a flight.
 - Fix (S): refill the three tables from `FlightGlobals.Vessels` whenever the dialog ends with the player still in flight.
-- Built: a scene load that is refused in flight refills the three tables at once (`HighLogic_LoadScene_Patch.Postfix`, `VesselIdTables.Refill`, by stock `AddVessel`'s rule, rows already there kept), so Esc, a refused merge and a failed save are all covered; a failed save behind the dialog refills them too.
+- Built: a scene load that is refused in flight refills the three tables at once (`HighLogic_LoadScene_Outcome_Patch`, `VesselIdTables.Refill`, by stock `AddVessel`'s rule, rows already there kept), so Esc, a refused merge and a failed save are all covered; a failed save behind the dialog refills them too.
 - Proof: `SceneExitInterceptorTests`. Flown 2026-12-22, lane ESC-1: red on c9fba3777 (`merge dialog closed via=esc: vesselFound=False partFound=False`), green on d34aa4a02.
+- Corrected 2026-12-22 (branch claude/review-refill-only-refused): the first version asked Harmony for `__runOriginal` in the POSTFIX, which the installed Harmony 2.2.1 always answers with false, so every load into FLIGHT was taken for a refused one and the tables were refilled in the old scene (`scene-load-refused dest=FLIGHT` in every flight log of the day; no effect seen: a destroyed vessel takes its own row out again, stock `FlightGlobals.RemoveVessel`). A last prefix of its own now hands the answer over in `__state`. Never released. Tests: `LoadSceneOutcomePair_UnderHarmony_RefillsAfterARefusedLoadOnly` (real Harmony, red with the old read) and `NoHarmonyPostfixOrFinalizer_ReadsRunOriginal`.
 
 ---
 
@@ -513,11 +514,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## REWATCH-PUT-BACK-KEEP-BOTH: a save played on after a crashed rewatch, with Parsek removed, is still overwritten by the put-back [FILED 2026-12-22 from the put-back study, steps 3 and 4; rewatch, save safety, medium, very rare]
+## ~~REWATCH-PUT-BACK-KEEP-BOTH: a save played on after a crashed rewatch, with Parsek removed, is still overwritten by the put-back~~ DONE 2026-12-22 (put-back study steps 3 and 4; rewatch, save safety; design `docs/dev/design-mission-rewatch.md` 6.4; xUnit `RewatchPutBackTests.KeepBoth.cs`)
 
-- What is left after REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START. The dates of the files decide whose the folder is, so a save played on without Parsek (or in an older build) reads as the visit's leftover and the old career goes over it. A clock set back, or a sync tool's own dates, read a true leftover as the player's and the career ends in `RewatchKept`.
-- Also: a save folder renamed after the crash, or with a brace or a space at an end of its name, reads as gone, so it is not put back; since 2026-12-22 its copy is kept in `RewatchKept` and the main menu names it, no longer deleted. A second KSP on the same install can put a running rewatch's save back; after a failed leave in the rewatch's own session only a restart tries again.
-- Fix (M): a stamp of the visit in `persistent.sfs` itself, compared with `savedAtUT`; when the save holds newer play, or the folder changed or is gone, the copy becomes a save of its own beside it (`<save> (before rewatch <date>)`); an `in-use.lock` file held open by the session; the same gate for a Load in the session that failed. Lane MRW-20 (played on between the two boots).
+Fix: every save of a rewatch's rewound world carries `rewatchVisit`, so the career file itself says whether it is the visit's leftover; a clock that left `savedAtUT` is play without Parsek. Newer play, a new game, a renamed or missing folder: nothing is overwritten and the copy becomes the save `<save> (before rewatch <date time>)`. An odd file date no longer leaves the save rewound, a brace in the folder's name no longer reads as gone, a second KSP leaves a running rewatch's save alone (`in-use.lock`), and a Load click in the session whose put-back failed tries again. Markers of older builds keep their rules, but a clock past `savedAtUT`, or a `Restoring` marker of 1.0.5 whose career is not back, keeps both.
+What holds for a crash in a rewatch of 1.0.5 or older: its files cannot tell a week played with Parsek removed from the rewatch's leftover, so the old career is still put back under the save's name, but the replaced folder is first kept whole as the save `<save> (after rewatch <date time>)` (once, also after a plain crash); if that cannot be made, nothing is put back over it. A return point the other KSP finished means nothing is pending, and waiting for that game is no try; a copy with files gone says which.
+Red before the fix, in xUnit: the played-on, new-game, odd-date, brace, second-KSP, 1.0.5 and Load-click cases, and (review follow-up) the older marker's replaced week, its retry after a held file, the other game that left normally, and the copy with holes. Flown 2026-12-22: MRW-20 red on aa357facb (`Recovered unfinished rewatch` over the played save) and green on b02e017ae, with MRW-1, MRW-2, MRW-4 and MRW-19 green on it too. No lane covers an older build's marker or two running KSPs.
 
 ---
 
@@ -2435,7 +2436,7 @@ Flown 2026-12-22. Old code (154399c47), MRW-19: `Return restore failed ... Shari
 
 Review of the branch, 2026-12-22, two more ways to lose a career, both red in xUnit first. (1) A marker that could not be read was given up with no trace when its copy could not be moved either; the save opened and a later start put the old career over it. Now the give-up leaves a note in the save folder, a held marker is read again, and a give-up that nothing can record keeps the save closed. (2) The copy of a save folder that was renamed, or on a drive that was not there, was deleted; it is kept, and the main menu says where. Also: a full disk is no longer called "in use by another program"; a file or copy damaged by a power loss no longer gives the career up; a 1.0.5 marker is not put back over a new recording or a new named save (`recoveryRule = 3`). A re-flight of MRW-4 and MRW-19 on this commit is owed.
 
-What still overwrites newer play is REWATCH-PUT-BACK-KEEP-BOTH.
+What still overwrote newer play was REWATCH-PUT-BACK-KEEP-BOTH, done the same day.
 
 ## ~~FAR-WATCH-POLE-GHOST-ENDS-WATCH~~: watching a ghost at rest near a pole of a slowly turning body ended the watch, and left a Rewatch [FILED 2026-12-15 from the watch / Rewatch code review (finding A1), FIXED 2026-12-15, branch `watch-review-drone` (1.0.5); design `docs/dev/design-far-watch.md` 6.3 step 4; xUnit `CameraDroneHoldableStateTests`; far watch, rewatch, medium]
 
