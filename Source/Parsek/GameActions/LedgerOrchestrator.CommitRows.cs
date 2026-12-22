@@ -770,10 +770,29 @@ namespace Parsek
                     recordingId, startUT, rec, ledgerActions, out adoptionContext);
             }
 
+            // Only the piece a launch starts on paid for the ship. A later piece of a chain (an
+            // optimizer or Re-Fly split) carries a copy of the launch's PreLaunchFunds, so the
+            // difference to its first point is whatever the flight earned or lost since.
+            if (buildCost > 0 && IsLaterChainPiece(rec))
+            {
+                ParsekLog.Verbose(Tag,
+                    $"CreateVesselCostActions: no vessel build for '{recordingId}' - piece " +
+                    $"{rec.ChainIndex.ToString(CultureInfo.InvariantCulture)} of chain '{rec.ChainId}' starts no launch " +
+                    $"(preLaunch={rec.PreLaunchFunds.ToString("F0", CultureInfo.InvariantCulture)}, " +
+                    $"first={firstFunds.ToString("F0", CultureInfo.InvariantCulture)})");
+                buildCost = 0;
+            }
+
             AddVesselBuildCostActions(result, recordingId, startUT, rec, firstFunds, buildCost, adoptionCandidate);
             consumesAwaitingStockPayout = AddVesselRecoveryCostActions(result, recordingId, endUT, rec);
 
             return result;
+        }
+
+        /// <summary>True for a chain piece after the first: it continues a flight and starts no launch.</summary>
+        internal static bool IsLaterChainPiece(Recording rec)
+        {
+            return rec != null && !string.IsNullOrEmpty(rec.ChainId) && rec.ChainIndex > 0;
         }
 
         private static void AddVesselBuildCostActions(
@@ -1009,10 +1028,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Creates the kerbal-death <see cref="GameActionType.ReputationPenalty"/> row
-        /// for a recording, or none. AT MOST ONE row per recording no matter how many
-        /// crew died: stock applies one <c>VesselLoss</c> reputation hit per vessel
-        /// loss, not one per kerbal.
+        /// Creates the kerbal-death <see cref="GameActionType.ReputationPenalty"/> rows
+        /// for a recording: one per <c>VesselLoss</c> reputation hit captured under it, never
+        /// more than it has dead crew, or none.
         ///
         /// <para>
         /// SEPARATE FROM <see cref="CreateKerbalAssignmentActions"/> ON PURPOSE. That
@@ -1090,40 +1108,45 @@ namespace Parsek
                 return result;
             }
 
-            if (decision.CandidateCount > 1)
+            if (decision.CandidateCount > decision.Losses.Count)
             {
                 ParsekLog.Info(Tag,
                     $"KerbalDeath rep penalty: {decision.CandidateCount.ToString(CultureInfo.InvariantCulture)} " +
-                    $"VesselLoss events scoped to recording='{recordingId}' - took the one nearest " +
-                    $"endUT={endUT.ToString("R", CultureInfo.InvariantCulture)} " +
-                    $"(ut={decision.UT.ToString("R", CultureInfo.InvariantCulture)})");
+                    $"VesselLoss events scoped to recording='{recordingId}' for " +
+                    $"dead={decision.DeadCount.ToString(CultureInfo.InvariantCulture)} - took the " +
+                    $"{decision.Losses.Count.ToString(CultureInfo.InvariantCulture)} nearest " +
+                    $"endUT={endUT.ToString("R", CultureInfo.InvariantCulture)}");
             }
 
             bool insideSeed = ReputationSeedMembership.IsInsideReputationSeed(repSeedOrigin);
 
-            result.Add(new GameAction
+            for (int i = 0; i < decision.Losses.Count; i++)
             {
-                UT = decision.UT,
-                Type = GameActionType.ReputationPenalty,
-                RecordingId = recordingId,
-                RepPenaltySource = ReputationPenaltySource.KerbalDeath,
-                NominalPenalty = decision.Magnitude,
-                InsideReputationSeed = insideSeed,
-                CaptureSequence = decision.CaptureSequence
-            });
+                KerbalDeathRepPenalty.Loss loss = decision.Losses[i];
+                result.Add(new GameAction
+                {
+                    UT = loss.UT,
+                    Type = GameActionType.ReputationPenalty,
+                    RecordingId = recordingId,
+                    RepPenaltySource = ReputationPenaltySource.KerbalDeath,
+                    NominalPenalty = loss.Magnitude,
+                    InsideReputationSeed = insideSeed,
+                    CaptureSequence = loss.CaptureSequence
+                });
 
-            // A CANDIDATE, not a decision: this producer runs on every commit of the
-            // recording, and on a re-commit DeduplicateAgainstLedger drops the row it
-            // returns because the ledger already carries one. The line would otherwise
-            // read like a fresh penalty was filed each time. The truth for "did a row
-            // land" is OnRecordingCommitted's "Committed recording ... dedup=N" summary.
-            ParsekLog.Info(Tag,
-                $"KerbalDeath rep penalty: recording='{recordingId}' " +
-                $"applied={decision.Magnitude.ToString("R", CultureInfo.InvariantCulture)} " +
-                $"ut={decision.UT.ToString("R", CultureInfo.InvariantCulture)} " +
-                $"dead={decision.DeadCount.ToString(CultureInfo.InvariantCulture)} " +
-                $"repSeedOrigin={repSeedOrigin} insideRepSeed={insideSeed} " +
-                "-> ReputationPenalty(KerbalDeath) candidate (dedup decides)");
+                // A CANDIDATE, not a decision: this producer runs on every commit of the
+                // recording, and on a re-commit DeduplicateAgainstLedger drops the row it
+                // returns because the ledger already carries one. The line would otherwise
+                // read like a fresh penalty was filed each time. The truth for "did a row
+                // land" is OnRecordingCommitted's "Committed recording ... dedup=N" summary.
+                ParsekLog.Info(Tag,
+                    $"KerbalDeath rep penalty: recording='{recordingId}' " +
+                    $"applied={loss.Magnitude.ToString("R", CultureInfo.InvariantCulture)} " +
+                    $"ut={loss.UT.ToString("R", CultureInfo.InvariantCulture)} " +
+                    $"dead={decision.DeadCount.ToString(CultureInfo.InvariantCulture)} " +
+                    $"repSeedOrigin={repSeedOrigin} insideRepSeed={insideSeed} " +
+                    "-> ReputationPenalty(KerbalDeath) candidate (dedup decides)");
+            }
 
             return result;
         }

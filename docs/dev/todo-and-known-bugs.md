@@ -257,58 +257,66 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## SPLIT-FILES-FALSE-VESSEL-BUILD: a flight cut into pieces can be charged a vessel build that never happened [FILED 2026-12-22 from the project review, finding LED1-1; career, medium]
+## ~~SPLIT-FILES-FALSE-VESSEL-BUILD: a flight cut into pieces can be charged a vessel build that never happened~~ DONE 2026-12-22 (FILED 2026-12-22 from the project review, finding LED1-1; career, medium)
 
-- What: funds lost before the cut (a 3,000 contract penalty) are filed again as a build cost. After a rewind the player can spend 3,000 less until the commit time.
-- Cause: `CommittedListOptimizer.cs` 799 (and `RecordingTreeSplitter.cs` 783) copy `PreLaunchFunds` to the second half; `LedgerOrchestrator.CommitRows.cs` (about 761) files the difference for any recording.
-- Proof: test `LED1-1`. Fix (S): file it only for the recording that starts the launch.
-
----
-
-## ONE-DEATH-PENALTY-PER-FLIGHT: when two kerbals die at different moments of one flight, only one reputation loss is recorded [FILED 2026-12-22 from the project review, finding LED1-2; career, medium]
-
-- What: a Re-Fly that saves both gives back only one loss. A kerbal who dies on a background ship gets no row at all (by reading).
-- Cause: `KerbalDeathRepPenalty` files one row per recording; stock charges per kerbal.
-- Proof: test `LED1-2`. Fix: one row per captured loss, keyed by its capture sequence (S); tag a background death with its own recording (M).
+- Built: `LedgerOrchestrator.IsLaterChainPiece` (a chain id and an index above 0) files no build row for a later piece of a cut flight; the first piece starts the launch and keeps its row. `PreLaunchFunds` stays copied to the pieces (a reader of the value is not fooled, only the ledger row was wrong). Rows already in a save are left as they are (earned value and committed rows are never rewritten).
+- Proof: `SplitPieceBuildCostTests`. Mod-only, no flight owed. Log: `CreateVesselCostActions: no vessel build for '<id>' - piece N of chain ...`.
 
 ---
 
-## PRE-PARSEK-SCIENCE-FORGOTTEN: science a subject had before Parsek can be left out, so a repeat pays a little too much [FILED 2026-12-22 from the project review, finding LED1-3; career, low]
+## ~~ONE-DEATH-PENALTY-PER-FLIGHT: when two kerbals die at different moments of one flight, only one reputation loss is recorded~~ DONE 2026-12-22 (FILED 2026-12-22 from the project review, finding LED1-2; career, medium)
 
-- Cause: after a rewind, once the clock passes a committed row, `LedgerOrchestrator.BuildCommittedScienceSubjectCredits` starts the subject at 0.
-- Proof: test `LED1-3`. Fix (S): start from `PreLedgerSubjectSeed.ResolveStart`.
-
----
-
-## CLEANUP-RECOVERY-PAYS-PLAYER: when Parsek clears its own duplicate ship, stock pays the player for recovering it [FILED 2026-12-22 from the project review, finding LED2-1; career, low-medium, rare]
-
-- Cause: `ShipConstruction.RecoverVesselFromFlight` at `ParsekFlightSpawnHost.cs` 1017 and 1169 and `VesselSpawner.EndOfRecording.cs` 966; Parsek refuses the ledger rows, so the money stays as an untagged adjustment.
-- Proof: by reading; the trigger is not shown (a variant of lane SWL-1).
-- Fix (S-M): remove the ship with `ClaimedVesselRemoval`.
+- Built: one `ReputationPenalty(KerbalDeath)` row per captured loss of the flight, at its own time, never for more kerbals than it lost (`KerbalDeathRepPenalty.Decide` returns a list; an event that merged several deaths counts them in its `hits` detail, so another ship's earlier loss no longer fits beside it). When the commit cuts the flight between two deaths, both losses go to the piece that holds the dead crew (`CommittedListOptimizer.RetagLedgerActionsAfterOptimizationSplit`), so the merge check's preview and the filed rows agree. A Re-Fly that saves everybody gives every loss back. In a merge the last row follows the death row's screening; an earlier one is screened at its own time (`TombstoneAttributionHelper.TryGetPairedDeathAttributionUT`).
+- Proof: `KerbalDeathPenaltyPerLossTests`, `KerbalDeathRepPenaltyTests`, `TombstoneScreeningMirrorTests`, `OptimizerSplitCommitAttributionTests`. Mod-only, no flight owed; CL-2, CL-4, KD-1 and RW-7 guard the single death. Log: one `KerbalDeath rep penalty: ... applied=... ut=...` line per loss.
+- Left: a death on a background ship, filed as BACKGROUND-DEATH-NO-PENALTY-ROW.
 
 ---
 
-## CONTRACT-CLOSE-SKIPS-CLEANUP: a contract the timeline completes after a rewind keeps its test part unlocked and its tourists in the roster [FILED 2026-12-22 from the project review, finding LED2-2; career, medium]
+## BACKGROUND-DEATH-NO-PENALTY-ROW: a kerbal who dies on a ship you are not flying gets no reputation row [FILED 2026-12-22, split from ONE-DEATH-PENALTY-PER-FLIGHT; career, low-medium, by reading]
 
-- Cause: `KspStatePatcher` files the contract without stock's `OnFinished`, so `PartTest.RemoveExperimentalPart` and the tourist clean-up never run.
-- Proof: test `LED2-2` (part test); tourists by reading. Flight: a variant of CT-2 that reads ExpParts after the completion.
-- Fix (S-M): one end step beside `ContractAcceptEffects`: remove the experimental part once, clear idle tourists. Traps: a held tourist stays Assigned (ruling 2026-10-25); do not call `OnFinished` whole.
-
----
-
-## WARP-LOSES-DEADLINE-PENALTY: a contract that expires in the same warp tick as another contract or a committed row is never charged [FILED 2026-12-22 from the project review, finding LED2-4; career, medium]
-
-- What: warping at the Space Center or Tracking Station, two 5,000 penalties cost only 5,000.
-- Cause: an injected deadline fail moves no pool because stock should charge it, but the patch removes the contract from stock's list first (`BuildCurrentContractRemovalKeys`).
-- Proof: test `LED2-4` (ledger half). Fix (S): leave a live Active contract alone when its only end is an injected deadline. Waiting one frame is not enough.
+- Cause: the reputation change is tagged with the recording of the ship you fly, not the dead kerbal's, so the dead kerbal's recording finds no loss to file. A Re-Fly that saves him does not give the reputation back.
+- The mirror: the other ship's loss sits under the flown ship's tag. The flown ship takes it only when its own captured losses account for fewer kerbals than it lost (a loss below the capture threshold, or an event from an older build with no `hits` count); a Re-Fly of the flown ship would then give that loss back too.
+- Proof: by reading. Fix (M): tag the capture with the recording of the vessel the kerbal died on, which reads live objects while stock destroys them, and needs a flight (a drone in sight of a crewed ship that crashes).
 
 ---
 
-## REWIND-LOSES-OPEN-CREW-XP: after a plain rewind, crew still out on a committed flight lose their unbanked experience [FILED 2026-12-22 from the project review, finding GAP4-2; career, medium, read once]
+## ~~PRE-PARSEK-SCIENCE-FORGOTTEN: science a subject had before Parsek can be left out, so a repeat pays a little too much~~ DONE 2026-12-22 (FILED 2026-12-22 from the project review, finding LED1-3; career, low)
+
+- Built: the live mirror (`CommittedMilestoneReach.Apply`) starts a subject's committed credit at `Ledger.SubjectSeed`, as the walk does. The credits written into the save keep their old meaning (rows only).
+- Proof: `SubjectMirrorSeedTests`. Mod-only, no flight owed.
+
+---
+
+## CLEANUP-RECOVERY-PAYS-PLAYER: when Parsek clears its own duplicate ship, stock pays the player for recovering it [FILED 2026-12-22 from the project review, finding LED2-1; career, low-medium, rare; VALIDATED 2026-12-22: no way to reach it found, nothing built]
+
+- Cause, if it is ever reached: `ShipConstruction.RecoverVesselFromFlight` at `ParsekFlightSpawnHost.cs` 1017 and 1169 and `VesselSpawner.EndOfRecording.cs` 966; Parsek refuses the ledger rows, so the money would stay as an untagged adjustment.
+- Read 2026-12-22: the 966 branch needs a recording already marked spawned to be spawned again, which every caller skips or clears first; 1169 runs only from the leaf spawn of a test seam or in-flight commit and skips the leaf's own and adopted ships; the load strip removes the ships 1017 looks for before it runs. Lanes SB-1, RSC-3, EX-2 and REV-1 forbid these log lines and are green.
+- Do not fix without a log that shows one of the lines. Then: remove the ship with `ClaimedVesselRemoval`.
+
+---
+
+## ~~CONTRACT-CLOSE-SKIPS-CLEANUP: a contract the timeline completes after a rewind keeps its test part unlocked and its tourists in the roster~~ DONE 2026-12-22 (FILED 2026-12-22 from the project review, finding LED2-2; career, medium)
+
+- Built: right after Parsek files an ended part test silently it takes the lent part's R&D count back once, as stock's `PartTest.OnFinished` does, and only when the count is more than the other Active tests of that part hold (`KspStatePatcher.ReturnExperimentalPartOfClosedContract`, pure `ContractAcceptWorldEffects.ShouldReturnExperimentalPart`).
+- Tourists: nothing built. A held tourist stays Assigned (owner ruling 2026-10-25), and stock's own clean-up keeps an Assigned tourist too.
+- Proof: `SilentCloseExperimentalPartTests`. Touches live R&D: lane `CT-4-parttest-part-returned-on-silent-close`, flown 2026-12-22: the lent decoupler stays in the save on the old code and is taken back on the fix. Log: `experimental part '...' of ended contract '...' taken back from R&D the way PartTest.OnFinished does: count 1 -> 0`. A part already left unlocked in an old save stays so.
+
+---
+
+## ~~WARP-LOSES-DEADLINE-PENALTY: a contract that expires in the same warp tick as another contract or a committed row is never charged~~ DONE 2026-12-22 (FILED 2026-12-22 from the project review, finding LED2-4; career, medium)
+
+- Built: a live Active contract whose only end is the deadline fail the walk injects stays in stock's list until stock's own update expires and charges it (`ContractsModule.GetUnchargedDeadlineFails`, `KspStatePatcher.AddUnchargedDeadlineKeeps`). A contract with a complete, fail or cancel on the timeline is closed as before, and nothing is rebuilt for the kept one.
+- Proof: `UnchargedDeadlineKeepTests`. Touches stock's live contract list: lane `CT-5-two-deadlines-in-one-warp-tick`, flown 2026-12-22: the old code charged one of the two contracts (5670 funds and 3 reputation never taken), the fix charges both. Log: `PatchContracts: left 1 Active contract(s) past their deadline for stock to expire and charge`, then two `Game state: ContractFailed ... deadline expiry` lines.
+
+---
+
+## REWIND-LOSES-OPEN-CREW-XP: after a plain rewind, crew still out on a committed flight lose their unbanked experience [FILED 2026-12-22 from the project review, finding GAP4-2; career, medium, VALIDATED 2026-12-22 by reading, not built]
 
 - What: a Mun landing and a flag count for nothing when the crew comes home after the rewind.
-- Cause: experience is captured only at a vessel recovery (`GameStateRecorder.Handlers.cs`, about 2720), and spawned crew are restored by name only.
-- Proof: by reading; the loss needs a flight. Fix (M): at commit store the open flight-log entries of crew still aboard (new optional key), and add the missing ones at the spawn.
+- Cause: a kerbal's open flight log is only in the roster (stock `ProtoCrewMember`, node `FLIGHT_LOG`). The rewind loads the roster of the launch. `VesselSpawner.CrewRoster` restores crew by name only, stock never copies a ship's log back to its crew (`ModuleTripLogger`, `VesselRecovery`), and Parsek writes an experience row only at a recovery.
+- State shown: `mun-landing-recorded` and `duna-one-recorded` hold crew with open, unbanked entries up to a landing. The loss itself needs a flight.
+- Fix (M, needs one new optional save key, so not built in the review batch): at commit store, per kerbal aboard at the end, the open entries (flight number, kind, body); at the spawn, once the kerbal is aboard, add the entries his live open log lacks, never a duplicate and never to a log already banked. An old save has no key and stays as today. The ship snapshot's own trip log is no substitute: it holds no flags and is wrong for a kerbal who changed ships.
+- Proof owed: unit tests of the merge rule, and a lane that lands, commits, rewinds, warps to the spawn, recovers and reads the kerbal's career log.
 
 ---
 

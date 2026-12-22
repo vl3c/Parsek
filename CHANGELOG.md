@@ -197,6 +197,16 @@ Not released yet.
   instead of being dropped at every later merge. (MILESTONE-WATERMARK-AT-PREDICTED-TAIL-END)
 - **An award earned in the flight you are flying is no longer lost** when another flight is merged
   first, for example after a rewind. (WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE)
+- **A flight that Parsek splits into pieces is no longer charged a second launch cost** when it
+  lost funds on the way, for example to a contract penalty. (SPLIT-FILES-FALSE-VESSEL-BUILD)
+- **When several kerbals die at different moments of a flight, each loss of reputation is kept,**
+  and a Re-Fly that saves them all gives all of it back. (ONE-DEATH-PENALTY-PER-FLIGHT)
+- **An experiment you had already cashed in before installing Parsek no longer pays a little extra**
+  when you repeat it after a rewind. (PRE-PARSEK-SCIENCE-FORGOTTEN)
+- **A part lent to you for a test contract is taken back when a rewound timeline ends that
+  contract,** as in stock, instead of staying free to use. (CONTRACT-CLOSE-SKIPS-CLEANUP)
+- **Two contracts that run out in the same moment of a fast time warp now both charge their
+  penalty,** as in stock. Before, only the first did. (WARP-LOSES-DEADLINE-PENALTY)
 - **Parsek's dates, durations, route intervals and Warp to time now follow a modded calendar,**
   such as Kronometer's, instead of stock's days and years. (PLANET-MOD-SUPPORT-PRIORITY)
 

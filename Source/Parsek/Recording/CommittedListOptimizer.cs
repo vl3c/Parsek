@@ -574,7 +574,7 @@ namespace Parsek
                 SplitRuleV4.NotePassSplit(original, second);
                 AssignSplitRoles(original, second, splitReasons[chosen]);
 
-                RetagLedgerActionsAfterOptimizationSplit(original, second);
+                RetagLedgerActionsAfterOptimizationSplit(original, second, deathLossesFollowCrew: true);
                 // SplitAtSection moved the terminal state onto the second half.
                 InFlightRecoveryRequest.MoveAwaitingStockPayout(
                     original.RecordingId, second.RecordingId, "optimization-split");
@@ -1077,14 +1077,23 @@ namespace Parsek
         /// <c>LedgerOrchestrator.NotifyLedgerTreeCommitted</c> converts the flight's events
         /// into rows: they are the rows-to-be, and the converter reads their tag as
         /// ownership (RETAG-ON-SPLIT-MISSES-LATER-ROWS).
+        /// <para>
+        /// <paramref name="deathLossesFollowCrew"/>: the optimizer pass gives the second half
+        /// the whole flight's crew end states, so the kerbal-death losses, rows and events,
+        /// go there too, also those before the cut (ONE-DEATH-PENALTY-PER-FLIGHT). The
+        /// version-4 append leaves it off: the old tip's deaths happened before its commit end
+        /// and stay with it.
+        /// </para>
         /// </summary>
-        internal static void RetagLedgerActionsAfterOptimizationSplit(Recording original, Recording second)
+        internal static void RetagLedgerActionsAfterOptimizationSplit(
+            Recording original, Recording second, bool deathLossesFollowCrew = false)
         {
             if (original == null || second == null) return;
             double splitUT = ResolveSplitSecondHalfUT(second);
             int deathIntervalsByEndUT;
             int retagged = Ledger.RetagActionsForSplitSecondHalf(
-                original.RecordingId, second.RecordingId, splitUT, out deathIntervalsByEndUT);
+                original.RecordingId, second.RecordingId, splitUT, out deathIntervalsByEndUT,
+                deathLossesFollowCrew);
             if (retagged > 0)
                 ParsekLog.Info("RecordingStore",
                     $"Optimization split: retagged {retagged} ledger action(s) from " +
@@ -1093,7 +1102,7 @@ namespace Parsek
 
             Ledger.AddSeedPendingRecordingForSplit(original.RecordingId, second.RecordingId);
             int eventsRetagged = GameStateStore.RetagEventsForSplitSecondHalf(
-                original.RecordingId, second.RecordingId, splitUT);
+                original.RecordingId, second.RecordingId, splitUT, deathLossesFollowCrew);
             int scienceRetagged = GameStateRecorder.RetagPendingScienceForSplitSecondHalf(
                 original.RecordingId, second.RecordingId, splitUT);
             if (eventsRetagged > 0 || scienceRetagged > 0)
