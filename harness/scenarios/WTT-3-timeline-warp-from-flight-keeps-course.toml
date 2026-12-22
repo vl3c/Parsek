@@ -3,7 +3,7 @@ id = "WTT-3-timeline-warp-from-flight-keeps-course"
 tier = "operator"
 # =====================================================================================
 # WTT-3: "WARP TO TIME" PRESSED IN FLIGHT, 25 s AFTER A LAUNCH, KEEPS THE FLIGHT AS IT IS.
-# AUTHORED 2026-12-22, NEVER FLOWN.
+# LIVE-PROVEN 2026-12-22 on its first flight (build d18f8d5a9).
 # =====================================================================================
 #
 # WHAT IT PROVES (todo WARP-TO-TIME-LEAVES-FLIGHT-UNSAVED). In flight the button leaves for the

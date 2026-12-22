@@ -190,6 +190,19 @@ namespace Parsek
                 destroyed++;
             }
 
+            // Every surviving copy flies on: keep each on the segment covering its own instant.
+            for (int i = 0; i < existing.Count; i++)
+            {
+                long live = existing[i];
+                if (live < firstCycle || live > lastCycle)
+                    continue;
+                double liveEffUT = GhostPlaybackLogic.ComputeOverlapCyclePlaybackUT(
+                    currentUT, scheduleStartUT, playbackStartUT, duration, cycleDuration, live);
+                RefreshOverlapCopyOrbit(
+                    recIdx, rec, live, liveEffUT, currentUT - liveEffUT,
+                    liveLaunchMatchedAnchorOfActiveMember);
+            }
+
             int created = 0;
             for (int i = 0; i < toCreate.Count; i++)
             {
@@ -270,6 +283,7 @@ namespace Parsek
             // inputs of the high-warp collapse gate EnsureOverlapInstances applies per recording.
             double sweepGameSeconds = ResolveOverlapSweepGameSeconds(lastOverlapSweepUT, currentUT);
             lastOverlapSweepUT = currentUT;
+            lastOverlapSweepGameSeconds = sweepGameSeconds;
             float warpRate = ReadOverlapSweepWarpRate();
             ResetOverlapCollapseTally();
 
@@ -399,9 +413,15 @@ namespace Parsek
             ReapBoundaryOverlapSecondaryInstances(recIdx, secondaryCycle,
                 reason: "boundary-overlap-secondary-cycle-advanced");
 
-            // Already live for this cycle: nothing to create, but report the live secondary so the reaper spares it.
+            // Already live for this cycle: nothing to create (only its orbit follows its own clock), but report
+            // the live secondary so the reaper spares it.
             if (overlapInstanceVessels.ContainsKey((recIdx, secondaryCycle)))
+            {
+                RefreshOverlapCopyOrbit(
+                    recIdx, rec, secondaryCycle, secondaryUT, currentUT - secondaryUT,
+                    liveLaunchMatchedAnchorOfActiveMember: false);
                 return true;
+            }
 
             // Respect the shared per-frame spawn throttle exactly like EnsureOverlapInstances.
             if (GhostPlaybackLogic.ShouldThrottleSpawn(frameSpawnCount, GhostPlayback.MaxSpawnsPerFrame))
@@ -728,7 +748,7 @@ namespace Parsek
             // arc / marker paths read). Do NOT write vesselsByRecordingIndex (that is the legacy
             // one-per-recording slot; overlap recordings live solely in overlapInstanceVessels).
             uint pid = vessel.persistentId;
-            overlapInstanceVessels[(recIdx, cycle)] = vessel;
+            StoreOverlapCopy(recIdx, cycle, vessel);
             ghostMapVesselPids.Add(pid);
             vesselPidToRecordingIndex[pid] = recIdx;
             if (!string.IsNullOrEmpty(rec.RecordingId))
@@ -912,7 +932,7 @@ namespace Parsek
                 vesselPidToRecordingIndex.Remove(ghostPid);
                 vesselPidToRecordingId.Remove(ghostPid);
             }
-            overlapInstanceVessels.Remove((recIdx, cycle));
+            DropOverlapCopy(recIdx, cycle);
             lifecycleDestroyedThisTick++;
 
             ParsekLog.VerboseRateLimited(Tag, "overlap-remove-" + recIdx,
@@ -941,23 +961,6 @@ namespace Parsek
                 return;
             for (int i = 0; i < cycles.Count; i++)
                 RemoveOverlapInstance(recIdx, cycles[i], reason);
-        }
-
-        /// <summary>
-        /// True when <paramref name="pid"/> is a live per-instance overlap map vessel. Read only;
-        /// the arc Prefix and the forward pass's stay test keep today's clip for one
-        /// (design-map-lines-by-section.md 2.8). Walks the overlap instances (bounded by the
-        /// per-recording cap), allocation-free.
-        /// </summary>
-        internal static bool IsOverlapInstanceVesselPid(uint pid)
-        {
-            if (pid == 0u || overlapInstanceVessels.Count == 0) return false;
-            foreach (var kvp in overlapInstanceVessels)
-            {
-                if (kvp.Value != null && kvp.Value.persistentId == pid)
-                    return true;
-            }
-            return false;
         }
 
         /// <summary>
@@ -1138,42 +1141,16 @@ namespace Parsek
 
         /// <summary>
         /// Slice (iii) orbital-interaction join: resolve the live per-instance ProtoVessel pid for a
-        /// specific overlap (recIdx, cycle), or 0 when no instance exists for that cycle (the
-        /// pure-suborbital case - <see cref="overlapInstanceVessels"/> never holds a state-vector cycle
-        /// - or a cycle not yet materialized this frame). Lets the marker path decide per-cycle whether
-        /// the polyline marker is redundant with a live proto icon (skip) or is the sole indicator
-        /// (draw).
+        /// specific overlap (recIdx, cycle), or 0 when no instance exists for that cycle (no
+        /// map-visible orbit at its instant, a recording the presence gates refuse, or a create the
+        /// spawn throttle deferred). Lets the marker path decide per-cycle whether the marker is
+        /// redundant with a live proto icon (skip) or is the sole indicator (draw).
         /// </summary>
         internal static uint TryGetOverlapInstancePidForCycle(int recIdx, long cycle)
         {
             if (overlapInstanceVessels.TryGetValue((recIdx, cycle), out Vessel inst) && inst != null)
                 return inst.persistentId;
             return 0u;
-        }
-
-        /// <summary>
-        /// Read-only reverse of <see cref="TryGetOverlapInstancePidForCycle"/>: the overlap
-        /// (recIdx, cycle) a live per-instance ProtoVessel pid belongs to, or false when the pid
-        /// is not an overlap instance (a primary ghost). A linear walk of the instance map,
-        /// which holds a handful of entries; read by the automation-only map-geometry dump for
-        /// a ghost's loop cycle, never on a per-frame path.
-        /// </summary>
-        internal static bool TryGetOverlapCycleForPid(uint pid, out int recIdx, out long cycle)
-        {
-            recIdx = -1;
-            cycle = 0;
-            if (pid == 0u)
-                return false;
-            foreach (var kv in overlapInstanceVessels)
-            {
-                if (kv.Value != null && kv.Value.persistentId == pid)
-                {
-                    recIdx = kv.Key.recIdx;
-                    cycle = kv.Key.cycle;
-                    return true;
-                }
-            }
-            return false;
         }
     }
 }

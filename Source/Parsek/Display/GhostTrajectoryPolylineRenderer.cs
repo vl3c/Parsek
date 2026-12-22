@@ -3817,12 +3817,9 @@ namespace Parsek.Display
                 // through. Reusing the same freshness predicate the icon-drive / line patches read keeps the
                 // forward pass consistent with the current-element decision.
                 //
-                // The BOUNDARY-OVERLAP SECONDARY bypasses the gap-hold gate: its overlap-instance map ghost
-                // (escape-conic ProtoVessel) is driven by the SEPARATE map-presence loop-shift path
-                // (RunOverlapPerInstanceSweep), NOT the Director's shadow render, so IsDirectorTracking is
-                // false for it even when it is fully visible. Applying the gate would wrongly suppress the
-                // secondary's forward ascent + escape conic every frame. The secondary's visibility is already
-                // governed by the DecideBoundaryOverlapSecondaryRender in-window decision at the call site.
+                // The BOUNDARY-OVERLAP SECONDARY bypasses the gap-hold gate: its visibility is governed by the
+                // DecideBoundaryOverlapSecondaryRender in-window decision at the call site, and its map ghost
+                // may not exist yet while its forward ascent already draws.
                 if (!boundaryOverlapSecondary
                     && ghostPid != 0
                     && !Parsek.MapRender.ShadowRenderDriver.IsDirectorTracking(ghostPid, drawFrame))

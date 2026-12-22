@@ -1203,7 +1203,7 @@ namespace Parsek
             {
                 ut = targetUT,
                 latitude = before.latitude + (after.latitude - before.latitude) * t,
-                longitude = before.longitude + (after.longitude - before.longitude) * t,
+                longitude = TrajectoryMath.LerpLongitudeDegrees(before.longitude, after.longitude, t),
                 altitude = before.altitude + (after.altitude - before.altitude) * t,
                 rotation = SlerpQuaternionManaged(before.rotation, after.rotation, tf),
                 velocity = Vector3.Lerp(before.velocity, after.velocity, tf),

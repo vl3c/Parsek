@@ -3,7 +3,7 @@ id = "SOI-4-clock-jump-other-ships"
 tier = "operator"
 # =====================================================================================
 # SOI-4: A CLOCK JUMP PAST AN UNLOADED SHIP'S SPHERE CHANGE MUST LEAVE THE SHIP WHERE A
-# RAILS WARP LEAVES IT. AUTHORED 2026-12-22, FLOWN 2026-12-22, NOT YET GREEN.
+# RAILS WARP LEAVES IT. LIVE-PROVEN 2026-12-22 on its second fix flight.
 # =====================================================================================
 #
 # FLOWN 2026-12-22 (build 1130ec69b): cells 1 to 6 all passed. The four position gaps are 0.0 m;
@@ -11,7 +11,7 @@ tier = "operator"
 # destroy the ship (`crashed through terrain on Mun`); the held and the landed ship lived. Red on
 # cell 7 alone, from the cell's wrong expectation of one death report: stock sends two for one
 # kerbal, in warp and in the jump alike (`killedByWarp=2 killedByJump=2`). The cell now compares
-# the two. Owed: the re-flight with that cell.
+# the two, and the flight on d18f8d5a9 passed 6 of 6 and 1 of 1.
 #
 # WHAT IT PROVES (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI, project review finding WAT-1).
 # Warp to time, Fast-Forward, a mission's Warp to and Real Spawn Control set the clock in one
@@ -112,7 +112,7 @@ count = { min = 0, max = 0 }
 [expectations.logContracts]
 required = [
   # Interim pin: total exact, the split regexed until the first green flight (INTERIM_PIN_IDS).
-  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=0 category=ClockJumpOtherShips scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=6 passed=6 failed=0 skipped=0 category=ClockJumpOtherShips scene=SPACECENTER",
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=escape kind=forward jump=40000 warpBody=Kerbin jumpBody=Kerbin gapMeters=[0-9]+\\.[0-9]",
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=flyby kind=forward jump=40000 warpBody=Kerbin jumpBody=Kerbin gapMeters=[0-9]+\\.[0-9]",
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=inside kind=epoch-shift jump=14400 warpBody=Mun jumpBody=Mun gapMeters=[0-9]+\\.[0-9]",
@@ -120,7 +120,7 @@ required = [
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=air kind=forward jump=6000 warpBody=Kerbin jumpBody=Kerbin gapMeters=[0-9]+\\.[0-9]",
   "\\[ClockJumpOtherShips\\] clock jump keeps: cell=kept kind=forward jump=20000 heldAlive=True landedAlive=True",
   "\\[TimeJump\\] Time jump \\(forward\\): ship pid=[0-9]+ name=ClockJump held jump body=Kerbin left on its old orbit verdict=EndsInAirOrGround fate=KeptHeld",
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=ClockJumpCrewLoss scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ClockJumpCrewLoss scene=SPACECENTER",
   "\\[ClockJumpOtherShips\\] crew loss, clock jump against warp: jump=20000 goneByWarp=True goneByJump=True killedByWarp=([1-9][0-9]*) killedByJump=\\1 statusAfterWarp=Dead statusAfterJump=Dead repChargedByWarp=none repChargedByJump=none",
   "\\[TimeJump\\] Time jump \\(forward\\): ship pid=[0-9]+ name=ClockJump crew jump type=Ship crew=1 lost at UT=[0-9.]+ body=Mun cause=ground gone=True",
   "\\[TimeJump\\] Time jump \\(forward\\): ship pid=[0-9]+ name=ClockJump impact jump type=Probe crew=0 lost at UT=[0-9.]+ body=Mun cause=ground gone=True",

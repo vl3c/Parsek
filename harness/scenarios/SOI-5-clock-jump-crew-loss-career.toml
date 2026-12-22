@@ -3,14 +3,14 @@ id = "SOI-5-clock-jump-crew-loss-career"
 tier = "operator"
 # =====================================================================================
 # SOI-5: A KERBAL LOST IN A CLOCK JUMP COSTS THE CAREER WHAT A RAILS WARP TAKES FOR HIM.
-# AUTHORED 2026-12-22, FLOWN 2026-12-22, NOT YET GREEN.
+# LIVE-PROVEN 2026-12-22 on its second flight (build d18f8d5a9).
 # =====================================================================================
 #
 # FLOWN 2026-12-22 (build 1130ec69b): the jump cost what the warp cost, `killedByWarp=2
 # killedByJump=2` and `repChargedByWarp=-20.0 repChargedByJump=-20.0`. Red only from two wrong
 # expectations of the cell: one death report per kerbal, and equal net changes
 # (`repChangeWarp=-17.0 repChangeJump=-20.0`: the warp leg runs first and earns the new career's
-# first-time rewards, a Mun fly-by +1 and leaving Kerbin +2). Owed: the re-flight.
+# first-time rewards, a Mun fly-by +1 and leaving Kerbin +2). Net changes are only logged now.
 #
 # WHAT IT PROVES (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI, owner ruling 2026-12-22, "Lost, as in
 # normal warp"). SOI-4 shows in a sandbox game that the ship and its kerbal are gone after both;
@@ -64,7 +64,7 @@ count = { min = 0, max = 0 }
 [expectations.logContracts]
 required = [
   # Interim pin: total exact, the split regexed until the first green flight (INTERIM_PIN_IDS).
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=ClockJumpCrewLoss scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ClockJumpCrewLoss scene=SPACECENTER",
   "\\[ClockJumpOtherShips\\] crew loss, clock jump against warp: jump=20000 goneByWarp=True goneByJump=True killedByWarp=([1-9][0-9]*) killedByJump=\\1 statusAfterWarp=Dead statusAfterJump=Dead repChargedByWarp=-[0-9]+\\.[0-9] repChargedByJump=-[0-9]+\\.[0-9] repChangeWarp=",
   "\\[TimeJump\\] Time jump \\(forward\\): ship pid=[0-9]+ name=ClockJump crew jump type=Ship crew=1 lost at UT=[0-9.]+ body=Mun cause=ground gone=True",
 ]

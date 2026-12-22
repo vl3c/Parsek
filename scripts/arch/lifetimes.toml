@@ -763,6 +763,11 @@ placedFinalPoseHoldPids = "scene: map icons step 9, the Placed map vessels held 
 flightPlacedMapVessels = "scene: map icons step 8, the flight map vessels in Placed mode by committed index; cleared with each ghost map vessel, by ClearFlightMapPresenceState and by ResetForTesting, shifted with the committed list"
 flightLoopKeptMapVessels = "scene: map icons step 10, the committed indices whose flight map vessel was kept across a loop unit member's ghost destroy; cleared with each ghost map vessel, by ClearFlightMapPresenceState, RemoveAllGhostVessels and ResetForTesting, shifted with the committed list"
 trackingStationPlacedTrajectories = "scene: map icons step 8, the Tracking Station map vessels in Placed mode by committed index; cleared with each ghost map vessel, by RemoveAllGhostVessels and by ResetForTesting, shifted with the committed list"
+overlapCopyByPid = "scene: the pid index of the per-launch overlap map vessels (OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP); written with the vessel map it mirrors, cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting, shifted with the committed list"
+overlapReseedDeclinedByPid = "scene: the recorded segment each overlap map vessel's orbit re-seed was last declined for; dropped with the vessel, cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
+overlapScheduleByIndex = "process: the overlap schedules resolved this frame by committed index; an entry answers only for the same recording object and loop-unit set, and the first ask of another frame empties it"
+overlapScheduleFrame = "process: the frame overlapScheduleByIndex was filled in"
+lastOverlapSweepGameSeconds = "scene: the game seconds the last overlap sweep spanned, written by every sweep; zeroed by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
 keptHiddenRateKeys = "process: map icons step 10, the composed rate key of each committed index's kept-hidden log line, built once per index; each entry is a pure function of its index, so no load or list shift makes it wrong"
 placedModePassKeys = "scoped: the key list RunFlightMapPlacedModePass reuses each frame; taken out of the field for the pass and handed back empty in its finally"
 
@@ -925,6 +930,13 @@ reason = "the claimed player vessel's leave queues its screen message in FLIGHT 
 [type.fields]
 ic = "process: constant culture"
 SeamStepPendingProvider = "process: installed once by the armed command seam's Awake, null in every player build"
+
+[[type]]
+name = "Parsek.ClaimedVesselHoldGhost"
+default = "save"
+reason = "the stand-in ghosts of vessels a rewind or Re-Fly holds back"
+[type.fields]
+rewindSaveVessels = "save: the last Rewind-to-Launch's vessel copies; dropped by the Cold reset (ResetSaveScopedSessionState) and at a Re-Fly's load"
 
 [[type]]
 name = "Parsek.Rendering.TerrainCacheBuckets"

@@ -231,6 +231,20 @@ namespace Parsek.Tests
             Assert.Null(ClaimedVesselHoldGhost.TryGetRewindSaveVessel(RoverPid, null));
         }
 
+        // Before the reset covered it, the copies of the last Rewind-to-Launch outlived the game
+        // they were taken in (todo of 2026-12-22, item SCN-1).
+        [Fact]
+        public void RewindSaveCopies_AColdLoadForgetsThem()
+        {
+            ClaimedVesselHoldGhost.CaptureRewindSaveVessels(
+                FlightState((RoverPid, null, 16)), new HashSet<uint> { RoverPid });
+            Assert.Equal(1, ClaimedVesselHoldGhost.RewindSaveVesselCount);
+
+            ParsekScenario.ResetSaveScopedSessionState("test");
+
+            Assert.Equal(0, ClaimedVesselHoldGhost.RewindSaveVesselCount);
+        }
+
         [Fact]
         public void CollectHeldBackVesselPids_KeysAndFoldedClaims()
         {

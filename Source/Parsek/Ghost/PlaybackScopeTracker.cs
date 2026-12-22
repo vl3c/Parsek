@@ -242,6 +242,33 @@ namespace Parsek
             return newInScope;
         }
 
+        /// <summary>A copy of the latch, taken before a rewind merges its save's one into it.</summary>
+        internal sealed class ScopeCopy
+        {
+            internal readonly HashSet<string> InScope = new HashSet<string>(recordingsInReplayScope);
+            internal readonly HashSet<string> SeenBeforeActivation = new HashSet<string>(recordingsSeenBeforeActivation);
+        }
+
+        /// <summary>
+        /// Puts the latch back to <paramref name="copy"/> after a rewind that did not happen: a
+        /// recording left in scope by the abandoned save would replay, or spawn its vessel, in
+        /// the world the player never left.
+        /// </summary>
+        internal static void RestoreAfterAbandonedRewind(ScopeCopy copy)
+        {
+            if (copy == null || (recordingsInReplayScope.SetEquals(copy.InScope)
+                    && recordingsSeenBeforeActivation.SetEquals(copy.SeenBeforeActivation)))
+                return;
+            int inScope = recordingsInReplayScope.Count;
+            recordingsInReplayScope.Clear();
+            recordingsInReplayScope.UnionWith(copy.InScope);
+            recordingsSeenBeforeActivation.Clear();
+            recordingsSeenBeforeActivation.UnionWith(copy.SeenBeforeActivation);
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                "Replay scope put back after an abandoned rewind: inScope={0} (was {1})",
+                recordingsInReplayScope.Count, inScope));
+        }
+
         /// <summary>
         /// <see cref="UnionFromSave"/> over a parsed game's scenario protos (the rewind save
         /// before the Space Center loads it; its OnLoad node is persistent.sfs).

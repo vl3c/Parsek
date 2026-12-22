@@ -661,6 +661,7 @@ namespace Parsek
                 parked.OrbitSegments,
                 parked.PartEvents,
                 parked.FlagEvents,
+                parked.SegmentEvents,
                 parked.TrackSections,
                 parked.lastEmittedTerminalEvents);
             ParsekLog.Info("Flight",
@@ -765,6 +766,7 @@ namespace Parsek
             treeRec.OrbitSegments.AddRange(recorder.OrbitSegments);
             treeRec.PartEvents.AddRange(recorder.PartEvents);
             treeRec.FlagEvents.AddRange(recorder.FlagEvents);
+            treeRec.SegmentEvents.AddRange(recorder.SegmentEvents);
             treeRec.TrackSections.AddRange(recorder.TrackSections);
 
             // Sort events chronologically — mixed sources can produce out-of-order data.
@@ -778,6 +780,9 @@ namespace Parsek
             var sortedFlagEvents = FlightRecorder.StableSortByUT(treeRec.FlagEvents, e => e.ut);
             treeRec.FlagEvents.Clear();
             treeRec.FlagEvents.AddRange(sortedFlagEvents);
+            var sortedSegmentEvents = FlightRecorder.StableSortByUT(treeRec.SegmentEvents, e => e.ut);
+            treeRec.SegmentEvents.Clear();
+            treeRec.SegmentEvents.AddRange(sortedSegmentEvents);
 
             // Populate VesselPersistentId if not already set
             if (treeRec.VesselPersistentId == 0 && recorder.RecordingVesselId != 0)
@@ -804,15 +809,17 @@ namespace Parsek
             // The recorder stays IsRecording=true and will append new frames as they come in.
             int flushedPoints = recorder.Recording.Count;
             int flushedEvents = recorder.PartEvents.Count;
+            int flushedSegmentEvents = recorder.SegmentEvents.Count;
             recorder.Recording.Clear();
             recorder.OrbitSegments.Clear();
             recorder.PartEvents.Clear();
             recorder.FlagEvents.Clear();
+            recorder.SegmentEvents.Clear();
             recorder.TrackSections.Clear();
 
             ParsekLog.Verbose("Flight",
                 $"Flushed recorder→active-tree '{recId}' for serialization: " +
-                $"{flushedPoints} points, {flushedEvents} part events " +
+                $"{flushedPoints} points, {flushedEvents} part events, {flushedSegmentEvents} segment events " +
                 $"(tree recording now has {treeRec.Points.Count} points " +
                 $"(+{treeRec.Points.Count - prevPointCount}), " +
                 $"{treeRec.PartEvents.Count} part events " +
@@ -1253,9 +1260,10 @@ namespace Parsek
         // watch entry syncs ghost visuals at the same clock the engine renders the member at.
         // Returns false (loopUT = currentUT) for non-unit-member / non-looping watch.
         internal bool TryResolveUnitMemberPlaybackUTForWatch(
-            int recordingIndex, double currentUT, double memberStartUT, double memberEndUT, out double loopUT)
+            int recordingIndex, double currentUT, double memberStartUT, double memberEndUT, out double loopUT,
+            long copyCycle = -1)
             => engine.TryResolveUnitMemberPlaybackUT(
-                recordingIndex, currentUT, memberStartUT, memberEndUT, out loopUT);
+                recordingIndex, currentUT, memberStartUT, memberEndUT, copyCycle, out loopUT, out _);
         internal GhostPlaybackLogic.LoopUnitSet cachedLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
 
         /// <summary>
@@ -2251,8 +2259,9 @@ namespace Parsek
         // cycle, a plain loop on its own schedule, anything else on the game UT.
         internal double ResolveGhostPlaybackUTForFarWatch(int index, Recording rec, double currentUT)
         {
-            // The copy the camera watches, on that copy's own cycle clock (a per-recording overlap
-            // loop resolves the clock from the state's cycle); the slot's copy otherwise.
+            // The copy the camera watches, on that copy's own cycle clock (read from the state's
+            // cycle, for a loop of one recording and a mission's member alike); the slot's copy
+            // otherwise.
             GhostPlaybackState state = FindWatchedOverlapCopyForFarWatch(index);
             if (state == null && engine != null && engine.ghostStates != null)
                 engine.ghostStates.TryGetValue(index, out state);
