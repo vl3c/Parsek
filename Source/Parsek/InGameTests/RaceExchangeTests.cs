@@ -68,7 +68,7 @@ namespace Parsek.InGameTests
                 InGameAssert.Skip("requires a loaded race save (RACE-9) with Parsek running in it");
                 yield break;
             }
-            var source = new RaceExportSource();
+            var source = new RaceExportSource(ParsekRaceBoot.GravParameterOf);
             var first = new Dictionary<string, string>();
             PublicPayloadPass pass = source.Derive(job =>
             {
@@ -98,7 +98,7 @@ namespace Parsek.InGameTests
 
             // Another source knows no name yet, so it derives every file again.
             int same = 0;
-            PublicPayloadPass again = new RaceExportSource().Derive(job =>
+            PublicPayloadPass again = new RaceExportSource(ParsekRaceBoot.GravParameterOf).Derive(job =>
             {
                 InGameAssert.AreEqual(first[job.Id + job.Suffix], job.Name, "the name the second time: " + job.Id);
                 same++;

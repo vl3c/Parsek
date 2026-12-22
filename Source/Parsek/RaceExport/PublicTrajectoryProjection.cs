@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Parsek
@@ -13,6 +14,9 @@ namespace Parsek
         internal const string ReasonUnreadable = "trajectory-unreadable";
         internal const string ReasonBadNumber = "trajectory-bad-number";
         internal const string ReasonEmpty = "trajectory-empty";
+        /// <summary>An orbit stock has no answer for (<see cref="StockOrbitLimits"/>).</summary>
+        internal const string ReasonBadOrbit = "trajectory-bad-orbit";
+        internal const string ReasonNoBody = "trajectory-no-body";
 
         /// <summary>
         /// Before the encode, never after: the file's writer leaves out the flat points that its reader
@@ -63,11 +67,14 @@ namespace Parsek
         /// <summary>
         /// Why a rival's Parsek would not take this flight, or null. One position that is no number
         /// moves the whole scene there, so such a file is refused by the reader and not written here.
+        /// The reader is <c>RivalFlightLoader.CheckTrajectory</c>.
         /// </summary>
-        internal static string ReasonNotShared(RecordingTrajectoryPayload flight)
+        internal static string ReasonNotShared(RecordingTrajectoryPayload flight, Func<string, double> gravParameterOf)
         {
             long samples = Count(flight.Points), spans = Count(flight.OrbitSegments) + (long)Count(flight.TrackSections);
-            bool bad = Bad(flight.Points) || Bad(flight.OrbitSegments);
+            bool bad = Bad(flight.Points) || Bad(flight.OrbitSegments), known = true;
+            bool named = AllNamed(flight.Points) && AllNamed(flight.OrbitSegments);
+            bool solved = AllSolved(flight.OrbitSegments, gravParameterOf);
             foreach (TrackSection s in flight.TrackSections)
             {
                 samples += Count(s.frames) + Count(s.bodyFixedFrames);
@@ -76,12 +83,82 @@ namespace Parsek
                 bad = bad || Bad(s.startUT) || Bad(s.endUT) || Bad(s.sampleRateHz) || Bad(s.boundaryDiscontinuityMeters)
                     || double.IsInfinity(s.minAltitude) || double.IsInfinity(s.maxAltitude)
                     || Bad(s.frames) || Bad(s.bodyFixedFrames) || Bad(s.checkpoints);
+                named = named && AllNamed(s.frames) && AllNamed(s.bodyFixedFrames) && AllNamed(s.checkpoints);
+                solved = solved && AllSolved(s.checkpoints, gravParameterOf);
+                known = known && s.referenceFrame >= ReferenceFrame.Absolute
+                    && s.referenceFrame <= ReferenceFrame.OrbitalCheckpoint;
             }
             foreach (PartEvent e in flight.PartEvents)
                 bad = bad || Bad(e.ut) || Bad(e.value);
             return bad ? ReasonBadNumber
-                : RacePayloadLimits.IsTooLarge(spans, samples) ? PublicPayloadJob.ReasonTooLarge
+                : !known ? ReasonUnreadable
+                : !named ? ReasonNoBody
+                : !solved ? ReasonBadOrbit
+                : spans > RacePayloadLimits.MaxSpans ? PublicPayloadJob.ReasonTooLarge
                 : samples + spans == 0 ? ReasonEmpty : null;
+        }
+
+        /// <summary>
+        /// At least what the reader charges for loading the flight (<c>RivalWorkBudget</c>): a pass or
+        /// more over everything, and the two steps that multiply. An own flight that is dearer than a
+        /// reader pays for would be taken by nobody.
+        /// </summary>
+        /// <param name="flatStored">The file holds the flat points itself. The reader holds each against
+        /// every relative section, and against each sample of one that shares its time.</param>
+        /// <param name="parentAnchored">The reader asks at every edge of a section whether the piece is
+        /// drawn there, which walks all of them.</param>
+        internal static long LoadWork(RecordingTrajectoryPayload flight, bool flatStored, bool parentAnchored)
+        {
+            const int Passes = 6;
+            long points = Count(flight.Points), samples = points;
+            long segments = Count(flight.OrbitSegments), sections = Count(flight.TrackSections), checkpoints = 0;
+            long shared = 0;
+            bool noSamples = false;
+            foreach (TrackSection s in flight.TrackSections)
+            {
+                samples += Count(s.frames) + Count(s.bodyFixedFrames);
+                checkpoints += Count(s.checkpoints);
+                if (s.referenceFrame != ReferenceFrame.Relative)
+                    continue;
+                shared += SamplesSharingATime(s.frames);
+                noSamples = noSamples || Count(s.frames) == 0;
+            }
+            long work = Passes * (samples + segments + sections + checkpoints);
+            if (flatStored)
+                work += points * shared;
+            if (parentAnchored)
+                work += (4 + 2 * segments + 6 * sections) * (segments + sections + (noSamples ? points : 0));
+            return work;
+        }
+
+        private static int SamplesSharingATime(List<TrajectoryPoint> frames)
+        {
+            int most = 1, run = 1;
+            for (int i = 1; i < Count(frames); i++)
+            {
+                double step = frames[i].ut - frames[i - 1].ut;
+                // Out of order a search can start anywhere and walk to the end.
+                if (step < 0)
+                    return frames.Count;
+                run = step <= 2.0 * FlatPointFrameDispatch.UtToleranceSeconds ? run + 1 : 1;
+                most = Math.Max(most, run);
+            }
+            return most;
+        }
+
+        private static bool AllNamed(List<TrajectoryPoint> points)
+        {
+            return points == null || points.TrueForAll(p => !string.IsNullOrEmpty(p.bodyName));
+        }
+
+        private static bool AllNamed(List<OrbitSegment> segments)
+        {
+            return segments == null || segments.TrueForAll(s => !string.IsNullOrEmpty(s.bodyName));
+        }
+
+        private static bool AllSolved(List<OrbitSegment> segments, Func<string, double> gravParameterOf)
+        {
+            return segments == null || segments.TrueForAll(s => StockOrbitLimits.CanSolve(s, gravParameterOf(s.bodyName ?? "")));
         }
 
         private static int Count<T>(List<T> list)

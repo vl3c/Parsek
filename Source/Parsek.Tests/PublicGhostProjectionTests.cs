@@ -45,9 +45,9 @@ namespace Parsek.Tests
         }
 
         /// <summary>Every recording's look: its ghost file, or its vessel file when it has no other.</summary>
-        internal static List<Flight> Ghosts()
+        internal static List<Flight> Ghosts(bool distinct = true)
         {
-            return Distinct(RecordingFolders().SelectMany(folder =>
+            IEnumerable<Flight> all = RecordingFolders().SelectMany(folder =>
             {
                 string save = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(folder));
                 return Directory.GetFiles(folder, "*.prec").OrderBy(p => p, StringComparer.Ordinal).Select(prec =>
@@ -58,7 +58,8 @@ namespace Parsek.Tests
                     return new Flight { Save = save, Id = id, FromVessel = fromVessel,
                         Path = fromVessel ? System.IO.Path.Combine(folder, id + "_vessel.craft") : ghost };
                 });
-            }).Where(f => File.Exists(f.Path) && SnapshotSidecarCodec.HasBinaryMagic(f.Path)));
+            }).Where(f => File.Exists(f.Path) && SnapshotSidecarCodec.HasBinaryMagic(f.Path));
+            return distinct ? Distinct(all) : all.Select(f => { f.Hash = SidecarContentHash.ComputeFile(f.Path); return f; }).ToList();
         }
 
         internal static List<Flight> Trajectories()
@@ -94,6 +95,16 @@ namespace Parsek.Tests
             }
         }
 
+        internal static double GravParameterOf(string body)
+        {
+            return RecordingOptimizer.StockBodyFacts(body).GravParameter;
+        }
+
+        internal static PublicTrajectoryJob Trajectory(string id, string hash, bool parentAnchored = false)
+        {
+            return new PublicTrajectoryJob(id, hash, parentAnchored, GravParameterOf);
+        }
+
         internal static PublicGhostJob Ghost(Flight flight)
         {
             var job = new PublicGhostJob(flight.Id, flight.FromVessel, flight.Hash);
@@ -114,7 +125,8 @@ namespace Parsek.Tests
 
     /// <summary>
     /// The ghost file as rivals get it (multiplayer R3E-03; design 4.3, 7.6): the look and nothing
-    /// private, the same bytes on every machine, and a file that the rival's loader takes.
+    /// private, the same bytes on every machine. That the rival's loader takes the file is
+    /// <see cref="PublicPayloadRoundTripTests"/>'s.
     /// </summary>
     [Collection("Sequential")]
     public class PublicGhostProjectionTests : IDisposable
@@ -447,48 +459,8 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ every committed flight
 
-        /// <summary>
-        /// The rules of the rival's loader (R3W-04, <c>RivalFlightLoader.ReadGhost</c> and
-        /// <c>SnapshotSidecarCodec.DescribeUnsafeText</c>), which is not on this branch. Once it is,
-        /// call it here instead.
-        /// </summary>
-        private void AssertLoaderTakes(byte[] file, string flight)
-        {
-            const int MaxDepth = 64, MaxValuesPerNode = 2000, MaxLineBytes = 1024 * 1024, MaxLines = 500000;
-            Assert.True(file.Length <= SnapshotSidecarCodec.MaxPayloadBytes, flight);
-            string text = Encoding.UTF8.GetString(PortableDeflateTests.Inflate(file.Skip(25).ToArray()));
-            string[] lines = text.Split('\n');
-            Assert.True(lines.Length < MaxLines, flight);
-            var values = new int[MaxDepth + 1];
-            int depth = 0, parts = 0;
-            for (int i = 0; i < lines.Length - 1; i++)
-            {
-                string line = lines[i].Trim();
-                Assert.True(line.Length > 0 && line.Length < MaxLineBytes, flight);
-                if (line == "{")
-                {
-                    Assert.True(++depth <= MaxDepth, flight);
-                    values[depth] = 0;
-                }
-                else if (line == "}")
-                    depth--;
-                else
-                    Assert.True(line.IndexOf('{') < 0 && line.IndexOf('}') < 0 && line.IndexOf("//", StringComparison.Ordinal) < 0, flight + ": " + line);
-                int equals = line.IndexOf('=');
-                if (equals < 0)
-                    continue;
-                Assert.True(++values[depth] <= MaxValuesPerNode, flight);
-                Assert.False(RacePayloadLimits.HoldsBadNumber(line.Substring(equals + 1)), flight + ": " + line);
-                if (depth == 3 && line.StartsWith("name = ", StringComparison.Ordinal))
-                    parts++;
-            }
-            Assert.Equal("", lines[lines.Length - 1]);
-            Assert.Equal(0, depth);
-            Assert.True(parts > 0, flight);
-        }
-
         [Fact]
-        public void EveryCommittedFlight_HasAGhost_ThatTheLoaderTakes_WithNoKerbalInIt()
+        public void EveryCommittedFlight_HasAGhost_WithNoKerbalInIt()
         {
             List<PublicPayloadFixtures.Flight> flights = PublicPayloadFixtures.Ghosts();
             var kerbals = new Dictionary<string, string[]>();
@@ -500,7 +472,6 @@ namespace Parsek.Tests
                 var job = new PublicGhostJob(flight.Id, flight.FromVessel, flight.Hash);
                 longest = Math.Max(longest, PublicPayloadFixtures.Run(job, flight.Save));
                 Assert.True(job.Reason == null, flight + ": " + job.Reason);
-                AssertLoaderTakes(job.Bytes, flight.ToString());
                 if (!kerbals.ContainsKey(flight.Save))
                     kerbals.Add(flight.Save, PublicPayloadFixtures.Kerbals(flight.Save));
                 string text = Encoding.UTF8.GetString(PortableDeflateTests.Inflate(job.Bytes.Skip(25).ToArray()));

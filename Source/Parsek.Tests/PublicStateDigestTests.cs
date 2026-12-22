@@ -15,7 +15,7 @@ namespace Parsek.Tests
 
         private static PublicRecording Rec(string id, double end = -12.5, string name = "Ship", string ghostName = null, string precName = null)
         {
-            return new PublicRecording(id, "t1", -1000000.25, end, name, "00ff00ff00ff00ff", precName, "11ff00ff00ff00ff", true, ghostName, 2, 4);
+            return new PublicRecording(id, "t1", -1000000.25, end, name, false, "00ff00ff00ff00ff", precName, "11ff00ff00ff00ff", true, ghostName, 2, 4);
         }
 
         private static PublicState State(PublicRecording[] recs, string treeName = "Trip", params PublicTreeNotReady[] held)
@@ -90,7 +90,7 @@ namespace Parsek.Tests
             Func<Type, string> fields = type => string.Join(" ", type
                 .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Select(f => f.Name));
             Assert.Equal("Recordings Trees NotReadyTrees FrontierUT", fields(typeof(PublicState)));
-            Assert.Equal("Id TreeId StartUT EndUT VesselName PrecHash PrecName GhostHash GhostFromVessel GhostName Format Generation", fields(typeof(PublicRecording)));
+            Assert.Equal("Id TreeId StartUT EndUT VesselName ParentAnchored PrecHash PrecName GhostHash GhostFromVessel GhostName Format Generation", fields(typeof(PublicRecording)));
             Assert.Equal("Id Name Bytes Name64 Proof", fields(typeof(PublicTree)));
             Assert.Equal("TreeId Reason", fields(typeof(PublicTreeNotReady)));
             Assert.Equal("DisplayName Look SiteSlot", fields(typeof(StandingLook)));

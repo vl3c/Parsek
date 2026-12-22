@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -23,19 +24,27 @@ namespace Parsek
         internal const string ReasonUnreadable = "ghost-unreadable";
         internal const string ReasonBadNumber = "ghost-bad-number";
         internal const string ReasonNoParts = "ghost-no-parts";
+        internal const string ReasonUnsafeText = "ghost-unsafe-text";
 
         /// <summary>The names kept in a node. A child node that is not named goes with all that is in it.</summary>
         internal sealed class Kept
         {
             internal readonly HashSet<string> Values;
             internal readonly Dictionary<string, Kept> Nodes = new Dictionary<string, Kept>(StringComparer.Ordinal);
-            /// <summary>Its values say where the craft or a part is: without one the part would be somewhere else.</summary>
-            internal readonly bool Places;
+            /// <summary>Of them, those that say where the craft or a part is: left out, the part would be
+            /// somewhere else.</summary>
+            internal readonly HashSet<string> Places = new HashSet<string>(StringComparer.Ordinal);
 
-            internal Kept(bool places, params string[] values)
+            internal Kept(params string[] values)
             {
-                Places = places;
                 Values = new HashSet<string>(values, StringComparer.Ordinal);
+            }
+
+            internal Kept PlacedBy(params string[] places)
+            {
+                Values.UnionWith(places);
+                Places.UnionWith(places);
+                return this;
             }
 
             internal Kept With(string node, Kept kept)
@@ -52,7 +61,7 @@ namespace Parsek
         /// name in the snapshot is the n-th of the prefab. The fields of the modules in
         /// <see cref="ModPartModuleTable"/> are added from that table, and for those modules alone.
         /// </summary>
-        private static readonly Kept Module = new Kept(false,
+        private static readonly Kept Module = new Kept(
                 "name", "moduleID",
                 // Animations, deployed parts, gear, ladders, control surfaces.
                 "animTime", "animSwitch", "animState", "animStates", "state", "stateString", "StateName",
@@ -76,19 +85,19 @@ namespace Parsek
                 "mirrorRotation", "reverseThrust", "inverted", "servoTransformPosition", "servoTransformRotation",
                 // Asteroids and comets.
                 "seed", "currentState", "prefabBaseURL")
-            .With("XSECTION", new Kept(false, "h", "r"))
-            .With("PARACHUTE", new Kept(false, "parachuteName", "baseParachuteName", "capName",
+            .With("XSECTION", new Kept("h", "r"))
+            .With("PARACHUTE", new Kept("parachuteName", "baseParachuteName", "capName",
                 "preDeploymentAnimation", "deploymentAnimation", "preDeploymentSpeed", "deploymentSpeed",
                 "forcedOrientation", "maxRotation", "preDeployedDiameter", "deployedDiameter",
                 "referenceDiameter", "canopyCount", "depState"))
-            .With("CHUTE", new Kept(false, "chuteID", "modelID"));
+            .With("CHUTE", new Kept("chuteID", "modelID"));
 
-        internal static readonly Kept Vessel = new Kept(true, "type", "lastUT", "CoM", "root")
-            .With("CTRLSTATE", new Kept(false, "mainThrottle"))
-            .With("PART", new Kept(true, "name", "part", "persistentId", "parent", "pos", "position", "rot",
-                    "rotation", "attN", "srfN", "sym", "moduleVariantName", "flag")
-                .With("PARTDATA", new Kept(false, "pos", "rot", "tpersID"))
-                .With("RESOURCE", new Kept(false, "name", "amount", "maxAmount"))
+        internal static readonly Kept Vessel = new Kept("type", "lastUT", "root").PlacedBy("CoM")
+            .With("CTRLSTATE", new Kept("mainThrottle"))
+            .With("PART", new Kept("name", "part", "persistentId", "parent", "attN", "srfN", "sym",
+                    "moduleVariantName", "flag").PlacedBy("pos", "position", "rot", "rotation")
+                .With("PARTDATA", new Kept("pos", "rot", "tpersID"))
+                .With("RESOURCE", new Kept("name", "amount", "maxAmount"))
                 .With("MODULE", Module));
 
         private struct Frame
@@ -108,7 +117,7 @@ namespace Parsek
         private int nameStart, nameLength;
         private bool named;
         private bool closed;
-        private int parts;
+        private readonly HashSet<string> partNames = new HashSet<string>(StringComparer.Ordinal);
 
         internal PublicGhostProjection(byte[] snapshotText)
         {
@@ -128,8 +137,10 @@ namespace Parsek
                 return false;
             if (Reason == null && !closed)
                 Reason = ReasonUnreadable;
-            if (Reason == null && parts == 0)
+            if (Reason == null && partNames.Count == 0)
                 Reason = ReasonNoParts;
+            if (Reason == null && partNames.Count > RacePayloadLimits.MaxPartNames)
+                Reason = PublicPayloadJob.ReasonTooLarge;
             return true;
         }
 
@@ -193,7 +204,8 @@ namespace Parsek
             open.Add(frame);
         }
 
-        private static readonly Kept Wrapper = new Kept(false);
+        private static readonly Kept Wrapper = new Kept();
+        private static readonly Kept Part = Vessel.Nodes["PART"];
 
         private void Close()
         {
@@ -234,14 +246,20 @@ namespace Parsek
             // Stock's reader ends a value at either.
             if (value.IndexOf('{') >= 0 || value.IndexOf('}') >= 0 || value.IndexOf("//", StringComparison.Ordinal) >= 0)
                 return;
-            if (RacePayloadLimits.HoldsBadNumber(value))
+            // A name is a name, also one that reads like a number.
+            if (key != "name" && RacePayloadLimits.HoldsBadNumber(value))
             {
-                if (frame.Kept.Places)
+                if (frame.Kept.Places.Contains(key))
                     Reason = ReasonBadNumber;
                 return;
             }
-            if (open.Count == 3 && (key == "name" || key == "part"))
-                parts++;
+            if (frame.Kept == Part && (key == "name" || key == "part"))
+            {
+                // A number behind the name is the part's own, not the name's.
+                int line = value.LastIndexOf('_');
+                partNames.Add(line > 0 && uint.TryParse(value.Substring(line + 1), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out _) ? value.Substring(0, line) : value);
+            }
             Write(open.Count, start, keyEnd - start, valueStart, end - valueStart);
         }
 

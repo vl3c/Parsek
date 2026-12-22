@@ -11,6 +11,8 @@ namespace Parsek
         internal readonly double EndUT;
         /// <summary>The name the player sees, made fit for a race file; a kerbal's own name is never one (design 4.3).</summary>
         internal readonly string VesselName;
+        /// <summary>It came off another flight through a decoupler; its tree file says so too.</summary>
+        internal readonly bool ParentAnchored;
         /// <summary>With <see cref="Id"/>, the key of the trajectory bytes the save itself holds.</summary>
         internal readonly string PrecHash;
         /// <summary>The name of the shared trajectory file; null until its bytes were derived
@@ -27,7 +29,7 @@ namespace Parsek
         internal readonly int Format;
         internal readonly int Generation;
 
-        internal PublicRecording(string id, string treeId, double startUT, double endUT, string vesselName,
+        internal PublicRecording(string id, string treeId, double startUT, double endUT, string vesselName, bool parentAnchored,
             string precHash, string precName, string ghostHash, bool ghostFromVessel, string ghostName, int format, int generation)
         {
             Id = id;
@@ -35,6 +37,7 @@ namespace Parsek
             StartUT = startUT;
             EndUT = endUT;
             VesselName = vesselName;
+            ParentAnchored = parentAnchored;
             PrecHash = precHash;
             PrecName = precName;
             GhostHash = ghostHash;

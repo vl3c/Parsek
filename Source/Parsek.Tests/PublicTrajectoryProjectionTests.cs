@@ -63,7 +63,7 @@ namespace Parsek.Tests
 
         private static PublicTrajectoryJob ShareFile(string id, string save)
         {
-            var job = new PublicTrajectoryJob(id,
+            var job = PublicPayloadFixtures.Trajectory(id,
                 SidecarContentHash.ComputeFile(Path.Combine(save, "Parsek", "Recordings", id + ".prec")));
             PublicPayloadFixtures.Run(job, save);
             return job;
@@ -219,11 +219,6 @@ namespace Parsek.Tests
 
         private const int Shares = 4;
 
-        /// <summary>
-        /// What comes out also passes the rules of the rival's loader (R3W-04,
-        /// <c>RivalFlightLoader.CheckTrajectory</c>), which is not on this branch: they are
-        /// <see cref="PublicTrajectoryProjection.ReasonNotShared"/> here. Once it is, call it as well.
-        /// </summary>
         [Theory]
         [InlineData(0)]
         [InlineData(1)]
@@ -242,7 +237,7 @@ namespace Parsek.Tests
                 TrajectorySidecarProbe probe;
                 RecordingTrajectoryPayload own = DecodeFile(flight.Path, out probe);
                 if (probe.FormatVersion == 2) current++; else old++;
-                var job = new PublicTrajectoryJob(flight.Id, flight.Hash);
+                var job = PublicPayloadFixtures.Trajectory(flight.Id, flight.Hash);
                 longest = Math.Max(longest, PublicPayloadFixtures.Run(job, flight.Save));
                 if (own.Points.Count + own.OrbitSegments.Count + own.TrackSections.Count == 0)
                 {
@@ -253,9 +248,6 @@ namespace Parsek.Tests
                 RecordingTrajectoryPayload shared = Decode(job.Bytes, out probe);
                 Assert.Equal("2 0 " + flight.Id, probe.FormatVersion + " " + probe.SidecarEpoch + " " + probe.RecordingId);
                 AssertSame(own, shared, flight.ToString());
-                Assert.Null(PublicTrajectoryProjection.ReasonNotShared(shared));
-                Assert.All(shared.TrackSections, s =>
-                    Assert.InRange(s.referenceFrame, ReferenceFrame.Absolute, ReferenceFrame.OrbitalCheckpoint));
 
                 if (!kerbals.ContainsKey(flight.Save))
                     kerbals.Add(flight.Save, PublicPayloadFixtures.Kerbals(flight.Save));
@@ -287,7 +279,7 @@ namespace Parsek.Tests
                 {
                     bool ghost = !flight.Path.EndsWith(".prec", StringComparison.Ordinal);
                     job = ghost ? new PublicGhostJob(flight.Id, flight.FromVessel, flight.Hash)
-                        : (PublicPayloadJob)new PublicTrajectoryJob(flight.Id, flight.Hash);
+                        : (PublicPayloadJob)PublicPayloadFixtures.Trajectory(flight.Id, flight.Hash);
                     RecordingPaths.SaveRootOverrideForTesting = flight.Save;
                     var times = new List<double>();
                     bool done;

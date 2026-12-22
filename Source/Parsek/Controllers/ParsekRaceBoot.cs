@@ -102,11 +102,17 @@ namespace Parsek
                 ApplyAfterLoad(DecideFor(game), scene.ToString());
                 RaceSession session = ReconcileSession(false);
                 if (session != null)
-                    session.Sync.OnSessionStart(new RaceExportSource(), session.PublicLook);
+                    session.Sync.OnSessionStart(new RaceExportSource(GravParameterOf), session.PublicLook);
             }
             // A rewatch's return ends in ParsekScenario.OnLoad, which has run by now.
             RaceFreeze.ForgetReturnPoint();
             RaceFreeze.WritesAllowed(out _);
+        }
+
+        /// <summary>Of a body of the loaded game; 0 for a name it does not have.</summary>
+        internal static double GravParameterOf(string body)
+        {
+            return CoastBridgePlayback.LiveBodies(body)?.Rotation.GravParameter ?? 0.0;
         }
 
         /// <summary>

@@ -14,20 +14,28 @@ namespace Parsek
         /// whose square is not a finite float becomes an infinite length there.
         /// </summary>
         internal const double MaxAbsNumber = 1e18;
-        /// <summary>Most track sections and orbit segments together: the scans over them are quadratic.</summary>
+        /// <summary>Most track sections and orbit segments together. Playback walks the lists of a flight
+        /// in every frame it is drawn; the largest recording of the committed fixture saves holds 376.</summary>
         internal const int MaxSpans = 5000;
-        /// <summary>Most (spans x samples): what the scans of the points against the spans may take.</summary>
-        internal const long MaxSpanSamples = 200L * 1000 * 1000;
+        /// <summary>
+        /// The most that loading one flight may cost its reader, about a second at the worst. A unit is
+        /// one visit of a section, a segment, a sample or a time span, some tens of nanoseconds.
+        /// </summary>
+        internal const long MaxLoadWork = 20L * 1000 * 1000;
+        /// <summary>Of that, asking the reader's install for one part it may lack: the name is compared
+        /// with every part there is.</summary>
+        internal const long PartLookupWork = 20000;
+        /// <summary>
+        /// Most different parts in one craft. Trajectory and ghost are two files written at different
+        /// times, so each keeps to its own share of <see cref="MaxLoadWork"/>.
+        /// </summary>
+        internal const int MaxPartNames = 400;
+        internal const long MaxTrajectoryWork = MaxLoadWork - MaxPartNames * PartLookupWork;
 
         /// <summary>True for a number no file may hold; NaN is one.</summary>
         internal static bool IsBad(double value)
         {
             return !(Math.Abs(value) <= MaxAbsNumber);
-        }
-
-        internal static bool IsTooLarge(long spans, long samples)
-        {
-            return spans > MaxSpans || spans * samples > MaxSpanSamples;
         }
 
         /// <summary>

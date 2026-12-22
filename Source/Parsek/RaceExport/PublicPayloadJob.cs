@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 
 namespace Parsek
@@ -68,8 +69,14 @@ namespace Parsek
         /// <summary>The work, each piece ended by a yield. It ends in <see cref="Finish"/> or <see cref="Fail"/>.</summary>
         protected abstract IEnumerator<bool> Steps();
 
-        protected void Finish(byte[] bytes)
+        /// <param name="maxBytes">Largest file of the kind that a reader opens.</param>
+        protected void Finish(byte[] bytes, int maxBytes)
         {
+            if (bytes.Length > maxBytes)
+            {
+                Fail(ReasonTooLarge, "bytes=" + bytes.Length.ToString(CultureInfo.InvariantCulture));
+                return;
+            }
             Bytes = bytes;
             Name = RaceHash.Name64(bytes);
         }
@@ -146,10 +153,18 @@ namespace Parsek
                 Fail(ReasonTooLarge, null);
                 yield break;
             }
+            string unsafeText = SnapshotSidecarCodec.DescribeUnsafeText(shared);
+            if (unsafeText != null)
+            {
+                Fail(PublicGhostProjection.ReasonUnsafeText, unsafeText);
+                yield break;
+            }
+            yield return true;
+
             var deflate = new PortableDeflate(shared);
             while (!Compressed(deflate))
                 yield return true;
-            Finish(SnapshotSidecarCodec.AssembleFile(shared, deflate.ToArray()));
+            Finish(SnapshotSidecarCodec.AssembleFile(shared, deflate.ToArray()), SnapshotSidecarCodec.MaxPayloadBytes);
         }
     }
 
@@ -161,9 +176,15 @@ namespace Parsek
     /// </summary>
     internal sealed class PublicTrajectoryJob : PublicPayloadJob
     {
-        internal PublicTrajectoryJob(string id, string sourceHash)
+        private readonly bool parentAnchored;
+        private readonly Func<string, double> gravParameterOf;
+
+        /// <param name="gravParameterOf">Of a body by its name; 0 for one this install does not have.</param>
+        internal PublicTrajectoryJob(string id, string sourceHash, bool parentAnchored, Func<string, double> gravParameterOf)
             : base(SidecarKind.Prec, id, sourceHash)
         {
+            this.parentAnchored = parentAnchored;
+            this.gravParameterOf = gravParameterOf;
         }
 
         internal override string Suffix => RaceFileNames.TrajectorySuffix;
@@ -205,7 +226,7 @@ namespace Parsek
             yield return true;
 
             PublicTrajectoryProjection.TakeOutPrivate(flight);
-            string reason = PublicTrajectoryProjection.ReasonNotShared(flight);
+            string reason = PublicTrajectoryProjection.ReasonNotShared(flight, gravParameterOf);
             if (reason != null)
             {
                 Fail(reason, null);
@@ -225,6 +246,12 @@ namespace Parsek
                 TrackSections = flight.TrackSections,
             };
             TrajectorySidecarV2.WritePlan plan = TrajectorySidecarV2.PlanWrite(carrier);
+            long work = PublicTrajectoryProjection.LoadWork(flight, !plan.SectionAuthoritative, parentAnchored);
+            if (work > RacePayloadLimits.MaxTrajectoryWork)
+            {
+                Fail(ReasonTooLarge, "work=" + work.ToString(CultureInfo.InvariantCulture));
+                yield break;
+            }
             yield return true;
             byte[] body = TrajectorySidecarV2.EncodeBody(carrier, plan);
             if (body.Length > TrajectorySidecarV2.MaxBodyBytes)
@@ -237,7 +264,8 @@ namespace Parsek
             var deflate = new PortableDeflate(body);
             while (!Compressed(deflate))
                 yield return true;
-            Finish(TrajectorySidecarV2.AssembleFile(0, Id, plan.HeaderFlags, body, deflate.ToArray()));
+            Finish(TrajectorySidecarV2.AssembleFile(0, Id, plan.HeaderFlags, body, deflate.ToArray()),
+                TrajectorySidecarV2.MaxBodyBytes);
         }
     }
 }

@@ -29,12 +29,22 @@ namespace Parsek
         /// <summary>The flight names no snapshot by its content, neither its ghost's nor its craft's:
         /// a flight is never shared without its look.</summary>
         internal const string ReasonNoGhost = "no-ghost";
+        /// <summary>The orbit kept for after the flight's end is none that stock can answer for.</summary>
+        internal const string ReasonBadOrbit = "bad-orbit";
 
         /// <summary>
         /// The names of the shared files, as far as they are derived. They live as long as this source,
         /// so one source serves a whole session.
         /// </summary>
         internal readonly PublicPayloadNames Names = new PublicPayloadNames();
+
+        private readonly Func<string, double> gravParameterOf;
+
+        /// <param name="gravParameterOf">Of a body by its name; 0 for one this install does not have.</param>
+        internal RaceExportSource(Func<string, double> gravParameterOf)
+        {
+            this.gravParameterOf = gravParameterOf;
+        }
 
         public PublicStateResult Snapshot()
         {
@@ -77,7 +87,7 @@ namespace Parsek
         {
             Names.ForgetFailures();
             PublicState state = Snapshot().Shared;
-            return state == null ? null : new PublicPayloadPass(state, Names, derived);
+            return state == null ? null : new PublicPayloadPass(state, Names, gravParameterOf, derived);
         }
 
         private PublicRecording Public(Recording rec, RecordingTree tree, RacePublicNames names)
@@ -85,8 +95,9 @@ namespace Parsek
             string ghostHash;
             bool ghostFromVessel = GhostSource(rec, out ghostHash);
             return new PublicRecording(rec.RecordingId, tree.Id, rec.StartUT, rec.EndUT,
-                names.OfVessel(rec, rec.VesselName), rec.PrecHash, Names.Of(SidecarKind.Prec, rec.RecordingId, rec.PrecHash), ghostHash, ghostFromVessel,
-                Names.Of(GhostKind(ghostFromVessel), rec.RecordingId, ghostHash),
+                names.OfVessel(rec, rec.VesselName), rec.ParentAnchorRecordingId != null,
+                rec.PrecHash, Names.Of(SidecarKind.Prec, rec.RecordingId, rec.PrecHash),
+                ghostHash, ghostFromVessel, Names.Of(GhostKind(ghostFromVessel), rec.RecordingId, ghostHash),
                 RaceFormat.RecordingLayout, RecordingSchema.CurrentRecordingSchemaGeneration);
         }
 
@@ -128,6 +139,26 @@ namespace Parsek
             return missions;
         }
 
+        // As the reader asks it of the tree file (RivalFlightLoader.CanSolveTerminalOrbit).
+        private bool CanSolveTerminalOrbit(Recording rec)
+        {
+            return string.IsNullOrEmpty(rec.TerminalOrbitBody) || rec.TerminalOrbitSemiMajorAxis == 0.0
+                || StockOrbitLimits.CanSolve(
+                    new OrbitSegment
+                    {
+                        startUT = rec.EndUT,
+                        endUT = rec.EndUT,
+                        semiMajorAxis = rec.TerminalOrbitSemiMajorAxis,
+                        eccentricity = rec.TerminalOrbitEccentricity,
+                        inclination = rec.TerminalOrbitInclination,
+                        longitudeOfAscendingNode = rec.TerminalOrbitLAN,
+                        argumentOfPeriapsis = rec.TerminalOrbitArgumentOfPeriapsis,
+                        meanAnomalyAtEpoch = rec.TerminalOrbitMeanAnomalyAtEpoch,
+                        epoch = rec.TerminalOrbitEpoch,
+                    },
+                    gravParameterOf(rec.TerminalOrbitBody));
+        }
+
         private string NotReadyReason(RecordingTree tree, List<Recording> flights)
         {
             if (!RaceFileNames.IsSafeSharedId(tree.Id))
@@ -141,6 +172,7 @@ namespace Parsek
                     : rec.FilesDirty ? ReasonFilesDirty
                     : !SidecarContentHash.IsWellFormed(rec.PrecHash) ? ReasonNoTrajectory
                     : double.IsNaN(span) || double.IsInfinity(span) ? ReasonBadTime
+                    : !CanSolveTerminalOrbit(rec) ? ReasonBadOrbit
                     : ghostHash == null ? ReasonNoGhost
                     : Names.FailureOf(SidecarKind.Prec, rec.RecordingId, rec.PrecHash)
                     ?? Names.FailureOf(ghostKind, rec.RecordingId, ghostHash);

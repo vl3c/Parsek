@@ -25,14 +25,15 @@ namespace Parsek
 
         /// <param name="derived">Gets every file as soon as it is there, and is the only one who does:
         /// nothing keeps its bytes. Null to have the names alone.</param>
-        internal PublicPayloadPass(PublicState state, PublicPayloadNames names, Action<PublicPayloadJob> derived)
+        internal PublicPayloadPass(PublicState state, PublicPayloadNames names, Func<string, double> gravParameterOf,
+            Action<PublicPayloadJob> derived)
         {
             this.names = names;
             this.derived = derived;
             foreach (PublicRecording rec in state.Recordings)
             {
                 if (rec.PrecName == null)
-                    waiting.Enqueue(new PublicTrajectoryJob(rec.Id, rec.PrecHash));
+                    waiting.Enqueue(new PublicTrajectoryJob(rec.Id, rec.PrecHash, rec.ParentAnchored, gravParameterOf));
                 if (rec.GhostName == null)
                     waiting.Enqueue(new PublicGhostJob(rec.Id, rec.GhostFromVessel, rec.GhostHash));
             }

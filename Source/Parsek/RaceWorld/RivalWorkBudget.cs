@@ -11,8 +11,7 @@ namespace Parsek
     /// </summary>
     internal sealed class RivalWorkBudget
     {
-        /// <summary>About a second at the worst.</summary>
-        internal const long UnitsPerLoad = 20L * 1000 * 1000;
+        internal const long UnitsPerLoad = RacePayloadLimits.MaxLoadWork;
 
         internal long Spent { get; private set; }
 

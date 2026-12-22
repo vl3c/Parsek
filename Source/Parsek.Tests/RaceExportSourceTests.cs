@@ -93,7 +93,7 @@ namespace Parsek.Tests
 
         private static PublicState Snapshot()
         {
-            PublicStateResult result = new RaceExportSource().Snapshot();
+            PublicStateResult result = new RaceExportSource(PublicPayloadFixtures.GravParameterOf).Snapshot();
             Assert.Null(result.NotReadyReason);
             return result.Shared;
         }
@@ -157,7 +157,7 @@ namespace Parsek.Tests
         {
             AddTree("t1", Rec("a"));
             Scenario(new ReFlySessionMarker { SessionId = "s", TreeId = "t1", ActiveReFlyRecordingId = "x", OriginChildRecordingId = "a" });
-            PublicStateResult result = new RaceExportSource().Snapshot();
+            PublicStateResult result = new RaceExportSource(PublicPayloadFixtures.GravParameterOf).Snapshot();
             Assert.Null(result.Shared);
             Assert.Equal("re-fly", result.NotReadyReason);
         }
@@ -245,6 +245,11 @@ namespace Parsek.Tests
             AddTree("good", alias, own, vesselOnly);
             PublicState state = Snapshot();
             Assert.Equal("bad:no-ghost", Held(state));
+            // The orbit after the end, which the tree file says and no trajectory file does.
+            own.TerminalOrbitBody = "Kerbin";
+            own.TerminalOrbitSemiMajorAxis = -700000;
+            own.TerminalOrbitEccentricity = 0.5;
+            Assert.Equal("bad:no-ghost good:bad-orbit", Held(Snapshot()));
             Assert.Equal("alias aa00aa00aa00aa00 True|own " + Hash + " False|vessel-only aa00aa00aa00aa00 True",
                 string.Join("|", state.Recordings.Select(r => r.Id + " " + r.GhostHash + " " + r.GhostFromVessel)));
         }
@@ -271,7 +276,7 @@ namespace Parsek.Tests
                 string hidden = Path.Combine(folder, "b_ghost.craft");
                 File.Move(hidden, hidden + ".away");
 
-                var source = new RaceExportSource();
+                var source = new RaceExportSource(PublicPayloadFixtures.GravParameterOf);
                 var look = new StandingLook { DisplayName = "Vera" };
                 Assert.All(source.Snapshot().Shared.Recordings, r => Assert.Null(r.PrecName ?? r.GhostName));
                 var files = new List<string>();
@@ -532,7 +537,7 @@ namespace Parsek.Tests
         public void TheLargestCareer_CostsLittle()
         {
             LoadCareer(false);
-            var source = new RaceExportSource();
+            var source = new RaceExportSource(PublicPayloadFixtures.GravParameterOf);
             PublicState state = source.Snapshot().Shared;
             var watch = Stopwatch.StartNew();
             const int Rounds = 5;

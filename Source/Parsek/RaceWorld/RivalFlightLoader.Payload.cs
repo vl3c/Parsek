@@ -31,16 +31,8 @@ namespace Parsek
         internal const string ReasonNoParts = "no-parts";
         internal const string ReasonTooMuchWork = "too-much-work";
 
-        /// <summary>
-        /// Largest value a file may hold. Vectors are floats once they are placed, so a finite number
-        /// whose square is not a finite float becomes an infinite length there.
-        /// </summary>
-        internal const double MaxAbsNumber = 1e18;
-        /// <summary>Most track sections and orbit segments together. Playback walks the lists of a flight
-        /// in every frame it is drawn; the largest recording of the committed fixture saves holds 376.</summary>
-        internal const int MaxSpans = 5000;
-        // Asking the install for a part it lacks compares the name with every part there is.
-        private const long PartLookupUnits = 20000;
+        internal const int MaxSpans = RacePayloadLimits.MaxSpans;
+        private const long PartLookupUnits = RacePayloadLimits.PartLookupWork;
 
         /// <summary>
         /// Loads the flight's payload and attaches it: decode, check every number, flatten the relative
@@ -248,7 +240,7 @@ namespace Parsek
 
         private static int Count<T>(List<T> list) => list?.Count ?? 0;
 
-        private static bool Bad(double value) => !(Math.Abs(value) <= MaxAbsNumber);
+        private static bool Bad(double value) => RacePayloadLimits.IsBad(value);
 
         private static bool BadPoints(List<TrajectoryPoint> points, HashSet<string> names)
         {
@@ -524,43 +516,12 @@ namespace Parsek
             {
                 // The builder reads the first value of a key.
                 string value = node.GetValue(key);
-                if (value == null || !HoldsBadNumber(value))
+                if (value == null || !RacePayloadLimits.HoldsBadNumber(value))
                     continue;
                 node.RemoveValues(key);
                 dropped = true;
             }
             return dropped;
-        }
-
-        // One number or a comma separated vector of them, as the ghost builder reads them.
-        private static bool HoldsBadNumber(string text)
-        {
-            foreach (string token in text.Split(','))
-            {
-                string number = token.Trim();
-                if (double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
-                        ? Bad(value)
-                        : IsOverflow(number))
-                    return true;
-            }
-            return false;
-        }
-
-        // The Windows runtime refuses a number past the double range where mono reads infinity.
-        private static bool IsOverflow(string number)
-        {
-            int exponent = number.IndexOfAny(new[] { 'e', 'E' });
-            return exponent > 0 && exponent < number.Length - 1
-                && double.TryParse(number.Substring(0, exponent), NumberStyles.Float, CultureInfo.InvariantCulture, out _)
-                && IsDigits(number, number[exponent + 1] == '+' ? exponent + 2 : exponent + 1);
-        }
-
-        private static bool IsDigits(string text, int from)
-        {
-            for (int i = from; i < text.Length; i++)
-                if (text[i] < '0' || text[i] > '9')
-                    return false;
-            return from < text.Length;
         }
 
         /// <summary>
