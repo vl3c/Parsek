@@ -325,7 +325,7 @@ namespace Parsek.Tests
             Assert.False(engine.IsGhostOnBody(1, "Minmus"));
             // ...and the affordance must NOT describe that as an observed different body.
             Assert.False(WatchModeController.IsWatchBodyReadingCurrent(
-                hiddenGhost.lastInterpolatedBodyName, hiddenGhost.currentZone));
+                hiddenGhost.lastInterpolatedBodyName, hiddenGhost.currentZone, hiddenGhost.hiddenByZone));
 
             // The never-seeded population is real too (TryResolvePendingPlaybackInterpolation
             // can fail and logs "seed unavailable"), it just is not what V7M measured.
@@ -338,7 +338,7 @@ namespace Parsek.Tests
             engine.ghostStates[2] = neverSeeded;
             Assert.False(engine.IsGhostOnBody(2, "Minmus"));
             Assert.False(WatchModeController.IsWatchBodyReadingCurrent(
-                neverSeeded.lastInterpolatedBodyName, neverSeeded.currentZone));
+                neverSeeded.lastInterpolatedBodyName, neverSeeded.currentZone, neverSeeded.hiddenByZone));
 
             // One positioning pass inside the zone is all it takes; the ghost was on Minmus the
             // whole time, and now both the comparison and the affordance agree.
@@ -350,7 +350,7 @@ namespace Parsek.Tests
             hiddenGhost.currentZone = RenderingZone.Visual;
             Assert.True(engine.IsGhostOnBody(1, "Minmus"));
             Assert.True(WatchModeController.IsWatchBodyReadingCurrent(
-                hiddenGhost.lastInterpolatedBodyName, hiddenGhost.currentZone));
+                hiddenGhost.lastInterpolatedBodyName, hiddenGhost.currentZone, hiddenGhost.hiddenByZone));
         }
 
         /// <summary>
@@ -361,11 +361,13 @@ namespace Parsek.Tests
         [Fact]
         public void IsWatchBodyReadingCurrent_RequiresBothANameAndALiveRenderZone()
         {
-            Assert.True(WatchModeController.IsWatchBodyReadingCurrent("Minmus", RenderingZone.Physics));
-            Assert.True(WatchModeController.IsWatchBodyReadingCurrent("Minmus", RenderingZone.Visual));
-            Assert.False(WatchModeController.IsWatchBodyReadingCurrent("Minmus", RenderingZone.Beyond));
-            Assert.False(WatchModeController.IsWatchBodyReadingCurrent(null, RenderingZone.Physics));
-            Assert.False(WatchModeController.IsWatchBodyReadingCurrent("", RenderingZone.Visual));
+            Assert.True(WatchModeController.IsWatchBodyReadingCurrent("Minmus", RenderingZone.Physics, hiddenByZone: false));
+            Assert.True(WatchModeController.IsWatchBodyReadingCurrent("Minmus", RenderingZone.Visual, hiddenByZone: false));
+            // WATCH-REFUSED-ON-STALE-BODY-50-120-KM: the distance LOD hides a ghost inside Visual.
+            Assert.False(WatchModeController.IsWatchBodyReadingCurrent("Minmus", RenderingZone.Visual, hiddenByZone: true));
+            Assert.False(WatchModeController.IsWatchBodyReadingCurrent("Minmus", RenderingZone.Beyond, hiddenByZone: false));
+            Assert.False(WatchModeController.IsWatchBodyReadingCurrent(null, RenderingZone.Physics, hiddenByZone: false));
+            Assert.False(WatchModeController.IsWatchBodyReadingCurrent("", RenderingZone.Visual, hiddenByZone: false));
         }
 
         /// <summary>
