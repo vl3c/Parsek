@@ -399,7 +399,7 @@ namespace Parsek
                     intervalEditRouteId = route.Id;
                     intervalEditText = newText;
                     intervalEditFocused = true;
-                    intervalEditRect = GUILayoutUtility.GetLastRect();
+                    intervalClickAway.Reset();
                     ParsekLog.Verbose("UI",
                         $"Logistics: interval edit started route={ShortId(route.Id)} value='{newText}'");
                 }
@@ -413,7 +413,7 @@ namespace Parsek
 
                 GUI.SetNextControlName(controlName);
                 string newText = GUILayout.TextField(intervalEditText, GUILayout.Width(64f));
-                intervalEditRect = GUILayoutUtility.GetLastRect();
+                intervalClickAway.RecordLastControl();
                 if (newText != intervalEditText)
                     intervalEditText = newText;
 
@@ -514,7 +514,7 @@ namespace Parsek
             intervalEditRouteId = null;
             intervalEditText = null;
             intervalEditFocused = false;
-            intervalEditRect = default;
+            intervalClickAway.Reset();
             GUIUtility.keyboardControl = 0;
         }
 

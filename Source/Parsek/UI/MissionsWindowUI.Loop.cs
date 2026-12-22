@@ -434,12 +434,12 @@ namespace Parsek
                 BeginLoopCellSlot(valueW);
                 GUILayout.TextField(shownText, loopCellFieldStyle, GUILayout.Width(valueW));
                 GUI.contentColor = prevManual;
-                loopPeriodEditRect = GUILayoutUtility.GetLastRect();
                 DisabledHoverEcho.CarryLastControl(!rewatchLocked, RewatchEditLock.DisabledReason(rewatchLocked));
                 EndLoopCellSlot();
                 if (enabled && !rewatchLocked && GUI.GetNameOfFocusedControl() == controlName)
                 {
                     loopPeriodFocusedMissionId = mission.Id;
+                    loopPeriodClickAway.Reset();
                     loopPeriodEditText = ParsekUI.FormatLoopValue(
                         ParsekUI.ConvertFromSeconds(mission.LoopIntervalSeconds, mission.LoopTimeUnit),
                         mission.LoopTimeUnit);
@@ -461,7 +461,7 @@ namespace Parsek
                 BeginLoopCellSlot(valueW);
                 string newText = GUILayout.TextField(
                     loopPeriodEditText, loopCellFieldStyle, GUILayout.Width(valueW));
-                loopPeriodEditRect = GUILayoutUtility.GetLastRect();
+                loopPeriodClickAway.RecordLastControl();
                 EndLoopCellSlot();
                 if (newText != loopPeriodEditText)
                     loopPeriodEditText = newText;

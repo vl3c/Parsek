@@ -706,7 +706,7 @@ namespace Parsek
 
             GUI.SetNextControlName("MissionShipRename");
             renamingVesselText = GUILayout.TextField(renamingVesselText, GUILayout.ExpandWidth(true));
-            activeVesselRenameRect = GUILayoutUtility.GetLastRect();
+            vesselRenameClickAway.RecordLastControl();
             if (!renamingVesselFocused)
             {
                 GUI.FocusControl("MissionShipRename");
@@ -772,7 +772,7 @@ namespace Parsek
         {
             renamingVesselKey = null;
             renamingVesselFocused = false;
-            activeVesselRenameRect = default;
+            vesselRenameClickAway.Reset();
         }
 
         /// <summary>Pure: splits a ship-row key ("missionId:headRecordingId", the row's

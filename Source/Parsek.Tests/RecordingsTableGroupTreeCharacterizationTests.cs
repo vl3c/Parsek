@@ -61,6 +61,9 @@ namespace Parsek.Tests
 
         internal static T Get<T>(RecordingsTableUI ui, string name) => (T)Field(name).GetValue(ui);
 
+        private static InlineEditClickAway RenameField(RecordingsTableUI ui)
+            => Get<InlineEditClickAway>(ui, "renameClickAway");
+
         internal static void Set(RecordingsTableUI ui, string name, object value) => Field(name).SetValue(ui, value);
 
         private static readonly MethodInfo CommitRecordingRenameMethod = typeof(RecordingsTableUI)
@@ -112,7 +115,7 @@ namespace Parsek.Tests
             else if (cancelGrp)
             {
                 Set(ui, "renamingGroup", null);
-                Set(ui, "activeRenameRect", default(Rect));
+                RenameField(ui).Reset();
                 used = true;
             }
             return used;
@@ -342,7 +345,8 @@ namespace Parsek.Tests
 
         internal static string UiState(RecordingsTableUI ui)
         {
-            Rect rr = Get<Rect>(ui, "activeRenameRect");
+            Rect rr = (Rect)typeof(InlineEditClickAway)
+                .GetField("fieldRect", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(RenameField(ui));
             return "renamingGroup=" + (Get<string>(ui, "renamingGroup") ?? "<null>")
                 + " text=" + (Get<string>(ui, "renamingGroupText") ?? "<null>")
                 + " focused=" + B(Get<bool>(ui, "renamingGroupFocused"))
@@ -442,7 +446,7 @@ namespace Parsek.Tests
                     {
                         Set(ui, "renamingGroup", "Old");
                         Set(ui, "renamingGroupText", "  New Name ");
-                        Set(ui, "activeRenameRect", new Rect(1f, 2f, 3f, 4f));
+                        RenameField(ui).RecordField(new Rect(1f, 2f, 3f, 4f));
                         logs.Clear();
                         bool used = u.RenameKeys(ui, "Old", keys.Item1, keys.Item2);
                         sb.Append("submit=").Append(B(keys.Item1)).Append(" cancel=").Append(B(keys.Item2))
@@ -497,7 +501,7 @@ namespace Parsek.Tests
                     Set(ui, "renamingRecordingId", "gone");
                     Set(ui, "renamingGroup", "Other");
                     Set(ui, "renamingGroupText", "Renamed");
-                    Set(ui, "activeRenameRect", new Rect(5f, 6f, 7f, 8f));
+                    RenameField(ui).RecordField(new Rect(5f, 6f, 7f, 8f));
                     click("doubleWithLiveRenames", true, 40.1f);
                     // A double-click on a folder that is not a mission's root folder is a
                     // plain toggle: no other folder takes a hand rename (owner ruling

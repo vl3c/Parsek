@@ -355,7 +355,7 @@ namespace Parsek
                         loopPeriodEditText = FormatLoopPeriodEditStartText(
                             rec.LoopIntervalSeconds, rec.LoopTimeUnit);
                         loopPeriodFocusedRi = ri;
-                        loopPeriodEditRect = valueRect;
+                        loopPeriodClickAway.Reset();
                         ParsekLog.Verbose("UI",
                             $"Recording '{rec.VesselName}' loop period edit started: " +
                             $"value='{loopPeriodEditText}' unit={ParsekUI.UnitLabel(rec.LoopTimeUnit)}");
@@ -372,7 +372,7 @@ namespace Parsek
                     bool editLocked = RewatchEditLock.BeginGrey(out bool editRestore);
                     string newText = GUILayout.TextField(loopPeriodEditText, rowTextFieldFlush, GUILayout.Width(valueBtnW));
                     RewatchEditLock.EndGrey(editLocked, editRestore);
-                    loopPeriodEditRect = GUILayoutUtility.GetLastRect();
+                    loopPeriodClickAway.RecordLastControl();
                     if (newText != loopPeriodEditText)
                         loopPeriodEditText = newText;
 
@@ -531,7 +531,7 @@ namespace Parsek
             if (loopPeriodFocusedRi >= 0 && RewatchEditLock.RefuseEdit("recording-loop-period"))
             {
                 loopPeriodFocusedRi = -1;
-                loopPeriodEditRect = default;
+                loopPeriodClickAway.Reset();
                 GUIUtility.keyboardControl = 0;
                 return;
             }
@@ -577,7 +577,7 @@ namespace Parsek
                     $"invalid input '{loopPeriodEditText}' for unit {rec.LoopTimeUnit}");
             }
             loopPeriodFocusedRi = -1;
-            loopPeriodEditRect = default;
+            loopPeriodClickAway.Reset();
             GUIUtility.keyboardControl = 0;
         }
     }

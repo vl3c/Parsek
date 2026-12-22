@@ -783,7 +783,7 @@ namespace Parsek
                 GUI.SetNextControlName("RecRename");
                 renamingRecordingText = GUILayout.TextField(renamingRecordingText, rowTextField,
                     GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
-                activeRenameRect = GUILayoutUtility.GetLastRect();
+                renameClickAway.RecordLastControl();
 
                 // Auto-focus once on first frame
                 if (!renamingRecordingFocused)
@@ -800,7 +800,7 @@ namespace Parsek
                 else if (cancelRec)
                 {
                     renamingRecordingId = null;
-                    activeRenameRect = default;
+                    renameClickAway.Reset();
                     Event.current.Use();
                 }
             }

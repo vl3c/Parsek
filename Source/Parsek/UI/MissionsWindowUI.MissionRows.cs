@@ -329,7 +329,7 @@ namespace Parsek
 
                 GUI.SetNextControlName("MissionRename");
                 renamingMissionText = GUILayout.TextField(renamingMissionText, GUILayout.ExpandWidth(true));
-                activeMissionRenameRect = GUILayoutUtility.GetLastRect();
+                missionRenameClickAway.RecordLastControl();
                 if (!renamingMissionFocused)
                 {
                     GUI.FocusControl("MissionRename");
@@ -343,6 +343,7 @@ namespace Parsek
                 else if (cancel)
                 {
                     renamingMissionId = null;
+                    missionRenameClickAway.Reset();
                     Event.current.Use();
                 }
                 return;
@@ -424,7 +425,7 @@ namespace Parsek
             }
             renamingMissionId = null;
             renamingMissionFocused = false;
-            activeMissionRenameRect = default;
+            missionRenameClickAway.Reset();
         }
 
         private void CommitMissionRenameById(string id)
@@ -438,7 +439,7 @@ namespace Parsek
                 }
             renamingMissionId = null;
             renamingMissionFocused = false;
-            activeMissionRenameRect = default;
+            missionRenameClickAway.Reset();
         }
     }
 }
