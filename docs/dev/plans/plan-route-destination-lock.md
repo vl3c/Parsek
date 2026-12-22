@@ -698,8 +698,8 @@ For 1.0.6 (rungs 1, 2, 4):
   `[fable]`. The last 1.0.6 step: if it slips, rung 4 covers those routes and nothing else moves.
   Lane on a direct-hop different-orbit fixture (the step 4 fixture recorded twice, or one flight
   with both shapes).
-  Pure core BUILT 2026-12-22, switched off (`StationLadder.DirectHopLapsEnabled = false`: no route
-  flies it yet). The recorded clock waits at one instant inside the coast, its middle
+  Pure core and drawing BUILT 2026-12-22 (`StationLadder.DirectHopLapsEnabled` is the switch, on).
+  The recorded clock waits at one instant inside the coast, its middle
   (`StationLadderCoast.HoldUT`), while the ship flies n in [0, +30] whole laps of the coast's own
   orbit; `SpanLoopFrame.CoastLeadSeconds` counts them, and a member in an orbit segment stands at
   loop time plus lead. The finder is `StationLadderCoast.FromDirect`
@@ -712,7 +712,17 @@ For 1.0.6 (rungs 1, 2, 4):
   arrival by less than the tolerance), `StartsBeforeUndock`, `EndsAfterMeeting`, `DockInside`,
   `WholeLapRecorded`, `UnusableInput`. Which good launch wins is one comparison,
   `StationLadder.IsPreferred`, its rule set by `StationLadder.LaunchRule` (section 2, R-2).
-  Owed: every draw path reads the lead, then the switch; the lane.
+  Drawing: which segment, section, event and window applies is asked at the held loop time; only an
+  orbit is read at loop time plus lead. One rule for every scene
+  (`GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds`): the lead of the launch that holds now, for
+  a member (or debris on its clock) that stands on a recorded closed orbit there; a member on points
+  or on a surface stays put. The flight engine stamps it on the ghost before its first placement, the
+  plain markers and the Space Center take it with the loop turn-back, and the map orbit takes it as
+  its epoch shift (`GhostMapPresence.ResolveMapLoopEpochShift`: one value through the hold, a hold
+  longer after it) with the hold added to its stored bounds, so the icon glides and the whole
+  ellipse stays up. The approach's time correction keeps its recorded length and ends at the later
+  meeting. Station A's own left-over piece goes round during the hold too and steps back at its end.
+  Owed: the lane (LSD-12, on PHC-1's fixture).
 
 Also in 1.0.6 (owner, 2026-12-20 14:45Z; until then these were after 1.0.6):
 
@@ -744,7 +754,7 @@ build; the Mission fields are runtime only. Step 7's per-run charge is the next 
 | LSD-10 (LSD-6's timing half + B6) | 3 | same | rung 1, approach plan on B's dock, cargo at the visible dock; D moved mid-wait; load mid-wait | green `2026-12-20_1047` |
 | LSD-7 | 3 | same | out of step: rung 4, no hold | green `2026-12-20_1124` |
 | LSD-8 | 3 | `bdock-redock-transfer-recorded` (`station-pair-lko` has no route flight) | warp across three runs = one jump of three start laps: same cycles, rungs, cargo | green `2026-12-20_1035` |
-| rung 2 lane | 4, 5 | new fixture (T5.0f `station-phasing-recorded`, from lane PHC-0) | free laps on a different-orbit pair | fixture committed (PHC-0 `2026-12-20_1335`); step 4 lane `LSD-11-route-extra-laps` live-proven `2026-12-22_0045`; step 5 needs the direct-hop flight: lane `PHC-1-station-direct-coast-record` authored 2026-12-22, flight owed |
+| rung 2 lane | 4, 5 | new fixture (T5.0f `station-phasing-recorded`, from lane PHC-0) | free laps on a different-orbit pair | fixture committed (PHC-0 `2026-12-20_1335`); step 4 lane `LSD-11-route-extra-laps` live-proven `2026-12-22_0045`; step 5 built, its lane LSD-12 needs the direct-hop flight: lane `PHC-1-station-direct-coast-record` authored 2026-12-22, flight owed |
 | three-station lane | 6 | T5.0b fixture | per-leg ladder, docked wait at B | in 1.0.6 (owner 2026-12-20), not started |
 
 ## 10. Risks and unverified points

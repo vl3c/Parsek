@@ -146,6 +146,13 @@ namespace Parsek
         /// every other placement): a Relative section anchored to it is drawn where the
         /// recording had the station, not where the live one is (<see cref="StartStationPhase"/>).</summary>
         public StartStationPhase StartStation;
+        /// <summary>The coast lead of the placement (seconds flown since a direct hop's hold
+        /// began, GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds; 0 for every other
+        /// placement): an orbit is read at the drawn UT plus it, everything else at the drawn UT.</summary>
+        public double CoastLeadSeconds;
+
+        /// <summary>The UT an orbit is read at for a placement drawn at <paramref name="drawnUT"/>. Pure.</summary>
+        internal double OrbitUT(double drawnUT) => drawnUT + CoastLeadSeconds;
 
         internal LoopTurnBack(double replayOffsetSeconds, LoopTurnBackBodies bodies)
         {

@@ -167,8 +167,12 @@ namespace Parsek
             Vector3d velocity;
             try
             {
-                rawOrbitPos = orbit.getPositionAtUT(playbackUT);
-                velocity = orbit.getOrbitalVelocityAtUT(playbackUT);
+                // A direct hop's held coast is flown on round this orbit. The conic turn below takes
+                // no share of the lead: it is 0 on an orbit-only body, and on a surface-coupled one
+                // the replay offset grows through the hold to the value it keeps after it, so the
+                // turn never steps.
+                rawOrbitPos = orbit.getPositionAtUT(turnBack.OrbitUT(playbackUT));
+                velocity = orbit.getOrbitalVelocityAtUT(turnBack.OrbitUT(playbackUT));
             }
             catch (Exception ex)
             {
@@ -363,9 +367,10 @@ namespace Parsek
             // (the full turn, review C1); the reported place and surface velocity are the drawn
             // ones (the unturned surface velocity turned with it). Identity when nothing turned.
             GhostPlaybackLogic.TailPlanetTurn checkpointTurn = lastOrbitPlacementTurn;
-            Vector3d rawOrbitWorldPos = orbit.getPositionAtUT(playbackUT);
+            double drawUT = activeLoopTurnBack.OrbitUT(playbackUT);
+            Vector3d rawOrbitWorldPos = orbit.getPositionAtUT(drawUT);
             Vector3d orbitWorldPos = checkpointTurn.Apply(orbitBody.position, rawOrbitWorldPos);
-            Vector3d orbitVelocity = orbit.getOrbitalVelocityAtUT(playbackUT);
+            Vector3d orbitVelocity = orbit.getOrbitalVelocityAtUT(drawUT);
             double orbitAltitude = orbitBody.GetAltitude(orbitWorldPos);
             interpResult = new InterpolationResult(
                 (Vector3)orbitVelocity,
@@ -425,7 +430,7 @@ namespace Parsek
             var (unturnedRot, _) = ParsekFlight.ComputeOrbitalRotation(
                 attitudeSegment,
                 cp.Orbit,
-                playbackUT,
+                activeLoopTurnBack.OrbitUT(playbackUT),
                 cp.Velocity,
                 planetTurn.Unapply(orbitBody.position, cp.PlacedPos),
                 orbitBody.position,
@@ -464,6 +469,7 @@ namespace Parsek
                     + " rot=" + GhostRenderTrace.FormatQuaternion(ghost.transform.rotation));
             }
 
+            LogCoastExtraLap(recordingId, playbackUT, cp.Orbit, cp.Alt, cp.PlacedPos);
             if (planetTurn.Active)
             {
                 RegisterBodyFixedPoseEntry(ghost, orbitBody, cp.PlacedPos, recordingId, playbackUT,
@@ -495,6 +501,7 @@ namespace Parsek
                     interpolatedRot = pointRot,
                     orbitCacheKey = cp.CacheKey,
                     orbitUT = playbackUT,
+                    orbitLeadSeconds = activeLoopTurnBack.CoastLeadSeconds,
                     orbitFrameRot = attitudeSegment.orbitalFrameRotation,
                     hasOrbitFrameRot = hasOfr,
                     orbitBody = orbitBody,

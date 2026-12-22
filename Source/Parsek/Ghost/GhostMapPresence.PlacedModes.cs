@@ -197,7 +197,8 @@ namespace Parsek
                 }
 
                 switch (ApplyFlightPlacedModeOutcome(
-                    idx, pending, traj, source, segment, point, effUT, loopEpochShiftSeconds, skipReason))
+                    idx, pending, traj, source, segment, point, effUT, loopEpochShiftSeconds, currentUT,
+                    loopUnits, skipReason))
                 {
                     case PlacedModeOutcome.KeptPlaced: kept++; break;
                     case PlacedModeOutcome.ToConic: toConic++; break;
@@ -242,7 +243,8 @@ namespace Parsek
         private static PlacedModeOutcome ApplyFlightPlacedModeOutcome(
             int idx, PendingMapVessel pending, IPlaybackTrajectory traj,
             TrackingStationGhostSource source, OrbitSegment segment, TrajectoryPoint point,
-            double effUT, double loopEpochShiftSeconds, string skipReason)
+            double effUT, double loopEpochShiftSeconds, double currentUT,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, string skipReason)
         {
             PlacedModeOutcome outcome = DecidePlacedModeOutcome(source);
             if (outcome != PlacedModeOutcome.Remove)
@@ -253,12 +255,8 @@ namespace Parsek
                     return outcome;
 
                 case PlacedModeOutcome.ToConic:
-                    UpdateGhostOrbitForRecording(
-                        idx, segment,
-                        source == TrackingStationGhostSource.EndpointTail
-                            ? TrackingStationGhostSource.EndpointTail
-                            : TrackingStationGhostSource.Segment,
-                        loopEpochShiftSeconds: loopEpochShiftSeconds);
+                    DriveGhostOrbitForLoopSample(
+                        idx, traj, segment, SegmentDriveSource(source), currentUT, effUT, loopUnits);
                     if (TryGetMapOrbitKey(source, segment, out var orbitKey))
                         flightLastMapOrbitByIndex[idx] = orbitKey;
                     flightSoiGapStateVectorExpectedBodies.Remove(idx);
@@ -514,12 +512,8 @@ namespace Parsek
                     mode = "placed";
                     break;
                 case PlacedModeOutcome.ToConic:
-                    UpdateGhostOrbitForRecording(
-                        newIndex, segment,
-                        source == TrackingStationGhostSource.EndpointTail
-                            ? TrackingStationGhostSource.EndpointTail
-                            : TrackingStationGhostSource.Segment,
-                        loopEpochShiftSeconds: loopEpochShiftSeconds);
+                    DriveGhostOrbitForLoopSample(
+                        newIndex, traj, segment, SegmentDriveSource(source), currentUT, effUT, loopUnits);
                     if (TryGetMapOrbitKey(source, segment, out var orbitKey))
                         flightLastMapOrbitByIndex[newIndex] = orbitKey;
                     ClearGhostVesselPlaced(newIndex, source, effUT);
@@ -669,12 +663,8 @@ namespace Parsek
                         ClearGhostVesselPlaced(idx, source, effUT);
                         return null;
                     }
-                    UpdateGhostOrbitForRecording(
-                        idx, segment,
-                        source == TrackingStationGhostSource.EndpointTail
-                            ? TrackingStationGhostSource.EndpointTail
-                            : TrackingStationGhostSource.Segment,
-                        loopEpochShiftSeconds: tsLoopEpochShift,
+                    DriveGhostOrbitForLoopSample(
+                        idx, rec, segment, SegmentDriveSource(source), currentUT, effUT, loopUnits,
                         effectiveOrbitSegments: source == TrackingStationGhostSource.Segment
                             ? ResolveEffectiveMapOrbitSegments(idx, rec, currentUT, loopUnits)
                             : null);
@@ -870,12 +860,8 @@ namespace Parsek
                     }
                     else
                     {
-                        UpdateGhostOrbitForRecording(
-                            newIndex, segment,
-                            source == TrackingStationGhostSource.EndpointTail
-                                ? TrackingStationGhostSource.EndpointTail
-                                : TrackingStationGhostSource.Segment,
-                            loopEpochShiftSeconds: currentUT - effUT,
+                        DriveGhostOrbitForLoopSample(
+                            newIndex, rec, segment, SegmentDriveSource(source), currentUT, effUT, loopUnits,
                             effectiveOrbitSegments: source == TrackingStationGhostSource.Segment
                                 ? ResolveEffectiveMapOrbitSegments(newIndex, rec, currentUT, loopUnits)
                                 : null);

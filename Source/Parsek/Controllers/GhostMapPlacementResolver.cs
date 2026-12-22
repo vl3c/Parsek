@@ -623,7 +623,8 @@ namespace Parsek
             switch (plan.Source)
             {
                 case PlacementSource.OrbitTail:
-                    if (!GhostPlaybackLogic.TryGetTailWorldPosition(plan.Segment, body, ut, out world))
+                    if (!GhostPlaybackLogic.TryGetTailWorldPosition(
+                            plan.Segment, body, turnBack.OrbitUT(ut), out world))
                         return Refused(ref placement, PlacementRefusal.TailPropagationFailed, rec, recordingIndex, ut);
                     world = tailTurn.Apply(body.position, world);
                     LogTail(rec, ut, plan.Segment);

@@ -17,9 +17,9 @@ namespace Parsek.Tests
     {
         private const double Mu = StationMeetingPointTests.KerbinMu;
         private const double KerbinR = 600000.0;
-        private const double UndockUT = 1056.6, MeetingUT = 2214.0, DockUT = 2693.0, SpanS = DockUT - UndockUT;
-        private const double TA = 1957.13, TB = 1894.8, TolB = TB * 3.0 / 360.0;
-        private const double TransferSma = 692245.83, TransferEcc = 0.018;
+        internal const double UndockUT = 1056.6, MeetingUT = 2214.0, DockUT = 2693.0, SpanS = DockUT - UndockUT;
+        internal const double TA = 1957.13, TB = 1894.8, TolB = TB * 3.0 / 360.0;
+        internal const double TransferSma = 692245.83, TransferEcc = 0.018;
         private readonly List<string> logLines = new List<string>();
 
         public StationLadderDirectCoastTests()
@@ -41,7 +41,7 @@ namespace Parsek.Tests
 
         internal static double LapOf(double sma) => 2.0 * Math.PI * Math.Sqrt(sma * sma * sma / Mu);
 
-        private static OrbitSegment Seg(double start, double end, double sma = TransferSma, double ecc = TransferEcc,
+        internal static OrbitSegment Seg(double start, double end, double sma = TransferSma, double ecc = TransferEcc,
             string body = "Kerbin", bool predicted = false)
         {
             return new OrbitSegment
@@ -101,7 +101,7 @@ namespace Parsek.Tests
             };
         }
 
-        private static List<PhaseConstraint> Pair(double biasD, double tolD = TolB)
+        internal static List<PhaseConstraint> Pair(double biasD, double tolD = TolB)
         {
             return new List<PhaseConstraint>
             {
@@ -110,12 +110,12 @@ namespace Parsek.Tests
             };
         }
 
-        private static StationLadderCoast Direct(double lap = 1925.67) => new StationLadderCoast
+        internal static StationLadderCoast Direct(double lap = 1925.67) => new StationLadderCoast
         {
             StartUT = 1171.0, EndUT = 2043.0, PeriodSeconds = lap, RecordedLaps = 0, SpanSeconds = SpanS, HoldUT = 1607.0,
         };
 
-        private static MissionRelaunchSchedule Build(
+        internal static MissionRelaunchSchedule Build(
             List<PhaseConstraint> constraints, StationLadderCoast coast, double floor = 7360.0,
             StationLadderBase ladderBase = default, IReadOnlyList<StationCommittedLaunch> committed = null)
         {
@@ -135,7 +135,7 @@ namespace Parsek.Tests
                 Set = true, Cycle = 0, LaunchUT = UndockUT + 16 * TA, Rung = 2, Laps = 29,
             });
 
-        private static LadderLaunch Get(MissionRelaunchSchedule s, long cycle)
+        internal static LadderLaunch Get(MissionRelaunchSchedule s, long cycle)
         {
             Assert.True(s.TryGetLadderLaunch(cycle, out LadderLaunch l), "cycle " + cycle + " resolves");
             return l;

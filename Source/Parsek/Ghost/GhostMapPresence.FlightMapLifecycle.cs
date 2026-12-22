@@ -359,7 +359,8 @@ namespace Parsek
                             // pass refreshes it (up to ~0.5s in flight, ~2s in TS) -- visible as a
                             // brief orbit-line blackout at first appearance and at every window
                             // re-entry.
-                            double pendingLoopEpochShift = currentUT - toCreate[i].effUT;
+                            double pendingLoopEpochShift = ResolveMapLoopEpochShift(
+                                idx, traj, toCreate[i].source, currentUT, toCreate[i].effUT, loopUnits);
                             Vessel ghost = GhostMapPresence.CreateGhostVesselFromSource(
                                 idx,
                                 traj,
@@ -369,6 +370,10 @@ namespace Parsek
                                 toCreate[i].effUT,
                                 out bool retryLater,
                                 loopEpochShiftSeconds: pendingLoopEpochShift);
+                            if (ghost != null && IsLoopSampleSegmentSource(toCreate[i].source)
+                                && WidenCoastHoldBounds(
+                                    idx, toCreate[i].segment, currentUT, toCreate[i].effUT, loopUnits))
+                                ForceImmediateIconDrive(ghost, "create-in-coast-hold");
                             // PR #574 review P2 (retry-later semantics): keep
                             // the pending entry alive when the active-Re-Fly
                             // suppression gate fires — otherwise a parent
@@ -672,9 +677,8 @@ namespace Parsek
                         idx, seg.Value, kvp.Value.body, kvp.Value.sma, kvp.Value.ecc))
                     continue;
 
-                GhostMapPresence.UpdateGhostOrbitForRecording(
-                    idx, seg.Value,
-                    loopEpochShiftSeconds: loopEpochShiftSeconds,
+                DriveGhostOrbitForLoopSample(
+                    idx, rec, seg.Value, TrackingStationGhostSource.Segment, currentUT, effUT, loopUnits,
                     effectiveOrbitSegments: effectiveSegments);
                 if (orbitUpdates == null) orbitUpdates = new List<KeyValuePair<int, (string, double, double)>>();
                 orbitUpdates.Add(new KeyValuePair<int, (string, double, double)>(
@@ -1112,9 +1116,8 @@ namespace Parsek
                             // member resolving to EndpointTail would fall through to the
                             // flat BracketPointAtUT path below. Matches the pending-create
                             // (line ~1387) and orbit-update (line ~1922) callers.
-                            GhostMapPresence.UpdateGhostOrbitForRecording(
-                                idx, segment,
-                                loopEpochShiftSeconds: loopEpochShiftSeconds);
+                            DriveGhostOrbitForLoopSample(
+                                idx, traj, segment, TrackingStationGhostSource.Segment, currentUT, effUT, loopUnits);
                             if (TryGetMapOrbitKey(source, segment, out var segmentKey))
                             {
                                 if (stateVectorSegmentUpdates == null)

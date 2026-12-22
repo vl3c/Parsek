@@ -2329,8 +2329,12 @@ namespace Parsek
         /// read on the timeline (a loiter extension's repeated rev runs the lead once, never once
         /// per pass), the drawn instant is mapped back to the recorded UT the clock plays there,
         /// and <see cref="LoopStationApproachFrame.WrapSeconds"/> carries the whole revs a skewed
-        /// instant crossed. An inactive timeline is <see cref="LoopStationAnchor.ComputeFrame"/>
-        /// (the recorded axis). Pure.
+        /// instant crossed. A direct hop's timeline holds between the departure and the meeting, so
+        /// the ramp keeps its recorded length and ends at the meeting instead of stretching over
+        /// every extra lap, and the drawn instant can fall inside the hold, where
+        /// <see cref="LoopStationApproachFrame.CoastLeadSeconds"/> says how far round it is. An
+        /// inactive timeline is <see cref="LoopStationAnchor.ComputeFrame"/> (the recorded axis).
+        /// Pure.
         /// </summary>
         internal static LoopStationApproachFrame ComputeStationApproachFrame(
             LoopStationApproachPlan plan, double loopUT, double leftoverSeconds,
@@ -2338,15 +2342,21 @@ namespace Parsek
         {
             if (!timeline.Active || plan == null)
                 return LoopStationAnchor.ComputeFrame(plan, loopUT, leftoverSeconds);
+            double rampStartUT = timeline.ToTimelineUT(plan.RampStartUT);
+            double meetingUT = timeline.ToTimelineUT(plan.MeetingUT);
+            if (timeline.Holds)
+                rampStartUT = Math.Max(rampStartUT, meetingUT - (plan.MeetingUT - plan.RampStartUT));
             LoopStationApproachFrame frame = LoopStationAnchor.ComputeFrameOnAxis(
                 plan, timeline.NowUT, leftoverSeconds,
-                timeline.ToTimelineUT(plan.RampStartUT), timeline.ToTimelineUT(plan.MeetingUT),
+                rampStartUT, meetingUT,
                 timeline.ToTimelineUT(plan.HandOverEndUT), timeline.ToTimelineUT(plan.DockUT));
             if (frame.Stretch == StationApproachStretch.None)
             {
                 frame.PositionUT = loopUT;
+                frame.CoastLeadSeconds = timeline.CoastLeadAt(timeline.NowUT);
                 return frame;
             }
+            frame.CoastLeadSeconds = timeline.CoastLeadAt(frame.PositionUT);
             frame.PositionUT = timeline.ToRecordedUT(frame.PositionUT);
             frame.WrapSeconds = frame.PositionUT - loopUT - frame.SkewSeconds;
             return frame;

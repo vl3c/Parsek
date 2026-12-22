@@ -54,6 +54,7 @@ namespace Parsek.Tests
             { "landingTurnRiderBody", Decision.Reset },
             { "landingTurnRiderLiveUT", Decision.Reset },
             { "startStationPhase", Decision.Reset },
+            { "coastLeadSeconds", Decision.Reset },
             { "partTree", Decision.Derive },
             { "decoupleSnapshot", Decision.Derive },
             { "decoupleSnapshotRootPid", Decision.Derive },

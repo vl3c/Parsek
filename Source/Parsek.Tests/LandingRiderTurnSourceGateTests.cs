@@ -101,12 +101,12 @@ namespace Parsek.Tests
                 ("bool TryResolveOrbitTailWorldPosition(", 1, new[]
                 {
                     "ResolveQueryLandingRiderTurn(riderState, slideBody, slideSegment.bodyName, targetUT)",
-                    "worldPos = riderTurn.Apply(body.position, orbit.getPositionAtUT(targetUT));",
+                    "worldPos = riderTurn.Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));",
                     "useCache: !riderTurn.Active, planetTurn: riderTurn",
                 }),
                 ("bool TryResolveOrbitWorldPosition(", 1, new[]
                 {
-                    "worldPos = ResolveQueryLandingRiderTurn(riderState, body, seg.bodyName, targetUT) .Apply(body.position, orbit.getPositionAtUT(targetUT));",
+                    "worldPos = ResolveQueryLandingRiderTurn(riderState, body, seg.bodyName, targetUT) .Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));",
                 }),
                 // The continuity offset measures against the conic turned the way it is drawn.
                 ("private bool TryResolvePredictedOrbitTailContinuityOffset(", 1, new[]
@@ -173,9 +173,9 @@ namespace Parsek.Tests
         {
             string p = Positioner();
             string query = Body(p, "internal bool TryResolvePlaybackWorldPosition(");
-            Assert.Contains("TryResolveOrbitTailWorldPosition( traj, playbackUT, index * 10000, out worldPos, state)", query);
+            Assert.Contains("TryResolveOrbitTailWorldPosition( traj, playbackUT, index * 10000, out worldPos, state, coastLeadSeconds)", query);
             Assert.Contains("index * 10000 + CoastBridgePlayback.FlightOrbitCacheOffset, out worldPos, state)", query);
-            Assert.Contains("TryResolveOrbitWorldPosition(traj.OrbitSegments, playbackUT, index * 10000, out worldPos, state)", query);
+            Assert.Contains("TryResolveOrbitWorldPosition( traj.OrbitSegments, playbackUT, index * 10000, out worldPos, state, coastLeadSeconds)", query);
             string rule = Body(p, "private static double ResolveQueryLandingRiderTurnSeconds(");
             Assert.Contains("GhostPlaybackLogic.ResolveLandingRiderTurnSeconds( riderState.landingTurnRiderBody, bodyName, drawnUT, "
                 + "riderState.landingTurnRiderLiveUT, riderState.bodyFixedShiftSeconds)", rule);

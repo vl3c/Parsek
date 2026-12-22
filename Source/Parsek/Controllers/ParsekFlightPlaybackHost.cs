@@ -238,7 +238,7 @@ namespace Parsek
                 // point into the predicted tail. Both corrections
                 // are applied to transform.position, not to the
                 // orbital rotation inputs.
-                Vector3d rawOrbitPos = orbit.getPositionAtUT(e.orbitUT);
+                Vector3d rawOrbitPos = orbit.getPositionAtUT(e.OrbitDrawUT);
                 Vector3d orbitContinuityOffset = ParsekFlightGhostPositioner.ResolveOrbitContinuityOffset(e, e.orbitUT);
                 Vector3d targetPos = rawOrbitPos + orbitContinuityOffset;
                 Quaternion targetRot = e.ghost.transform.rotation;
@@ -250,7 +250,7 @@ namespace Parsek
                 // block is a hand-inlined copy of that decode (LateUpdate re-apply
                 // after FloatingOrigin shifts) and MUST move with it.
                 Vector3d vel = TrajectoryMath.SwizzleZupBodyRelativeToWorld(
-                    orbit.getOrbitalVelocityAtUT(e.orbitUT));
+                    orbit.getOrbitalVelocityAtUT(e.OrbitDrawUT));
 
                 if (e.isSpinning)
                 {
@@ -269,7 +269,7 @@ namespace Parsek
                             orbFrameAtStart = Quaternion.LookRotation(velAtStart, radialAtStart);
 
                         Quaternion bwRot = orbFrameAtStart * e.orbitFrameRot;
-                        double dt = e.orbitUT - e.orbitSegmentStartUT;
+                        double dt = e.OrbitDrawUT - e.orbitSegmentStartUT;
                         Vector3 worldAxis = bwRot * e.orbitAngularVelocity;
                         float angle = (float)((double)e.orbitAngularVelocity.magnitude * dt * Mathf.Rad2Deg);
                         targetRot = Quaternion.AngleAxis(angle, worldAxis) * bwRot;
@@ -349,7 +349,7 @@ namespace Parsek
                 // lifted at the read so nothing downstream can pair it with the
                 // world radial by accident.
                 Vector3d vel = TrajectoryMath.SwizzleZupBodyRelativeToWorld(
-                    orbit.getOrbitalVelocityAtUT(e.orbitUT));
+                    orbit.getOrbitalVelocityAtUT(e.OrbitDrawUT));
 
                 if (e.isSpinning)
                 {
@@ -367,7 +367,7 @@ namespace Parsek
                             orbFrameAtStart = Quaternion.LookRotation(velAtStart, radialAtStart);
 
                         Quaternion bwRot = orbFrameAtStart * e.orbitFrameRot;
-                        double dt = e.orbitUT - e.orbitSegmentStartUT;
+                        double dt = e.OrbitDrawUT - e.orbitSegmentStartUT;
                         Vector3 worldAxis = bwRot * e.orbitAngularVelocity;
                         float angle = (float)((double)e.orbitAngularVelocity.magnitude * dt * Mathf.Rad2Deg);
                         targetRot = Quaternion.AngleAxis(angle, worldAxis) * bwRot;

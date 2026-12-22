@@ -260,7 +260,8 @@ namespace Parsek
                 return none;
             launchUT = activeLaunchUT;
             GhostPlaybackLogic.LoopApproachTimeline timeline = GhostPlaybackLogic.ResolveLaunchApproachTimeline(
-                schedule, cycleIndex, currentUT, activeLaunchUT, unit.SpanStartUT, unit.SpanEndUT, spanLoopUT);
+                schedule, cycleIndex, currentUT, activeLaunchUT, unit.SpanStartUT, unit.SpanEndUT, spanLoopUT,
+                GhostPlaybackLogic.ComputeUnitCoastLeadSeconds(unit, currentUT, spanLoopUT));
             return GhostPlaybackLogic.ComputeStationApproachFrame(plan, spanLoopUT, leftover, timeline);
         }
 

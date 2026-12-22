@@ -74,6 +74,7 @@ namespace Parsek
             return new LoopTurnBack(offset, state.loopTurnBackBodies)
             {
                 StartStation = state.startStationPhase,
+                CoastLeadSeconds = state.coastLeadSeconds,
             };
         }
 
@@ -88,6 +89,7 @@ namespace Parsek
             state.loopTurnBackBodies = bodies;
             state.loopTurnBackLiveUT = liveUT;
             state.startStationPhase = default(StartStationPhase);
+            state.coastLeadSeconds = 0.0;
             if (bodies == null)
                 state.loopReplayOffsetSeconds = 0.0;
         }
@@ -100,6 +102,7 @@ namespace Parsek
                 : new LoopTurnBack(state.loopReplayOffsetSeconds, state.loopTurnBackBodies)
                 {
                     StartStation = state.startStationPhase,
+                    CoastLeadSeconds = state.coastLeadSeconds,
                 };
         }
 
@@ -462,7 +465,10 @@ namespace Parsek
         /// mapped onto a loop clock (<paramref name="sampleUT"/> differs from
         /// <paramref name="liveUT"/>, ResolveTrackingStationSampleUT) replays with offset
         /// <c>liveUT - sampleUT</c> over its replay set's bodies; every other recording is
-        /// sampled at the live UT and gets the default (nothing turned). Pure apart from the cache.
+        /// sampled at the live UT and gets the default (nothing turned). It also carries the
+        /// sample's coast lead (<see cref="ComputeUnitMemberCoastLeadSeconds"/>), so every plain
+        /// marker, icon pose and Space Center ghost reads a direct hop's orbit where the flight
+        /// ghost is. Pure apart from the cache.
         /// </summary>
         internal static LoopTurnBack ResolveSampleLoopTurnBack(
             int index, double liveUT, double sampleUT,
@@ -470,10 +476,14 @@ namespace Parsek
             LoopTurnBackBodiesCache cache)
         {
             double offset = liveUT - sampleUT;
-            if (cache == null || !IsUsableTurnBackOffset(offset))
-                return default(LoopTurnBack);
-            LoopTurnBackBodies bodies = ResolveLoopTurnBackBodies(cache, index, trajectories, units);
-            return bodies == null ? default(LoopTurnBack) : new LoopTurnBack(offset, bodies);
+            LoopTurnBackBodies bodies = cache == null || !IsUsableTurnBackOffset(offset)
+                ? null : ResolveLoopTurnBackBodies(cache, index, trajectories, units);
+            LoopTurnBack turnBack = bodies == null
+                ? default(LoopTurnBack) : new LoopTurnBack(offset, bodies);
+            if (trajectories != null && index >= 0 && index < trajectories.Count)
+                turnBack.CoastLeadSeconds = ComputeUnitMemberCoastLeadSeconds(
+                    index, liveUT, sampleUT, units, trajectories[index]);
+            return turnBack;
         }
 
         /// <summary>

@@ -363,8 +363,10 @@ namespace Parsek
                 pose = KscPoseResolution.Failure(KscOrbitTailBranch, "body-not-found", null);
                 return false;
             }
+            // A direct hop's held coast is flown on round this orbit (LoopTurnBack.OrbitUT); the
+            // segment, the turn and the continuity blend keep the recorded UT.
             if (!GhostPlaybackLogic.TryComputeTailWorldOffset(
-                    tailSegment, mu, targetUT, out Vector3d offset, out Vector3d velocity))
+                    tailSegment, mu, loopTurnBack.OrbitUT(targetUT), out Vector3d offset, out Vector3d velocity))
             {
                 pose = KscPoseResolution.Failure(KscOrbitTailBranch, "tail-propagation-failed", null);
                 ParsekLog.VerboseRateLimited("KSCGhost", $"ksc-tail-propagate-{rec.RecordingId}",

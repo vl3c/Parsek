@@ -245,12 +245,12 @@ namespace Parsek
         internal const LadderLaunchRule LaunchRule = LadderLaunchRule.DocksSoonest;
 
         /// <summary>
-        /// Whether a direct hop's coast under one lap may fly extra laps. Off until flight, map,
-        /// Tracking Station and Space Center all place a held ship by its coast lead
+        /// Whether a direct hop's coast under one lap may fly extra laps. It needs flight, map,
+        /// Tracking Station and Space Center to place a held ship by its coast lead
         /// (<see cref="GhostPlaybackLogic.SpanLoopFrame.CoastLeadSeconds"/>): a drawing that does
         /// not read it freezes the ship for the whole hold.
         /// </summary>
-        internal const bool DirectHopLapsEnabled = false;
+        internal const bool DirectHopLapsEnabled = true;
 
         /// <summary>
         /// True when launch <paramref name="a"/> is taken over launch <paramref name="b"/> under

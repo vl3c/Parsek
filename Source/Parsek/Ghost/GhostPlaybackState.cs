@@ -76,6 +76,12 @@ namespace Parsek
         // Absolute body-fixed point playback by it (TrajectoryMath.FrameTransform.Shift*). Never
         // persisted.
         public double bodyFixedShiftSeconds;
+        // A direct hop's coast lead (GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds): the
+        // seconds flown round the orbit while the loop clock is held; 0 for everything else.
+        // Stamped by GhostPlaybackEngine.UpdateUnitMemberPlayback before the draw, cleared with
+        // the loop turn-back stamp every entry; carried into the placement's LoopTurnBack. Never
+        // persisted.
+        internal double coastLeadSeconds;
         // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH). The engine stamps the loop's
         // surface-coupled bodies (null outside a loop) and the live UT of the frame it drove the
         // ghost in; each positioner entry writes the replay offset of the placement it draws

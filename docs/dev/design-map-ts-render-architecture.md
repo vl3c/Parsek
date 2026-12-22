@@ -1811,3 +1811,17 @@ The map's turn carries the map's own body-fixed shift (`MapBodyFixedShiftSeconds
 turn-back alone, 0 on a fall's own body), never the phasing knob, so the conics, the markers and
 the polyline fill agree (todo LOOP-MAP-POLYLINE-PHASING-KNOB for the knob). Stored segments,
 seeds and every identity comparison stay raw. Orbiting tails are unchanged.
+
+**The coast lead (a direct hop's extra laps, todo ROUTES-FINISH-1-0-6 C3).** During such a run the
+loop clock waits at one recorded instant of a coast while the ship flies whole laps of its orbit.
+Which segment, section or window applies is asked at the held loop time; only the place on the orbit
+is read at loop time plus the lead. On the map the lead goes into the epoch shift
+(`GhostMapPresence.ResolveMapLoopEpochShift`, `live - (effUT + lead)`), for a vessel on a recorded
+segment or endpoint tail only: one value through the whole hold, one hold longer after it, so the
+icon glides at the live rate with no re-seed. The stored bounds take the whole hold in
+(`WidenCoastHoldBounds`), the same two live instants before, in and after it; a window of a lap or
+more draws the stock full ellipse. Every segment refresh goes through `DriveGhostOrbitForLoopSample`
+(source gate `CoastLeadDrawingTests`). The plain markers, the icon placement pass and the Space
+Center take the lead with the loop turn-back (`ResolveSampleLoopTurnBack`, `LoopTurnBack.OrbitUT`).
+The probe's recorded-segment parity check finds no segment at `live - shift` during a hold and stands
+down there; its other checks run.

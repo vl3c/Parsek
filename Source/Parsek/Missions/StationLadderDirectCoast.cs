@@ -11,8 +11,8 @@ namespace Parsek
     // ship is held at one recorded instant inside the coast (StationLadderCoast.HoldUT) while it
     // flies n whole laps of the coast's own orbit, then the recording runs on: same burns, same
     // approach. Unlike step 4's repeat of a recorded lap, most of the extra lap was never flown, so
-    // the finder checks that the whole orbit can be. Not wired: StationLadder.DirectHopLapsEnabled
-    // is off until every draw path reads the coast lead.
+    // the finder checks that the whole orbit can be. Every drawing places the held ship by the
+    // coast lead (GhostPlaybackLogic.CoastLead.cs); the switch is StationLadder.DirectHopLapsEnabled.
     //
     // Pure: no Unity, no live reads (the body facts come in as BodyOrbitLimits).
 

@@ -11,8 +11,8 @@ namespace Parsek.Tests
     /// <summary>
     /// The direct hop of the station ladder (docs/dev/plans/plan-route-destination-lock.md step 5)
     /// over the flown fixture `station-phasing-recorded` with its coast cut to the last 870 s, a
-    /// little under half a lap, as a direct flight records it. The switch is off, so the loop
-    /// builder flies that route as before; the coast it would take is read through
+    /// little under half a lap, as a direct flight records it. The loop builder flies that route
+    /// with extra laps; the coast it takes is read through
     /// <see cref="MissionLoopUnitBuilder.ChooseLadderCoast"/>.
     /// </summary>
     [Collection("Sequential")]
@@ -93,40 +93,55 @@ namespace Parsek.Tests
                 }, pair, C.UndockAUT, unit.SpanStartUT, unit.SpanEndUT, bodies ?? f.Source, "m1");
         }
 
-        // The switch is off: a direct hop keeps rungs 1 and 4, launch for launch what a ladder
-        // with no coast flies, with no lead, no line about a direct coast and no timing entry.
+        // The switch is on: the loop builder flies a direct hop with extra whole laps where the two
+        // stations need them, holding the clock inside the coast; its other launches are as recorded.
         [Fact]
-        public void SwitchOff_TheDirectHopFliesAsBefore()
+        public void SwitchedOn_TheDirectHopFliesExtraLaps()
         {
-            Assert.False(StationLadder.DirectHopLapsEnabled);
+            Assert.True(StationLadder.DirectHopLapsEnabled);
             F.Loaded f = LoadDirect();
             GhostPlaybackLogic.LoopUnit unit = BuildUnit(f);
             MissionRelaunchSchedule s = unit.RelaunchSchedule;
             Assert.True(s.IsStationLadder);
-            Assert.Contains(lines, l => l.Contains("station ladder: base=[none]") && l.Contains("coast=[none]"));
-            Assert.DoesNotContain(lines, l => l.Contains("direct coast"));
-            var rungs = new HashSet<byte>();
+            Assert.Contains(lines, l => l.Contains("station ladder: base=[none]")
+                && l.Contains("coast=[6918.39..7788.39 lap=1925.43s recorded=0 extra=0..30 hold=7353.39]"));
+            double span = unit.SpanEndUT - unit.SpanStartUT;
+            int withLaps = 0;
             for (long c = 0; c < 40; c++)
             {
                 Assert.True(s.TryGetLadderLaunch(c, out LadderLaunch l));
-                rungs.Add(l.Rung);
-                Assert.Equal(0, l.Laps);
-                Assert.False(s.TryGetLaunchTiming(c, out _));
-                Assert.False(s.LaunchRetimesCoast(c));
-                for (double phase = 0.0; phase < unit.SpanEndUT - unit.SpanStartUT; phase += 911.0)
+                Assert.InRange(l.Laps, 0, 30);
+                Assert.Equal(l.Laps > 0, l.Rung == 2);
+                Assert.Equal(l.Laps > 0, s.TryGetLaunchTiming(c, out LaunchTimingEntry timing));
+                withLaps += l.Laps > 0 ? 1 : 0;
+                double extra = s.LadderExtraSeconds(c), hold = 7353.39 - unit.SpanStartUT;
+                Assert.InRange(extra - l.Laps * 1925.43, -1.0, 1.0);
+                for (double phase = 0.0; phase < span + extra; phase += 911.0)
                 {
                     GhostPlaybackLogic.SpanLoopFrame frame = GhostPlaybackLogic.ComputeScheduledSpanLoopFrame(
-                        l.LaunchUT + phase, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT - unit.SpanStartUT, s, null, 0.0);
-                    Assert.Equal(unit.SpanStartUT + phase, frame.LoopUT, 6);
-                    Assert.Equal(0.0, frame.CoastLeadSeconds);
+                        l.LaunchUT + phase, unit.PhaseAnchorUT, unit.SpanStartUT, span, s, null, 0.0);
+                    double lead = Math.Min(Math.Max(phase - hold, 0.0), extra);
+                    Assert.InRange(frame.LoopUT - unit.SpanStartUT - (phase - lead), -0.01, 0.01);
+                    Assert.InRange(frame.CoastLeadSeconds - (phase < hold + extra ? lead : 0.0), -0.01, 0.01);
+                    // The drawing's number is the clock's, for the tug on its coast.
+                    Assert.Equal(frame.CoastLeadSeconds, GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
+                        unit, l.LaunchUT + phase, frame.LoopUT, f.Committed[F.IndexOf(f, C.TugToB)]), 6);
                 }
             }
-            Assert.Contains((byte)4, rungs);
-            Assert.DoesNotContain((byte)2, rungs);
+            Assert.True(withLaps > 0);
+        }
 
+        // With the coast finder switched off the builder is left with the whole-lap coast, or none.
+        [Fact]
+        public void SwitchOff_NoDirectCoastIsLookedFor()
+        {
+            F.Loaded f = LoadDirect();
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f);
+            lines.Clear();
             var whole = new StationLadderCoast { PeriodSeconds = 1925.0, RecordedLaps = 2 };
             Assert.Null(Choose(false, f, unit, null));
             Assert.Same(whole, Choose(false, f, unit, whole));
+            Assert.DoesNotContain(lines, l => l.Contains("direct coast"));
         }
 
         [Fact]

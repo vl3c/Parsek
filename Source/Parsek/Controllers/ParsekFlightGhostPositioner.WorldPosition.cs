@@ -58,6 +58,9 @@ namespace Parsek
             if (traj == null)
                 return false;
 
+            // Read from the loop clock, never from the state's stamp: the far watch also asks with
+            // no state, and a hidden ghost's state carries none.
+            double coastLeadSeconds = ResolveQueryCoastLeadSeconds(index, traj, playbackUT);
             int cachedIndex = state != null ? state.playbackIndex : 0;
             if (GhostPlaybackEngine.ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
                     traj,
@@ -85,7 +88,7 @@ namespace Parsek
 
             if (!authoredGapHasShadow
                 && TryResolveOrbitTailWorldPosition(
-                    traj, playbackUT, index * 10000, out worldPos, state))
+                    traj, playbackUT, index * 10000, out worldPos, state, coastLeadSeconds))
             {
                 return true;
             }
@@ -173,7 +176,7 @@ namespace Parsek
                         // is drawn.
                         if (TryResolveCheckpointSectionOrbitPoint(
                                 index, sectionIdx, section, playbackUT,
-                                WorldPositionLoopTurnBack(state, playbackUT), traj.RecordingId,
+                                WorldPositionLoopTurnBack(state, playbackUT, coastLeadSeconds), traj.RecordingId,
                                 out _, out _, out CheckpointOrbitPoint checkpointOrbitPoint,
                                 queryRiderState: state))
                         {
@@ -229,7 +232,8 @@ namespace Parsek
 
             bool surfaceSkip = TrajectoryMath.IsSurfaceAtUT(traj.TrackSections, playbackUT);
             if (!surfaceSkip
-                && TryResolveOrbitWorldPosition(traj.OrbitSegments, playbackUT, index * 10000, out worldPos, state))
+                && TryResolveOrbitWorldPosition(
+                    traj.OrbitSegments, playbackUT, index * 10000, out worldPos, state, coastLeadSeconds))
             {
                 return true;
             }
@@ -254,6 +258,21 @@ namespace Parsek
                 return TryResolveSurfaceWorldPosition(traj.SurfacePos.Value, out worldPos);
 
             return false;
+        }
+
+        /// <summary>
+        /// The coast lead a position query of member <paramref name="index"/> at
+        /// <paramref name="playbackUT"/> reads its orbit with
+        /// (<see cref="GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds"/> on the live clock):
+        /// 0 unless the loop clock is held at that UT now.
+        /// </summary>
+        private double ResolveQueryCoastLeadSeconds(int index, IPlaybackTrajectory traj, double playbackUT)
+        {
+            GhostPlaybackLogic.LoopUnitSet units = host.cachedLoopUnits;
+            if (units == null || units.OwnerByIndex.Count == 0 || Planetarium.fetch == null)
+                return 0.0;
+            return GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
+                index, Planetarium.GetUniversalTime(), playbackUT, units, traj);
         }
 
         /// <summary>
@@ -294,15 +313,17 @@ namespace Parsek
         /// start station like the draw does (<see cref="GhostPlaybackLogic.BeginLoopTurnBackPlacement"/>),
         /// so the zone distance, the far-watch follow and the playback position read judge the
         /// ghost where it is drawn, not beside the live start station.</summary>
-        internal static LoopTurnBack WorldPositionLoopTurnBack(GhostPlaybackState state, double playbackUT)
+        internal static LoopTurnBack WorldPositionLoopTurnBack(
+            GhostPlaybackState state, double playbackUT, double coastLeadSeconds = 0.0)
         {
             if (state == null)
-                return default(LoopTurnBack);
+                return new LoopTurnBack { CoastLeadSeconds = coastLeadSeconds };
             LoopTurnBack turnBack = state.loopTurnBackBodies == null
                 || double.IsNaN(playbackUT) || double.IsInfinity(playbackUT)
                 ? default(LoopTurnBack)
                 : new LoopTurnBack(state.loopTurnBackLiveUT - playbackUT, state.loopTurnBackBodies);
             turnBack.StartStation = state.startStationPhase;
+            turnBack.CoastLeadSeconds = coastLeadSeconds;
             return turnBack;
         }
 

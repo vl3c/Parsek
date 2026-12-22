@@ -199,7 +199,7 @@ namespace Parsek
             CelestialBody body = orbit.referenceBody;
             if (body == null)
                 return;
-            Vector3d zupVelocity = orbit.getOrbitalVelocityAtUT(ut);
+            Vector3d zupVelocity = orbit.getOrbitalVelocityAtUT(activeLoopTurnBack.OrbitUT(ut));
             Vector3d ghostWorldPos = state.ghost.transform.position;
             // A planet-turned placement: the surface velocity is the unturned one turned with
             // it (a rigid turn about the spin axis commutes with the rotating-frame term).
@@ -371,7 +371,8 @@ namespace Parsek
                         Vector3 vel = Vector3.zero;
                         Orbit orbit;
                         bool hasOrbit = host.orbitCache.TryGetValue(cacheKey, out orbit);
-                        Vector3d zupVelocity = hasOrbit ? orbit.getOrbitalVelocityAtUT(targetUT) : Vector3d.zero;
+                        Vector3d zupVelocity = hasOrbit
+                            ? orbit.getOrbitalVelocityAtUT(activeLoopTurnBack.OrbitUT(targetUT)) : Vector3d.zero;
                         if (hasOrbit)
                             vel = zupVelocity;
                         Vector3d ghostWorldPos = ghost.transform.position;
@@ -436,10 +437,15 @@ namespace Parsek
                 return;
             }
 
+            // A direct hop's held coast is flown on round this orbit (LoopTurnBack.CoastLeadSeconds):
+            // the place, the velocity and the attitude frame are read at drawUT, while the segment,
+            // the coast run and the trace keep the recorded UT. A slide onto a predicted tail (drawn
+            // at the tail's start) never has a lead: only a closed recorded orbit takes one.
+            double drawUT = activeLoopTurnBack.OrbitUT(ut);
             Vector3d rawOrbitWorldPos;
             try
             {
-                rawOrbitWorldPos = orbit.getPositionAtUT(ut);
+                rawOrbitWorldPos = orbit.getPositionAtUT(drawUT);
             }
             catch (Exception ex)
             {
@@ -546,7 +552,7 @@ namespace Parsek
             Vector3d velocity;
             try
             {
-                velocity = orbit.getOrbitalVelocityAtUT(ut);
+                velocity = orbit.getOrbitalVelocityAtUT(drawUT);
             }
             catch
             {
@@ -565,7 +571,7 @@ namespace Parsek
 
             // The attitude is decoded in the conic's own (unturned) frame, then turned with it.
             var (ghostRot, boundaryWorldRot) = ParsekFlight.ComputeOrbitalRotation(
-                attitudeSegment, orbit, ut, velocity, planetTurn.Unapply(body.position, worldPos), body.position,
+                attitudeSegment, orbit, drawUT, velocity, planetTurn.Unapply(body.position, worldPos), body.position,
                 planetTurn.Active
                     ? TrajectoryMath.PureMultiply(TrajectoryMath.PureInverse(planetTurn.Rotation), ghost.transform.rotation)
                     : ghost.transform.rotation,
@@ -616,6 +622,7 @@ namespace Parsek
 
             lastOrbitPlacementTurn = planetTurn;
             lastOrbitPlacementCoast = coast;
+            LogCoastExtraLap(recordingId, ut, orbit, orbitAlt, worldPos);
             if (planetTurn.Active)
             {
                 // The Orbit re-apply re-evaluates the unturned conic; hold the turned pose in the
@@ -632,6 +639,7 @@ namespace Parsek
                 recordingId = recordingId,
                 orbitCacheKey = cacheKey,
                 orbitUT = ut,
+                orbitLeadSeconds = activeLoopTurnBack.CoastLeadSeconds,
                 orbitFrameRot = attitudeSegment.orbitalFrameRotation,
                 hasOrbitFrameRot = hasOfr,
                 orbitBody = body,
@@ -807,6 +815,7 @@ namespace Parsek
                 BodyName = hasBody ? body.bodyName : null,
                 BodyRelativePosition = hasBody ? targetPosition - body.position : targetPosition,
                 PlaybackUT = entry.mode == ParsekFlight.GhostPosMode.Orbit ? entry.orbitUT : entry.pointUT,
+                OrbitLeadSeconds = entry.orbitLeadSeconds,
                 Coast = entry.attitudeAligned ? entry.coast : default(GhostCoastPlacement),
             };
             return host.PlaybackHost.AttitudeSeams.ResolveLive(entry.ghost, frame);
@@ -1021,7 +1030,8 @@ namespace Parsek
             double targetUT,
             int orbitCacheBase,
             out Vector3d worldPos,
-            GhostPlaybackState riderState = null)
+            GhostPlaybackState riderState = null,
+            double coastLeadSeconds = 0.0)
         {
             worldPos = Vector3d.zero;
             if (!GhostPlaybackEngine.TryFindOrbitTailPlaybackSegment(
@@ -1044,7 +1054,7 @@ namespace Parsek
 
             GhostPlaybackLogic.TailPlanetTurn riderTurn =
                 ResolveQueryLandingRiderTurn(riderState, body, segment.bodyName, targetUT);
-            worldPos = riderTurn.Apply(body.position, orbit.getPositionAtUT(targetUT));
+            worldPos = riderTurn.Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));
             if (TryResolvePredictedOrbitTailContinuityOffset(
                     traj,
                     segment,
@@ -1111,7 +1121,7 @@ namespace Parsek
 
         bool TryResolveOrbitWorldPosition(
             List<OrbitSegment> segments, double targetUT, int orbitCacheBase, out Vector3d worldPos,
-            GhostPlaybackState riderState = null)
+            GhostPlaybackState riderState = null, double coastLeadSeconds = 0.0)
         {
             worldPos = Vector3d.zero;
             if (segments == null || segments.Count == 0)
@@ -1137,7 +1147,7 @@ namespace Parsek
                 try
                 {
                     worldPos = ResolveQueryLandingRiderTurn(riderState, body, seg.bodyName, targetUT)
-                        .Apply(body.position, orbit.getPositionAtUT(targetUT));
+                        .Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));
                     if (!ParsekFlight.IsFiniteVector3d(worldPos))
                         return false;
 

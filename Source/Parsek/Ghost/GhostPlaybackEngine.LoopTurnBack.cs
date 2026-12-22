@@ -22,6 +22,10 @@ namespace Parsek
         // first placement and the first distance query).
         private string landingRiderScopeBody;
         private double landingRiderScopeLiveUT = double.NaN;
+        // The entry's coast lead (UpdateUnitMemberPlayback): a ghost created during a hold (a
+        // load, a warp) takes it before its first placement, which would otherwise draw one
+        // frame up to a lap away.
+        private double coastLeadScopeSeconds;
 
         /// <summary>
         /// True when index <paramref name="i"/> replays on a loop clock this frame: a Mission
@@ -55,6 +59,7 @@ namespace Parsek
             // Every entry starts unstamped as a landing rider; TryUpdateLoopSyncedDebris stamps a
             // turned rider again once its parent clock has named the window.
             landingRiderScopeBody = null;
+            coastLeadScopeSeconds = 0.0;
 
             if (ghostStates.TryGetValue(i, out GhostPlaybackState primary))
             {
@@ -75,6 +80,18 @@ namespace Parsek
         {
             loopTurnBackScopeBodies = null;
             landingRiderScopeBody = null;
+            coastLeadScopeSeconds = 0.0;
+        }
+
+        /// <summary>
+        /// Opens the coast lead part of the entry's scope and stamps the entry's live primary
+        /// state with it.
+        /// </summary>
+        private void SetCoastLeadScope(GhostPlaybackState primary, double leadSeconds)
+        {
+            coastLeadScopeSeconds = leadSeconds;
+            if (primary != null)
+                primary.coastLeadSeconds = leadSeconds;
         }
 
         /// <summary>
@@ -94,6 +111,8 @@ namespace Parsek
         {
             GhostPlaybackLogic.StampLoopTurnBack(state, loopTurnBackScopeBodies, loopTurnBackScopeLiveUT);
             GhostPlaybackLogic.StampLandingTurnRider(state, landingRiderScopeBody, landingRiderScopeLiveUT);
+            if (state != null)
+                state.coastLeadSeconds = coastLeadScopeSeconds;
         }
     }
 }
