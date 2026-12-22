@@ -134,7 +134,7 @@ namespace Parsek
                             if (bodyFixedResolved && section.bodyFixedFrames.Count > 0)
                                 worldPos = TurnLoopWorldPositionBack(relativeTurnBack,
                                     section.bodyFixedFrames[0].bodyName, worldPos,
-                                    GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId));
+                                    GhostPlaybackLogic.TurnBackAnchorKey(section));
                             if (!bodyFixedResolved && skipRecordedRelativeResolverForAuthoredFrameGap)
                             {
                                 LogPlaybackWorldPositionParentAnchoredDebrisBodyFixedFailClosed(

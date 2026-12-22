@@ -62,6 +62,7 @@ if _LIB_DIR not in sys.path:
 import slots  # noqa: E402  (the shared slots contract: names, dirs, ports, lock paths)
 import leases  # noqa: E402  (the copy-lease contract: one thread owns one install copy)
 
+import krpcdocs  # noqa: E402  (run.py hides kRPC's doc XML for a boot; INSTALL undoes a leftover)
 import leaseio  # noqa: E402  (copy-lease file I/O, shared with run.py and tools/ksp_lease.py)
 
 # ---------------------------------------------------------------------------
@@ -833,6 +834,9 @@ def phase_download(ctx: ProvisionContext) -> None:
             if not ctx.dry_run:
                 abort(ctx, "Download", "EC-13", "pinned mod %s pin unusable" % opt_name)
                 return
+    if not _pinned_mods_coexist(ctx, "Download"):
+        return
+    pinned_mod_keys = {key for _name, key in provlib.profile_pinned_mods(ctx.profile)}
     for art in (provlib.pinned_release_artifacts(ctx.pins)
                 + provlib.pinned_mod_artifacts(ctx.pins, ctx.profile)):
         comp, url, sha, name = art.comp, art.url, art.sha256, art.name
@@ -887,9 +891,26 @@ def phase_download(ctx: ProvisionContext) -> None:
             return  # SF4: wrong layout -> abort, never cache/install this zip
         if decision.populate:
             _write_cache_entry(ctx, _artifact_cache_entry(ctx, sha), data)
+        if comp in pinned_mod_keys:
+            # INSTALL reads a pinned mod from the shared artifact cache only, so a second
+            # copy per worktree would just eat the disk (modded-parts pins about 0.9 GB).
+            continue
         os.makedirs(CACHE_DIR, exist_ok=True)
         with open(os.path.join(CACHE_DIR, os.path.basename(url)), "wb") as fh:
             fh.write(data)
+
+
+def _pinned_mods_coexist(ctx: ProvisionContext, phase: str) -> bool:
+    """Log every clash between this profile's pinned mods and whatever else fills its
+    GameData (``provlib.pinned_mod_conflicts``); a live run then aborts EC-13. True ==
+    nothing clashes, or a dry run (which only reports)."""
+    conflicts = provlib.pinned_mod_conflicts(ctx.pins, ctx.profile)
+    for line in conflicts:
+        log(ctx, "Error", phase, "pinned mod conflict: %s (EC-13)" % line)
+    if conflicts and not ctx.dry_run:
+        abort(ctx, phase, "EC-13", "pinned mods clash: %s" % "; ".join(conflicts))
+        return False
+    return True
 
 
 def phase_build_tt(ctx: ProvisionContext, resolved: Dict[str, str]) -> None:
@@ -1639,6 +1660,27 @@ def phase_manifest(ctx: ProvisionContext, resolved: Dict[str, str],
     return manifest
 
 
+def _verify_pinned_mods(ctx: ProvisionContext, manifest: Dict, drift) -> None:
+    """Re-hash each installed pinned-mod folder (or bare DLL) against the tree-hash INSTALL
+    recorded (same PluginData-pruned digest as the dev-sourced mods); ``drift(field,
+    expected, actual)`` takes each mismatch."""
+    for folder, rec in (manifest.get("pinnedMods", {}) or {}).items():
+        recorded = (rec or {}).get("treeHash")
+        if not recorded:
+            continue
+        modpath = os.path.join(ctx.instance_dir, "GameData", folder)
+        if not os.path.exists(modpath):
+            log(ctx, "Error", "Verify", "pinned mod %s MISSING from instance GameData" % folder)
+            drift("pinnedMods.%s" % folder, recorded, None)
+            continue
+        cur = _content_tree_hash(modpath, ctx)
+        match = cur == recorded
+        log(ctx, "Info" if match else "Error", "Verify",
+            "pinned mod %s content-hash %s manifest" % (folder, "==" if match else "!="))
+        if not match:
+            drift("pinnedMods.%s" % folder, recorded, cur)
+
+
 def phase_verify(ctx: ProvisionContext, manifest: Dict) -> bool:
     """Re-read the instance from scratch and cross-check the just-written manifest.
 
@@ -1815,23 +1857,7 @@ def phase_verify(ctx: ProvisionContext, manifest: Dict) -> bool:
             if not ok_base:
                 _drift("baseGameData.folders", base_rec.get("folders"), current[0])
 
-    # Pinned optional mods: re-hash each installed folder against the tree-hash INSTALL
-    # recorded (same PluginData-pruned digest as the dev-sourced mods).
-    for folder, rec in (manifest.get("pinnedMods", {}) or {}).items():
-        recorded = (rec or {}).get("treeHash")
-        if not recorded:
-            continue
-        modpath = os.path.join(ctx.instance_dir, "GameData", folder)
-        if not os.path.isdir(modpath):
-            log(ctx, "Error", "Verify", "pinned mod %s MISSING from instance GameData" % folder)
-            _drift("pinnedMods.%s" % folder, recorded, None)
-            continue
-        cur = _content_tree_hash(modpath, ctx)
-        match = cur == recorded
-        log(ctx, "Info" if match else "Error", "Verify",
-            "pinned mod %s content-hash %s manifest" % (folder, "==" if match else "!="))
-        if not match:
-            _drift("pinnedMods.%s" % folder, recorded, cur)
+    _verify_pinned_mods(ctx, manifest, _drift)
 
     # SF10: per-stack-component installed-file inventory diff. Re-scan each install
     # folder and diff it against the recorded inventory: a recorded file missing or
@@ -2476,18 +2502,41 @@ def _precheck_free_space(ctx: ProvisionContext) -> bool:
         if os.path.isdir(os.path.join(ctx.dev_install, "GameData", opt.get("name", ""))):
             copy_mods.append(opt.get("name", ""))
     est = _measure_copy_bytes(ctx, copy_mods)
+    # INSTALL unpacks the pinned mods onto the same volume; DOWNLOAD has already put
+    # their zips in the artifact cache, so their size is known here.
+    pinned = sum(_pinned_mod_unpacked_bytes(ctx, key) or 0
+                 for _name, key in provlib.profile_pinned_mods(ctx.profile))
+    est += pinned
     parent = os.path.dirname(os.path.abspath(ctx.instance_dir)) or ctx.instance_dir
     os.makedirs(parent, exist_ok=True)
     free = shutil.disk_usage(parent).free
     margin = provlib.free_space_margin_bytes(ctx.copy)
     if provlib.is_over_budget(est, free, margin):
         abort(ctx, "Clone", "EC-6",
-              "insufficient free space for slot %s: estimate=%d margin=%d free=%d"
-              % (ctx.slot, est, margin, free))
+              "insufficient free space for slot %s: estimate=%d (pinned mods %d) margin=%d free=%d"
+              % (ctx.slot, est, pinned, margin, free))
         return False
-    log(ctx, "Info", "Clone", "free-space pre-check slot=%s estimate=%d margin=%d free=%d OK"
-        % (ctx.slot, est, margin, free))
+    log(ctx, "Info", "Clone",
+        "free-space pre-check slot=%s estimate=%d (pinned mods %d) margin=%d free=%d OK"
+        % (ctx.slot, est, pinned, margin, free))
     return True
+
+
+def _pinned_mod_unpacked_bytes(ctx: ProvisionContext, key: str) -> Optional[int]:
+    """The bytes INSTALL will write for one pinned mod, read from its cached zip's own
+    directory; None when the zip is not cached or not readable (INSTALL judges that)."""
+    import zipfile
+    pin = ctx.pins.get(key, {}) or {}
+    entry = _artifact_cache_entry(ctx, pin.get("sha256"))
+    if entry is None or not os.path.isfile(entry):
+        return None
+    try:
+        with zipfile.ZipFile(entry) as zf:
+            sizes = {i.filename: i.file_size for i in zf.infolist()}
+    except (OSError, zipfile.BadZipFile):
+        return None
+    return sum(sizes[e] for e, _dest in provlib.plan_pinned_mod_install(
+        list(sizes), pin.get("gamedataFolders") or []))
 
 
 def _clone_mutable_surface(ctx: ProvisionContext) -> None:
@@ -2891,6 +2940,12 @@ def _install_stack(ctx: ProvisionContext, stack: Sequence[str]) -> None:
 
     # kRPC release zip -> GameData/kRPC/ (subtree as-is, GT-5).
     if "krpc" in stack:
+        # A runner killed mid-flight leaves kRPC's doc XML parked (run.py
+        # park_krpc_docs), which the inventory diff would read as drift.
+        restored = krpcdocs.restore(ctx.instance_dir)
+        if restored:
+            log(ctx, "Info", "Install", "kRPC docs restored files=%d (left parked by a run)"
+                % restored)
         recorded_map = _prior_component(ctx, "krpc").get("installedDlls", {}) or {}
         expected = provlib.installed_map_digest(recorded_map) if recorded_map else None
         current = provlib.installed_map_digest(
@@ -3006,13 +3061,18 @@ def _install_pinned_mods(ctx: ProvisionContext) -> None:
     instance GameData from the SHARED ARTIFACT CACHE entry named by its committed
     sha256. The entry is read once and re-hashed in memory on this use (DOWNLOAD already
     verified or populated it; nothing trusts that), so the bytes judged are the bytes
-    extracted. Every declared folder is scoped-deleted first (no stale file, and the
+    extracted. A declared entry the zip does not carry aborts before anything is deleted.
+    Every declared folder is scoped-deleted first (no stale file, and the
     mod's runtime PluginData from earlier flights is dropped) and always re-extracted:
-    the zips are small and the extraction is the proof. Records ``ctx.pinned_mods``."""
+    the extraction is the proof. A declared bare DLL lands directly in GameData.
+    Records ``ctx.pinned_mods``."""
     import io
     import zipfile
     status: Dict[str, Dict[str, object]] = {}
     ctx.pinned_mods = status  # type: ignore[attr-defined]
+    if not _pinned_mods_coexist(ctx, "Install"):
+        return
+    dry_run_bytes: List[int] = []
     for name, key in provlib.profile_pinned_mods(ctx.profile):
         pin = ctx.pins.get(key, {}) or {}
         reason = provlib.validate_pinned_mod_pin(key, pin)
@@ -3022,10 +3082,15 @@ def _install_pinned_mods(ctx: ProvisionContext) -> None:
         folders = list(pin.get("gamedataFolders") or [])
         sha = str(pin.get("sha256") or "").strip().lower()
         if ctx.dry_run:
+            size = _pinned_mod_unpacked_bytes(ctx, key)
+            if size is not None:
+                dry_run_bytes.append(size)
             log(ctx, "Info", "Install",
                 "would extract pinned mod %s (pin=%s version=%s sha256=%s) from the artifact "
-                "cache into %s" % (name, key, pin.get("version"), sha,
-                                   ", ".join("GameData/%s" % f for f in folders)))
+                "cache into %s, unpacked bytes=%s"
+                % (name, key, pin.get("version"), sha,
+                   ", ".join("GameData/%s" % f for f in folders),
+                   "unknown (zip not cached)" if size is None else size))
             continue
         entry = _artifact_cache_entry(ctx, sha)
         data: Optional[bytes] = None
@@ -3046,6 +3111,15 @@ def _install_pinned_mods(ctx: ProvisionContext) -> None:
                   % (name, "does not hash to the pin" if data is not None else "absent"))
             return
         gd_instance = os.path.join(ctx.instance_dir, "GameData")
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            names = zf.namelist()
+        plan = provlib.plan_pinned_mod_install(names, folders)
+        missing = provlib.pinned_mod_missing_entries(plan, folders)
+        if missing:
+            abort(ctx, "Install", "EC-3", "pinned mod %s: zip carries nothing for the declared %s "
+                  "(it holds: %s)" % (name, ",".join(missing), ", ".join(sorted(
+                      {"/".join(n.replace("\\", "/").split("/")[:2]) for n in names})[:20])))
+            return
         for folder in folders:
             dst = os.path.join(gd_instance, folder)
             if os.path.isdir(dst) and not _scoped_delete_instance_subtree(ctx, dst):
@@ -3054,7 +3128,6 @@ def _install_pinned_mods(ctx: ProvisionContext) -> None:
                 return
         written: List[str] = []
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
-            plan = provlib.plan_pinned_mod_install(zf.namelist(), folders)
             for zentry, dest_rel in plan:
                 if provlib.gamedata_dest_escapes(dest_rel):
                     abort(ctx, "Install", "EC-3",
@@ -3066,18 +3139,16 @@ def _install_pinned_mods(ctx: ProvisionContext) -> None:
                 with zf.open(zentry) as src, open(_long(dest_abs), "wb") as out:
                     out.write(src.read())
                 written.append(dest_rel)
-        if not written:
-            abort(ctx, "Install", "EC-3", "pinned mod %s: zip carries none of the declared folders %s"
-                  % (name, ",".join(folders)))
-            return
         for folder in folders:
-            dst = os.path.join(gd_instance, folder)
-            tree = _content_tree_hash(dst, ctx) if os.path.isdir(dst) else None
+            tree = _content_tree_hash(os.path.join(gd_instance, folder), ctx)
             status[folder] = {"pin": key, "version": pin.get("version"), "sha256": sha,
                               "treeHash": tree}
             log(ctx, "Info", "Install", "pinned mod %s installed GameData/%s tree-hash=%s (files=%d)"
                 % (name, folder, tree,
-                   sum(1 for w in written if w.startswith("GameData/%s/" % folder))))
+                   sum(1 for w in written if w.split("/")[1] == folder)))
+    if dry_run_bytes:
+        log(ctx, "Info", "Install", "pinned mods unpacked bytes=%d over %d cached zip(s)"
+            % (sum(dry_run_bytes), len(dry_run_bytes)))
 
 
 def _krpc_settings_path(ctx: ProvisionContext) -> str:

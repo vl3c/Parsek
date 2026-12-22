@@ -994,7 +994,7 @@ namespace Parsek.Tests
             => File.ReadAllText(Path.Combine(RepoRoot(), "Source", "Parsek", "Ghost", file));
 
         private static string StripLineComments(string src)
-            => Regex.Replace(src, @"//[^\r\n]*", "");
+            => SourceScanText.StripCSharpComments(src);
 
         [Fact]
         public void SourceGate_SplashRunsBeforeThePartEventsInApplyFrameVisuals()

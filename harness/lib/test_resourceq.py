@@ -12,12 +12,8 @@ import struct
 import unittest
 import zlib
 
-try:
-    import tomllib
-except ImportError:  # pragma: no cover - python < 3.11
-    tomllib = None
-
 import resourceq as q
+from _fixture_corpus import load_toml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HARNESS = os.path.dirname(HERE)
@@ -119,7 +115,6 @@ class WindowConservationTests(unittest.TestCase):
                     self.assertAlmostEqual(w[block][name][0], totals[name][0], places=6)
 
 
-@unittest.skipIf(tomllib is None, "tomllib needs python 3.11")
 class Rc1SpecPinsTests(unittest.TestCase):
     """RC-1's numbers come from the fixture, never from a hand: the summed expectation is
     the pair's total at DOCK time (conservation), and each per-vessel pin is that tip's end
@@ -127,8 +122,7 @@ class Rc1SpecPinsTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        with open(RC1_SPEC, "rb") as fh:
-            cls.spec = tomllib.load(fh)
+        cls.spec = load_toml(RC1_SPEC)
         cls.window = q.read_route_windows(_read_sfs())[0]
         cls.reads = [s for s in cls.spec["driver"]["steps"]
                      if s.get("cmd") == "ReadVesselResources"]

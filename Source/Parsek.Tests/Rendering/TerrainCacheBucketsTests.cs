@@ -47,8 +47,8 @@ namespace Parsek.Tests.Rendering
         [Fact]
         public void ComputeBucketIndex_PositiveLatLon_TruncatesToBucketSize()
         {
-            // BucketDegrees = 0.001; expected bucket index = floor(lat/0.001).
-            (int latIdx, int lonIdx) = TerrainCacheBuckets.ComputeBucketIndex(0.0015, 0.0025);
+            // BucketDegrees = 0.00001; expected bucket index = floor(lat/0.00001).
+            (int latIdx, int lonIdx) = TerrainCacheBuckets.ComputeBucketIndex(0.000015, 0.000025);
             Assert.Equal(1, latIdx);
             Assert.Equal(2, lonIdx);
         }
@@ -56,17 +56,17 @@ namespace Parsek.Tests.Rendering
         [Fact]
         public void ComputeBucketIndex_NegativeLat_FloorsTowardsNegativeInfinity()
         {
-            // -0.0005 / 0.001 = -0.5 → floor(-0.5) = -1 (continuous boundary).
-            (int latIdx, _) = TerrainCacheBuckets.ComputeBucketIndex(-0.0005, 0.0);
+            // -0.000005 / 0.00001 = -0.5, floor(-0.5) = -1 (continuous boundary).
+            (int latIdx, _) = TerrainCacheBuckets.ComputeBucketIndex(-0.000005, 0.0);
             Assert.Equal(-1, latIdx);
         }
 
         [Fact]
         public void ComputeBucketIndex_AdjacentLats_SameBucket()
         {
-            // 0.0010 and 0.0019 both fall in bucket index 1.
-            (int latA, _) = TerrainCacheBuckets.ComputeBucketIndex(0.0010, 0.0);
-            (int latB, _) = TerrainCacheBuckets.ComputeBucketIndex(0.0019, 0.0);
+            // 0.000011 and 0.000019 both fall in bucket index 1.
+            (int latA, _) = TerrainCacheBuckets.ComputeBucketIndex(0.000011, 0.0);
+            (int latB, _) = TerrainCacheBuckets.ComputeBucketIndex(0.000019, 0.0);
             Assert.Equal(latA, latB);
         }
 
@@ -99,14 +99,78 @@ namespace Parsek.Tests.Rendering
                 return 200.0;
             };
 
-            // Two calls within the same 0.001° × 0.001° bucket.
-            double a = TerrainCacheBuckets.GetCachedSurfaceHeight(fakeKerbin, 0.5000, 1.0000);
-            double b = TerrainCacheBuckets.GetCachedSurfaceHeight(fakeKerbin, 0.5005, 1.0007);
+            // Two calls within the same 0.00001 x 0.00001 degree bucket.
+            double a = TerrainCacheBuckets.GetCachedSurfaceHeight(fakeKerbin, 0.500002, 1.000002);
+            double b = TerrainCacheBuckets.GetCachedSurfaceHeight(fakeKerbin, 0.500007, 1.000008);
 
             Assert.Equal(200.0, a);
             Assert.Equal(200.0, b);
             Assert.Equal(1, resolverCalls);
             Assert.Equal(1, TerrainCacheBuckets.CachedBucketCount);
+        }
+
+        // catches: a bucket wide enough to hold two different ground heights (todo
+        // REWATCH-LANDER-GHOST-FLOATS). A lander touched down on Duna at 0.254241, 9.115887
+        // (PQS 3360.63 m) and slid downhill inside the old 0.001 deg bucket; where its next
+        // piece starts the ground is 3360.15 m, its root records 4.285 m above it, and the
+        // height kept from the touchdown drew it 0.48 m up. The clearance is above the
+        // grounded snap's limit, so nothing else corrects it. Mirror: moving uphill in one
+        // bucket drew it as far into the ground.
+        [Theory]
+        [InlineData(3360.63, 3360.15)]
+        [InlineData(3360.15, 3360.63)]
+        public void EffectiveAltitude_LanderSlidAFewMetres_DrawnAtItsOwnGround(
+            double heightAtTouchdown, double heightNow)
+        {
+            const double clearance = 4.285;
+            const double lonTouchdown = 9.115887;
+            const double lonNow = 9.115084;
+            const double lat = 0.254241;
+            TerrainCacheBuckets.TerrainResolverForTesting = (name, la, lo) =>
+                lo > 9.1155 ? heightAtTouchdown : heightNow;
+
+            double atTouchdown = ParsekFlight.ResolvePhase7EffectiveAltitude(
+                fakeKerbin, lat, lonTouchdown, heightAtTouchdown + clearance, clearance, ReferenceFrame.Absolute);
+            double now = ParsekFlight.ResolvePhase7EffectiveAltitude(
+                fakeKerbin, lat, lonNow, heightNow + clearance, clearance, ReferenceFrame.Absolute);
+
+            Assert.Equal(heightAtTouchdown + clearance, atTouchdown, 9);
+            Assert.Equal(heightNow + clearance, now, 9);
+            Assert.True(double.IsNaN(ParsekFlight.ResolveGroundedGhostSnapAltitude(heightNow, 0.5, clearance)));
+        }
+
+        // The recorded height is kept whatever the clearance: a rover, a kerbal in a jump or on
+        // a jetpack, one standing on a ship, a boat over the sea floor.
+        [Theory]
+        [InlineData(1.2)]
+        [InlineData(2.4)]
+        [InlineData(18.0)]
+        [InlineData(140.0)]
+        [InlineData(-1.6)]
+        public void EffectiveAltitude_UnchangedTerrain_EqualsTheRecordedAltitude(double clearance)
+        {
+            TerrainCacheBuckets.TerrainResolverForTesting = (name, la, lo) => 100.0 + lo * 500.0;
+            for (int i = 0; i < 20; i++)
+            {
+                double lon = 9.1150 + i * 0.00005;
+                double recorded = 100.0 + lon * 500.0 + clearance;
+                Assert.Equal(recorded, ParsekFlight.ResolvePhase7EffectiveAltitude(
+                    fakeKerbin, 0.25, lon, recorded, clearance, ReferenceFrame.Absolute), 6);
+            }
+        }
+
+        // The points either side of the playback head are asked for again every frame.
+        [Fact]
+        public void GetCachedSurfaceHeight_SamePointEveryFrame_ResolvesOnce()
+        {
+            int resolverCalls = 0;
+            TerrainCacheBuckets.TerrainResolverForTesting = (name, la, lo) => { resolverCalls++; return 7.0; };
+            for (int frame = 0; frame < 600; frame++)
+            {
+                TerrainCacheBuckets.GetCachedSurfaceHeight(fakeKerbin, 0.254241, 9.115887);
+                TerrainCacheBuckets.GetCachedSurfaceHeight(fakeKerbin, 0.254243, 9.115901);
+            }
+            Assert.Equal(2, resolverCalls);
         }
 
         [Fact]
@@ -272,7 +336,7 @@ namespace Parsek.Tests.Rendering
         {
             Assert.True(TerrainCacheBuckets.MaxCachedBuckets >= 100_000,
                 "Default cap must be at least 100k buckets to accommodate long surface drives");
-            Assert.Equal(0.001, TerrainCacheBuckets.BucketDegrees);
+            Assert.Equal(0.00001, TerrainCacheBuckets.BucketDegrees);
             // Default cap matches the constant before any test-seam override.
             Assert.Equal(TerrainCacheBuckets.MaxCachedBuckets, TerrainCacheBuckets.CapForTesting);
         }
@@ -296,7 +360,7 @@ namespace Parsek.Tests.Rendering
             };
 
             // Insert 5 distinct buckets — each lat/lon pair lands in a fresh
-            // bucket index because they're > 0.001° apart.
+            // bucket index because they're 0.1 deg apart.
             double[] heights = new double[5];
             for (int i = 0; i < 5; i++)
             {

@@ -237,7 +237,7 @@ namespace Parsek.Tests
             var keys = new List<string>();
             foreach (string f in files)
             {
-                string text = SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", f));
+                string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", f)));
                 int at = 0;
                 while ((at = text.IndexOf(anchor, at, StringComparison.Ordinal)) >= 0)
                 {

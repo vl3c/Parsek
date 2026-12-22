@@ -79,7 +79,8 @@ delivers the plan's daily cadence.
   RESERVED for M-B1 and rejected by v1 spec validation.
 - **Automation instance**: a provisioned KSP directory (M-A6), one of the
   profiles in `hlib.INSTANCE_PROFILES` (`stock-minimal`, `modded-compat`,
-  `stock-tree`, `modded-restock`, `c1-career`, `steam-mirror`, `modded-realchute`), carrying a
+  `stock-tree`, `modded-restock`, `c1-career`, `steam-mirror`, `modded-realchute`, `modded-parts`,
+  `modded-planets`), carrying a
   `provision-manifest.json` the harness admits against.
 - **Admission**: the pre-launch gate that compares the instance's provision
   manifest against the pins the harness expects (reusing the M-A6 pure
@@ -1206,13 +1207,23 @@ ours stops the selection `INVALID(slot-locked)`.
 
 **kRPC ports, stamped.** Ports are derived, never parsed: profile base
 (stock-minimal 50000, stock-tree 50020, modded-compat 50040, modded-restock
-50060, c1-career 50080, steam-mirror 50100, modded-realchute 50120) + `2*(k-1)` for RPC, + 1 for the stream. Before EVERY launch, serial or slot, run.py writes the
+50060, c1-career 50080, steam-mirror 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160) + `2*(k-1)` for RPC, + 1 for the stream. Before EVERY launch, serial or slot, run.py writes the
 golden kRPC settings with the instance's slot ports (`provlib.stamp_krpc_settings`,
 the bytes provisioning stamps; written only when they differ) and passes the
 same ports to the mission. It then refuses `INVALID(port-busy)` when either
 port already accepts a TCP connection on 127.0.0.1: a mission would otherwise
 drive whatever listens there, another copy's KSP included. An instance dir that
 is not a slot name (a test's `--instance-dir`) keeps 50000/50001.
+
+**kRPC documentation, hidden for the boot.** kRPC v0.5.4 looks up a doc string
+for every procedure by walking its whole `KRPC*.xml` again, so its service scan
+at the main menu took a mean 4.6 s of every boot (539 stock-minimal boots,
+December 2026; the scan alone, on the pinned release under mono: 8.1 s with the
+XML, 0.3 s without, the same 9 services). run.py renames `GameData/kRPC/KRPC*.xml`
+to `*.xml.parked` right before the launch and back in the attempt's teardown
+(`harness/lib/krpcdocs.py`); neither ever raises. They go back because VERIFY
+inventories that folder: files a killed runner left parked are restored by the
+next attempt's teardown or by the next provision's INSTALL.
 
 **Process scoping.** The zombie preflight and the wait for a killed
 predecessor stay COARSE in a serial run (any `KSP_x64.exe` refuses

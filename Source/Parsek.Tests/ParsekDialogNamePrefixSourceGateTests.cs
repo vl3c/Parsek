@@ -55,7 +55,7 @@ namespace Parsek.Tests
             var sites = new List<DialogSite>();
             foreach (string path in EnumerateSourceFiles(sourceRoot))
             {
-                string text = File.ReadAllText(path);
+                string text = SourceTextCache.ReadAllText(path);
                 foreach (DialogSite site in FindDialogSites(text))
                 {
                     sites.Add(new DialogSite
@@ -103,7 +103,7 @@ namespace Parsek.Tests
             string path = Path.Combine(ResolveRepoRoot(), "Source", "Parsek", "Patches",
                                        "GhostVesselLoadPatch.cs");
             Assert.True(File.Exists(path), "ghost icon menu spawn site moved: " + path);
-            List<DialogSite> sites = FindDialogSites(File.ReadAllText(path));
+            List<DialogSite> sites = FindDialogSites(SourceTextCache.ReadAllText(path));
             Assert.Single(sites);
             Assert.Equal("ParsekGhostIconMenu", sites[0].Name);
             Assert.True(TestCommandUiDialog.IsParsekDialogName(sites[0].Name));
@@ -219,6 +219,7 @@ namespace Parsek.Tests
 
         internal static List<DialogSite> FindDialogSites(string text)
         {
+            if (!SourceScanText.HoldsAny(text, "MultiOptionDialog(")) return new List<DialogSite>();
             string code = StripComments(text);
             Dictionary<string, string> consts = ParseStringConstants(code);
             var sites = new List<DialogSite>();

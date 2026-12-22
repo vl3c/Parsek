@@ -142,5 +142,56 @@ namespace Parsek.Tests
             Assert.Equal("true", Val(TestCommandFlushAndQuit.BuildPayload(true), "saved"));
             Assert.Equal("false", Val(TestCommandFlushAndQuit.BuildPayload(false), "saved"));
         }
+
+        // catches: a typo in stay=, or an empty value, turning into a quit (or a stay).
+        [Theory]
+        [InlineData(null, true, (int)FlushStayMode.Quit)]
+        [InlineData("flush", true, (int)FlushStayMode.Flush)]
+        [InlineData("menu", true, (int)FlushStayMode.Menu)]
+        [InlineData("", false, (int)FlushStayMode.Quit)]
+        [InlineData("Menu", false, (int)FlushStayMode.Quit)]
+        [InlineData("true", false, (int)FlushStayMode.Quit)]
+        public void TryParseStay_AbsentQuitsAndUnknownIsRefused(string raw, bool ok, int mode)
+        {
+            Assert.Equal(ok, TestCommandFlushAndQuit.TryParseStay(raw, out FlushStayMode parsed));
+            Assert.Equal((FlushStayMode)mode, parsed);
+        }
+
+        // catches: the read cursor resetting in an ordinary run (a truncated command file
+        // there must stay unread), or a shared boot replaying the finished lane's file.
+        [Theory]
+        [InlineData(false, 0, 500, false)]
+        [InlineData(true, 500, 500, false)]
+        [InlineData(true, 501, 500, false)]
+        [InlineData(true, 0, 500, true)]
+        [InlineData(true, 120, 500, true)]
+        [InlineData(true, 0, 0, false)]
+        public void ChannelRestarted_OnlyWhenArmedAndShorterThanTheCursor(
+            bool armed, long length, long offset, bool expected)
+        {
+            Assert.Equal(expected, TestCommandFlushAndQuit.ChannelRestarted(armed, length, offset));
+        }
+
+        // catches: a lane of a shared boot losing a line because an earlier lane printed the
+        // same rate-limit key inside the window.
+        [Fact]
+        public void ResetRateLimits_LetsTheNextLinePrintAgain()
+        {
+            var lines = new List<string>();
+            try
+            {
+                ParsekLog.ResetTestOverrides();
+                ParsekLog.TestSinkForTesting = l => lines.Add(l);
+                ParsekLog.ClockOverrideForTesting = () => 100.0;
+                ParsekLog.InfoRateLimited("SharedBoot", "k", "first");
+                ParsekLog.InfoRateLimited("SharedBoot", "k", "held");
+                ParsekLog.ResetRateLimits();
+                ParsekLog.InfoRateLimited("SharedBoot", "k", "again");
+            }
+            finally { ParsekLog.ResetTestOverrides(); }
+            Assert.Contains(lines, l => l.Contains("first"));
+            Assert.DoesNotContain(lines, l => l.Contains("held"));
+            Assert.Contains(lines, l => l.Contains("again"));
+        }
     }
 }

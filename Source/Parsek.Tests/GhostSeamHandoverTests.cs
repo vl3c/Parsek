@@ -245,7 +245,8 @@ namespace Parsek.Tests
                 ParsekLog.SuppressLogging = true;
                 foreach (string dir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
                 {
-                    if (!SplitRuleV4Phase0Tests.Load(dir, 0)) continue;
+                    // The snapshots are compared whole, so with their parts.
+                    if (!SplitRuleV4Phase0Tests.Load(dir, 0, withoutParts: false)) continue;
                     foreach (Recording rec in RecordingStore.CommittedRecordings)
                     {
                         Recording pred = RecordingChainQueries.GetChainPredecessor(rec);
@@ -261,7 +262,8 @@ namespace Parsek.Tests
             }
             finally { OptimizerRepeatPassSweepTests.Reset(); }
             string found = string.Join(" ", counts.Select(c => c.Key + "=" + c.Value));
-            Assert.True(found == "none=58 predecessor-has-ending=6 time-gap=2 time-overlap=2", found);
+            // moho2-landing-stock adds six handing-over seams (58 before it), duna-direct-landing-recorded five.
+            Assert.True(found == "none=69 predecessor-has-ending=6 time-gap=2 time-overlap=2", found);
         }
 
         // ---- the transfer in the engine ----
@@ -702,7 +704,7 @@ namespace Parsek.Tests
         public void Wiring()
         {
             string root = OptimizerRepeatPassSweepTests.RepoRoot();
-            Func<string, string> read = f => SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", f)).Replace("\r\n", "\n");
+            Func<string, string> read = f => SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", f))).Replace("\r\n", "\n");
             string visuals = read("Ghost/GhostPlaybackEngine.GhostVisuals.cs");
             int attempt = visuals.IndexOf("if (forceImmediateBuild && state.spawnedAtChainSeam && state.pendingVisualBuild == null\n"
                 + "                && TryHandOverSeamGhost(index, traj, state, playbackUT))", StringComparison.Ordinal);

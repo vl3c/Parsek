@@ -621,51 +621,105 @@ namespace Parsek
 
         // ------------------------------------------------------------------ Kepler
 
-        /// <summary>The position of a conic around a body of gravitational parameter
-        /// <paramref name="mu"/> at <paramref name="ut"/>, in the conic's own inertial frame
-        /// (the same frame for every conic in the recorder's convention).</summary>
-        internal static bool PositionAt(Conic c, double ut, double mu, out double x, out double y, out double z)
+        /// <summary>The motion of a conic around a body: its positions in the conic's own inertial
+        /// frame (the same frame for every conic in the recorder's convention). Every term that does
+        /// not depend on time is already computed, for the
+        /// encounter test's thousands of steps. Each stored term is a whole left-to-right prefix or
+        /// parenthesis of the original expression, so a position is the same to the last bit: the
+        /// split rule version 4 reads it, and committed rows were cut by it.</summary>
+        internal struct ConicMotion
         {
-            x = y = z = double.NaN;
-            if (!c.Valid || double.IsNaN(mu) || mu <= 0) return false;
-            double a = c.Sma, e = c.Ecc;
-            double absA = Math.Abs(a);
-            double n = Math.Sqrt(mu / (absA * absA * absA));
-            double m = c.MeanAnomalyAtEpoch + n * (ut - c.Epoch);
-            if (double.IsNaN(m) || double.IsInfinity(m)) return false;
-            double px, py;
-            if (e < 1)
+            private readonly bool valid;
+            private readonly double a, e, absA, n, m0, epoch, minor;
+            private readonly double xx, xy, yx, yy, zx, zy;
+
+            internal ConicMotion(Conic c, double mu)
             {
-                m %= 2 * Math.PI;
-                double E = e > 0.8 ? Math.PI : m;
-                for (int k = 0; k < 50; k++)
-                {
-                    double d = (E - e * Math.Sin(E) - m) / (1 - e * Math.Cos(E));
-                    E -= d;
-                    if (Math.Abs(d) < 1e-12) break;
-                }
-                px = a * (Math.Cos(E) - e);
-                py = a * Math.Sqrt(1 - e * e) * Math.Sin(E);
+                this = default(ConicMotion);
+                valid = c.Valid && !double.IsNaN(mu) && mu > 0;
+                if (!valid) return;
+                a = c.Sma;
+                e = c.Ecc;
+                absA = Math.Abs(a);
+                n = Math.Sqrt(mu / (absA * absA * absA));
+                m0 = c.MeanAnomalyAtEpoch;
+                epoch = c.Epoch;
+                minor = e < 1 ? a * Math.Sqrt(1 - e * e) : absA * Math.Sqrt(e * e - 1);
+                double deg = Math.PI / 180.0;
+                double O = c.Lan * deg, w = c.ArgPe * deg, inc = c.Inc * deg;
+                double cO = Math.Cos(O), sO = Math.Sin(O), cw = Math.Cos(w), sw = Math.Sin(w), ci = Math.Cos(inc), si = Math.Sin(inc);
+                xx = cO * cw - sO * sw * ci;
+                xy = -cO * sw - sO * cw * ci;
+                yx = sO * cw + cO * sw * ci;
+                yy = -sO * sw + cO * cw * ci;
+                zx = sw * si;
+                zy = cw * si;
             }
-            else
+
+            internal bool At(double ut, out double x, out double y, out double z)
             {
-                double H = Math.Log(2 * Math.Abs(m) / e + 1.8) * Math.Sign(m == 0 ? 1 : m);
-                for (int k = 0; k < 80; k++)
+                x = y = z = double.NaN;
+                if (!valid) return false;
+                double m = m0 + n * (ut - epoch);
+                if (double.IsNaN(m) || double.IsInfinity(m)) return false;
+                double px, py;
+                if (e < 1)
                 {
-                    double d = (e * Math.Sinh(H) - H - m) / (e * Math.Cosh(H) - 1);
-                    H -= d;
-                    if (Math.Abs(d) < 1e-12) break;
+                    m %= 2 * Math.PI;
+                    double E = e > 0.8 ? Math.PI : m;
+                    for (int k = 0; k < 50; k++)
+                    {
+                        double d = (E - e * Math.Sin(E) - m) / (1 - e * Math.Cos(E));
+                        E -= d;
+                        if (Math.Abs(d) < 1e-12) break;
+                    }
+                    px = a * (Math.Cos(E) - e);
+                    py = minor * Math.Sin(E);
                 }
-                px = absA * (e - Math.Cosh(H));
-                py = absA * Math.Sqrt(e * e - 1) * Math.Sinh(H);
+                else
+                {
+                    double H = Math.Log(2 * Math.Abs(m) / e + 1.8) * Math.Sign(m == 0 ? 1 : m);
+                    for (int k = 0; k < 80; k++)
+                    {
+                        double d = (e * Math.Sinh(H) - H - m) / (e * Math.Cosh(H) - 1);
+                        H -= d;
+                        if (Math.Abs(d) < 1e-12) break;
+                    }
+                    px = absA * (e - Math.Cosh(H));
+                    py = minor * Math.Sinh(H);
+                }
+                x = xx * px + xy * py;
+                y = yx * px + yy * py;
+                z = zx * px + zy * py;
+                return !double.IsNaN(x) && !double.IsNaN(y) && !double.IsNaN(z);
             }
-            double deg = Math.PI / 180.0;
-            double O = c.Lan * deg, w = c.ArgPe * deg, inc = c.Inc * deg;
-            double cO = Math.Cos(O), sO = Math.Sin(O), cw = Math.Cos(w), sw = Math.Sin(w), ci = Math.Cos(inc), si = Math.Sin(inc);
-            x = (cO * cw - sO * sw * ci) * px + (-cO * sw - sO * cw * ci) * py;
-            y = (sO * cw + cO * sw * ci) * px + (-sO * sw + cO * cw * ci) * py;
-            z = (sw * si) * px + (cw * si) * py;
-            return !double.IsNaN(x) && !double.IsNaN(y) && !double.IsNaN(z);
+        }
+
+        private static bool AnyInReach(List<EncounterChild> children, double nearest, double farthest)
+        {
+            foreach (EncounterChild k in children)
+                if (!(farthest < k.Near || nearest > k.Far)) return true;
+            return false;
+        }
+
+        /// <summary>A child body in the encounter test: its motion, and the band of distances from
+        /// the parent outside which nothing can be inside its SOI (its own distance range widened by
+        /// the SOI radius and a millionth, far above the rounding of a position).</summary>
+        private struct EncounterChild
+        {
+            internal string Name;
+            internal double SoiRadius, Near, Far;
+            internal ConicMotion Motion;
+
+            internal EncounterChild(Body k, double mu)
+            {
+                Name = k.Name;
+                SoiRadius = k.SoiRadius;
+                double margin = 1e-6 * k.Sma;
+                Near = k.Sma * (1 - k.Ecc) - k.SoiRadius - margin;
+                Far = k.Sma * (1 + k.Ecc) + k.SoiRadius + margin;
+                Motion = new ConicMotion(BodyConic(k), mu);
+            }
         }
 
         internal static Conic BodyConic(Body b) => new Conic
@@ -701,19 +755,26 @@ namespace Parsek
             double horizon = closed ? Period(c, mu)
                 : EscapeHorizonSeconds * (body.Name == "Sun" ? SunHorizonFactor : 1.0);
             if (double.IsNaN(horizon) || horizon <= 0) return false;
-            var children = new List<Body>();
+            var children = new List<EncounterChild>();
             foreach (Body k in ChildrenOf(body.Name))
-                if (!string.Equals(k.Name, exclude, StringComparison.Ordinal)) children.Add(k);
+                if (!string.Equals(k.Name, exclude, StringComparison.Ordinal)) children.Add(new EncounterChild(k, mu));
+            var motion = new ConicMotion(c, mu);
             double step = horizon / EncounterSteps;
-            for (int i = 0; i <= EncounterSteps; i++)
+            // A closed coast whose whole distance range lies outside every child's band meets none,
+            // so no step has anything to test. Up to eccentricity 0.8 a position cannot fail between
+            // two that succeed (the anomaly is linear in time and the solve stays finite).
+            bool nothingInReach = closed && c.Ecc <= 0.8 && !AnyInReach(children, c.PeriapsisRadius, c.ApoapsisRadius)
+                && motion.At(fromUT, out _, out _, out _) && motion.At(fromUT + horizon, out _, out _, out _);
+            for (int i = 0; i <= EncounterSteps && !nothingInReach; i++)
             {
                 double t = fromUT + i * step;
-                if (!PositionAt(c, t, mu, out double x, out double y, out double z)) return false;
+                if (!motion.At(t, out double x, out double y, out double z)) return false;
                 double r = Math.Sqrt(x * x + y * y + z * z);
                 if (r > body.SoiRadius) break;
-                foreach (Body k in children)
+                foreach (EncounterChild k in children)
                 {
-                    if (!PositionAt(BodyConic(k), t, mu, out double kx, out double ky, out double kz)) continue;
+                    if (r < k.Near || r > k.Far) continue;
+                    if (!k.Motion.At(t, out double kx, out double ky, out double kz)) continue;
                     double dx = x - kx, dy = y - ky, dz = z - kz;
                     if (Math.Sqrt(dx * dx + dy * dy + dz * dz) < k.SoiRadius)
                     {

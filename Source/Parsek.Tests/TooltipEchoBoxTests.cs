@@ -104,8 +104,8 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string src = File.ReadAllText(Path.Combine(
-                root, "Source", "Parsek", "UI", "TooltipEchoBox.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                root, "Source", "Parsek", "UI", "TooltipEchoBox.cs")));
             return Regex.Replace(src, @"//[^\n]*", "").Replace("\r\n", "\n");
         }
 
@@ -130,8 +130,8 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string src = File.ReadAllText(Path.Combine(
-                root, "Source", "Parsek", "UI", "TooltipEchoBox.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                root, "Source", "Parsek", "UI", "TooltipEchoBox.cs")));
             src = Regex.Replace(src, @"//[^\n]*", "");
 
             int start = src.IndexOf("internal void Draw(", StringComparison.Ordinal);

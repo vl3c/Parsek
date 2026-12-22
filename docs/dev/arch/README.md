@@ -17,6 +17,7 @@ Everything lives in `scripts/arch/`:
 | `test_archview.py` | Unit tests plus a smoke test over the real `Source/Parsek` tree. |
 | `layers.py`, `layer_pins.toml`, `test_semantic_layers.py` | The declared layers: the backward / lateral split, the per-pair ratchet and its machine-written pins, the forbidden-edge gates (see "Declared layers"). |
 | `logtags.py`, `log_tags.json`, `test_iltags.py` | The ParsekLog subsystem tags read from the compiled IL, with the modules that write each one; the committed map the harness lane health reads (see "Log tags"). |
+| `jobcache.py`, `test_jobcache.py` | The content-keyed cache of parsed results that CI's IL suite and metrics row share within one job (`docs/dev/ci.md`). |
 
 The generated views are written to `docs/dev/arch/` and are gitignored (they
 go stale on every commit that touches `Source/`; regenerate before reading):
@@ -350,7 +351,7 @@ type whose source file maps to a non-tooling module.
   instructions a test method calls directly (a call on an interface or
   virtual member credits its implementations), and the methods with 30 or
   more decisions (folded) no test calls. Not coverage. It needs the test DLL's
-  facts, which CI does not parse (about a minute: 19 s `ikdasm`, 31 s parse).
+  facts (under a minute to build), which CI parses for the metrics row only.
   Per production method it also counts the distinct methods of the test
   assembly that call it directly (`testCallers`; a test method calling it
   twice is one, and a call on a slot counts for the slot and each
@@ -530,14 +531,14 @@ methods at complexity 20 or more), which the complexity watch band absorbs.
   call is not a write.
 - `complexityWatch` (the complexity gate): every method (by `Type::Name`, so
   overloads and a parameter change do not move it) at complexity 45 or more
-  is pinned (72), the gate 50 minus a watch band of 5
+  is pinned (74), the gate 50 minus a watch band of 5
   (`COMPLEXITY_WATCH_BAND`). A method that is not pinned reds when it
   reaches 50, so a compiler that counts a pinned method a decision or two
   higher cannot red the check, while a method growing from below 45 to 50
   still does. A pinned method may grow past 50 without a red. Leaving the
   band needs no re-pin; a rename or a move into another type does.
 - `uncalledInAssembly`: the methods the roots do not reach in Parsek.dll,
-  test hooks by name left out, may not outnumber `bound` (395). It reads
+  test hooks by name left out, may not outnumber `bound` (397). It reads
   Parsek.dll alone, so a production method only a test calls counts too:
   that is code the game never runs (B7). Deleting dead code cannot raise it.
 
@@ -858,30 +859,29 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 164 | 0% | 0% | 0% | 7,506 | 0% | 0% | 0 |
-| RaceExport | 13 | 0% | 0% | 0% | 1,126 | 0% | 0% |  |
-| Core * | 304 | 5% | 2% | 3% | 15,468 | 6% | 2% | 14 |
-| RaceWorld | 101 | 6% | 5% | 1% | 3,160 | 11% | 10% |  |
-| LogIO | 293 | 9% | 6% | 3% | 10,756 | 14% | 9% |  |
-| Missions * | 1,337 | 9% | 4% | 5% | 122,088 | 19% | 4% | 173 |
+| RaceCore * | 71 | 0% | 0% | 0% | 3,173 | 0% | 0% | 0 |
+| RaceWorld | 75 | 3% | 1% | 1% | 1,898 | 3% | 1% |  |
+| Core * | 313 | 5% | 2% | 3% | 15,711 | 6% | 2% | 14 |
+| LogIO | 294 | 9% | 6% | 3% | 10,759 | 14% | 9% |  |
 | Trajectory * | 370 | 17% | 14% | 3% | 26,716 | 19% | 8% | 80 |
+| Missions * | 1,369 | 10% | 4% | 6% | 123,648 | 20% | 4% | 174 |
 | Timeline * | 121 | 9% | 0% | 9% | 9,286 | 26% | 0% | 5 |
 | GameActions | 2,726 | 19% | 9% | 10% | 193,931 | 30% | 16% |  |
-| Recording | 4,382 | 21% | 14% | 7% | 346,278 | 31% | 18% |  |
+| Recording | 4,495 | 21% | 14% | 7% | 354,095 | 31% | 19% |  |
+| Logistics | 1,469 | 17% | 7% | 10% | 134,714 | 31% | 11% |  |
 | SwitchIntent | 74 | 22% | 3% | 19% | 8,383 | 32% | 1% |  |
-| Logistics | 1,407 | 17% | 7% | 10% | 129,899 | 32% | 11% |  |
-| MapRender | 753 | 15% | 7% | 8% | 30,992 | 34% | 20% |  |
-| Rewind | 1,344 | 19% | 8% | 11% | 119,424 | 34% | 11% |  |
+| MapRender | 753 | 15% | 7% | 8% | 30,993 | 34% | 20% |  |
+| Rewind | 1,343 | 19% | 8% | 11% | 119,412 | 34% | 11% |  |
 | Reaim * | 374 | 10% | 4% | 6% | 24,996 | 35% | 16% | 42 |
 | Crew | 358 | 22% | 15% | 6% | 29,117 | 36% | 19% |  |
 | Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
-| Display | 356 | 24% | 20% | 4% | 31,922 | 49% | 44% |  |
-| UI | 2,396 | 35% | 23% | 12% | 134,363 | 56% | 42% |  |
-| Ghost | 4,117 | 33% | 25% | 9% | 317,500 | 56% | 45% |  |
-| Controllers | 4,986 | 42% | 28% | 13% | 371,121 | 64% | 48% |  |
-| Config | 122 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
-| Patches | 1,239 | 66% | 49% | 17% | 55,686 | 80% | 65% |  |
-At the pin: 314 leaks in 140 methods, 36 seam calls.
+| Display | 372 | 24% | 19% | 5% | 33,216 | 48% | 42% |  |
+| Ghost | 4,294 | 33% | 25% | 9% | 331,790 | 56% | 46% |  |
+| UI | 2,430 | 35% | 23% | 13% | 136,258 | 56% | 41% |  |
+| Controllers | 5,032 | 42% | 29% | 13% | 374,239 | 64% | 48% |  |
+| Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
+| Patches | 1,254 | 66% | 49% | 17% | 56,455 | 80% | 65% |  |
+At the pin: 315 leaks in 141 methods, 36 seam calls.
 The live things leaked to most: `UnityEngine.Object` 52, `CelestialBody` 50, `Orbit` 43, `Vessel` 23, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
 **What is declared, and why.** The choice reads each module's description
@@ -915,8 +915,8 @@ rules is headless however long its leak list.
   the codecs of the mark and of the race files over ConfigNode, the race
   format constants, the seat rules, the folder ports, the exchange's file
   names, hashes, standings and public state, the scan of the player's own standings, the
-  checks and the plan of a new race, the child handler contract, the race gate's decision and the
-  race freeze. It names no game type and has no leaks. Only the floor, the UI and the entry layer may name it, and it names nothing above the
+  checks and the plan of a new race, the child handler contract, the race gate's decision, the
+  race freeze and the look table. It names no game type and has no leaks. Only the floor, the UI and the entry layer may name it, and it names nothing above the
   floor (the `[forbidden]` edges in `modules.toml`, design 15.4).
 
 Left out, with the reason: **Rendering** (its share of methods is close to
@@ -1167,8 +1167,11 @@ later. It gates nothing: no check reads it, and no row can fail a PR.
   units, fix units and units by kind, plus fix units per module for 90 days
   and 18 months; null when the history was not measured, the kinds null when
   only they were not). Nothing is measured by new logic: the
-  row is those tools' own output, built in one process so `Parsek.dll` is
-  disassembled and parsed once. Without a DLL the `semantic` and `facts`
+  row is those tools' own output. The model, graph and facts of `Parsek.dll`
+  come from the job cache when the IL suite left them there
+  (`jobcache.py`, `PARSEK_ARCH_CACHE`, keyed on the content of the DLL, the
+  sources and the tools; unset means build them), and the test DLL's facts
+  are read in a second process at the same time. Without a DLL the `semantic` and `facts`
   halves are null; without the test DLL `facts.testReach` is.
 - **How it gets there.** Rows exist for pushes to `main` only. On such a
   push CI's `tests` job builds the row (with test reach) after the
@@ -1822,7 +1825,8 @@ moves it.
 A shallow clone (`git rev-parse --is-shallow-repository`), a missing git, or
 a failed read gives "not measured" with the reason, in `history.json`, the
 Atlas, `--check` and the metrics row (`history: null`), never a table of
-zeros. CI checks out with `fetch-depth: 0`.
+zeros. In CI the arch map job and the main-push IL job, which builds the row,
+check out with full history; a pull request's IL job is depth 1.
 
 ### Known limits
 
