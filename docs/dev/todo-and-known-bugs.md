@@ -85,6 +85,13 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Next saving, not applied: 94 pure batch lanes on 15 shared hosts cost about 63 s of boot and quit each (section 1.3).
 - For the owner (section 3): of the three operator lanes over 1,800 s CS-7 is now longhaul, B47 and CS-6c wait for a flight to show their time after the December wait cuts, B16 stays on request (it claims nothing a daily or nightly lane does not), and 21 cheap green operator lanes would bring 30 uncovered registry values into nightly.
 
+## REFLY-START-LEAVES-ABANDONED-FLIGHT-EVENTS: a Re-Fly start leaves events of the flight it abandoned in the save [FILED 2026-12-22 from the lane review; game state store, low; no effect on the player found]
+
+- Seen on `STR-2-strategy-crossed-in-refly`: the produced save keeps a `RecordsDistance` event tagged with a recording that exists nowhere else, the one the resumed flight was writing when the Re-Fly started.
+- Likely cause, from reading the code, not reproduced in a test: `RewindInvoker.DiscardRestoreAttemptOfAbandonedFlight` purges only the ids in the attempt's cutoff map, which are the tree's committed recordings. A recording the resumed flight opened after that is not in the map.
+- Why it is low: milestone building, the milestone flush and the pending strategy debit skip an event whose recording is not on the timeline (`GameStateStore.IsEventVisibleToCurrentTimeline`), and a tree commit files only its own recordings' events. The other raw readers of `GameStateStore.Events` were not all checked.
+- Fix when touched: purge the events of the live tree's recordings that no committed tree holds, as the scoped segment discard does (`GameStateStore.PurgeEventsForRecordings`), with a test that a committed recording's events stay.
+
 ## PARTPARITY-SETTLE-LOOPING-ANIMATION: a part whose animation never stops holds its whole sweep wave for 5 s [FILED 2026-12-22 from the lane review; part parity sweeps, test speed, low; needs one measuring flight; OPEN]
 
 - `PartParitySweepPlan.DecideSettle` photographs a case 0.5 s after it unpacks when no `Animation` plays, else at the 5 s cap (tag `still-animating`). In the last archived runs of PP-1 to PP-10, PP-14 and PP-15, 242 waves waited for the cap, mostly for engines, RCS blocks and docking ports: about 1,000 s over all the sweeps together (PP-1 190 s, PP-2 180 s, PP-3 and PP-7 145 s each), not per sweep.
