@@ -3327,14 +3327,14 @@
   },
   "RivalLane": {
    "levels": {
-    "INFO": 5,
+    "INFO": 6,
     "VERBOSE": 6,
     "WARN": 1
    },
    "modules": {
-    "RaceWorld": 12
+    "RaceWorld": 13
    },
-   "sites": 12
+   "sites": 13
   },
   "Route": {
    "helperSites": 1,
@@ -4244,7 +4244,7 @@
  "totals": {
   "forwarders": 75,
   "nonLiteralSites": 235,
-  "sites": 12627,
+  "sites": 12628,
   "tags": 361
  }
 }
