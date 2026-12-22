@@ -48,6 +48,7 @@ namespace Parsek.Tests.SaveRoundTrip
                 "SidecarEpochAdvancePending")
             .NotPersisted(HydrationState,
                 "SidecarVersionsResolved", "SidecarLoadFailed", "SidecarLoadFailureReason", "SidecarUnreadableKept",
+                "SidecarUnreadableKeptPayloadSize",
                 "LoadedTrajectorySchemaGeneration", "LoadedTrajectoryMagicTag",
                 "LoadedTrajectorySchemaCompatible", "LoadedTrajectorySchemaFailureReason",
                 "VesselSnapshotHydrationFailed")

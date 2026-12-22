@@ -142,8 +142,8 @@ namespace Parsek
         /// <summary>
         /// Adds to the held ids (a merge, split or trim skips them) every recording a restore
         /// kept although its files could not be read (<see cref="Recording.SidecarUnreadableKept"/>):
-        /// its files are written by nothing, so a merge into it or of it, a split or a trim would
-        /// lose data. Returns <paramref name="heldIds"/> unchanged when there is none, else a copy
+        /// while marked its files are the only copy of its data and its write is skipped, so a
+        /// merge into it or of it, a split or a trim would lose data. Returns <paramref name="heldIds"/> unchanged when there is none, else a copy
         /// with them added. One Info line naming them.
         /// </summary>
         internal static HashSet<string> HoldUnreadableKeptRecordingsForOptimizer(

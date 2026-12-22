@@ -591,6 +591,7 @@ namespace Parsek
             {
                 Recording rec = kept[i];
                 rec.SidecarUnreadableKept = true;
+                rec.SidecarUnreadableKeptPayloadSize = RecordingSidecarStore.PayloadSizeForUnreadableKeep(rec);
                 if (listed.Count < 10)
                     listed.Add((rec.RecordingId ?? "<no-id>") + ":" + (rec.SidecarLoadFailureReason ?? "<unknown>"));
             }
@@ -600,7 +601,7 @@ namespace Parsek
                 $"{context}: kept {kept.Count.ToString(CultureInfo.InvariantCulture)} recording(s) whose files " +
                 $"could not be read in tree '{tree.TreeName}' id={tree.Id ?? "<none>"} [{string.Join(", ", listed.ToArray())}]: " +
                 "each stays in the flight with only what did load, named by the epoch and hashes the save named, " +
-                "and is not written until a later load reads its files");
+                "and is not written until a later load reads its files or flight data is recorded into it");
         }
 
         /// <summary>

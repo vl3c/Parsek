@@ -214,21 +214,29 @@ namespace Parsek.Tests
             Assert.False(committed.Recordings.ContainsKey("rec_fairing"));
         }
 
-        // A kept recording is never written, even after something filled it in memory (the
-        // background recorder, a finalize): its files are the only copy of its data.
-        [Fact]
-        public void KeptRecording_IsNeverWrittenOver()
+        private Recording KeepFairingWithGarbledFile(out ConfigNode saved, out string path)
         {
-            ConfigNode saved = SaveFlight(PendingTreeState.Limbo);
-            string path = TrajectoryPath("rec_fairing");
+            saved = SaveFlight(PendingTreeState.Limbo);
+            path = TrajectoryPath("rec_fairing");
             FreshStore();
             File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
             Assert.True(ParsekScenario.TryRestoreActiveTreeNode(saved));
             Recording fairing = PendingTreeSlot.PendingTree.Recordings["rec_fairing"];
+            Assert.True(fairing.SidecarUnreadableKept);
+            return fairing;
+        }
+
+        // A kept recording into which nothing was recorded is never written, whatever else
+        // changed in memory (a finalize's metadata or snapshot): its files are the only copy of
+        // its data.
+        [Fact]
+        public void KeptRecording_NothingRecordedIntoIt_IsNeverWrittenOver()
+        {
+            Recording fairing = KeepFairingWithGarbledFile(out _, out string path);
             int epoch = fairing.SidecarEpoch;
 
-            UnwritableFlightMemberTests.AddPoints(fairing, 5);
             fairing.VesselSnapshot = new ConfigNode("VESSEL");
+            fairing.ExplicitEndUT = 999.0;
             fairing.MarkFilesDirty();
             Assert.True(RecordingSidecarStore.SaveRecordingFiles(fairing, incrementEpoch: false));
             Save();
@@ -236,8 +244,39 @@ namespace Parsek.Tests
             Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(path));
             Assert.Equal(epoch, fairing.SidecarEpoch);
             Assert.True(fairing.FilesDirty);
+            Assert.True(fairing.SidecarUnreadableKept);
             Assert.Contains(logLines, l => l.Contains("SaveRecordingFiles: skipping write for rec_fairing")
                 && l.Contains("kept although its files could not be read"));
+        }
+
+        // Once flight data is recorded into a kept recording (the player switched to it and
+        // flew it, or the background recorder sampled it), that data is written: the mark goes,
+        // the next load reads the new data, and the replaced file is kept as a retained version.
+        [Fact]
+        public void KeptRecording_RecordedInto_IsWrittenWithTheNewData()
+        {
+            Recording fairing = KeepFairingWithGarbledFile(out _, out string path);
+            RecordingTree tree = PendingTreeSlot.PendingTree;
+            tree.ActiveRecordingId = "rec_fairing";
+            UnwritableFlightMemberTests.AddPoints(fairing, 5);
+            fairing.MarkFilesDirty();
+
+            ConfigNode next = Save();
+
+            Assert.False(fairing.SidecarUnreadableKept);
+            Assert.False(fairing.SidecarLoadFailed);
+            Assert.False(fairing.FilesDirty);
+            Assert.NotEqual(new byte[] { 1, 2, 3 }, File.ReadAllBytes(path));
+            Assert.Equal(fairing.PrecHash, UnwritableFlightMemberTests.SavedRecording(next, "rec_fairing").GetValue("precHash"));
+            Assert.Contains(logLines, l => l.Contains("was kept although its files could not be read")
+                && l.Contains("has been recorded into since"));
+            string versions = Path.Combine(Path.GetDirectoryName(path), "_versions");
+            Assert.True(Directory.Exists(versions) && Directory.GetFiles(versions).Length > 0,
+                "the replaced head is kept as a retained version");
+
+            FreshStore();
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(next));
+            Assert.Equal(5, PendingTreeSlot.PendingTree.Recordings["rec_fairing"].Points.Count);
         }
 
         // The optimizer holds a kept recording whole: a merge into it or of it, a split or a

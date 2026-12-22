@@ -472,7 +472,10 @@ read exception, bytes the reader rejects, a missing trajectory magic, `stale-sid
 snapshot that does not decode) instead of dropping it. It stays in the tree with only what did
 load and the epoch and hashes the save named, marked `Recording.SidecarUnreadableKept`: no sidecar
 write replaces its files and the optimizer holds it whole while the mark is set, so the next save
-names the same files and a later load reads them again. Not kept, as before: the tree's root
+names the same files and a later load reads them again. Once flight data is recorded into it (the
+player flies that vessel, the background recorder samples it), the next write drops the mark and
+writes what memory holds, the replaced head kept as its hashed version, so new flying is never
+lost for the old bytes. Not kept, as before: the tree's root
 (still drops the whole tree, an open owner decision) and active recording, a never-committed
 Re-Fly provisional, and a schema or format mismatch.
 

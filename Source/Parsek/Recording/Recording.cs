@@ -131,9 +131,13 @@ namespace Parsek
         // Set when an active or pending tree restore kept this recording although its files
         // could not be read (todo LOAD-UNREADABLE-FILE-DROPS-RECORDING): memory names the
         // epoch and hashes its save named and holds only what did load. No sidecar write and
-        // no optimizer pass touches it while set, so a later load reads those files again.
-        // Cleared with the hydration failure (RecordingSidecarStore.ClearSidecarLoadFailure).
+        // no optimizer pass touches it while set and nothing new was recorded into it, so a
+        // later load reads those files again. SidecarUnreadableKeptPayloadSize is its payload
+        // size at the keep (RecordingSidecarStore.PayloadSizeForUnreadableKeep): once flight
+        // data is recorded into it, the next write drops the mark and writes what memory holds.
+        // Both cleared with the hydration failure (RecordingSidecarStore.ClearSidecarLoadFailure).
         [NonSerialized] internal bool SidecarUnreadableKept;
+        [NonSerialized] internal int SidecarUnreadableKeptPayloadSize;
 
         // Playback-only conics over the recording's unrecorded coast holes (UnrecordedCoastBridge,
         // todo REWATCH-COAST-THROUGH-BODY). Never written: a bridge put in OrbitSegments or
@@ -1682,6 +1686,7 @@ namespace Parsek
             clone.SidecarLoadFailed = source.SidecarLoadFailed;
             clone.SidecarLoadFailureReason = source.SidecarLoadFailureReason;
             clone.SidecarUnreadableKept = source.SidecarUnreadableKept;
+            clone.SidecarUnreadableKeptPayloadSize = source.SidecarUnreadableKeptPayloadSize;
             clone.LoopSyncParentIdx = source.LoopSyncParentIdx;
             clone.CachedStats = source.CachedStats;
             clone.CachedStatsPointCount = source.CachedStatsPointCount;

@@ -112,6 +112,7 @@ namespace Parsek
             rec.SidecarLoadFailed = false;
             rec.SidecarLoadFailureReason = null;
             rec.SidecarUnreadableKept = false;
+            rec.SidecarUnreadableKeptPayloadSize = 0;
             rec.LoadedTrajectorySchemaGeneration = 0;
             rec.LoadedTrajectoryMagicTag = null;
             rec.LoadedTrajectorySchemaCompatible = false;
@@ -200,6 +201,33 @@ namespace Parsek
                 || string.Equals(reason, "stale-sidecar-epoch", StringComparison.Ordinal)
                 || string.Equals(reason, "snapshot-vessel-invalid", StringComparison.Ordinal)
                 || string.Equals(reason, "snapshot-ghost-invalid", StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Pure: the size of a recording's recorded payload (points, orbit segments, track
+        /// sections and their frames and checkpoints, part, flag and segment events), compared
+        /// with the size at the keep (<see cref="Recording.SidecarUnreadableKeptPayloadSize"/>) to
+        /// tell whether flight data was recorded into a recording kept with unreadable files.
+        /// </summary>
+        internal static int PayloadSizeForUnreadableKeep(Recording rec)
+        {
+            if (rec == null)
+                return 0;
+            int size = (rec.Points?.Count ?? 0)
+                + (rec.OrbitSegments?.Count ?? 0)
+                + (rec.PartEvents?.Count ?? 0)
+                + (rec.FlagEvents?.Count ?? 0)
+                + (rec.SegmentEvents?.Count ?? 0);
+            if (rec.TrackSections != null)
+            {
+                for (int i = 0; i < rec.TrackSections.Count; i++)
+                {
+                    TrackSection section = rec.TrackSections[i];
+                    size += 1 + (section.frames?.Count ?? 0) + (section.checkpoints?.Count ?? 0)
+                        + (section.bodyFixedFrames?.Count ?? 0);
+                }
+            }
+            return size;
         }
 
         private static bool LoadRecordingFilesOnce(
@@ -1660,19 +1688,36 @@ namespace Parsek
             // rebinds (TryRestoreActiveTreeNode salvage path clears the flag) or
             // the user invokes a destructive recording-deletion path.
             // A recording a restore kept although its files could not be read
-            // (Recording.SidecarUnreadableKept): its files are the only copy of its data, so no
-            // write replaces them, whatever memory holds now. It stays dirty; its save node keeps
-            // naming the epoch and hashes of those files.
+            // (Recording.SidecarUnreadableKept): while nothing new was recorded into it, its
+            // files are the only copy of its data, so no write replaces them. It stays dirty; its
+            // save node keeps naming the epoch and hashes of those files. Once flight data was
+            // recorded into it (the player switched to it, the background recorder sampled it),
+            // that data is written: the mark goes and the replaced head is kept as its hashed
+            // version (design-load-restores-the-save.md 4.4) until the collector judges it.
             if (rec.SidecarUnreadableKept)
             {
+                int payload = PayloadSizeForUnreadableKeep(rec);
+                if (payload == rec.SidecarUnreadableKeptPayloadSize)
+                {
+                    if (!RecordingStore.SuppressLogging)
+                    {
+                        ParsekLog.WarnRateLimited("RecordingStore", "unreadable-kept-write|" + rec.RecordingId,
+                            $"SaveRecordingFiles: skipping write for {rec.RecordingId} " +
+                            $"(kept although its files could not be read, reason='{rec.SidecarLoadFailureReason ?? "<none>"}') " +
+                            "- its files stay as they are for a later load to read");
+                    }
+                    return true;
+                }
                 if (!RecordingStore.SuppressLogging)
                 {
-                    ParsekLog.WarnRateLimited("RecordingStore", "unreadable-kept-write|" + rec.RecordingId,
-                        $"SaveRecordingFiles: skipping write for {rec.RecordingId} " +
-                        $"(kept although its files could not be read, reason='{rec.SidecarLoadFailureReason ?? "<none>"}') " +
-                        "- its files stay as they are for a later load to read");
+                    ParsekLog.Warn("RecordingStore",
+                        $"SaveRecordingFiles: recording {rec.RecordingId} was kept although its files could not be read " +
+                        $"(reason='{rec.SidecarLoadFailureReason ?? "<none>"}') and has been recorded into since " +
+                        $"(payload {rec.SidecarUnreadableKeptPayloadSize.ToString(CultureInfo.InvariantCulture)} -> " +
+                        $"{payload.ToString(CultureInfo.InvariantCulture)}): writing what memory holds; the replaced " +
+                        "file is kept as a retained version");
                 }
-                return true;
+                ClearSidecarLoadFailure(rec);
             }
 
             if (ShouldSkipSaveToPreserveStaleSidecar(rec))
