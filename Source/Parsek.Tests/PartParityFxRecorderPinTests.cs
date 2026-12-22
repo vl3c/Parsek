@@ -61,7 +61,7 @@ namespace Parsek.Tests
         {
             var writes = new List<string>();
             foreach (string file in Directory.GetFiles(Path.Combine(Root(), "Source", "Parsek", "TestCommands"), "PartParity*.cs"))
-                foreach (Match m in Regex.Matches(PartParityStateRulesTests.StripComments(File.ReadAllText(file)),
+                foreach (Match m in Regex.Matches(PartParityStateRulesTests.StripComments(SourceTextCache.ReadAllText(file)),
                     @"[\w.]+\.mainThrottle\s*(?:[-+*/]?=)(?!=)[^;]*;"))
                     writes.Add(Path.GetFileName(file) + ": " + m.Value);
             Assert.Equal(new[]
@@ -94,7 +94,8 @@ namespace Parsek.Tests
             string runner = Read("TestCommands", "PartParitySweepRunner.cs");
             Assert.Contains("PartParityFxDriver.Release(wc);", Body(runner, "internal static void DestroyCase(WaveCase wc)"));
             string cleanup = Body(runner, "internal string Cleanup()");
-            Assert.True(cleanup.IndexOf("DestroyCase(wc)", StringComparison.Ordinal)
+            int destroyCase = cleanup.IndexOf("DestroyCase(wc)", StringComparison.Ordinal);
+            Assert.True(destroyCase >= 0 && destroyCase
                         < cleanup.IndexOf("PartParityFxDriver.DescribeMainThrottles(this)", StringComparison.Ordinal));
             // The engine is handed stock's own value, and only where stock would not hand it on.
             Assert.Contains("if (e != null && e.EngineIgnited && !e.part.isControllable)", arm);
@@ -167,7 +168,7 @@ namespace Parsek.Tests
                 string full = Path.Combine(Root(), "Source", "Parsek", dir);
                 foreach (string file in Directory.GetFiles(full, "*PartParity*.cs").OrderBy(f => f, StringComparer.Ordinal))
                     yield return (dir + "/" + Path.GetFileName(file),
-                        PartParityStateRulesTests.StripComments(File.ReadAllText(file)));
+                        PartParityStateRulesTests.StripComments(SourceTextCache.ReadAllText(file)));
             }
         }
 

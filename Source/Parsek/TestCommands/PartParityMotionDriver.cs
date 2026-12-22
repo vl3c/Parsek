@@ -769,6 +769,7 @@ namespace Parsek.TestCommands
             Vector3 fillerPos = srf.position + dir * (float)radius;
             List<uint> ids = GhostCoOrbitalRig.UniqueFlightIds(2);
             ConfigNode subject = GhostCoOrbitalRig.AuthorPartNode(info, ids[0], 0, Vector3.zero, null, wc.RealVariant, null);
+            PartParityCaseAuthoring.AuthorScale(subject, info.partPrefab, wc.SkinOption, wc.CaseId);
             ConfigNode fn = GhostCoOrbitalRig.AuthorPartNode(filler, ids[1], 0, fillerPos, null, null, null);
             fn.SetValue("attm", "1", true);
             fn.SetValue("srfN", "srfAttach, 0", true);
@@ -964,7 +965,7 @@ namespace Parsek.TestCommands
                 var hidden = new List<Renderer>();
                 PartParityStateDriver.SplitGhost(framing, run.FillerPids, shown, hidden);
                 wc.GhostRecords = PartParityCaseCapture.Records(partT, shown, wc.GhostLayers, null);
-                m.GhostClipS = GhostClip(framing.State, pid, m.Option.Kind);
+                m.GhostClipS = GhostClip(framing.State, pid, m.Option);
                 ResolveTracks(wc, m, part, framing);
                 PartParityCaseCapture.Frame(wc);
                 PoseTarget(framing.State, pid, m);
@@ -1128,7 +1129,7 @@ namespace Parsek.TestCommands
             {
                 case PartParityMotionRules.KindClip:
                 case PartParityMotionRules.KindSurface:
-                    if (state.deployableInfos != null && state.deployableInfos.TryGetValue(pid, out DeployableGhostInfo d) && d?.transforms != null)
+                    if (GhostPlaybackLogic.FindDeployableClip(state, pid, o.ModuleIndex) is DeployableGhostInfo d && d.transforms != null)
                     {
                         Transform pivot = null;
                         if (state.synthesizedMotionInfos?.sunTrackers != null)
@@ -1322,10 +1323,10 @@ namespace Parsek.TestCommands
 
         // ----- the framing pose and the ghost clip -----
 
-        private static double GhostClip(GhostPlaybackState state, uint pid, string kind)
+        private static double GhostClip(GhostPlaybackState state, uint pid, PartParityMotionOption o)
         {
-            if (kind != PartParityMotionRules.KindClip && kind != PartParityMotionRules.KindSurface) return double.NaN;
-            return PartParityStateDriver.ClampedClip(state, pid);
+            if (o.Kind != PartParityMotionRules.KindClip && o.Kind != PartParityMotionRules.KindSurface) return double.NaN;
+            return PartParityStateDriver.ClampedClip(state, pid, o.ModuleIndex);
         }
 
         /// <summary>Poses the framing ghost at the motion's target through the family's own
@@ -1337,7 +1338,7 @@ namespace Parsek.TestCommands
             {
                 case PartParityMotionRules.KindClip:
                 case PartParityMotionRules.KindSurface:
-                    if (state.deployableInfos != null && state.deployableInfos.TryGetValue(pid, out DeployableGhostInfo d) && d?.transforms != null)
+                    if (GhostPlaybackLogic.FindDeployableClip(state, pid, m.Option.ModuleIndex) is DeployableGhostInfo d && d.transforms != null)
                         foreach (DeployableTransformState ts in d.transforms)
                         {
                             if (ts.t == null) continue;
@@ -1827,7 +1828,7 @@ namespace Parsek.TestCommands
                 return null;
             PartParityStateDriver.Place(g, part.transform);
             if (altered && wc.Motion.ControlId == TestCommandPartParitySweep.ControlMotionGhostSlow
-                && g.State?.deployableInfos != null && g.State.deployableInfos.TryGetValue(part.persistentId, out DeployableGhostInfo d) && d != null)
+                && GhostPlaybackLogic.FindDeployableClip(g.State, part.persistentId, wc.Motion.Option.ModuleIndex) is DeployableGhostInfo d)
             {
                 float before = d.clipLengthSeconds;
                 d.clipLengthSeconds = (float)(GhostPlaybackLogic.ClampDeployableClipSeconds(before) * PartParityMotionRules.SlowClipFactor);
@@ -1861,7 +1862,7 @@ namespace Parsek.TestCommands
                     for (int i = 0; i < poses.Count; i++) r.Tracks[i].Poses.Add(poses[i]);
                     r.Clock.Add(servo != null ? servo.currentValue : double.NaN);
                 }
-                if (g.State?.deployableInfos != null && g.State.deployableInfos.TryGetValue(pid, out DeployableGhostInfo d) && d != null)
+                if (GhostPlaybackLogic.FindDeployableClip(g.State, pid, m.Option.ModuleIndex) is DeployableGhostInfo d)
                 {
                     double start = !double.IsNaN(d.transitionDurationSeconds) && !double.IsNaN(d.transitionEventUT)
                         ? d.transitionEventUT - d.transitionDurationSeconds : d.transitionStartUT;

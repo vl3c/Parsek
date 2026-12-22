@@ -32,10 +32,7 @@ import importlib.util
 import os
 import unittest
 
-try:
-    import tomllib
-except ImportError:  # pragma: no cover - Python < 3.11
-    import tomli as tomllib  # type: ignore
+from _fixture_corpus import load_toml
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _HARNESS = os.path.dirname(_HERE)
@@ -279,10 +276,8 @@ class L5SpecFixtureSyncTests(unittest.TestCase):
     def setUpClass(cls):
         cls.builder = _load_builder()
         cls.ledger = cls.builder.read_lines(FIXTURE_LEDGER)
-        with open(SPEC_PATH, "rb") as fh:
-            cls.spec = tomllib.load(fh)
-        with open(L3_SPEC_PATH, "rb") as fh:
-            cls.l3 = tomllib.load(fh)
+        cls.spec = load_toml(SPEC_PATH)
+        cls.l3 = load_toml(L3_SPEC_PATH)
 
     def _required(self):
         return self.spec["expectations"]["logContracts"]["required"]

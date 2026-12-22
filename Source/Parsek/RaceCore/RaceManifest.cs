@@ -1,0 +1,282 @@
+using System;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The race file, <c>race.cfg</c> (design 6.1): written once by the creator and never changed.
+    /// The local race directory holds a copy.
+    /// </summary>
+    internal sealed class RaceManifest
+    {
+        internal int RaceFormat;
+        internal string RaceId;
+        internal string Name;
+        internal DateTime CreatedRealTime;
+        internal string GameMode;
+        /// <summary>The <c>DIFFICULTY</c> node as read.</summary>
+        internal ConfigNode Difficulty;
+        internal string DifficultyDigest;
+        internal string LadderId;
+        internal string DateUnit;
+        internal string Calendar;
+        internal bool AlternateSites;
+        /// <summary>Null: the race has no end date.</summary>
+        internal DateTime? EndRealTime;
+        internal bool NoRetakes;
+        internal string SiteTableId;
+        /// <summary>Informational; may be null.</summary>
+        internal string ParsekVersion;
+        /// <summary>The <c>MOD_LIST</c> node as read, informational; null when absent.</summary>
+        internal ConfigNode ModList;
+    }
+
+    /// <summary>
+    /// A player's join record, <c>player.cfg</c> (design 6.1): written once at the join and never
+    /// changed. A later name, look or site travels in the player's standings, so the rules of
+    /// <see cref="RaceSlots"/> take these values already brought up to date by their caller.
+    /// </summary>
+    internal sealed class PlayerManifest
+    {
+        internal readonly string PlayerId;
+        internal readonly string DisplayName;
+        internal readonly int Look;
+        internal readonly int SiteSlot;
+        internal readonly DateTime JoinedRealTime;
+
+        internal PlayerManifest(string playerId, string displayName, int look, int siteSlot, DateTime joinedRealTime)
+        {
+            PlayerId = playerId;
+            DisplayName = displayName;
+            Look = look;
+            SiteSlot = siteSlot;
+            JoinedRealTime = joinedRealTime;
+        }
+    }
+
+    /// <summary>
+    /// This PC's own settings for one race save, <c>local.cfg</c> (design 6.1): never in the save,
+    /// so no load rolls it back, and never shared.
+    /// </summary>
+    internal sealed class RaceLocal
+    {
+        /// <summary>As the player typed it, unchecked (<see cref="RacePathRules.CheckRoot"/>); null when absent.</summary>
+        internal string SharedFolderPath;
+        internal string DisplayName;
+        internal int Look;
+        /// <summary>The stamp text of the last sync; null before the first.</summary>
+        internal string LastSyncRealTime;
+        internal string LastStandingDigest;
+        /// <summary>Null when the key is absent.</summary>
+        internal bool? FirstImportDone;
+        /// <summary>The <c>SHOW</c> node as read; null when absent.</summary>
+        internal ConfigNode Show;
+    }
+
+    /// <summary>
+    /// The READ codecs of <c>race.cfg</c>, <c>player.cfg</c> and <c>local.cfg</c>. Each returns
+    /// false with a reason and no value when a required key is missing (<c>missing:&lt;key&gt;</c>)
+    /// or any known key does not parse (<c>bad-value:&lt;key&gt;</c>), never throws, and ignores
+    /// keys and nodes it does not know. The race's format number is read first, so a file of a newer
+    /// Parsek reads <c>format-newer</c> whatever else it holds. The writers land with R1-10.
+    /// </summary>
+    internal static class RaceManifestCodec
+    {
+        internal const string RaceFileName = "race.cfg";
+        internal const string PlayerFileName = "player.cfg";
+        internal const string LocalFileName = "local.cfg";
+
+        internal const string KeyRaceFormat = "raceFormat";
+        internal const string KeyName = "name";
+        internal const string KeyCreatedRealTime = "createdRealTime";
+        internal const string KeyEndRealTime = "endRealTime";
+        internal const string KeyNoRetakes = "noRetakes";
+        internal const string KeyParsekVersion = "parsekVersion";
+        internal const string NodeDifficulty = "DIFFICULTY";
+        internal const string NodeModList = "MOD_LIST";
+
+        internal const string KeyDisplayName = "displayName";
+        internal const string KeyKind = "kind";
+        internal const string KeyLook = "look";
+        internal const string KeyJoinedRealTime = "joinedRealTime";
+
+        internal const string KeySharedFolderPath = "sharedFolderPath";
+        internal const string KeyLastSyncRealTime = "lastSyncRealTime";
+        internal const string KeyLastStandingDigest = "lastStandingDigest";
+        internal const string KeyFirstImportDone = "firstImportDone";
+        internal const string NodeShow = "SHOW";
+
+        internal const string KindHuman = "HUMAN";
+        internal const string ReasonKindUnsupported = "kind-unsupported";
+
+        /// <summary>The longest race name or display name; a longer one is a damaged or made-up file.</summary>
+        internal const int MaxNameLength = 64;
+
+        internal static bool TryReadRace(ConfigNode node, out RaceManifest manifest, out string reason)
+        {
+            manifest = null;
+            var m = new RaceManifest();
+            if (!TryReadFormat(node, out m.RaceFormat, out reason)
+                || !TryReadId(node, RaceLinkCodec.KeyRaceId, RaceIds.IsRaceId, out m.RaceId, out reason)
+                || !TryReadName(node, KeyName, out m.Name, out reason)
+                || !TryReadStamp(node, KeyCreatedRealTime, out m.CreatedRealTime, out reason)
+                || !RaceLinkCodec.TryReadString(node, RaceLinkCodec.KeyGameMode, out m.GameMode, out reason)
+                || !RaceLinkCodec.TryReadString(node, RaceLinkCodec.KeyDifficultyDigest, out m.DifficultyDigest, out reason)
+                || !RaceLinkCodec.TryReadString(node, RaceLinkCodec.KeyLadderId, out m.LadderId, out reason)
+                || !RaceLinkCodec.TryReadString(node, RaceLinkCodec.KeyDateUnit, out m.DateUnit, out reason)
+                || !RaceLinkCodec.TryReadString(node, RaceLinkCodec.KeyCalendar, out m.Calendar, out reason)
+                || !RaceLinkCodec.TryReadBool(node, RaceLinkCodec.KeyAlternateSites, out m.AlternateSites, out reason)
+                || !RaceLinkCodec.TryReadBool(node, KeyNoRetakes, out m.NoRetakes, out reason)
+                || !RaceLinkCodec.TryReadString(node, RaceLinkCodec.KeySiteTableId, out m.SiteTableId, out reason))
+                return false;
+            if (m.GameMode != "SANDBOX" && m.GameMode != "SCIENCE_SANDBOX" && m.GameMode != "CAREER")
+                return Bad(RaceLinkCodec.KeyGameMode, out reason);
+            if (HasValue(node, KeyEndRealTime))
+            {
+                DateTime end;
+                if (!TryReadStamp(node, KeyEndRealTime, out end, out reason))
+                    return false;
+                m.EndRealTime = end;
+            }
+            m.Difficulty = node.GetNode(NodeDifficulty);
+            if (m.Difficulty == null)
+            {
+                reason = RaceLinkCodec.MissingPrefix + NodeDifficulty;
+                return false;
+            }
+            m.ParsekVersion = node.GetValue(KeyParsekVersion);
+            m.ModList = node.GetNode(NodeModList);
+            manifest = m;
+            return true;
+        }
+
+        internal static bool TryReadPlayer(ConfigNode node, out PlayerManifest player, out string reason)
+        {
+            player = null;
+            int format, look, slot;
+            string id, name;
+            DateTime joined;
+            if (!TryReadFormat(node, out format, out reason))
+                return false;
+            // An opponent that is not a person (design 15.10) needs a build that knows it; absent is HUMAN.
+            if (HasValue(node, KeyKind) && node.GetValue(KeyKind) != KindHuman)
+            {
+                reason = ReasonKindUnsupported;
+                return false;
+            }
+            if (!TryReadId(node, RaceLinkCodec.KeyPlayerId, RaceIds.IsPlayerId, out id, out reason)
+                || !TryReadName(node, KeyDisplayName, out name, out reason)
+                || !TryReadIndex(node, KeyLook, RaceSlots.LookCount, out look, out reason)
+                || !TryReadIndex(node, RaceLinkCodec.KeySiteSlot, RaceSlots.SeatCount, out slot, out reason)
+                || !TryReadStamp(node, KeyJoinedRealTime, out joined, out reason))
+                return false;
+            player = new PlayerManifest(id, name, look, slot, joined);
+            return true;
+        }
+
+        /// <summary>
+        /// <c>local.cfg</c> has no format number today and is read by its keys; one written there by
+        /// a newer build is honoured, so that build can say its file must not be read as this one's.
+        /// </summary>
+        internal static bool TryReadLocal(ConfigNode node, out RaceLocal local, out string reason)
+        {
+            local = null;
+            if (node == null)
+            {
+                reason = RaceLinkCodec.ReasonNoNode;
+                return false;
+            }
+            int format;
+            if (HasValue(node, KeyRaceFormat) && !TryReadFormat(node, out format, out reason))
+                return false;
+            var l = new RaceLocal();
+            if (!TryReadName(node, KeyDisplayName, out l.DisplayName, out reason)
+                || !TryReadIndex(node, KeyLook, RaceSlots.LookCount, out l.Look, out reason))
+                return false;
+            if (HasValue(node, KeySharedFolderPath))
+                l.SharedFolderPath = node.GetValue(KeySharedFolderPath);
+            if (HasValue(node, KeyLastSyncRealTime))
+            {
+                DateTime stamp;
+                if (!TryReadStamp(node, KeyLastSyncRealTime, out stamp, out reason))
+                    return false;
+                l.LastSyncRealTime = node.GetValue(KeyLastSyncRealTime);
+            }
+            if (HasValue(node, KeyLastStandingDigest))
+                l.LastStandingDigest = node.GetValue(KeyLastStandingDigest);
+            if (HasValue(node, KeyFirstImportDone))
+            {
+                bool done;
+                if (!RaceLinkCodec.TryReadBool(node, KeyFirstImportDone, out done, out reason))
+                    return false;
+                l.FirstImportDone = done;
+            }
+            l.Show = node.GetNode(NodeShow);
+            local = l;
+            return true;
+        }
+
+        private static bool TryReadFormat(ConfigNode node, out int format, out string reason)
+        {
+            format = 0;
+            if (node == null)
+            {
+                reason = RaceLinkCodec.ReasonNoNode;
+                return false;
+            }
+            if (!RaceLinkCodec.TryReadInt(node, KeyRaceFormat, out format, out reason))
+                return false;
+            RaceFormatClass formatClass = RaceFormat.Classify(format, RaceFormat.Current);
+            if (formatClass == RaceFormatClass.Newer)
+            {
+                reason = RaceLinkCodec.ReasonFormatNewer;
+                return false;
+            }
+            if (formatClass != RaceFormatClass.Current)
+            {
+                reason = RaceLinkCodec.ReasonFormatOlder;
+                return false;
+            }
+            return true;
+        }
+
+        private static bool TryReadId(ConfigNode node, string key, Func<string, bool> isId, out string id, out string reason)
+        {
+            return RaceLinkCodec.TryReadString(node, key, out id, out reason)
+                && (isId(id) || Bad(key, out reason));
+        }
+
+        private static bool TryReadName(ConfigNode node, string key, out string name, out string reason)
+        {
+            if (!RaceLinkCodec.TryReadString(node, key, out name, out reason))
+                return false;
+            name = name.Trim();
+            return name.Length <= MaxNameLength || Bad(key, out reason);
+        }
+
+        private static bool TryReadIndex(ConfigNode node, string key, int count, out int value, out string reason)
+        {
+            return RaceLinkCodec.TryReadInt(node, key, out value, out reason)
+                && ((value >= 0 && value < count) || Bad(key, out reason));
+        }
+
+        private static bool TryReadStamp(ConfigNode node, string key, out DateTime utc, out string reason)
+        {
+            utc = default(DateTime);
+            string text;
+            return RaceLinkCodec.TryReadString(node, key, out text, out reason)
+                && (RaceTimestamp.TryParse(text, out utc) || Bad(key, out reason));
+        }
+
+        private static bool HasValue(ConfigNode node, string key)
+        {
+            string text = node.GetValue(key);
+            return text != null && text.Trim().Length > 0;
+        }
+
+        private static bool Bad(string key, out string reason)
+        {
+            reason = RaceLinkCodec.BadValuePrefix + key;
+            return false;
+        }
+    }
+}

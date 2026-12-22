@@ -524,8 +524,7 @@ namespace Parsek.Tests
             MapMarkerRenderer.BuildVesselIconEntries(sprites,
                 out _, out _, out _, out _, out _, out _);
 
-            // No stale "different from resolved atlas" or "skipping" lines.
-            Assert.DoesNotContain(logLines, l => l.Contains("different from resolved atlas"));
+            // A sprite on another atlas is an entry like any other: nothing is skipped.
             Assert.DoesNotContain(logLines, l => l.Contains("skipping"));
         }
 

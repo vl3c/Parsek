@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -43,12 +44,11 @@ namespace Parsek
         internal const float CascadeOffset = 80f;
 
         // Column widths (design 2.3). Element expands.
-        internal const float ColW_Time = 100f;
+        internal const float ColW_Time = 130f; // "T+12y 371d 1:51:18"
         internal const float ColW_Location = 150f;
         internal const float ColW_Duration = 80f;
         internal const float ColW_Spent = 80f;
         internal const float ColW_Left = 80f;
-        internal const float ColW_Result = 190f;
         // One tree level of indent in the Element cell, and the caret's slot.
         internal const float IndentPerDepth = 14f;
         internal const float CaretSlotWidth = 18f;
@@ -210,22 +210,23 @@ namespace Parsek
         {
             return ComputeChangeSignature(RecordingStore.StateVersion,
                 EffectiveState.CurrentSupersedeStateVersion(),
-                mission != null, mission?.Name, mission?.ExcludedIntervalKeys, DisplayNames.Version);
+                mission != null, mission?.Name, mission?.ExcludedIntervalKeys, DisplayNames.Version,
+                ParsekTimeFormat.Calendar);
         }
 
         /// <summary>
         /// The rebuild signature (design 6): the Log's signature (committed recordings, the
         /// mission's presence, name and include set, display names) plus the supersede
-        /// version the effective id set reads. Pure; an in-memory compare value.
+        /// version the effective id set reads and the calendar the rows' times are written in. Pure; an in-memory compare value.
         /// </summary>
         internal static int ComputeChangeSignature(int stateVersion, int supersedeVersion,
             bool missionFound, string missionName, ICollection<string> excludedIntervalKeys,
-            int displayNamesVersion)
+            int displayNamesVersion, GameCalendar calendar)
         {
             unchecked
             {
                 int h = LogTableWindowFrame.ComputeChangeSignature(stateVersion, missionFound,
-                    missionName, excludedIntervalKeys, displayNamesVersion);
+                    missionName, excludedIntervalKeys, displayNamesVersion, calendar);
                 return h * 31 + supersedeVersion;
             }
         }
@@ -674,7 +675,6 @@ namespace Parsek
             GUILayout.Label("Duration", header, GUILayout.Width(ColW_Duration));
             GUILayout.Label("Spent \u0394v", header, GUILayout.Width(ColW_Spent));
             GUILayout.Label("Left \u0394v", header, GUILayout.Width(ColW_Left));
-            GUILayout.Label("Orbit / result", header, GUILayout.Width(ColW_Result));
             GUILayout.EndHorizontal();
         }
 
@@ -723,7 +723,6 @@ namespace Parsek
                 GUILayout.Label(new GUIContent(row.Spent ?? "", hover),
                     DrawsSpentInOrange(row) ? spentCellLabel : cellStyle, GUILayout.Width(ColW_Spent));
                 GUILayout.Label(new GUIContent(row.Left ?? "", hover), cellStyle, GUILayout.Width(ColW_Left));
-                GUILayout.Label(new GUIContent(row.Result ?? "", hover), cellStyle, GUILayout.Width(ColW_Result));
                 GUILayout.EndHorizontal();
             }
         }
@@ -860,5 +859,9 @@ namespace Parsek
                 return ut.ToString("F0", System.Globalization.CultureInfo.InvariantCulture);
             }
         }
+
+        /// <summary>The calendar both windows hand to the pure row builders, which read no game
+        /// settings. Here for the state gallery, whose files may name UI types only.</summary>
+        internal static GameCalendar ReadCalendar() => ParsekTimeFormat.Calendar;
     }
 }

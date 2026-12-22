@@ -1,5 +1,10 @@
 # Plan: a time warp delivers every supply route run that came due
 
+Status 2026-12-22: steps 3 (run-length rows) and 4 (History summaries) BUILT, sequence step R5; as built in
+the design doc 10.7. Differences from 4.7: the accessor is an expanded view (`RouteEventRows`) behind the
+log's existing readers, so no reader had to change; held rows that repeat evenly fold with their runs; the
+write UTs are run-length marks. From 4.8: `held N times` counts held runs by their cycle
+numbers, not hold rows. Step 5 (lanes) is owed.
 Status 2026-12-19 (step 2b): the run queue in the tick BUILT on branch `claude/route-warp-catch-up-2b`
 (Appendix C, "Step 2b as built"): warp and Parsek's time jump fly every owed run; the open points of
 Appendix B are decided there. Steps 3 (run-length rows), 4 (History summaries) and 5 (lanes) are owed.
@@ -365,13 +370,18 @@ route); it gets the full review.
   now expects every run of the warp flown and held (`skippedCycles` equal to the runs in the
   interval, computed from the measured period, not 688), no `warp jump=` line, the tank unchanged.
 - IR-6T (Tracking Station twin): same re-pin.
-- New IR-6b (same host, roomy destination): warp at 10000x over N runs with room for all of them;
-  the destination ends at start + N x 97.6 LiquidFuel and 3N inventory items, the Route History has
-  one summary row, the catch-up line shows `carried=0`. N is computed from the period before the
-  first flight (project speed rule 5).
-- A multi-stop warp lane on `rover-relay-c` (the RVR-22 host): every window of every run delivered.
-- IR-5 (Mun route) and H34 / H77 (inter-body) re-read: their counts may change if they warp across
-  more than one window; re-pin where they do.
+- IR-6b `IR-6b-route-warp-runs-folded`, FLOWN GREEN `2026-12-22_0502`. Not on IR-6's host: its
+  destination has six inventory slots and a run takes three, so two runs fit, and a warp of at most
+  three runs keeps ordinary rows. On `bdock-redock-transfer-recorded` with the origin's Ore tanks
+  full and the destination's empty (new `liveState` words `full` / `empty`), five runs of 45 Ore
+  fit. A 50x warp over N = 4 runs, a cold load, one time jump over the same four from the save
+  before them (the R7 lane, folded in), and run 5 at normal speed. Numbers from
+  `RouteWarpLaneFixtureTests`.
+- The multi-stop warp is a second half of RVR-22 (2026-12-22, re-flight owed): two runs, four
+  windows, the most `rover-relay-c` holds; a multi-stop fold stays in `RouteRunTableTests`.
+- IR-5 (Mun route) and H34 / H77 (inter-body) re-read 2026-12-22 against the stored run rows: IR-5
+  arms one send-once run and H34 / H77's in-game cells fire one cycle and read the expanded rows,
+  so no pin changes.
 - A chain lane (route A feeds the depot route B starts from) only if the fuzzer leaves a doubt; no
   committed host has two linked depots today.
 

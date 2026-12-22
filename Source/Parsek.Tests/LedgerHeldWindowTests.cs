@@ -223,6 +223,11 @@ namespace Parsek.Tests
             Assert.False(LedgerHeldWindow.IsSet);
             Assert.Contains(logLines, l => l.Contains("[" + LedgerHeldWindow.Tag + "]")
                 && l.Contains("ksc-clock: the clock 185801") && l.Contains("floor expired"));
+
+            // The clock standing exactly on the floor has reached it.
+            LedgerHeldWindow.SetForTesting(SaveUT);
+            Assert.True(LedgerHeldWindow.ExpireIfClockPassed(SaveUT, "ksc-clock"));
+            Assert.False(LedgerHeldWindow.IsSet);
         }
 
         [Fact]
@@ -572,6 +577,7 @@ namespace Parsek.Tests
             Assert.True(purchase.CaptureSequence > heldAtSave.CaptureSequence);
             var sorted = RecalculationEngine.SortActions(Ledger.Actions.ToList());
             Assert.Same(purchase, sorted[sorted.Count - 1]);
+            Assert.Contains(heldAtSave, sorted);
             Assert.True(sorted.IndexOf(purchase) > sorted.IndexOf(heldAtSave));
             // Reached, not committed future: charged now, once.
             Assert.Equal(10000.0 - 200.0 - 300.0 - 600.0, LedgerOrchestrator.Funds.GetRunningBalance(), 1);

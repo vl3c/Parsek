@@ -47,6 +47,7 @@ Everything except `main` is pure. Plain stdlib.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import re
 import sys
@@ -88,7 +89,19 @@ UNCONDITIONAL_RE = re.compile(r"^(?:br|leave)(?:\.s)?$")
 ESCAPES = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\", "0": "\0", "'": "'"}
 
 
+@functools.lru_cache(maxsize=None)
+def _branch_kind(opcode):
+    """"always", or the number of operands a conditional branch pops (1 or 2), else None."""
+    if ONE_OPERAND_BRANCH_RE.match(opcode):
+        return 1
+    if TWO_OPERAND_BRANCH_RE.match(opcode):
+        return 2
+    return "always" if UNCONDITIONAL_RE.match(opcode) else None
+
+
 def _unescape(text):
+    if "\\" not in text:
+        return text
     out = []
     i = 0
     while i < len(text):
@@ -164,9 +177,6 @@ def _iter_methods(text):
 
     for raw in text.splitlines():
         line = ilgraph.strip_strings_and_comments(raw)
-        stripped = line.strip()
-        if not stripped:
-            continue
         instruction = ilgraph.INSTRUCTION_RE.match(line)
         if instruction:
             flush()
@@ -178,6 +188,9 @@ def _iter_methods(text):
                 if match:
                     literal = _unescape(match.group(1))
             directive = [label, opcode, operand, literal, [raw]]
+            continue
+        stripped = line.strip()
+        if not stripped:
             continue
         if directive is not None and not (stripped.startswith(".") or stripped in ("{", "}")) \
                 and not stripped.startswith(("catch ", "finally", "fault", "filter", "IL_")):
@@ -369,6 +382,7 @@ def _pass(method, phase, locals_seen, stores, on_call):
             stack = list(recorded) if stack is None else _merge(stack, recorded)
         if stack is None:
             stack = []
+        branch = _branch_kind(opcode)
         if opcode == "ldstr":
             stack.append(("lit", literal) if literal is not None else OTHER)
         elif opcode.startswith("ldarg") and not opcode.startswith("ldarga"):
@@ -396,11 +410,11 @@ def _pass(method, phase, locals_seen, stores, on_call):
         elif opcode == "dup":
             top = pop(1)[0]
             stack.extend((top, top))
-        elif ONE_OPERAND_BRANCH_RE.match(opcode) or TWO_OPERAND_BRANCH_RE.match(opcode):
-            pop(2 if TWO_OPERAND_BRANCH_RE.match(opcode) else 1)
+        elif branch is not None and branch != "always":
+            pop(branch)
             for target in TARGET_RE.findall(operand):
                 record(target, stack)
-        elif UNCONDITIONAL_RE.match(opcode):
+        elif branch is not None:
             if opcode.startswith("leave"):
                 stack = []
             for target in TARGET_RE.findall(operand):
@@ -440,6 +454,16 @@ def _method_key(type_path, name, arity):
     return "%s::%s/%s" % (type_path, name, arity)
 
 
+def _calls_in_assembly(method):
+    """False when `simulate` could not reach a call `extract` records."""
+    for _label, opcode, operand, _literal in method.instructions:
+        if opcode in ("call", "callvirt"):
+            shape = _call_shape(operand)
+            if shape is not None and shape[0] is None:
+                return True
+    return False
+
+
 def extract(text):
     """(raw call sites, static literals) of an IL dump.
 
@@ -453,6 +477,8 @@ def extract(text):
     static_stores = defaultdict(set)
     calls_by_method = []
     for method in _iter_methods(text):
+        if not method.is_cctor and not _calls_in_assembly(method):
+            continue
         found = []
 
         def on_call(opcode, shape, args, method=method, found=found):

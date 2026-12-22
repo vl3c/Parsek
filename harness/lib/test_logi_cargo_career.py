@@ -17,8 +17,9 @@ import importlib.util
 import os
 import re
 import sys
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 HARNESS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILDER = os.path.join(HARNESS_ROOT, "tools", "build_logi_cargo_career.py")
@@ -118,8 +119,7 @@ class LogiCargoCareerDriftTests(unittest.TestCase):
         self.assertEqual(strip(self.base), strip(self.text))
 
     def test_the_lane_stages_this_fixture_and_claims_career(self):
-        with open(SPEC_PATH, "rb") as fh:
-            spec = tomllib.load(fh)
+        spec = load_toml(SPEC_PATH)
         self.assertEqual("fixtures/saves/logi-cargo-career", spec["fixture"]["saveTemplate"])
         self.assertIn("career", spec["dimensionsCovered"]["D14"])
         lc = spec["expectations"]["logContracts"]

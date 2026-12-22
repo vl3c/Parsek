@@ -196,6 +196,28 @@ namespace Parsek.Tests
             Assert.False(string.IsNullOrEmpty(probe.FailureReason));
         }
 
+        // A stream may hand over less than it is asked for. A single read per payload would take the
+        // first short one for the whole snapshot.
+        [Theory]
+        [InlineData(1)]
+        [InlineData(7)]
+        public void TryInflate_StreamOfShortReads_StillReadsEveryByte(int mostPerRead)
+        {
+            byte[] payload = SerializeWrappedPayload(VesselSnapshotBuilder.ProbeShip("Slow", pid: 5003).Build());
+            byte[] compressed = Compress(payload);
+
+            Assert.True(SnapshotSidecarCodec.TryInflate(
+                new ShortReadStream(compressed, mostPerRead), payload.Length, out byte[] inflated));
+            Assert.Equal(payload, inflated);
+
+            Assert.False(SnapshotSidecarCodec.TryInflate(
+                new ShortReadStream(compressed, mostPerRead), payload.Length - 1, out inflated));
+            Assert.Null(inflated);
+            Assert.False(SnapshotSidecarCodec.TryInflate(
+                new ShortReadStream(compressed, mostPerRead), payload.Length + 1, out inflated));
+            Assert.Null(inflated);
+        }
+
         [Fact]
         public void TryVerifyPayload_LargestPayloadTheWriterAllows_StillReads()
         {
@@ -295,6 +317,21 @@ namespace Parsek.Tests
                 int read = base.Read(buffer, offset, count);
                 BytesRead += read;
                 return read;
+            }
+        }
+
+        private sealed class ShortReadStream : MemoryStream
+        {
+            private readonly int mostPerRead;
+
+            internal ShortReadStream(byte[] bytes, int mostPerRead) : base(bytes, false)
+            {
+                this.mostPerRead = mostPerRead;
+            }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                return base.Read(buffer, offset, Math.Min(count, mostPerRead));
             }
         }
 

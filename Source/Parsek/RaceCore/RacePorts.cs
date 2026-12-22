@@ -1,0 +1,106 @@
+namespace Parsek
+{
+    /// <summary>
+    /// The LOCAL race directory beside the save, <c>Parsek/Race/</c> (design 15.3): the only race
+    /// files the game reads on its own. Paths are relative, <c>/</c>-separated, and an
+    /// implementation refuses one <see cref="RacePathRules.CheckRelative"/> refuses. No member
+    /// throws. The write members land with their first callers (R1-10, R3E-01).
+    /// </summary>
+    internal interface IRaceFolder
+    {
+        /// <summary>
+        /// Reads a whole file of at most <paramref name="maxBytes"/>. False with a reason of
+        /// <see cref="RaceReadReasons"/> otherwise, and <paramref name="bytes"/> is then null.
+        /// </summary>
+        bool TryRead(string relativePath, int maxBytes, out byte[] bytes, out string reason);
+    }
+
+    /// <summary>
+    /// The race's SHARED folder, read directly on the main thread. Any other player's sync program
+    /// writes there, so a read may stall and any content may be half there or not ours. Only the
+    /// setup dialog and the automation seam use it (design 15.9), never a load or a tick. Same path
+    /// and no-throw rules as <see cref="IRaceFolder"/>. R3E-16 folds it into the transport port.
+    /// </summary>
+    internal interface IRaceSharedFolder
+    {
+        /// <summary>
+        /// The names (no paths) of every file and folder directly in <paramref name="relativeDirectory"/>,
+        /// sorted ordinally. False with a reason when it cannot be listed or holds more than
+        /// <paramref name="maxEntries"/>.
+        /// </summary>
+        bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason);
+
+        bool TryRead(string relativePath, int maxBytes, out byte[] bytes, out string reason);
+    }
+
+    /// <summary>Why a race file or folder could not be read; one plain token each.</summary>
+    internal static class RaceReadReasons
+    {
+        internal const string NoRoot = "no-root";
+        internal const string UnsafePath = "unsafe-path";
+        internal const string NotFound = "not-found";
+        internal const string TooLarge = "too-large";
+        internal const string TooManyEntries = "too-many-entries";
+        /// <summary>Followed by the exception's type name.</summary>
+        internal const string IoPrefix = "io:";
+    }
+
+    /// <summary>
+    /// The pure path checks in front of every race file access. A race path is built from names
+    /// other players' files carry, so each segment passes <see cref="SafeFileId"/>, whose fixed
+    /// character set answers the same on every system.
+    /// </summary>
+    internal static class RacePathRules
+    {
+        private static readonly char[] Separators = { '/', '\\' };
+
+        /// <summary>True for a relative, <c>/</c>-separated path that cannot leave its root.</summary>
+        internal static bool CheckRelative(string relativePath)
+        {
+            if (string.IsNullOrEmpty(relativePath))
+                return false;
+            foreach (string segment in relativePath.Split('/'))
+            {
+                if (!IsSafeSegment(segment))
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// True for a shared folder's location as a player types it: absolute (a drive, a network
+        /// share, or a Unix path) with no segment that climbs or that a file system refuses, and no
+        /// brace: local.cfg holds the path, and <see cref="RaceCfgText"/> refuses the whole file for
+        /// one. This is about the text only; whether the folder exists is asked when it is read.
+        /// </summary>
+        internal static bool CheckRoot(string path)
+        {
+            if (string.IsNullOrEmpty(path) || path.IndexOf('{') >= 0 || path.IndexOf('}') >= 0)
+                return false;
+            string rest;
+            if (path[0] == '/' || path.StartsWith("\\\\", System.StringComparison.Ordinal))
+                rest = path;
+            else if (path.Length >= 3 && IsDriveLetter(path[0]) && path[1] == ':'
+                && (path[2] == '/' || path[2] == '\\'))
+                rest = path.Substring(3);
+            else
+                return false;
+            foreach (string segment in rest.Split(Separators))
+            {
+                if (segment.Length > 0 && !IsSafeSegment(segment))
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool IsSafeSegment(string segment)
+        {
+            return segment != "." && SafeFileId.Check(segment) == SafeFileIdVerdict.Ok;
+        }
+
+        private static bool IsDriveLetter(char c)
+        {
+            return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        }
+    }
+}

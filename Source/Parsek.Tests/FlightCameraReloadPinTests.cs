@@ -125,7 +125,7 @@ namespace Parsek.Tests
                 "..", "..", "..", "..", "..",
                 "Source", "Parsek", "InGameTests", "Helpers", "FlightCameraReloadPin.cs"));
             Assert.True(System.IO.File.Exists(path), $"source file not found: {path}");
-            string source = System.IO.File.ReadAllText(path);
+            string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             Assert.Contains(".Add(VesselChangeHandler)", source);
             Assert.Contains(".Add(LevelLoadedHandler)", source);
             Assert.DoesNotContain(".Add(OnVesselChangeWhileArmed)", source);

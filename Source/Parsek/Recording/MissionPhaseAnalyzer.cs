@@ -270,6 +270,8 @@ namespace Parsek
         // coasts it measured, and the refusals of the rest by reason.
         public int MeasureAttempts;
         public int Measured;
+        // Points left out of those coasts only because an engine or RCS module was firing.
+        public int MeasureBurnPoints;
         public readonly SortedDictionary<string, int> MeasureRefusals =
             new SortedDictionary<string, int>(StringComparer.Ordinal);
         public int OrbitUnknown;
@@ -374,6 +376,8 @@ namespace Parsek
             public double PhasesEndUT = double.NaN;
             // The line's engine and RCS event UTs, sorted; built on the first measurement.
             public List<double> ThrustEventUTs;
+            // The line's engine and RCS firing spans; built on the first measurement.
+            public List<MeasuredOrbit.FiringSpan> FiringSpans;
             // UTs of the line's CrossBodyTeleport markers (todo
             // CHEAT-TELEPORT-CROSSBODY-PROFILE-SOI-EVENT), built on the first ask.
             public List<double> TeleportUTs;
