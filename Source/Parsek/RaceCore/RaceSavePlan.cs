@@ -59,9 +59,10 @@ namespace Parsek
         internal static string CheckFolderPath(string typed, out string folder)
         {
             folder = (typed ?? "").Trim();
-            if (!RacePathRules.CheckRoot(folder))
-                return RaceSetupReasons.FolderPathUnsafe;
-            return RaceNames.FitsCfgValue(folder) ? null : RaceSetupReasons.FolderCharacters;
+            // First: the path rules refuse a brace too, and this reason says what to change.
+            if (!RaceNames.FitsCfgValue(folder))
+                return RaceSetupReasons.FolderCharacters;
+            return RacePathRules.CheckRoot(folder) ? null : RaceSetupReasons.FolderPathUnsafe;
         }
 
         /// <summary>The longest name the save may have; false when none fits, or not the one asked for.</summary>
