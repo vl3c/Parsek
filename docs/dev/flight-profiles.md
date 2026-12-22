@@ -2480,7 +2480,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | SB-1-spawn-active-vessel-blocker | nightly | miner-rover-landed | seam | Kerbin | - | SpawnActiveVesselBlocker | LIVE-PROVEN 2026-10-24 |
-| SB-2-spawn-behind-parked-plane | operator | mallard-splashed | seam | Kerbin | - | SpawnBehindPlane | AUTHORED 2026-12-22, NEVER FLOWN |
+| SB-2-spawn-behind-parked-plane | operator | mallard-splashed | seam | Kerbin | - | SpawnBehindPlane | FLOWN ONCE 2026-12-22, RED ON THE OLD COD... |
 
 ### SCI (1)
 

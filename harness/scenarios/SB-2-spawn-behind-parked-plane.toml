@@ -3,7 +3,8 @@ id = "SB-2-spawn-behind-parked-plane"
 # =====================================================================================
 # WHAT THIS LANE SHOWS (todo SPAWN-BOX-IGNORES-ROTATION). A recorded plane comes to rest and
 # another plane is parked in line behind it, nose to tail and a few metres too close. When the
-# recording ends, the plane must not appear inside the parked one.
+# recording ends, the plane must not appear inside the parked one: the spawn check sees the
+# parked plane and the recorded one appears behind it, back along its own track.
 #
 # BATCH ONLY, SB-1's shape. The one cell of category SpawnBehindPlane builds both planes as
 # uncrewed copies of the plane the player sits in and puts both into the world through the
@@ -13,19 +14,20 @@ id = "SB-2-spawn-behind-parked-plane"
 # The cell counts part pairs whose colliders overlap by 0.1 m or more in the first frame, and
 # the parts destroyed over the next 6 s. Both must be 0.
 #
-# RED ON THE CODE OF 2026-12-22 (tip 7f21d8fad). `SpawnCollisionDetector.ResolveSpawnOverlapBox`
-# turns the box so that the craft's length points up, and centres it from the root part, which
-# is the cockpit: on the heading the cell picks, the box reaches 8 m behind the cockpit. So:
-#   SpawnBehindPlane fixture: ... endpointCheckBlocked=False
-#   SpawnBehindPlane placed: penetratingPairs=<over 0> ...
-#   FAILED: ... the recorded plane appeared inside the plane parked behind it
-# FIRST-FLIGHT READINGS: `endpointCheckBlocked=True` means the box did reach the parked plane:
-# the todo is wrong for this geometry. A SKIPPED line names the premise that did not hold.
+# RED ON THE OLD CODE, flown 2026-12-22 on 6889e9293e: the spawn box stood on the plane's tail
+# whatever the craft's attitude, so it reached 8 m behind the cockpit on the heading the cell
+# picks. `endpointCheckBlocked=False`, `penetratingPairs=21` (up to 1.04 m deep), 25 parts
+# destroyed within 6 s. The box now follows the recorded attitude; the flight on that code is owed.
+# FIRST-FLIGHT READINGS on the fixed code:
+#   SpawnBehindPlane fixture: ... endpointCheckBlocked=True blocker='ParsekTestPlane-parked'
+#   SpawnBehindPlane placed: penetratingPairs=0 ... movedFromEndpoint=<over 16, about 50>m
+#   SpawnBehindPlane after 6s: partsDestroyed=0 parkedParts=38/38 spawnedParts=38/38
+# A SKIPPED line names the premise that did not hold.
 #
 # FAST-LANE CHECKLIST: one load and one batch cell of about 40 s; no warp, no flight.
 # =====================================================================================
 tier = "operator"
-description = "SB-2: on mallard-splashed a recorded copy of the Mallard ends its flight 16 m ahead of a second Mallard parked in line behind it; the end-of-recording spawn must not put the two inside each other."
+description = "SB-2: on mallard-splashed a recorded copy of the Mallard ends its flight 16 m ahead of a second Mallard parked in line behind it; the end-of-recording spawn sees it and puts the recorded one clear behind it, no part overlapping and none lost."
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "spawn-safety", "plane", "SB-2"]
 
@@ -60,7 +62,9 @@ count = { min = 0, max = 0 }
 required = [
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpawnBehindPlane scene=FLIGHT",
   "PASSED: SpawnBehindPlaneInGameTests\\.RecordedPlaneIsNotSpawnedInsideThePlaneParkedBehindIt \\(",
-  "SpawnBehindPlane fixture: plane='Mallard'",
+  "SpawnBehindPlane fixture: plane='Mallard' .* endpointCheckBlocked=True ",
+  "SpawnBehindPlane placed: penetratingPairs=0 ",
+  "SpawnBehindPlane after [0-9]+s: partsDestroyed=0 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
