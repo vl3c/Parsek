@@ -1662,6 +1662,7 @@ namespace Parsek
             {
                 winWrites++;
                 ReleaseHoldOnFollowWrite(index);
+                NoteDrawnPointWritten(lastFollowSource == FarWatchFollowSource.DrawnCopy, body, world);
                 if (jump)
                 {
                     followJumpPending = false;
