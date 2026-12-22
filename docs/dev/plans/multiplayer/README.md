@@ -530,8 +530,8 @@ task that needs the PC, by wave. In short:
   a copy without the expansions, not on the dev game and not on the harness copies (question
   Q-01, answered 2026-11-16).
 - **The ghost positioner change (P2b):** three pull requests, the last in review: eleven lanes
-  after the second (owed), a representative set of 18 lanes and three more after the third (question Q-05, answered 2026-11-14);
-  the full run of every lane happens once, at release time.
+  after the second (owed), a representative set of 18 lanes and three more after the third (question
+  Q-05, answered 2026-11-14); the full run of every lane happens once, at release time.
 - **The race lanes:** every one tier operator with the tag `race`, flown on a leased copy
   (`run.py --lease --tag race`). Their first flights add about 2.05 hours one lane
   at a time (7383 s of estimates; 12 lane tasks not yet estimated), most of it the first change of
@@ -575,8 +575,9 @@ mark after a rewind (section 4). The owner can overrule any of them.
 
 **To answer now (1).** Q-27 may players in one multiplayer game mix ReStock and stock? Spike S6
 (2026-12-22) found that ReStock changes more than looks: attach points on four parts move by 4 to
-16 cm and some parts gain a module. The two options are that everyone in a game has the same ReStock setup, or that mixing is allowed and the differences are accepted. The recommendation is
-pending. R1-19 (the table of part values) freezes its list after the answer; nothing else waits.
+16 cm and some parts gain a module. The two options are that everyone in a game has the same ReStock
+setup, or that mixing is allowed and the differences are accepted. The recommendation is pending.
+R1-19 (the table of part values) freezes its list after the answer; nothing else waits.
 
 **Asked after a spike (3).** Q-18 the copy worker (S8); Q-19 and Q-20 the replacement suits
 (S3).

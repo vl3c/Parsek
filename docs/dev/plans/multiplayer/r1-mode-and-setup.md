@@ -1311,7 +1311,8 @@ Singleplayer / Multiplayer before the career type selection".
   that failed the form stays filled in, since nothing was left behind; after `start-failed` the page
   says that the race is ready and opens from Continue.
   Confirmations use the stock confirmation dialog (design section 0). R1-20 lands after this page
-  and adds its question to it (the warning dialog, and `content-differs` in the page's problem line); this page does not wait for it (2026-12-22), so the screens can come right after MS-1d.
+  and adds its question to it (the warning dialog, and `content-differs` in the page's problem line);
+  this page does not wait for it (2026-12-22), so the screens can come right after MS-1d.
 - **Decided by S6** (flown 2026-12-22):
   - Our page comes back straight from the panel's own callback. **Always take the settings object the
     panel hands BACK**: a click on a preset replaces the one we gave it, and Cancel returns another one.
