@@ -16,7 +16,7 @@ namespace Parsek
     /// the flight cache for a resumed flight (<see cref="EntersFlightCache"/>), the game stock has
     /// just announced (<see cref="Entered"/>), else the current one. The space center sites follow
     /// this decision at once (<see cref="RaceSites"/>, plan R2-01), because a built scene cannot
-    /// take a move.</para>
+    /// take a move. Once the scene stands it gets the rest (<see cref="SettleSites"/>, R2-04).</para>
     ///
     /// <para>Again after the load, which wins: <see cref="ParsekRaceScenario"/> decides from its
     /// loaded node, and this addon decides once the scene's Start methods have run, because a game
@@ -68,6 +68,11 @@ namespace Parsek
         // The game stock announced last (onGameStatePostLoad) and the frame it did so in.
         private AnnouncedGame announced;
         private int announcedFrame = -1;
+
+        // Frames after the load event. The launch points exist by the first (spike S4b, flown); the
+        // Space Center's camera comes with its scene, and the second is only when to stop asking.
+        private const int PlacesFrame = 5;
+        private const int CameraGiveUpFrame = 120;
 
         // Counts scene requests, so an after-load decision that a newer request overtook is dropped.
         private int requestSerial;
@@ -154,7 +159,10 @@ namespace Parsek
         private void HandleLevelLoaded(GameScenes scene)
         {
             if (scene != GameScenes.MAINMENU)
+            {
                 StartCoroutine(DecideWhenLoaded(scene, requestSerial));
+                StartCoroutine(SettleSites(scene, requestSerial));
+            }
             else
                 // A visit that ends at the main menu ended in RewatchRecoveryAddon.Awake, before this.
                 RaceFreeze.WritesAllowed(out _);
@@ -178,6 +186,29 @@ namespace Parsek
             // A rewatch's return ends in ParsekScenario.OnLoad, which has run by now.
             RaceFreeze.ForgetReturnPoint();
             RaceFreeze.WritesAllowed(out _);
+        }
+
+        /// <summary>
+        /// What the space center's place still needs of a built scene (<see cref="RaceSites"/>).
+        /// </summary>
+        private IEnumerator SettleSites(GameScenes scene, int serial)
+        {
+            bool camera = scene != GameScenes.SPACECENTER;
+            for (int frame = 1; !camera || frame <= PlacesFrame; frame++)
+            {
+                yield return null;
+                if (serial != requestSerial)
+                    yield break;
+                if (frame == PlacesFrame)
+                    RaceSites.RereadPlaces(scene.ToString());
+                if (camera)
+                    continue;
+                camera = RaceSites.LowerCamera();
+                if (camera || frame < CameraGiveUpFrame)
+                    continue;
+                ParsekLog.Warn(Tag, "Space Center camera not found, so it was not lowered");
+                yield break;
+            }
         }
 
         /// <summary>

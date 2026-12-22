@@ -135,6 +135,36 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 1, 2, 3 }, kerbin.Ground);
         }
 
+        /// <summary>The camera goes down by the site's height over the stock KSC's, is asked for
+        /// until it is there, and stays alone at the stock KSC and in a single-player save.</summary>
+        [Fact]
+        public void TheCamera_FollowsTheHomeSite()
+        {
+            var game = new Session();
+            Assert.True(RaceSites.LowerCamera());
+            game.Resume(RaceSlot0);
+            Assert.True(RaceSites.LowerCamera());
+            Assert.Empty(kerbin.Lowered);
+            game.SeamLoad(RaceSlot2);
+            kerbin.CameraStands = false;
+            Assert.False(RaceSites.LowerCamera());
+            kerbin.CameraStands = true;
+            Assert.True(RaceSites.LowerCamera());
+            Assert.Equal(new[] { 454.0, 454.0 }, kerbin.Lowered);
+        }
+
+        /// <summary>A break in the built scene is a warning; the scene's other work goes on.</summary>
+        [Fact]
+        public void PlacesThatCannotBeRead_AreAWarning()
+        {
+            kerbin.Fails = "reread-places";
+            kerbin.Throws = true;
+            RaceSites.RereadPlaces("FLIGHT");
+            Assert.Equal(new[] { "FLIGHT" }, kerbin.Reread);
+            Assert.Contains("[WARN][RaceSites] Places not read again: scene=FLIGHT InvalidOperationException: broke reread-places",
+                Assert.Single(SitesLines()));
+        }
+
         [Fact]
         public void ASinglePlayerSession_LogsNothing_AndTouchesNothing()
         {
@@ -270,6 +300,7 @@ namespace Parsek.Tests
             SitesState expected = save == null || save.Slot < 0 ? SitesState.Stock : new SitesState(Table, save.Slot);
             SitesDecision standing = RaceSites.Reconcile(expected, "assert");
             Assert.True(standing.Action == SitesAction.Nothing, where + ": not " + expected + ", " + standing.Action);
+            Assert.True(kerbin.Home == expected.HomeSlot, where + ": the space center is at site " + kerbin.Home);
         }
 
         // ------------------------------------------------------------------ the saves
@@ -308,6 +339,7 @@ namespace Parsek.Tests
         private static readonly Save SinglePlayer = new Save { Name = "single player" };
         private static readonly Save SinglePlayerInert = new Save { Name = "single player, Parsek off", Inert = true };
         private static readonly Save Mission = new Save { Name = "mission", Mode = Game.Modes.MISSION };
+        private static readonly Save RaceSlot0 = Race("race a slot 0", "race_a", "0");
         private static readonly Save RaceSlot1 = Race("race a slot 1", "race_a", "1");
         private static readonly Save RaceSlot2 = Race("race a slot 2", "race_a", "2");
 

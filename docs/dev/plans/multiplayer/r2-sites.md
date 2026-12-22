@@ -595,6 +595,23 @@ Logging (tag `RaceSites`, design section 10):
 - **PC:** yes.
 - **Risk:** medium (was high): the move is proven; a missed cache shows only in game (contracts, the
   morning warp).
+- **As built** (todo id `MP-RACE-SITES`):
+  - `RaceSitesWorld.Move.cs`, steps `move-home` (after `add-ground`) and `move-home-back` (before
+    `remove-ground`, and both run whatever the other did). A failed move takes the ground away again.
+  - **The stock numbers are read at each move**, because every apply starts from stock Kerbin, and dropped
+    when they are written back. There is no baseline to check a restore against; `StockRestored` checks
+    the numbers and the launch points in the game.
+  - **A launch point that has no object at the request is left alone.** Stock's `SetSpawnPointLatLonAlt`
+    marks one it cannot find as having no place. The second read, 5 frames into the built scene,
+    completes it, after a move back too.
+  - **The camera's 55.5 m** (S4b, once): `SpaceCenterCamera2.Update` returns while a dialog holds the
+    camera, and the one after a recovery does, so lowering its height changed nothing on screen until the
+    dialog was closed. The code now has the camera place itself at once. The lowering is asked for from
+    the first frame of the scene until the camera is there, not 15 frames in, so the jump is not seen.
+  - S4b's 55, 363 and 488 m are 0.8 of the height differences: the space center object is scaled by 0.8,
+    and `altitudeInitial` is counted in its scale too.
+  - The site table's runway threshold is some 60 m from the point where stock sets a vessel down.
+    `HomeSiteMoved` compares the launch points with stock's measured ones, turned to the site.
 
 #### R2-05 Parsek's own home position follows the home site
 

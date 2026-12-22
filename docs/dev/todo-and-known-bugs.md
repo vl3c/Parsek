@@ -4927,7 +4927,7 @@ in FLIGHT and TRACKSTATION; lanes H44 and S1.6 (both passed on 2026-12-22), GC-4
 V23T. Plan note: P3-04 says the positioner calls `GhostMapPresence.FindBodyByName`; it has its own
 `FindBodyByName(List<CelestialBody>, string)`, and the forwarder stays for the presence partials.
 
-## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466) and R2-03 (branch `mp/r2-03-terrain-patches`), design 7.3; the ground of the sites is laid, the move is R2-04; open for the items at the end]
+## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466) R2-03 (#3473) and R2-04 (branch `mp/r2-04-move-home`), design 7.3; open for the items at the end]
 
 What: at every scene request `ParsekRaceBoot` compares the sites that stand with the ones the game
 being entered wants and logs `[RaceSites] Reconcile: scene=.. applied=.. wanted=.. action=..`
@@ -4935,7 +4935,8 @@ being entered wants and logs `[RaceSites] Reconcile: scene=.. applied=.. wanted=
 `kerbin-equator-1`, `RaceCore/RaceSitesPlan.cs` the pure decision, `RaceWorld/RaceSites.cs` the state,
 which outlives every save. Since R2-03 the decision is carried out: `RaceCore/RaceSitesSequence.cs` runs
 the steps, `RaceWorld/RaceSitesWorld.Terrain.cs` lays a copy of the stock KSC's ground patch at sites 1 to
-3 in every race save and takes them away again; `Sites applied` / `Sites restored to stock` say so.
+3 in every race save and takes them away again, `RaceWorld/RaceSitesWorld.Move.cs` stands the working
+space center at the player's own site and back (R2-04); `Sites applied` / `Sites restored to stock` say so.
 
 Decided in it:
 
@@ -4962,6 +4963,11 @@ Decided in it:
 - **A race's patch answers on its own side of Kerbin only** (`RaceSitePatch`). Stock's
   `PQSMod_MapDecalTangent.OnVertexBuildHeight` has no such test, so about 13 to 16 km from a space center
   the altitude above ground would have been the opposite site's.
+- **The move is three numbers.** Stock places its KSC object from them at every terrain start. Its copies
+  of the place (`SpaceCenter`, the launch points, `CommNetHome`) are read again at the request and once in
+  the built scene, where the launch points exist again.
+- **The Space Center camera** is lowered in every scene at a higher site, and placed at once: its own update
+  does not run while the dialog after a recovery holds it.
 - **A refusal changes nothing.** An unknown site table logs `action=Refuse`; turning the load back is
   R2-02's.
 

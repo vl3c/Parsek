@@ -11,6 +11,12 @@ namespace Parsek.Tests
         internal readonly List<string> Steps = new List<string>();
         internal readonly List<int> Ground = new List<int>();
 
+        /// <summary>Where the working space center stands.</summary>
+        internal int Home;
+        internal readonly List<string> Reread = new List<string>();
+        internal readonly List<double> Lowered = new List<double>();
+        internal bool CameraStands = true;
+
         /// <summary>The step that refuses, after leaving half its work; with <see cref="Throws"/>
         /// it throws.</summary>
         internal string Fails;
@@ -27,8 +33,39 @@ namespace Parsek.Tests
         public void RemoveGround()
         {
             Steps.Add("remove-ground");
+            Assert.True(Home == 0 || Fails == "move-home-back", "the space center lost its ground");
             Ground.Clear();
             Outcome("remove-ground");
+        }
+
+        public string MoveHome(SiteRow home)
+        {
+            Steps.Add("move-home");
+            Assert.Equal(0, Home);
+            Assert.Contains(home.Slot, Ground);
+            Home = home.Slot;
+            return Outcome("move-home");
+        }
+
+        public void MoveHomeBack()
+        {
+            if (Home == 0)
+                return;
+            Steps.Add("move-home-back");
+            Outcome("move-home-back");
+            Home = 0;
+        }
+
+        public void RereadPlaces(string scene)
+        {
+            Reread.Add(scene);
+            Outcome("reread-places");
+        }
+
+        public bool LowerCamera(double meters)
+        {
+            Lowered.Add(meters);
+            return CameraStands;
         }
 
         private string Outcome(string step)
@@ -59,21 +96,23 @@ namespace Parsek.Tests
         /// <summary>Every race save gets all three grounds, the one at the stock KSC included in
         /// none: that one is stock's own.</summary>
         [Theory]
-        [InlineData(0)]
-        [InlineData(2)]
-        public void Apply_ThenRestore_LeavesNothing(int home)
+        [InlineData(0, "add-ground", "remove-ground")]
+        [InlineData(2, "add-ground,move-home", "move-home-back,remove-ground")]
+        public void Apply_ThenRestore_LeavesNothing(int home, string apply, string restore)
         {
             SitesOutcome o = Run(Stock, Race(home));
             Assert.True(o.Standing.SameAs(Race(home)));
             Assert.Null(o.FailedStep);
             Assert.Equal(new[] { 1, 2, 3 }, kerbin.Ground);
-            Assert.Equal(new[] { "add-ground" }, kerbin.Steps);
+            Assert.Equal(home, kerbin.Home);
+            Assert.Equal(apply, string.Join(",", kerbin.Steps));
 
             o = Run(Race(home), Stock);
             Assert.True(o.Standing.IsStock);
             Assert.Null(o.FailedStep);
             Assert.Empty(kerbin.Ground);
-            Assert.Equal(new[] { "remove-ground" }, kerbin.Steps);
+            Assert.Equal(0, kerbin.Home);
+            Assert.Equal(restore, string.Join(",", kerbin.Steps));
         }
 
         [Fact]
@@ -81,36 +120,43 @@ namespace Parsek.Tests
         {
             Run(Stock, Race(2));
             Assert.True(Run(Race(2), Race(1)).Standing.SameAs(Race(1)));
-            Assert.Equal(new[] { "remove-ground", "add-ground" }, kerbin.Steps);
+            Assert.Equal("move-home-back,remove-ground,add-ground,move-home", string.Join(",", kerbin.Steps));
             Assert.Equal(new[] { 1, 2, 3 }, kerbin.Ground);
+            Assert.Equal(1, kerbin.Home);
         }
 
         [Theory]
-        [InlineData(false, "refused add-ground")]
-        [InlineData(true, "InvalidOperationException: broke add-ground")]
-        public void AFailedApply_TakesBackWhatItLeft(bool throws, string reason)
+        [InlineData("add-ground", false, "refused add-ground")]
+        [InlineData("add-ground", true, "InvalidOperationException: broke add-ground")]
+        [InlineData("move-home", false, "refused move-home")]
+        [InlineData("move-home", true, "InvalidOperationException: broke move-home")]
+        public void AFailedApply_TakesBackWhatItLeft(string step, bool throws, string reason)
         {
-            kerbin.Fails = "add-ground";
+            kerbin.Fails = step;
             kerbin.Throws = throws;
             SitesOutcome o = Run(Stock, Race(2));
             Assert.True(o.Standing.IsStock);
-            Assert.Equal("add-ground", o.FailedStep);
+            Assert.Equal(step, o.FailedStep);
             Assert.Equal(reason, o.Reason);
             Assert.Empty(kerbin.Ground);
+            Assert.Equal(0, kerbin.Home);
         }
 
         /// <summary>A restore that breaks is reported and does not go on to build another race on
         /// top of what is left.</summary>
-        [Fact]
-        public void AFailedRestore_IsReported_AndNothingIsBuiltOnIt()
+        [Theory]
+        [InlineData("move-home-back")]
+        [InlineData("remove-ground")]
+        public void AFailedRestore_IsReported_AndNothingIsBuiltOnIt(string step)
         {
             Run(Stock, Race(2));
-            kerbin.Fails = "remove-ground";
+            kerbin.Fails = step;
             kerbin.Throws = true;
             SitesOutcome o = Run(Race(2), Race(1));
             Assert.True(o.Standing.IsStock);
-            Assert.Equal("remove-ground", o.FailedStep);
-            Assert.Equal(new[] { "remove-ground" }, kerbin.Steps);
+            Assert.Equal(step, o.FailedStep);
+            Assert.Equal("move-home-back,remove-ground", string.Join(",", kerbin.Steps));
+            Assert.Empty(kerbin.Ground);
         }
     }
 
@@ -135,6 +181,19 @@ namespace Parsek.Tests
             Assert.InRange(tz, z - 0.1, z + 0.1);
             Assert.Equal(angle, SitePlacementMath.PatchAngle(220.0, Site(slot)), 6);
             Assert.Equal(rise, Site(slot).HeightAboveStockMeters, 9);
+        }
+
+        /// <summary>From the stock space center at (157000, -1000, -570000), angle -15, offset 42.7;
+        /// its point is turned like the patch's.</summary>
+        [Theory]
+        [InlineData(0, -15.0, 42.7)]
+        [InlineData(1, 163.66, 111.7)]
+        [InlineData(2, -108.44, 496.7)]
+        [InlineData(3, 72.66, 652.7)]
+        public void TheSpaceCenterOfASite(int slot, double angle, double offset)
+        {
+            Assert.Equal(angle, SitePlacementMath.CityAngle(-15.0, Site(slot)), 6);
+            Assert.Equal(offset, 42.7 + Site(slot).HeightAboveStockMeters, 9);
         }
 
         [Theory]

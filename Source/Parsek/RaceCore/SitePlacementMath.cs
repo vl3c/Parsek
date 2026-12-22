@@ -38,5 +38,13 @@ namespace Parsek
         /// </summary>
         internal static double PatchAngle(double stockAngle, SiteRow site)
             => LaunchAreaGeometry.WrappedDeltaLongitudeDegrees(stockAngle + site.LongitudeShift, 0.0);
+
+        /// <summary>
+        /// The space center's <c>reorientFinalAngle</c> at a site. It maps the buildings to the planet
+        /// with <c>FromToRotation(up, position) * AngleAxis(angle, up)</c> (<c>PQSCity.Orientate</c>),
+        /// the other way round than the ground patch, so the turn is taken off.
+        /// </summary>
+        internal static double CityAngle(double stockAngle, SiteRow site)
+            => LaunchAreaGeometry.WrappedDeltaLongitudeDegrees(stockAngle - site.LongitudeShift, 0.0);
     }
 }
