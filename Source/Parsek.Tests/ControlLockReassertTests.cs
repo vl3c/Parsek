@@ -8,7 +8,7 @@ namespace Parsek.Tests
     /// <summary>
     /// A watch keeps its control lock while it runs: stock empties KSP's whole lock list when
     /// docking mode is picked on the map, so both watches put their lock back on the next
-    /// frame instead of leaving the unattended ship's staging and warp keys live.
+    /// frame instead of leaving the unattended ship's staging and throttle live.
     /// </summary>
     [Collection("Sequential")]
     public class ControlLockReassertTests : IDisposable
@@ -53,6 +53,51 @@ namespace Parsek.Tests
             logLines.Clear();
             WatchModeController.ReassertWatchModeControlLock();
             Assert.Empty(logLines);
+        }
+
+        // The end countdown of a Mission Rewatch holds its own TIMEWARP lock; its flag still says
+        // "set" after stock emptied the list.
+        [Fact]
+        public void RewatchEndingWarpLock_ClearedDuringTheCountdown_IsSetAgainAndStillGoesWithIt()
+        {
+            InputLockManager.lockStack.Remove(RewatchSession.EndingWarpLockId);
+            RewatchSession.ResetForTesting();
+            try
+            {
+                RewatchSession.InstallHooks();
+                RewatchSession.RealtimeForTesting = () => 0f;
+                RewatchSession.PausedForTesting = () => true;
+                RewatchSession.WarpRateIndexForTesting = () => 0;
+                RewatchSession.WarpRateForTesting = () => 1f;
+                RewatchSession.SetStateForTesting(RewatchState.Watching, "t1", "r1");
+
+                RewatchSession.Tick();
+                Assert.False(InputLockManager.lockStack.ContainsKey(RewatchSession.EndingWarpLockId));
+
+                RewatchHooks.CallLeave(RewatchLeaveReason.PlayerStop);
+                Assert.Equal(RewatchState.Ending, RewatchSession.State);
+                Assert.True(InputLockManager.lockStack.ContainsKey(RewatchSession.EndingWarpLockId));
+
+                InputLockManager.lockStack.Remove(RewatchSession.EndingWarpLockId);
+                RewatchSession.Tick();
+                Assert.True(InputLockManager.lockStack.TryGetValue(RewatchSession.EndingWarpLockId, out ulong mask));
+                Assert.Equal((ulong)ControlTypes.TIMEWARP, mask);
+                Assert.Single(logLines, l => l.Contains(RewatchSession.EndingWarpLockId
+                    + " was cleared by something else: set again"));
+
+                RewatchSession.Tick();
+                Assert.Single(logLines, l => l.Contains("was cleared by something else: set again"));
+
+                // The visit over, the lock goes and stays gone.
+                RewatchSession.ResetForTesting();
+                RewatchSession.Tick();
+                Assert.False(InputLockManager.lockStack.ContainsKey(RewatchSession.EndingWarpLockId));
+            }
+            finally
+            {
+                RewatchSession.ResetForTesting();
+                InputLockManager.lockStack.Remove(RewatchSession.EndingWarpLockId);
+            }
         }
 
         // Called every frame of a watch, after the not-watching return and the exits (a call

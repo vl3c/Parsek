@@ -473,6 +473,29 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "save-failed" }, refills);
         }
 
+        [Theory]
+        [InlineData(true, false, 0)]
+        [InlineData(false, false, 1)]
+        [InlineData(false, true, 0)]
+        public void RunPostChoice_SaveFailed_ClosesThePauseMenuStockLeftOpen(bool saved, bool keyReleased, int closes)
+        {
+            int closed = 0;
+            SceneExitInterceptor.RefillVesselIdTablesForTesting = _ => { };
+            SceneExitInterceptor.SafeWritePersistentForTesting = _ => saved;
+            RevertInterceptor.PauseMenuOpenForTesting = () => true;
+            RevertInterceptor.PauseKeyReleasedForTesting = () => keyReleased;
+            RevertInterceptor.ClosePauseMenuForTesting = () => closed++;
+            try
+            {
+                SceneExitInterceptor.RunPostChoice(GameScenes.MAINMENU, _ => { });
+            }
+            finally
+            {
+                RevertInterceptor.ResetTestOverrides();
+            }
+            Assert.Equal(closes, closed);
+        }
+
         [Fact]
         public void LoadScenePostfix_RefillsAfterARefusedLoadAndNotAfterOneThatRan()
         {

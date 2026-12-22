@@ -906,6 +906,7 @@ namespace Parsek
             if (!SafeWritePersistent(destination))
             {
                 RefillVesselIdTables("save-failed");
+                RevertInterceptor.CloseLeftoverPauseMenu("Scene exit save failed", null);
                 return;
             }
             s_AllowNextLoadScene = true;

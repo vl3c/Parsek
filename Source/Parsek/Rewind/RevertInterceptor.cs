@@ -251,6 +251,7 @@ namespace Parsek
             if (marker == null)
             {
                 ParsekLog.Warn(SessionTag, $"RetryHandler: null marker target={target} — cannot retry");
+                CloseLeftoverPauseMenu("Retry refused", null);
                 return;
             }
 
@@ -266,6 +267,7 @@ namespace Parsek
                 ParsekLog.Error(SessionTag,
                     $"RetryHandler: cannot resolve rp={rpId} for sess={oldSessionId} target={target} — aborting retry");
                 ReFlyRevertDialog.ClearLock();
+                CloseLeftoverPauseMenu("Retry refused", oldSessionId);
                 return;
             }
 
@@ -276,6 +278,7 @@ namespace Parsek
                     $"RetryHandler: cannot resolve slot for origin={marker.OriginChildRecordingId ?? "<none>"} " +
                     $"in rp={rpId} sess={oldSessionId} target={target} — aborting retry");
                 ReFlyRevertDialog.ClearLock();
+                CloseLeftoverPauseMenu("Retry refused", oldSessionId);
                 return;
             }
 
@@ -291,6 +294,7 @@ namespace Parsek
                     $"is in the future of nowUT={nowUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
                     $"- refusing retry, session sess={oldSessionId} kept");
                 ReFlyRevertDialog.ClearLock();
+                CloseLeftoverPauseMenu("Retry refused", oldSessionId);
                 return;
             }
 
@@ -303,6 +307,7 @@ namespace Parsek
                     $"RetryHandler: rp={rpId} is dated before the latest reinstall - refusing retry, " +
                     $"session sess={oldSessionId} kept");
                 ReFlyRevertDialog.ClearLock();
+                CloseLeftoverPauseMenu("Retry refused", oldSessionId);
                 return;
             }
 
@@ -347,6 +352,10 @@ namespace Parsek
             }
 
             RewindInvoker.StartInvoke(rp, slot);
+            // A started invocation stays pending until its loaded scene consumes it; one that was
+            // refused or failed leaves the player in this flight.
+            if (!RewindInvokeContext.Pending)
+                CloseLeftoverPauseMenu("Retry did not start", oldSessionId);
         }
 
         /// <summary>
@@ -388,6 +397,7 @@ namespace Parsek
             {
                 ParsekLog.Warn(SessionTag,
                     $"DiscardReFlyHandler: null marker target={target} — cannot discard");
+                CloseLeftoverPauseMenu("Discard Re-Fly refused", null);
                 return;
             }
 
@@ -407,6 +417,7 @@ namespace Parsek
                     $"DiscardReFlyHandler: refusing — merge journal active " +
                     $"sess={sessionId} target={target} journal={scenario.ActiveMergeJournal.JournalId ?? "<no-id>"}");
                 PostScreenMessage("Discard Re-fly: merge in progress — retry in a moment");
+                CloseLeftoverPauseMenu("Discard Re-Fly refused", sessionId);
                 return;
             }
 
@@ -436,6 +447,7 @@ namespace Parsek
                     $"End reason=discardReFly sess={sessionId} target={target}" +
                     (target == RevertTarget.Prelaunch ? $" facility={facility}" : " facility=--") +
                     " dispatched=false");
+                CloseLeftoverPauseMenu("Discard Re-Fly failed", sessionId);
                 return;
             }
 
@@ -510,6 +522,7 @@ namespace Parsek
                     $"End reason=discardReFly sess={sessionId} target={target}" +
                     (target == RevertTarget.Prelaunch ? $" facility={facility}" : " facility=--") +
                     " dispatched=false");
+                CloseLeftoverPauseMenu("Discard Re-Fly failed", sessionId);
                 return;
             }
 
@@ -547,6 +560,7 @@ namespace Parsek
                         $"End reason=discardReFly sess={sessionId} target={target}" +
                         (target == RevertTarget.Prelaunch ? $" facility={facility}" : " facility=--") +
                         " dispatched=false");
+                    CloseLeftoverPauseMenu("Discard Re-Fly failed", sessionId);
                     return;
                 }
 
@@ -559,6 +573,7 @@ namespace Parsek
                         $"End reason=discardReFly sess={sessionId} target={target}" +
                         (target == RevertTarget.Prelaunch ? $" facility={facility}" : " facility=--") +
                         " dispatched=false");
+                    CloseLeftoverPauseMenu("Discard Re-Fly failed", sessionId);
                     return;
                 }
 
@@ -572,6 +587,7 @@ namespace Parsek
                     $"End reason=discardReFly sess={sessionId} target={target}" +
                     (target == RevertTarget.Prelaunch ? $" facility={facility}" : " facility=--") +
                     " dispatched=false");
+                CloseLeftoverPauseMenu("Discard Re-Fly failed", sessionId);
                 return;
             }
 
@@ -662,10 +678,11 @@ namespace Parsek
                 $"dispatched={(dispatched ? "true" : "false")} " +
                 $"persistentWritten={(persistentWritten ? "true" : "false")} " +
                 $"restoredDetachedTree={(restoredDetachedTree ? "true" : "false")}");
+            if (!dispatched) CloseLeftoverPauseMenu("Discard Re-Fly failed", sessionId);
         }
 
         /// <summary>
-        /// Test seams: when non-null, each replaces one live call in <see cref="CancelHandler"/>:
+        /// Test seams: when non-null, each replaces one live call in <see cref="CloseLeftoverPauseMenu"/>:
         /// the pause menu's open state, the pause key and <c>PauseMenu.Close</c>.
         /// </summary>
         internal static Func<bool> PauseMenuOpenForTesting;
@@ -674,35 +691,44 @@ namespace Parsek
 
         /// <summary>
         /// Cancel path (Continue Flying, or Esc on the dialog): the marker and all session state
-        /// are left untouched, and the flight runs again. Stock's revert button dismisses the
-        /// pause menu's popup but leaves the menu open and the game paused, because its own
-        /// scene load ends both; with that load refused, nothing else would.
+        /// are left untouched, and the flight runs again.
         /// </summary>
         internal static void CancelHandler(ReFlySessionMarker marker, RevertTarget target = RevertTarget.Launch)
         {
             string sessionId = marker?.SessionId ?? "<no-id>";
             ParsekLog.Info(SessionTag, $"Revert dialog cancelled sess={sessionId} target={target}");
+            CloseLeftoverPauseMenu("Revert dialog cancelled", sessionId);
+        }
 
+        /// <summary>
+        /// The player stays in flight after a stock pause-menu button whose scene load did not
+        /// happen: a cancelled revert dialog, a Retry or Discard Re-Fly that was refused or
+        /// failed, a main-menu exit whose save failed. Stock's button dismisses the pause menu's
+        /// popup but leaves the menu open and the game paused, because its own scene load ends
+        /// both; without that load nothing else would. Does nothing with no pause menu open.
+        /// </summary>
+        internal static void CloseLeftoverPauseMenu(string after, string sessionId)
+        {
             bool menuOpen = PauseMenuOpenForTesting != null ? PauseMenuOpenForTesting() : IsPauseMenuOpen();
             if (!menuOpen) return;
             bool keyReleased = PauseKeyReleasedForTesting != null
                 ? PauseKeyReleasedForTesting()
                 : ReadPauseKeyReleased();
-            bool close = ShouldClosePauseMenuOnCancel(menuOpen, keyReleased);
-            ParsekLog.Info(SessionTag, "Revert dialog cancelled with the pause menu still open: " +
+            bool close = ShouldCloseLeftoverPauseMenu(menuOpen, keyReleased);
+            ParsekLog.Info(PatchTag, (after ?? "<none>") + " with the pause menu still open: " +
                 (close ? "closing it, the flight runs again"
-                    : "stock closes it on this same key press") + $" sess={sessionId}");
+                    : "stock closes it on this same key press") + $" sess={sessionId ?? "<no-id>"}");
             if (!close) return;
             if (ClosePauseMenuForTesting != null) ClosePauseMenuForTesting();
             else ClosePauseMenu();
         }
 
         /// <summary>
-        /// Pure: whether the cancel path closes the pause menu itself. Not in the frame the pause
+        /// Pure: whether Parsek closes the pause menu itself. Not in the frame the pause
         /// key is released: stock's <c>PauseMenu.Update</c> closes an open menu on that release,
         /// and one closed here first would be opened again by it.
         /// </summary>
-        internal static bool ShouldClosePauseMenuOnCancel(bool pauseMenuOpen, bool pauseKeyReleasedThisFrame)
+        internal static bool ShouldCloseLeftoverPauseMenu(bool pauseMenuOpen, bool pauseKeyReleasedThisFrame)
             => pauseMenuOpen && !pauseKeyReleasedThisFrame;
 
         private static bool IsPauseMenuOpen()
