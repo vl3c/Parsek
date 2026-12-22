@@ -4173,6 +4173,30 @@ Gates: `RaceCreatePlanTests`, `RaceSetupRunTests`, `RaceFolderCheckTests`, `Race
 `RaceManifestWriteTests`, `RaceDifficultyTests`, `RaceFolderWriteTests`, `TestCommandRaceSetupTests`,
 harness `RaceSetupSourceSyncTests`. Owed: the in-game proof, lane RACE-1 (T-13).
 
+## MP-EXCHANGE-VOCABULARY: names, hashes and the standing of the race exchange, and the scan of one's own [BUILT 2026-12-22, branch `mp/r3e-01-exchange-vocabulary`; multiplayer R3E-01, design 4.1, 6.1, 6.3, 7.15; no player-visible change]
+
+What: `RaceHash` (the 64-bit name, the SHA-256 proof), `RaceFileNames` (the strict names of
+standings and payload files, and the rule for an id that comes from a shared file), `RacePaths`,
+`Standing` with `StandingCodec`'s read side, and `OwnMirror`, which reads the player's own copies of
+what they shared and checks the chain between them. `RaceSyncDriver` runs that scan once per session
+and logs it (`[RaceSync] own mirror: ...`). `IRaceFolder` can now also list, ask, move and delete.
+
+Decided in it:
+
+- **A standing is used whole or not at all**: one bad id, number, hash or row refuses the file with
+  one reason. Unknown keys and blocks are passed over, and a kind of mark is kept as text, so a later
+  block needs no change here. At most 20000 rows and 16 MB.
+- **A lower stamp than the standing before it is a good chain**, and a missing one is a gap, not a
+  fault (old standings are pruned). Only a file that is there with other bytes breaks the chain.
+- **The number of a file that does not read counts as given out**: the next standing goes after it.
+- **Race files are no longer parsed by stock** (`RaceCfgText`): the time stock's reader takes grows
+  with the square of the length. The text's layout was checked before; it is now built from that.
+- **The scan runs when the scene's load is over**, not when the race's scenario loads: stock loads the
+  scenarios in the save's own order.
+
+Gates: `RaceFileNamesTests`, `StandingCodecTests`, `OwnMirrorTests`, `RaceFolderWriteTests`,
+`RaceCfgTextTests`. In-game cell `RaceExchange.LocalFolderAndShortIds`, never flown (lane RACE-9).
+
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 
 `tools/campaign_runner.py` stages each CS lane from the previous lane's fresh save instead of its

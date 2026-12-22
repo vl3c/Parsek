@@ -27,6 +27,7 @@ namespace Parsek
 
         internal readonly RaceLink Link;
         internal readonly RaceRuntime Runtime;
+        internal readonly RaceSyncDriver Sync;
 
         /// <summary>Null when <c>local.cfg</c> did not read.</summary>
         internal readonly RaceLocal Local;
@@ -47,6 +48,7 @@ namespace Parsek
         {
             Link = link;
             Runtime = new RaceRuntime(this);
+            Sync = new RaceSyncDriver(folder, link.PlayerId);
 
             RaceLocal local = null;
             RaceManifest manifest = null;

@@ -41,7 +41,7 @@ Source/Parsek/LogIO/FileIOUtils.cs 16
 Source/Parsek/LogIO/NewSaveStarter.cs 4
 # Race files, in Parsek/Race/ of a race save and in the race's shared folder: the rename of a
 # new file's temporary, and the removal of such a temporary or of a file this process just wrote.
-Source/Parsek/RaceWorld/RaceFolder.cs 2
+Source/Parsek/RaceWorld/RaceFolder.cs 3
 # The shared folder: the empty directories a failed create made there itself.
 Source/Parsek/RaceWorld/RaceSharedFolder.cs 1
 # Analyzer codec round trip: its own temp file.

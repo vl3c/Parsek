@@ -1,0 +1,265 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    /// <summary>
+    /// Reads a standing from the bytes of a <c>.pstd</c> file (design 6.1, 6.3). A standing is used
+    /// whole or not at all: anything wrong in a part this build reads refuses the file, with one
+    /// reason. Keys and blocks it does not know are passed over. It never throws.
+    /// </summary>
+    internal static class StandingCodec
+    {
+        internal const int MaxBytes = 16 * 1024 * 1024;
+        /// <summary>The most nodes in the file, of any block.</summary>
+        internal const int MaxRows = 20000;
+        /// <summary>Room for <see cref="MaxRows"/> rows of the longest kind; the text is checked before the rows are counted.</summary>
+        internal const int MaxLines = MaxRows * 16;
+
+        internal const string NodeStanding = "STANDING";
+        internal const string KeySeq = "seq";
+        internal const string KeyExportedRealTime = "exportedRealTime";
+        internal const string KeyPrevSeq = "prevSeq";
+        internal const string KeyPrevHash = "prevHash";
+        internal const string KeyNote = "note";
+        internal const string KeyFrontierUT = "frontierUT";
+        internal const string KeySignature = "signature";
+        internal const string NodeLook = "LOOK";
+        internal const string NodeRecordings = "RECORDINGS";
+        internal const string NodeRecording = "REC";
+        internal const string NodeTool = "TOOL";
+        internal const string NodeUncounted = "UNCOUNTED";
+        internal const string NodeTrees = "TREES";
+        internal const string NodeTree = "TREE";
+        internal const string NodeNames = "NAMES";
+        internal const string NodeVesselName = "VESSEL";
+        internal const string NodeMissionName = "MISSION";
+        internal const string NodeDisclosure = "DISCLOSURE";
+        internal const string NodeSaveMark = "SAVE_MARK";
+        internal const string KeyId = "id";
+        internal const string KeyTree = "tree";
+        internal const string KeyStartUT = "startUT";
+        internal const string KeyEndUT = "endUT";
+        internal const string KeyPrec = "prec";
+        internal const string KeyGhost = "ghost";
+        internal const string KeyRecordingFormatVersion = "recordingFormatVersion";
+        internal const string KeyRecordingSchemaGeneration = "recordingSchemaGeneration";
+        internal const string KeyHash = "hash";
+        internal const string KeyProof = "proof";
+        internal const string KeyKind = "kind";
+        internal const string KeyDetail = "detail";
+        internal const string KeyWhy = "why";
+        internal const string KeyName = "name";
+        internal const string KeyUT = "ut";
+
+        internal const string ReasonTooManyRows = "too-many-rows";
+        /// <summary>Followed by the key: a number that is not finite.</summary>
+        internal const string BadNumberPrefix = "bad-number:";
+        /// <summary>Followed by the key: an id that may not name a file here.</summary>
+        internal const string UnsafeIdPrefix = "unsafe-id:";
+        /// <summary>Followed by the row's name: two rows with one id.</summary>
+        internal const string DuplicatePrefix = "duplicate:";
+
+        internal static bool TryRead(byte[] bytes, out Standing standing, out string reason)
+        {
+            standing = null;
+            ConfigNode file;
+            if (!RaceCfgText.TryParse(bytes, MaxLines, out file, out reason))
+                return false;
+            if (CountRows(file) > MaxRows)
+            {
+                reason = ReasonTooManyRows;
+                return false;
+            }
+            ConfigNode node = file.GetNode(NodeStanding);
+            var read = new Standing();
+            if (node == null)
+            {
+                reason = RaceLinkCodec.MissingPrefix + NodeStanding;
+                return false;
+            }
+            if (!TryReadHeader(node, read, out reason)
+                || !TryReadLook(node, read, out reason)
+                || !TryReadTrees(node, read, out reason)
+                || !TryReadRecordings(node, read, out reason)
+                || !TryReadNames(node, NodeVesselName, read.VesselNames, out reason)
+                || !TryReadNames(node, NodeMissionName, read.MissionNames, out reason)
+                || !TryReadMarks(node.GetNode(NodeDisclosure), NodeSaveMark, KeyKind, KeyDetail, read.SaveMarks, out reason))
+                return false;
+            standing = read;
+            return true;
+        }
+
+        private static int CountRows(ConfigNode node)
+        {
+            int rows = 0;
+            foreach (ConfigNode child in node.nodes)
+                rows += 1 + CountRows(child);
+            return rows;
+        }
+
+        private static bool TryReadHeader(ConfigNode node, Standing s, out string reason)
+        {
+            // First, so that nothing a newer format changed is judged by this one's rules unnamed.
+            if (!RaceLinkCodec.TryReadInt(node, RaceManifestCodec.KeyRaceFormat, out s.RaceFormat, out reason))
+                return false;
+            s.FormatClass = Parsek.RaceFormat.Classify(s.RaceFormat, Parsek.RaceFormat.Current);
+            if (s.FormatClass != RaceFormatClass.Current && s.FormatClass != RaceFormatClass.Newer)
+            {
+                reason = RaceLinkCodec.ReasonFormatOlder;
+                return false;
+            }
+            string stamp;
+            if (!RaceLinkCodec.TryReadInt(node, KeySeq, out s.Seq, out reason)
+                || !RaceLinkCodec.TryReadString(node, RaceLinkCodec.KeyPlayerId, out s.PlayerId, out reason)
+                || !RaceLinkCodec.TryReadString(node, KeyExportedRealTime, out stamp, out reason)
+                || !TryReadNumber(node, KeyFrontierUT, out s.FrontierUT, out reason))
+                return false;
+            if (s.Seq < 1 || s.Seq > RaceFileNames.MaxSeq)
+                return Bad(KeySeq, out reason);
+            if (!RaceIds.IsPlayerId(s.PlayerId))
+                return Refuse(UnsafeIdPrefix + RaceLinkCodec.KeyPlayerId, out reason);
+            if (!RaceTimestamp.TryParse(stamp, out s.ExportedRealTime))
+                return Bad(KeyExportedRealTime, out reason);
+            // Both or neither: a player's first standing names none before it.
+            s.PrevHash = Optional(node, KeyPrevHash);
+            if (Optional(node, KeyPrevSeq) != null
+                && (!RaceLinkCodec.TryReadInt(node, KeyPrevSeq, out s.PrevSeq, out reason)
+                    || s.PrevSeq < 1 || s.PrevSeq >= s.Seq))
+                return Bad(KeyPrevSeq, out reason);
+            if (s.PrevHash != null ? s.PrevSeq == 0 || !RaceHash.IsProof256(s.PrevHash) : s.PrevSeq != 0)
+                return Bad(KeyPrevHash, out reason);
+            s.ShareNote = Optional(node, KeyNote);
+            s.Signature = Optional(node, KeySignature);
+            return true;
+        }
+
+        private static bool TryReadLook(ConfigNode node, Standing s, out string reason)
+        {
+            ConfigNode look = node.GetNode(NodeLook);
+            if (look == null)
+                return Refuse(RaceLinkCodec.MissingPrefix + NodeLook, out reason);
+            return RaceManifestCodec.TryReadName(look, RaceManifestCodec.KeyDisplayName, out s.Look.DisplayName, out reason)
+                && RaceManifestCodec.TryReadIndex(look, RaceManifestCodec.KeyLook, RaceSlots.LookCount, out s.Look.Look, out reason)
+                && RaceManifestCodec.TryReadIndex(look, RaceLinkCodec.KeySiteSlot, RaceSlots.SeatCount, out s.Look.SiteSlot, out reason);
+        }
+
+        private static bool TryReadTrees(ConfigNode node, Standing s, out string reason)
+        {
+            reason = null;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (ConfigNode row in Rows(node.GetNode(NodeTrees), NodeTree))
+            {
+                var tree = new StandingTree();
+                if (!TryReadId(row, KeyId, out tree.Id, out reason)
+                    || !TryReadHash(row, KeyHash, RaceHash.IsName64, out tree.Hash, out reason)
+                    || !TryReadHash(row, KeyProof, RaceHash.IsProof256, out tree.Proof, out reason))
+                    return false;
+                if (!ids.Add(tree.Id))
+                    return Refuse(DuplicatePrefix + NodeTree, out reason);
+                s.Trees.Add(tree);
+            }
+            return true;
+        }
+
+        private static bool TryReadRecordings(ConfigNode node, Standing s, out string reason)
+        {
+            reason = null;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (ConfigNode row in Rows(node.GetNode(NodeRecordings), NodeRecording))
+            {
+                var rec = new StandingRecording();
+                if (!TryReadId(row, KeyId, out rec.Id, out reason)
+                    || !TryReadId(row, KeyTree, out rec.TreeId, out reason)
+                    || !TryReadNumber(row, KeyStartUT, out rec.StartUT, out reason)
+                    || !TryReadNumber(row, KeyEndUT, out rec.EndUT, out reason)
+                    || !TryReadHash(row, KeyPrec, RaceHash.IsName64, out rec.Prec, out reason)
+                    || (Optional(row, KeyGhost) != null
+                        && !TryReadHash(row, KeyGhost, RaceHash.IsName64, out rec.Ghost, out reason))
+                    || !RaceLinkCodec.TryReadInt(row, KeyRecordingFormatVersion, out rec.FormatVersion, out reason)
+                    || !RaceLinkCodec.TryReadInt(row, KeyRecordingSchemaGeneration, out rec.SchemaGeneration, out reason)
+                    || !TryReadMarks(row, NodeTool, KeyKind, KeyDetail, rec.Tools, out reason)
+                    || !TryReadMarks(row, NodeUncounted, KeyWhy, KeyName, rec.Uncounted, out reason))
+                    return false;
+                if (!ids.Add(rec.Id))
+                    return Refuse(DuplicatePrefix + NodeRecording, out reason);
+                s.Recordings.Add(rec);
+            }
+            return true;
+        }
+
+        private static bool TryReadNames(ConfigNode node, string rowName, Dictionary<string, string> names, out string reason)
+        {
+            reason = null;
+            foreach (ConfigNode row in Rows(node.GetNode(NodeNames), rowName))
+            {
+                string id;
+                if (!TryReadId(row, KeyId, out id, out reason))
+                    return false;
+                names[id] = row.GetValue(KeyName) ?? "";
+            }
+            return true;
+        }
+
+        private static bool TryReadMarks(ConfigNode parent, string rowName, string kindKey, string detailKey,
+            List<StandingMark> marks, out string reason)
+        {
+            reason = null;
+            foreach (ConfigNode row in Rows(parent, rowName))
+            {
+                var mark = new StandingMark { Detail = Optional(row, detailKey) };
+                if (!RaceLinkCodec.TryReadString(row, kindKey, out mark.MarkKind, out reason)
+                    || !TryReadNumber(row, KeyUT, out mark.UT, out reason))
+                    return false;
+                marks.Add(mark);
+            }
+            return true;
+        }
+
+        private static ConfigNode[] Rows(ConfigNode block, string rowName)
+        {
+            return block != null ? block.GetNodes(rowName) : new ConfigNode[0];
+        }
+
+        private static bool TryReadId(ConfigNode node, string key, out string id, out string reason)
+        {
+            return RaceLinkCodec.TryReadString(node, key, out id, out reason)
+                && (RaceFileNames.IsSafeSharedId(id) || Refuse(UnsafeIdPrefix + key, out reason));
+        }
+
+        private static bool TryReadHash(ConfigNode node, string key, Func<string, bool> isHash, out string hash, out string reason)
+        {
+            return RaceLinkCodec.TryReadString(node, key, out hash, out reason)
+                && (isHash(hash) || Bad(key, out reason));
+        }
+
+        private static bool TryReadNumber(ConfigNode node, string key, out double value, out string reason)
+        {
+            value = 0;
+            string text;
+            if (!RaceLinkCodec.TryReadString(node, key, out text, out reason))
+                return false;
+            if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
+                return Bad(key, out reason);
+            return !double.IsNaN(value) && !double.IsInfinity(value) || Refuse(BadNumberPrefix + key, out reason);
+        }
+
+        private static string Optional(ConfigNode node, string key)
+        {
+            string text = node.GetValue(key);
+            return string.IsNullOrEmpty(text) ? null : text;
+        }
+
+        private static bool Bad(string key, out string reason)
+        {
+            return Refuse(RaceLinkCodec.BadValuePrefix + key, out reason);
+        }
+
+        private static bool Refuse(string why, out string reason)
+        {
+            reason = why;
+            return false;
+        }
+    }
+}

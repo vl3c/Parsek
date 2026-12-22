@@ -4,7 +4,7 @@ namespace Parsek
     /// The LOCAL race directory beside the save, <c>Parsek/Race/</c> (design 15.3): the only race
     /// files the game reads on its own. Paths are relative, <c>/</c>-separated, and an
     /// implementation refuses one <see cref="RacePathRules.CheckRelative"/> refuses. No member
-    /// throws. A write asks <see cref="RaceFreeze"/> first.
+    /// throws. A write, a move and a removal ask <see cref="RaceFreeze"/> first.
     /// </summary>
     internal interface IRaceFolder
     {
@@ -21,6 +21,25 @@ namespace Parsek
         /// (<see cref="RaceReadReasons.AlreadyExists"/>).
         /// </summary>
         bool SafeWriteNew(string relativePath, byte[] bytes, out string reason);
+
+        /// <summary>
+        /// The names (no paths) of every file and folder directly in <paramref name="relativeDirectory"/>,
+        /// sorted ordinally. False with a reason when it cannot be listed or holds more than
+        /// <paramref name="maxEntries"/>.
+        /// </summary>
+        bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason);
+
+        /// <summary>Whether a file of that name is there. False too when it cannot be asked.</summary>
+        bool Exists(string relativePath);
+
+        /// <summary>
+        /// Moves a file to a name that is not taken, making its folders. False with a reason
+        /// otherwise, and the file is then where it was.
+        /// </summary>
+        bool Move(string fromPath, string toPath, out string reason);
+
+        /// <summary>Removes a file; one that is not there is removed already.</summary>
+        bool Delete(string relativePath, out string reason);
     }
 
     /// <summary>
@@ -31,11 +50,7 @@ namespace Parsek
     /// </summary>
     internal interface IRaceSharedFolder
     {
-        /// <summary>
-        /// The names (no paths) of every file and folder directly in <paramref name="relativeDirectory"/>,
-        /// sorted ordinally. False with a reason when it cannot be listed or holds more than
-        /// <paramref name="maxEntries"/>.
-        /// </summary>
+        /// <summary><see cref="IRaceFolder.TryList"/>.</summary>
         bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason);
 
         bool TryRead(string relativePath, int maxBytes, out byte[] bytes, out string reason);

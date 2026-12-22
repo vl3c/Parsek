@@ -96,6 +96,33 @@ namespace Parsek.Tests.Generators
             return true;
         }
 
+        public bool Exists(string relativePath)
+        {
+            return RacePathRules.CheckRelative(relativePath) && Files.ContainsKey(relativePath);
+        }
+
+        public bool Move(string fromPath, string toPath, out string reason)
+        {
+            Writes.Add(toPath);
+            reason = !RacePathRules.CheckRelative(fromPath) || !RacePathRules.CheckRelative(toPath) ? RaceReadReasons.UnsafePath
+                : toPath == FailWriteTo ? FailWriteWith
+                : Files.ContainsKey(toPath) ? RaceReadReasons.AlreadyExists
+                : !Files.ContainsKey(fromPath) ? RaceReadReasons.NotFound : null;
+            if (reason != null)
+                return false;
+            Files[toPath] = Files[fromPath];
+            Files.Remove(fromPath);
+            return true;
+        }
+
+        public bool Delete(string relativePath, out string reason)
+        {
+            reason = RacePathRules.CheckRelative(relativePath) ? null : RaceReadReasons.UnsafePath;
+            if (reason == null)
+                Files.Remove(relativePath);
+            return reason == null;
+        }
+
         public bool CanWrite(out string reason)
         {
             reason = CannotWrite;
