@@ -479,7 +479,20 @@ reads the named bytes again, from the head or the retained version that holds th
 cut where what memory recorded since starts (the quickload trim, so no predicted ending a takeover
 dropped comes back) and go under it, and both are written; still held, the write waits for a later save;
 gone (no file holds them readably), what memory holds is written and the unreadable head is kept
-as a retained version. Not kept, as before: the tree's root
+as a retained version. A snapshot that does not decode is retired the same way and no longer
+named; the trajectory stays. The mark travels with the data: a load that takes the recording from
+the live flight or from the committed copy (the pending-tree salvage, the splice of missing or
+diverged recordings) keeps a marked copy marked, a marked committed copy never replaces data the
+save loaded, and a marked copy takes a whole committed copy's data where the splice refreshes a
+recording from it, or in the hydration repair when both name the same trajectory. A save inside a deferred split joins the files for that save only
+(`ParkedSplitSaveOverlay` marks the recording again when it puts memory back).
+
+**The commit settles every kept recording** (`SettleUnreadableKeptRecordings`, called by
+`TreeCommitService.CommitTree`), because a committed tree that names an unreadable file is set
+aside whole on every cold load. It reads the files again. Read: the recording is whole. Still
+held: it stays marked. Its bytes gone for good: it takes the data of the committed copy when the
+flight continues a committed one, else keeps only what was recorded since, else (nothing
+recorded since, not the root) leaves the tree, which is what every load did with it before. Not kept, as before: the tree's root
 (still drops the whole tree, an open owner decision) and active recording, a never-committed
 Re-Fly provisional, and a schema or format mismatch.
 

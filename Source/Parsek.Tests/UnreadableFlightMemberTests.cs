@@ -428,6 +428,282 @@ namespace Parsek.Tests
             Assert.True(hold < stamp && hold < rounds, "kept recordings must be held before the stamp and the rounds");
         }
 
+        private Recording PendingFairing => PendingTreeSlot.PendingTree.Recordings["rec_fairing"];
+
+        private void AssertFairingPointsAfterAColdLoadOf(ConfigNode save, int points)
+        {
+            FreshStore();
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(save));
+            Assert.Equal(points, PendingFairing.Points.Count);
+            Assert.False(PendingFairing.SidecarLoadFailed);
+        }
+
+        // Takes the restored flight out of the pending slot and puts it in the committed store.
+        private static void CommitRestoredFlight()
+        {
+            RecordingTree tree = PendingTreeSlot.PendingTree;
+            PendingTreeSlot.PopPendingTree();
+            Assert.True(TreeCommitService.CommitTree(tree));
+        }
+
+        // F5 then F9 in the same session while the file is still unreadable: the salvage from the
+        // live flight keeps the mark, so the next save does not write the empty copy over the file.
+        [Fact]
+        public void KeptRecording_F9WhileStillUnreadable_StaysKept()
+        {
+            SaveFlight(PendingTreeState.Limbo);
+            ConfigNode saved = Save();
+            string path = TrajectoryPath("rec_fairing");
+            byte[] good = File.ReadAllBytes(path);
+            FreshStore();
+            File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(saved));
+            ConfigNode f5 = Save();
+
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(f5));
+            Assert.True(PendingFairing.SidecarUnreadableKept);
+
+            File.WriteAllBytes(path, good);
+            ConfigNode next = Save();
+            Assert.Equal(good, File.ReadAllBytes(path));
+            AssertFairingPointsAfterAColdLoadOf(next, 4);
+        }
+
+        // The same F9 after the kept vessel was flown: the flying only memory has survives it,
+        // also when that vessel is the active one, and joins the old data once the file reads.
+        [Fact]
+        public void KeptRecording_FlownThenF9WhileStillHeld_KeepsTheNewFlying()
+        {
+            ConfigNode saved = SaveFlight(PendingTreeState.Limbo);
+            string path = TrajectoryPath("rec_fairing");
+            byte[] good = File.ReadAllBytes(path);
+            FreshStore();
+            SidecarLockRetry.WaitForTesting = ms => { };
+            SidecarLockRetry.HeldByAnotherProgramForTesting = p => p == path && File.ReadAllBytes(path).Length == 3;
+            File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(saved));
+            PendingTreeSlot.PendingTree.ActiveRecordingId = "rec_fairing";
+            PendingFairing.Points.Add(new TrajectoryPoint
+            {
+                ut = 200.0, bodyName = "Kerbin", rotation = new UnityEngine.Quaternion(0, 0, 0, 1),
+            });
+            PendingFairing.MarkFilesDirty();
+            ConfigNode f5 = Save();
+
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(f5));
+            Assert.True(PendingFairing.SidecarUnreadableKept);
+            Assert.Single(PendingFairing.Points);
+
+            File.WriteAllBytes(path, good);
+            AssertFairingPointsAfterAColdLoadOf(Save(), 5);
+        }
+
+        // Held at the commit, readable by the next in-session load of the flight (a Re-Fly, a
+        // quickload): the committed copy without data never replaces the data the load read.
+        [Fact]
+        public void KeptRecording_CommittedWhileHeld_LaterInSessionLoadKeepsTheData()
+        {
+            ConfigNode saved = SaveFlight(PendingTreeState.Limbo);
+            string path = TrajectoryPath("rec_fairing");
+            byte[] good = File.ReadAllBytes(path);
+            FreshStore();
+            SidecarLockRetry.WaitForTesting = ms => { };
+            SidecarLockRetry.HeldByAnotherProgramForTesting = p => p == path && File.ReadAllBytes(path).Length == 3;
+            File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(saved));
+            CommitRestoredFlight();
+            Assert.True(RecordingStore.CommittedTrees[0].Recordings["rec_fairing"].SidecarUnreadableKept);
+            Assert.Contains(logLines, l => l.Contains("CommitTree: read the files of 1 recording(s)")
+                && l.Contains("rec_fairing:still-unreadable"));
+
+            File.WriteAllBytes(path, good);
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(saved));
+            Assert.Equal(4, PendingFairing.Points.Count);
+            AssertFairingPointsAfterAColdLoadOf(Save(), 4);
+        }
+
+        // The committed copy still cannot be read while the loaded save's own (older) bytes can.
+        [Fact]
+        public void CommittedCopyStillUnreadable_LoadedDataIsKept()
+        {
+            ConfigNode saved = SaveFlight(PendingTreeState.Limbo);
+            FreshStore();
+            RecordingTree committed = UnwritableFlightMemberTests.Flight();
+            Recording waiting = committed.Recordings["rec_fairing"];
+            waiting.Points.Clear();
+            waiting.SidecarLoadFailed = true;
+            waiting.SidecarLoadFailureReason = "trajectory-invalid";
+            waiting.SidecarUnreadableKept = true;
+            waiting.SidecarEpoch = 77; // names bytes no file holds: its read fails
+            waiting.ChildBranchPointId = "bp_new";
+            RecordingStore.CommittedTrees.Add(committed);
+
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(saved));
+
+            Assert.Equal(4, PendingFairing.Points.Count);
+            Assert.False(PendingFairing.SidecarLoadFailed);
+            Assert.Equal("bp_new", PendingFairing.ChildBranchPointId);
+        }
+
+        // A debris file torn for good: the merge drops that debris, as the load did before kept
+        // recordings, so the next start does not set the whole mission aside.
+        [Fact]
+        public void TornFile_ResumedAndMerged_MissionSurvivesTheNextStart()
+        {
+            KeepFairingWithGarbledFile(out _, out _);
+            CommitRestoredFlight();
+            Assert.Contains(logLines, l => l.Contains("rec_fairing:dropped:magic-mismatch"));
+            ConfigNode next = Save();
+
+            FreshStore();
+            ParsekScenario.LoadRecordingTrees(next, RecordingStore.CommittedRecordings);
+
+            RecordingTree back = Assert.Single(RecordingStore.CommittedTrees);
+            Assert.Equal(new[] { "rec_booster", "rec_rocket" },
+                back.Recordings.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
+        }
+
+        // The file reads again by the merge: the debris is whole in the mission.
+        [Fact]
+        public void FileReadableAgainAtTheMerge_IsReadBack()
+        {
+            ConfigNode saved = SaveFlight(PendingTreeState.Limbo);
+            string path = TrajectoryPath("rec_fairing");
+            byte[] good = File.ReadAllBytes(path);
+            FreshStore();
+            File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(saved));
+            File.WriteAllBytes(path, good);
+
+            CommitRestoredFlight();
+
+            Recording fairing = RecordingStore.CommittedTrees[0].Recordings["rec_fairing"];
+            Assert.False(fairing.SidecarUnreadableKept);
+            Assert.Equal(4, fairing.Points.Count);
+        }
+
+        private static ConfigNode Snapshot(string name)
+        {
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddValue("name", name);
+            snapshot.AddValue("pid", Guid.NewGuid().ToString("N"));
+            snapshot.AddNode("PART").AddValue("name", "p");
+            return snapshot;
+        }
+
+        private static string SaveFlightWithTornVesselSnapshot(ConfigNode ghost, out RecordingTree flight, out ConfigNode saved)
+        {
+            flight = UnwritableFlightMemberTests.Flight();
+            Recording fairing = flight.Recordings["rec_fairing"];
+            fairing.VesselSnapshot = Snapshot("end");
+            fairing.GhostVisualSnapshot = ghost ?? fairing.VesselSnapshot.CreateCopy();
+            PendingTreeSlot.StashPendingTree(flight, PendingTreeState.Limbo);
+            saved = Save();
+            string path = RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildVesselSnapshotRelativePath("rec_fairing"));
+            byte[] bytes = File.ReadAllBytes(path);
+            File.WriteAllBytes(path, bytes.Take(bytes.Length - 12).ToArray());
+            return path;
+        }
+
+        // A torn snapshot while memory still holds the committed copy: the snapshot comes from it.
+        [Fact]
+        public void TornSnapshot_CommittedCopyInMemory_HealsFromIt()
+        {
+            SaveFlightWithTornVesselSnapshot(null, out RecordingTree flight, out ConfigNode saved);
+            PendingTreeSlot.PopPendingTree();
+            RecordingStore.CommittedTrees.Add(flight);
+
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(saved));
+
+            Assert.Equal(4, PendingFairing.Points.Count);
+            Assert.NotNull(PendingFairing.VesselSnapshot);
+            Assert.False(PendingFairing.SidecarUnreadableKept);
+        }
+
+        // A torn vessel snapshot beside a good ghost snapshot: the merge keeps the recording, and
+        // the save stops naming the torn file, so the next start loads the mission.
+        [Fact]
+        public void TornVesselSnapshot_Merged_KeepsTheRecordingAndTheMission()
+        {
+            SaveFlightWithTornVesselSnapshot(Snapshot("start"), out _, out ConfigNode saved);
+            FreshStore();
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(saved));
+            Assert.True(PendingFairing.SidecarUnreadableKept);
+            CommitRestoredFlight();
+            Assert.Contains(logLines, l => l.Contains("rec_fairing:read-without-a-snapshot"));
+            ConfigNode next = Save();
+
+            FreshStore();
+            ParsekScenario.LoadRecordingTrees(next, RecordingStore.CommittedRecordings);
+
+            Recording back = Assert.Single(RecordingStore.CommittedTrees).Recordings["rec_fairing"];
+            Assert.Equal(4, back.Points.Count);
+            Assert.NotNull(back.GhostVisualSnapshot);
+        }
+
+        // Flown since the keep, trajectory torn for good AND its snapshot torn: the merge keeps
+        // the new flying and names no torn file.
+        [Fact]
+        public void TornTrajectoryAndSnapshot_FlownAndMerged_KeepsTheNewFlying()
+        {
+            SaveFlightWithTornVesselSnapshot(null, out _, out ConfigNode saved);
+            FreshStore();
+            File.WriteAllBytes(TrajectoryPath("rec_fairing"), new byte[] { 1, 2, 3 });
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(saved));
+            UnwritableFlightMemberTests.AddPoints(PendingFairing, 5);
+            CommitRestoredFlight();
+            Assert.Contains(logLines, l => l.Contains("rec_fairing:kept-new-data-only"));
+            ConfigNode next = Save();
+
+            FreshStore();
+            ParsekScenario.LoadRecordingTrees(next, RecordingStore.CommittedRecordings);
+
+            Assert.Equal(5, Assert.Single(RecordingStore.CommittedTrees).Recordings["rec_fairing"].Points.Count);
+        }
+
+        // A save in the one frame of a deferred split joins the files with the parked data and
+        // writes both; the lists the split needs come back, and so does the wait for the files.
+        [Fact]
+        public void KeptRecording_SaveDuringADeferredSplit_LosesNothing()
+        {
+            ConfigNode saved = SaveFlight(PendingTreeState.Limbo);
+            string path = TrajectoryPath("rec_fairing");
+            byte[] good = File.ReadAllBytes(path);
+            FreshStore();
+            File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(saved));
+            File.WriteAllBytes(path, good);
+            Recording fairing = PendingFairing;
+            var parked = new List<TrajectoryPoint>
+            {
+                new TrajectoryPoint { ut = 500.0, bodyName = "Kerbin", rotation = new UnityEngine.Quaternion(0, 0, 0, 1) },
+            };
+
+            ParkedSplitSaveOverlay overlay = ParkedSplitSaveOverlay.Apply(fairing, parked, null, null, null, null, null);
+            Save();
+            Assert.Equal(5, fairing.Points.Count);
+            overlay.Restore();
+            Assert.Empty(fairing.Points);
+            Assert.True(fairing.SidecarUnreadableKept);
+
+            fairing.Points.AddRange(parked); // the split's stop capture
+            fairing.MarkFilesDirty();
+            AssertFairingPointsAfterAColdLoadOf(Save(), 5);
+        }
+
+        // A file that exists but cannot be opened for another reason than a hold (access denied, a
+        // cloud file not downloaded) proves nothing about its bytes: it is never settled as gone.
+        [Fact]
+        public void ExistsButCannotBeOpened_FollowsTheOpenItself()
+        {
+            string path = Path.Combine(saveRoot, "probe.bin");
+            Assert.False(SidecarLockRetry.ExistsButCannotBeOpened(path));
+            File.WriteAllBytes(path, new byte[] { 1 });
+            Assert.False(SidecarLockRetry.ExistsButCannotBeOpened(path));
+            SidecarLockRetry.HeldByAnotherProgramForTesting = p => p == path;
+            Assert.True(SidecarLockRetry.ExistsButCannotBeOpened(path));
+        }
+
         // A successful later hydration clears the mark with the failure.
         [Fact]
         public void ClearSidecarLoadFailure_ClearsTheKeptMark()

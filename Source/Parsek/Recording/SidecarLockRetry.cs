@@ -137,6 +137,36 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when <paramref name="path"/> exists but cannot be opened for reading for any
+        /// reason (held, access denied, a cloud file whose provider is not running): its bytes may
+        /// be whole, so a failed read of it proves nothing about them.
+        /// </summary>
+        internal static bool ExistsButCannotBeOpened(string path)
+        {
+            if (string.IsNullOrEmpty(path))
+                return false;
+            if (HeldByAnotherProgramForTesting != null && HeldByAnotherProgramForTesting(path))
+                return true;
+            if (!File.Exists(path))
+                return false;
+            try
+            {
+                using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                }
+                return false;
+            }
+            catch (FileNotFoundException)
+            {
+                return false;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+        }
+
+        /// <summary>
         /// ERROR_SHARING_VIOLATION (32) or ERROR_LOCK_VIOLATION (33) in the low word of the
         /// HResult, the same test as <c>FileIOUtils.IsSharingViolation</c> (kept here so this type
         /// references nothing in the kernel's dependency knot).

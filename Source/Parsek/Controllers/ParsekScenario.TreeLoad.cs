@@ -462,6 +462,10 @@ namespace Parsek
         {
             if (tree == null || rec == null || !rec.SidecarLoadFailed)
                 return false;
+            // Taken over from the live flight with its mark (the pending-tree salvage of an F9):
+            // it can hold flying no file has, so it stays whatever its place in the tree.
+            if (rec.SidecarUnreadableKept)
+                return true;
             if (!RecordingSidecarStore.IsUnreadableSidecarFailureReason(rec.SidecarLoadFailureReason))
                 return false;
             if (rec.MergeState == MergeState.NotCommitted)
@@ -550,6 +554,22 @@ namespace Parsek
                 return removedRecordings;
             }
 
+            int removed = RemoveRecordingsFromTree(tree, rejectedIds, out int removedBranchPoints);
+            ParsekLog.Warn("Scenario",
+                $"{context}: dropped {removed} recording(s) with incompatible sidecars " +
+                $"from tree '{tree.TreeName}' id={tree.Id ?? "<none>"} " +
+                $"removedBranchPoints={removedBranchPoints} examples=[{string.Join(", ", examples.ToArray())}]");
+            return removed;
+        }
+
+        /// <summary>
+        /// Takes the named recordings (never the root) out of <paramref name="tree"/> with every
+        /// link to them: the active id, the branch points the removal empties, the parent anchors,
+        /// the background map. Returns the number removed.
+        /// </summary>
+        private static int RemoveRecordingsFromTree(
+            RecordingTree tree, HashSet<string> rejectedIds, out int removedBranchPoints)
+        {
             if (!string.IsNullOrEmpty(tree.ActiveRecordingId)
                 && rejectedIds.Contains(tree.ActiveRecordingId))
             {
@@ -560,7 +580,7 @@ namespace Parsek
             // debris-only staging) is history.
             HashSet<string> emptyBeforeDrop = CollectEmptyBranchPointIds(tree);
             int removed = PruneFutureOnlyRecordings(tree, rejectedIds);
-            int removedBranchPoints = RemoveEmptyBranchPoints(tree, emptyBeforeDrop);
+            removedBranchPoints = RemoveEmptyBranchPoints(tree, emptyBeforeDrop);
             foreach (Recording rec in tree.Recordings.Values)
             {
                 if (rec == null)
@@ -573,10 +593,6 @@ namespace Parsek
             }
 
             tree.RebuildBackgroundMap();
-            ParsekLog.Warn("Scenario",
-                $"{context}: dropped {removed} recording(s) with incompatible sidecars " +
-                $"from tree '{tree.TreeName}' id={tree.Id ?? "<none>"} " +
-                $"removedBranchPoints={removedBranchPoints} examples=[{string.Join(", ", examples.ToArray())}]");
             return removed;
         }
 
@@ -590,6 +606,11 @@ namespace Parsek
             for (int i = 0; i < kept.Count; i++)
             {
                 Recording rec = kept[i];
+                if (listed.Count < 10)
+                    listed.Add((rec.RecordingId ?? "<no-id>") + ":" + (rec.SidecarLoadFailureReason ?? "<unknown>"));
+                // Already marked: the live flight's own copy, whose data and size at the keep stand.
+                if (rec.SidecarUnreadableKept)
+                    continue;
                 rec.SidecarUnreadableKept = true;
                 // A trajectory that failed partway is not data: the keep holds none of it, so
                 // a later read of the files can put them back under what is recorded since.
@@ -603,8 +624,6 @@ namespace Parsek
                     rec.SegmentEvents?.Clear();
                 }
                 rec.SidecarUnreadableKeptPayloadSize = RecordingSidecarStore.PayloadSizeForUnreadableKeep(rec);
-                if (listed.Count < 10)
-                    listed.Add((rec.RecordingId ?? "<no-id>") + ":" + (rec.SidecarLoadFailureReason ?? "<unknown>"));
             }
             if (kept.Count > listed.Count)
                 listed.Add("+" + (kept.Count - listed.Count).ToString(CultureInfo.InvariantCulture) + " more");
@@ -613,6 +632,94 @@ namespace Parsek
                 $"could not be read in tree '{tree.TreeName}' id={tree.Id ?? "<none>"} [{string.Join(", ", listed.ToArray())}]: " +
                 "each stays in the flight with only what did load, named by the epoch and hashes the save named, " +
                 "and is not written until a later load reads its files or flight data is recorded into it");
+        }
+
+        /// <summary>
+        /// Reads the files of every kept recording of <paramref name="tree"/>
+        /// (<see cref="Recording.SidecarUnreadableKept"/>) again before the tree is used as the
+        /// truth. Those that read are whole again. With <paramref name="settleLosses"/> (the
+        /// commit) one whose bytes are gone for good is settled, because a committed tree that names
+        /// an unreadable file is set aside whole on every cold load: it takes the committed copy's
+        /// data when this tree is a copy of a committed one that holds it, keeps what was recorded
+        /// since the keep, and else leaves the tree, the drop the load made before such recordings
+        /// were kept. One whose file cannot be opened right now stays kept, and so do the root and a
+        /// recording the committed copy also names. One Warn line per tree.
+        /// </summary>
+        internal static void SettleUnreadableKeptRecordings(RecordingTree tree, string context, bool settleLosses)
+        {
+            if (tree?.Recordings == null)
+                return;
+            List<Recording> kept = null;
+            foreach (Recording rec in tree.Recordings.Values)
+            {
+                if (rec == null || !rec.SidecarUnreadableKept)
+                    continue;
+                if (kept == null)
+                    kept = new List<Recording>();
+                kept.Add(rec);
+            }
+            if (kept == null)
+                return;
+
+            RecordingTree committedTree = FindCommittedTreeById(tree.Id, exclude: tree);
+            var dropIds = new HashSet<string>(StringComparer.Ordinal);
+            var listed = new List<string>();
+            for (int i = 0; i < kept.Count; i++)
+            {
+                Recording rec = kept[i];
+                Recording committedCopy = null;
+                committedTree?.Recordings?.TryGetValue(rec.RecordingId ?? "", out committedCopy);
+                string outcome = SettleUnreadableKeptRecording(
+                    rec, committedCopy,
+                    string.Equals(rec.RecordingId, tree.RootRecordingId, StringComparison.Ordinal),
+                    settleLosses, out bool drop);
+                if (drop)
+                    dropIds.Add(rec.RecordingId);
+                if (listed.Count < 10)
+                    listed.Add((rec.RecordingId ?? "<no-id>") + ":" + outcome);
+            }
+            int removed = 0;
+            int removedBranchPoints = 0;
+            if (dropIds.Count > 0)
+                removed = RemoveRecordingsFromTree(tree, dropIds, out removedBranchPoints);
+            ParsekLog.Warn("Scenario",
+                $"{context}: read the files of {kept.Count.ToString(CultureInfo.InvariantCulture)} recording(s) kept " +
+                $"although unreadable at load again in tree '{tree.TreeName}' id={tree.Id ?? "<none>"} " +
+                $"[{string.Join(", ", listed.ToArray())}] dropped={removed.ToString(CultureInfo.InvariantCulture)} " +
+                $"removedBranchPoints={removedBranchPoints.ToString(CultureInfo.InvariantCulture)}");
+        }
+
+        private static string SettleUnreadableKeptRecording(
+            Recording rec, Recording committedCopy, bool isRoot, bool settleLosses, out bool drop)
+        {
+            drop = false;
+            bool recordedSince = RecordingSidecarStore.PayloadSizeForUnreadableKeep(rec)
+                != rec.SidecarUnreadableKeptPayloadSize;
+            RecordingSidecarStore.UnreadableKeepOutcome outcome = RecordingSidecarStore.ReadUnreadableKeepAgain(
+                rec, settleLosses, out string reasonNow, out bool snapshotLost);
+            if (outcome == RecordingSidecarStore.UnreadableKeepOutcome.Held)
+                return "still-unreadable";
+            bool noVisual = rec.VesselSnapshot == null && rec.GhostVisualSnapshot == null;
+            if (outcome == RecordingSidecarStore.UnreadableKeepOutcome.Read && !(snapshotLost && noVisual))
+                return snapshotLost ? "read-without-a-snapshot" : "read";
+            // Nothing on disk says the file was torn: a missing trajectory loads empty and never
+            // sets a committed tree aside.
+            if (!settleLosses
+                || string.Equals(reasonNow, "trajectory-missing", StringComparison.Ordinal))
+                return "left:" + (reasonNow ?? "<none>");
+
+            if (committedCopy != null && !committedCopy.SidecarLoadFailed
+                && TakeLostPayloadFrom(rec, committedCopy))
+                return "from-committed-copy";
+            if (recordedSince)
+            {
+                RecordingSidecarStore.GiveUpLostTrajectoryOfUnreadableKeep(rec);
+                return "kept-new-data-only";
+            }
+            if (isRoot || committedCopy != null || string.IsNullOrEmpty(rec.RecordingId))
+                return "left:" + (reasonNow ?? "<none>");
+            drop = true;
+            return "dropped:" + (reasonNow ?? "<none>");
         }
 
         /// <summary>

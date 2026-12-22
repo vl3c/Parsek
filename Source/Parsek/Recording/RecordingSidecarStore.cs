@@ -230,24 +230,34 @@ namespace Parsek
             return size;
         }
 
-        /// <summary>
-        /// Before the first write of a recording kept with unreadable files into which something
-        /// was recorded since (<see cref="Recording.SidecarUnreadableKept"/>), reads the bytes its
-        /// save named once more (the head, or the retained version holding the named hash), with
-        /// the save's lock wait. Returns true when the write may go ahead, false to skip it.
-        /// <list type="bullet">
-        /// <item>Read: what the files hold goes under what memory gathered (a trajectory keep's
-        /// memory holds only what was recorded since the keep; a snapshot keep's memory takes the
-        /// snapshot it lacks), the mark is cleared and the write saves both.</item>
-        /// <item>Still held by another program: skipped; the next write tries again.</item>
-        /// <item>Neither the head nor a retained version holds the named bytes in a readable
-        /// form: those bytes are gone, so the mark is cleared and the write saves what memory
-        /// holds (the unreadable head is kept as a retained version by the write).</item>
-        /// </list>
-        /// </summary>
-        internal static bool ResolveUnreadableKeepBeforeWrite(
-            Recording rec, int payload, string precPath, string vesselPath, string ghostPath)
+        /// <summary>What a second read of an unreadable kept recording's files found.</summary>
+        internal enum UnreadableKeepOutcome
         {
+            /// <summary>The trajectory read and is in memory again; the mark is cleared.</summary>
+            Read,
+            /// <summary>Another program still holds a file, or a loss was not to be settled: nothing changed.</summary>
+            Held,
+            /// <summary>No file holds the named trajectory in a readable form: nothing changed.</summary>
+            Gone,
+        }
+
+        /// <summary>
+        /// Reads the bytes a kept recording's save named once more (the head, or the retained
+        /// version holding the named hash), with the save's or the load's lock wait. Read: what the
+        /// files hold goes under what memory gathered since the keep (a trajectory keep's memory
+        /// holds only that; a snapshot keep's memory takes the snapshot it lacks) and the mark is
+        /// cleared. A snapshot that stays unreadable while the trajectory reads is a loss: with
+        /// <paramref name="settleLosses"/> its file is retired (kept as a retained version, no
+        /// longer named, so no later load fails on it) and <paramref name="snapshotLost"/> is true;
+        /// without it nothing changes. Never clears the mark on Held or Gone.
+        /// </summary>
+        internal static UnreadableKeepOutcome ReadUnreadableKeepAgain(
+            Recording rec, string precPath, string vesselPath, string ghostPath, bool settleLosses,
+            out string reasonNow, out int itemsFromFiles, out bool snapshotLost)
+        {
+            reasonNow = null;
+            itemsFromFiles = 0;
+            snapshotLost = false;
             string reason = rec.SidecarLoadFailureReason;
             var scratch = new Recording
             {
@@ -262,15 +272,17 @@ namespace Parsek
                 GhostSnapshotHash = rec.GhostSnapshotHash,
                 GhostSnapshotMode = rec.GhostSnapshotMode,
             };
-            string readPrec = NamedReadPath(precPath, rec.RecordingId, SidecarKind.Prec, rec.PrecHash);
-            string readVessel = NamedReadPath(vesselPath, rec.RecordingId, SidecarKind.Vessel, rec.VesselSnapshotHash);
-            string readGhost = NamedReadPath(ghostPath, rec.RecordingId, SidecarKind.Ghost, rec.GhostSnapshotHash);
 
-            bool read = false;
-            bool held = false;
+            bool read;
+            bool blocked;
             int lockWaitedMs = 0;
-            for (int attempt = 1; ; attempt++)
+            while (true)
             {
+                // Resolved per attempt: a held head cannot be hashed, so only the attempt after the
+                // hold can tell whether the head or a retained version holds the named bytes.
+                string readPrec = NamedReadPath(precPath, rec.RecordingId, SidecarKind.Prec, rec.PrecHash);
+                string readVessel = NamedReadPath(vesselPath, rec.RecordingId, SidecarKind.Vessel, rec.VesselSnapshotHash);
+                string readGhost = NamedReadPath(ghostPath, rec.RecordingId, SidecarKind.Ghost, rec.GhostSnapshotHash);
                 ClearSidecarLoadFailure(scratch);
                 bool sawSharingViolation = false;
                 try
@@ -283,62 +295,190 @@ namespace Parsek
                     MarkSidecarLoadFailure(scratch, "exception:" + ex.GetType().Name);
                     read = false;
                 }
+                blocked = false;
                 if (read)
                     break;
-                held = IsUnreadableSidecarFailureReason(scratch.SidecarLoadFailureReason)
+                bool fileProblem = IsUnreadableSidecarFailureReason(scratch.SidecarLoadFailureReason);
+                bool held = fileProblem
                     && (sawSharingViolation
                         || SidecarLockRetry.IsHeldByAnotherProgram(readPrec)
                         || SidecarLockRetry.IsHeldByAnotherProgram(readVessel)
                         || SidecarLockRetry.IsHeldByAnotherProgram(readGhost));
+                blocked = held
+                    || (fileProblem
+                        && (SidecarLockRetry.ExistsButCannotBeOpened(readPrec)
+                            || SidecarLockRetry.ExistsButCannotBeOpened(readVessel)
+                            || SidecarLockRetry.ExistsButCannotBeOpened(readGhost)));
                 if (!held || !SidecarLockRetry.TryWait(ref lockWaitedMs))
                     break;
             }
 
-            if (read)
+            reasonNow = scratch.SidecarLoadFailureReason;
+            if (blocked)
+                return UnreadableKeepOutcome.Held;
+            // The snapshots are read after the whole trajectory, so a snapshot failure means the
+            // trajectory in the scratch recording is complete.
+            bool snapshotUnreadable = !read && reasonNow != null
+                && reasonNow.StartsWith("snapshot-", StringComparison.Ordinal);
+            if (!read && !snapshotUnreadable)
+                return UnreadableKeepOutcome.Gone;
+            if (snapshotUnreadable && !settleLosses)
+                return UnreadableKeepOutcome.Held;
+
+            bool snapshotKeep = reason != null && reason.StartsWith("snapshot-", StringComparison.Ordinal);
+            if (!snapshotKeep)
             {
-                bool snapshotKeep = reason != null && reason.StartsWith("snapshot-", StringComparison.Ordinal);
-                int fromFiles = 0;
-                if (!snapshotKeep)
+                // Memory holds only what was recorded since the keep. Whatever the files hold
+                // from where that starts on (a predicted ending a takeover would have dropped,
+                // a tail a quickload would have cut) is cut first, as the session would have
+                // cut it had the files been in memory.
+                double memoryStartUT = EarliestPayloadUT(rec);
+                if (!double.IsNaN(memoryStartUT))
                 {
-                    // Memory holds only what was recorded since the keep. Whatever the files hold
-                    // from where that starts on (a predicted ending a takeover would have dropped,
-                    // a tail a quickload would have cut) is cut first, as the session would have
-                    // cut it had the files been in memory.
-                    double memoryStartUT = EarliestPayloadUT(rec);
-                    if (!double.IsNaN(memoryStartUT))
-                    {
-                        ParsekScenario.TrimRecordingPastUT(scratch, memoryStartUT);
-                        scratch.Points.RemoveAll(p => p.ut >= memoryStartUT);
-                    }
-                    fromFiles = PayloadSizeForUnreadableKeep(scratch);
-                    rec.Points.InsertRange(0, scratch.Points);
-                    rec.OrbitSegments.InsertRange(0, scratch.OrbitSegments);
-                    rec.TrackSections.InsertRange(0, scratch.TrackSections);
-                    rec.PartEvents.InsertRange(0, scratch.PartEvents);
-                    rec.FlagEvents.InsertRange(0, scratch.FlagEvents);
-                    rec.SegmentEvents.InsertRange(0, scratch.SegmentEvents);
+                    ParsekScenario.TrimRecordingPastUT(scratch, memoryStartUT);
+                    scratch.Points.RemoveAll(p => p.ut >= memoryStartUT);
                 }
-                if (rec.VesselSnapshot == null && scratch.VesselSnapshot != null)
-                    rec.VesselSnapshot = scratch.VesselSnapshot;
-                if (rec.GhostVisualSnapshot == null && scratch.GhostVisualSnapshot != null)
+                itemsFromFiles = PayloadSizeForUnreadableKeep(scratch);
+                rec.Points.InsertRange(0, scratch.Points);
+                rec.OrbitSegments.InsertRange(0, scratch.OrbitSegments);
+                rec.TrackSections.InsertRange(0, scratch.TrackSections);
+                rec.PartEvents.InsertRange(0, scratch.PartEvents);
+                rec.FlagEvents.InsertRange(0, scratch.FlagEvents);
+                rec.SegmentEvents.InsertRange(0, scratch.SegmentEvents);
+            }
+            TakeSnapshotsOrRetire(rec, scratch, vesselPath, ghostPath, retireUnreadable: snapshotUnreadable);
+            if (snapshotUnreadable)
+            {
+                snapshotLost = true;
+                rec.MarkFilesDirty();
+            }
+            ClearSidecarLoadFailure(rec);
+            return UnreadableKeepOutcome.Read;
+        }
+
+        /// <summary><see cref="ReadUnreadableKeepAgain(Recording, string, string, string, bool, out string, out int, out bool)"/>
+        /// over the recording's own files in the current save.</summary>
+        internal static UnreadableKeepOutcome ReadUnreadableKeepAgain(
+            Recording rec, bool settleLosses, out string reasonNow, out bool snapshotLost)
+        {
+            return ReadUnreadableKeepAgain(rec,
+                RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildTrajectoryRelativePath(rec.RecordingId)),
+                RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildVesselSnapshotRelativePath(rec.RecordingId)),
+                RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildGhostSnapshotRelativePath(rec.RecordingId)),
+                settleLosses, out reasonNow, out _, out snapshotLost);
+        }
+
+        /// <summary>
+        /// A kept recording whose named trajectory is gone is about to be written with what memory
+        /// holds: it takes the snapshots its files still hold, and a snapshot that does not decode
+        /// is retired, so no later load fails on it. Then the mark is cleared.
+        /// </summary>
+        internal static void GiveUpLostTrajectoryOfUnreadableKeep(Recording rec, string vesselPath, string ghostPath)
+        {
+            var scratch = new Recording { RecordingId = rec.RecordingId, GhostSnapshotMode = rec.GhostSnapshotMode };
+            try
+            {
+                LoadSnapshotSidecarsFromPaths(scratch,
+                    NamedReadPath(vesselPath, rec.RecordingId, SidecarKind.Vessel, rec.VesselSnapshotHash),
+                    NamedReadPath(ghostPath, rec.RecordingId, SidecarKind.Ghost, rec.GhostSnapshotHash));
+                TakeSnapshotsOrRetire(rec, scratch, vesselPath, ghostPath, retireUnreadable: true);
+            }
+            catch (Exception ex)
+            {
+                if (!RecordingStore.SuppressLogging)
+                    ParsekLog.Warn("RecordingStore",
+                        $"Snapshots of kept recording {rec.RecordingId} not read: ex={FormatExceptionForSidecarLog(ex)}");
+            }
+            ClearSidecarLoadFailure(rec);
+            rec.MarkFilesDirty();
+        }
+
+        private static void TakeSnapshotsOrRetire(
+            Recording rec, Recording scratch, string vesselPath, string ghostPath, bool retireUnreadable)
+        {
+            if (rec.VesselSnapshot == null && scratch.VesselSnapshot != null)
+                rec.VesselSnapshot = scratch.VesselSnapshot;
+            if (rec.GhostVisualSnapshot == null && scratch.GhostVisualSnapshot != null)
+            {
+                rec.GhostVisualSnapshot = scratch.GhostVisualSnapshot;
+                rec.GhostSnapshotMode = scratch.GhostSnapshotMode;
+            }
+            if (!retireUnreadable)
+                return;
+            if (rec.VesselSnapshot == null && RetireUnreadableSnapshot(rec, vesselPath, SidecarKind.Vessel))
+                rec.VesselSnapshotHash = null;
+            if (rec.GhostVisualSnapshot == null && RetireUnreadableSnapshot(rec, ghostPath, SidecarKind.Ghost))
+                rec.GhostSnapshotHash = null;
+        }
+
+        /// <summary><see cref="GiveUpLostTrajectoryOfUnreadableKeep(Recording, string, string)"/> over
+        /// the recording's own files in the current save.</summary>
+        internal static void GiveUpLostTrajectoryOfUnreadableKeep(Recording rec)
+        {
+            GiveUpLostTrajectoryOfUnreadableKeep(rec,
+                RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildVesselSnapshotRelativePath(rec.RecordingId)),
+                RecordingPaths.ResolveSaveScopedPath(RecordingPaths.BuildGhostSnapshotRelativePath(rec.RecordingId)));
+        }
+
+        /// <summary>
+        /// Takes an unreadable snapshot head off its name, kept as a retained version, so the
+        /// recording's next save can stop naming it: a named snapshot that does not decode sets a
+        /// committed tree aside on every cold load. False (and still named) when the file could not
+        /// be moved.
+        /// </summary>
+        private static bool RetireUnreadableSnapshot(Recording rec, string path, SidecarKind kind)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return true;
+            try
+            {
+                SidecarFileCommitBatch.Apply(new List<SidecarFileCommitBatch.StagedChange>
                 {
-                    rec.GhostVisualSnapshot = scratch.GhostVisualSnapshot;
-                    rec.GhostSnapshotMode = scratch.GhostSnapshotMode;
-                }
+                    SidecarFileCommitBatch.RetainedDelete(path, rec.RecordingId, kind),
+                }, () => RecordingStore.SuppressLogging);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                if (!RecordingStore.SuppressLogging)
+                    ParsekLog.Warn("RecordingStore",
+                        $"Unreadable snapshot not retired: rec={rec.RecordingId} kind={SidecarVersions.Label(kind)} " +
+                        $"path='{FormatPathForSidecarLog(path)}' ex={FormatExceptionForSidecarLog(ex)}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Before the first write of a recording kept with unreadable files into which something
+        /// was recorded since (<see cref="Recording.SidecarUnreadableKept"/>), reads its files
+        /// again (<see cref="ReadUnreadableKeepAgain"/>). Returns true when the write may go
+        /// ahead: they read and are joined, or the named bytes are gone and the write saves what
+        /// memory holds (the unreadable head is kept as a retained version by the write). Returns
+        /// false to skip it while a file cannot be opened; the next write tries again.
+        /// </summary>
+        internal static bool ResolveUnreadableKeepBeforeWrite(
+            Recording rec, int payload, string precPath, string vesselPath, string ghostPath)
+        {
+            string reason = rec.SidecarLoadFailureReason;
+            int recordedSince = payload - rec.SidecarUnreadableKeptPayloadSize;
+            UnreadableKeepOutcome outcome = ReadUnreadableKeepAgain(
+                rec, precPath, vesselPath, ghostPath, settleLosses: true,
+                out string reasonNow, out int fromFiles, out bool snapshotLost);
+            if (outcome == UnreadableKeepOutcome.Read)
+            {
                 if (!RecordingStore.SuppressLogging)
                 {
                     ParsekLog.Warn("RecordingStore",
                         $"SaveRecordingFiles: recording {rec.RecordingId} kept although its files could not be read " +
                         $"(reason='{reason ?? "<none>"}') was recorded into since; its files read now and their " +
                         $"{fromFiles.ToString(CultureInfo.InvariantCulture)} item(s) go under the " +
-                        $"{(payload - rec.SidecarUnreadableKeptPayloadSize).ToString(CultureInfo.InvariantCulture)} " +
-                        $"recorded since (snapshotKeep={snapshotKeep})");
+                        $"{recordedSince.ToString(CultureInfo.InvariantCulture)} " +
+                        $"recorded since (snapshotLost={snapshotLost})");
                 }
-                ClearSidecarLoadFailure(rec);
                 return true;
             }
 
-            if (held)
+            if (outcome == UnreadableKeepOutcome.Held)
             {
                 if (!RecordingStore.SuppressLogging)
                 {
@@ -355,10 +495,10 @@ namespace Parsek
                 ParsekLog.Warn("RecordingStore",
                     $"SaveRecordingFiles: recording {rec.RecordingId} kept although its files could not be read " +
                     $"(reason='{reason ?? "<none>"}') was recorded into since, and no file holds the bytes its save " +
-                    $"named in a readable form (now '{scratch.SidecarLoadFailureReason ?? "<none>"}'): writing what " +
+                    $"named in a readable form (now '{reasonNow ?? "<none>"}'): writing what " +
                     "memory holds; the unreadable file is kept as a retained version");
             }
-            ClearSidecarLoadFailure(rec);
+            GiveUpLostTrajectoryOfUnreadableKeep(rec, vesselPath, ghostPath);
             return true;
         }
 
