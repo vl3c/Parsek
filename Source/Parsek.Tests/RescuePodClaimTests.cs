@@ -528,8 +528,8 @@ namespace Parsek.Tests
         {
             string root = AppDomain.CurrentDomain.BaseDirectory;
             for (int i = 0; i < 5; i++) root = System.IO.Path.GetDirectoryName(root.TrimEnd('/', '\\'));
-            string text = System.IO.File.ReadAllText(System.IO.Path.Combine(root,
-                "Source", "Parsek", "Controllers", "ParsekScenario.RewindVesselHold.cs")).Replace("\r\n", "\n");
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(root,
+                "Source", "Parsek", "Controllers", "ParsekScenario.RewindVesselHold.cs"))).Replace("\r\n", "\n");
 
             string apply = Between(text, "private int ApplyRewindVesselHolds(", "internal sealed class CommittedFutureUseScan");
             string scanCore = Between(text, "internal static CommittedFutureUseScan ScanCommittedFutureUses(",

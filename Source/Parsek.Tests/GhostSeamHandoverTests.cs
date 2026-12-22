@@ -703,7 +703,7 @@ namespace Parsek.Tests
         public void Wiring()
         {
             string root = OptimizerRepeatPassSweepTests.RepoRoot();
-            Func<string, string> read = f => SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", f)).Replace("\r\n", "\n");
+            Func<string, string> read = f => SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", f))).Replace("\r\n", "\n");
             string visuals = read("Ghost/GhostPlaybackEngine.GhostVisuals.cs");
             int attempt = visuals.IndexOf("if (forceImmediateBuild && state.spawnedAtChainSeam && state.pendingVisualBuild == null\n"
                 + "                && TryHandOverSeamGhost(index, traj, state, playbackUT))", StringComparison.Ordinal);

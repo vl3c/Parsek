@@ -79,6 +79,19 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void DropTaken_ReleasesTheFlownCases_AndKeepsTheRestInOrder()
+        {
+            var queue = Pp14Queue();
+            var ids = queue.Select(c => c.CaseId).ToArray();
+            int cursor = 3;
+            PartParitySweepRunner.DropTaken(queue, ref cursor);
+            Assert.Equal(0, cursor);
+            Assert.Equal(ids.Skip(3).ToArray(), queue.Select(c => c.CaseId).ToArray());
+            PartParitySweepRunner.DropTaken(queue, ref cursor);
+            Assert.Equal(ids.Length - 3, queue.Count);
+        }
+
+        [Fact]
         public void EveryMotionControl_GetsAMotionKind_AndTheOrbitMotionFlow()
         {
             var queue = Pp14Queue();

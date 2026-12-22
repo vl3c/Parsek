@@ -357,6 +357,7 @@ namespace Parsek.Tests
                     soiSampleStep = 3600.0
                 });
 
+            Assert.NotEmpty(result.segments);
             Assert.All(result.segments, s => Assert.Equal("Kerbin", s.bodyName));
             Assert.Equal(TerminalState.Orbiting, result.terminalState);
         }

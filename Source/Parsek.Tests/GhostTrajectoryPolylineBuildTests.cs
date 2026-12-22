@@ -779,7 +779,7 @@ namespace Parsek.Tests
                 path = System.IO.Path.Combine(
                     root, "Parsek", "Display", "GhostTrajectoryPolylineRenderer.cs");
             Assert.True(System.IO.File.Exists(path), $"Source file not found at {path}");
-            return System.IO.File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         private static string StripLineComments(string source)
@@ -1618,18 +1618,20 @@ namespace Parsek.Tests
             // rotating pad / landing site).
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string source = File.ReadAllText(Path.Combine(
+            string raw = SourceTextCache.ReadAllText(Path.Combine(
                 root, "Source", "Parsek", "Display", GhostTrajectoryPolylineRendererSourceFiles.Anchoring));
+            string source = SourceScanText.StripCSharpComments(raw); // same length: one index serves both
 
             int method = source.IndexOf(
                 "private static bool TryAnchorLegToConicSeam(", StringComparison.Ordinal);
             Assert.True(method >= 0, "TryAnchorLegToConicSeam must exist");
 
-            int reject = source.IndexOf(
+            int reject = raw.IndexOf(
                 "return false; // leave the leg body-fixed", method, StringComparison.Ordinal);
             int recapture = source.IndexOf(
                 "ResolveAnchoredPointBasisUT(", method, StringComparison.Ordinal);
             Assert.True(reject >= 0, "the seam-mismatch reject must keep its body-fixed comment");
+            Assert.Equal("return false;", source.Substring(reject, "return false;".Length));
             Assert.True(recapture >= 0, "the anchored path must re-capture on the inertial basis");
             Assert.True(reject < recapture,
                 "the inertial re-capture must run only AFTER the seam-mismatch reject, so "
@@ -1996,8 +1998,8 @@ namespace Parsek.Tests
         [Fact]
         public void RunArcs_TagTheCurrentArcForTheDrawPass()
         {
-            string src = File.ReadAllText(Path.Combine(RepoRootForGates(), "Source", "Parsek", "Display",
-                "GhostTrajectoryPolylineRenderer.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(RepoRootForGates(), "Source", "Parsek", "Display",
+                "GhostTrajectoryPolylineRenderer.cs")));
             Assert.Contains("uint currentArcPid = includeCurrentArc ? 0u : memberPid;", src);
             Assert.Contains("includeCurrentArc || currentArcPid != 0u,", src);
             Assert.Contains("uint pendingPid = DecidePendingCurrentArcPid(", src);
@@ -2016,8 +2018,8 @@ namespace Parsek.Tests
         [Fact]
         public void RunArcs_TheHeadsOwnArcIsCountedAndClipLoggedOnlyWhenDrawn()
         {
-            string src = File.ReadAllText(Path.Combine(RepoRootForGates(), "Source", "Parsek", "Display",
-                "GhostTrajectoryPolylineRenderer.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(RepoRootForGates(), "Source", "Parsek", "Display",
+                "GhostTrajectoryPolylineRenderer.cs")));
             int pendingAdd = src.IndexOf("currentArcPid = pendingPid,", StringComparison.Ordinal);
             int skip = src.IndexOf("if (!decidedNow) continue;", StringComparison.Ordinal);
             int clip = src.IndexOf("LogForwardArcClipped(member.rec.RecordingId, cacheKey, a, fset.arcs[a], drawStart);",

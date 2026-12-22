@@ -1466,7 +1466,24 @@ namespace Parsek
         {
             if (v == null || v.parts == null) return;
             PartStatePoller.PollAnimateGeneric(v, deployedAnimateGenericModules,
-                loggedAnimateGenericClassificationMisses, Planetarium.GetUniversalTime(), ActivePollSink);
+                loggedAnimateGenericClassificationMisses, Planetarium.GetUniversalTime(), ActivePollSink,
+                cachedModPartModules);
+        }
+
+        /// <summary>The mod part modules Parsek supports by name; nothing on a vessel without one.</summary>
+        private void CheckModPartModuleState(Vessel v)
+        {
+            if (cachedModPartModules == null) return;
+            ModPartModulePoll.Poll(v, cachedModPartModules, new ModPartStateSets
+            {
+                deployed = deployedAnimateGenericModules,
+                jettisonedShrouds = jettisonedShrouds,
+                lightsOn = lightsOn,
+                spinningParts = spinningParts,
+                heatLevels = animateHeatLevels,
+                brokenDeployables = brokenDeployables,
+                clipLevels = modClipLevels,
+            }, Planetarium.GetUniversalTime(), ActivePollSink);
         }
 
         private void CheckAnimateHeatState(Vessel v)

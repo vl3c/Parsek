@@ -306,6 +306,9 @@ namespace Parsek
                 }
             }
 
+            // The mod spins and engine clips stand; the transforms go back in RestoreModSpins.
+            ResetModPartMotion(state);
+
             // S3 launch dust: the intensity bookkeeping resets here; the particle systems
             // themselves are stopped by ReapplySpawnTimeModuleBaselinesForLoopCycle (a Unity call).
             if (state.launchDustInfo != null)
@@ -429,9 +432,13 @@ namespace Parsek
                 {
                     ApplyDeployableBrokenState(state, kvp.Key, broken: false);
                     var stowedEvt = new PartEvent { partPersistentId = kvp.Key };
+                    if (kvp.Value != null) stowedEvt.moduleIndex = kvp.Value.moduleIndex;
                     ApplyDeployableState(state, stowedEvt, deployed: false);
+                    StowSiblingDeployClips(state, kvp.Value);
                 }
             }
+
+            RestartStowedObjects(state);
 
             // 2b. Wheels: back to intact. A wheel that broke during the prior cycle must be whole at
             //     the top of the next one; the snapshot baseline (step 3f) re-breaks any wheel that

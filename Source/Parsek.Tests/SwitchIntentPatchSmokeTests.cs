@@ -374,7 +374,7 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", ".."));
             string path = Path.Combine(projectRoot,
                 "Source", "Parsek", "Patches", "MapFocusObjectOnSelectPatch.cs");
-            return ParsekFlightSourceFiles.ReadText(path);
+            return SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(path));
         }
 
         // Fails if: a future refactor drops the explicit clear in the
@@ -483,7 +483,7 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", ".."));
             string storePath = Path.Combine(projectRoot,
                 "Source", "Parsek", "SwitchIntent", "SwitchSegmentAttempts.cs");
-            string storeSource = ParsekFlightSourceFiles.ReadText(storePath);
+            string storeSource = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(storePath));
             // TryDiscardActiveSwitchSegmentAttempt's success path always
             // calls ClearSwitchSegmentSession("scoped-discard") before
             // returning.
@@ -647,7 +647,7 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", ".."));
             string flightPath = Path.Combine(projectRoot,
                 "Source", "Parsek", "Controllers", "ParsekFlight.cs");
-            string flightSource = ParsekFlightSourceFiles.ReadText(flightPath);
+            string flightSource = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(flightPath));
 
             // The new entry point exists.
             Assert.Contains(
@@ -774,7 +774,7 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", ".."));
             string mergeDialogPath = Path.Combine(projectRoot,
                 "Source", "Parsek", "Rewind", "MergeDialog.cs");
-            string mergeDialogSource = ParsekFlightSourceFiles.ReadText(mergeDialogPath);
+            string mergeDialogSource = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(mergeDialogPath));
 
             // The override parameter is the load-bearing seam between
             // the session-aware and Case B paths.

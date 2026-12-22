@@ -668,7 +668,7 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", ".."));
             string storePath = Path.Combine(projectRoot,
                 "Source", "Parsek", "SwitchIntent", "SwitchSegmentAttempts.cs");
-            string source = File.ReadAllText(storePath);
+            string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(storePath));
             Assert.Contains(
                 "SwitchSegmentRecordingTreeWalkMaxIterations",
                 source);
@@ -870,7 +870,7 @@ namespace Parsek.Tests
             string path = Path.Combine(projectRoot,
                 "Source", "Parsek", "SwitchIntent", "SwitchSegmentAttempts.cs");
             Assert.True(File.Exists(path));
-            string source = File.ReadAllText(path);
+            string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
 
             // Anchor 1: scoped helper iterates ownedIds and calls
             // DeleteRecordingFiles.
@@ -1238,7 +1238,7 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", ".."));
             string path = Path.Combine(projectRoot,
                 "Source", "Parsek", "SwitchIntent", "SwitchSegmentAttempts.cs");
-            string source = File.ReadAllText(path);
+            string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
 
             int helperStart = source.IndexOf(
                 "internal static RecordingStore.SwitchSegmentDiscardDisposition TryDiscardActiveSwitchSegmentAttempt");
@@ -1315,7 +1315,7 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", ".."));
             string path = Path.Combine(projectRoot,
                 "Source", "Parsek", "Rewind", "MergeDialog.Commit.cs");
-            string source = File.ReadAllText(path);
+            string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
 
             int markApplied = source.IndexOf("RecordingStore.MarkTreeAsApplied(tree);");
             int clearMarker = source.IndexOf(
@@ -1379,7 +1379,7 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", ".."));
             string path = Path.Combine(projectRoot,
                 "Source", "Parsek", "Rewind", "MergeDialog.ReFlyDiscard.cs");
-            string source = File.ReadAllText(path);
+            string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
 
             int methodStart = source.IndexOf(
                 "internal static bool MergeDiscardRanToCompletion");
@@ -1413,7 +1413,7 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", ".."));
             string path = Path.Combine(projectRoot,
                 "Source", "Parsek", "Rewind", "MergeDialog.cs");
-            string source = File.ReadAllText(path);
+            string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
 
             // The deleted symbols must not reappear.
             Assert.DoesNotContain(

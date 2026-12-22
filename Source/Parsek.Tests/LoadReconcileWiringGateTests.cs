@@ -85,7 +85,9 @@ namespace Parsek.Tests
                 {
                     continue;
                 }
-                string prepared = SourceScanText.StripCommentsAndMaskLiterals(ParsekFlightSourceFiles.ReadText(path));
+                string raw = ParsekFlightSourceFiles.ReadText(path);
+                if (!SourceScanText.HoldsAny(raw, "LoadGame")) continue;
+                string prepared = SourceScanText.StripCommentsAndMaskLiterals(raw);
                 int count = callPattern.Matches(prepared).Count;
                 if (count > 0)
                     actual[InitiatorTableKey(rel)] = count;
@@ -267,7 +269,9 @@ namespace Parsek.Tests
             var consumers = new List<string>();
             foreach (string path in Directory.GetFiles(ParsekSourceRoot(), "*.cs", SearchOption.AllDirectories))
             {
-                string prepared = SourceScanText.StripCommentsAndMaskLiterals(ParsekFlightSourceFiles.ReadText(path));
+                string raw = ParsekFlightSourceFiles.ReadText(path);
+                if (!SourceScanText.HoldsAny(raw, "SaveFileLoadIntent.TryConsume(")) continue;
+                string prepared = SourceScanText.StripCommentsAndMaskLiterals(raw);
                 if (Occurrences(prepared, "SaveFileLoadIntent.TryConsume(") > 0)
                     consumers.Add(Path.GetFileName(path));
             }
@@ -632,7 +636,9 @@ namespace Parsek.Tests
                 {
                     continue;
                 }
-                string prepared = SourceScanText.StripCommentsAndMaskLiterals(ParsekFlightSourceFiles.ReadText(path));
+                string raw = ParsekFlightSourceFiles.ReadText(path);
+                if (!SourceScanText.HoldsAny(raw, "ConfigurePendingQuickloadResumeContext(")) continue;
+                string prepared = SourceScanText.StripCommentsAndMaskLiterals(raw);
                 if (prepared.Contains("ConfigurePendingQuickloadResumeContext("))
                     armFiles.Add(rel);
             }
@@ -703,7 +709,9 @@ namespace Parsek.Tests
                 {
                     continue;
                 }
-                string prepared = SourceScanText.StripCommentsAndMaskLiterals(ParsekFlightSourceFiles.ReadText(path));
+                string raw = ParsekFlightSourceFiles.ReadText(path);
+                if (!SourceScanText.HoldsAny(raw, "DiscardReFlyLoadIntent.Arm(", "DiscardReFlyLoadIntent.TryConsume(")) continue;
+                string prepared = SourceScanText.StripCommentsAndMaskLiterals(raw);
                 for (int i = 0; i < Occurrences(prepared, "DiscardReFlyLoadIntent.Arm("); i++)
                     armSites.Add(rel);
                 for (int i = 0; i < Occurrences(prepared, "DiscardReFlyLoadIntent.TryConsume("); i++)

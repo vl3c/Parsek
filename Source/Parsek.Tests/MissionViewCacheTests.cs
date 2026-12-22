@@ -56,7 +56,7 @@ namespace Parsek.Tests
                 SupersedeVersion = 2,
                 NameVersion = 3,
                 MissionSignature = 4,
-                KerbinTime = true,
+                Calendar = GameCalendar.StockKerbin,
                 TreesFingerprint = fingerprint,
             };
 
@@ -94,7 +94,7 @@ namespace Parsek.Tests
                 case "supersede-version": after.SupersedeVersion++; break;
                 case "vessel-names": after.NameVersion++; break;
                 case "mission-names": after.MissionSignature++; break;
-                case "calendar": after.KerbinTime = !after.KerbinTime; break;
+                case "calendar": after.Calendar = GameCalendar.StockEarth; break;
                 case "tree-content": after.TreesFingerprint++; break;
             }
             Assert.False(before.Equals(after));

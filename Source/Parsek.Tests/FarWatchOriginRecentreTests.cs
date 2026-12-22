@@ -74,7 +74,7 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 System.AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string src = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers", "FarWatchController.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(root, "Source", "Parsek", "Controllers", "FarWatchController.cs")));
             int sample = src.IndexOf("internal void SampleGhostDeviation()", System.StringComparison.Ordinal);
             Assert.True(sample >= 0);
             int call = src.IndexOf("SampleOriginDistance();", sample, System.StringComparison.Ordinal);
@@ -90,7 +90,7 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 System.AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string src = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers", "FarWatchController.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(root, "Source", "Parsek", "Controllers", "FarWatchController.cs")));
             int tick = src.IndexOf("internal void Tick()", System.StringComparison.Ordinal);
             Assert.True(tick >= 0);
             int mover = src.IndexOf("WriteHoldPoint();", tick, System.StringComparison.Ordinal);

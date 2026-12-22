@@ -123,8 +123,8 @@ namespace Parsek.Tests
         [Fact]
         public void MergeHandlers_ReadTheStopUT_NotTheLastSample()
         {
-            string src = SourceTextCache.ReadAllText(System.IO.Path.Combine(
-                RepoRoot(), "Source", "Parsek", "Controllers", "ParsekFlightSplitBrancher.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(
+                RepoRoot(), "Source", "Parsek", "Controllers", "ParsekFlightSplitBrancher.cs")));
             Assert.Contains("ResolveStoppedRecorderMergeUT(host.recorder, \"Dock\")", src);
             Assert.Contains("ResolveStoppedRecorderMergeUT(host.recorder, \"Board\")", src);
             Assert.DoesNotContain("mergeUT = host.recorder.CaptureAtStop.Points[", src);

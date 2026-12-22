@@ -641,8 +641,10 @@ namespace Parsek
                 // one family is still the right duration for the family that does resolve. The
                 // key is per PART, so a multi-family part is last-write-wins - bounded by the
                 // [0.25, 30] s clamp, and the family that actually resolves samples last.
-                animationClipLengthCache[partKey] =
-                    GhostPlaybackLogic.ClampDeployableClipSeconds(state.length);
+                float clipSeconds = GhostPlaybackLogic.ClampDeployableClipSeconds(state.length);
+                animationClipLengthCache[partKey] = clipSeconds;
+                // Per clip too: a part with several deploy modules reads each clip's own length.
+                animationClipLengthCache[ClipLengthKey(partKey, animName)] = clipSeconds;
 
                 var allTransforms = tempClone.GetComponentsInChildren<Transform>(true);
 
@@ -1113,6 +1115,26 @@ namespace Parsek
                     $"  AnimateGeneric '{partKey}': poses from stock animTime endpoints " +
                     $"(stowed=animTime {AnimateGenericStowedNormalizedTime:0}, " +
                     $"deployed=animTime {AnimateGenericDeployedNormalizedTime:0})");
+            animationSampleCache[cacheKey] = result;
+            return result;
+        }
+
+        /// <summary>A mod module's clip (<see cref="ModPartModuleTable"/>) at the two ends its table row names.</summary>
+        private static List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
+            Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleModPartClipStates(
+            Part prefab, string animationName, float stowedTime, float deployedTime)
+        {
+            if (string.IsNullOrEmpty(animationName)) return null;
+            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string cacheKey = partKey + "|modPart|" + animationName;
+            if (animationSampleCache.TryGetValue(cacheKey, out var cached))
+                return cached;
+
+            var result = SampleAnimationStates(prefab, animationName, "ModPart",
+                AnimLookup.ByTransformThenClipSearch, null, stowedTime, deployedTime, useScoring: false);
+            if (result != null)
+                ParsekLog.Verbose("GhostVisual",
+                    $"  ModPart '{partKey}': clip '{animationName}' stowed at {stowedTime:0}, deployed at {deployedTime:0}");
             animationSampleCache[cacheKey] = result;
             return result;
         }

@@ -158,6 +158,9 @@ namespace Parsek
             int applied = 0, skippedMovesTransforms = 0, skippedNoClip = 0;
             int colorsWritten = 0, colorsLeftToOwner = 0, activeWritten = 0, heatStates = 0;
             int deployColors = 0;
+            List<DeployClipModule> several = string.IsNullOrEmpty(deployAnimateGenericAnimName)
+                || (deployableInfo != null && deployableInfo.clips == null)
+                ? null : CollectSeveralDeployModules(prefab);
             for (int c = 0; c < candidates.Count; c++)
             {
                 AnimationRestCandidate candidate = candidates[c];
@@ -185,6 +188,12 @@ namespace Parsek
                     && candidate.animationName == heatAnimName;
                 bool feedsDeploy = IsAnimateGenericDeployColorClip(
                     candidate.moduleName, candidate.animationName, deployAnimateGenericAnimName);
+                // With several deploy modules each colour clip follows its own module.
+                DeployableGhostInfo colorClip = null;
+                if (several != null)
+                    feedsDeploy = candidate.moduleName == AnimationRestModuleAnimateGeneric && sample.colors.Count > 0
+                        && (colorClip = ResolveColorClipInfo(prefab, several, candidate.animationName,
+                            persistentId, partName, ref deployableInfo)) != null;
                 for (int i = 0; i < sample.colors.Count; i++)
                 {
                     AnimatedColorSample s = sample.colors[i];
@@ -218,10 +227,11 @@ namespace Parsek
                             deployableInfo = CreateColorOnlyDeployableInfo(
                                 persistentId, partName, ResolveDeployableClipSeconds(partKey));
                         }
-                        if (deployableInfo.colors == null)
-                            deployableInfo.colors = new List<DeployableColorState>();
+                        DeployableGhostInfo owner = colorClip ?? deployableInfo;
+                        if (owner.colors == null)
+                            owner.colors = new List<DeployableColorState>();
                         // Stock ModuleAnimateGeneric: stowed is animTime 0, deployed animTime 1.
-                        deployableInfo.colors.Add(new DeployableColorState
+                        owner.colors.Add(new DeployableColorState
                         {
                             material = material,
                             property = s.property,

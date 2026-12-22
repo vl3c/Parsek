@@ -333,9 +333,9 @@ namespace Parsek.Tests
         [Fact]
         public void MapScenes_BuildTheirLoopUnits_WithFallCopies_TheSpaceCenterDoesNot()
         {
-            string Read(string folder, string file) => System.IO.File.ReadAllText(System.IO.Path.Combine(
+            string Read(string folder, string file) => SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
-                "Source", "Parsek", folder, file)).Replace("\r\n", "\n");
+                "Source", "Parsek", folder, file))).Replace("\r\n", "\n");
             string ts = Read("Controllers", "ParsekTrackingStation.cs");
             Assert.Contains("forceFaithful).WithFallCopies();\n                lastLoopUnitSignature = signature;", ts);
             // The Tracking Station's one-shot startup set matches its per-frame set.

@@ -916,6 +916,7 @@ namespace Parsek.Tests
             string row = MethodBody(prepared, "DrawCandidateRow", file);
             Assert.Contains("routeNameStyle", row);
             Assert.Contains("routeFromToStyle", row);
+            Assert.Contains("GUILayout.Width(ColW_WouldDeliver)", row);
             Assert.True(
                 row.IndexOf("GUILayout.Width(ColW_WouldDeliver)", StringComparison.Ordinal)
                 < row.IndexOf("GUILayout.Width(ColW_Interval)", StringComparison.Ordinal)
@@ -1306,7 +1307,7 @@ namespace Parsek.Tests
             if (name == LogisticsWindowUISourceFiles.MainFileName)
                 return SourceScanText.StripCommentsAndMaskLiterals(
                     LogisticsWindowUISourceFiles.ReadAll(Path.GetDirectoryName(path)));
-            return SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            return SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
         }
 
         /// <summary>The whole RecordingsTableUI partial class, prepared: the main file and its

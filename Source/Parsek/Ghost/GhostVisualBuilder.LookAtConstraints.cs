@@ -177,7 +177,11 @@ namespace Parsek
                     }
                 }
                 if (deployableInfo != null)
+                {
                     deployableInfo.lookAtConstraints = result;
+                    for (int c = 0; deployableInfo.clips != null && c < deployableInfo.clips.Count; c++)
+                        deployableInfo.clips[c].lookAtConstraints = result;
+                }
                 if (roboticInfos != null)
                 {
                     for (int r = 0; r < roboticInfos.Count; r++)

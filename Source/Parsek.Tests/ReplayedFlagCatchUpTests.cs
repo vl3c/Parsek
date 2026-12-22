@@ -259,7 +259,7 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string ksc = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers", "ParsekKSC.cs"));
+            string ksc = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers", "ParsekKSC.cs")));
             int inactive = ksc.IndexOf("inactive timeline reason=", StringComparison.Ordinal);
             int call = ksc.IndexOf("flagCatchUp.Tick(rec, currentUT,", StringComparison.Ordinal);
             int dispatch = ksc.IndexOf("KscStructuralDispatch structuralDispatch = DecideKscStructuralDispatch(", StringComparison.Ordinal);
@@ -267,7 +267,7 @@ namespace Parsek.Tests
                 "the Space Center must ask after the timeline-inactive exit and before any draw decision");
             Assert.Contains("replays: !historicalNeverReplayed", ksc.Substring(call, dispatch - call));
 
-            string flight = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers", "ParsekFlightPlaybackHost.cs"));
+            string flight = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers", "ParsekFlightPlaybackHost.cs")));
             int engine = flight.IndexOf("host.engine.UpdatePlayback(cachedTrajectories, flags, ctx);", StringComparison.Ordinal);
             int drive = flight.IndexOf("DriveFlagCatchUp(committed, flags, currentUT, activeReFlyMarker);", StringComparison.Ordinal);
             Assert.True(engine > 0 && drive > engine, "flight must ask after the engine's own walks");

@@ -251,7 +251,7 @@ namespace Parsek.Tests
         private static string Read(string relative)
         {
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            return File.ReadAllText(Path.Combine(root, "Source", "Parsek", relative.Replace('/', Path.DirectorySeparatorChar)))
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", relative.Replace('/', Path.DirectorySeparatorChar))))
                 .Replace("\r\n", "\n");
         }
 

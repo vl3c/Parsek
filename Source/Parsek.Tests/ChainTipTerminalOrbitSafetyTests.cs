@@ -203,7 +203,7 @@ namespace Parsek.Tests
         [InlineData("internal uint TrySpawnBlockedChain(")]
         public void Wiring_ChainTipSpawnPaths_RunTheVerdictCheckAndTheGateBeforeSpawning(string signature)
         {
-            string body = ExtractMethodBody(StripLineComments(File.ReadAllText(VesselGhosterSourcePath())), signature);
+            string body = ExtractMethodBody(StripLineComments(SourceTextCache.ReadAllText(VesselGhosterSourcePath())), signature);
 
             int verdict = body.IndexOf("StopChainTipSpawnForTerminalOrbitVerdict(", StringComparison.Ordinal);
             int gate = body.IndexOf("PassChainTipTerminalOrbitSafety(", StringComparison.Ordinal);
@@ -223,9 +223,7 @@ namespace Parsek.Tests
         }
 
         private static string StripLineComments(string source)
-        {
-            return Regex.Replace(source, @"//[^\r\n]*", string.Empty);
-        }
+            => SourceScanText.StripCSharpComments(source);
 
         private static string ExtractMethodBody(string source, string signature)
         {

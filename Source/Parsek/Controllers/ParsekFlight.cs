@@ -1621,6 +1621,7 @@ namespace Parsek
             farWatch?.SampleCameraCarry();
             // Last: a mode ease or an SOI turn may have written the angles above.
             watchMode.SampleMapOpenView();
+            watchMode.SampleScreenMarkers();
         }
 
         private void OnCameraPreCull(Camera camera)
@@ -2347,6 +2348,7 @@ namespace Parsek
         internal bool WatchCameraUserOverrideForFarWatch => watchMode.UserModeOverrideForFarWatch;
         /// <summary>Whether the watch camera's mode change under way is the player's V press (else stock's rule on the ghost).</summary>
         internal bool WatchCameraModeChangeByPlayerForFarWatch => watchMode.LastModeChangeByPlayerForFarWatch;
+        internal bool IsMapViewOnForFarWatch => WatchModeController.IsMapViewOnForFarWatch;
         internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;
         internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride, bool suppressAutoMode)
             => watchMode.ApplyCarriedWatchCameraModeForFarWatch(mode, userOverride, suppressAutoMode);
@@ -3430,11 +3432,11 @@ namespace Parsek
 
         /// <summary>The watch camera's mode toggle reaches the far watch through here, so the
         /// watch controller does not name the far watch's type (the architecture knot).</summary>
-        internal void ApplyFarWatchCameraModeToggle(WatchCameraMode previousMode, WatchCameraMode nextMode)
+        internal void ApplyFarWatchCameraModeToggle(WatchCameraMode previousMode, WatchCameraMode nextMode, bool carryView)
         {
             if (farWatch == null || !farWatch.IsRunning)
                 return;
-            farWatch.ApplyWatchCameraModeToggle(previousMode, nextMode);
+            farWatch.ApplyWatchCameraModeToggle(previousMode, nextMode, carryView);
         }
 
         /// <summary>The watch's entry framing was written again by its first reading: the far watch
@@ -3444,6 +3446,14 @@ namespace Parsek
             if (farWatch == null || !farWatch.IsRunning)
                 return;
             farWatch.PlaceEntryView();
+        }
+
+        /// <summary>The rewatch's lost watch was found again with its view (7.7).</summary>
+        internal void PlaceFarWatchLostWatchView()
+        {
+            if (farWatch == null || !farWatch.IsRunning)
+                return;
+            farWatch.PlaceLostWatchView();
         }
 
         /// <summary>
