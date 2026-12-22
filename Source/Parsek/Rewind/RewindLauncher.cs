@@ -959,7 +959,7 @@ namespace Parsek
             PlaybackScopeTracker.RestoreAfterAbandonedRewind(replayScopeBefore);
             ClaimedVesselHoldGhost.RestoreRewindSaveVessels(holdCopiesBefore);
             if (saveParsed)
-                SceneExitInterceptor.RebuildVesselIdTables("rewind-stopped " + messageLabel);
+                VesselIdTables.Rebuild("rewind-stopped " + messageLabel);
         }
 
         /// <summary>

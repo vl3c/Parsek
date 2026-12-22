@@ -361,8 +361,8 @@ namespace Parsek.Tests
             if (loadGame != null)
                 Prefix(typeof(GamePersistence).GetMethod("LoadGame",
                     new[] { typeof(string), typeof(string), typeof(bool), typeof(bool) }), loadGame);
-            SceneExitInterceptor.ClearVesselIdTablesForTesting = () => IdTableSteps.Add("clear");
-            SceneExitInterceptor.RefillVesselIdTablesForTesting = why => IdTableSteps.Add("refill");
+            VesselIdTables.ClearForTesting = () => IdTableSteps.Add("clear");
+            VesselIdTables.RefillForTesting = why => IdTableSteps.Add("refill");
             CaptureOneClaimedVessel();
             Recording rec = StoredLaunch("parsek_rw_ids");
             if (loadGame == null)
@@ -391,8 +391,8 @@ namespace Parsek.Tests
             Prefix(typeof(HighLogic).GetMethod("LoadScene", new[] { typeof(GameScenes) }), nameof(NoSceneLoad));
             Prefix(typeof(GamePersistence).GetMethod("LoadGame",
                 new[] { typeof(string), typeof(string), typeof(bool), typeof(bool) }), nameof(ParsedGame));
-            SceneExitInterceptor.ClearVesselIdTablesForTesting = () => { };
-            SceneExitInterceptor.RefillVesselIdTablesForTesting = why => { };
+            VesselIdTables.ClearForTesting = () => { };
+            VesselIdTables.RefillForTesting = why => { };
             var scenario = new ParsekScenario
             {
                 ActiveReFlySessionMarker = new ReFlySessionMarker

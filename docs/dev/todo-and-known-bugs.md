@@ -220,7 +220,7 @@ Small items, listed only here ("once" = read once, not checked again):
 - Cause: stock `PauseMenu.saveAndExit` clears the persistentId tables before the scene load that `SceneExitInterceptor` blocks; nothing refills them.
 - Proof: by reading; the look on the map needs a flight.
 - Fix (S): refill the three tables from `FlightGlobals.Vessels` whenever the dialog ends with the player still in flight.
-- Built: a scene load that is refused in flight refills the three tables at once (`HighLogic_LoadScene_Patch.Postfix`, `SceneExitInterceptor.RefillVesselIdTables`, by stock `AddVessel`'s rule, rows already there kept), so Esc, a refused merge and a failed save are all covered; a failed save behind the dialog refills them too.
+- Built: a scene load that is refused in flight refills the three tables at once (`HighLogic_LoadScene_Patch.Postfix`, `VesselIdTables.Refill`, by stock `AddVessel`'s rule, rows already there kept), so Esc, a refused merge and a failed save are all covered; a failed save behind the dialog refills them too.
 - Proof: `SceneExitInterceptorTests`. Flown 2026-12-22, lane ESC-1: red on c9fba3777 (`merge dialog closed via=esc: vesselFound=False partFound=False`), green on d34aa4a02.
 
 ---
@@ -402,18 +402,18 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ## REWIND-FAILURE-LEFTOVERS: a rewind or Re-Fly that fails half way can leave the wrong world as the save [FILED 2026-12-22 from the project review, findings RWD1-4, RWD1-5 and RWD1-6; three parts built 2026-12-22, OPEN for the Discard Re-Fly retry; rewind, medium, rare]
 
-- Built, RWD1-5 (owner ruling 2026-12-22, "Retry briefly, then stop"): a rewind first checks that it can write `persistent.sfs` (`RewindLauncher.RefuseWhileSaveFileInUse`, 10 tries of 25 ms). Held to the end, it stops before anything changes, with one message. A file taken between that check and the write stops it too. The replay scope and an earlier rewind's held vessel copies are put back, and KSP's vessel id tables, which `GamePersistence.LoadGame` filled with the parsed save's rows, are emptied and refilled (`SceneExitInterceptor.RebuildVesselIdTables`), on the null and the throw exit too. A live Re-Fly has ended by then and the message says so: it cannot end later, because the save's preprocessing (spawned vessels to strip, claims, spawn lineage) and the rewind-point capture read the recordings without it. Any other write failure goes on as before.
+- Built, RWD1-5 (owner ruling 2026-12-22, "Retry briefly, then stop"): a rewind first checks that it can write `persistent.sfs` (`RewindLauncher.RefuseWhileSaveFileInUse`, 10 tries of 25 ms). Held to the end, it stops before anything changes, with one message. A file taken between that check and the write stops it too. The replay scope and an earlier rewind's held vessel copies are put back, and KSP's vessel id tables, which `GamePersistence.LoadGame` filled with the parsed save's rows, are emptied and refilled (`VesselIdTables.Rebuild`), on the null and the throw exit too. A live Re-Fly has ended by then and the message says so: it cannot end later, because the save's preprocessing (spawned vessels to strip, claims, spawn lineage) and the rewind-point capture read the recordings without it. Any other write failure goes on as before.
 - Built, RWD1-6: every failure after a Re-Fly's load, the failed restore of the recordings included, takes one exit (`RewindInvoker.FailAfterLoad`): a message and the career recalculation. A step that throws after the session marker is written is logged and the Re-Fly goes on (`RunStepOfLiveSession`). The wait for the flight is over after 300 frames and 10 s, both, and the recorder's own wait for the Re-Fly start is as long. Still so after such a failure: no vessel holds, and no way back to the save from before the Re-Fly.
 - Built, RWD1-4: a throw in the rewind load's career recalculation is logged and the load goes on, so the rewind always ends. No real trigger known; the deferred recalculation is left as it is.
 - To do, after the supply route PR that changes `RevertInterceptor.cs`: the same retry for the rewound save of a Discard Re-Fly (about line 590). A Discard is never refused.
-- Tests: `RewindFailureExitTests`, `ParsekScenarioOnLoadStepOrderTests.RewindRecalcFault`. No lane holds the save file or breaks a load; the normal paths are in the rewind and Re-Fly lanes.
+- Tests: `RewindFailureExitTests`, `ParsekScenarioOnLoadStepOrderTests.RewindRecalcFault`. No lane holds the save file or breaks a load; the normal paths are in the rewind and Re-Fly lanes. The id tables after a stopped rewind have not been seen in the game.
 
 ---
 
 ## ~~SECOND-REFLY-SHOWS-FIRST-ATTEMPT: flying an Unfinished Flight a second time can show the first attempt's ghost beside the live ship~~ DONE 2026-12-22 (project review RWD2-4; Re-Fly; xUnit `SecondReFlyClosureTests`; OWES a flight)
 
 - Built: `EffectiveState.ResolvePidPeerMinStartUT` compares with the rewind point's time, not the clock after a wait of varying length. When the clock is the earlier of the two (only the `refly-midsession-saved` fixture, 21.2 against 81.2) the clock still counts.
-- Owed: Re-Fly one slot, crash, merge, Re-Fly it again. Read `invokedUT` of both sessions and expect no ghost of the first attempt.
+- Owed: the first flight of lane `RF-23-second-refly-hides-first-attempt`, red on 1130ec69b and green here. It re-flies a slot whose crashed first attempt is already merged, from a quicksave whose clock is 1.25 s later, and expects the first attempt on the session's hidden list and no ghost of it.
 
 ---
 
