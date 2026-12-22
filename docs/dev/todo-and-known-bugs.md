@@ -91,12 +91,13 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING: when two other ships dock near you, your own recording ends [FILED 2026-12-22 from the project review, finding REC2-2; docking, high, rare]
+## ~~TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING: when two other ships dock near you, your own recording ends~~ DONE 2026-12-22 (branch `claude/review-docking`) [FILED 2026-12-22 from the project review, finding REC2-2; docking, high, rare]
 
 - What: a kerbal is outside while the tug drifts into a port. His recording ends Docked and the rest is stored as the station's.
 - Cause: `ParsekFlightSplitBrancher.OnPartCouple` (about 2688) treats "not the target" as "I am the one absorbed".
 - Proof: test `REC2-2`.
-- Fix (S): return with a log line when neither vessel is the recorded one, in both branches. Untested: `V3-fixes-UNTESTED.patch`. Left: the absorbed background ship gets no Docked ending.
+- Built: `OnPartCouple` returns with a log line when both ships are known and neither is the recorded one (`ParsekFlight.IsCoupleBetweenOtherVessels`), for a running and an already stopped recorder; a second couple while a merge is pending still moves that merge. Tests `CoupleEventRecordedVesselTests`.
+- Owed: the first flight of `DKN-2-two-other-ships-dock`. The absorbed ship's own missing ending is BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING.
 
 ---
 
@@ -107,6 +108,14 @@ Small items, listed only here ("once" = read once, not checked again):
 - Proof: test `REC2-1`.
 - Built: `HandleBackgroundEnvironmentTransition` opens the next section in the same frame, sets its anchor, seeds the metres and their body-fixed copy, and forces a sample. Tests `BackgroundEnvironmentFrameTests`. New flights only: saved rows are never rewritten (ruling 2026-12-03).
 - Why no committed recording shows it: of 735 `.prec` files, 35 background Relative sections have no parent anchor; 27 are orbit coasts with no environment change, 8 are rover undocks that change to a surface environment, where the landing rule leaves Relative mode in the same tick. Owed: the first flight of `DKN-3-undocked-half-enters-atmosphere`.
+
+---
+
+## BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING: when two background ships of your flight dock with each other, the one that is absorbed gets no Docked ending [FILED 2026-12-22 while fixing TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING; docking, medium, rare, by reading]
+
+- What: its recording stays open though the ship is gone. A commit later can end it as orbiting, so a second copy can be placed, or as Destroyed, which marks living crew Dead. Older than that fix, not made worse by it.
+- Cause: `ParsekFlightSplitBrancher.OnPartCouple` closes only a merge the recorded ship is part of, and stock removes the absorbed ship without `onVesselWillDestroy`.
+- Fix (M): close the absorbed member with a Docked ending at the couple and carry its crew to the ship that took it. Open case: a member absorbed by a ship of no recording needs a claim on that ship. First step: read the endings in the produced save of a DKN-2 variant whose tug and station are both in the tree.
 
 ---
 

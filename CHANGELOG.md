@@ -54,6 +54,8 @@ Not released yet.
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
 - **A ship you undocked next to yours no longer jumps about near sea level in the replay** after
   both enter the atmosphere, or its engine stops. (BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE)
+- **Your recording no longer ends when two other ships dock near you:** it goes on as the ship
+  or kerbal you fly. (TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING)
 - **A probe dropped from a fast ship no longer starts its ghost a few hundred metres away,** and far
   coasts around the Sun or a planet replay along smooth curves. (STEAM-JOOL2-LOW-SUSPECTS)
 

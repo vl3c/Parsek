@@ -32,6 +32,8 @@ KSP fires `GameEvents.onPartCouple(data)` where `data.from.part` and `data.to.pa
 
 This timing window is why we capture the pre-couple partner snapshot at the top of `OnPartCouple` (see §5.1).
 
+**A couple between two other ships.** Stock docks any two loaded ships whose ports meet, flown or not. When both sides are known and neither is the recorded vessel, `OnPartCouple` logs `neither ship is the recorded vessel` and arms nothing (`ParsekFlight.IsCoupleBetweenOtherVessels`). A second couple while a merge is already pending is exempt: it can absorb the ship the first one merged into, and the pending merge follows it.
+
 ### 2.2 Undock event
 
 KSP fires `GameEvents.onPartUndock(undockedPart)` where `undockedPart` is the docking port that decoupled.
