@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
+using HarmonyLib;
 using Xunit;
 using static Parsek.Tests.BackgroundRecorderCharacterizationSupport;
 
@@ -241,6 +243,10 @@ namespace Parsek.Tests
             Assert.Equal("tug", host.activeTree.ActiveRecordingId);
             Assert.Contains(logLines, l => l.Contains("[Flight]")
                 && l.Contains("claw grab in progress (recordedPid=6002, newPid=6003)"));
+
+            // The couple that follows in the same stock call is not driven here: with a running
+            // recorder OnPartCouple samples the live vessel's position and velocity. Lane DKN-1
+            // is what proves the switch and the couple together (`Tree merge created: type=Dock`).
         }
 
         [Fact]
@@ -270,7 +276,7 @@ namespace Parsek.Tests
         [Fact]
         public void ClawGrabsAKerbal_CoversTheSwitchBeforeTheClawIsKnown_ThisFrameOnly()
         {
-            ClawGrabScope.Open(KerbalPid, 0u, 7);
+            Parsek.Patches.ClawGrabKerbalScopePatch.OpenFor(Vessel(KerbalPid, true, null));
             Assert.True(ClawGrabScope.CoversSwitch(KerbalPid, TugPid));
             Assert.False(ClawGrabScope.CoversSwitch(TugPid, StationPid));
 
@@ -279,25 +285,42 @@ namespace Parsek.Tests
             Assert.False(ClawGrabScope.CoversSwitch(KerbalPid, TugPid));
         }
 
+        // The stock method the patch class's own HarmonyPatch attribute names.
+        private static MethodInfo PatchTarget(Type patchClass)
+        {
+            HarmonyMethod target = patchClass.GetCustomAttributes(typeof(HarmonyPatch), false)
+                .Cast<HarmonyPatch>().Single().info;
+            MethodInfo method = target.declaringType.GetMethod(target.methodName,
+                BindingFlags.Instance | BindingFlags.DeclaredOnly | BindingFlags.Public
+                    | BindingFlags.NonPublic,
+                null, target.argumentTypes, null);
+            Assert.NotNull(method);
+            return method;
+        }
+
         [Fact]
         public void ClawPatches_TargetTheStockMethods_AndTheFinalizerClosesTheScope()
         {
             const BindingFlags any = BindingFlags.Instance | BindingFlags.Static
                 | BindingFlags.Public | BindingFlags.NonPublic;
-            MethodInfo grapple = typeof(ModuleGrappleNode).GetMethod(
-                "Grapple", any, null, new[] { typeof(Part), typeof(Part) }, null);
-            Assert.NotNull(grapple);
+            MethodInfo grapple = PatchTarget(typeof(Parsek.Patches.ClawGrabScopePatch));
+            Assert.Equal(typeof(ModuleGrappleNode), grapple.DeclaringType);
+            Assert.Equal("Grapple", grapple.Name);
             // The prefix binds by these names.
             Assert.Equal(new[] { "other", "dockerSide" },
                 Array.ConvertAll(grapple.GetParameters(), p => p.Name));
-            Assert.NotNull(typeof(KerbalEVA).GetMethod("OnGrapple", any, null, Type.EmptyTypes, null));
+            MethodInfo onGrapple = PatchTarget(typeof(Parsek.Patches.ClawGrabKerbalScopePatch));
+            Assert.Equal(typeof(KerbalEVA), onGrapple.DeclaringType);
+            Assert.Equal("OnGrapple", onGrapple.Name);
+            Assert.Empty(onGrapple.GetParameters());
 
             var thrown = new InvalidOperationException("stock threw");
             ClawGrabScope.Open(TugPid, StationPid, 7);
+            Assert.True(ClawGrabScope.CoversSwitch(TugPid, StationPid));
             object result = typeof(Parsek.Patches.ClawGrabScopePatch).GetMethod("Finalizer", any)
                 .Invoke(null, new object[] { thrown });
             Assert.Same(thrown, result);
-            Assert.False(ClawGrabScope.IsOpen);
+            Assert.False(ClawGrabScope.CoversSwitch(TugPid, StationPid));
         }
     }
 }

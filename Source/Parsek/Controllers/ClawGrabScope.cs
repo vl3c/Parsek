@@ -30,8 +30,6 @@ namespace Parsek
         private static uint absorberPid;
         private static int openedFrame;
 
-        internal static bool IsOpen => open;
-
         /// <summary><paramref name="absorber"/> is 0 when the absorbing vessel is not known yet.</summary>
         internal static void Open(uint absorbed, uint absorber, int frame)
         {

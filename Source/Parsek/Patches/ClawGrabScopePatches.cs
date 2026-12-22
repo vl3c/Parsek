@@ -58,8 +58,18 @@ namespace Parsek.Patches
         static void Prefix(KerbalEVA __instance)
         {
             if (ParsekGameModeGate.CheckInert("ClawGrabKerbalScopePatch.Prefix")) return; // S9 game-mode gate
-            Vessel kerbal = __instance != null ? __instance.vessel : null;
-            if (kerbal == null) return;
+            OpenFor(__instance != null ? __instance.vessel : null);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void OpenFor(Vessel kerbal)
+        {
+            if (kerbal == null)
+            {
+                ParsekLog.Verbose(ClawGrabScope.Tag,
+                    "Claw grab not opened: the grabbed kerbal has no vessel");
+                return;
+            }
             ClawGrabScope.Open(kerbal.persistentId, 0u, ClawGrabScope.ReadFrameCount());
         }
     }
