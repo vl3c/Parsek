@@ -1,7 +1,8 @@
 # Race mode, mark and setup - implementation plan
 
 Status: IN PROGRESS (resumed 2026-12-21; reviewed against today's main 2026-12-22). R1-02 to R1-07,
-R1-16 and R1-24 are merged; R1-08 with R1-09, R1-25 and R1-10 are in review; R1-11 is being built.
+R1-16, R1-24, R1-08 with R1-09 (#3439) and R1-25 (#3447) are merged; R1-10, R1-11 and R1-12 are in
+review; R1-14 is being built. Spike S6 is flown and holds nothing any more.
 Task status is in
 `task-index.md`. Design sections covered: 6.1, 6.2, 7.1, 7.2, 7.3
 (slot assignment only), 7.4 (look assignment only), 7.12 (the progression settings and the
@@ -98,14 +99,9 @@ and accepts only `kind = HUMAN`.
   does not use it either).
 - **P10-01**: the create-and-start core lifted out of `TestCommands`. R1-10 needs it, with a
   "before start" step (section 9, item 3).
-- **Spike S6**, for what the decompile does not answer (design section 12, the rows "Multiplayer in
-  the main menu" and "Create a save from code"): the Start New window and the setup dialog at the
-  main menu, the difficulty panel opened from the dialog and back, and the content table reads. It
-  gates R1-14, R1-15 (through R1-14), R1-19 and R1-20. R1-10 is soft on it: it is built on the
-  create path the `NewGame` verb has flown for months, and RACE-1 proves the rest. It no longer
-  gates R1-03, R1-05 or R1-06 (2026-12-22): the decompiled stock code answers that a `None` scenario's
-  node survives (section 3.8), and R1-03's cell `MarkSurvivesSaveLoad` is the live proof. A task it
-  gates can be written ahead; it merges after S6's answer.
+- **Spike S6** flew on 2026-12-22 and gates nothing any more: the Start New window, the pages, the
+  difficulty panel and back, a created game and the content reads all work (`r0-spikes.md` S6, "As
+  flown"). What it decided is in R1-14, R1-15, R1-17, R1-19, R1-20 and R1-26, under "Decided by S6".
 - **Spike S4a** flew on 2026-12-22 and gates nothing any more. It proved the turn-back R1-20 needs,
   and that at a request into FLIGHT `HighLogic.CurrentGame` is still the old game, which R1-04's
   `EntersFlightCache` already handles.
@@ -323,7 +319,8 @@ The scenario name literal is repeated at `SaveReferenceScanner.cs:84` and
 - Stock's Start New button is `MainMenu.newGameBtn` (public `TextProButton3D`); `MainMenu` sets
   its public `onTap` once, to its private `NewGame`, which opens the window that picks the game
   type (decompiled 2026-12-22, MainMenu.cs:271, 875-906).
-- VERIFY in game, each on a step of spike S6: that a proto added to `game.scenarios` before
+- VERIFIED in game by spike S6 (2026-12-22), all but the last, which its report does not name (R2-02
+  checks it on its own lane): that a proto added to `game.scenarios` before
   `Game.Start` is instantiated in its target scenes (step (c), the created save; expected from the
   decompile); `DialogGUITextInput` behavior in a `MultiOptionDialog` at the main menu (step (c),
   the pasted path); that the stock difficulty panel opens over the setup dialog and hands back all
@@ -854,7 +851,7 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   session's in-game proof rides on T-13's lane RACE-1).
 - **Risk:** medium; reading `local.cfg` on every scene's `OnLoad` is a small file read on
   the main thread from the LOCAL directory, which design 15.9 allows.
-- **As built with R1-09** (`948d7b910`, `499c91a35`, in review; later tasks follow this):
+- **As built with R1-09** (`948d7b910`, `499c91a35`, #3439; later tasks follow this):
   - `race.cfg` and `player.cfg` must carry `raceFormat`, read first: a newer one is refused as
     `format-newer` before any other key is judged. `local.cfg` honours one when it is there.
     Reasons: `missing:<key>`, `bad-value:<key>`, `kind-unsupported`, `player-id-mismatch`. Look and
@@ -876,14 +873,19 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
 
 - **Change:** `RaceCore/RaceSlots.cs`, pure over a list of `PlayerManifest` values: `OrderPlayers`
   (by `joinedRealTime`, ties by `playerId`); `RacePlayers` (the first four; a fifth and later
-  folder is ignored and reported). **A seated player keeps the seat** (reviews of 2026-12-22): from
+  folder is ignored and reported). **A seated player keeps the seat** (reviews of 2026-12-22): **seats
+  are ranked by who has SHARED, never by who has launched.** From
   R3E-18 on, which can say who has shared, players with a complete standing come first in that
-  order and the join time ranks only the rest. A `player.cfg` that arrives late with an early join
+  order and the join time ranks only the rest. **The player of site 0 is always seated** (corrected
+  2026-12-22, from R1-11's review): that is the creator, whose record can arrive last in a folder that
+  is still syncing, and a race never loses the player who made it. Site 0 is never handed out to
+  anybody else, also while its record cannot be read. A `player.cfg` that arrives late with an early join
   time, or one written by a slow clock, would otherwise push out somebody who has raced for days.
   Players who share have always imported first (`firstImportDone`), so a fifth learns that the game
   is full before writing any standing: told once, "This game already has four players.", and the
   own save plays on without sharing. The order decides seats only, never who moves at one site
-  (R1-27) or who changes a look, which stay with the join time; `FirstFreeSlot` (0, 1, 2, 3 order,
+  (R1-27, the one rule that asks about the first launch) or who changes a look, which stay with the
+  join time; `FirstFreeSlot` (0, 1, 2, 3 order,
   design 7.3); `FreeLooks` and `FirstFreeLook` (design 7.4); `ResolveClashes` returning, for the
   local player, `SameSiteAs` and a changed look when this player is the later joiner with a taken
   look. A same-moment space center clash is only reported by this task; the rule is the owner's
@@ -1023,7 +1025,7 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     with a brace, `//`, a control character or more than 64 characters; a folder path with `//` in it
     (a network share is written with backslashes). Also an invisible character in a name (zero-width
     characters, direction marks: Unicode's Format class), because two players' names could then look
-    the same; the build at 142beeee2 does not refuse those yet. Reasons `race-name-*`,
+    the same. Reasons `race-name-*`,
     `display-name-*` and `folder-characters`, the same words in the dialog (R1-15, R1-17, R1-18).
     Every file ends with a
     line end, or its last value is read as cut.
@@ -1055,7 +1057,7 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
 - **Risk:** high; the first Parsek code that creates a save, and the race mark must be on
   disk before `SpaceCenterMain` reads `persistent.sfs`; RACE-1 asserts the gate line in the
   Space Center scene of the new save.
-- **As built** (`aa3c34860`, `142beeee2`, in review; todo id `MP-RACE-CREATE`):
+- **As built** (`aa3c34860`, review fixes `9d3b1648e`, in review; todo id `MP-RACE-CREATE`):
   - `ParsekRaceSetup.TryPrepare` runs every check with nothing made; `Create` is that plus `Run`,
     the writes and their undoing. `RaceCreatePlan` (pure) holds the bytes of the three files.
   - Order: the save (stock's create, the three local files, the mark, `persistent.sfs` read back to
@@ -1065,8 +1067,8 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     save with no race.
   - Reasons: one token each in `RaceSetupReasons.All`, mirrored by `hlib.RACESETUP_CREATE_REASONS`,
     with a detail after a space where a cause is known; `left-behind` is added when the undoing
-    could not remove everything. Names: `race-name-empty`, `-too-long`, `-characters` and the same
-    three for `display-name-`. No path is logged or sent over the seam.
+    could not remove everything. Names: `race-name-empty`, `-too-long`, `-characters`, `-invisible` and the
+    same four for `display-name-`. No path is logged or sent over the seam.
   - **A folder with players but no `race.cfg` is refused** (`folder-has-players`): it is a race
     whose file is gone or still on its way, and R3E-20 puts it back.
   - `RaceCore/RacePartSets.cs` landed here, not later: `PART_SETS` in `race.cfg` and in the mark. A
@@ -1075,6 +1077,14 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   - The ports have ONE write member, `SafeWriteNew`: it creates a file and never replaces one, and
     `UndoWrites` removes only what the same object wrote. A task that must REPLACE a file (R1-18's
     `local.cfg`, R3E's own mirror) adds a replacing write with its first use.
+  - **The undoing** (`RaceWriteTrail`): each file is noted before its rename, so one that happened and
+    still reported a failure is taken back too; only files that hold our own bytes are removed; it waits
+    out a brief lock (150 ms at most for each rename or removal) and never calls a drive or a share
+    that has dropped out "clean".
+  - **`player.cfg` carries `raceId`** (optional; a record without one counts as this race's). When two
+    creators use one synced folder at the same moment, one `race.cfg` stays, and the record of the game
+    that lost takes no seat, site, look or name in the one that stayed. `RaceCommand status` lists it
+    as `otherRace`. The game that lost keeps an ordinary save whose race is not in the folder.
 
 ### R1-11 Join a race and start over in my seat
 
@@ -1124,6 +1134,17 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
 - **Size:** M. **Depends on:** R1-10. **PC:** yes, through RACE-1 (T-13).
 - **Risk:** medium; two machines joining at once is only provable with two installs; the
   pure clash rules carry it here, and R3's import re-check finishes it.
+- **As built** (`3e30c15d0`, in review; the review's two findings are being fixed):
+  - The save comes first, then the one shared write, the player's own `player.cfg`. After it the players
+    are read AGAIN: when somebody who joined at the same moment holds the seat, everything is undone and
+    the join runs once more, three times at most.
+  - The seat order is R1-09's: who has shared, then join time, then player id, with site 0's player
+    always in. The first build ranked by who had LAUNCHED; that was wrong. The first launch decides one
+    thing only, whether the later of two at one site still moves (R1-27).
+  - A player folder that does not read keeps its seat. Site 0 is never handed to a joiner.
+  - Start over keeps seat, site, look and name, writes nothing to the shared folder and always makes a
+    new save.
+  - `RaceSetup action=join` has its harness mirror; `RaceCommand action=status` gains `moveToSlot`.
 
 ### R1-12 Register the race formats with a golden folder
 
@@ -1148,9 +1169,13 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
 - **Proof:** `SaveFormatTests`, `SaveFormatGoldenGateTests`, `FormatGoldenRaceTests`,
   `RaceFormatPinTests`.
 - **Registers:** `Fixtures/FormatGolden/README.md` gains a `v4` section.
-- **Size:** S. **Depends on:** R1-03, R1-10, T-01. Carries R1-23, so the golden manifest is written
-  with the `testGame` key's absence and presence both covered. Must land before R1-14. **PC:** no.
+- **Size:** S. **Depends on:** R1-03, R1-10, T-01. Must land before R1-14. **PC:** no.
 - **Risk:** low; the one trap is editing a frozen folder, which the gate refuses.
+- **As built** (`7396b273f`, reviewed clean, in review with R1-11): golden `v4` is the save of a race's
+  creator, written once through the production writers; `FormatGoldenRaceTests` load it and join the
+  race in it. The module may not name `RaceFormat`, so the numbers are repeated and `RaceFormatPinTests`
+  holds them equal. **R1-23 is NOT in it** (corrected 2026-12-22): `v4` has no `testGame` key, which is
+  the case R1-23 needs (a manifest without the key reads as False).
 
 ### R1-13 Harness lanes MP-1 and MP-2
 
@@ -1209,6 +1234,21 @@ Singleplayer / Multiplayer before the career type selection".
   - Nothing hides the choice (question 1, owner, 2026-11-15): Start New asks at every main
     menu; there is no later change that turns it on.
   - Resume Saved stays stock's: it lists race saves with all others and loads them as today.
+- **Decided by S6** (flown 2026-12-22; `r0-spikes.md` S6):
+  - Swapping `newGameBtn.onTap` works, and so do pages made of stock's dialog parts with stock's own
+    keyboard navigation. Singleplayer then leads to stock's window, unchanged.
+  - **Every button releases the lock itself.** `PopupDialog.OnDismiss` fires only on Escape, so one
+    lock is shared by all pages and each way out gives it back.
+  - The first page is the drawing with the picture box and Next, the closest to stock's window
+    (supervisor's pick; the owner may still choose the one with three buttons).
+  - Layout faults of the spike's pages, not to be repeated. The bottom buttons of Create 2, Join and an
+    empty Continue floated in the middle: they stay at the bottom edge, Cancel left of the main button,
+    as in stock. On Create 1 the mode rows stood further apart than stock's, the fields too far right,
+    and the shared folder field at another left edge. Explanations were green on the first page and the
+    Multiplayer page: stock's are white. Create 2 showed raw names ("making-history,
+    breaking-ground", "folder-missing"): plain words. A long path showed its beginning: the player must
+    see the folder it ENDS in.
+  - The pages fit at UI scale 1.5 and 2.
 - **Proof:** xUnit `RaceSetupDialogModelTests` (pure page state: which page follows which button, the
   values kept over Back and over Escape, every way out releases the lock);
   `AgentInstructionMirrorTests`; the Start New window (both choices and the way back; Singleplayer
@@ -1221,8 +1261,8 @@ Singleplayer / Multiplayer before the career type selection".
   docs change); `design-gui-inventory.md` (dialog count; R1 posts no screen message: the
   clash note is posted by R3E-18 through the sync driver);
   stock popups scale with KSP's UI Scale by themselves, so there is no IMGUI host.
-- **Size:** M. **Depends on:** R1-12, T-13, S6 (step (c)). Built right after MS-1d (2026-12-22), so two
-  people can try one evening. **PC:** yes.
+- **Size:** M. **Depends on:** R1-12, T-13. Built right after MS-1d (2026-12-22), so two people can try
+  one evening; written ahead since S6 passed. **PC:** yes.
 - **Risk:** medium; every new single-player game now passes through this window, so a failure to
   open it must fall back to stock's own window (catch, log, call the kept callback), and another
   mod may also replace `onTap` (one that did so before us is what we call; one that does so after
@@ -1236,8 +1276,8 @@ Singleplayer / Multiplayer before the career type selection".
   scoring", the calendar line, the first problem in stock's warning color. The creator's choices
   are the owner's rulings (owner, 2026-11-15): the game name (shown later in the Join page, the
   Space Race window and each player's save name, `<race name> - <display name>`); game mode (three
-  toggles, picked once for everyone); the full stock difficulty panel, with the four stock presets
-  as the fallback if S6 shows the panel cannot be opened (question 2). The Difficulty button hides
+  toggles, picked once for everyone); the full stock difficulty panel (S6 proved it, so the
+  presets are only what is left when the panel fails to open; question 2). The Difficulty button hides
   this window, opens the panel and shows the window again when it closes, which is how stock's own
   new-game window does it; the shared folder path, typed or pasted into a text field
   (`DialogGUITextInput`, no browse button and no folder picker) with a Check button and its result
@@ -1271,8 +1311,17 @@ Singleplayer / Multiplayer before the career type selection".
   that failed the form stays filled in, since nothing was left behind; after `start-failed` the page
   says that the race is ready and opens from Continue.
   Confirmations use the stock confirmation dialog (design section 0). R1-20 lands after this page
-  and adds its question to it (the warning dialog, and `content-differs` in the page's problem
-  line); this page does not wait for it (2026-12-22), so the screens can come right after MS-1d.
+  and adds its question to it (the warning dialog, and `content-differs` in the page's problem line); this page does not wait for it (2026-12-22), so the screens can come right after MS-1d.
+- **Decided by S6** (flown 2026-12-22):
+  - Our page comes back straight from the panel's own callback. **Always take the settings object the
+    panel hands BACK**: a click on a preset replaces the one we gave it, and Cancel returns another one.
+    After Cancel the values are the old ones; Escape also returns to our page.
+  - Stock's text field is enough for the folder: a path of 200 characters pastes with Ctrl+V and stays.
+    No paste button. Reading the clipboard can fail once while another program holds it.
+  - Create goes through `ParsekRaceSetup.Create`. A bad folder is refused and leaves no save.
+  - Stock's own panel runs off the screen at UI scale 1.5 on 1280x720 and at scale 2 on both sizes the
+    spike flew. Accept and Cancel are then out of reach and only Escape leaves it, with the old values.
+    That is stock's own fault and the same in single player: the page says nothing about it.
 - **Proof:** xUnit `RaceSetupFormTests` (every field's refusal, the request built from a valid
   form, the part sets and "allow play without scoring" carried into the request with their
   defaults: the installed sets ticked, for an install with none, one and all three of them; play
@@ -1282,8 +1331,7 @@ Singleplayer / Multiplayer before the career type selection".
 - **Registers:** `design-gui-inventory.md` (the page); todo and a CHANGELOG entry under
   `1.1.0`.
 - **Size:** M. **Depends on:** R1-14, R1-19. **PC:** yes.
-- **Risk:** medium; a text field in a stock dialog at the main menu is new to the mod (S6). Built
-  right after R1-14 (milestone MS-1e).
+- **Risk:** low to medium; S6 flew every part of it. Built right after R1-14 (milestone MS-1e).
 
 ### R1-16 Lift the load-and-start route beside P10's core
 
@@ -1329,6 +1377,9 @@ Singleplayer / Multiplayer before the career type selection".
   `ParsekRaceSetup.Join` once it lands, and that task adds its refusal and its warning to this page.
   When the manifest says `testGame = True` (R1-23), the summary's first line reads the game name
   followed by the words "Test game" ("<name> - Test game").
+- **Decided by S6** (flown 2026-12-22): the same dialog parts and the same folder field as Create (a
+  pasted path of 200 characters stays, no paste button). The buttons stay at the bottom edge when the
+  page is short, and the folder line shows the END of a long path (R1-14's list).
 - **Proof:** xUnit `RaceJoinFormTests` (a cell pins a test game's first summary line as
   "<name> - Test game"); the page driven by T-43's RACE-19 (a join through
   the dialog into the race RACE-19 created, a second save on one install).
@@ -1437,14 +1488,33 @@ the stock tree only in the first build, one checkbox per part set, and the creat
 - **Registers:** `headless_pins.toml` (`GameplayFingerprint`, `RaceContentTables`); the seam
   contract's `RaceSetup` rows; `harness/README.md` names the new script test; the lane
   catalog's category list gains `RaceDev` (no spec pins it); `log_tags.json`.
-- **Size:** M. **Depends on:** R1-10, S6. **PC:** yes (the dev tool runs once, on S6 step
+- **Decided by S6, and one question** (flown 2026-12-22):
+  - The tree read at the main menu equals the R&D building's (63 nodes), and the read caught both planted
+    changes and nothing else, so the dump and the check may run there.
+  - **ReStock changes more than looks.** Cost, mass and thrust stay stock's. But four stock parts have
+    an attach point moved by 4 to 16 cm (`mk1-3pod`, `HeatShield2`, `LiquidEngineLV-T91`,
+    `liquidEngine`), 11 engines can also be surface attached, one adapter has switchable nodes, a few parts
+    gain a node, and two gain a module (a decoupler on `InflatableAirlock`, a second gimbal on the
+    Clydesdale); 16 engines swivel with a delay. The full list is in `r0-spikes.md` S6.
+  - The value list above reads no attach point, so it does not see most of that: a ReStock player and a
+    stock player would pass as equal, and their craft would fit together a little differently.
+  - **Open for the owner (Q-27), recommendation pending:** may players in one game mix ReStock and stock?
+    Freeze the value list after the answer. (1) The same for everyone: the attach points join the list,
+    or the race notes at Create whether ReStock is there and Join asks for the same. (2) Mixing allowed:
+    the list stays, and the differences above are accepted and written into the design.
+  - ReStock+ also changes STOCK parts: `miniFuelTank` (cost 70 to 18, less fuel and mass),
+    `LiquidEngineLV-T91` (gimbal range 4 to 2) and a decoupler on `LaunchEscapeSystem`. With one stock
+    value in the table, everyone who has ReStock+ would read as "changed". The table therefore needs a
+    second accepted value for a stock part a ticked set changes, or R1-20 names those parts.
+  - 36 parts have variants that change cost, mass, nodes or modules in stock, 61 with ReStock+.
+- **Size:** M. **Depends on:** R1-10; the owner's answer to Q-27 before the value list is frozen.
+  **PC:** yes (the dev tool runs once, on S6 step
   (f)'s content instance: provisioned from the `stock-tree` profile, so CommunityTechTree and
   ProbesBeforeCrew are absent and `Squad` and `SquadExpansion` (both expansions) are
   junctioned from the dev install, then ReStock and ReStock+ copied into its `GameData` by
   hand; never on a `stock-minimal` install, which loads CommunityTechTree and
   ProbesBeforeCrew and so a different tree).
-- **Risk:** medium; the value list decides what "changed values" means, so S6's ReStock run
-  is read before the list is frozen.
+- **Risk:** medium; the value list decides what "changed values" means.
 
 ### R1-20 The tree and part-value check at create, join and load
 
@@ -1494,6 +1564,8 @@ the stock tree only in the first build, one checkbox per part set, and the creat
     main menu (lifetime `process`). Without the seam the dialog shows.
   - Nothing else is blocked in either state: no launch, research or other stock button
     (owner, 2026-11-15).
+  - **Decided by S6** (2026-12-22): the check runs at the main menu, before a save is written. There it
+    found both planted changes (a node's cost, an engine's thrust) and nothing else.
 - **Proof:** xUnit `RaceContentCheckTests`: each difference kind found and named; an extra branch, a
   missing counted part and a cosmetic change are not differences; entry cost compared in Career with
   the bypass off, not in Science or with it on; Sandbox compares parts only; `Describe` gives three
@@ -1517,7 +1589,7 @@ the stock tree only in the first build, one checkbox per part set, and the creat
   (`RaceContentCheck`); `log_tags.json`; the seam contract (`design-autotest-command-seam.md`)
   and the hlib arg tables with their source-sync cells for `unscoredConfirm`;
   `lifetimes.toml` (`RaceLoadGatePatch`'s seam answer, `process`).
-- **Size:** M. **Depends on:** R1-19, R1-11, R2-02, S6 (step (f)). **PC:** yes.
+- **Size:** M. **Depends on:** R1-19, R1-11, R2-02. **PC:** yes.
 - **Risk:** medium; restarting a load after a dialog is new. S4a (2026-12-22) proved the turn-back and
   that another save loads after it; that `Game.Start()` can run again for the SAME game after
   Continue is this task's first check. Fallback: the save loads and the warning shows at the first
@@ -1611,9 +1683,9 @@ design 7.12).
   `ParsekTestCommandAddon.RaceSetup.cs`, and no file of `UI/` or of the setup dialog names
   the setter; the window header and the summaries only read `RaceManifest.TestGame`.
 - **Registers:** the seam contract (`#### RaceSetup`, `#### RaceCommand`), hlib rows,
-  the golden race folder R1-12 writes (a manifest without the key still loads).
-- **Size:** S. **Depends on:** R1-10, R1-06 (the scanner the grep cell extends). Lands in R1-12's
-  pull request (2026-12-22). **PC:** no (rides T-13).
+  the golden race folder R1-12 wrote has no `testGame` key: it must still load, as False.
+- **Size:** S. **Depends on:** R1-10, R1-06 (the scanner the grep cell extends). Its own
+  pull request: R1-12 was built without it (corrected 2026-12-22). **PC:** no (rides T-13).
 - **Risk:** low; the one thing to keep true is that no player path can set the key, which
   `RaceCreatePlanTests` and the grep cell pin.
 
@@ -1696,7 +1768,7 @@ end (section 3.1). A share sent in between would exist in the shared folder and 
 - **Size:** S to M. **Depends on:** R1-04, R1-06. Before R1-10, the first task that writes a race
   file. **PC:** yes, in-game.
 - **Risk:** medium; a writer that forgets to ask. The source gate is the answer.
-- **As built** (`52cded0b5`, `38c3b8c0f`, in review): `RaceFreeze.Install(Func<bool>)` takes the
+- **As built** (`52cded0b5`, `38c3b8c0f`, #3447): `RaceFreeze.Install(Func<bool>)` takes the
   probe; the reasons are `none`, `rewatch`, `inert`. Two things for every later writer. A rewatch
   ends INSIDE `ParsekScenario.OnLoad`, so a write made from a load callback can still meet the
   freeze: writers run from ticks, never from `OnLoad`. And the freeze line is asked for at each scene
@@ -1743,6 +1815,10 @@ stock Resume Saved AND from Start New, Multiplayer).
     `Game.Start`). So a game loads from either place in the same way, the load gate of R2-02 and R1-20
     meets it the same way, and no `LoadGame(` call is added. When the method is not found (another
     game version) the page says "Open it with Resume Saved." and logs a Warn.
+- **Decided by S6** (2026-12-22): Continue comes back to a created game. The spike's list showed only
+  the save folder's name; the row above (game, name, look, mode, dates) is what this page needs. It uses
+  two of stock's sprites that stock's new game window does not. The buttons of an empty list stay at
+  the bottom edge (R1-14's list).
 - **Proof:** xUnit `RaceSaveListingTests` (a cell per row of the table; order; a test game's name; a
   save copied under another name is a second row; the mark cut out of a career fixture equals the
   parsed node; a single-player save gives no row); a pin that `MainMenu` still has
@@ -1790,10 +1866,10 @@ the same space center.
 | A, arch | R1-06 (after R1-03, which registers `RaceCore`) | `atlas.toml`, arch README, new `grep-audit-race-*` scripts, `GrepAuditTests.Race.cs`, `scripts/race-loader-files-allowlist.txt`, `test_archview.py` (the loader cell) |
 | B, A7 | R1-02, R1-07 (any time) | `ScenarioNodeLookup.cs`, the nine callers of section 3.3; `collect-logs.py`, `InGameTestRunner.cs`, `ParsekScenario.TestBatchReconcile.cs` |
 | C, mark and gate | R1-03, R1-04 with R1-24, R1-05, then R1-25 (after R1-06) | `modules.toml` and `atlas.toml` (the RaceCore registration, R1-03), `RaceCore/RaceLink.cs`, `RaceFormat.cs`, `RaceScenarioChild.cs`, `RaceGate.cs`, `RaceFreeze.cs`, `ParsekRaceScenario.cs`, `ParsekRaceBoot.cs`, `LoadReconcilePolicy.cs` |
-| D, rules and setup | R1-08 with R1-09, R1-10, R1-11, R1-12 with R1-23 | `RaceCore/RaceManifest.cs`, `RacePorts.cs`, `RaceTimestamp.cs`, `RaceIds.cs`, `RaceSlots.cs`, `RaceFolderCheck.cs`, `RaceCalendar.cs`, `RaceInstallCheck.cs`, `RaceWorld/*`, `ParsekRaceSetup.cs`, the `RaceCommand` and `RaceSetup` seam files, `InMemoryRaceFolder.cs`, `SaveFormat.cs`, the golden race folder (expected `v4`) |
+| D, rules and setup | R1-08 with R1-09, R1-10, R1-11, R1-12, R1-23 | `RaceCore/RaceManifest.cs`, `RacePorts.cs`, `RaceTimestamp.cs`, `RaceIds.cs`, `RaceSlots.cs`, `RaceFolderCheck.cs`, `RaceCalendar.cs`, `RaceInstallCheck.cs`, `RaceWorld/*`, `ParsekRaceSetup.cs`, the `RaceCommand` and `RaceSetup` seam files, `InMemoryRaceFolder.cs`, `SaveFormat.cs`, the golden race folder (expected `v4`) |
 | E, load route | R1-16 (any time after P10-01) | P10-01's file, `ParsekTestCommandAddon.cs`, `LoadReconcilePolicy.cs` (initiators) |
 | F, UI | R1-14, then R1-15, R1-17, R1-18 and R1-26 in parallel, all right after MS-1d (milestone MS-1e); R1-27 with the sites | `ParsekRaceMenu.cs`, `UI/RaceSetupDialog.cs`, `SettingsWindowUI.cs`, `CLAUDE.md`, `AGENTS.md`, `design-gui-inventory.md` |
-| G, content | R1-19 (after R1-10 and S6), then R1-20 and R1-21 in parallel, then R1-22 | `RaceCore/GameplayFingerprint.cs`, `RaceContentTables.cs`, `RaceContentTable1.g.cs`, `RaceContentCheck.cs`, `RaceDifficultyHold.cs`, `UncountedParts.cs`, `RaceWorld/ContentProbe.cs`, `UncountedPartsWarning.cs`, `scripts/race/build_content_table.py`, `Fixtures/RaceContent/`; edits to R1-08, R1-10 and R1-03's codecs, `RaceInstallCheck.cs`, R2-02's `Patches/RaceLoadGatePatch.cs` and R2-08's hold files |
+| G, content | R1-19 (after R1-10), then R1-20 and R1-21 in parallel, then R1-22 | `RaceCore/GameplayFingerprint.cs`, `RaceContentTables.cs`, `RaceContentTable1.g.cs`, `RaceContentCheck.cs`, `RaceDifficultyHold.cs`, `UncountedParts.cs`, `RaceWorld/ContentProbe.cs`, `UncountedPartsWarning.cs`, `scripts/race/build_content_table.py`, `Fixtures/RaceContent/`; edits to R1-08, R1-10 and R1-03's codecs, `RaceInstallCheck.cs`, R2-02's `Patches/RaceLoadGatePatch.cs` and R2-08's hold files |
 
 Hot files that force an order:
 
@@ -2076,7 +2152,8 @@ holds), R1-22 (its two handlers on `ParsekRaceBoot`). A
    Hard) only, with custom settings later; (b) wait for a custom panel before Create ships.
    Recommendation: (a); the manifest stores the full settings either way.
    Answered (owner, 2026-11-15): the creator gets the full stock difficulty panel, and the
-   four stock presets are the fallback if S6 shows the panel cannot be opened.
+   four stock presets are the fallback if S6 shows the panel cannot be opened. S6 (2026-12-22): it
+   opens and every value comes back, so the panel ships.
 3. **Who chooses the length of a race day?** Options: (a) the creator's own stock calendar
    setting (Kerbin or Earth time) is used and shown in the dialog; (b) the dialog has a
    Kerbin day / Earth day choice. Recommendation: (a); it is one less field and the
@@ -2092,3 +2169,8 @@ holds), R1-22 (its two handlers on `ParsekRaceBoot`). A
    Resume Saved and also from Start New, Multiplayer (R1-26).
 6. **Which part sets are ticked when a game is created?** Answered (owner, 2026-12-22): the ones the
    creator has installed (R1-15).
+7. **May players in one multiplayer game mix ReStock and stock?** OPEN (Q-27, asked after spike S6,
+   2026-12-22). ReStock moves attach points on four parts by 4 to 16 cm and changes a few modules; cost,
+   mass and thrust stay. Options: (1) everyone in a game has the same ReStock setup; (2) mixing is
+   allowed and the differences are accepted. Recommendation: pending. R1-19 waits for it before
+   its value list is frozen.

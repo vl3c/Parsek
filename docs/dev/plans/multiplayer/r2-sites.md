@@ -2,8 +2,8 @@
 
 Status: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). The spikes that decide it flew
 on 2026-12-22 and passed: the space center moves at a scene change, and three full copies cost
-nothing measurable (`r0-spikes.md`, S4a, S4b, S5, "As flown"). R2-01 is being built; what it builds
-on, the launch area (P1-02, P1-03) and the race gate (R1-04), is merged. Design sections covered:
+nothing measurable (`r0-spikes.md`, S4a, S4b, S5, "As flown"). R2-01 is built and in review; what it
+builds on, the launch area (P1-02, P1-03) and the race gate (R1-04), is merged. Design sections covered:
 `docs/dev/design-competitive-multiplayer.md` 7.3 in full, the site rows of section 12, 7.14 (science
 parity), 15.6 and 15.7 where they name the sites, section 8 cases 16, 16a, 22, 23, 24, 25, 26 and 31,
 prerefactor P1 (consumer side). Phase R2 ("the world of the race, still without rivals").
@@ -398,6 +398,25 @@ Logging (tag `RaceSites`, design section 10):
   launch-area rows only; R2-12 waits for it.
 - **PC:** yes, one look at the log in a race save and a single-player save.
 - **Risk:** low; log-only.
+- **As built** (`c3ffe7f30`, `c18513105`, in review; todo id `MP-RACE-SITES`):
+  - **The wanted state comes from the game being ENTERED.** `HighLogic.CurrentGame` is not always it. A
+    Space Center save quickloaded in game (F9, the load dialog) and a revert to the editor ask for the
+    scene while the old game is still current, and stock announces the new one through
+    `onGameStatePostLoad` in the same call; so the race gate reads a game announced in the request's own
+    frame first, then the flight cache (R1-04), then the current game.
+  - **The save's folder and Parsek being off are read at the request too**, not carried over from the
+    scene before: a game loaded from another folder, or one in which Parsek went inert, is judged as
+    what it is at that moment.
+  - The line reads `[RaceSites] Reconcile: scene=.. applied=.. wanted=.. action=..`, with
+    `executed=False` while the action is only recorded (until R2-03 and R2-04 do it), and nothing at all
+    while Kerbin is stock and stays so. An unknown table logs `action=Refuse`; the turn-back is R2-02's.
+  - After each load `CheckLoadedGame` warns `Loaded game wants other sites` when a scene was built for
+    the wrong game. No known way in causes it.
+  - Provisional until S1b and S4a's footprint dump are read in: the places of sites 1 to 3, the runway's
+    east end and its half width.
+  - **The areas of stock's other launch sites are NOT in the site table.** `SiteRow.LaunchAreas` is the
+    pad and the runway of the four space centers. What a rival's leftover on one of the other sites does
+    is R3W-12's to decide.
 
 #### R2-02 Kerbin fingerprint and the modified-Kerbin refusal
 

@@ -2,8 +2,8 @@
 
 Status line: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main: see section 9
 items 14 to 20 and R3W-33). Done: R3W-17 (#2698; R3W-33 replaced its build and its cell), R3W-02
-(#3406), R3W-01 (#3412), R3W-33 (#3413). In review: R3W-06 with R3W-07, R3W-04. Anchors without a note are from
-2026-11-14; find a site by the name beside it. Design sections covered: 6.4, 7.6 (rival store
+(#3406), R3W-01 (#3412), R3W-33 (#3413), R3W-06 with R3W-07 (#3446). In review: R3W-04. Being built:
+R3W-03. Anchors without a note are from 2026-11-14; find a site by the name beside it. Design sections covered: 6.4, 7.6 (rival store
 side), 7.7, 15.5, 15.6, 15.7 (rival store row), 15.13 (scene load and per frame), addition
 A5. Phase R3, the "see your rivals" half (import of the payload into memory, display,
 isolation gates).
@@ -459,6 +459,8 @@ cells and stay their own pull requests; the one member that waits for a later ta
     `Recording` objects exist). For an own ghost the host sets
     `TrajectoryPlaybackFlags.endIsLinkedOldTip` from it and the engine plays no explosion there;
     without it a rival's craft explodes where it only went on. R3W-09 passes it into the flags.
+  Every orbit read here (the terminal orbit) is asked of `StockOrbitLimits` (module Trajectory, R3W-04):
+  stock's own orbit code loops without end on some values.
   One Verbose line per tree and one summary line per rival.
 - **Proof:** xUnit `RivalFlightLoaderHeaderTests` over trees built with `RecordingBuilder`:
   fields copied (a decoupled piece reads `ParentAnchored`, a flight continued elsewhere
@@ -527,7 +529,7 @@ cells and stay their own pull requests; the one member that waits for a later ta
   (`TrySummarizeExistingTrajectorySidecar`), so P6-05 does not wait for this task.
 - **Risk:** medium; a flattened stretch may wobble against its partner (design 15.5),
   measured by S10.
-- **As built** (`38c4b597b`, in review; todo id `MP-RIVAL-PAYLOAD-LOADER`):
+- **As built** (`38c4b597b`, `c018bd464`, in review; todo id `MP-RIVAL-PAYLOAD-LOADER`):
   - `RivalFlightLoader.TryLoadPayload(flight, RivalPayloadPaths, bodies, hasPart, out reason)`;
     production passes `CoastBridgePlayback.LiveBodies` and `GhostVisualBuilder.IsPartInstalled`. The
     flattening is `RaceWorld/RivalRelativeSections.cs`.
@@ -537,18 +539,22 @@ cells and stay their own pull requests; the one member that waits for a later ta
   - **Ends of a stretch.** The last sample of a section comes up to one interval early: the gap is
     computed when it is 0.5 s at most, else filled from the next section's first sample when that is 8
     s away at most, else not drawn. A first or last sample that holds the place of the physics frame
-    beside its own (a recorder defect, todo `RELATIVE-END-SAMPLE-ONE-FRAME-OFF`) is taken back by that
-    one frame. Over nine committed saves the rival's ghost stays within 0.5 m of the own one, and
+    beside its own (a recorder defect, todo `RELATIVE-END-SAMPLE-ONE-FRAME-OFF`) is moved by that one
+    frame when it lies behind; one that lies ahead stays, since no recorded section has one. Over nine committed saves the rival's ghost stays within 0.5 m of the own one, and
     within 0.05 m a frame at contact.
   - **Refusals:** `missing-file`, `too-large`, `newer-format`, `unreadable`, `wrong-recording`,
-    `bad-number`, `missing-body`, `empty`, `no-parts`. Each writes one line and calls
+    `bad-number`, `missing-body`, `empty`, `no-parts`, `too-much-work`. Each writes one line and calls
     `RivalFlight.MarkUnplayable(reason)`, so a failed open leaves the queue at once; none throws.
   - A hostile ghost file is measured as text before stock parses it
     (`SnapshotSidecarCodec.TryLoadUntrusted`): deep nesting would end the game, and long runs of blank
     lines would hang it.
   - **Cost:** 40 to 60 ms for the largest committed flight (92 parts, 171 sections), about 30 of them
-    stock's own parse of the ghost file; 14 to 20 ms for a craft of 14 parts. A hostile file inside
-    every limit costs about 3 s, once. R3W-10 spreads the work.
+    stock's own parse of the ghost file; 14 to 20 ms for a craft of 14 parts. A trajectory file inside
+    every limit costs about a second at the worst. R3W-10 spreads the work.
+  - **One work budget per load** (`RivalWorkBudget`, 20 million visits): a file that would need more is
+    refused before the work is done. The first build could be frozen for half a minute by a 340 KB file.
+  - **Orbits stock cannot solve** are refused as `bad-number` (`StockOrbitLimits`): a negative
+    eccentricity or one next to 1, an axis of the wrong sign or under 1 m, an endless mean anomaly.
   - For others: R3W-03 fills `ParentAnchored`; the exporter (R3E-03) must write a `_ghost.craft` for
     EVERY recording, since 42 of 737 committed recordings have none because the ghost equals the
     vessel, and this loader reads no other file. `RaceRivalLane.RivalPayloadFromScratchCache` has not
@@ -631,7 +637,7 @@ cells and stay their own pull requests; the one member that waits for a later ta
   in it because this task can land first (wave 2 against wave 3); this task only refreshes
   `log_tags.json`.
 - **Risk:** low; it subscribes to existing events and does less than the own policy.
-- **As built** (`fbe68bed9`, in review): no watch query at all, since nothing can watch a rival in the
+- **As built** (`fbe68bed9`, #3446): no watch query at all, since nothing can watch a rival in the
   first build. `IsGhostHeld` and `ResolveChainNextIndex` are both null and the constructor takes the
   engine alone. R3W-26 adds the query, together with "leave the watch before the ghost is
   destroyed". The in-game cell has not flown.
@@ -657,14 +663,17 @@ cells and stay their own pull requests; the one member that waits for a later ta
 - **Size:** S. **Depends on:** R3W-01, R3W-02. **PC:** yes (one run of the cell). Its own
   pull request.
 - **Risk:** low; pure.
-- **As built** (`e2bbb3ed7`, `1228bac1d`, in review with R3W-06): `ComputeFlags(flights, ut,
+- **As built** (`e2bbb3ed7`, `1228bac1d`, #3446 with R3W-06): `ComputeFlags(flights, ut,
   leadSeconds, isShown, TrajectoryPlaybackFlags[] flags, RivalLaneVerdict[] verdicts)` and
   `SelectOpens(flights, ut, leadSeconds, isShown, max, List<RivalFlight> into)`. The verdicts are
   `Play`, `Unplayable`, `Hidden`, `Window`, `Pending`, `NotDrawn` (and `NotJudged`). Corrected against
   the text above: a flight whose payload is open is NOT skipped once the clock is past its end,
   because the engine has to see the end itself to finish the ghost. The caller owns both arrays, one
   entry per flight, and passes the SAME lead to both calls, else a flight is offered and refused in
-  turn. The in-game cell has not flown.
+  turn. The in-game cell has not flown. Two losses against the own lane are known and left to R3W-09:
+  at a cut between two pieces of one flight (a chain seam), and where a kerbal leaves a seat, the next
+  ghost appears only after a short blank, because the header names no previous piece and so nothing
+  hands the ghost over.
 
 ### R3W-08 `RaceRuntime` scene calls
 
@@ -747,6 +756,10 @@ cells and stay their own pull requests; the one member that waits for a later ta
     lane's lines hide the other's;
   - the rival engine's `CoastLineEndGhost` stays unset. It is a hook `ParsekFlight` sets on the own
     engine and it answers for the ghost the player watches; R3W-28 pins it.
+  Two short blanks that R3W-07 leaves are closed here, or said out loud in the design: the next ghost at
+  a chain seam, and the ghosts that follow when a kerbal leaves a seat, appear a moment late. The own
+  lane hands the ghost over there; a rival's header would first have to name its previous piece (chain
+  id, index and branch are in the shared tree file, R3E-02). One cell for each.
   An open that fails is marked from the first day: `TryLoadPayload` marks it (`MarkUnplayable`), and an
   exception on the way to it is caught here and marked `payload`. Left unmarked, such a flight stays
   `pending` and holds the one open per frame for good. `Header.EndIsLinkedOldTip` (R3W-03) goes into
@@ -858,6 +871,12 @@ cells and stay their own pull requests; the one member that waits for a later ta
   read through P1-02's `LaunchAreaGeometry.Contains` (no `RaceLaunchAreas.cs`, OV-41), one
   Verbose line per dropped leftover and a count in the summary. Flags get the same test in
   R3W-23. Replays are never filtered.
+- **To decide here: stock's other launch sites.** `SiteRow.LaunchAreas` holds the pad and the runway of
+  the four space centers only. The areas of Making History's launch sites (the desert, the woomerang and
+  the island among them) are NOT in the site table (R2-01), so in a game that shares them a rival's
+  leftover could stand on such a pad. The design says nobody sees one there (section 1 and 7.3), so
+  adding their areas beside the site rows is the first choice; leaving them out changes the design's
+  promise and has to be said there.
 - **Proof:** xUnit `RivalStoreLaunchAreaTests`: a leftover on a pad dropped, one 1 km away
   kept, the flight itself kept.
 - **Registers:** none.

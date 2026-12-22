@@ -1,7 +1,7 @@
 # The board and the rules (R4, R6) - implementation plan
 
-Status: PLAN (2026-11-14, reviewed 2026-12-22). R4-08 is merged; the rest waits for R1-08 and the
-export. Design sections covered: 6.5, 6.6, 7.8, 7.9, 7.10, 7.11, 7.12 (the scoring and display
+Status: PLAN (2026-11-14, reviewed 2026-12-22). R4-08 is merged; R4-01 with R4-02 is being built;
+the rest waits for the export. Design sections covered: 6.5, 6.6, 7.8, 7.9, 7.10, 7.11, 7.12 (the scoring and display
 half), 7.13, 7.14, section 8 cases 7, 10, 11, 12, 14, 19, 20, 21, 28, section 11 (board,
 verification, no retakes, end date, two dates), 15.10 (checks pipeline, house rules as functions),
 15.12, 15.14 (the GUI gates and the uncalled ratchet), addition A6, and the 2026-11-15 rulings on
@@ -85,7 +85,7 @@ which writes `local.cfg` through the `RaceLocal` codec (read side R1-08, write s
 - **Look of the window:** owner ruling 2026-12-22, the multiplayer screens must look like stock KSP.
   The setup pages are stock popups (R1-14); the Space Race window stays an IMGUI window on
   Parsek's table chrome, drawn with a skin copied from stock (R4-09).
-- **Spikes:** S6 before R4-09 (the skin copy, step (g)); S3 (the four look colors) before R4-10
+- **Spikes:** S6 is done (2026-12-22): the skin copy of R4-09 works. S3 (the four look colors) before R4-10
   draws final colors (R5-07's table holds placeholder colors until S3a); S8a, S8b before R6-10 (all
   three run last, after the end-to-end race T-28); S9 before R6-01 is final (it fixes the tool list
   A3 captures and which debug completions R3E-09 can observe; the check itself does not depend on
@@ -574,7 +574,12 @@ date scores or not. Parsek's other windows keep the plain skin.
   texture the way `ParsekUI.MakeOpaqueCopy` does, with the sprite's border. `SpaceRaceWindowUI` sets
   `GUI.skin` before the window call and puts the old one back after it, on every way out.
   `TableWindowChrome` stays as it is. When a sprite does not copy cleanly the window uses
-  `HighLogic.Skin`, stock's older IMGUI skin. Spike S6 step (g) proves the copy first.
+  `HighLogic.Skin`, stock's older IMGUI skin.
+  **Proven by spike S6** (2026-12-22): the whole copy takes 6 to 10 ms and 0.19 MB, so it is made once,
+  at the window's first use, and kept. The switch (toggle) comes FIRST in this task, because it is the
+  one style that came out wrong: far too big, over its own text, and it looks off when it is on. Look at
+  long lines too: the sample text was cut at its right edge, in the copied skin and in the skin Parsek's
+  windows use today.
 
 - **Change:** `UI/SpaceRaceWindowUI.cs` on `TableWindowChrome`: title `Parsek - Space Race`,
   window id key `ParsekSpaceRace`, lock id `Parsek_SpaceRaceWindow`, first-open 760 x 420,
@@ -624,7 +629,7 @@ date scores or not. Parsek's other windows keep the plain skin.
   window (R1-14 owns the edit, OV-42); CHANGELOG entry "Space Race window" (inert outside
   race saves); the lane catalog only if a spec changes.
 - **Size:** M. **Depends on:** R4-04, R4-08, P11-01, P11-02, R1-04, R1-08, R1-14, R1-18, R3E-17,
-  R1-23, S6. Built right after MS-1d, with R4-10 (2026-12-22). **PC:** the window drawn and read
+  R1-23. Built right after MS-1d, with R4-10 (2026-12-22). **PC:** the window drawn and read
   through `UiAction op=open` / `op=state` on RACE-9 and RACE-10 (R4-13) and the census (R4-12); the
   look is on the one owner list. **Risk:** medium; many registration sites, each with a gate that
   names the miss.

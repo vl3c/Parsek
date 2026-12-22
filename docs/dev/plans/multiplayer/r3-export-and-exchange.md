@@ -1,8 +1,8 @@
 # Race export and exchange - implementation plan
 
 Status: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main, see section 9 items 23
-to 37). Done: R3E-07 (#2661), R3E-12 (#2671). In review: R3E-30. The line numbers of section 3 are
-from 2026-11-14 and main has moved since: find a site by the name beside it. Design sections
+to 37). Done: R3E-07 (#2661), R3E-12 (#2671), R3E-30 (#3440). In review: R3E-01 with
+R3E-02. Being built: R3E-03 and R3E-26. The line numbers of section 3 are from 2026-11-14 and main has moved since: find a site by the name beside it. Design sections
 covered: 4 (4.1 to 4.4), 6.1 (the standing, `RaceLocal`, the own mirror and the rival cache files),
 6.2 (the two new facts), 6.3, 6.5, 7.5, 7.15 (the simple version), 9, 15.3, 15.9, and additions A1,
 A2 and A3 of 15.11; 7.12's counted parts and save marks (R3E-25, owner rulings of 2026-11-15). Phase
@@ -402,6 +402,20 @@ task adds it to the earlier task's file. Fields and enum members are not methods
 - **Size:** M. **Depends on:** P7-01, P12-01, R1-03, R1-06, R1-07, R1-08, R1-10. **PC:** no (the
   cell's first run rides T-29's RACE-9 or the owner's PC).
 - **Risk:** low; pure code plus a scan of an empty directory.
+- **As built** (`0e642e738`, in review; todo id `MP-EXCHANGE-VOCABULARY`):
+  - **The driver starts from `ParsekRaceBoot`, after the load**, where R1-08's session is opened
+    (`ReconcileSession`), not from `ParsekRaceScenario.OnLoad`: stock loads the scenarios in the
+    save's own order, so at `OnLoad` the recordings may not be there yet.
+  - **Race files are not parsed by stock** (`RaceCfgText`): the time stock's reader takes grows with the
+    square of the length. The layout is checked first and the nodes are built from that check. Every
+    later reader of a race file goes through it.
+  - A standing is used whole or not at all, one reason per refusal: 20000 rows and 16 MB at most.
+  - A lower stamp is a good chain, a missing standing is a gap, and only a file that is there with other
+    bytes breaks the chain.
+  - **The number of a file that does not read counts as given out**, so the next standing goes after it.
+    For R3E-04: a stray file with a very high number therefore pushes the own numbers up to it. Decide
+    there what a number near the end of the name's nine digits does (a file nobody of this race wrote,
+    or a player's typo), so that a player can never be left without a next number.
 
 ### R3E-02 Public state from the own model
 
@@ -451,7 +465,7 @@ Lands in R3E-01's pull request.
     `RecordingTree.Load` needs plus the terminal and endpoint keys R3W-03 reads (terminal state,
     terminal orbit, end position, endpoint body, isDebris; r3w section 9.2; `terminalPredicted` and
     `quietEnd`, which decide how an ending is drawn), and id, vesselName, startUT, endUT,
-    parentAnchorRecordingId, chainId, chainIndex, `recordingFormatVersion` and
+    parentAnchorRecordingId, chainId, chainIndex, chainBranch, `recordingFormatVersion` and
     `recordingSchemaGeneration`. `recordingFormatVersion` is the layout of the SHARED file (R3E-26),
     not of the save's own. `sidecarEpoch` is left out: an absent key reads as 0, which is what the
     public file carries. When the ROOT recording is of a format this build cannot read,
@@ -487,6 +501,23 @@ Lands in R3E-01's pull request.
 - **Size:** M. **Depends on:** R3E-01 (which brings P12-01, and R3W-02's `RaceWorld` rule
   through R1-08); R3W-03 agrees the key list (soft). **PC:** no.
 - **Risk:** medium; the not-ready rules decide how often a flight can be shared.
+- **As built** (`581ec6738`, in review with R3E-01; todo id `MP-PUBLIC-STATE`):
+  - **The key list is `RaceTreeProjection.Shared`**, the one place both sides read. It has `chainBranch`
+    beside `chainId` and `chainIndex`, because the tip of a chain is looked for within one branch;
+    `TERMINAL_POSITION` and `SURFACE_POSITION` are its child nodes. Every key the save writes is named
+    shared or private in `RaceExportSourceTests`, so a new one reds.
+  - **A hidden root is replaced by the earliest shared flight.** The reader drops a tree whose root is
+    not in it, so when the first recording of a mission is not shared, `rootRecordingId` names the
+    earliest one that is.
+  - The save's writer stamps what it writes, so it gets copies that hold only what is shared.
+  - **The digest takes the look separately**: `PublicStateDigest.Compute(state, look)`. The public state
+    knows flights and missions only; the caller (the driver, later R3E-04) hands in name, look and site.
+  - **A kerbal outside is shared as "Kerbal on EVA"**, since such a vessel carries the kerbal's name.
+    R3E-03 and R3E-26 follow the same rule for names inside the files.
+  - A mission this build could not read is named with the reason `inert`; a flight with unsaved
+    changes, no content hash, an unsafe id or a bad time holds back its own mission, whole.
+  - **`PROOFS` is not written here.** R3E-04 writes it: only the export step has the bytes of both
+    derived files (R3E-03, R3E-26) in hand. The tree file's name and proof are taken after that.
 
 ### R3E-03 The public ghost snapshot
 
@@ -554,7 +585,8 @@ Lands in R3E-01's pull request.
     standing is written with nothing new to say, so one start of the game with a right clock dates
     the player's race correctly again; otherwise seq = max(own mirror) + 1 (R3E-16 adds the shared
     listing), the stamp of the next item, `prevSeq` and `prevHash` = the latest own standing; copy
-    each newly named payload file into `own/payload/` (skipped when R3E-01's `IRaceFolder.Exists`
+    `PROOFS` (the SHA-256 of both derived files of each recording, R3E-02 as built) is added to each
+    tree file before that file is named; copy each newly named payload file into `own/payload/` (skipped when R3E-01's `IRaceFolder.Exists`
     and an equal proof say it is present; its first production caller), hashing the COPY with
     `Proof256`; write the standing last; return the new digest. `SyncResult` carries the status, the
     verdicts and `Messages`, the one list of race screen messages. `RaceSync.Run` hosts the board
@@ -738,7 +770,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   reads empty) runs on T-44's RACE-20, which runs a `RaceFacts` step in a single-player save.
 - **Registers:** a new in-game category (regenerate the lane catalog,
   `python harness/tools/lane_catalog.py`), hosted by T-35's FLIGHT host lane RACE-10
-  (OV-09) in a race save and by T-44's RACE-20 in a single-player save; RACE-20 (in review) is
+  (OV-09) in a race save and by T-44's RACE-20 in a single-player save; RACE-20 (#3448) is
   committed before this task, so this pull request adds its `RaceFacts` step (or re-pins it
   if R3E-13 added it first); once a host's spec is committed, each later test in it re-pins
   that spec's `total=` (RACE-10's and RACE-20's both) in the same pull request
@@ -921,10 +953,10 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   RACE-20, which runs a `RaceFacts` step in FLIGHT and a `RaceFactsTrackingStation` step in
   TRACKSTATION in a single-player save).
 - **Registers:** the lane catalog for the new `RaceFactsTrackingStation` category
-  (`python harness/tools/lane_catalog.py`); on T-44's RACE-20 (in review, committed before
+  (`python harness/tools/lane_catalog.py`); on T-44's RACE-20 (#3448, committed before
   this task) a `RaceFactsTrackingStation` step added and the `RaceFacts` step added or re-pinned
   (R3E-08 lands in the same wave); RACE-10 and RACE-11 pin both from their own first flights
-  (wave 4); `StartupNotices.cs` patch list; `ParsekHarmony`
+  (wave 3); `StartupNotices.cs` patch list; `ParsekHarmony`
   patch registration;
   `docs/dev/todo-and-known-bugs.md` entry for any destruction path the VERIFY finds
   unobservable.
@@ -1636,7 +1668,7 @@ so a small file that declares little can unpack to gigabytes and take the game d
   refused and no more than one chunk past the declared length is held; every committed fixture
   still loads; `TrajectorySidecarV2`'s own cell stays green.
 - **Registers:** none. **Size:** S. **Depends on:** nothing open. **PC:** no. **Risk:** low.
-- **As built** (`595e68138`, in review): simpler than planned. `TryInflate` fills one buffer of the
+- **As built** (`595e68138`, #3440): simpler than planned. `TryInflate` fills one buffer of the
   declared length and then asks for one byte more; there are no chunks and no second copy, so a
   normal load also needs less memory. Todo id `MP-SNAPSHOT-UNPACK-LIMIT`.
 

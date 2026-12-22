@@ -1,8 +1,8 @@
 # Playback prerefactors P2c, P2a, P2b (phase R0b) - implementation plan
 
-Status line: PLAN (2026-11-14, reviewed 2026-12-22). All of P2c, P2a and P2b-01 are
-merged (`task-index.md` section A; P2a-02 last, #3403); P2b-02 to P2b-08 are built and in review; left
-are P2b-09 and P2b-10. Design sections 15.5,
+Status line: IN PROGRESS (2026-11-14, reviewed 2026-12-22). All of P2c, P2a and P2b-01 to P2b-08 are
+merged (`task-index.md` section A; P2b-02 to P2b-06 #3438, P2b-07 with P2b-08 #3444). P2b-09 with
+P2b-10, the last of the plan, is built and in review. Its flights are owed (6.4). Design sections 15.5,
 15.6, 15.11 (rows P2a, P2b, P2c). Phase R0b.
 
 ## 1. Goal and scope
@@ -761,7 +761,7 @@ proven alone:
 - **Size:** S. **Depends on:** P2b-01, P2b-05. **PC:** no.
 - **Risk:** low.
 
-**As built, P2b-02 to P2b-06** (one branch, `0bc53a3dd` to `c47c0e629`, in review; todo id
+**As built, P2b-02 to P2b-06** (one branch, `0bc53a3dd` to `c47c0e629`, #3438; todo id
 `MP-P2B-PLAYBACK-LANE`). Everything is fold-proven, 0 moved-body differences. What P2b-07 and later
 tasks meet:
 
@@ -804,7 +804,7 @@ tasks meet:
   copy.
 - **Risk:** medium; this is the per-frame re-apply path, and a wrong lane argument would only show
   in a flight.
-- **As built** (`3501918b8`, in review with P2b-08):
+- **As built** (`3501918b8`, #3444 with P2b-08):
   - The re-apply takes the lane AND the positioner built on it (`ApplyGhostPosEntries`, each
     `Reapply*Entry`, `ApplyGhostReapplyTransform`): the positioner's catalog, attitude ease and
     log-once sets decide the pose, so another engine's entries must not go through
@@ -864,6 +864,10 @@ tasks meet:
 - **Size:** S. **Depends on:** P2b-06, P2a-03, P2a-04; and P2b-07 (an order: the same files, one
   pull request at a time). **PC:** no.
 - **Risk:** low.
+- **As built** (`fb3abd28d`, in review with P2b-10): **a lane has NO default catalog.** `ParsekFlight`
+  builds its own lane with `RecordingPlaybackCatalog.Own`; the lazy default of the text above is gone,
+  because a second engine that left the catalog out would silently read the player's own timeline.
+  R3W-09 must hand its lane one (`None`).
 
 **P2b-10 The lane owns its resets**
 
@@ -903,6 +907,16 @@ tasks meet:
   leased copies.
 - **Risk:** medium; a missed clear would leak a log-once key or a stale orbit across an index shift,
   which only long loop and map flights show.
+- **As built** (`23057afcd`, in review with P2b-09):
+  - `ClearForTeardown(reason)` clears the orbit cache and the seven sets, NOT the position entries: they
+    are renewed every frame and no clear site dropped them before. The loop units and the attitude seams
+    are in no reset either, as before. So the line is `Playback lane cleared` without an entry count,
+    and `ClearIndexKeyedState` writes its own, `Playback lane index keys cleared`. Those two lines are the
+    only change in behaviour.
+  - Left as it was: `loggedRelativeStart` and `loggedAnchorNotFound` are built from a recording's place in
+    the list too but are not dropped when the list shifts. One diagnostic line can be missing or doubled.
+  - `ParsekFlightPlaybackLaneTests` holds each reset to its members, and a member added to the lane must
+    be in a reset or be named as kept. R3W-09's lane state is held to the same test.
 
 ## 5. Parallel tracks
 
@@ -932,7 +946,7 @@ Hot files (two tasks touching one of them must land in order):
 
 Tracks:
 
-- Left on 2026-12-22: R5-03 (#3414, open), then Track E. Everything else below is merged.
+- Left on 2026-12-22: P2b-09 with P2b-10, in review. Everything else below is merged.
 - Track A (engine): P2c-02 -> P2c-03 -> P2c-04 -> P2a-02 (P2a-02 also after P2a-05).
 - Track B (independent, any time): P2c-01, P2b-01. P2a-01 is the port's specification, not a
   pull request.

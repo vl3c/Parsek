@@ -799,7 +799,8 @@ r5-looks.md:630-632. The zip, the dev deploy and the harness deploy carry explic
 dialog need their own UI-scale host. Found: r1-mode-and-setup.md:824-826. Built from stock uGUI
 (a cloned button, `PopupDialog`) they follow the stock scale; a host is needed only for IMGUI
 fallbacks. Not checked: the claim is about stock behavior under the UI-scale setting, which S6
-shows. Edit after S6.
+shows. Edit after S6. S6 (2026-12-22): our pages fit at UI scale 1.5 and 2; stock's own difficulty
+panel does not. The claim stands.
 
 **DC-125 DETAIL.** Design 15.14 (lines 2405-2450). Found: test-and-harness.md:875-878. Missing
 gates the first commits meet: the OnSave / OnLoad characterization goldens, the hlib per-verb
@@ -900,7 +901,7 @@ Ordered by class: NOW, BEFORE-PHASE, AFTER-SPIKE, DESIGNER, ANSWERED. "Waits" na
 that need the answer. A question answered or re-timed after this list was written keeps its
 place and its number; its Class line says what changed (Q-03, Q-04, Q-05, Q-07, and the
 answers of 2026-11-15: Q-08 to Q-12, Q-14 to Q-17, Q-21, Q-22, Q-24; the answers of
-2026-11-16: Q-01, Q-02, Q-13; settled 2026-12-22: Q-23).
+2026-11-16: Q-01, Q-02, Q-13; settled 2026-12-22: Q-23). Q-27 was added on 2026-12-22 and is open.
 
 ### NOW
 
@@ -1078,8 +1079,22 @@ creator get?**
 - Recommended: (a); the race file stores the full settings either way.
 - Source: r1-mode-and-setup.md:852-855. Waits: R1-15. Spike first: S6.
 - Class: ANSWERED 2026-11-15 by the owner, as a creator choice: the full stock difficulty panel,
-  with the four stock presets as the fallback if S6 shows the panel cannot be opened. S6 still
-  decides which of the two ships first.
+  with the four stock presets as the fallback if S6 shows the panel cannot be opened. S6
+  (2026-12-22): it opens and every value comes back, so the panel ships.
+
+**Q-27 May players in one multiplayer game mix ReStock and stock?** Asked on 2026-12-22, after spike
+S6 measured what ReStock changes. Cost, mass and thrust stay as in stock. But the attach points of four
+parts move by 4 to 16 cm (Mk1-3 pod, a heat shield, two engines), 11 engines can also be mounted on
+the side of a part, one adapter works with switchable attach points, and a few parts gain a node or a
+module (a decoupler on the inflatable airlock). ReStock+ also changes three stock parts, one tank's
+cost and fuel among them.
+- Options: (1) everyone in a game has the same ReStock setup; (2) mixing is allowed, and the
+  differences above are accepted.
+- Recommended: PENDING. For (1): one rule for all, and a craft fits together the same way in every
+  game. For (2): nobody has to install or remove a mod to join, and a ReStock player gains little.
+- Source: r0-spikes.md S6 ("As flown"); r1-mode-and-setup.md R1-19. Waits: R1-19 (before its value list
+  is frozen), and through it R1-20. Spike first: S6, done.
+- Class: OPEN.
 
 **Q-18 May the race copy files on one background worker?** Shared folders on cloud drives can
 freeze the game for seconds when a file is opened the first time. The worker would be the one

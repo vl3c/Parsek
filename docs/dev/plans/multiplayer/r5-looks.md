@@ -1,8 +1,7 @@
 # Looks: suits, ghost kerbals and player colors - implementation plan
 
 Status line: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). Done: R5-01 (#2712), R5-02
-(#3405). In an open pull request: R5-03 (#3434, with main merged in); in review: R5-07, R5-04
-with R5-05. Design sections covered: 7.4 in full;
+(#3405), R5-03 (#3434, with main merged in), R5-07 (#3441). In review: R5-04 with R5-05. Design sections covered: 7.4 in full;
 7.2 and 7.3 where a look is picked, changed or moved by the clash rule; edge cases 4, 6, 7a and 29
 of section 8; the look rows of section 12; additions A4 and the style half of A5 (15.11); spike S3.
 Phase R5 (with the A4 and A5 seams landing earlier, see section 5).
@@ -368,7 +367,7 @@ change it.
   Constructor order P2c-02, P2c-04, P2a-02, R5-03, R3W-09, R3W-14 (A3); R5-03 lands before
   R3W-15 (OV-43) and before P2b-02 opens its window. **PC:** no. **S3:** none.
 - **Risk:** low; null sources reproduce today's engine.
-- **As built (2026-12-22, #3414, contained in #3434, open):**
+- **As built (2026-12-22, #3414, merged with #3434):**
   - The engine's optional constructor arguments are, in order, the catalog (P2a-02),
     `buildOptionsSource`, `styleSource`; R3W-14's budget comes after them.
   - The options are asked for once per build, when it begins. A build under way keeps them; a dropped
@@ -486,7 +485,7 @@ Lands only with R3W-26 (watching a live rival ghost).
   classified by gender and suit; round trip look -> part -> look; out-of-range look.
 - **Uncalled-method check (A1):** its in-game cell is the live caller (see "As built"); a member
   no cell reaches lands with its first reader, with its `RaceLookTableTests` cell.
-- **As built** (`e794763e9`, `935c53461`, in review): its own pull request after all, because it has
+- **As built** (`e794763e9`, `935c53461`, #3441): its own pull request after all, because it has
   an in-game cell of its own as first caller, `GhostVisuals.RaceLookPartsMatchStock` (the stock EVA
   part names of the table exist in this install; hosted by H15, pinned `total=8`, not flown at 8
   yet). The player color is ONE number, `0xRRGGBB`, not three bytes; a reader that needs Unity's

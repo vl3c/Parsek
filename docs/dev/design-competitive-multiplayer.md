@@ -724,6 +724,9 @@ PlayerManifest (players/<id>/player.cfg, single writer = that player)
                               most 64 characters
   kind: string              - HUMAN (default), RECORDED or AI (15.10); the first
                               build writes and accepts only HUMAN
+  raceId: string            - the race this record belongs to; a record of another
+                              race in the same folder takes no seat (two creators at
+                              once). Absent: this race's
   look: int                 - 0..3 (7.4), as chosen at the join
   siteSlot: int             - 0..3 (7.3), as assigned at the join; the one case in
                               which it changes is two joins at the same moment (7.3)
@@ -1252,8 +1255,8 @@ must know stands on the page.
 - game mode: Sandbox, Science or Career, once, for every player;
 - difficulty, through the stock difficulty options panel (the same one Start New uses; the page
   steps aside while the panel is up and comes back after it, as stock's own window does); the
-  resulting settings go into the manifest and every player's save is created from them. If
-  spike S6 shows the panel cannot be opened from this dialog, the creator picks one of the
+  resulting settings go into the manifest and every player's save is created from them. Spike
+  S6 (2026-12-22) proved it. Should the panel fail to open all the same, the creator picks one of the
   four stock presets (Easy, Normal, Moderate, Hard; owner, 2026-11-15, Q-17 in 13.A); the
   manifest stores the full settings either way;
 - the shared folder's location, in the same dialog as the name and the look: a path field
@@ -1348,7 +1351,10 @@ part flies: mass, cost, crew capacity, resource capacities, engine thrust and Is
 reaction wheel torque, antenna power, generator and converter rates, heat limits, crash
 tolerance, the fields drag is computed from, and the list of its modules by type. Cosmetic
 fields (model, textures, effects, sounds, a variant that only changes looks) are never part
-of it, so a visual mod such as ReStock or Waterfall does not change it. A variant that changes
+of it, so a visual mod such as Waterfall does not change it. ReStock does more than visuals (spike S6,
+2026-12-22): cost, mass and thrust stay, but it moves the attach points of four stock parts by 4 to
+16 cm, lets 11 engines be mounted on the side of a part, and gives a few parts a node or a module.
+Whether players in one race may mix ReStock and stock is open (Q-27, 13.C). A variant that changes
 gameplay values (a ReStock+ tank switch) has a fingerprint of its own, and a flight is judged
 by the variant it flew. A rescaled part reads as changed values. A module another mod adds to
 a counted part (an autopilot module, a plume module) is not part of it; the mod list shows it
@@ -1563,8 +1569,10 @@ race mark, vessels stand on it, and a load must find it where the save left it. 
   on-screen message. A look is cosmetic and lives outside the save file (6.1), so this is
   safe at any time; their kerbals are re-dressed once, at the next load.
 
-A fifth player folder (five simultaneous joins) is ignored by every game. Players who have shared
-keep their seats; the join time orders only the ones who have not. So a file that arrives late with
+A fifth player folder (five simultaneous joins) is ignored by every game. The creator, the player of
+site 0, is always seated, and site 0 is never given to anybody else. Then players who have shared
+keep their seats; the join time orders only the ones who have not. Having launched decides nothing
+here: it only stops the move of a site, above. So a file that arrives late with
 an early join time, or from a PC with a slow clock, never pushes out somebody who has been racing.
 The player left out is told once, and has shared nothing by then (7.5).
 
@@ -1650,7 +1658,9 @@ pad (a circle around the pad's spawn point) and the runway (the whole strip, not
 threshold), and for each stock alternate site its pad or airstrip, each with a margin.
 Proposed sizes: 100 m around a pad; the strip's own length and width plus 50 m around a
 runway. The exact numbers come with the sites' final coordinates (spike S1b). Because they are in
-the site table, every game agrees on them. They are the exclusion areas of section 7.7.
+the site table, every game agrees on them. (The table built first, 2026-12-22, holds the four sites'
+areas only; the task that keeps launch areas clear, R3W-12, decides how the stock alternate sites'
+areas join it.) They are the exclusion areas of section 7.7.
 
 **Equal science at every site.** The KSC area and its buildings are science locations of
 their own (the KSC biome and the building mini-biomes), worth real science in the first hours
@@ -2581,9 +2591,10 @@ window. **It must look like stock KSP**, as every multiplayer screen does (owner
 2026-12-22). It is a Parsek window on the shared table frame (A6), drawn with a skin copied from
 stock's own UI skin: same background, borders, buttons and text colors. A stock popup window would
 not do for a table: it would hold hundreds of text objects, jump back to the top at every sync, and
-carry no hover text, and here the hover says why a date scores or not. Spike S6 proves the copy
-first; if a piece of the skin does not copy cleanly, the window uses the older stock skin Parsek's
-windows have today, for that piece. It follows KSP's UI
+carry no hover text, and here the hover says why a date scores or not. Spike S6 proved the copy
+(2026-12-22: under 10 ms and 0.2 MB, made once at the first use); one piece, the on/off switch, still
+needs work. If a piece does not come out right, the window uses the older stock skin Parsek's windows
+have today, for that piece. It follows KSP's UI
 scale like every Parsek window; the board itself is new drawing (the existing log-table window has
 four fixed text columns and cannot draw a column per player). Like every Parsek window it exists in
 the Flight and Space Center scenes, the two scenes that host the Parsek UI, and not in the Tracking
@@ -3328,14 +3339,14 @@ running game.
 | Four stock looks | `ProtoCrewMember.KerbalSuit` has Default, Vintage, Future, Slim; Vintage and Future belong to the DLCs; per kerbal the suit, the combo id and the light color are saved | S3: confirm each look in game and pick the four UI colors. The suit picker's one opener and its suit, helmet and light controls are known by decompile; the task that blocks the picker (plan, looks phase) re-checks them and proves the block in game (7.4) |
 | Stock-like replacements | Mods add suit sets with `SUITCOMBOS` config nodes (suit type, gender, textures, sprite); stock supports this since 1.10 | S3: two replacement texture sets; how a missing-DLC machine resolves a DLC suit. A `SUITCOMBOS` node under `GameData` shows in the stock suit picker of every save, single player included; whether the sets are listed there (only single-player saves would see them, since the suit choice is blocked in a race save) or applied only to race kerbals and rival ghosts, and where their art comes from, is open: questions Q-19 and Q-20, section 13 |
 | Look on ghost kerbals | Parsek builds EVA ghosts from the stock EVA part model | S3: apply a suit texture to the ghost |
-| Start New asks first | Stock's Start New button is `MainMenu.newGameBtn`, a public `TextProButton3D`; stock sets its public `onTap` once, to its private `NewGame`, which opens the window that picks the game type (decompiled, 2026-12-22). No entry is added to the menu | S6: open the new window from that button, with keyboard navigation, hand over to stock's own window, and give the menu's controls back on every way out |
-| A Parsek window that looks like stock | Stock's own UI skin, `HighLogic.UISkin`, is a list of styles, each a sprite with borders, text colors and sizes per state; Parsek's windows draw with `HighLogic.Skin`, an older and plainer skin (decompiled, 2026-12-22) | S6: build a skin for Parsek's window drawing from those sprites and compare it with a stock window at two UI scales |
-| Create a save from code | `GamePersistence.CreateNewGame(name, mode, parameters, flag, scene, facility)` is public and is what the stock New Game dialog calls | S6: create and start a race save from the dialog; open the stock difficulty panel from it (if it cannot, the creator gets the four stock presets: owner, 2026-11-15, Q-17 in 13.A) |
+| Start New asks first | Stock's Start New button is `MainMenu.newGameBtn`, a public `TextProButton3D`; stock sets its public `onTap` once, to its private `NewGame`, which opens the window that picks the game type (decompiled, 2026-12-22). No entry is added to the menu | PROVEN 2026-12-22 (S6): the window opens in place of stock's, takes arrow keys and Enter, Singleplayer leads to stock's own window unchanged, and the menu sleeps behind it and wakes on every way out; the pages fit at UI scale 1.5 and 2 |
+| A Parsek window that looks like stock | Stock's own UI skin, `HighLogic.UISkin`, is a list of styles, each a sprite with borders, text colors and sizes per state; Parsek's windows draw with `HighLogic.Skin`, an older and plainer skin (decompiled, 2026-12-22) | PROVEN 2026-12-22 (S6): the skin is copied in 6 to 10 ms and takes 0.19 MB; the on/off switch comes out too big and looks off when it is on, to be fixed by the window's task |
+| Create a save from code | `GamePersistence.CreateNewGame(name, mode, parameters, flag, scene, facility)` is public and is what the stock New Game dialog calls | PROVEN 2026-12-22 (S6): a game is created from the dialog with the edited difficulty, a bad folder is refused and leaves no save, and Continue returns to the game. The stock difficulty panel opens from the dialog and hands back every change; the object it hands back is the one to use, because a preset or Cancel replaces the one it was given |
 | Milestones in every mode | `ProgressTracking` is added to every new game, Sandbox included; Parsek's recorder writes a milestone event in every mode | None |
 | Readable rival flags | `FlagSite` exposes Read Plaque, Take Down and Pick Up as separate part events, but a real flag is a saved vessel whose placed state re-enables taking it down, and the plaque is readable only from within 2 m on EVA. A replica (flag model, click target, the stock plaque dialog) avoids all of that. The stock `flag` part has a prefab with its model, which stock's `FlagSite.CreateFlag` instantiates, so the replica is an ordinary ghost clone; the dialog's entry `FlagPlaqueDialog.Spawn(string, string, Callback)` is public, static and shows the text it is given (decompiled, 2026-12-22) | S7: look at the clone; open the stock plaque dialog with supplied text (if it cannot, one small Parsek popup, owner 2026-11-15, 7.7); decide the click range |
 | Launch areas stay clear | Parsek already retires a flight that ends parked on the KSC pad, the runway threshold or a stock alternate site (50 m circles: the KSC pad and runway threshold are constants in `SpawnCollisionDetector`, the other launch sites are read from `PSystemSetup` by `LaunchSiteExclusionZones`); a rival end state is only a ghost, so not showing it is a filter at the rival store | None: the pads and runways move with the space center (S4b); their final coordinates come with S1b |
 | Cheat disclosure | `CheatOptions` holds the stock cheat switches as public static fields; hack gravity is not one of them but the state of the `HackGravity` debug widget, whose switch Parsek refuses. The stock teleport buttons lead into teleport test mode, which marks nothing (7.12). The debug menu's ACTIONS (set orbit, set position, add science, unlock technology, max tech, max facilities, the console's currency sets) are not switches, no "fill resources" action is among the 1.12.5 cheat types (S9 confirms it in game), and Max Progression and the console complete milestones through `ProgressNode.CheatComplete()` | S9: which of those actions and completions a mod can observe |
-| One tree and one set of part values in every game | `GameParameters.CareerParams.TechTreeUrl` names the tree file (default `GameData/Squad/Resources/TechTree.cfg`), but stock's `RDTechTree.LoadTechTree(path, list, loadFromDatabase)` reads the game database's `TechTree` nodes first (`GetTechNodesFromDB`, which takes every such node) and the file only when there are none, so a tree mod that patches the database wins. A node's keys are `id`, `cost`, `anyToUnlock`, `hideEmpty` and `Parent { parentID }`; a part's are `AvailablePart.TechRequired` and its entry cost (`entryCost`, through the public static `AvailablePart.EntryCostGetter`). Part upgrades are `PARTUPGRADE` nodes (`PartUpgradeHandler.Upgrade`: `techRequired`, `entryCost`), named from a part module's `UPGRADES`. Experiments are `EXPERIMENT_DEFINITION` nodes (`ScienceExperiment.baseValue`, `scienceCap`, `dataScale`); a body's multipliers are `CelestialBody.scienceValues` (`CelestialBodyScienceParams`). `PartLoader.LoadedPartsList` is public and holds every part at the main menu, its name already in dot form and its `partUrl` naming its folder (`SquadExpansion/MakingHistory`, `SquadExpansion/Serenity`) | S6: read the tree at the main menu and in the Space Center of a created game, and check both agree with what the R&D building shows; read every part's config as ModuleManager left it (`AvailablePart.partConfig`, public) and turn its gameplay values into the fingerprint; measure what plain ReStock changes on stock parts (it must change no gameplay value and move no node, or the owner decides before the table is frozen); list the ReStock+ parts, their nodes and the variants that change values; check a tree patch and a stat patch are both found; whether stock ships any part upgrade. Then the dev tool that writes the race content table from that clean install (a plan task). If the main-menu read cannot be trusted, the check moves to the first Space Center entry, before any save is written |
+| One tree and one set of part values in every game | `GameParameters.CareerParams.TechTreeUrl` names the tree file (default `GameData/Squad/Resources/TechTree.cfg`), but stock's `RDTechTree.LoadTechTree(path, list, loadFromDatabase)` reads the game database's `TechTree` nodes first (`GetTechNodesFromDB`, which takes every such node) and the file only when there are none, so a tree mod that patches the database wins. A node's keys are `id`, `cost`, `anyToUnlock`, `hideEmpty` and `Parent { parentID }`; a part's are `AvailablePart.TechRequired` and its entry cost (`entryCost`, through the public static `AvailablePart.EntryCostGetter`). Part upgrades are `PARTUPGRADE` nodes (`PartUpgradeHandler.Upgrade`: `techRequired`, `entryCost`), named from a part module's `UPGRADES`. Experiments are `EXPERIMENT_DEFINITION` nodes (`ScienceExperiment.baseValue`, `scienceCap`, `dataScale`); a body's multipliers are `CelestialBody.scienceValues` (`CelestialBodyScienceParams`). `PartLoader.LoadedPartsList` is public and holds every part at the main menu, its name already in dot form and its `partUrl` naming its folder (`SquadExpansion/MakingHistory`, `SquadExpansion/Serenity`) | PROVEN 2026-12-22 (S6): the tree read at the main menu equals the R&D building's (63 nodes), and the check there found a planted tree change and a planted part change and nothing else. ReStock leaves cost, mass and thrust alone but moves the attach points of four stock parts and changes a few modules, so the owner decides before the table is frozen (Q-27, 13.C). ReStock+ adds 124 parts and also changes three stock ones (one tank's cost and fuel, one engine's gimbal range, a decoupler on the escape tower), so the table needs a second accepted value for them. 36 stock parts have variants that change values, 61 with ReStock+. Left: the dev tool that writes the table (plan task R1-19) |
 | Joining later | Nothing game-side: a join writes one new subfolder; all four sites exist in every game from the start | None |
 | Noticing edited files | Hashes, a chain and a local witness log need only file reads and a hash function, which the recording sidecars already use | None for the simple version; for signed standings, spike S12 (optional) proves the runtime's signing classes work inside KSP |
 
@@ -3373,7 +3384,7 @@ S8 is about to run (listed again at the end of 13.C).
 | Q-14 | Which firsts are announced on screen? | DECIDED 2026-11-15: only those where a rival is involved (beaten, lost to, or tied with in the very same second); a first no rival had reached shows only on the board (7.8) |
 | Q-15 | Under "no retakes", does a rival date that is itself "seen first" still block? | DECIDED 2026-11-15: yes; any real, clean rival flight your game had seen blocks you, even one that won nothing itself (7.11) |
 | Q-16 | Which messages appear after the end date? | DECIDED 2026-11-15: only final results: one "the race is over" message, and one when a late file changes the final board; later changes to the board of the present show in the window only (7.8, 7.10) |
-| Q-17 | What does the creator get if the stock difficulty panel cannot be opened from the setup dialog? | DECIDED 2026-11-15: the full stock difficulty panel, with the four stock presets as the fallback if spike S6 shows the panel cannot be opened there; the manifest stores the full settings either way. Custom settings after a failed S6 are not an owner question now; they come back only if S6 fails (7.2, 12) |
+| Q-17 | What does the creator get if the stock difficulty panel cannot be opened from the setup dialog? | DECIDED 2026-11-15: the full stock difficulty panel, with the four stock presets as the fallback if spike S6 shows the panel cannot be opened there; the manifest stores the full settings either way. S6 (2026-12-22): the panel opens there and every change comes back, so the panel ships (7.2, 12) |
 | Q-21 | If the stock plaque window cannot show a rival flag's text, may Parsek show its own popup? | DECIDED 2026-11-15: yes, one small popup, the fourth new-window exception, only if spike S7 shows the stock window cannot (0, 7.7) |
 | Q-22 | How is a rival's ghost labeled? | DECIDED 2026-11-15: owner name and color, such as "Ghost: Ana - Kerbal X", in the ghost label and the map and Tracking Station lists (7.4) |
 | Setup | What does the creator choose? | DECIDED 2026-11-15: the mode, once, for everyone; the difficulty with the full stock panel (the four stock presets if the panel cannot be opened there); an optional end date; "no retakes", off by default; the shared launch sites, off by default; the game's name; always four seats, no setting. None of it changes after creation, and the creator is then a player like the others (7.2, 7.3, 7.10, 7.11) |
@@ -3514,6 +3525,11 @@ so none was asked; the owner can overrule any of them.
 Until the owner answers, the design and the plans follow the recommendation given here.
 The questions the owner has answered are in 13.A.
 
+- *To answer now.*
+  - Q-27 (asked 2026-12-22, after S6): may players in one race mix ReStock and stock? ReStock moves the
+    attach points of four stock parts by 4 to 16 cm and changes a few modules. Either everyone in a race
+    has the same ReStock setup, or mixing is allowed and the differences are accepted. The
+    recommendation is pending (7.2, 12).
 - *Assumed as recommended; the plans already follow them.*
   - Q-25: two game copies racing on one PC is an optional operator lane (11).
 - *Asked after a spike.*
@@ -3561,7 +3577,7 @@ work (owner answer to Q-05).
 **The space center first.** Of all the spikes, moving the working space center (S4a, S4b) and
 standing copies of it elsewhere (S5) came first, because that was the one part of the race with no
 second choice agreed. They flew on 2026-12-22 and it works (7.3, 12). The menu, difficulty and skin
-spike (S6) follows.
+spike (S6) flew the same day and works too (7.2, 12).
 
 **Built along a milestone ladder.** The phases R0 to R8 say what is built; the order in which it is
 built and proven is the plan's milestone ladder (owner, 2026-11-15: work from the ground up while
@@ -4268,8 +4284,8 @@ itself. Named here so the phase plans carry them, not discover them:
   Basic or Advanced, and "race saves only" stays the `RaceGate` predicate. Two things are firsts
   for the mod: a window that opens from a stock main menu button (7.1), and a dialog with typed
   fields (7.2). Built as stock `PopupDialog`s they follow the stock UI scale and need no UI-scale
-  host of their own; only an IMGUI fallback would need one. That reading holds if spike S6 shows
-  the stock scale applies to both. The Settings window opens 280 wide, too narrow for a folder
+  host of their own; only an IMGUI fallback would need one. Spike S6 (2026-12-22) flew both at scale
+  1.5 and 2: they scale and fit. The Settings window opens 280 wide, too narrow for a folder
   path, so its Multiplayer section shows the path shortened, with the whole path in the hover and a
   button that opens the setup dialog's field to change it.
 - The stock-control annotation rules: the two race blocks on stock controls (the suit choice

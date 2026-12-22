@@ -1,9 +1,9 @@
 # R0 spikes - implementation plan
 
-Status line: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main). **S4a, S4b and S5
-flew on 2026-12-22: the space center can move, at a scene change.** Their answers are in "As flown"
-under each spike. S0 is done with them. S10a's half over the committed saves is done. S6's first
-question is answered without the game; S6 is next. Design sections covered: 12 (feasibility table and
+Status line: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main). **S4a, S4b, S5
+and S6 flew on 2026-12-22: the space center can move, at a scene change, and the Start New window
+works.** Their answers are in "As flown" under each spike. S0 is done with them. S10a's half over the
+committed saves is done. S2 is next. Design sections covered: 12 (feasibility table and
 "still to prove"), 15.11 (S8 to S10), 7.3 (sites), 7.4 (looks), 7.7 (flag replica, launch areas), 7.12
 (observable debug actions), 15.9 (file access on sync clients), 15.5 (flattened relative stretches),
 15.13 (costs). Phase R0.
@@ -41,7 +41,7 @@ The spikes and what waits on them:
 | S3 | The four looks, the colors, replacement sets, a DLC suit on a no-DLC game, a suit on a ghost kerbal | 7.4 look table and colors; A4 shape | R5-08, R5-10, R5-11, R5-12; soft: R5-02 (A4), R5-04, R5-07, R5-09; R4-10 (colors) |
 | S4 (done 2026-12-22) | Can the working KSC move (launch, recovery, Space Center, camera) and when | 7.3 moving checklist, the reconcile hook: YES, at the scene request only | nothing any more; it fed R2-01 to R2-04, R2-08, R2-11, R2-15, R1-20 |
 | S5 (done 2026-12-22) | Can stripped KSC copies stand as inert scenery, at what cost; same heights in two processes | 7.3 scenery, 15.13 scenery row: YES, full copies, no measurable cost | nothing any more; it fed R2-02, R2-03, R2-06, R2-07, R2-15 |
-| S6 | (Does an unknown scenario node survive: yes, answered 2026-12-22, 3.3); the Start New window in place of stock's new game dialog; create a save from code; where the loaded tech tree and the part values are readable | 6.2 race mark, 7.2 menu and setup, 7.2 race content table | soft: R1-10 (create, built without it); R1-14 (window, pages, locks), R4-09 (the skin copy for the Space Race window), R1-19 (content table), R1-20 (content check); not R1-03, R1-05 or R1-06 any more |
+| S6 (done 2026-12-22) | (Does an unknown scenario node survive: yes, by decompile, 3.3); the Start New window in place of stock's new game dialog; create a save from code; where the loaded tech tree and the part values are readable | 6.2 race mark, 7.2 menu and setup, 7.2 race content table: YES on every step; ReStock changes more than looks (Q-27) | nothing any more; it fed R1-14, R1-15, R1-17, R1-19, R1-20, R1-26 and R4-09 |
 | S7 | Flag replica cloned from the stock `flag` part, with the stock plaque dialog and supplied text; click range | 7.7 readable rival flags | R3W-24, R3W-25 |
 | S8 (runs last) | What a sync client costs a file open; is a copy worker thread needed | 15.9 worker thread (owner yes or no) | R6-10, R3E-23 (both run last too); R3E-16 and T-02 proceed without it |
 | S9 | Which debug actions a mod can observe, with no false positives, including milestones completed outside a flight | 7.12 tool list and disclosure | R3E-09, R6-01 |
@@ -59,7 +59,7 @@ section 12 asks to "prove the runtime's signing classes work inside KSP" with no
 - Nothing from another slice. No prerefactor (P1 to P12) or addition (A1 to A7) is needed
   first: every spike runs on `multiplayer` as it stands at the cut (equal to main at the go
   commit, README rule 10) plus throwaway code.
-- Inside R0: S0 first (spike branch and instances; done). S4a, S4b and S5 are done, so S1b's
+- Inside R0: S0 first (spike branch and instances; done). S4a, S4b, S5 and S6 are done, so S1b's
   scoring, S2 and S7's last step can run. S10a before S10b. S13 closes the day
   plan. S8a and S8b are not in the day plan: they run last, after the race works end to end
   on a plain shared folder (section 5, "S8 runs last"), S8a before S8b.
@@ -67,11 +67,10 @@ section 12 asks to "prove the runtime's signing classes work inside KSP" with no
 Tasks in other slices that depend on this one (final ids, `task-index.md` section A):
 
 - S1b: R2-12, whose lane pins the final site numbers; soft for R2-01.
-- S4a, S4b, S5: done 2026-12-22; nothing waits on them.
+- S4a, S4b, S5, S6: done 2026-12-22; nothing waits on them. What S6 decided is in R1-14, R1-15,
+  R1-17, R1-19, R1-20, R1-26 and R4-09.
 - S2: R2-09, R2-10, R2-15.
 - S3: R5-08, R5-10, R5-11, R5-12, R4-10; soft: R5-02, R5-04, R5-07, R5-09.
-- S6: R1-14 (and R1-15, R1-17 and R1-26 through it), R4-09 (the skin copy), R1-19, R1-20; soft:
-  R1-10, which is built on the proven `NewGame` path. Not R1-03, R1-05 or R1-06 (2026-12-22).
 - S7: R3W-24, R3W-25.
 - S8a, S8b: R3E-23, R6-10, which run last with them. R3E-16 and T-02 were soft on S8; they
   now proceed without it (main-thread form, the design's default poll numbers, the fake
@@ -833,6 +832,37 @@ difficulty panel is up, and step (g) proves the skin copy the Space Race window 
 - **Size:** M. **Depends on:** S0. **PC:** yes.
 - **Risk:** medium; the difficulty panel opened from a mod dialog and the sprite copy are the least
   known steps.
+- **As flown (2026-12-22, 13:46Z to 14:18Z, branch `mp/spike-s6` 2f1025745): answered, everything
+  works.** Final runs, all PASS (checks passed / failed / notes): `_1416_S6-WINDOW` at 1280x720 and
+  `_1418_S6-WINDOW-1080` 91 / 0 / 10 each, `_1407_S6-CREATE` 10 / 0 / 2, `S6-CONTENT` 3 / 0 / 2 four
+  times (`_1409` clean, `_1411` with two planted changes, `_1412` with ReStock, `_1414` with ReStock
+  and ReStock+), and `_1346_S0-UNARMED`. Earlier red runs were faults in the spike's own test code.
+  Pictures and `ANSWERS.md`: `logs\spikes\S6\2026-12-22` on the PC. Steps (a) and (b) were not flown
+  (answered by decompile, 3.3), and no person sat at the screen: the clicks and keys were scripted.
+  - **The window.** It opens in place of stock's, takes arrow keys and Enter, and Singleplayer leads to
+    stock's own window, unchanged. The main menu sleeps behind it and wakes on every way out. A path of
+    200 characters pastes and stays; reading the clipboard can fail once while another program holds it.
+    `PopupDialog.OnDismiss` fires only on Escape, so every button releases the lock itself.
+  - **The difficulty panel.** All five edits come back, Cancel keeps the old values, Escape returns to
+    our page. A click on a preset and Cancel both hand back another settings object, so only the object
+    the panel returns may be used. Stock's own panel runs off the screen at UI scale 1.5 on 1280x720 and
+    at scale 2 on both sizes: Accept and Cancel are then out of reach and only Escape leaves it.
+  - **The pages** fit at UI scale 1.5 and 2. Their layout faults are listed at R1-14.
+  - **Create.** A game with the edited difficulty is created; a bad folder is refused and leaves no save;
+    Continue returns to the game.
+  - **The skin copy** takes 6 to 10 ms and 0.19 MB, once. The switch style is wrong (R4-09).
+  - **The content.** The tech tree at the main menu equals the R&D building's (63 nodes). The check
+    caught both planted changes and nothing else.
+  - **ReStock changes more than looks.** Base cost, mass and thrust stay as in stock. What differs:
+    attach nodes move on four parts (`mk1-3pod` bottom 16 cm, `HeatShield2` top 11.5 cm,
+    `LiquidEngineLV-T91` bottom 8 cm, `liquidEngine` bottom 4 cm; computed from the part files, not
+    measured in the game); 11 engines can also be surface attached; `Size4.EngineAdapter.01` has
+    switchable nodes in place of four fixed ones; `HeatShield0` gains a node and the three kv pods an
+    airlock node; `InflatableAirlock` gains a decoupler; the Clydesdale booster has a second gimbal entry
+    (range 1); 16 engines swivel with a delay. ReStock+ adds 124 parts and also changes stock ones:
+    `miniFuelTank` (cost 70 to 18, less fuel and mass), `LiquidEngineLV-T91` (gimbal 4 to 2) and a
+    decoupler on `LaunchEscapeSystem`. 61 parts have variants that change cost, mass, nodes or modules
+    with ReStock+, 36 in stock. Whether players may mix is the owner's (Q-27).
 
 ### S7 Flag replica with the stock plaque dialog
 
@@ -1143,7 +1173,7 @@ Sessions (one KSP process each, on the spike instance unless named):
 | A | S10a (fixtures), S1b tooling PR, KSCSwitcher source read | none | agent work |
 | B | S1b scan | spike-r0, kRPC | needs one kRPC port pair (spike-r0's 50140 / 50141: `--rpc-port 50140 --stream-port 50141`) |
 | C1 | S4a, S4b, S5 (done 2026-12-22); S2 | a leased `stock-tree` copy | Space Center and flight |
-| C2 | S9, S6, S7 | second copy (spike-r0-nodlc is fine; S6 lane can use any, except step (f), which runs on spike-r0-content, a `stock-tree` copy) | no kRPC needed; seam only |
+| C2 | S6 (done 2026-12-22); S9, S7 | second copy (spike-r0-nodlc is fine; S6 lane can use any, except step (f), which runs on spike-r0-content, a `stock-tree` copy) | no kRPC needed; seam only |
 | C3 | S3 | spike-r0 then spike-r0-nodlc | needs both instances |
 | C4 | S10b with S12, S11 | spike-r0 | frame-cost sessions run with nothing else open |
 | D (last) | S8a, then S8b | none for S8a (the owner's PC and its sync clients); spike-r0 for S8b | after the end-to-end race on a plain folder; S8b is a frame-cost session |
@@ -1168,13 +1198,13 @@ registers its patches through one list there, so S0 lands first and each spike a
 
 Order that unblocks the most downstream planning:
 
-1. Done 2026-12-22: S0, S4a, S4b, S5, unattended, in under half an hour of flights.
-2. Next: S6, then S2 with its step 4, then S9.
+1. Done 2026-12-22: S0, S4a, S4b, S5, S6, unattended, in about an hour of flights.
+2. Next: S2 with its step 4, then S9.
 3. Then S1b (before R2-12 pins the site numbers), S7, S3.
 4. Then S10b with S12, S11 and the owner-saves half of S10a.
 5. Then S13.
 
-About 16 hours on the PC are left by the Duration lines. The first three spikes took a small part of
+About 12 hours on the PC are left by the Duration lines. The first four spikes took a small part of
 theirs, because they ran as unattended lanes; writing the rest that way is worth the agent time.
 
 **S8 runs last.** The owner's instruction (2026-11-14, on question 10.1 / Q-03): "leave this
@@ -1187,8 +1217,8 @@ R3E-23 (the copy worker, also gated on question Q-18) and R6-10 (poll tuning). S
 3 hours on the PC (S8a 2 h with no KSP, S8b 1 h).
 
 S4a, S4b and S5 came first (full review, 2026-12-22), because moving the space center was the one
-part of the race with no agreed second choice. It works. S6 follows: R1's
-screens wait for it, but each of its steps has a way out. S9 stays early because the A3 capture
+part of the race with no agreed second choice. It works. S6 followed the same day and works too, so
+R1's screens wait for no spike. S9 stays early because the A3 capture
 (R3E-09) lands in R3 and cannot be rebuilt later. S7 runs after S4b, which its last step needs.
 
 ## 6. Tests and proof
@@ -1209,8 +1239,8 @@ branch, so no committed batch tally moves (the hlib tally gate reads the committ
 
 ### 6.3 Harness
 
-One spike lane, `SPIKE-S6-mark-survives`, on the spike branch only, run with
-`run.py --id SPIKE-S6-mark-survives` against the spike instance by the owner. S1b uses the
+The spike lanes exist on the spike branches only (`SPIKE-S4A-WAYS` to `S6-CONTENT`; the planned
+`SPIKE-S6-mark-survives` was not needed). S1b uses the
 existing scan tool. Nothing lands in `harness/scenarios/` on `multiplayer`.
 
 What needs the owner's PC: every spike except S10a over committed fixtures and the S1b
@@ -1285,7 +1315,7 @@ KSP 1.12.5, DLCs <yes/no>, mods <list from the instance manifest>
   `rmdir` command and the check after it (S0).
 - Spike sessions and harness runs collide on one PC. Mitigation: section 5 (no tier while
   a spike session runs; kRPC one at a time).
-- KSPCommunityFixes changes a stock behaviour a spike measures (save writing in S6).
+- KSPCommunityFixes changes a stock behaviour a spike measures (save writing).
   Mitigation: S6 runs with and without it; other spikes record the mod list in the report.
 - A spike passes on low graphics and fails on the owner's normal settings. Mitigation: the
   spike profile drops the graphics overrides; frame-cost spikes record the settings.

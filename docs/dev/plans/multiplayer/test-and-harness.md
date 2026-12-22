@@ -1,7 +1,7 @@
 # Race test and harness machinery - implementation plan
 
-Status: PLAN (2026-11-14, reviewed 2026-12-22). Merged: T-01 to T-07, T-38, T-45, T-49, T-54, T-59
-and T-60 (pull requests in `task-index.md` section A). In review: T-10 and T-44. Design sections
+Status: PLAN (2026-11-14, reviewed 2026-12-22). Merged: T-01 to T-07, T-10, T-38, T-44, T-45, T-49,
+T-54, T-59 and T-60 (pull requests in `task-index.md` section A). Design sections
 covered: 11 (in full), the gates of 6.4, 10 (log tags as test anchors), 15.8, 15.10 (harness-made
 opponents, the seed only), 15.14. Phases: R0b (the day-one tasks), then alongside R1 to R6; one
 optional task (T-34) on the parallel runner, which is on main.
@@ -557,7 +557,7 @@ Dropped: replaced by R1-06 (OV-12).
 - **Registers:** none.
 - **Size:** S. **Depends on:** T-01, R1-04. **PC:** no.
 - **Risk:** low.
-- **As built** (`6ed630878`, in review with T-44): the entries are the `Entries` table in
+- **As built** (`6ed630878`, #3448 with T-44): the entries are the `Entries` table in
   `Race/SinglePlayerInertnessTests.cs`; a task that adds a race entry adds its row there, and the
   derived list reds when it does not.
 
@@ -1222,7 +1222,7 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Registers:** `harness/README.md` lane health, catalog, status.
 - **Size:** S. **Depends on:** R1-04, R1-06. **PC:** yes.
 - **Risk:** low.
-- **As built** (`b14627503`, in review): the rule is `run_index.py race-leaks` (pure half
+- **As built** (`b14627503`, #3448): the rule is `run_index.py race-leaks` (pure half
   `harness/lib/runindex.py`). RACE-20 is written on `b1-pad-craft` (stock-minimal, operator, tag
   `race`) and has never flown; it has NO `RunTests` step yet, because none of its three categories
   exists. R5-14, R3E-08 and R3E-13 each add theirs with the category's first test.
