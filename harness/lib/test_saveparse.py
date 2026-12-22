@@ -1051,6 +1051,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # carries the same node.
         "career-gs1-leadership-pad": True,
         "gs2-orbital-stack": True,
+        # gs2-orbital-stack-career-station is gs2-orbital-stack converted to CAREER plus one
+        # Offered StationContract (harness/tools/build_gs2_orbital_stack_career_station.py), so
+        # it carries gs2's inert node.
+        "gs2-orbital-stack-career-station": True,
         # mun-escape-probe-stack is gs2-orbital-stack with the Kerbal X stack moved onto a
         # Mun escape hyperbola (harness/tools/build_mun_escape_probe_stack.py), so it
         # carries gs2's inert node.
