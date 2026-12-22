@@ -2760,16 +2760,17 @@
   },
   "Race": {
    "levels": {
-    "INFO": 11,
-    "VERBOSE": 2,
-    "WARN": 1
+    "ERROR": 5,
+    "INFO": 17,
+    "VERBOSE": 3,
+    "WARN": 5
    },
    "modules": {
-    "Controllers": 9,
+    "Controllers": 19,
     "RaceCore": 2,
-    "RaceWorld": 3
+    "RaceWorld": 9
    },
-   "sites": 14
+   "sites": 30
   },
   "RaceLooks": {
    "levels": {
@@ -2788,6 +2789,15 @@
     "InGameTests": 7
    },
    "sites": 7
+  },
+  "RaceSetupMenuInGame": {
+   "levels": {
+    "INFO": 3
+   },
+   "modules": {
+    "InGameTests": 3
+   },
+   "sites": 3
   },
   "ReFlySession": {
    "levels": {
@@ -3636,6 +3646,19 @@
    },
    "sites": 5
   },
+  "StartNew": {
+   "levels": {
+    "ERROR": 1,
+    "INFO": 2,
+    "VERBOSE": 1,
+    "WARN": 1
+   },
+   "modules": {
+    "Controllers": 2,
+    "UI": 3
+   },
+   "sites": 5
+  },
   "StationApproach": {
    "levels": {
     "INFO": 5,
@@ -3894,12 +3917,12 @@
     "ERROR": 179,
     "INFO": 470,
     "VERBOSE": 52,
-    "WARN": 437
+    "WARN": 438
    },
    "modules": {
-    "TestCommands": 1138
+    "TestCommands": 1139
    },
-   "sites": 1138
+   "sites": 1139
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4233,7 +4256,7 @@
  "totals": {
   "forwarders": 75,
   "nonLiteralSites": 235,
-  "sites": 12617,
-  "tags": 360
+  "sites": 12642,
+  "tags": 362
  }
 }
