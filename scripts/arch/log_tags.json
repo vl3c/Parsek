@@ -2735,8 +2735,8 @@
   },
   "Race": {
    "levels": {
-    "ERROR": 4,
-    "INFO": 14,
+    "ERROR": 5,
+    "INFO": 13,
     "VERBOSE": 3,
     "WARN": 3
    },
