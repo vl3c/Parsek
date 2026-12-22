@@ -1,0 +1,104 @@
+schema = 1
+id = "DKN-3-undocked-half-enters-atmosphere"
+tier = "operator"
+# =====================================================================================
+# DKN-3: TWO SHIPS UNDOCK JUST ABOVE THE ATMOSPHERE AND FALL INTO IT SIDE BY SIDE (todo
+# BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE). LIVE-PROVEN 2026-12-22, red on the build before the fix
+# and PASS on the fix.
+#
+# THE DEFECT. The half nobody flies is stored as metres from the flown half while it is within
+# 2.3 km. When its environment changed (here: space to atmosphere at 70 km) the background
+# recorder opened the next section as latitude / longitude / altitude and kept writing
+# metres into it, so its ghost jumped about near sea level. Staged pieces repaired
+# themselves in the same frame, a landing leaves the metres mode by itself, and every
+# committed undock stays in orbit or on the ground, so no committed recording shows it.
+#
+# ON THE BUILD BEFORE THE FIX (7efd68940, flown 2026-12-22): `TrackSection started:
+# env=Atmospheric ref=Absolute source=Background` at the crossing, which is forbidden below, so
+# the lane reads PARSEK-FAIL(expectations) there.
+#
+# HOST: `dkn-drift-dock-descent` (harness/tools/build_dock_neighbours_fixtures.py), save UT
+# 355.83: `DKN Tug` (active, pid 2710524000) port to port with `DKN Station` (pid 2710523000),
+# closing at 0.15 m/s, both on a 100 x 30 km ellipse on the way down. The ports close at about
+# UT 405 (81 to 78 km); the pair passes 70 km at UT 480.8, sinking at about 119 m/s.
+#
+# THE ROUTE, no mission: record the tug, wait at 1x to UT 445 (docked), undock, wait at 1x to
+# UT 500 (both halves about 2.3 km below the edge, in thin air, seconds after the crossing),
+# then the scene exit with autoMerge on commits, and a save. The undock push is one spring
+# (RDK-0 measured about 15 m/s for its lightest tug), so 36 s later the halves are at most
+# about 0.6 km apart, well inside the 2.3 km.
+#
+# FAST-LANE CHECKLIST: (1) a joined pair must be DOCKED, not pre-attached: a pre-attached
+# pair separates as a decoupled piece, which repairs itself, so AST-4's host cannot serve; (2)
+# explicit-UT waits only; (3) 145 s of 1x, all of it inside physics range by need; (4) to
+# (5) no burn, no coast; (6) an undock with no docked pair is refused by the seam; no retry
+# (deterministic); (7) count still to pin from the green run; (8) about 4 min of wall
+# expected; (9) flight_efficiency.py owed.
+# =====================================================================================
+description = "DKN-3: a tug docks by drift above Kerbin, undocks at about 74 km and falls through the 70 km edge beside the other half; the background half, stored as metres from the flown one, must stay so across the change to Atmospheric instead of having its metres read as latitude and longitude."
+instanceProfile = "stock-minimal"
+tags = ["dock", "undock", "background", "relative-frame", "atmosphere", "DKN-3", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/dkn-drift-dock-descent"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                              expect = "OK" },
+  { cmd = "DiscardTree",                                                                expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                             expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                             expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "445", maxRate = "1" },                    expect = "OK", budget = 240 },
+  { cmd = "MissionMark",       args = { label = "dkn3-undock" },                        expect = "OK" },
+  { cmd = "PartAction",        args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "500", maxRate = "1" },                    expect = "OK", budget = 180 },
+  { cmd = "MissionMark",       args = { label = "dkn3-crossed" },                       expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                          expect = "OK", budget = 120 },
+  { cmd = "SaveGame",          args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+# cross-tree-foreign-dock <- `Tree merge created: type=Dock, ...`
+# undock-split            <- `Tree branch created: type=Undock, ...`
+# bg-recording            <- `TrackSection started: ... source=Background`
+D5  = ["bg-recording", "cross-tree-foreign-dock", "undock-split"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The tug, the joined pair and the two halves; the commit may cut each half once at 70 km.
+count = { min = 4, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  "Tree merge created: type=Dock, [\\s\\S]*MISSIONMARK label=dkn3-undock ",
+  "MISSIONMARK label=dkn3-undock [\\s\\S]*Tree branch created: type=Undock, ",
+  # The background half is stored as metres from the flown half in space ...
+  "MISSIONMARK label=dkn3-undock [\\s\\S]*TrackSection started: env=Exo[A-Za-z]+ ref=Relative source=Background pid=([0-9]+) [\\s\\S]*Environment transition: pid=\\1 -> Atmospheric at UT=",
+  # ... and still so after it enters the atmosphere.
+  "Environment transition: pid=([0-9]+) -> Atmospheric at UT=[\\s\\S]*TrackSection started: env=Atmospheric ref=Relative source=Background pid=\\1 [\\s\\S]*MISSIONMARK label=dkn3-crossed ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction refused",
+  "TrackSection started: env=Atmospheric ref=Absolute source=Background ",
+]
+
+[runtime]
+# LoadGame 300, the start 180, the two waits 420, the exit and the save 120 each, and the
+# synchronous steps' own allowance.
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
