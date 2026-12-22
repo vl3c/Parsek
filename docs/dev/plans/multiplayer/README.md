@@ -491,7 +491,8 @@ wave. A wave is not a week; it only says what can run side by side. The mileston
 what to take first: what MS-1a still needs, then the rest of the skeleton.
 
 **Ready on 2026-12-22.** 21 tasks are built and in review, in twelve branches, and R1-11, R2-01,
-R3E-01 with R3E-02 and the spike S6 are being built. Free and waiting for nothing are the other
+R3E-01 with R3E-02 and the spike S6 are being built. (That evening the first five of the branches had
+merged and the merge of main was proven on the PC: `task-index.md`, "In flight".) Free and waiting for nothing are the other
 spikes; everything else that can start is written on top of a branch in review. `task-index.md` C.2
 has the table with the files and the PC use:
 

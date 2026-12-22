@@ -57,13 +57,19 @@ to schedule the Watch camera on rivals (map 10.2, answered 2026-11-14: later); R
 R3E-23, T-34 and T-58 land only on an owner answer, a spike result or as an option. That leaves 155
 firm pull requests: 13 spikes and 142 others.
 
-**In flight on 2026-12-22.** #3434 brings main and R5-03 (#3414) into `multiplayer`; new branches are
-cut from it. Built and in review, no pull request yet: R1-08 with R1-09 (`mp/r1-08-race-read-side`),
-R1-25 (`mp/r1-25-race-freeze`), R1-10, P2b-02 to P2b-06 (`mp/p2b-02-playback-lane`), P2b-07 with
-P2b-08, R3W-06 with R3W-07 (`mp/r3w-06-rival-policy-and-frame`), R3W-04, T-10 with T-44
-(`mp/t-10-single-player-inertness`), R3E-30 (`mp/r3e-30-unpack-limit`), R5-07
-(`mp/r5-07-look-table`) and R5-04 with R5-05. Being built: R1-11, R2-01, R3E-01 with R3E-02, and S6.
-They count as "left" until they merge; section A marks them. R3W-07, T-44 and R5-05 were built beside
+**In flight on 2026-12-22, evening.** Merged since the counts and tables of this file were computed,
+which still show them as left and in review: main with R5-03 (#3434), P2b-02 to P2b-06 (#3438), R1-08
+with R1-09 (#3439), R3E-30 (#3440) and R5-07 (#3441). In five open pull requests, each stacked on the
+one before it: P2b-07 with P2b-08 (#3444), R3W-06 with R3W-07, R1-25, T-10 with T-44, and R5-04 with
+R5-05. Built, no pull request yet: R1-10, R3W-04, R1-11, R2-01 and R3E-01 with R3E-02; S6 is about to
+fly. They count as "left" until they merge; section A marks them.
+
+**The merge of main, proven on the PC** (1982e0536, 2026-12-22 11:17Z to 12:03Z, each lane once):
+`RaceMode` 2 passed, 0 failed, 2 skipped; `RaceRivalLane` 2 of 2; S1.6, H44, H15 (7 of 7), RACE-0,
+FW-37, MRW-1, DKN-2, RVR-22, PP-23 and PP-27 PASS. IR-6b read PARSEK-FAIL, only by its lane file's
+blanket `NullReferenceException` pattern, which hit two stock exceptions after the quit line
+(`CrewHatchController`, `KnowledgeBase`): todo IR-6B-QUIT-EXCEPTION-PATTERN, a fix for main. PAIR-1 was
+not flown. R3W-07, T-44 and R5-05 were built beside
 R3W-06, T-10 and R5-04 in one branch each, which is a fact of this round and not a rule of the list
 above. Merged
 outside the task list: #2664, #2692, #2693 and the merge of main, #3396. Lanes a task still

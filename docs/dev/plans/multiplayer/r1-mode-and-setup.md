@@ -1702,7 +1702,9 @@ end (section 3.1). A share sent in between would exist in the shared folder and 
   freeze: writers run from ticks, never from `OnLoad`. And the freeze line is asked for at each scene
   request and after each load, so its log order is fixed there. The gate is
   `GrepAuditTests.RaceFreezeViolations`; the in-game cell `RaceMode.FrozenWhileRewatching` has not
-  flown.
+  flown. Since `355dbf851` a fourth reason, `return-point`: a crashed rewatch whose recovery failed
+  still owes the save its old files. A stream opened with `FileAccess.Read` is not a write for the
+  gate, because R1-08's `RaceFolder` reads that way.
 
 ### R1-26 The Continue page
 
