@@ -85,6 +85,7 @@ namespace Parsek.InGameTests.Spikes.S3
             nextPoll = Time.realtimeSinceStartup + 1f;
             try
             {
+                CloseExpansionAdverts();
                 if (!inventoryLogged && HighLogic.LoadedScene == GameScenes.MAINMENU)
                 {
                     inventoryLogged = true;
@@ -100,6 +101,24 @@ namespace Parsek.InGameTests.Spikes.S3
             {
                 ParsekLog.Warn(Tag, "host poll failed: " + ex.Message);
             }
+        }
+
+        // Without an expansion stock opens its advert at the main menu, and it stays over every
+        // later scene and picture. Closed as its own Close button does (decompiled Dismiss).
+        private static void CloseExpansionAdverts()
+        {
+            foreach (SerenityAboutDialog d in FindObjectsOfType<SerenityAboutDialog>())
+                CloseAdvert(d.gameObject, "serenityAboutDialog");
+            foreach (MakingHistoryAboutDialog d in FindObjectsOfType<MakingHistoryAboutDialog>())
+                CloseAdvert(d.gameObject, "makingHistoryAboutDialog");
+        }
+
+        private static void CloseAdvert(GameObject dialog, string lockId)
+        {
+            InputLockManager.RemoveControlLock(lockId);
+            Destroy(dialog);
+            ParsekLog.Info(Tag, SpikeS3Format.Line("expansion advert closed", "lock", lockId,
+                "scene", HighLogic.LoadedScene.ToString()));
         }
 
         // Logs every EVA kerbal once, with what stock actually put on it.
