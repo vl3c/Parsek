@@ -32,6 +32,9 @@ namespace Parsek
     /// </summary>
     internal static class StockFacilityLevels
     {
+        /// <summary>How many levels each stock building has; the ledger's tiers are these.</summary>
+        internal const int StockLevelCount = 3;
+
         /// <summary>
         /// Pure: the ledger tier (1 = basic, 2 = upgraded, 3 = fully upgraded) of a stock
         /// normalized facility level (0, 0.5, 1 for stock's three tiers), the same mapping

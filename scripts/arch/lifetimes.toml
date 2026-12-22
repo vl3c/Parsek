@@ -312,6 +312,11 @@ RewindWritePersistentForTesting = "test-hook"
 # --- Stores the Cold branch loads directly (clear, then decode the save) -----------
 
 [[type]]
+name = "Parsek.SpawnIdentityMap"
+default = "save"
+reason = "persisted in VESSEL_NAMES with the link rows: VesselNameStore.Load clears it (ClearLinkState) and decodes SPAWN_IDS; the neighbour indexes are rebuilt from the rows after every change"
+
+[[type]]
 name = "Parsek.VesselNameStore"
 default = "save"
 reason = "Load clears the state (ClearState) and decodes the VESSEL_NAMES node"
