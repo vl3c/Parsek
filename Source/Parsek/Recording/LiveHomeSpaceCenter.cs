@@ -205,11 +205,29 @@ namespace Parsek
             latitude = double.NaN;
             longitude = double.NaN;
             if (facility.spawnPoints == null || facility.spawnPoints.Length == 0
-                || facility.spawnPoints[0] == null
-                || facility.facilityTransform == null || facility.facilityPQS == null)
+                || facility.spawnPoints[0] == null)
+                return false;
+            return TryReadSpawnPoint(facility, facility.spawnPoints[0], out latitude, out longitude);
+        }
+
+        /// <summary>
+        /// Latitude / longitude of a facility's spawn point, summed up from the transforms below its
+        /// planet's surface sphere. Never read off <c>Transform.position</c> (nor off the position a
+        /// spawn point stores, which is read off it): world positions are floats from the floating
+        /// origin, one step is 1 to 2 km at Duna's distance, and a mod registers its sites at the
+        /// main menu, with the origin at the KSC. False when the spawn point is not built under
+        /// that sphere.
+        /// </summary>
+        internal static bool TryReadSpawnPoint(
+            PSystemSetup.SpaceCenterFacility facility, PSystemSetup.SpaceCenterFacility.SpawnPoint spawnPoint,
+            out double latitude, out double longitude)
+        {
+            latitude = double.NaN;
+            longitude = double.NaN;
+            if (facility.facilityTransform == null || facility.facilityPQS == null)
                 return false;
             Transform sphere = facility.facilityPQS.transform;
-            Transform t = facility.spawnPoints[0].GetSpawnPointTransform();
+            Transform t = spawnPoint.GetSpawnPointTransform();
             if (t == null)
                 return false;
             // Every step below the surface sphere is a few kilometres at most, so only the last

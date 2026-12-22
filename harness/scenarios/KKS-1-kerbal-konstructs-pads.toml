@@ -10,7 +10,7 @@ id = "KKS-1-kerbal-konstructs-pads"
 # the while, and a flight from a pad on another world was no free source of supply cargo.
 #
 # THE HOST is `fresh-sandbox` on `modded-sites`: stock-minimal plus Kerbal Konstructs, KSC
-# Switcher (which leaves the space center where stock has it in this save) and the two test pads
+# Switcher (which leaves the space center where stock has it in this save) and the test pads
 # of harness/provision/gamedata/ParsekTestLaunchSites. No vessel in the save, so both pads are
 # clear. The craft is stock's one-seat Jumping Flea.
 #
@@ -104,6 +104,7 @@ required = [
   # The live checks.
   "ModdedLaunchSites site: name='Parsek Test Pad' body=home kind=Pad ",
   "ModdedLaunchSites site: name='Parsek Test Mun Pad' body=Mun kind=Pad ",
+  "ModdedLaunchSites site: name='Parsek Test Duna Pad' body=Duna kind=Pad ",
   "ModdedLaunchSites home: facility=LaunchPad version=0 ",
   "ModdedLaunchSites origin PASS: rec=[^ ]+ body=Mun site='Parsek Test Mun Pad' label='Parsek Test Mun Pad'",
   "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ModdedLaunchSites scene=SPACECENTER",

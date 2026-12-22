@@ -17,6 +17,7 @@ namespace Parsek.InGameTests
 
         private const string KerbinSite = "Parsek Test Pad";
         private const string MunSite = "Parsek Test Mun Pad";
+        private const string DunaSite = "Parsek Test Duna Pad";
 
         // A spawn transform may sit a little off its group centre; well inside the 50 m circle.
         private const double SitePositionToleranceMeters = 10.0;
@@ -31,6 +32,8 @@ namespace Parsek.InGameTests
             InGameAssert.AreEqual("Mun", munBody, "the Mun pad's body");
             CheckSite(KerbinSite, "Kerbin", null, -0.2, -74.65);
             CheckSite(MunSite, "Mun", "Mun", 0.77462, -124.68787);
+            // Another planet: the position stock stores for its spawn point is far off.
+            CheckSite(DunaSite, "Duna", "Duna", -5, 20);
         }
 
         private static void CheckSite(string site, string bodyName, string circleBody, double lat, double lon)
@@ -38,6 +41,9 @@ namespace Parsek.InGameTests
             CelestialBody body = FlightGlobals.GetBodyByName(bodyName);
             InGameAssert.IsTrue(LaunchSiteRegistry.TryGetBody(site, out string registered) && registered == bodyName,
                 site + " is registered on " + bodyName);
+            PSystemSetup.SpaceCenterFacility facility = PSystemSetup.Instance.GetSpaceCenterFacility(site);
+            facility.spawnPoints[0].GetSpawnPointLatLonAlt(out double storedLat, out double storedLon, out _);
+            double storedOff = LaunchAreaGeometry.SurfaceDistanceMeters(storedLat, storedLon, lat, lon, body.Radius);
             int found = 0;
             IList<LaunchSiteCircle> circles = LaunchSiteExclusionZones.GetAltSiteCircles();
             for (int i = 0; i < circles.Count; i++)
@@ -49,8 +55,8 @@ namespace Parsek.InGameTests
                 double off = LaunchAreaGeometry.SurfaceDistanceMeters(
                     c.Latitude, c.Longitude, lat, lon, body.Radius);
                 ParsekLog.Info("TestRunner", string.Format(IC,
-                    "ModdedLaunchSites site: name='{0}' body={1} kind={2} lat={3:F5} lon={4:F5} offMeters={5:F1}",
-                    site, c.BodyName ?? "home", c.Kind, c.Latitude, c.Longitude, off));
+                    "ModdedLaunchSites site: name='{0}' body={1} kind={2} lat={3:F5} lon={4:F5} offMeters={5:F1} storedOffMeters={6:F1}",
+                    site, c.BodyName ?? "home", c.Kind, c.Latitude, c.Longitude, off, storedOff));
                 InGameAssert.AreEqual(circleBody, c.BodyName, "circle body of " + site);
                 InGameAssert.IsTrue(off < SitePositionToleranceMeters,
                     string.Format(IC, "{0} circle is {1:F1} m from its config position", site, off));

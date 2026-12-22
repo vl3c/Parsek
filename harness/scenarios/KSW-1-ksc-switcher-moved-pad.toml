@@ -78,6 +78,8 @@ required = [
   "\\[HomeSpaceCenter\\] Home space center moved: pad=0\\.4[0-9]+,-74\\.[0-9]+ runway=0\\.[0-9]+,-74\\.[0-9]+ version=1 was=0",
   "Start location captured: body=Kerbin, [^\\r\\n]*launchSite=Launch Pad",
   "\\[LaunchSiteGhost\\] Ghost hidden: vessel 'Jumping Flea' pid=[0-9]+ never left the launch site \\(KSC pad\\) tree='Jumping Flea' recordings=2 ",
+  "ModdedLaunchSites site: name='Parsek Test Pad' body=home kind=Pad ",
+  "ModdedLaunchSites site: name='Parsek Test Duna Pad' body=Duna kind=Pad ",
   "ModdedLaunchSites home: facility=LaunchPad version=1 live=0\\.4[0-9]+,",
   "ModdedLaunchSites home: facility=Runway version=1 live=0\\.4[0-9]+,",
   "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ModdedLaunchSites scene=SPACECENTER",

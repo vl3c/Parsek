@@ -47,11 +47,19 @@ class ModdedSitesFixtureTests(unittest.TestCase):
         groups = dict((g, (lat, lon)) for g, lat, lon in re.findall(
             r"Group = (\S+)\n[^}]*?RefLatitude = (\S+)\n\s*RefLongitude = (\S+)", cfg))
         sites = re.findall(r"Group = (\S+)\n[^}]*?LaunchSiteName = ([^\n]+)", cfg)
-        self.assertEqual(["Parsek Test Pad", "Parsek Test Mun Pad"],
+        self.assertEqual(["Parsek Test Pad", "Parsek Test Mun Pad", "Parsek Test Duna Pad"],
                          [name for group, name in sites if group in groups])
         for group, name in sites:
             self.assertIn('"%s"' % name, source)
             self.assertIn("%s, %s);" % groups[group], source)
+
+    def test_no_site_is_at_an_all_zero_relative_position(self):
+        # Kerbal Konstructs reads 0,0,0 as "no position given" and skips the instance.
+        positions = re.findall(r"RelativePosition = ([^\n]+)",
+                               _read(os.path.join(_SITES, "TestPads.cfg")))
+        self.assertEqual(3, len(positions))
+        for position in positions:
+            self.assertTrue(any(float(v) != 0 for v in position.split(",")), position)
 
 
 if __name__ == "__main__":

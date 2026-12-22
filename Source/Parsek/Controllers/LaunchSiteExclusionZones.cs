@@ -47,8 +47,10 @@ namespace Parsek
     /// <para>Positions come from the game's two site lists at runtime (see
     /// <see cref="LaunchSiteRegistry"/>): <c>PSystemSetup.LaunchSites</c> and the launch
     /// facilities in <c>PSystemSetup.SpaceCenterFacilities</c>, where Kerbal Konstructs puts its
-    /// sites. One circle per spawn point (its <c>latitude</c> / <c>longitude</c> when
-    /// <c>latlonaltSet</c>, else the spawn transform read through <c>Body.GetLatLonAlt</c>); a site
+    /// sites. One circle per spawn point, a facility's read from the transforms on its planet
+    /// (<see cref="LiveHomeSpaceCenter.TryReadSpawnPoint"/>), a site's from its <c>latitude</c> /
+    /// <c>longitude</c> when <c>latlonaltSet</c>, else (both) the spawn transform through
+    /// <c>Body.GetLatLonAlt</c>; a site
     /// whose editor facility is the SPH is a runway, otherwise a pad (decompiled KSP 1.12.5). Any
     /// Making History site the runtime read cannot resolve uses the static fallback table
     /// below.</para>
@@ -398,9 +400,14 @@ namespace Parsek
                 for (int s = 0; s < f.spawnPoints.Length; s++)
                 {
                     PSystemSetup.SpaceCenterFacility.SpawnPoint sp = f.spawnPoints[s];
-                    if (sp != null)
-                        AddCircle(result, f.name, body, f.editorFacility,
-                            sp.latlonaltSet, sp.latitude, sp.longitude, sp.GetSpawnPointTransform);
+                    if (sp == null)
+                        continue;
+                    // The stored position is only the fallback: on another planet it is hundreds of
+                    // metres off (LiveHomeSpaceCenter.TryReadSpawnPoint).
+                    bool local = LiveHomeSpaceCenter.TryReadSpawnPoint(f, sp, out double lat, out double lon);
+                    AddCircle(result, f.name, body, f.editorFacility,
+                        local || sp.latlonaltSet, local ? lat : sp.latitude, local ? lon : sp.longitude,
+                        sp.GetSpawnPointTransform);
                 }
             }
             return result;

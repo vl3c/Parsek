@@ -63,6 +63,10 @@ and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1). 
   (not in `PSystemSetup.LaunchSites`, where the Making History sites are), on any body, with one spawn
   point; the editor's launch-site list is built from both. It replaces the array when a site is
   added, so Parsek compares the array itself to notice a change (`LaunchSiteRegistry.ListVersion`).
+- **Never use the position a spawn point stores.** Stock reads it off the world position, which is a
+  float from the floating origin: at Duna's distance one step is 1 to 2 km. The mod registers its sites at
+  the main menu, with the origin at the KSC, so a site on another planet is stored hundreds of metres off.
+  Parsek adds up the transforms on the planet instead (`LiveHomeSpaceCenter.TryReadSpawnPoint`).
 - **Stock's last site name is not cleared.** `FlightDriver.LaunchSiteName` keeps the last launch's site,
   so Parsek records a site's name only for a ship standing on that site's body.
 - **KSC Switcher moves the scenery**, not the names: "LaunchPad" and "Runway" stay, their spawn points

@@ -476,8 +476,8 @@ profile of its own because the pack moves Eeloo and adds bodies to every save fl
 
 `modded-sites.toml` (2026-12-22, todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY) is `stock-minimal` plus three
 pinned optional mods, Kerbal Konstructs 1.12.3.0, the CustomPreLaunchChecks library it needs and KSC
-Switcher 2.2.0.0, and one folder of this repository, `ParsekTestLaunchSites`: two Kerbal Konstructs
-pads (one near the KSC, one on the Mun) and a second space center site for KSC Switcher, all small
+Switcher 2.2.0.0, and one folder of this repository, `ParsekTestLaunchSites`: three Kerbal Konstructs
+pads (near the KSC, on the Mun and on Duna) and a second space center site for KSC Switcher, all small
 configs with no models of their own. KSC Switcher moves nothing until a save names another site, so
 one install serves both lanes. `test_provlib.ModdedSitesProfileTests` asserts every other key equal to
 stock-minimal's. kRPC port base 50180.

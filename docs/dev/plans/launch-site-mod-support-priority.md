@@ -186,7 +186,7 @@ Rules in the design docs: `docs/parsek-flight-recorder-design.md` 13.1 "Which la
   `PSystemSetup.LaunchSites`; both lists are read.
 - A ship that launched straight from a mod site already kept the name. The new part is the other
   direction: a name whose site stands on another body is refused, because stock never clears the last one.
-- KerbinSide Remastered is not on the test install: two small test pads (Kerbin and the Mun) in
+- KerbinSide Remastered is not on the test install: three small test pads (Kerbin, the Mun and Duna) in
   `harness/provision/gamedata/ParsekTestLaunchSites` show the same registration without its models.
 - Opening costs: they are booked, as a Cheat row, because the mod charges them under stock's Cheating
   reason. The limit after a rewind is todo KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND.
