@@ -605,7 +605,7 @@ namespace Parsek
             GUILayout.Label("Name:", detailStyle, GUILayout.Width(46f));
             GUI.SetNextControlName(controlName);
             renamingRouteText = GUILayout.TextField(renamingRouteText ?? string.Empty, GUILayout.ExpandWidth(true));
-            renamingRouteRect = GUILayoutUtility.GetLastRect();
+            EditFieldClickAway.CaptureLastControl(ref renamingRouteRect);
             DrawDetailSlotSpacer();
             GUILayout.EndHorizontal();
 

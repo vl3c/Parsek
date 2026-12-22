@@ -1248,15 +1248,13 @@ namespace Parsek
 
             // Click outside an active rename field -> commit (mirrors the recordings
             // window's defocus handling).
-            if (Event.current.type == EventType.MouseDown && renamingMissionId != null
-                && activeMissionRenameRect.width > 0
-                && !activeMissionRenameRect.Contains(Event.current.mousePosition))
+            if (renamingMissionId != null
+                && EditFieldClickAway.IsPressOutside(activeMissionRenameRect))
             {
                 CommitMissionRenameById(renamingMissionId);
             }
-            if (Event.current.type == EventType.MouseDown && renamingVesselKey != null
-                && activeVesselRenameRect.width > 0
-                && !activeVesselRenameRect.Contains(Event.current.mousePosition))
+            if (renamingVesselKey != null
+                && EditFieldClickAway.IsPressOutside(activeVesselRenameRect))
             {
                 CommitVesselRowRename();
             }
@@ -1293,8 +1291,8 @@ namespace Parsek
                     CommitMissionLoopPeriodEdit(null);
                 }
             }
-            else if (Event.current.type == EventType.MouseDown && loopPeriodFocusedMissionId != null
-                && !loopPeriodEditRect.Contains(Event.current.mousePosition))
+            else if (loopPeriodFocusedMissionId != null
+                && EditFieldClickAway.IsPressOutside(loopPeriodEditRect))
             {
                 CommitMissionLoopPeriodEdit(FindMissionById(loopPeriodFocusedMissionId));
             }

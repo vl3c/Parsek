@@ -157,6 +157,9 @@ Answered by inspection, no Missions-layer changes needed:
   `BranchPointType.Dock` branch point with the same dual-evidence gating as docks; a claw
   release runs the standard `OnPartUndock -> OnVesselsUndocking -> DeferredUndockBranch ->
   CreateSplitBranch` split pipeline (findings 2.1: identical event contract).
+  Correction 2026-12-22: the events are the same but their order is not when the claw's own
+  ship is the absorbed one. The focus moves before the couple, which `ClawGrabScope` handles
+  (`docs/dev/dock-undock-recording-structure.md` 2.1).
 - The M-MIS-5 P1 dock interval boundary keys sub-intervals as `<parentKey>@dockM` gated on
   `OriginBranchPointType == Dock || Board` (`MissionComposition.cs`). A claw-merged child
   carries `OriginBranchPointType == Dock`, so `@dockM` boundaries fire for claw couples

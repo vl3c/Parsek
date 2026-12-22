@@ -519,7 +519,7 @@ namespace Parsek
                     rootItems.Add(new RootDrawItem
                     {
                         SortKey = GetGroupSortKey(desc, committed, sortColumn, now),
-                        SortName = rootGrps[g],
+                        SortName = GetGroupSortName(rootGrps[g], desc, committed, sortColumn),
                         ItemType = RootItemType.Group,
                         GroupName = rootGrps[g],
                         RecIdx = -1
@@ -617,7 +617,7 @@ namespace Parsek
                     {
                         case RootItemType.Group:
                             deleted = DrawGroupTree(item.GroupName, 0, committed, now,
-                                grpToRecs, chainToRecs, grpChildren, supersedes);
+                                grpToRecs, chainToRecs, grpChildren, unfinishedMembers, supersedes);
                             break;
                         case RootItemType.Chain:
                             deleted = DrawChainBlock(item.ChainId,

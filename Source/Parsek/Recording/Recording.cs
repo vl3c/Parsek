@@ -702,6 +702,10 @@ namespace Parsek
         internal RecordingStats? CachedStats;
         internal int CachedStatsPointCount;
 
+        // Transient (not serialized): where RecordingStore.FindCommittedTreeOf last found this
+        // recording's tree. A guess, checked on every use; only that method reads or writes it.
+        [NonSerialized] internal int CommittedTreePositionHint;
+
         // Pre-launch resource snapshot (captured before recording starts)
         public double PreLaunchFunds;
         public double PreLaunchScience;

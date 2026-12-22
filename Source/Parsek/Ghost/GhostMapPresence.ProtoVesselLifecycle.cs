@@ -496,8 +496,9 @@ namespace Parsek
             ghostIconDrivePropagation.Clear();
             vesselsByChainPid.Clear();
             vesselsByRecordingIndex.Clear();
-            overlapInstanceVessels.Clear();
+            ClearOverlapCopies();
             lastOverlapSweepUT = double.NaN;
+            lastOverlapSweepGameSeconds = 0.0;
             boundaryOverlapSecondaryPids.Clear(); // M1
             vesselPidToRecordingIndex.Clear();
             vesselPidToRecordingId.Clear();

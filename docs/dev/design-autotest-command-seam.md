@@ -2410,6 +2410,20 @@ reason byte-equal to the C#. `TestCommandLoadGameTests` pins the parse,
 `TestCommandDispatchTests` the refusal. The only spec that passes it is
 `PPB-3-backup-failure-hold`. Automation-only: nothing in a player build arms the fault.
 
+#### LoadGame of a save waiting for its rewatch put-back
+
+A save that a crashed Mission Rewatch left and that is not put back yet
+(`RewatchPutBackGate.IsWaiting`, `design-mission-rewatch.md` 6.4) does not load. The verb's own
+`GamePersistence.LoadGame` would walk past the gate a player meets, so at MAINMENU, for
+`name=persistent` of such a save, the applier presses stock's own Load callback instead
+(`MainMenu.OnLoadDialogFinished(save)` by reflection, `TryPressStockLoadOfAWaitingSave`), where
+`MainMenuLoadRewatchGatePatch` sits. Refused: `REJECTED msg=rewatch-put-back-waiting`
+(`TestCommandLoadGame.RewatchPutBackWaitingReason`; deterministic for a held file, so a spec
+expects it) and `loadgame stock-load press refused save=<s> stillWaiting=<bool>`. Put back on that
+press: stock reads the save, `loadgame stock-load press accepted save=<s> startScene=<scene>`, and
+the step completes when that scene is loaded (the save's own start scene; `scene=` and the fault
+arguments are not used). Every other LoadGame is unchanged. Lane MRW-19.
+
 #### LoadGame loadFault=<phase>
 
 **Contract.** `LoadGame` gains one more optional argument. ABSENT is the old contract
@@ -6826,7 +6840,7 @@ parsed, N deferred), with bounded per-command Info lines (command counts are sma
 | `CaptureScreenshot` | any scene (the `ExportRenderManifest` row; the safe-point gate already excludes LOADING / a transition / the settle window, which is when a capture would photograph a black frame) | pre-delete a colliding target, then the reflectively-resolved `UnityEngine.ScreenCapture.CaptureScreenshot(<KSP root>/Screenshots/<label>.png, superSize)`; TWO-PHASE, holding the head until the file reports the same non-zero size on two consecutive polls | `label`, `path` (relative), `bytes` (settled), `superSize`, `overwrote` |
 | `UiAction` | game loaded, any scene that HOSTS the Parsek UI (FLIGHT / SPACECENTER); a scene with no host is `REJECTED ui-host-unavailable`, never a defer | per `op`: write a window's `IsOpen`, write a tab selector, `ParsekUI.SetUiComplexityMode` + the production `Update` latch, write a window rect (CLAMPED to that window's own resize floor), walk the window table read-only, move the OS cursor (`user32!SetCursorPos` after `ClientToScreen`), capture one in-memory GUI tree and locate a control by text, drive a window's set-of-expanded-keys, call `StructureListWindowUI.OpenForMission`, open the Logistics link picker the way a row's button does, or report the live `PopupDialog`. Every op read-back-verified - and every op that changes drawn state TWO-PHASE, holding the head for one DRAWN frame (or, for `find`, for one CAPTURE) so the read-back describes what the game did rather than the value just written | per op: `op window open already` / `op window tab index already` / `op mode already` / `op window rect clamped minW minH` / the describe inventory (`scene complexity count` + seven keys per window) / `op x y park sx sy via` / `op window text ctrl match matches x y w h cx cy` / `op window key state changed expanded total` / `op window target id title steps open` / `op window picker target open` / `op open count name title buttons nbuttons` |
 | `DumpGuiTree` | any scene (the `CaptureScreenshot` row) | `GuiTreeRecorder.ArmForNextRepaint(label)` from the Update-phase pump (the recorder REFUSES to arm from inside an IMGUI pass), then TWO-PHASE, holding the head until the recorder reports THIS arm's dump written to `<KSP root>/Screenshots/<label>.gui.json` | `label`, `path` (relative), `bytes`, `windows`, `nodes`, `patched` (`<ok>/<of>`, the arm-time reading), `hits` |
-| `FlushAndQuit` | any scene (incl. menus) | if a game is loaded, force a scenario/game save so committed data is durable, THEN `Application.Quit()` deferred one frame; response + journal `DONE` written and flushed BEFORE quitting. Deliberately replaces kRPC master's `Quit()` RPC (a bare `Application.Quit()`, not commit-safe). | `saved` bool |
+| `FlushAndQuit` | any scene (incl. menus) | if a game is loaded, force a scenario/game save so committed data is durable, THEN `Application.Quit()` deferred one frame; response + journal `DONE` written and flushed BEFORE quitting. Deliberately replaces kRPC master's `Quit()` RPC (a bare `Application.Quit()`, not commit-safe). `stay=` is the harness's own argument for a shared boot (`run.py --shared-boot`; refused in a spec): `flush` saves the same way and keeps the process; `menu` saves nothing, unloads to the main menu past the scene-exit interceptor, and arms the read cursor to start over once the command file is shorter than what was read. | `saved` bool; `scene` for `stay=menu` |
 
 Notes:
 - `StartRecording` when already recording relies on `FlightRecorder`/`ParsekFlight`

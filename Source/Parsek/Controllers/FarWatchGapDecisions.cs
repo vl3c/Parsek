@@ -141,8 +141,9 @@ namespace Parsek
             if (watchedCycle < 0 || slotCycle < 0 || watchedCycle == slotCycle)
                 return FarWatchFollowSource.Trajectory;
             // A per-recording overlap loop resolves each copy on its own cycle clock (the watch
-            // clock is read with the watched copy's state); a mission loop-unit member's clock
-            // pins the newest copy, so an older one is read where it is drawn.
+            // clock is read with the watched copy's state). A mission loop-unit member's clock is
+            // the watched copy's only while that copy flies and the newest one's after it, so an
+            // older one is read where it is drawn.
             if (copyHasOwnClock)
                 return FarWatchFollowSource.Trajectory;
             return olderCopyDrawn ? FarWatchFollowSource.DrawnCopy : FarWatchFollowSource.HoldLast;
@@ -433,11 +434,23 @@ namespace Parsek
         /// take it away from the ghost. An unreadable orbit is held.
         /// </summary>
         internal static bool DecideUnwrittenFollowHold(double periapsisAboveGroundM, double fallSeconds,
-            double tickGameSeconds)
+            double tickGameSeconds, double minFallSeconds = UnwrittenFollowFallSeconds)
         {
             if (periapsisAboveGroundM > 0.0)
                 return false;
-            return !(fallSeconds > Math.Max(UnwrittenFollowFallSeconds, 2.0 * tickGameSeconds));
+            return !(fallSeconds > Math.Max(minFallSeconds, 2.0 * tickGameSeconds));
+        }
+
+        /// <summary>
+        /// Whether a later physics tick of a frame whose drawn-copy sample is already taken
+        /// (<see cref="TakeDrawnSample"/>) writes the last followed point again: only when the fall of
+        /// this tick or the next reaches the ground. The next sample is one frame away, so any other
+        /// drone stays on its arc, which carries it along with a ghost that flies.
+        /// </summary>
+        internal static bool DecideRepeatDrawnPoint(double periapsisAboveGroundM, double fallSeconds,
+            double tickGameSeconds)
+        {
+            return DecideUnwrittenFollowHold(periapsisAboveGroundM, fallSeconds, tickGameSeconds, 0.0);
         }
 
         /// <summary>Seconds of free fall to the ground from a clearance and a vertical speed; 0 at or under it.</summary>
@@ -455,26 +468,28 @@ namespace Parsek
         /// (<see cref="FarWatchFollowSource.HoldLast"/>). It coasts on the orbit its last follow
         /// write gave it only when that orbit clears the body: any other one ends in the terrain.
         /// After a copy's end (<paramref name="betweenCopies"/>) the recording's ending must also be
-        /// one that coasts (<see cref="ChoosePastEndHold"/>). While the engine keeps the ended ghost
-        /// drawn at its end spot (a mission line's end), the drone stays beside it: coasting, it
-        /// would leave the ghost behind at orbital speed.
+        /// one that coasts (<see cref="ChoosePastEndHold"/>). At a mission line's end the engine keeps
+        /// drawing the ended ghost and the drone does what the ghost does: it stays beside one kept at
+        /// its end spot and coasts beside one that coasts (<paramref name="ghostCoasts"/>).
         /// </summary>
         internal static FarWatchEndSpawnHold ChooseLoopCopyHold(bool betweenCopies, TerminalState? terminal,
-            bool unfinishedOnClearOrbit, bool ghostKeptAtEndSpot, bool droneOnClearOrbit)
+            bool unfinishedOnClearOrbit, bool ghostKeptAtEndSpot, bool droneOnClearOrbit, bool ghostCoasts = false)
         {
             if (!droneOnClearOrbit || ghostKeptAtEndSpot)
                 return FarWatchEndSpawnHold.BodyFixed;
+            if (ghostCoasts)
+                return FarWatchEndSpawnHold.Inertial;
             return betweenCopies ? ChoosePastEndHold(terminal, unfinishedOnClearOrbit) : FarWatchEndSpawnHold.Inertial;
         }
 
         /// <summary>The one line per loop copy hold, when its kind is chosen.</summary>
         internal static string FormatLoopCopyHoldLine(FarWatchEndSpawnHold hold, bool betweenCopies,
             TerminalState? terminal, bool ghostKeptAtEndSpot, bool droneOnClearOrbit, int index, string recordingId,
-            string bodyName, double altitudeM)
+            string bodyName, double altitudeM, bool ghostCoasts = false)
         {
             return string.Format(ic,
                 "loop copy hold: drone hold={0} betweenCopies={1} terminal={2} ghostAtEndSpot={3} droneOnClearOrbit={4} " +
-                "rec=#{5} id={6} body={7} altM={8:F0}",
+                "rec=#{5} id={6} body={7} altM={8:F0}" + (ghostCoasts ? " ghostCoasts=True" : ""),
                 hold, betweenCopies, terminal.HasValue ? terminal.Value.ToString() : "(none)", ghostKeptAtEndSpot,
                 droneOnClearOrbit, index, recordingId ?? "(null)", bodyName ?? "(none)", altitudeM);
         }

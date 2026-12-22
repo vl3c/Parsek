@@ -2247,9 +2247,18 @@ namespace Parsek
             public double MaxValue;
         }
 
+        /// <summary>
+        /// Pure: each subject's credited science over <paramref name="actions"/> in walk order,
+        /// under the walk's own cap rule. With a <paramref name="seed"/> a subject starts at the
+        /// science it held before Parsek, as <see cref="ScienceModule"/> starts it: the live
+        /// mirror passes one because it is compared with stock's whole subject. The persisted
+        /// committed-science store passes none: its rows are what the ledger holds, and a seed
+        /// in it would be counted twice when the store is read back.
+        /// </summary>
         internal static List<KeyValuePair<string, float>> BuildCommittedScienceSubjectCredits(
             IReadOnlyList<GameAction> actions,
-            out int scienceActionCount)
+            out int scienceActionCount,
+            PreLedgerSubjectSeed seed = null)
         {
             scienceActionCount = 0;
             var pairs = new List<KeyValuePair<string, float>>();
@@ -2292,6 +2301,10 @@ namespace Parsek
                         CreditedTotal = 0.0,
                         MaxValue = action.SubjectMaxValue
                     };
+                    PreLedgerSubjectSeed.Entry start;
+                    if (seed != null && seed.TryGet(subjectId, out start))
+                        PreLedgerSubjectSeed.ResolveStart(start.Science, start.Cap, action.SubjectMaxValue,
+                            out state.CreditedTotal, out state.MaxValue);
                 }
 
                 // Monotonic max-value assumption: a KSP science subject's cap should

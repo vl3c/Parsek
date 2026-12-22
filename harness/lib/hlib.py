@@ -1346,7 +1346,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:577"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:584"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1381,8 +1381,10 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # key struct of todo MAP-ICON-FRAME-COST landed above it.
     # It moved 757 -> 793 on 2026-12-10: the RunFrame pid copy (CopyFramePids) of the
     # same todo landed above it.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:840"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2855"),
+    # The two probe pointers moved 577 -> 584 and 2855 -> 2956 on 2026-12-22: the seam
+    # census's per-ghost accounting and next-recording lookup landed above them.
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:849"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2973"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -5873,7 +5875,13 @@ RELAUNCH_BOOT_LOGS: Tuple[str, ...] = ("KSP.log", "Player.log")
 RELAUNCH_OLD_FILE_KEY = "relaunchOldFile"
 RELAUNCH_OLD_FILE_AGE_SECONDS = 30 * 86400.0
 RELAUNCH_OLD_FILE_TEXT = "written by run.py between two boots (relaunchOldFile)\n"
-_RELAUNCH_OLD_FILE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$")
+# The other companion (lane MRW-19): a file of the run save run.py opens between the two
+# boots so that no other program can read, write or replace it (a sync tool or a virus scan
+# in the player's case), and lets go once the next boot's LoadGame has answered. The file
+# must exist when the boot ended.
+RELAUNCH_HOLD_FILE_KEY = "relaunchHoldFile"
+_RELAUNCH_FILE_KEYS: Tuple[str, ...] = (RELAUNCH_OLD_FILE_KEY, RELAUNCH_HOLD_FILE_KEY)
+_RELAUNCH_FILE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$")
 # One line in front of every boot after the first in a stitched log. No `[Parsek]` in it,
 # so the C# log validator never parses it as a Parsek line; a logContract may pin it to
 # order a boot's lines (`\[harness\] ---- relaunch: boot 2 `).
@@ -5980,16 +5988,16 @@ def validate_relaunch_steps(steps: Sequence[Dict], driver: Dict,
     steps = [s for s in (steps or []) if isinstance(s, dict)]
     any_relaunch = False
     for i, step in enumerate(steps):
-        if RELAUNCH_OLD_FILE_KEY in step:
-            rel = step.get(RELAUNCH_OLD_FILE_KEY)
-            if not isinstance(rel, str) or not _RELAUNCH_OLD_FILE_RE.match(rel):
+        for key in _RELAUNCH_FILE_KEYS:
+            if key not in step:
+                continue
+            rel = step.get(key)
+            if not isinstance(rel, str) or not _RELAUNCH_FILE_RE.match(rel):
                 errors.append("driver.steps[%d].%s: %r must be a plain relative path inside the "
-                              "save folder ('/' separators, no '..')"
-                              % (i, RELAUNCH_OLD_FILE_KEY, rel))
+                              "save folder ('/' separators, no '..')" % (i, key, rel))
             if RELAUNCH_AFTER_KEY not in step:
-                errors.append("driver.steps[%d].%s: only a %s step has a gap between two boots "
-                              "to write the file in"
-                              % (i, RELAUNCH_OLD_FILE_KEY, RELAUNCH_AFTER_KEY))
+                errors.append("driver.steps[%d].%s: only a %s step has a gap between two boots"
+                              % (i, key, RELAUNCH_AFTER_KEY))
         if RELAUNCH_AFTER_KEY not in step:
             continue
         where = "driver.steps[%d].%s" % (i, RELAUNCH_AFTER_KEY)
@@ -10997,6 +11005,12 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # LoadGame loadFault= only on a load from the main menu (validate_load_fault_steps).
     errors.extend(validate_load_fault_steps(steps))
 
+    # FlushAndQuit stay= belongs to run.py --shared-boot: a spec that carried it would
+    # leave KSP running, and the harness would kill it.
+    if any((s or {}).get("cmd") == "FlushAndQuit" and "stay" in ((s or {}).get("args") or {})
+           for s in steps):
+        errors.append("FlushAndQuit stay= is the harness's own (run.py --shared-boot); remove it")
+
     # Exactly one QUIT owner: a FlushAndQuit step XOR autorun.exit = true (N3).
     has_flush = any((s or {}).get("cmd") == "FlushAndQuit" for s in steps)
     autorun_exit = bool(autorun and autorun.get("exit"))
@@ -14723,6 +14737,18 @@ HOLD_VERDICT_OBSERVED = "OBSERVED"
 def is_hold_result(result) -> bool:
     """True for a result record an attended ``--hold`` run wrote."""
     return isinstance(result, dict) and result.get(RESULT_MODE_KEY) == RESULT_MODE_HOLD
+
+
+# A shared-boot lane whose verdict waits for a flight alone (harness/lib/sharedboot.py). The
+# record is kept for the reader, and no counter reads it: the flight alone is the lane's run.
+RESULT_MODE_SHARED_PROVISIONAL = "shared-boot-provisional"
+
+
+def is_uncounted_result(result) -> bool:
+    """True for a record no verdict counter may read: a hold, or a provisional one."""
+    return is_hold_result(result) or (
+        isinstance(result, dict)
+        and result.get(RESULT_MODE_KEY) == RESULT_MODE_SHARED_PROVISIONAL)
 
 # The careerCompare row's PARSEK-FAIL subkind (careercmp.py).
 CAREER_COMPARE_SUBKIND = "career-compare"

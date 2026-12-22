@@ -468,6 +468,13 @@ in `docs/dev/todo-and-known-bugs.md`), and what `run.py` does about them:
   `instance-locked`): the verifiers never judge a flight with stale rules. Log:
   `[Build] tests prebuild ok wall=...` or `tests prebuild REFUSED ...` with the
   build output tail.
+- **Focused discovery.** `dotnet test --filter` still discovers every test of
+  `Parsek.Tests` (52,500 of them, most of the 17 to 18 s a verifier took in December
+  2026). `analyze-recordings.ps1`, `validate-ksp-log.ps1` and `inject-recordings.ps1`
+  therefore set `PARSEK_TEST_ONLY_CLASS` to the one class they run, and
+  `Source/Parsek.Tests/TestShardFramework.cs` discovers only that class (an unknown
+  name fails the run). They also pass `RunConfiguration.TreatNoTestsAsError=true`: a
+  filter that matches nothing used to exit 0.
 - **Analyzer and log validation run concurrently** once prebuilt
   (`hlib.verifiers_may_overlap`): with `-NoBuild` the two `dotnet test` runs share
   no build outputs, and the analyzer writes only under the produced save's
@@ -2070,6 +2077,29 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   across every invocation of that plan, plus `pending=N of M`. That last field
   is the one to read after a resume.
 
+### Several lanes in one KSP process (`run.py --shared-boot`)
+
+`run.py --shared-boot[=N]` (default off; N is the most lanes per boot, default 8, 2 to 20) flies
+eligible lanes that need the same boot in one KSP process, so only the first pays the boot. It
+works with `--lease`; it is refused with `--slot`, `--hold` and `--serial-verify`.
+
+- **Which lanes.** `python tools/shared_boot_plan.py [--per-boot N] [--tier T] [--list]` prints the
+  lanes that may share, why each other lane may not, and the boots saved. The rules are
+  `lib/sharedboot.py` (`ineligible_reason`, `boot_key`). A new seam verb makes its lanes
+  `verb-undecided` (they fly alone and a unit cell reds) until it is put in `SHARED_VERBS` or
+  `SOLO_VERBS` there.
+- **Order.** The eligible lanes fly first, grouped by boot; every other lane follows, alone.
+- **Reading a result.** A `PASS` row that carries `sharedBoot` (`boot`, `index`, `after`) counts like
+  any other. Anything else from a shared boot is written as `INVALID` subkind `shared-boot-refly`,
+  `mode = "shared-boot-provisional"`: no counter, index or coverage reader takes it, and the lane
+  flies again alone at the end of the selection. The flight alone is the lane's verdict. The log
+  line `shared-boot re-flight ... LEAK SUSPECT` names a lane that was red only in the shared boot:
+  read its `sharedBoot.after` list, and file what leaked.
+- **Its KSP.log** is the boot, one `[harness-shared-boot]` line, then only that lane's part.
+- `flight_efficiency.py` leaves these runs out, and their `wallSeconds` holds no boot.
+
+Design, traced scenarios and risks: `docs/dev/plans/plan-harness-shared-boot.md`.
+
 ### Parallel runs (`tools/parallel_runner.py`)
 
 Flies lanes on two or three provisioned KSP copies at once (slots: copy 1 is
@@ -2930,6 +2960,10 @@ step-level key `relaunchAfter`:
 - `relaunchOldFile = "<path inside the save folder>"` on the same step (optional): between
   the boots run.py writes a small file there, dated 30 days back (lane MRW-4: a file that is
   not the rewatch's). Never over an existing file; only plain relative paths.
+- `relaunchHoldFile = "<path inside the save folder>"` on the same step (optional): run.py
+  opens that file with no sharing before it launches the next boot and lets it go once the
+  next boot's `LoadGame` has answered (lane MRW-19: another program uses a file of the save).
+  That `LoadGame` may expect `REJECTED`. The lock is real on Windows only.
 
 Between the boots run.py moves `KSP.log` / `Player.log` aside (`KSP.boot1.log`), launches
 again exactly as the first time (same env, args, launch spacing, window handling) and
@@ -3225,7 +3259,9 @@ inventory = "clear"                  # and empty both containers
   would mean two different things and the tokens derived from it would be
   underivable). An amount above `maxAmount` is a SPEC ERROR and aborts; it is never
   clamped, because a silent cap makes every derived token wrong while the run stays
-  green.
+  green. The words `"full"` and `"empty"` in place of a number write EVERY tank of that
+  resource (to its own `maxAmount`, or 0), so they also serve a multi-tank vessel
+  (IR-6b's two stations).
 * `partResources` - the per-tank form for a vessel carrying a resource in more than
   one tank: an array of `{ part = "<PART name>", resources = { <Resource> = <amount> } }`.
   `part` is the PART node's `name =` exactly as the save writes it (dot form) and must
@@ -3241,7 +3277,9 @@ inventory = "clear"                  # and empty both containers
   bytes).
 * `fill = { part = "<partName>", slots = N }` - CLONE a `STOREDPART` node ALREADY
   PRESENT IN THIS SAVE into EVERY FREE SLOT of every `ModuleInventoryPart` on the
-  vessel. See the section below; it is a separate key, composable with `inventory`.
+  vessel. `part` may list several names separated by bare commas, dealt in turn over
+  the free slots (RVR-22). See the section below; it is a separate key, composable
+  with `inventory`.
 * `situation = "LANDED"` - rewrite a PRELAUNCH vessel's own `sit` to LANDED and
   nothing else, so `DriveVessel` (which drives only a LANDED or SPLASHED vessel) can
   drive a rover a rollout left PRELAUNCH. "LANDED" is the only value and PRELAUNCH
@@ -3647,6 +3685,8 @@ added here in the same commit.
 `test_saveparse.test_recorded_fixtures_carry_their_pinned_payload` greps `Source/Parsek/Recording/RecordingSchema.cs` for the numeric `CurrentRecordingSchemaGeneration = N` (the one file that holds the literal; `RecordingStore` forwards it by name), so a fixture stamped at another generation reds with the file named.
 
 `CommittedBatchTallySourceSyncTests` walks `Source/Parsek` to keep each spec's pinned `BATCH_COMPLETE v1 total=N ... skipped=S` tally in step with the C# `[InGameTest]` attributes it counts - adding an in-game test to ANY category a committed spec pins reds locally (since the 2026-09-07 multi-category lanes LT-1 / LT-2 that is nearly every category, `MultiCategoryBatchWiringGroupTests` reds alongside for a constituent of those two), and an attribute spelling the parse does not model also reds.
+
+`test_shared_boot.SeamLiteralTests` reads four files under `Source/Parsek/TestCommands/` for the `FlushAndQuit stay=` argument and the three log lines the shared boot cuts KSP.log at (`recv id=`, `flushandquit: saved=`, `flushandquit stay=menu: main menu settled`).
 
 `test_doc_spec_sync.py` reads `docs/dev`.
 

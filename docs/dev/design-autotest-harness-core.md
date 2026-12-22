@@ -1185,6 +1185,16 @@ port already accepts a TCP connection on 127.0.0.1: a mission would otherwise
 drive whatever listens there, another copy's KSP included. An instance dir that
 is not a slot name (a test's `--instance-dir`) keeps 50000/50001.
 
+**kRPC documentation, hidden for the boot.** kRPC v0.5.4 looks up a doc string
+for every procedure by walking its whole `KRPC*.xml` again, so its service scan
+at the main menu took a mean 4.6 s of every boot (539 stock-minimal boots,
+December 2026; the scan alone, on the pinned release under mono: 8.1 s with the
+XML, 0.3 s without, the same 9 services). run.py renames `GameData/kRPC/KRPC*.xml`
+to `*.xml.parked` right before the launch and back in the attempt's teardown
+(`harness/lib/krpcdocs.py`); neither ever raises. They go back because VERIFY
+inventories that folder: files a killed runner left parked are restored by the
+next attempt's teardown or by the next provision's INSTALL.
+
 **Process scoping.** The zombie preflight and the wait for a killed
 predecessor stay COARSE in a serial run (any `KSP_x64.exe` refuses
 `instance-busy`) and are PATH-SCOPED in a slot child: only a KSP whose exe
@@ -1778,6 +1788,12 @@ attempt may run KSP more than once on the SAME install, staged once.
   `hlib.RELAUNCH_OLD_FILE_AGE_SECONDS` (30 days) in the past, the shape of a file moved during
   the previous boot. It is the one thing written between the boots, and never over an existing
   file.
+- **A file in use at the next boot.** The other companion key, `relaunchHoldFile` (2026-12-22,
+  MRW-19), takes the same kind of path. `run.hold_file` opens the file with share mode 0
+  (`CreateFileW`; a plain handle off Windows, which locks nothing) once the boot's process is
+  down, and `run.release_held_file` closes it when the next boot's `LoadGame` has answered,
+  met or not, and on every other way out of the drive. A file that is not there is a Warn
+  (`file NOT held`), so the lane's own expectations red.
 - **Between the boots.** `drive_seam` (`_relaunch_between_boots`) moves the finished
   boot's `KSP.log` / `Player.log` aside as `KSP.boot<N>.log` / `Player.boot<N>.log` and
   relaunches through the attempt's own launch path (same exe, env, args, launch spacing,

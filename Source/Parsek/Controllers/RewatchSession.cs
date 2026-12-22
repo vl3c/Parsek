@@ -158,6 +158,7 @@ namespace Parsek
                 GhostRecordingIndexForPid, RecordingTreeIdAt, WatchedBodyName);
             RewatchHooks.InstallFinish(() => IsInVisitFlight, RequestPauseMenuExit, OnApplicationQuit,
                 ReadOverlayFacts);
+            RewatchHooks.InstallPutBackGate(RewatchPutBackGate.AllowMenuLoad);
             RewatchHooks.InstallInteraction(() => RewatchDecisions.BlocksVesselInteraction(state));
             InstallJumpHooks();
             RewatchHooks.InstallNextShip(MemberLineEndUT);
@@ -322,10 +323,14 @@ namespace Parsek
         /// one call. A load in the visit that is not the rewatch's own (the Timeline's Warp to
         /// time, a pause-menu exit, any other caller) would load the rewound save and leave the
         /// session running, so it is refused and the visit leaves instead, from the next Update;
-        /// while the save could not be put back nothing loads. False refuses the load.
+        /// while the save could not be put back nothing loads. With no session a save a crashed
+        /// rewatch left waits for its put-back (<see cref="RewatchPutBackGate"/>). False refuses the load.
         /// </summary>
         internal static bool AllowSceneLoad(string destination)
         {
+            if (state == RewatchState.Idle && RewatchPutBackGate.WaitingCount > 0
+                && !RewatchPutBackGate.AllowSceneLoad(destination, ReadSaveFolderCore()))
+                return false;
             bool own = ownSceneLoadExpected != null
                 && string.Equals(ownSceneLoadExpected, destination, StringComparison.Ordinal);
             if (own)
@@ -656,6 +661,7 @@ namespace Parsek
             }
             // The jump to a mission moment (design 13): a queued press, then the warp's drive.
             TickJump();
+            ReassertEndingWarpLock();
             switch (state)
             {
                 case RewatchState.Rewinding:
@@ -1703,6 +1709,24 @@ namespace Parsek
                 + EndingWarpLockId + ", " + (why ?? "") + ")");
         }
 
+        /// <summary>
+        /// Every tick: a countdown's warp lock that is gone from stock's lock list is set again.
+        /// Docking mode picked on the map empties the whole list, and the session's own flag
+        /// still says the lock is on, so <see cref="ApplyEndingWarpLock"/> would do nothing.
+        /// </summary>
+        private static void ReassertEndingWarpLock()
+        {
+            if (!endingWarpLockSet || EndingWarpLockForTesting != null || IsEndingWarpLockHeldCore())
+                return;
+            ApplyEndingWarpLockCore(true);
+            ParsekLog.InfoRateLimited(Tag, "ending-warp-lock-reasserted",
+                "Ending: stock TIMEWARP lock " + EndingWarpLockId + " was cleared by something else: set again");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsEndingWarpLockHeldCore()
+            => InputLockManager.lockStack.ContainsKey(EndingWarpLockId);
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void ApplyEndingWarpLockCore(bool on)
         {
@@ -1867,6 +1891,7 @@ namespace Parsek
 
         internal static void ResetForTesting()
         {
+            RewatchPutBackGate.ResetForTesting();
             ResetForColdLoad();
             hasLastReturn = false;
             lastRestored = 0;

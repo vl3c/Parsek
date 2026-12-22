@@ -484,6 +484,15 @@ namespace Parsek.Tests
         // Scenario-side clear path on refusal — ParsekScenario integration
         // -----------------------------------------------------------------
 
+        // todo FLY-INTENT-EXPIRES-ON-SLOW-LOAD: the intent lines carry the click-to-flight time.
+        [Theory]
+        [InlineData(112.25f, 100f, "12.3")]
+        [InlineData(100f, 100f, "0.0")]
+        public void FormatIntentAge_IsInvariantSeconds(float now, float captured, string expected)
+        {
+            Assert.Equal(expected, ParsekScenario.FormatIntentAge(now, captured));
+        }
+
         // Fails if: a successful clear-on-refusal does not actually clear
         // the marker from ParsekScenario state (e.g. a future caller calls
         // ClearReasonFor without also calling ClearStockActionIntent).
