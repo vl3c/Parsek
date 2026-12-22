@@ -378,6 +378,7 @@ guards = [
 "Parsek.ParsekScenario::OnVesselRecoveryProcessingComplete(ProtoVessel,KSP.UI.Screens.MissionRecoveryDialog,float32)" = { events = ["onVesselRecoveryProcessingComplete"], status = "guard" }
 "Parsek.ParsekScenario::OnVesselSwitching(Vessel,Vessel)" = { events = ["onVesselSwitching"], status = "guard" }
 "Parsek.ParsekScenario::OnVesselTerminated(ProtoVessel)" = { events = ["onVesselTerminated"], status = "guard" }
+"Parsek.ParsekScenario::OnVesselWillDestroyOutsideFlight(Vessel)" = { events = ["onVesselWillDestroy"], status = "exempt", reason = "returns in FLIGHT, the only scene with a far watch or its drone; the note it makes skips a ghost map vessel" }
 "Parsek.PostFlightDialogLogHost::OnVesselRecoveryProcessing(ProtoVessel,KSP.UI.Screens.MissionRecoveryDialog,float32)" = { events = ["onVesselRecoveryProcessing"], status = "exempt", reason = "names the recovered vessel in the recovery dialog log only; the drone is never recovered" }
 "Parsek.ScienceHoldingsTracker::OnCrewBoardVessel(GameEvents/FromToAction`2<Part,Part>)" = { events = ["onCrewBoardVessel"], status = "guard" }
 "Parsek.ScienceHoldingsTracker::OnCrewOnEva(GameEvents/FromToAction`2<Part,Part>)" = { events = ["onCrewOnEva"], status = "guard" }
