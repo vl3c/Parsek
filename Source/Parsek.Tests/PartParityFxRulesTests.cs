@@ -749,9 +749,9 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_TheSampleLoopIdlesBetweenRounds()
         {
-            string capture = System.IO.File.ReadAllText(System.IO.Path.Combine(
+            string capture = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
-                "Source", "Parsek", "TestCommands", "PartParityFxDriver.Capture.cs"));
+                "Source", "Parsek", "TestCommands", "PartParityFxDriver.Capture.cs")));
             Assert.Contains("PartParityFxRules.IdleFramesAfterRound(i / PartParityFxRules.Views.Length)", capture);
         }
 

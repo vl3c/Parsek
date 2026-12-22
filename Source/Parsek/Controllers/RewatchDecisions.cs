@@ -646,11 +646,15 @@ namespace Parsek
 
         /// <summary>
         /// The mission clock from the root's launch: <c>T-0:10</c> on the pad, <c>T+1:23</c>,
-        /// <c>T+1:02:03</c>, <c>T+3d 1:02:03</c> (days of <paramref name="secondsPerDay"/>, the
-        /// player's Kerbin or Earth calendar). Whole seconds; the last second before the launch
-        /// reads T-0:01, the launch T+0:00.
+        /// <c>T+1:02:03</c>, <c>T+3d 1:02:03</c>, <c>T+2y 371d 1:02:03</c>, in the units of the
+        /// game's calendar (the Profile's Time column splits them the same way). Whole seconds;
+        /// the last second before the launch reads T-0:01, the launch T+0:00.
         /// </summary>
-        internal static string FormatMissionClock(double elapsedSeconds, int secondsPerDay)
+        internal static string FormatMissionClock(double elapsedSeconds)
+            => FormatMissionClock(elapsedSeconds, ParsekTimeFormat.Calendar);
+
+        /// <summary>The same clock on a given calendar. Pure.</summary>
+        internal static string FormatMissionClock(double elapsedSeconds, GameCalendar calendar)
         {
             if (double.IsNaN(elapsedSeconds) || double.IsInfinity(elapsedSeconds))
                 return "T+?";
@@ -661,16 +665,11 @@ namespace Parsek
             long s = (long)mag;
             if (s == 0)
                 before = false;
-            long day = secondsPerDay > 0 ? secondsPerDay : 21600;
-            long days = s / day;
-            long rem = s % day;
-            long h = rem / 3600;
-            long m = (rem % 3600) / 60;
-            long sec = rem % 60;
+            string prefix = ElapsedCalendar.Prefix(s, calendar, out long h, out long m, out long sec);
             var ic = CultureInfo.InvariantCulture;
             string body;
-            if (days > 0)
-                body = days.ToString(ic) + "d " + h.ToString(ic) + ":" + m.ToString("00", ic) + ":" + sec.ToString("00", ic);
+            if (prefix.Length > 0)
+                body = prefix + h.ToString(ic) + ":" + m.ToString("00", ic) + ":" + sec.ToString("00", ic);
             else if (h > 0)
                 body = h.ToString(ic) + ":" + m.ToString("00", ic) + ":" + sec.ToString("00", ic);
             else
@@ -681,8 +680,10 @@ namespace Parsek
         /// <summary>
         /// The rewatch title (design 2): <c>Rewatching: &lt;mission&gt;, &lt;vessel&gt;, T+&lt;time&gt;</c>
         /// on one line when it fits <paramref name="availableWidth"/>, else the mission on the
-        /// first line and the vessel with the clock on the second. An empty mission or vessel
-        /// name is left out with its comma. <paramref name="measure"/> is the label style's width
+        /// first line and the vessel with the clock on the second, else (a long vessel name or a
+        /// clock of years) the vessel and the clock on a line each, so the clock is never wrapped
+        /// out of its line. An empty mission or vessel name is left out with its comma.
+        /// <paramref name="measure"/> is the label style's width
         /// (GUIStyle.CalcSize at draw time; a fake in tests).
         /// </summary>
         internal static string[] BuildOverlayTitleLines(string missionName, string vesselName, string clock,
@@ -695,6 +696,8 @@ namespace Parsek
                 : head + ", " + tail;
             if (string.IsNullOrEmpty(missionName) || measure == null || measure(oneLine) <= availableWidth)
                 return new[] { oneLine };
+            if (!string.IsNullOrEmpty(vesselName) && !string.IsNullOrEmpty(clock) && measure(tail) > availableWidth)
+                return new[] { head, vesselName, clock };
             return new[] { head, tail };
         }
 

@@ -330,6 +330,16 @@ namespace Parsek
                 if (sink.converterLoops == null) sink.converterLoops = new List<ConverterLoopGhostInfo>();
                 sink.converterLoops.AddRange(part.converterLoops);
             }
+            if (part.modSpins != null)
+            {
+                if (sink.modSpins == null) sink.modSpins = new List<ModSpinGhostInfo>();
+                sink.modSpins.AddRange(part.modSpins);
+            }
+            if (part.modClips != null)
+            {
+                if (sink.modClips == null) sink.modClips = new List<ModClipGhostInfo>();
+                sink.modClips.AddRange(part.modClips);
+            }
         }
 
         internal static GhostBuildResult CompleteTimelineGhostBuild(
@@ -1017,9 +1027,8 @@ namespace Parsek
             if (distance > lineMinimumLength)
             {
                 ghostLine.rotation = Quaternion.LookRotation(delta.normalized, partRoot.forward);
-                // prefab.scaleFactor is the stock prefab value (typically rescaleFactor, default
-                // 1.25). Mods like TweakScale may change scaleFactor on the live part, but the
-                // prefab retains the original value — acceptable for ghost visuals.
+                // scaleFactor undoes the model's own rescaleFactor and nothing else, so a resized
+                // part's line comes out as long as stock draws the live one (GhostPartScale).
                 ghostLine.localScale = new Vector3(
                     ghostLine.localScale.x,
                     ghostLine.localScale.y,
@@ -1211,6 +1220,15 @@ namespace Parsek
             modelNode.transform.localPosition = modelRoot.localPosition;
             modelNode.transform.localRotation = modelRoot.localRotation;
             modelNode.transform.localScale = modelRoot.localScale;
+            // Before anything below reads the node's scale (the strut end, canopy samples, effects).
+            GhostPartScaleResult partSize = GhostPartScale.Resolve(partNode);
+            ApplyPartScale(modelNode.transform, partSize, partName, persistentId);
+            if (partSize.Status == GhostPartScaleStatus.Applied)
+            {
+                if (appliedSkin == null)
+                    appliedSkin = new GhostAppliedSkin();
+                appliedSkin.partScale = partSize.Factor;
+            }
             // (The per-part "[DIAG] part ... localRot/localPos/localScale" line that used to sit here is folded
             //  into the single part_summary_ line above - same facts, one line per part instead of two.)
             cloneMap[modelRoot] = modelNode.transform;
@@ -1342,6 +1360,7 @@ namespace Parsek
                 added = true;
 
             ApplyB9TransformModifiers(b9Selections, modelRoot, cloneMap, partName, persistentId);
+            ApplyB9MaterialRules(b9Selections, modelRoot, cloneMap, partName, persistentId);
 
             LogPartCloneSummary(meshCount, skinnedCloned, partName, persistentId,
                 nullMeshSkipped, damagedSkipped, depthMaskSkipped);
@@ -1434,12 +1453,12 @@ namespace Parsek
             // selectedVariantGameObjects is null when no variant rules exist or when
             // the base-implicit variant is selected (prefab defaults, no geometry toggling).
             engineInfos = EngineFxBuilder.TryBuildEngineFX(prefab, persistentId, partName, modelRoot,
-                modelNode.transform, cloneMap, selectedVariantGameObjects);
+                modelNode.transform, cloneMap, selectedVariantGameObjects, partSize);
             GhostFxFingerprint.LogEngineInfos(partName, engineInfos);
 
             // Detect RCS parts and clone FX particle systems
             rcsInfos = TryBuildRcsFX(prefab, persistentId, partName, modelRoot,
-                modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects);
+                modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize);
             GhostFxFingerprint.LogRcsInfos(partName, rcsInfos);
 
             string ladderAnimName;
@@ -1452,6 +1471,9 @@ namespace Parsek
             string standaloneAnimateGenericAnimName;
             bool hasStandaloneAnimateGenericDeploy = TryGetStandaloneAnimateGenericDeployAnimation(
                 prefab, out standaloneAnimateGenericAnimName);
+            // The recorder writes no event for it where a mod's own deploy module poses the part.
+            if (hasStandaloneAnimateGenericDeploy && ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Deploy))
+                hasStandaloneAnimateGenericDeploy = false;
             string animateHeatAnimName;
             bool hasAnimateHeat = TryGetAnimateHeatAnimation(
                 prefab, out animateHeatAnimName);
@@ -1500,12 +1522,13 @@ namespace Parsek
                     hasRobotArmScannerDeploy,
                     hasRoboticModules);
 
-            if (needsFullHierarchy)
+            bool hasModPartModules = HasModPartVisualModule(prefab);
+            if (needsFullHierarchy || hasModPartModules)
                 EnsureFullModelHierarchy(modelRoot, modelNode.transform, cloneMap, partName);
 
             if (hasRoboticModules)
                 roboticInfos = TryBuildRoboticInfos(
-                    prefab, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
+                    prefab, persistentId, partName, modelRoot, modelNode.transform, cloneMap, partSize.Factor);
 
             // S3: discovered right after the robotic family and against the SAME resolved
             // hierarchy — needsFullHierarchy above already covers control surfaces and deployable
@@ -1522,6 +1545,13 @@ namespace Parsek
                 hasAeroSurfaceDeploy, aeroSurfaceConfig,
                 hasControlSurfaceDeploy, controlSurfaceConfig,
                 hasRobotArmScannerDeploy, robotArmScannerAnimCandidates);
+            if (hasModPartModules)
+            {
+                BuildModPartSpins(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform,
+                    cloneMap, deployableInfo, ref synthesizedMotionInfos);
+                PoseAdjustableLegs(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
+                heatInfo = TryBuildModPartGlow(prefab, modelNode.transform, partName, persistentId);
+            }
 
             // Detect ModuleAnimateHeat / FXModuleAnimateThrottle / FXModuleAnimateRCS visual states
             if (hasAnyHeatAnim)
@@ -1533,7 +1563,7 @@ namespace Parsek
 
             // Detect light parts and clone Light components for ghost playback
             lightInfo = BuildLightGhostInfo(prefab, partNode, modelRoot, modelNode.transform, cloneMap,
-                persistentId, partName, raiseLightVisualOnly);
+                persistentId, partName, raiseLightVisualOnly, partSize);
 
             // Detect ModuleColorChanger: cabin lights (Pattern A) and heat shield char (Pattern B)
             // The prefab's own PART config is passed alongside the snapshot node because every
@@ -1544,6 +1574,13 @@ namespace Parsek
             colorChangerInfos = BuildColorChangerInfos(
                 partNode, prefab.partInfo?.partConfig, modelNode.transform, persistentId, partName,
                 ThrottleDrivenModuleIds(throttleGlowDrivers));
+            if (hasModPartModules)
+            {
+                AppendModPartLight(prefab, modelRoot, modelNode.transform, cloneMap,
+                    persistentId, partName, ref colorChangerInfos);
+                AppendModPartLamps(prefab, modelRoot, modelNode.transform, cloneMap,
+                    persistentId, partName, ref colorChangerInfos, ref lightInfo);
+            }
 
             // Material / active-state clips the live part holds at rest (the ion engine's glow,
             // ReStock's scanner screen): written after the heat, light and colour-changer infos
@@ -1560,6 +1597,14 @@ namespace Parsek
             // power. After the rest-state write, whose material clones it reuses.
             BuildNozzleGlows(prefab, partNode, modelRoot, modelNode.transform, cloneMap,
                 ref heatInfo, lightInfo, colorChangerInfos, throttleGlowDrivers, persistentId, partName);
+
+            ApplyResourceLamps(prefab.partInfo?.partConfig, partNode, modelNode.transform, persistentId, partName);
+
+            // A mod module's other clips and hidden objects, after everything whose material clones
+            // they reuse.
+            if (hasModPartModules)
+                BuildModPartClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
+                    partName, deployableInfo, heatInfo, lightInfo, colorChangerInfos, ref synthesizedMotionInfos);
 
             // Procedural fairings: stock-built panel shell + stock truss / cap visibility rule
             fairingInfo = BuildFairingVisual(partNode, prefab, modelNode.transform, persistentId, partName, dressing);

@@ -596,7 +596,7 @@ namespace Parsek.Tests
             parts.AddRange(relativeParts);
             string path = Path.Combine(parts.ToArray());
             Assert.True(File.Exists(path), $"source not found at {path}");
-            return ParsekFlightSourceFiles.ReadText(path);
+            return SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(path));
         }
 
         private static string ReadAutoDiscardCoreBody()
@@ -637,7 +637,7 @@ namespace Parsek.Tests
             int reap = body.IndexOf("DiscardSidecarReap.ReapDiscardedTreeSidecars(",
                 StringComparison.Ordinal);
             Assert.True(reap > 0, "reap call not found in AutoDiscardActiveTreeCore");
-            Assert.True(nulling < reap, "the reap must run after the activeTree teardown");
+            Assert.True(nulling >= 0 && nulling < reap, "the reap must run after the activeTree teardown");
         }
 
         // Fails if: the core stops sampling the mandatory load-shape gate. Without it a
@@ -759,7 +759,7 @@ namespace Parsek.Tests
             var optOutFiles = new List<string>();
             foreach (string path in EnumerateModSources())
             {
-                if (Regex.IsMatch(ParsekFlightSourceFiles.ReadText(path), @"reapSidecars:\s*false"))
+                if (Regex.IsMatch(SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(path)), @"reapSidecars:\s*false"))
                     optOutFiles.Add(Path.GetFileName(path));
             }
             Assert.Equal(new[] { "ParsekTestCommandAddon.cs" }, optOutFiles.ToArray());

@@ -226,3 +226,178 @@ version = "1.4.10.1"
 downloadUrl = "https://github.com/ChrisViral/RealChute/releases/download/v1.4.10.1/RealChute_v1.4.10.1.zip"
 sha256 = "8204d2f98e2e73a9f525b4b613f211be9e329cb4a89d0259557859f1f0292070"
 gamedataFolders = ["RealChute"]
+
+[outerplanetsmod]
+# Outer Planets Mod 2.2.12 (Poodmund), the planet pack the owner asked Parsek to support
+# first (2026-12-21, todo PLANET-MOD-SUPPORT-PRIORITY): Sarnus, Urlum, Neidon and Plock with
+# their moons, and Eeloo moved into orbit around Sarnus. Installed by the modded-planets
+# profile only. Downloaded and hashed on the owner's PC 2026-12-21 (121364661 bytes); the
+# digest matches CKAN's recorded hash. The one zip carries TWO GameData folders, both
+# installed: OPM (the mod) and CTTP (the Community Terrain Texture Pack its terrain reads,
+# bundled, so it is not pinned on its own). Its OptionalMods/ holds ribbons for Final
+# Frontier (GameData/Nereid), left out. It needs ModuleManager and Kopernicus,
+# both dev-sourced on the profile (with ModularFlightIntegrator).
+mode = "release"
+kind = "gamedata-mod"
+version = "2.2.12"
+downloadUrl = "https://github.com/Poodmund/Outer-Planets-Mod/releases/download/2.2.12/Outer-Planets-Mod-2.2.12.zip"
+sha256 = "092805fb869c9984e7c469b7a3fc432fff4e07f2e6d44615e49c4523afac561e"
+gamedataFolders = ["OPM", "CTTP"]
+
+[kronometer]
+# Kronometer 1.12.0.2 (linuxgurugamer's build, the newest CKAN lists for 1.12), the calendar mod
+# planet packs use; installed by the modded-planets profile only so a lane can show that Parsek
+# counts time as the game does (todo PLANET-MOD-SUPPORT-PRIORITY, calendar mods). Downloaded and
+# hashed on the owner's PC 2026-12-22 (16097 bytes); the digest matches CKAN's recorded hash. It
+# needs Kopernicus, dev-sourced on the profile. Its shipped Settings.cfg names no day or year
+# length, so it replaces the game's formatter but keeps stock's lengths; the in-game cell starts it
+# again on other lengths (ModdedCalendarInGameTests).
+mode = "release"
+kind = "gamedata-mod"
+version = "1.12.0.2"
+downloadUrl = "https://github.com/linuxgurugamer/Kronometer/releases/download/1.12.0.2/Kronometer-1.12.0-1.12.0.2.zip"
+sha256 = "f9a18d3744cc52474029ad663a212ce038486e01ace66bb97842d49aaf8a96df"
+gamedataFolders = ["Kronometer"]
+
+# ---------------------------------------------------------------------------
+# The part mods of the modded-parts profile (owner request 2026-12-21, todo
+# PART-MOD-SUPPORT-PRIORITY). Every zip below was downloaded and hashed on the owner's PC on
+# 2026-12-21 and its digest matches CKAN's recorded hash. They bundle each other's shared
+# folders (and older copies of B9PartSwitch and ModuleManager, which the profile takes from
+# the dev install), so each folder is declared by ONE pin; provlib.pinned_mod_conflicts
+# refuses a profile where two pins, or a pin and a dev-sourced mod, claim the same name.
+# ---------------------------------------------------------------------------
+
+[tweakscale_rescaled]
+# TweakScale Rescaled 3.3.2.1 (JonnyOThan), one of the two maintained TweakScale versions.
+# The other one (TweakScale by Lisias, 2.4.8.9) installs the same GameData/TweakScale folder
+# and the same module name, so the two can never share an install; this is the one the
+# modded-parts profile plays (the Lisias build and the KSP-Recall it needs are not pinned).
+# 999_Scale_Redist.dll is a bare DLL that sits directly in GameData.
+# 168563 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.3.2.1"
+downloadUrl = "https://github.com/JonnyOThan/TweakScale/releases/download/3.3.2.1/TweakScale-3.3.2.1.zip"
+sha256 = "669199d6ec88eab5335ee96fc0066c6ac035edc332e079c627c636078847d38d"
+gamedataFolders = ["TweakScale", "TSSafetyNet", "999_Scale_Redist.dll"]
+
+[stationpartsexpansionredux]
+# Station Parts Expansion Redux 2.0.11 (Nertea): inflatable habitats, centrifuges, domes and
+# levelling base parts. The largest pinned zip.
+# 444626585 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.11"
+downloadUrl = "https://github.com/post-kerbin-mining-corporation/StationPartsExpansionRedux/releases/download/2.0.11/StationPartsExpansionRedux_2_0_11.zip"
+sha256 = "280645b70c3a93dd62ec8874608904e16fc5e2a3309452a096f1a88b103962c3"
+gamedataFolders = ["StationPartsExpansionRedux"]
+
+[systemheat]
+# SystemHeat 0.9.1 (Nertea), required by Near Future Electrical. Near Future Electrical's zip
+# bundles an older copy, which its pin leaves out: this pin is the one owner of the folder.
+# 1230915 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.9.1"
+downloadUrl = "https://github.com/KSPModStewards/SystemHeat/releases/download/0.9.1/SystemHeat-0.9.1.zip"
+sha256 = "0f1698b53664dc77ec4d8f63e34c6aa9249432955a652e987d5031145a7a878d"
+gamedataFolders = ["SystemHeat"]
+
+[nearfutureelectrical]
+# Near Future Electrical 2.0.1 (Nertea): reactors, capacitors, batteries. This pin also owns
+# the shared CommunityResourcePack and DynamicBatteryStorage folders its zip bundles; its
+# bundled SystemHeat stays in the zip ([systemheat] installs 0.9.1).
+# 31239619 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.1"
+downloadUrl = "https://github.com/post-kerbin-mining-corporation/NearFutureElectrical/releases/download/2.0.1/NearFutureElectrical_2_0_1.zip"
+sha256 = "f57098df49448d130b1500a8f0eeae4117cfc3510796b1d1a44e16a7466a5aa1"
+gamedataFolders = ["NearFutureElectrical", "CommunityResourcePack", "DynamicBatteryStorage"]
+
+[nearfuturesolar]
+# Near Future Solar 1.3.3 (Nertea): solar panels, two of them curved.
+# 25618816 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.3.3"
+downloadUrl = "https://github.com/post-kerbin-mining-corporation/NearFutureSolar/releases/download/1.3.3/NearFutureSolar_1_3_3.zip"
+sha256 = "4dab8ed0b69bad969a75e89668a95ddc912b7618c7de5f6e87fe570adba6c4df"
+gamedataFolders = ["NearFutureSolar"]
+
+[nearfuturepropulsion]
+# Near Future Propulsion 1.3.6 (Nertea): electric engines and RCS.
+# 35979770 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.3.6"
+downloadUrl = "https://github.com/post-kerbin-mining-corporation/NearFuturePropulsion/releases/download/1.3.6/NearFuturePropulsion_1_3_6.zip"
+sha256 = "fa2248d698032dbcebce31a00cdd23833950ba378485369b569bcebc033763f8"
+gamedataFolders = ["NearFuturePropulsion"]
+
+[nearfuturespacecraft]
+# Near Future Spacecraft 1.4.6 (Nertea): pods, service modules and orbital engines, with the
+# cabin prop pack NearFutureProps its interiors use.
+# 94037073 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.4.6"
+downloadUrl = "https://github.com/post-kerbin-mining-corporation/NearFutureSpacecraft/releases/download/1.4.6/Near_Future_Spacecraft-1.4.6.zip"
+sha256 = "d187b4cca119d7e6a1e8afa37e1644c4ea529d51c3672241e5b697a487afaa5c"
+gamedataFolders = ["NearFutureSpacecraft", "NearFutureProps"]
+
+[nearfutureconstruction]
+# Near Future Construction 1.3.3 (Nertea): trusses, adapters and docking parts.
+# 34890085 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.3.3"
+downloadUrl = "https://github.com/post-kerbin-mining-corporation/NearFutureConstruction/releases/download/1.3.3/NearFutureConstruction_1_3_3.zip"
+sha256 = "306bbfabe7aaa93bfc35b99c2a997bf9c45f6b268cacc8fdb862f7b224b789c2"
+gamedataFolders = ["NearFutureConstruction"]
+
+[nearfuturelaunchvehicles]
+# Near Future Launch Vehicles 2.2.2 (Nertea): 5 m and 7.5 m tanks and engines. This pin also
+# owns the shared DeployableEngines plugin folder, which Near Future Aeronautics' engines use.
+# 131286124 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.2.2"
+downloadUrl = "https://github.com/post-kerbin-mining-corporation/NearFutureLaunchVehicles/releases/download/2.2.2/Near_Future_Launch_Vehicles-2.2.2.zip"
+sha256 = "c1787124ba17e9aa04d0a33cd328f4bab893d29b30c2f2dff0ad7037cf481894"
+gamedataFolders = ["NearFutureLaunchVehicles", "DeployableEngines"]
+
+[nearfutureaeronautics]
+# Near Future Aeronautics 2.1.2 (Nertea): lift fans, propellers and jet engines, with the
+# KerbalActuators plugin (folder WildBlueIndustries) that spins the propellers.
+# 40888324 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.1.2"
+downloadUrl = "https://github.com/post-kerbin-mining-corporation/NearFutureAeronautics/releases/download/2.1.2/NearFutureAeronautics_2_1_2.zip"
+sha256 = "af96cbe643a2039819eb0a650ff55f972869fa20548d34450631114c954fbc24"
+gamedataFolders = ["NearFutureAeronautics", "WildBlueIndustries"]
+
+[nearfutureexploration]
+# Near Future Exploration 1.1.3 (Nertea): probe cores, buses and antennas with reflectors.
+# 42382741 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.1.3"
+downloadUrl = "https://github.com/post-kerbin-mining-corporation/NearFutureExploration/releases/download/1.1.3/NearFutureExploration_1_1_3.zip"
+sha256 = "b4560cbeb7b9e2695bde45f5e27b193af066a82f155857e85948d2ffb60a03b1"
+gamedataFolders = ["NearFutureExploration"]
+
+[dmagicorbitalscience]
+# DMagic Orbital Science 1.4.3 (DMagic): science parts that unfold, turn and glow on the mod's
+# own modules (todo DMAGIC-SCIENCE-REPLAY). Needs ModuleManager only. Code BSD-3-Clause, assets
+# CC-BY-NC-SA-4.0, so its files are never committed here. CKAN marks it as conflicting with
+# ForScience; its soil moisture sensor is reported to crash the VAB with KSPCommunityFixes 1.41.x.
+# 15976171 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.4.3"
+downloadUrl = "https://github.com/DMagic1/Orbital-Science/releases/download/1.4.3/DMagic_Orbital_Science-1.4.3.zip"
+sha256 = "a648deee718e84cab673f8b9b8db0a65f90aeceeaa9954f40de0da0eebbadbe9"
+gamedataFolders = ["DMagicOrbitalScience"]

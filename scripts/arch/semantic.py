@@ -265,8 +265,8 @@ def classify_edges(model, parsed, source_root, text_edges, il_edges):
         for rel_path in entry["files"]:
             if rel_path not in cache:
                 text = (source_root / rel_path).read_text(encoding="utf-8-sig", errors="replace")
-                stripped = archview.strip_comments_and_strings(text)
-                cache[rel_path] = (stripped, archview.type_declarations(stripped))
+                stripped, _drops, declarations = archview.scan_source(text)
+                cache[rel_path] = (stripped, declarations)
             stripped, declarations = cache[rel_path]
             for ident, rows in type_occurrences(stripped, declarations, type_name, wanted).items():
                 occurrences[type_name][ident].extend(rows)
@@ -353,6 +353,22 @@ def build(model, il_text, source_root, parsed=None):
         "forwarderCalls": ilgraph.forwarder_calls(parsed, names),
         "forwarderEdges": forwarder_edges(raw, semantic),
     }
+
+
+def real_tree(dll, source_root, modules):
+    """(text model without member sizes, build result without its `parsed`) for a built
+    assembly and its source tree, through the job cache: the compiled-IL suite and the
+    metrics row read the same pair."""
+    import jobcache  # noqa: PLC0415
+
+    def measured():
+        rules, tooling, _forbidden, _allowed = archview.load_rules(modules)
+        model = archview.build_model(source_root, rules, tooling, measure_sizes=False)
+        result = build(model, None, source_root, parsed=ilgraph.load_parsed(dll))
+        del result["parsed"]  # large, and load_parsed holds it
+        return model, result
+
+    return jobcache.cached("semantic", dll, source_root, modules, measured)
 
 
 def ratchet_residue(measured):

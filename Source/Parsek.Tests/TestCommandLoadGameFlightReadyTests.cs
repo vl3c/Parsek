@@ -137,7 +137,7 @@ namespace Parsek.Tests
             string path = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "TestCommands", "ParsekTestCommandAddon.cs"));
-            string src = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            string src = SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
             Assert.Contains("GameEvents.onFlightReady.Add(OnSeamFlightReady)", src);
             Assert.Contains("GameEvents.onFlightReady.Remove(OnSeamFlightReady)", src);
             int reset = src.IndexOf("loadSeamFlightReadyObserved = false;", StringComparison.Ordinal);

@@ -131,7 +131,7 @@ required = [
   "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='MINE16 Ore Run' status=Paused ",
   # The mining start: T is the first harvest window's opening, about UT 630.
   "RouteAnalysis trim eligible harvestStart window=[^ \\r\\n]+ spanStartUT=(?:59[0-9]|6[0-9]{2})\\.[0-9]+ body=Kerbin contributing=[1-9][0-9]* needed=\\[[^\\]\\r\\n]*Ore[^\\]\\r\\n]*\\] ",
-  "Trim applied: route=[0-9a-f]{8} old=\\[start=Default\\] new=\\[start=Harvest\\] oldSpan=[0-9.E+-]+\\.\\.[0-9.E+-]+ newSpan=(?:59[0-9]|6[0-9]{2})\\.[0-9]+\\.\\.[0-9.E+-]+ transit=1[5-9][0-9]{2}\\.[0-9]+ interval=[0-9.E+-]+ cadence=1 stops=1->1 adoptionsKept=0 adoptionsDropped=0 status=Paused",
+  "Trim applied: route=[0-9a-f]{8} old=\\[start=Default\\] new=\\[start=Harvest\\] oldSpan=[0-9.E+-]+\\.\\.[0-9.E+-]+ newSpan=(?:59[0-9]|6[0-9]{2})\\.[0-9]+\\.\\.[0-9.E+-]+ transit=1[5-9][0-9]{2}\\.[0-9]+ interval=[0-9.E+-]+ cadence=1 stops=1->1 adoptionsKept=0 adoptionsDropped=0 holdCleared=none status=Paused",
   "Added event: type=RouteTrimmed route=[0-9a-f]{8} cycle=\\(none\\) ut=[0-9.E+-]+ total=[0-9]+",
   "routecommand complete action=trim route=[^ \\r\\n]+ name='MINE16 Ore Run' match=name start=mining end=[0-9]+ spanStartUT=(?:59[0-9]|6[0-9]{2})\\.[0-9]+ spanEndUT=[0-9.E+-]+ stops=1 transit=1[5-9][0-9]{2}\\.[0-9]+",
   # The whole witnessed harvest is delivered (mined after the start, R2), uncapped.

@@ -528,15 +528,16 @@ namespace Parsek
             return (body ?? "(none)") + "|" + (recordingBody ?? "none");
         }
 
-        /// <summary>m:ss (or h:mm:ss) of game seconds, invariant.</summary>
+        /// <summary>m:ss (or h:mm:ss, hours unbounded) of game seconds on the game's calendar, invariant.</summary>
         internal static string FormatMinutesSeconds(double seconds)
         {
             if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0.0)
                 seconds = 0.0;
             long s = (long)Math.Floor(seconds);
-            long h = s / 3600;
-            long m = (s % 3600) / 60;
-            long sec = s % 60;
+            GameCalendar cal = ParsekTimeFormat.Calendar;
+            long h = s / cal.Hour;
+            long m = (s % cal.Hour) / cal.Minute;
+            long sec = (s % cal.Hour) % cal.Minute;
             CultureInfo ic = CultureInfo.InvariantCulture;
             return h > 0
                 ? string.Format(ic, "{0}:{1:00}:{2:00}", h, m, sec)

@@ -169,7 +169,7 @@ namespace Parsek.Tests
 
             Assert.False(suppressed);
             Assert.Equal("", reason);
-            Assert.DoesNotContain(logLines, l => l.Contains("Terminated chain spawn suppressed"));
+            Assert.DoesNotContain(logLines, l => l.Contains("spawn suppressed"));
 
             tipRec.TerminalStateValue = TerminalState.Destroyed;
             tipRec.VesselSnapshot = new ConfigNode("VESSEL");
@@ -244,7 +244,7 @@ namespace Parsek.Tests
             Assert.False(suppressed);
             Assert.Equal("", reason);
             Assert.DoesNotContain(logLines, l =>
-                l.Contains("Terminated chain spawn suppressed")
+                l.Contains("spawn suppressed")
                 && l.Contains("rec=later-same-pid"));
         }
 

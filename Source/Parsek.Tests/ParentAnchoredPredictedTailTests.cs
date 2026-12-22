@@ -525,8 +525,8 @@ namespace Parsek.Tests
             // and the explosion follows the endpoint pose.
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string source = System.IO.File.ReadAllText(System.IO.Path.Combine(
-                root, "Source", "Parsek", "Ghost", "GhostPlaybackEngine.Completion.cs"));
+            string source = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "Ghost", "GhostPlaybackEngine.Completion.cs")));
             int start = source.IndexOf("private void HandlePastEndGhost(", StringComparison.Ordinal);
             int pose = source.IndexOf("PositionGhostAtRecordingEndpoint(i, traj, state);", start, StringComparison.Ordinal);
             int retired = source.IndexOf("if (endpointRetired)", pose, StringComparison.Ordinal);
@@ -572,8 +572,8 @@ namespace Parsek.Tests
             // Source gate (live-only path): the line is a witness of a drawn frame.
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string source = System.IO.File.ReadAllText(System.IO.Path.Combine(
-                root, "Source", "Parsek", "Ghost", "GhostPlaybackEngine.InRangeRender.cs"));
+            string source = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "Ghost", "GhostPlaybackEngine.InRangeRender.cs")));
             int post = source.IndexOf("ApplyNonRetiredPostPosition(\r\n", StringComparison.Ordinal);
             if (post < 0)
                 post = source.IndexOf("ApplyNonRetiredPostPosition(\n", StringComparison.Ordinal);

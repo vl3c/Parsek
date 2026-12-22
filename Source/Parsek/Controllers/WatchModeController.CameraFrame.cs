@@ -146,13 +146,32 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The view an automatic mode change keeps: the direction the camera's angles give in the
+        /// frame stock last read. The camera's own place is no guide with the map open (stock parks
+        /// it) or in the frame of a segment hand-over (the re-target turned the pivot by the two
+        /// targets' rotations until stock writes it again).
+        /// </summary>
+        private bool TryReadNearHeldViewDirection(FlightCamera cam, out Vector3 direction)
+        {
+            direction = Vector3.zero;
+            if (!nearFrameHoldActive || cam.mode != FlightCamera.Modes.AUTO)
+                return false;
+            direction = FarWatchCameraCarry.ViewBeforeModeChange(true, Vector3.zero,
+                FlightGlobals.GetFoR(cam.autoMode == FlightCamera.Modes.ORBITAL ? FoRModes.OBT_ABS : FoRModes.SRF_NORTH),
+                cam.camPitch, cam.camHdg);
+            return true;
+        }
+
+        /// <summary>
         /// After a watch camera mode change (V, or stock's rule on the ghost) in a near watch: the
         /// frame of the new mode is applied at once with no frame blend; a mode the player had used
         /// eases from the view on screen (<paramref name="viewOffset"/>, read before the change) to
         /// the angles just restored for it, one used for the first time keeps the view on screen.
+        /// With <paramref name="carryView"/> (an automatic change) the view on screen is kept
+        /// whatever was saved; only the part outside stock's pitch range eases.
         /// </summary>
         private void PlaceNearWatchViewAfterModeChange(bool remembered, bool hasViewOffset, Vector3 viewOffset,
-            WatchCameraMode fromMode, string context)
+            WatchCameraMode fromMode, string context, bool carryView = false)
         {
             if (!nearFrameHoldActive || (host != null && host.IsFarWatchRunningForWatch))
                 return;
@@ -179,11 +198,17 @@ namespace Parsek
             else
             {
                 applied = WriteNearWatchViewInHeldFrame(cam, viewOffset, out p, out h);
+                float inRange = FarWatchCameraCarry.ClampPitchRad(p, cam.minPitch, cam.maxPitch);
+                if (carryView && applied && inRange != p)
+                {
+                    p = cam.camPitch = inRange;
+                    eased = TryStartNearModeEase(cam, viewOffset, fromMode, context);
+                }
             }
             ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
                 "Watch camera frame follows the mode: context={0} mode={1} autoMode={2}>{3} view={4} pitch={5:F1} hdg={6:F1} applied={7} eased={8}",
                 context, currentCameraMode, before, held,
-                remembered ? "remembered" : (hasViewOffset ? "on-screen" : "as-is"),
+                remembered ? "remembered" : (!hasViewOffset ? "as-is" : (carryView ? "carried" : "on-screen")),
                 p * Mathf.Rad2Deg, h * Mathf.Rad2Deg, applied, eased));
         }
 
@@ -206,6 +231,7 @@ namespace Parsek
             nearModeEase = WatchCameraModeEase.Start(RealtimeNow(), WatchCameraModeEase.EaseSeconds(sharpness),
                 fromMode, currentCameraMode, startPitch, startHdg, endPitch, endHdg, context);
             nearModeEaseTarget = cam.Target;
+            WatchCameraModeEase.HoldPitchRange(ref nearModeEase, cam);
             cam.camPitch = startPitch;
             cam.camHdg = startHdg;
             ParsekLog.Info("CameraFollow", WatchCameraModeEase.FormatStartLine(nearModeEase, sharpness, false));
@@ -251,10 +277,12 @@ namespace Parsek
             float now = RealtimeNow();
             float p, h;
             bool done = WatchCameraModeEase.Tick(ref nearModeEase, now, out p, out h);
+            WatchCameraModeEase.HoldPitchRange(ref nearModeEase, cam);
             cam.camPitch = p;
             cam.camHdg = h;
             if (done)
             {
+                WatchCameraModeEase.ReleasePitchRange(ref nearModeEase);
                 nearModeEaseTarget = null;
                 ParsekLog.Verbose("CameraFollow", WatchCameraModeEase.FormatDoneLine(nearModeEase, now, false));
             }
@@ -312,6 +340,7 @@ namespace Parsek
             if (!nearModeEase.Active)
                 return;
             nearModeEase.Active = false;
+            WatchCameraModeEase.ReleasePitchRange(ref nearModeEase);
             nearModeEaseTarget = null;
             if (log)
                 ParsekLog.Info("CameraFollow", WatchCameraModeEase.FormatStoppedLine(nearModeEase, RealtimeNow(), reason, false));

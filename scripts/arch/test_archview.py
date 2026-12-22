@@ -12,6 +12,7 @@ has no git history (a tarball or shallow clone).
 
 import contextlib
 import datetime
+import functools
 import io
 import json
 import pathlib
@@ -2375,6 +2376,15 @@ class HistoryWindowDateTests(unittest.TestCase):
         self.assertEqual(files["Beta.cs"]["90d"]["commits"], 0)
 
 
+@functools.lru_cache(maxsize=None)
+def real_tree():
+    """(model, history, growth) of the real tree and repository, read once per process
+    for the two real-tree classes below (read-only)."""
+    rules, tooling, _forbidden, _allowed = archview.load_rules(archview.DEFAULT_MODULES)
+    model = archview.build_model(REAL_SOURCE, rules, tooling)
+    return (model, *archview.read_history(archview.REPO_ROOT, model, rules))
+
+
 @unittest.skipUnless((REPO_ROOT / ".git").exists(), "no git checkout")
 class RealHistorySmokeTests(unittest.TestCase):
     """The real repository's history, read the way the Atlas reads it. Skips
@@ -2382,9 +2392,7 @@ class RealHistorySmokeTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        rules, tooling, _forbidden, _allowed = archview.load_rules(archview.DEFAULT_MODULES)
-        cls.model = archview.build_model(REAL_SOURCE, rules, tooling)
-        cls.history, cls.growth = archview.read_history(archview.REPO_ROOT, cls.model, rules)
+        cls.model, cls.history, cls.growth = real_tree()
 
     def setUp(self):
         if not self.history.get("measured"):
@@ -4017,11 +4025,9 @@ RATCHET_CUT_ORDER = [
 class RealTreeSmokeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        rules, tooling, _forbidden, _allowed = archview.load_rules(archview.DEFAULT_MODULES)
-        cls.model = archview.build_model(REAL_SOURCE, rules, tooling)
+        cls.model, cls.history, growth = real_tree()
         cls.by_name = {module["name"]: module for module in cls.model["modules"]}
         cls.types = {entry["name"]: entry for entry in cls.model["types"]}
-        cls.history, growth = archview.read_history(archview.REPO_ROOT, cls.model, rules)
         cls.has_history = cls.history["commits"] > 0
         cls.sizes = archview.size_report(
             cls.model, cls.history, growth, archview.load_size_settings(archview.DEFAULT_MODULES)
@@ -4287,14 +4293,25 @@ class RealTreeSmokeTests(unittest.TestCase):
         # ParsekUI's window helpers and the log-table window holds one: one more. The ghost
         # map vessel service (GhostMapVessels, P3-04) reads GhostMapPresence for the conic
         # icon mode (GhostConicDrawIcons), so it and ForeignLaneGhostRefusal, which asks it
-        # for a pid's owner, join: two more. 491. It must not read VesselNameStore: that one
+        # for a pid's owner, join: two more. It must not read VesselNameStore: that one
         # reference takes the semantic residue (test_semantic) from 123 to 192.
+        # The mod part module poll (ModPartModulePoll, MOD-PART-MODULE-REPLAY), which calls the
+        # recorder's transition checks and which both recorders and the seeder call, joins: 489.
+        # The ladder's extra laps (C3 step 4): StationLadderCoast is read from the loop builder's
+        # phasing run and carried by StationLadderInput, so both join: 491.
+        # The folded runs of a warp catch-up (sequence step R5): RouteRunTable is part of the
+        # route event it is stored in and RouteEventRows is the log's expanded view of it; the
+        # Route History's CatchUpRuns and StopTotal hold route events while they add up a
+        # catch-up, so all four join: 495.
+        # MissionMemberWindows (the loop span rule the route's stop render asks without naming
+        # the loop builder) reads the ghost logic's member window, so it joins: 496.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [491, 9, 4, 3, 2])
+        # The multiplayer line's three on top of main's eight: 499.
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [499, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4314,14 +4331,20 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The multiplayer branch adds SafeFileId.cs (the id check under every sidecar path)
         # and HomeSpaceCenter.cs (the KSC pad / runway position): 13, then LaunchArea.cs (the
         # launch-area shape test the Ghost and Controllers launch-site rules call): 14.
-        self.assertEqual(self.by_name["Core"]["files"], 14)
+        # PlaybackTrajectoryStyle.cs (the color and label prefix of a trajectory, read by Ghost and
+        # the map displays): 15.
+        # The modded calendars add GameCalendar.cs (the lengths the game counts time in, a pure
+        # value read by Missions, Controllers and UI): 12.
+        self.assertEqual(self.by_name["Core"]["files"], 16)
 
     def test_kernel_files_resolve_to_core(self):
         kernel = [
             "Core/BranchPoint.cs",
             "Core/CameraDroneIdentity.cs",
             "Core/Crc32.cs",
+            "Core/GameCalendar.cs",
             "Core/IPlaybackTrajectory.cs",
+            "Core/PlaybackTrajectoryStyle.cs",
             "Core/VesselLaunchIdentity.cs",
             "Core/VesselSnapshotOps.cs",
             "Core/MilestoneStore.cs",
@@ -4558,10 +4581,17 @@ class RealTreeSmokeTests(unittest.TestCase):
         # is reached from the window set the flight controller builds, so the first cut drops
         # it. GhostMapVessels and ForeignLaneGhostRefusal stay on the uncut side of the first
         # three (491 -> 454, 454 -> 427, 427 -> 405); the scenario is fourth (405 -> 386).
+        # The mod part module poll (ModPartModulePoll) stays on the uncut side of all four, so
+        # each is one more; the extra-laps coast and the ladder input (see above) go with the
+        # ghost playback cut (491 -> 455, 455 -> 426).
+        # The folded catch-up runs' four types (see above) sit on the uncut side of all four
+        # cuts (495 -> 459, 459 -> 430, 430 -> 408, 408 -> 387); MissionMemberWindows goes with
+        # the ghost playback cut (496 -> 460, 460 -> 430).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 491)
-        self.assertEqual(first["sizeAfter"], 454)
+        # Both lines together (2026-12-22): 499 -> 462, 462 -> 432, 432 -> 410, 410 -> 391.
+        self.assertEqual(first["sizeBefore"], 499)
+        self.assertEqual(first["sizeAfter"], 462)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4569,8 +4599,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 454)
-        self.assertEqual(second["sizeAfter"], 427)
+        self.assertEqual(second["sizeBefore"], 462)
+        self.assertEqual(second["sizeAfter"], 432)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
@@ -4600,14 +4630,14 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The Route Trim window (see above) puts the route third (419 -> 399) and the
         # scenario module fourth (399 -> 380).
         self.assertEqual(third["sink"], "Route")
-        self.assertEqual(third["sizeBefore"], 427)
-        self.assertEqual(third["sizeAfter"], 405)
+        self.assertEqual(third["sizeBefore"], 432)
+        self.assertEqual(third["sizeAfter"], 410)
         self.assertEqual(
             third["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "ParsekScenario")
-        self.assertEqual(fourth["sizeBefore"], 405)
-        self.assertEqual(fourth["sizeAfter"], 386)
+        self.assertEqual(fourth["sizeBefore"], 410)
+        self.assertEqual(fourth["sizeAfter"], 391)
         self.assertIn("CommittedListOptimizer", fourth["droppedReferences"])
 
     def test_cut_sequence_halves_the_largest_knot(self):
@@ -4821,7 +4851,7 @@ class RealTreeSmokeTests(unittest.TestCase):
         pattern = re.compile(r"\brecord\s+(?:class\s+|struct\s+)?[A-Z]")
         for rel in archview.iter_source_files(REAL_SOURCE):
             text = (REAL_SOURCE / rel).read_text(encoding="utf-8-sig", errors="replace")
-            stripped = archview.strip_comments_and_strings(text)
+            stripped = archview.scan_source(text)[0]
             self.assertIsNone(pattern.search(stripped), "record declaration in %s" % rel.as_posix())
 
 

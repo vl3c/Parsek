@@ -405,9 +405,10 @@ namespace Parsek
                 countdown.Branch, countdown.Seconds, leg.RunScheduled, warned);
             leg.NextTooltip = LogisticsRoutePresentation.FormatNextTooltip(
                 countdown.Branch, nextUT, leg.RunScheduled, warned, formatDate);
+            double nextTransit = RouteOrchestrator.NextRunTransitSeconds(route, currentUT);
             leg.NextLine = LogisticsRoutePresentation.FormatNextLine(
                 countdown.Branch, nextUT, leg.RunScheduled,
-                route.TransitDuration > 0.0 ? ParsekTimeFormat.FormatDuration(route.TransitDuration) : null,
+                nextTransit > 0.0 ? ParsekTimeFormat.FormatDuration(nextTransit) : null,
                 formatDate);
 
             // The classification is logged once per refresh per route, and at once when
@@ -508,7 +509,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Scans the route event log (<see cref="RouteEventLog.Events"/>) for this route's
+        /// Scans the route event log (<see cref="RouteEventLog.StoredRows"/>) for this route's
         /// <see cref="RouteEventType.RouteCargoDelivered"/> events and reduces them to a
         /// <see cref="LogisticsDeliveryPresentation.RouteDeliverySummary"/> (latest
         /// cycle + cumulative total). Mirrors
@@ -528,7 +529,7 @@ namespace Parsek
             if (string.IsNullOrEmpty(routeId))
                 return LogisticsDeliveryPresentation.SummarizeRouteDeliveries(rows);
 
-            LogisticsFlowPresentation.CollectRows(RouteEventLog.Events, routeId, rows, flowRows);
+            LogisticsFlowPresentation.CollectRows(RouteEventLog.StoredRows, routeId, rows, flowRows);
             return LogisticsDeliveryPresentation.SummarizeRouteDeliveries(rows);
         }
 
@@ -578,7 +579,7 @@ namespace Parsek
 
         /// <summary>
         /// The Route History rows for one route: its events from the route event log
-        /// (<see cref="RouteEventLog.Events"/>, so a run a load back in time retired is
+        /// (<see cref="RouteEventLog.StoredRows"/>, so a run a load back in time retired is
         /// absent) through the pure <see cref="RouteHistoryBuilder"/>, with the origin and
         /// each stop named by its live vessel (the place, never raw coordinates, when the
         /// vessel no longer resolves). Called on open and when
@@ -588,7 +589,7 @@ namespace Parsek
         {
             if (string.IsNullOrEmpty(routeId) || !RouteStore.TryGetRoute(routeId, out Route route) || route == null)
                 return new List<StructureStep>();
-            IReadOnlyList<RouteEvent> els = RouteEventLog.Events;
+            IReadOnlyList<RouteEvent> els = RouteEventLog.StoredRows;
 
             string originVesselName = route.IsKscOrigin || route.IsHarvestOrigin
                 ? null : TryResolveLiveVesselName(route.Origin.VesselPersistentId);
@@ -614,7 +615,8 @@ namespace Parsek
 
         /// <summary>
         /// The Route History's change signature: the route event log's version, whether the
-        /// route still resolves, and its name (the title follows a rename). An in-memory compare value, read on Layout passes only.
+        /// route still resolves, its name (the title follows a rename), and the calendar its
+        /// Time cells are printed in. An in-memory compare value, read on Layout passes only.
         /// </summary>
         internal static int RouteHistorySignature(string routeId, out string routeName)
         {
@@ -623,8 +625,12 @@ namespace Parsek
                 && route != null;
             if (found && RouteStore.TryGetRoute(routeId, out Route named))
                 routeName = named.Name;
-            return LogisticsRoutePresentation.RouteHistoryChangeSignature(
-                RouteEventLog.StateVersion, found, routeName);
+            unchecked
+            {
+                return LogisticsRoutePresentation.RouteHistoryChangeSignature(
+                    RouteEventLog.StateVersion, found, routeName) * 31
+                    + ParsekTimeFormat.Calendar.GetHashCode();
+            }
         }
 
         /// <summary>

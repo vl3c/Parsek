@@ -146,6 +146,15 @@ ENTRY_KEYS = ("pid", "resources", "partResources", "inventory", "remove", "fill"
 PART_RESOURCES_KEY = "partResources"
 PART_RESOURCES_ITEM_KEYS = ("part", "resources")
 
+# `resources = { Ore = "full" }` / `{ Ore = "empty" }`: the two amounts that mean the same
+# thing however many tanks the vessel carries, so they (and only they) write EVERY
+# `<Resource>` node of the vessel, "full" to its own maxAmount and "empty" to 0. A number
+# still needs exactly one node. The per-vessel form only: a `partResources` item names one
+# tank and states its number.
+TANKS_FULL = "full"
+TANKS_EMPTY = "empty"
+TANK_WORDS = (TANKS_FULL, TANKS_EMPTY)
+
 # `remove = true` DELETES the vessel's whole FLIGHTSTATE `VESSEL` node, which is
 # the only way to author "the endpoint this route names is no longer in the save"
 # without a second harvest. It is exclusive with every patch key (`resources`,
@@ -311,6 +320,11 @@ INVENTORY_RESTORE_DOCK_PREFIX = "restore-dock-endpoint:"
 # reachable by playing `rover-route-recorded`, where the destination starts with
 # 3 of 6 free and ONE cycle consumes ALL THREE; RVR-16 is that lane, and it is
 # why this mode was not built earlier.) RVR-20 is the lane this key exists for.
+#
+# SEVERAL PARTS. `part` may be a comma-separated list, dealt over the same free slots in the
+# same order, starting again at the first name (`part = "evaChute,DeployedCentralStation"`
+# over three free slots places chute, station, chute). Each name resolves its own template.
+# RVR-22 stocks a pickup source for a second run with it.
 FILL_KEY = "fill"
 FILL_KEYS = ("part", "slots")
 
@@ -399,7 +413,8 @@ def validate_live_state(fixture: Any) -> List[str]:
             seen_pids[pid] = i
         if "resources" in entry:
             errs.extend(_validate_resource_table(entry["resources"],
-                                                 "%s.resources" % where))
+                                                 "%s.resources" % where,
+                                                 words=TANK_WORDS))
         if PART_RESOURCES_KEY in entry:
             errs.extend(_validate_part_resources(entry, where))
         if "inventory" in entry:
@@ -459,10 +474,12 @@ def validate_live_state(fixture: Any) -> List[str]:
     return errs
 
 
-def _validate_resource_table(res: Any, prefix: str) -> List[str]:
+def _validate_resource_table(res: Any, prefix: str,
+                             words: Sequence[str] = ()) -> List[str]:
     """Shape checks for one `{ <ResourceName> = <amount> }` table, shared by the
     per-vessel `resources` key and each `partResources` item so both forms
-    accept and refuse exactly the same amounts."""
+    accept and refuse exactly the same numbers. ``words`` are the strings the
+    caller's form also takes (the per-vessel form's TANK_WORDS)."""
     errs: List[str] = []
     if not isinstance(res, dict):
         return ["%s: must be a table of { <ResourceName> = <amount> }" % prefix]
@@ -472,8 +489,12 @@ def _validate_resource_table(res: Any, prefix: str) -> List[str]:
         if not isinstance(name, str) or not name:
             errs.append("%s: %r is not a resource name" % (prefix, name))
             continue
+        if isinstance(amount, str) and amount in words:
+            continue
         if not _is_number(amount):
-            errs.append("%s.%s: %r must be a number" % (prefix, name, amount))
+            errs.append("%s.%s: %r must be a number%s"
+                        % (prefix, name, amount,
+                           " or one of %s" % list(words) if words else ""))
         elif amount < 0:
             errs.append("%s.%s: %r must be >= 0" % (prefix, name, amount))
     return errs
@@ -548,9 +569,10 @@ def _validate_fill(fill: Any, where: str) -> List[str]:
         errs.append("%s.%s: unknown key(s) %s (accepted: %s)"
                     % (where, FILL_KEY, unknown, list(FILL_KEYS)))
     part = fill.get("part")
-    if not isinstance(part, str) or not part.strip():
-        errs.append("%s.%s.part: %r must be a non-empty STOREDPART partName"
-                    % (where, FILL_KEY, part))
+    if not isinstance(part, str) or not all(n and n == n.strip()
+                                            for n in part.split(",")):
+        errs.append("%s.%s.part: %r must be a non-empty STOREDPART partName, or "
+                    "several separated by bare commas" % (where, FILL_KEY, part))
     slots = fill.get("slots")
     if not isinstance(slots, int) or isinstance(slots, bool) or slots <= 0:
         errs.append(
@@ -1385,22 +1407,23 @@ def require_fill_template(lines: List[str], vessel: Tuple[int, int],
 
 
 def plan_fill(lines: List[str], vessel: Tuple[int, int], vessel_name: str,
-              part_name: str, slots: int,
-              template: Sequence[str]) -> Tuple[List[List[Tuple[int, str, List[str]]]],
+              slots: int,
+              templates: Sequence[Tuple[str, Sequence[str]]]) -> Tuple[List[List[Tuple[int, str, List[str]]]],
                                                 List[str]]:
     """(perContainerEntries, addresses) for a fill. Pure.
 
     Raises rather than returning an empty plan: a `fill` that would place NOTHING
     is a spec error, never a quiet pass. Containers are walked in FILE order and
     free slots ascending inside each, which is the placement rule stated in one
-    sentence."""
+    sentence. ``templates`` are the (partName, STOREDPART lines) dealt over them
+    in turn."""
+    part_name = ",".join(name for name, _block in templates)
     modules = inventory_modules(lines, vessel)
     if not modules:
         raise LiveStatePatchError(
             "liveState: vessel %r carries no ModuleInventoryPart, so fill "
             "part=%r cannot be applied" % (vessel_name, part_name))
 
-    ids_in_template = _template_persistent_id_count(template)
     taken = save_persistent_ids(lines)
     cursor = FILL_CLONE_PERSISTENT_ID_BASE
     per_container: List[List[Tuple[int, str, List[str]]]] = []
@@ -1434,11 +1457,12 @@ def plan_fill(lines: List[str], vessel: Tuple[int, int], vessel_name: str,
         for slot in range(slots):
             if slot in occupied:
                 continue
+            name, template = templates[len(addresses) % len(templates)]
             new_id = None
-            if ids_in_template:
+            if _template_persistent_id_count(template):
                 new_id, cursor = _next_persistent_id(taken, cursor)
                 taken.add(new_id)
-            merged.append((slot, part_name, stamp_clone(template, slot, new_id)))
+            merged.append((slot, name, stamp_clone(template, slot, new_id)))
             addresses.append("c%ds%d" % (container_index, slot))
         per_container.append(sorted(merged, key=lambda e: e[0]))
 
@@ -1482,7 +1506,7 @@ def _resource_nodes(lines: List[str], vessel: Tuple[int, int],
 
 
 def _set_resource(lines: List[str], vessel: Tuple[int, int], vessel_name: str,
-                  resource: str, amount: float) -> Tuple[List[str], str]:
+                  resource: str, amount: Any) -> Tuple[List[str], str]:
     """Set ``resource`` on ``vessel`` to ``amount``. Returns (lines, note).
 
     EXACTLY ONE matching RESOURCE node is required, and that is a decision
@@ -1492,8 +1516,19 @@ def _set_resource(lines: List[str], vessel: Tuple[int, int], vessel_name: str,
     lane whose declared number can be read two ways is a lane whose tokens are
     not derivable, so the applier refuses and names the count; a fixture that
     needs the multi-tank form declares it per tank through `partResources`
-    (`_set_part_resources`)."""
+    (`_set_part_resources`). The words "full" and "empty" read one way however
+    many tanks there are, so they write every node (at least one is required)."""
     nodes = _resource_nodes(lines, vessel, resource)
+    if amount in TANK_WORDS:
+        if not nodes:
+            raise LiveStatePatchError(
+                "liveState: vessel %r carries no %s RESOURCE node to set %s"
+                % (vessel_name, resource, amount))
+        return lines, " ".join(
+            _set_resource_node(lines, node, "vessel %r" % vessel_name, resource,
+                               0.0 if amount == TANKS_EMPTY
+                               else get_value(lines, node, "maxAmount"))
+            for node in nodes)
     if len(nodes) != 1:
         raise LiveStatePatchError(
             "liveState: vessel %r carries %d %s RESOURCE node(s), expected "
@@ -1708,9 +1743,10 @@ def _apply_inventory(lines: List[str], vessel: Tuple[int, int], vessel_name: str
 
 
 def _apply_fill(lines: List[str], vessel: Tuple[int, int], vessel_name: str,
-                fill: Dict, template: Sequence[str],
+                fill: Dict, templates: Sequence[Tuple[str, Sequence[str]]],
                 source: str) -> Tuple[List[str], str]:
-    """Clone one recorded STOREDPART into every free slot. Returns (lines, note).
+    """Clone the named recorded STOREDPART(s) into every free slot. Returns
+    (lines, note).
 
     RUNS AFTER the entry's `inventory` mode by construction (see
     `apply_live_state`), so `inventory = "clear"` + `fill` fills EVERY slot and
@@ -1721,7 +1757,7 @@ def _apply_fill(lines: List[str], vessel: Tuple[int, int], vessel_name: str,
     part_name = str(fill.get("part"))
     slots = int(fill.get("slots"))
     per_container, addresses = plan_fill(
-        lines, vessel, vessel_name, part_name, slots, template)
+        lines, vessel, vessel_name, slots, templates)
     modules = inventory_modules(lines, vessel)
     # Bottom-up so an earlier container's splice cannot invalidate a later
     # container's span, exactly as `clear` and `restore-dock-endpoint` do.
@@ -1837,12 +1873,16 @@ def apply_live_state(text: str, entries: Sequence[Dict],
         # `clear` would otherwise delete the very stored part the fill names.
         # See `require_fill_template`.
         fill = entry.get(FILL_KEY)
-        fill_template = fill_source = None
+        fill_templates: List[Tuple[str, Sequence[str]]] = []
+        fill_source = ""
         if fill:
             span = [s for n, vpid, s in flightstate_vessels(lines)
                     if vpid == pid][0]
-            fill_source, fill_template = require_fill_template(
-                lines, span, vessel_name, str(fill.get("part")))
+            for part_name in str(fill.get("part")).split(","):
+                source, block = require_fill_template(
+                    lines, span, vessel_name, part_name)
+                fill_source += (", " if fill_source else "") + source
+                fill_templates.append((part_name, block))
 
         mode = entry.get("inventory", INVENTORY_KEEP)
         span = [s for n, vpid, s in flightstate_vessels(lines) if vpid == pid][0]
@@ -1878,7 +1918,7 @@ def apply_live_state(text: str, entries: Sequence[Dict],
             span = [s for n, vpid, s in flightstate_vessels(lines)
                     if vpid == pid][0]
             lines, fill_note = _apply_fill(lines, span, vessel_name, fill,
-                                           fill_template, fill_source)
+                                           fill_templates, fill_source)
             note = "%s fill=%s" % (note, fill_note)
 
         notes.append(note)

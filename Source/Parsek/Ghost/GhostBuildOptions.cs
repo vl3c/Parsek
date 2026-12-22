@@ -51,6 +51,19 @@ namespace Parsek
     }
 
     /// <summary>
+    /// Gives a playback engine the build options of each ghost. Asked once when a build begins;
+    /// the frames a longer build takes go on with that answer. A ghost whose visuals were unloaded,
+    /// or whose half-finished build was dropped, begins a new build and asks again. A ghost taken
+    /// over at a chain seam is not built, so it keeps the options of the piece before it.
+    /// </summary>
+    internal interface IGhostBuildOptionsSource
+    {
+        /// <param name="index">The trajectory's place in the list the engine plays.</param>
+        /// <returns>Null builds exactly what the snapshot names.</returns>
+        GhostBuildOptions OptionsFor(int index, IPlaybackTrajectory traj);
+    }
+
+    /// <summary>
     /// One ghost's material dressing. It sits on the ghost root, so a part built after the ghost is
     /// finished (a held part) is dressed like the rest, and it goes wherever the ghost goes. A
     /// ghost with no dresser has none: every copy site then costs one null check.

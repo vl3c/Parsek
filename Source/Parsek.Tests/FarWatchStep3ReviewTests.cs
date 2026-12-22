@@ -206,8 +206,10 @@ namespace Parsek.Tests
             Assert.True(defer >= 0 && refly > defer && dialog > defer && arm > defer,
                 "defer=" + defer + " refly=" + refly + " dialog=" + dialog + " arm=" + arm);
             string replay = FarWatchSource.Body(map, "internal static void ReplayOwnedVesselSwitch(");
-            Assert.True(replay.IndexOf("PrepareOwnedVesselSwitch(", StringComparison.Ordinal)
-                < replay.IndexOf("FlightGlobals.SetActiveVessel(", StringComparison.Ordinal));
+            int replayPrepare = replay.IndexOf("PrepareOwnedVesselSwitch(", StringComparison.Ordinal);
+            int replaySwitch = replay.IndexOf("FlightGlobals.SetActiveVessel(", StringComparison.Ordinal);
+            Assert.True(replayPrepare >= 0 && replaySwitch > replayPrepare,
+                "prepare=" + replayPrepare + " switch=" + replaySwitch);
 
             string warp = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.Warp.cs"));
             Assert.DoesNotContain("SetActiveVessel(", warp);

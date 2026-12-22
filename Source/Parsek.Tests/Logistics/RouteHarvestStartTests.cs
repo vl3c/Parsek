@@ -726,12 +726,12 @@ namespace Parsek.Tests.Logistics
             var view = MissionThroughLineBuilder.Build(structure);
             var compRoots = MissionCompositionBuilder.Build(structure);
 
-            var full = MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+            var full = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, compRoots, committed, new HashSet<string>(), null, out _, out _);
             Assert.Equal(0.0, full[0].StartUT);
             Assert.Equal(1000.0, full[1].StartUT);
 
-            var clipped = MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+            var clipped = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, compRoots, committed, new HashSet<string>(), null, out _, out _, 1200.0);
             Assert.False(clipped.ContainsKey(0)); // root ends at 1000, before the floor
             Assert.Equal(1200.0, clipped[1].StartUT);

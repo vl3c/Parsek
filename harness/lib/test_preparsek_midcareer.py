@@ -30,10 +30,7 @@ import os
 import re
 import unittest
 
-try:
-    import tomllib
-except ImportError:  # pragma: no cover - Python < 3.11
-    import tomli as tomllib  # type: ignore
+from _fixture_corpus import load_toml
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _HARNESS = os.path.dirname(_HERE)
@@ -61,8 +58,7 @@ def _load_builder():
 
 
 def _spec(name):
-    with open(os.path.join(SCENARIOS, name), "rb") as fh:
-        return tomllib.load(fh)
+    return load_toml(os.path.join(SCENARIOS, name))
 
 
 def _read(path):

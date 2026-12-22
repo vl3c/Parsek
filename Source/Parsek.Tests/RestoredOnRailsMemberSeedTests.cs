@@ -308,9 +308,9 @@ namespace Parsek.Tests
         [Fact]
         public void EnsureBackgroundRecorderAttached_OpensRestoredSegmentsAfterTheMissingMemberCheck()
         {
-            string src = ParsekFlightSourceFiles.ReadAll(System.IO.Path.Combine(
+            string src = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadAll(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory,
-                "..", "..", "..", "..", "..", "Source", "Parsek"));
+                "..", "..", "..", "..", "..", "Source", "Parsek")));
             int attach = src.IndexOf("internal void EnsureBackgroundRecorderAttached(", StringComparison.Ordinal);
             Assert.True(attach >= 0);
             int end = src.IndexOf("void OnVesselSituationChange(", attach, StringComparison.Ordinal);
