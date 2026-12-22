@@ -213,7 +213,8 @@ id = "RF-9-atmosphere-exit-split-stays-open"
 # block's tombstones window moves from `{min = 1}` to `{max = 0}` and the block is DISARMED
 # until a re-flight; the structure census is unchanged (8 + 2 splits + 1 fork = 11).
 # =====================================================================================
-tier = "operator"
+# NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
+tier = "nightly"
 description = "The sealing defect's shape flown live: the Kerbal X's probe-cored core is discarded INSIDE the atmosphere (authoring a RewindPoint), the crewed top stack then coasts OUT through 70 km and the scene exits while it is still climbing - so both halves' committed recordings span an Atmospheric -> ExoBallistic boundary and the optimizer splits them. The top stack earned milestones after the split, so its slot is sealed and refused (design 2.12 Rule 1); the probe's promoted slot must stay open across its own split and be re-flyable."
 instanceProfile = "stock-minimal"
 tags = ["RF-9", "rewind", "refly", "unfinished-flights", "continuation", "staging",

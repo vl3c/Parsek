@@ -247,7 +247,8 @@ Tier by cost (longhaul starts at a median of 1,800 s):
 
 Coverage: 252 registry values are claimed; 37 were claimed by no daily or nightly
 lane, 36 since RB-4 took over RF-1's. These cheap green operator lanes would bring 30 of them into
-nightly for about 1,750 s:
+nightly for about 1,750 s (`ts-promote` moves the first 19, 28 values for about 1,500 s; DBR-1 and
+LFH-1 wait for a second green flight):
 
 | Lane | Median | Values gained |
 |---|---:|---|

@@ -6,7 +6,8 @@ id = "CI-3-chain-rederive-readback"
 # load into FLIGHT: memory is reset and the new flight scene re-derives the chain set from
 # the quicksave alone, which makes the digest equality a stronger re-derivation proof.
 # Every chain token is unchanged; the classification is pinned Cold `coldReason=save-file`.
-tier = "operator"
+# NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
+tier = "nightly"
 # =====================================================================================
 # THE D18 SPAWN-IN-RUN WAVE, PR-B: `ghost-conversion-quicksave` and
 # `chain-state-rederived`, both on the `bdock-recorded` fixture (RH-1's and CI-2's host).

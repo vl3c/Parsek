@@ -28,7 +28,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - B48's count floor was 7 while its fixture now gives 6: the next flight would have failed on a sound build.
 - Left to do: fly the hosts and the corrected lanes (section 4 of the review); settle the lanes whose spec changed after their last green run (section 2.5: CS-5, CS-6, KSS-1, GPOS-2, GS-12, ST-1, MRW-6, FW-22 and 20 GUI lanes pinning `windows=13`); arm the 15 blocks with a single green reading after a second one.
 - Next saving, not applied: 94 pure batch lanes on 15 shared hosts cost about 63 s of boot and quit each (section 1.3).
-- For the owner (section 3): of the three operator lanes over 1,800 s CS-7 is now longhaul, B47 and CS-6c wait for a flight to show their time after the December wait cuts, B16 stays on request (it claims nothing a daily or nightly lane does not), and 21 cheap green operator lanes would bring 30 uncovered registry values into nightly.
+- For the owner (section 3): of the three operator lanes over 1,800 s CS-7 is now longhaul, B47 and CS-6c wait for a flight to show their time after the December wait cuts, B16 stays on request (it claims nothing a daily or nightly lane does not), and 19 cheap green operator lanes moved to nightly on 2026-12-22 (28 registry values no daily or nightly lane claimed); DBR-1 and LFH-1 (two more values) wait for a second green flight.
 
 ## PARTPARITY-SETTLE-LOOPING-ANIMATION: a part whose animation never stops holds its whole sweep wave for 5 s [FILED 2026-12-22 from the lane review; part parity sweeps, test speed, low; needs one measuring flight; OPEN]
 

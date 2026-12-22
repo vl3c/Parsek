@@ -1,6 +1,7 @@
 schema = 1
 id = "CL-4-refly-crew-standin"
-tier = "operator"
+# NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
+tier = "nightly"
 # =====================================================================================
 # R12 STAGE B, THE LAST FLIGHT-CLOSABLE CELL: D12 `stand-ins`.
 #
