@@ -1334,7 +1334,7 @@ namespace Parsek.Tests
             string path = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "GameActions", "GameStateRecorder.cs"));
             Assert.True(File.Exists(path), "source file not found for scan: " + path);
-            string recorder = File.ReadAllText(path);
+            string recorder = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             int door = recorder.IndexOf("void OnCurrencyModified(", StringComparison.Ordinal);
             int resolve = recorder.IndexOf("string conversionCause = ResolveConversionCause(snapshot);", door, StringComparison.Ordinal);
             int write = recorder.IndexOf(

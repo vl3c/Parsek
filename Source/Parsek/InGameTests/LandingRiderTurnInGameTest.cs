@@ -161,8 +161,8 @@ namespace Parsek.InGameTests
             finally
             {
                 foreach (long key in cacheKeys)
-                    flight.orbitCache?.Remove(key);
-                flight.ghostPosEntries.RemoveAll(e => e.ghost == ghost);
+                    flight.Lane.orbitCache?.Remove(key);
+                flight.Lane.ghostPosEntries.RemoveAll(e => e.ghost == ghost);
                 UnityEngine.Object.Destroy(ghost);
             }
         }

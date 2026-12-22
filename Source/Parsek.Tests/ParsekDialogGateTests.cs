@@ -141,7 +141,7 @@ namespace Parsek.Tests
                 string rel = path.Substring(sourceRoot.Length).Replace('\\', '/');
                 if (rel.Contains("/InGameTests/") || rel.Contains("/TestCommands/"))
                     continue;
-                foreach (var site in ParsekDialogNamePrefixSourceGateTests.FindDialogSites(File.ReadAllText(path)))
+                foreach (var site in ParsekDialogNamePrefixSourceGateTests.FindDialogSites(SourceTextCache.ReadAllText(path)))
                 {
                     if (site.Name != null) spawned.Add(site.Name);
                 }
@@ -161,7 +161,7 @@ namespace Parsek.Tests
             string root = Path.Combine(
                 ParsekDialogNamePrefixSourceGateTests.ResolveRepoRoot(), "Source", "Parsek", "Controllers");
 
-            string flight = OnGuiBody(File.ReadAllText(Path.Combine(root, "ParsekFlight.cs")));
+            string flight = OnGuiBody(SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "ParsekFlight.cs"))));
             int gate = flight.IndexOf("bool parsekDialogOpen = ParsekDialogGate.IsParsekDialogOpen();", StringComparison.Ordinal);
             int overlay = flight.IndexOf("if (watchMode.IsWatchingGhost && !parsekDialogOpen)", StringComparison.Ordinal);
             int release = flight.IndexOf("ReleaseWatchOverlayInput(\"parsek-dialog\")", StringComparison.Ordinal);
@@ -171,7 +171,7 @@ namespace Parsek.Tests
             Assert.True(overlay > gate && release > overlay, "the Watching box must step aside (and free its input) under a Parsek dialog");
             Assert.True(windows > gate && draw > windows, "the flight windows must step aside under a Parsek dialog");
 
-            string ksc = OnGuiBody(File.ReadAllText(Path.Combine(root, "ParsekKSC.cs")));
+            string ksc = OnGuiBody(SourceTextCache.ReadAllText(Path.Combine(root, "ParsekKSC.cs")));
             int sweep = ksc.IndexOf("ParsekUiScale.SweepStaleLocks()", StringComparison.Ordinal);
             int kscGate = ksc.IndexOf("if (ParsekDialogGate.IsParsekDialogOpen())", StringComparison.Ordinal);
             int kscReturn = ksc.IndexOf("return;", kscGate, StringComparison.Ordinal);

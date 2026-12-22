@@ -20,7 +20,6 @@ Run: ``cd harness && python -m unittest discover -s lib -q``.
 """
 
 import contextlib
-import copy
 import gzip
 import json
 import math
@@ -31,6 +30,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -40,6 +40,7 @@ import _partparity_fixture as fx  # noqa: E402
 import gui_mirror  # noqa: E402
 import hlib  # noqa: E402
 import partparity as pp  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 PP1_COMMITTED = os.path.join(HERE, "testdata", "partparity", "pp1")
 # The materialized label dir (setUpModule): the committed files plus a PNG per atlas.
@@ -55,6 +56,10 @@ def setUpModule():
     _PP1_TMP = tempfile.mkdtemp(prefix="parsek-partparity-pp1-")
     PP1 = os.path.join(_PP1_TMP, "pp1")
     fx.materialize_alpha_fixtures(PP1_COMMITTED, PP1)
+    for name in ("fx_measure_tile", "burst_measure_bin", "recompute_view"):
+        patcher = mock.patch.object(pp, name, fx.memo_pure(getattr(pp, name)))
+        patcher.start()
+        unittest.addModuleCleanup(patcher.stop)
 
 
 def tearDownModule():
@@ -176,25 +181,25 @@ class RecomputeMatchesTheCSharpSidecarsTests(unittest.TestCase):
         atlas = gui_mirror.read_png(os.path.join(PP1, "ctl-ghost-scale90.png"))
         for key, delta in (("realOnlyBlobPx", 1), ("ghostOnlyTolPx", 1), ("andPx", -1)):
             with self.subTest(key=key):
-                bad = copy.deepcopy(side)
+                bad = fx.clone(side)
                 bad["views"][2][key] += delta
                 diffs = pp.recompute_case(bad, atlas)
                 self.assertEqual(1, len(diffs), diffs)
                 self.assertTrue(diffs[0].startswith("top.%s:" % key), diffs)
-        bad = copy.deepcopy(side)
+        bad = fx.clone(side)
         bad["views"][1]["centroid"]["real"][0] += 0.01
         self.assertTrue(any("centroid.real" in d for d in pp.recompute_case(bad, atlas)))
-        bad = copy.deepcopy(side)
+        bad = fx.clone(side)
         bad["views"][0]["bbox"]["ghost"][2] += 1
         self.assertTrue(any("bbox.ghost" in d for d in pp.recompute_case(bad, atlas)))
 
     def test_an_atlas_whose_layout_disagrees_is_a_mismatch(self):
         side = _load("ctl-empty.part.json")
         atlas = gui_mirror.read_png(os.path.join(PP1, "ctl-empty.png"))
-        bad = copy.deepcopy(side)
+        bad = fx.clone(side)
         bad["atlas"]["cols"] = bad["atlas"]["cols"][:3]
         self.assertTrue(pp.recompute_case(bad, atlas))
-        bad = copy.deepcopy(side)
+        bad = fx.clone(side)
         bad["atlas"]["tile"] = 256
         self.assertTrue(pp.recompute_case(bad, atlas))
 
@@ -313,7 +318,7 @@ class ViewAndCaseVerdictTests(unittest.TestCase):
         self.assertEqual(318, mm.max_shape_blob_px)
 
     def test_structure_fails_only_on_rendered_entries(self):
-        side = copy.deepcopy(_load("clydesdale--default--89327fba.part.json"))
+        side = fx.clone(_load("clydesdale--default--89327fba.part.json"))
         side["structure"]["missingOnGhost"] = [{"key": "a/b", "mesh": "m", "rendered": False}]
         self.assertEqual(pp.VERDICT_PASS, pp.judge_case(side).verdict)
         side["structure"]["extraOnGhost"] = [{"key": "plume", "mesh": "p", "rendered": True}]
@@ -322,7 +327,7 @@ class ViewAndCaseVerdictTests(unittest.TestCase):
         self.assertIn("extra-rendered:plume", c.reasons)
 
     def test_a_context_dependent_part_caps_picture_fails_at_warn(self):
-        side = copy.deepcopy(_load("clydesdale--default--89327fba.part.json"))
+        side = fx.clone(_load("clydesdale--default--89327fba.part.json"))
         side["views"][0]["colorBlobPx"] = 5000
         self.assertEqual(pp.VERDICT_FAIL, pp.judge_case(side).verdict)
         side["tags"] = ["context-dependent"]
@@ -336,7 +341,7 @@ class ViewAndCaseVerdictTests(unittest.TestCase):
     def test_a_part_with_a_skipped_depth_mask_is_judged_on_its_pictures(self):
         # The capture repairs the real mask (design 4.2 step 0), so a depth-mask part has no
         # cap: its skipped mask is not a missing mesh, and a picture fail stays a fail.
-        side = copy.deepcopy(_load("clydesdale--default--89327fba.part.json"))
+        side = fx.clone(_load("clydesdale--default--89327fba.part.json"))
         side["structure"]["missingOnGhost"] = [
             {"key": "a/RCSMask", "mesh": "", "rendered": True, "nonVisual": "depth-mask"}]
         self.assertEqual(pp.VERDICT_PASS, pp.judge_case(side).verdict)
@@ -350,7 +355,7 @@ class ViewAndCaseVerdictTests(unittest.TestCase):
     def test_an_unrepaired_depth_mask_is_a_setup_fault_not_a_ghost_fail(self):
         # The repair could not fix a real mask: the real picture is not the player's part, so
         # the case is an error (setup fault), never a ghost fail, and it is a complete record.
-        side = copy.deepcopy(_load("clydesdale--default--89327fba.part.json"))
+        side = fx.clone(_load("clydesdale--default--89327fba.part.json"))
         side["views"][0]["colorBlobPx"] = 5000
         side["flags"] = list(side.get("flags") or []) + ["depth-mask-repaired:1", "depth-mask-unrepaired:1"]
         side["setup"] = {"status": pp.SETUP_DEPTH_MASK_UNREPAIRED,
@@ -362,7 +367,7 @@ class ViewAndCaseVerdictTests(unittest.TestCase):
         self.assertIsNone(pp._sidecar_complete(side, side["caseId"]))
 
     def test_a_non_visual_renderer_missing_on_the_ghost_is_not_a_missing_mesh(self):
-        side = copy.deepcopy(_load("clydesdale--default--89327fba.part.json"))
+        side = fx.clone(_load("clydesdale--default--89327fba.part.json"))
         for entry in ({"key": "a/RCSMask", "mesh": "", "rendered": True, "nonVisual": "depth-mask"},
                       {"key": "a/fx", "mesh": "", "rendered": True, "nonVisual": "fx"},
                       # a sidecar from before the nonVisual key: the path decides
@@ -379,7 +384,7 @@ class ViewAndCaseVerdictTests(unittest.TestCase):
         self.assertEqual(pp.VERDICT_FAIL, pp.judge_case(side).verdict)
 
     def test_the_skin_proof(self):
-        side = copy.deepcopy(_load("clydesdale--default--89327fba.part.json"))
+        side = fx.clone(_load("clydesdale--default--89327fba.part.json"))
         side["skin"] = {"module": "ModulePartVariants", "moduleId": None, "requested": "Dark",
                         "real": "Dark", "snapshot": "Dark", "ghost": "Light"}
         c = pp.judge_case(side)
@@ -409,7 +414,7 @@ class ViewAndCaseVerdictTests(unittest.TestCase):
         self.assertIn("skin-not-modelled:b9", c.reasons)
 
     def test_the_skin_flags_cross_check_the_csharp_flags(self):
-        side = copy.deepcopy(_load("clydesdale--default--89327fba.part.json"))
+        side = fx.clone(_load("clydesdale--default--89327fba.part.json"))
         self.assertIsNone(pp.skin_flag_disagreement(side))
         side["skin"] = {"module": "ModulePartVariants", "requested": "Dark", "real": "Dark",
                         "snapshot": "Dark", "ghost": "Light"}
@@ -421,7 +426,7 @@ class ViewAndCaseVerdictTests(unittest.TestCase):
         side["flags"] = []
         self.assertIsNone(pp.skin_flag_disagreement(side), "no views: no ghost was built")
         # a failed ghost build still captures views; the C# writes no skin flags for it
-        side = copy.deepcopy(_load("clydesdale--default--89327fba.part.json"))
+        side = fx.clone(_load("clydesdale--default--89327fba.part.json"))
         side["skin"] = {"module": "ModulePartVariants", "requested": None, "real": "Dark",
                         "snapshot": "Dark", "ghost": None}
         side["flags"] = ["ghost-not-built"]
@@ -429,7 +434,7 @@ class ViewAndCaseVerdictTests(unittest.TestCase):
         self.assertNotIn("skin-mismatch:real=Dark ghost=None", pp.judge_case(side).reasons)
 
     def test_a_setup_fault_is_an_error_and_no_views_is_an_error(self):
-        side = copy.deepcopy(_load("clydesdale--default--89327fba.part.json"))
+        side = fx.clone(_load("clydesdale--default--89327fba.part.json"))
         for status in (pp.SETUP_CRASHED, pp.SETUP_SPAWN_TIMEOUT, pp.SETUP_DIED_SETTLING,
                        pp.SETUP_SKIN_NOT_APPLIED):
             side["setup"]["status"] = status
@@ -450,16 +455,16 @@ class ControlsAndCompletenessTests(unittest.TestCase):
 
     def test_a_bad_absent_or_pending_control_fails(self):
         m = _load("manifest.json")
-        bad = copy.deepcopy(m)
+        bad = fx.clone(m)
         bad["controls"][3]["outcome"] = "bad"
         self.assertIn("ctl-ghost-scale90:bad", pp.check_controls(bad).problems)
-        absent = copy.deepcopy(m)
+        absent = fx.clone(m)
         del absent["controls"][7]
         self.assertIn("ctl-wrong-skin:absent", pp.check_controls(absent).problems)
-        pending = copy.deepcopy(m)
+        pending = fx.clone(m)
         pending["progress"]["controls"] = "pending"
         self.assertFalse(pp.check_controls(pending).ok)
-        off = copy.deepcopy(m)
+        off = fx.clone(m)
         off["controls"] = []
         off["progress"]["controls"] = "off"
         self.assertFalse(pp.check_controls(off).ok)
@@ -480,12 +485,12 @@ class ControlsAndCompletenessTests(unittest.TestCase):
             sweep = _read_dir(tmp)
             self.assertTrue(pp.check_completeness(sweep.manifest, sweep.sidecars).ok)
             # progress.complete false
-            m = copy.deepcopy(sweep.manifest)
+            m = fx.clone(sweep.manifest)
             m["progress"]["complete"] = False
             self.assertIn("progress.complete=False",
                           pp.check_completeness(m, sweep.sidecars).problems)
             # a crashed case is a recorded setup fault: complete
-            side = copy.deepcopy(sweep.sidecars)
+            side = fx.clone(sweep.sidecars)
             side["part1--default--00000001"]["setup"]["status"] = pp.SETUP_CRASHED
             side["part1--default--00000001"]["views"] = []
             k = pp.check_completeness(sweep.manifest, side)
@@ -499,7 +504,7 @@ class ControlsAndCompletenessTests(unittest.TestCase):
                     (lambda s: s.pop("ctl-empty"), "ctl-empty:no-sidecar"),
                     (lambda s: s["part0--default--00000000"].__setitem__("atlas", None),
                      "part0--default--00000000:no-atlas")):
-                side = copy.deepcopy(sweep.sidecars)
+                side = fx.clone(sweep.sidecars)
                 mutate(side)
                 k = pp.check_completeness(sweep.manifest, side, atlases=sweep.atlases)
                 self.assertFalse(k.ok)
@@ -589,7 +594,7 @@ class EvaluateSweepTests(unittest.TestCase):
         doc["progress"].update({"complete": False, "hostDamaged": True,
                                 "hostDamage": reason, "hostDamageDetail": detail})
         with open(path, "w", encoding="utf-8") as fh:
-            json.dump(doc, fh)
+            fh.write(json.dumps(doc))
 
     def test_a_damaged_host_is_invalid_host_damaged_ahead_of_everything(self):
         # A stopped sweep also shows a pending control and an incomplete sweep: the
@@ -633,7 +638,7 @@ class EvaluateSweepTests(unittest.TestCase):
             doc = json.load(fh)
         doc["views"][0]["ghostOnlyTolPx"] += 1
         with open(path, "w", encoding="utf-8") as fh:
-            json.dump(doc, fh)
+            fh.write(json.dumps(doc))
         res = pp.evaluate_sweep(_read_dir(self.tmp), RUN_ID, False, gui_mirror.read_png,
                                 lambda n: os.path.join(self.tmp, n))
         self.assertEqual(pp.INVALID_INSTRUMENT_SUBKIND, res.invalid_subkind)
@@ -658,7 +663,7 @@ class EvaluateSweepTests(unittest.TestCase):
         doc["skin"] = {"module": "ModulePartVariants", "moduleId": None, "requested": "Dark",
                        "real": "Dark", "snapshot": "Dark", "ghost": "Light"}
         with open(path, "w", encoding="utf-8") as fh:
-            json.dump(doc, fh)
+            fh.write(json.dumps(doc))
         res = pp.evaluate_sweep(_read_dir(self.tmp), RUN_ID, False, gui_mirror.read_png,
                                 lambda n: os.path.join(self.tmp, n))
         self.assertEqual(pp.INVALID_INSTRUMENT_SUBKIND, res.invalid_subkind)
@@ -752,11 +757,8 @@ class SpecSurfaceTests(unittest.TestCase):
         self.assertFalse(pp.gating_armed({}))
 
     def test_validate_spec_runs_the_block_validator(self):
-        import tomllib
-        with open(os.path.join(HERE, "..", "coverage", "registry.toml"), "rb") as fh:
-            reg = tomllib.load(fh)
-        with open(os.path.join(HERE, "..", "scenarios", "PP-1-part-parity-stock.toml"), "rb") as fh:
-            spec = tomllib.load(fh)
+        reg = load_toml(os.path.join(HERE, "..", "coverage", "registry.toml"))
+        spec = load_toml(os.path.join(HERE, "..", "scenarios", "PP-1-part-parity-stock.toml"))
         self.assertEqual((), tuple(hlib.validate_spec(spec, reg).errors))
         spec["expectations"]["partParity"]["gating"] = "true"
         self.assertTrue(any("partParity.gating must be a bool" in e
@@ -1924,6 +1926,7 @@ def _atlas_rows(rows_of_tiles):
     return bytes(out)
 
 
+@fx.memo_case
 def _state_case(case_id, part="longAntenna", family="deployable", state="deployed",
                 context="alone", real=None, ghost=None, start=None, stowed=None,
                 status="ok", detail=None, proof=None, flags=(), tags=(),
@@ -1954,7 +1957,7 @@ def _state_case(case_id, part="longAntenna", family="deployable", state="deploye
     base.update(proof or {})
     doc["stateProof"] = base
     doc["structureStart"] = structure_start if structure_start is not None \
-        else copy.deepcopy(doc["structure"])
+        else fx.clone(doc["structure"])
     doc["stowedCaseId"] = part.lower() + "--default--deadbeef"
     return doc, (real, ghost, start, stowed)
 
@@ -1967,7 +1970,7 @@ def _write_state_case(label_dir, doc, masks):
             fh.write(gui_mirror.write_png(n * STILE, len(rows) * STILE, 4, _atlas_rows(rows)))
     with open(os.path.join(label_dir, doc["caseId"] + pp.SIDECAR_SUFFIX), "w",
               encoding="utf-8") as fh:
-        json.dump(doc, fh)
+        fh.write(json.dumps(doc))
 
 
 def _stacked_stowed_case(case_id, part="liquidEngine2"):
@@ -2013,10 +2016,15 @@ def _build_state_sweep(label_dir, cases, settings=None, control_outcomes=None,
     empty = fx.empty_mask(STILE)
     for cid in ids:
         if cid in pp.STATE_CONTROL_IDS:
-            doc, masks = state_control or _events_dropped_control()
-            if cid != doc["caseId"]:
-                doc = dict(doc, caseId=cid, atlas=dict(doc["atlas"], file=cid + ".png"))
-            _write_state_case(label_dir, doc, masks)
+            def write(d, cid=cid):
+                doc, masks = state_control or _events_dropped_control()
+                if cid != doc["caseId"]:
+                    doc = dict(doc, caseId=cid, atlas=dict(doc["atlas"], file=cid + ".png"))
+                _write_state_case(d, doc, masks)
+            if state_control:
+                write(label_dir)
+            else:
+                fx.replay_files(("state", cid), write, label_dir)
         elif cid == "ctl-empty":
             fx.write_case(label_dir, cid, "fuelTankSmallFlat", four(empty), four(empty), STILE)
         elif cid == "ctl-ghost-absent":
@@ -2049,7 +2057,7 @@ def _build_state_sweep(label_dir, cases, settings=None, control_outcomes=None,
                      "setupFaults": 0, "controls": "ok" if all_ok else "bad", "crashed": []},
     }
     with open(os.path.join(label_dir, pp.MANIFEST_FILE), "w", encoding="utf-8") as fh:
-        json.dump(manifest, fh)
+        fh.write(json.dumps(manifest))
     return manifest
 
 
@@ -2185,7 +2193,7 @@ class StateCaseJudgeTests(unittest.TestCase):
         doc, _ = _state_case("chute--default--semi--air--1", part="parachuteSingle",
                              family="parachute", state="semi", context=context,
                              ghost=_shifted(), structure=structure, tags=tags,
-                             structure_start=copy.deepcopy(structure),
+                             structure_start=fx.clone(structure),
                              proof={"canopy": {"tiltDeg": tilt, "wobbleDeg": wobble,
                                                "transform": transform}})
         return pp.judge_case(doc)
@@ -2409,7 +2417,7 @@ class StateCaseJudgeTests(unittest.TestCase):
         doc, _ = _state_case("chute--default--semi--air--1", part="parachuteSingle",
                              family="parachute", state="semi", context="air",
                              ghost=_shifted(), structure=structure,
-                             structure_start=copy.deepcopy(structure),
+                             structure_start=fx.clone(structure),
                              flags=("canopy-wobble:2.0",),
                              proof={"canopy": {"tiltDeg": 1.0, "wobbleDeg": 1.0,
                                                "transform": "canopy"}})
@@ -2467,7 +2475,7 @@ class NoiseCapTests(unittest.TestCase):
         structure.update(extra)
         doc, _ = _state_case("solarpanels3--default--deployed--1", part="solarPanels3",
                              ghost=ghost or _shifted(), start=_shifted(), structure=structure,
-                             structure_start=copy.deepcopy(structure), tags=tags,
+                             structure_start=fx.clone(structure), tags=tags,
                              proof={"sunTracker": {"targetDeg": target, "eventDeg": event,
                                                    "startFirstFrameDeg": None}})
         return doc
@@ -2537,7 +2545,7 @@ class NoiseCapTests(unittest.TestCase):
         structure.update(extra)
         doc, _ = _state_case("orbitalscanner--size0--deployed--1", part=part,
                              family="animation-group", ghost=_shifted(), start=_shifted(),
-                             structure=structure, structure_start=copy.deepcopy(structure),
+                             structure=structure, structure_start=fx.clone(structure),
                              proof=proof)
         return doc
 
@@ -2556,7 +2564,7 @@ class NoiseCapTests(unittest.TestCase):
                      "renderedDiffers": [], "materialDiffers": [], "transformDiffers": fan}
         doc, _, _ = _fx_case("turbofansize2--default--burn-full--air--1", part="turboFanSize2",
                              context="air", ghost=_shifted(),
-                             structure_start=copy.deepcopy(structure))
+                             structure_start=fx.clone(structure))
         doc["structure"] = structure
         cv = pp.judge_case(doc)
         self.assertIn("event:" + pp.REASON_SPIN_PHASE, cv.reasons)
@@ -2679,7 +2687,7 @@ class StateRecomputeTests(unittest.TestCase):
                 ("row 3", lambda d: d["views"][2]["stowedRef"].__setitem__("ghostOnlyBlobPx", 9),
                  "top/stowedRef.ghostOnlyBlobPx")):
             with self.subTest(label):
-                d = copy.deepcopy(doc)
+                d = fx.clone(doc)
                 mutate(d)
                 diffs = pp.recompute_case(d, atlas)
                 self.assertTrue(any(needle in x for x in diffs), diffs)
@@ -2687,7 +2695,7 @@ class StateRecomputeTests(unittest.TestCase):
         # non-zero blobs imply (here the event route's, its ghost shifted).
         doc, atlas = self._written(ghost=_shifted())
         self.assertEqual([], pp.recompute_case(doc, atlas))
-        d = copy.deepcopy(doc)
+        d = fx.clone(doc)
         d["views"][3]["stowedRef"]["realOnlyBlobPct"] = 1.0
         self.assertTrue(any("bottom.stowedRef" in x for x in pp.recompute_case(d, atlas)))
 
@@ -2703,20 +2711,20 @@ class StateRecomputeTests(unittest.TestCase):
 
     def test_a_missing_block_or_key_is_a_mismatch(self):
         doc, atlas = self._written()
-        d = copy.deepcopy(doc)
+        d = fx.clone(doc)
         del d["views"][0]["stowedRef"]["ghostOnlyTolPx"]
         self.assertIn("side-a.stowedRef: missing key(s) ghostOnlyTolPx", pp.recompute_case(d, atlas))
-        d = copy.deepcopy(doc)
+        d = fx.clone(doc)
         d["views"][2]["start"] = None
         self.assertIn("top.start: block missing", pp.recompute_case(d, atlas))
         # Exactly the stowedRef keys: an extra measure there is not checked.
-        d = copy.deepcopy(doc)
+        d = fx.clone(doc)
         d["views"][0]["stowedRef"]["iou"] = 0.123
         self.assertEqual([], pp.recompute_case(d, atlas))
 
     def test_the_row_layout_is_checked(self):
         doc, atlas = self._written()
-        d = copy.deepcopy(doc)
+        d = fx.clone(doc)
         d["atlas"]["rows"] = ["real", "ghost"]
         self.assertIn("expected", pp.recompute_case(d, atlas)[0])
         w, h, bpp, px = atlas
@@ -2724,7 +2732,7 @@ class StateRecomputeTests(unittest.TestCase):
 
     def test_null_percentages_follow_the_view(self):
         doc, atlas = self._written()
-        d = copy.deepcopy(doc)
+        d = fx.clone(doc)
         for blk in (d["views"][0], d["views"][0]["start"], d["views"][0]["stowedRef"]):
             blk["realOnlyBlobPct"] = blk["ghostOnlyBlobPct"] = None
         self.assertEqual([], pp.recompute_case(d, atlas))
@@ -2787,13 +2795,13 @@ class StartReloadTests(unittest.TestCase):
     def test_the_flag_and_the_row_go_together(self):
         doc, _masks = _reloaded_case()
         self.assertIsNone(pp.start_reload_problem(doc))
-        bare = copy.deepcopy(doc)
+        bare = fx.clone(doc)
         bare["flags"] = []
         self.assertIn("flag=false", pp.start_reload_problem(bare))
-        four = copy.deepcopy(doc)
+        four = fx.clone(doc)
         four["atlas"]["rows"] = list(pp.ATLAS_ROWS_STATE)
         self.assertIn("flag=true", pp.start_reload_problem(four))
-        stowed = copy.deepcopy(doc)
+        stowed = fx.clone(doc)
         stowed["state"], stowed["context"] = "stowed", "alone"
         self.assertIsNotNone(pp.start_reload_problem(stowed))
         # It is checked on every case of a sweep, sampled or not, through the view-block walk.
@@ -2975,7 +2983,7 @@ class StateSweepTests(unittest.TestCase):
                 self.assertEqual(want, tuple(cid for cid, _ in res.controls.outcomes))
                 self.assertEqual(len(want) + 4, res.completeness.planned)
                 # The set's own state control absent from the manifest: a controls fault.
-                m = copy.deepcopy(sweep.manifest)
+                m = fx.clone(sweep.manifest)
                 m["controls"] = [c for c in m["controls"] if c["id"] not in pp.STATE_CONTROL_IDS]
                 problems = pp.check_controls(m).problems
                 self.assertTrue(any(p.endswith(":absent") and p.split(":")[0]
@@ -3020,7 +3028,7 @@ class StateSweepTests(unittest.TestCase):
                      "ghostOnlyBlobPct": 0.0}) for v in d["views"]],
                  "stowedRef passes on shape in every view")):
             with self.subTest(label):
-                d = copy.deepcopy(good)
+                d = fx.clone(good)
                 mutate(d)
                 self.assertEqual((pp.CONTROLS_BAD, detail), pp.judge_state_control(d))
         # The manifest says ok, the sidecar says the press never arrived: INVALID(controls).
@@ -3080,7 +3088,7 @@ class StateSweepTests(unittest.TestCase):
         base = _read_dir(self.tmp, "pp3")
 
         def run(mutate):
-            sweep = copy.deepcopy(base)
+            sweep = fx.clone(base)
             mutate(sweep)
             return pp.evaluate_sweep(sweep, RUN_ID, False, gui_mirror.read_png,
                                      lambda n: os.path.join(self.tmp, n))
@@ -3211,10 +3219,11 @@ def _fx_entry(route, view, layer, real, ghost):
             "compare": pp.fx_compare(view, FX_AXIS, r, g)}
     doc = {"view": view, "route": route, "layer": layer, "width": FTILE, "height": FTILE,
            "axis": FX_AXIS, "real": r.measures, "ghost": g.measures, "compare": half["compare"],
-           "splitHalf": {"even": half, "odd": copy.deepcopy(half)}}
+           "splitHalf": {"even": half, "odd": fx.clone(half)}}
     return json.loads(json.dumps(doc))  # no object shared between two entries
 
 
+@fx.memo_case
 def _fx_case(case_id="engine--default--burn-full--0000aaaa", event=None, start=None, all_=None,
              family="plume", state="burn-full", control=False, reference=None, real=REAL_FX,
              rcs=None, structure=None, **kw):
@@ -3427,7 +3436,7 @@ class FxMeasureTests(unittest.TestCase):
             + [("compare", k) for k in pp.FX_COMPARE_KEYS]
         for block, key in targets:
             with self.subTest(block=block, key=key):
-                bad = copy.deepcopy(side)
+                bad = fx.clone(side)
                 hit = next(e for e in bad["fx"]["views"] if e[block][key] is not None)
                 value = hit[block][key]
                 if isinstance(value, list):
@@ -3478,17 +3487,17 @@ class FxMeasureTests(unittest.TestCase):
         for key, value in (("tile", 32), ("rows", list(pp.FX_ATLAS_ROWS_RCS)),
                            ("cols", list(pp.FX_VIEWS[:3])), ("tile", None)):
             with self.subTest(key=key, value=value):
-                bad = copy.deepcopy(side)
+                bad = fx.clone(side)
                 bad["fxAtlas"][key] = value
                 self.assertEqual(1, len(pp.recompute_fx_case(bad, atlas)))
         for samples in (0, None, 256, 16.0):
-            bad = copy.deepcopy(side)
+            bad = fx.clone(side)
             bad["fx"]["samples"] = samples
             self.assertEqual(1, len(pp.recompute_fx_case(bad, atlas)))
-        bad = copy.deepcopy(side)
+        bad = fx.clone(side)
         bad["fx"]["views"][3]["route"] = "all"  # a plume atlas has no ghost-all row
         self.assertTrue(any("not in the fx atlas" in d for d in pp.recompute_fx_case(bad, atlas)))
-        bad = copy.deepcopy(side)
+        bad = fx.clone(side)
         bad["fx"]["views"][3]["width"] = 63
         self.assertEqual(1, len(pp.recompute_fx_case(bad, atlas)))
         self.assertEqual(["fx atlas is not RGBA (bytes per pixel 3)"],
@@ -3968,7 +3977,7 @@ class FxJudgeTests(unittest.TestCase):
         doc = _fx_case(event=_broken("short"))[0]
         for key in pp.FX_COMPARE_KEYS:
             for value in (None, "0.5", float("nan"), True):
-                bad = copy.deepcopy(doc)
+                bad = fx.clone(doc)
                 for e in bad["fx"]["views"]:
                     if e["compare"][key] is not None:
                         e["compare"][key] = value
@@ -3976,18 +3985,18 @@ class FxJudgeTests(unittest.TestCase):
                     self.assertTrue(pp.fx_block_problems(bad))
         for key in pp.FX_SIDE_MEASURE_KEYS:
             for value in (None, "x", [], 10 ** 400):
-                bad = copy.deepcopy(doc)
+                bad = fx.clone(doc)
                 bad["fx"]["views"][0]["real"][key] = value
                 with self.subTest(key=key, value=str(value)[:8]):
                     self.assertTrue(pp.fx_block_problems(bad))
                     pp.judge_case(bad)  # a verdict, never a raise
-        bad = copy.deepcopy(doc)
+        bad = fx.clone(doc)
         bad["fx"]["views"][0]["compare"]["lengthRatio"] = 1.0
         self.assertTrue(any("lengthRatio" in p for p in pp.fx_block_problems(bad)))
-        bad = copy.deepcopy(doc)
+        bad = fx.clone(doc)
         bad["fx"]["views"][0]["splitHalf"]["odd"]["real"]["lengthPx"] = None
         self.assertTrue(pp.fx_block_problems(bad))
-        bad = copy.deepcopy(doc)
+        bad = fx.clone(doc)
         bad["fx"]["views"][0]["real"]["corePx"] = 10 ** 6  # more core than envelope
         self.assertTrue(pp.fx_block_problems(bad))
 
@@ -4304,14 +4313,14 @@ class FxJudgeTests(unittest.TestCase):
                 ("half samples", lambda f: f["views"][0]["splitHalf"]["odd"].update(samples=16)),
                 ("half side key", lambda f: f["views"][0]["splitHalf"]["even"]["ghost"].pop("widthPx")),
                 ("half compare", lambda f: f["views"][0]["splitHalf"]["even"].update(compare=None)),
-                ("a repeated entry", lambda f: f["views"].append(copy.deepcopy(f["views"][0]))),
+                ("a repeated entry", lambda f: f["views"].append(fx.clone(f["views"][0]))),
                 ("an unknown route", lambda f: f["views"][0].update(route="rcs")),
                 ("the fx keys", lambda f: f.pop("drive"))):
             with self.subTest(what):
-                bad = copy.deepcopy(doc)
+                bad = fx.clone(doc)
                 mutate(bad["fx"])
                 self.assertTrue(pp.fx_block_problems(bad))
-        bad = copy.deepcopy(doc)
+        bad = fx.clone(doc)
         bad["fx"]["views"] = None
         bad["setup"] = {"status": "state-timeout", "detail": None}
         self.assertEqual([], pp.fx_block_problems(bad))
@@ -4434,12 +4443,16 @@ def _build_fx_sweep(label_dir, cases, settings=None, outcomes=None, controls=Non
             if name.startswith(cid + "."):
                 os.remove(os.path.join(label_dir, name))
         if outcomes.get(cid) != pp.CONTROLS_NOT_APPLICABLE:
-            _write_fx_case(label_dir, *((controls or {}).get(cid) or _fx_control(cid)))
+            if (controls or {}).get(cid):
+                _write_fx_case(label_dir, *controls[cid])
+            else:
+                fx.replay_files(("fx", cid), lambda d, cid=cid: _write_fx_case(d, *_fx_control(cid)),
+                                label_dir)
     for case in cases:
         _write_fx_case(label_dir, *case)
     manifest["progress"]["controls"] = "ok"
     with open(os.path.join(label_dir, pp.MANIFEST_FILE), "w", encoding="utf-8") as fh:
-        json.dump(manifest, fh)
+        fh.write(json.dumps(manifest))
     return manifest
 
 
@@ -4636,7 +4649,7 @@ class FxNoiseRuleTests(unittest.TestCase):
             e = self._entry({"corePx": real_core}, {"corePx": ghost_core}, {"directionDeg": 34.6},
                             layer="smoke")
             half = {"real": dict(e["real"]), "ghost": dict(e["ghost"]), "compare": dict(e["compare"])}
-            e["splitHalf"] = {"even": half, "odd": copy.deepcopy(half)}
+            e["splitHalf"] = {"even": half, "odd": fx.clone(half)}
             e[pp.FX_ENTRY_ORBIT], e[pp.FX_ENTRY_SMOKE_BOTH_SIDES] = orbit, True
             return pp.judge_fx_entry(e, False)
         # PP-9 LV-909 at 30 %: a 42 px puff against a 411 px one, turned 34.6 deg; and two full
@@ -4778,7 +4791,7 @@ class FxSweepTests(unittest.TestCase):
             manifest = json.load(fh)
         manifest["cases"][0]["family"] = "rcs"
         with open(path, "w", encoding="utf-8") as fh:
-            json.dump(manifest, fh)
+            fh.write(json.dumps(manifest))
         res = _judge_fx_dir(d)
         self.assertEqual(pp.INVALID_INSTRUMENT_SUBKIND, res.invalid_subkind)
         self.assertTrue(any("row family=rcs fx.family=plume" in m for m in res.recompute_mismatches))
@@ -5042,7 +5055,7 @@ def _legacy_sweep_documents(root):
         doc = json.load(fh)
     doc["views"][0]["realOnlyPx"] += 1
     with open(path, "w", encoding="utf-8") as fh:
-        json.dump(doc, fh)
+        fh.write(json.dumps(doc))
     judge("stowed-tampered", _read_dir(d), d)
     d = os.path.join(root, "state")
     _build_state_sweep(d, StateSweepTests._cases() + StateSweepTests._cases("light", 2, start=10)
@@ -5144,6 +5157,7 @@ def _tol(a, b):
     return m["realOnlyTolPx"] + m["ghostOnlyTolPx"]
 
 
+@fx.memo_case
 def _motion_case(case_id, part="longAntenna", family="deployable", kind="clip", real=None, ghost=None,
                  frames=17, matched=True, state="motion-deployed", context="alone", status="ok",
                  structure=None, travel_ghost=90.0, ghost_mask=None, frame_flags=None, case_flags=(),
@@ -5249,7 +5263,7 @@ def _write_motion_case(label_dir, doc, tiles):
         with open(os.path.join(label_dir, doc["motionAtlas"]["file"]), "wb") as fh:
             fh.write(gui_mirror.write_png(len(tiles[0]) * STILE, len(tiles) * STILE, 4, _atlas_rows(tiles)))
     with open(os.path.join(label_dir, doc["caseId"] + pp.SIDECAR_SUFFIX), "w", encoding="utf-8") as fh:
-        json.dump(doc, fh)
+        fh.write(json.dumps(doc))
 
 
 def _motion_controls(cid, perturbed=True):
@@ -5285,8 +5299,13 @@ def _build_motion_sweep(label_dir, cases, settings=None, outcomes=None, controls
     empty = fx.empty_mask(STILE)
     for cid in ids:
         if cid in pp.MOTION_CONTROL_IDS:
-            for doc, tiles in (controls or {}).get(cid) or _motion_controls(cid):
-                _write_motion_case(label_dir, doc, tiles)
+            def write(d, cid=cid):
+                for doc, tiles in (controls or {}).get(cid) or _motion_controls(cid):
+                    _write_motion_case(d, doc, tiles)
+            if (controls or {}).get(cid):
+                write(label_dir)
+            else:
+                fx.replay_files(("motion", cid), write, label_dir)
         elif cid == "ctl-empty":
             fx.write_case(label_dir, cid, "fuelTankSmallFlat", four(empty), four(empty), STILE)
         elif cid == "ctl-ghost-absent":
@@ -5313,7 +5332,7 @@ def _build_motion_sweep(label_dir, cases, settings=None, outcomes=None, controls
                      "setupFaults": 0, "controls": "ok", "crashed": []},
     }
     with open(os.path.join(label_dir, pp.MANIFEST_FILE), "w", encoding="utf-8") as fh:
-        json.dump(manifest, fh)
+        fh.write(json.dumps(manifest))
     return manifest
 
 
@@ -5352,7 +5371,7 @@ def _rewrite(label_dir, case_id, change):
         doc = json.load(fh)
     change(doc)
     with open(path, "w", encoding="utf-8") as fh:
-        json.dump(doc, fh)
+        fh.write(json.dumps(doc))
 
 
 def _flip_atlas_pixel(label_dir, case_id, row, col, x=10, y=10):
@@ -5789,8 +5808,9 @@ class MotionSweepTests(MotionSweepFixture):
 
     def test_a_tampered_timing_or_array_is_invalid_instrument_sampled_or_not(self):
         cases = _motion_cases()
+        sampled = self._eval(cases).recompute_ids
         unsampled = [c[0]["caseId"] for c in cases
-                     if c[0]["caseId"] + pp.MOTION_RECOMPUTE_ID_SUFFIX not in self._eval(cases).recompute_ids]
+                     if c[0]["caseId"] + pp.MOTION_RECOMPUTE_ID_SUFFIX not in sampled]
         self.assertEqual(2, len(unsampled))
         for change, want in (
                 (lambda doc: doc["motion"]["timing"].__setitem__("lagS", 1e-6), "timing:lagS"),
@@ -6201,7 +6221,7 @@ class BurstMeasureTests(unittest.TestCase):
             + [("compare", k) for k in pp.BURST_COMPARE_KEYS if k != "presence"]
         for block, key in targets:
             with self.subTest(block=block, key=key):
-                bad = copy.deepcopy(side)
+                bad = fx.clone(side)
                 if block == "bins":
                     holder = next(b for e in bad["burst"]["views"] for b in e["real"]["bins"]
                                   if b[key] is not None)
@@ -6218,10 +6238,10 @@ class BurstMeasureTests(unittest.TestCase):
                 self.assertGreaterEqual(len(diffs), 1, diffs)
                 self.assertTrue(any(key in d for d in diffs), diffs)
         # A presence reason and a schedule fact.
-        bad = copy.deepcopy(side)
+        bad = fx.clone(side)
         bad["burst"]["views"][3]["compare"]["presence"] = None
         self.assertTrue(any("compare.presence" in d for d in pp.recompute_burst_case(bad, atlas)))
-        bad = copy.deepcopy(side)
+        bad = fx.clone(side)
         bad["burst"]["scheduleCompare"]["powerDiffers"] = False
         self.assertEqual(["scheduleCompare.powerDiffers:False!=True"], pp.recompute_burst_case(bad, atlas))
 
@@ -6251,7 +6271,7 @@ class BurstMeasureTests(unittest.TestCase):
     def test_the_layout_is_checked(self):
         side, (w, h, bpp, px) = _burst_fixture()
         self.assertIn("burst atlas is", pp.recompute_burst_case(side, (w - 48, h, bpp, px))[0])
-        bad = copy.deepcopy(side)
+        bad = fx.clone(side)
         bad["burst"]["atlas"]["rows"] = ["real-flame"]
         self.assertIn("rows=", pp.recompute_burst_case(bad, (w, h, bpp, px))[0])
 
@@ -6538,7 +6558,7 @@ def _burst_side(tiles, source):
             m, problems = pp.burst_measure_bin(t, BTILE, 0, 0, BTILE, BN, source)
             assert not problems, problems
             _BURST_BINS[key] = m
-        out.append(copy.deepcopy(_BURST_BINS[key]))
+        out.append(fx.clone(_BURST_BINS[key]))
     return pp.burst_measure_side(out)
 
 
@@ -6565,6 +6585,7 @@ def _blast(index=1, power=0.5, offset=(0.0, 0.0, 0.0)):
             "prefab": "fx-explosion-%d" % index, "index": index}
 
 
+@fx.memo_case
 def _burst_case(case_id="fueltank--default--explode--air--0000c0de", ghost=None, real=None,
                 family="explode", state="explode", context="air", part="fuelTank",
                 schedule=None, structure=True, trigger=True, status="ok", views=None, odd=None):
@@ -6666,7 +6687,7 @@ def _write_p9_case(label_dir, doc, tiles):
     with open(os.path.join(label_dir, name), "wb") as fh:
         fh.write(gui_mirror.write_png(*atlas))
     with open(os.path.join(label_dir, doc["caseId"] + pp.SIDECAR_SUFFIX), "w", encoding="utf-8") as fh:
-        json.dump(doc, fh)
+        fh.write(json.dumps(doc))
 
 
 def _build_p9_sweep(label_dir, cases, settings, controls=None, outcomes=None, label="pp9"):
@@ -6680,7 +6701,11 @@ def _build_p9_sweep(label_dir, cases, settings, controls=None, outcomes=None, la
     make = _dust_control if pp.is_dust_run(settings) else _burst_control
     for cid in ids:
         if outcomes.get(cid) != pp.CONTROLS_NOT_APPLICABLE:
-            _write_p9_case(label_dir, *((controls or {}).get(cid) or make(cid)))
+            if (controls or {}).get(cid):
+                _write_p9_case(label_dir, *controls[cid])
+            else:
+                fx.replay_files((make.__name__, cid), lambda d, cid=cid: _write_p9_case(d, *make(cid)),
+                                label_dir)
     rows = []
     for i, (doc, tiles) in enumerate(cases):
         _write_p9_case(label_dir, doc, tiles)
@@ -6702,7 +6727,7 @@ def _build_p9_sweep(label_dir, cases, settings, controls=None, outcomes=None, la
                      "setupFaults": 0, "controls": "ok", "crashed": []},
     }
     with open(os.path.join(label_dir, pp.MANIFEST_FILE), "w", encoding="utf-8") as fh:
-        json.dump(manifest, fh)
+        fh.write(json.dumps(manifest))
     return manifest
 
 
@@ -6740,6 +6765,7 @@ def _dust_raycast(hits=4, surface="terrain"):
             "samples": [dict(sample) for _ in range(4)]}
 
 
+@fx.memo_case
 def _dust_case(case_id="liquidengine2.v2--default--dust-low--ground--0000d057", ghost=None, real=None,
                raycast=None, status="ok", state="dust-low", structure=True):
     """(sidecar, {(row, view): tile}) of one dust case: E.4's entries over the dust views (the
@@ -6992,13 +7018,13 @@ class BurstJudgeTests(unittest.TestCase):
                      "burst:burst-side:flame.splitHalf.odd.ghost.onsetBin"),
             "bin": (lambda b: b["views"][0]["ghost"]["bins"][4].update(saturatedPx=10 ** 6),
                     "burst:burst-side:flame.ghost.bins[4]: corePx="),
-            "twice": (lambda b: b["views"].append(copy.deepcopy(b["views"][0])), "burst.views repeats burst-side:flame"),
+            "twice": (lambda b: b["views"].append(fx.clone(b["views"][0])), "burst.views repeats burst-side:flame"),
             "structure": (lambda b: b["structure"].update(fxDiffers="x"), "burst.structure.fxDiffers=x"),
             "keys": (lambda b: b.pop("lengthM"), "burst: missing key(s) lengthM"),
         }
         for name, (change, text) in cases.items():
             with self.subTest(change=name):
-                bad = copy.deepcopy(doc)
+                bad = fx.clone(doc)
                 change(bad["burst"])
                 problems = pp.burst_block_problems(bad)
                 self.assertTrue(any(text in p for p in problems), problems)
@@ -7152,11 +7178,11 @@ class DustJudgeTests(unittest.TestCase):
         }
         for name, (change, text) in cases.items():
             with self.subTest(change=name):
-                bad = copy.deepcopy(doc)
+                bad = fx.clone(doc)
                 change(bad["dust"]["raycast"])
                 problems = pp.dust_block_problems(bad)
                 self.assertTrue(any(text in p for p in problems), problems)
-        bad = copy.deepcopy(doc)
+        bad = fx.clone(doc)
         bad["dust"]["atlas"]["cols"] = list(pp.FX_VIEWS)
         self.assertTrue(any("dust.atlas rows=" in p for p in pp.dust_block_problems(bad)))
 

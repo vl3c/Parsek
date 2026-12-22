@@ -105,7 +105,7 @@ namespace Parsek
                 string.Format(
                     CultureInfo.InvariantCulture,
                     "Predicted orbit-tail continuity: rec={0} vessel=\"{1}\" playbackUT={2:F3} anchorUT={3:F3} segmentUT=[{4:F3},{5:F3}] source={6} rawOffset={7} rawMeters={8:F2} weight={9:F3} blendSeconds={10:F3} appliedOffset={11}",
-                    ShortRecordingId(traj.RecordingId),
+                    ParsekFlightPlaybackLane.ShortRecordingId(traj.RecordingId),
                     traj.VesselName ?? "?",
                     playbackUT,
                     anchorUT,

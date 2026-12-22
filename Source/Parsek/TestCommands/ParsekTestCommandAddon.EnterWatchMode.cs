@@ -37,7 +37,7 @@ namespace Parsek.TestCommands
     /// &amp;&amp; IsGhostWithinVisualRange</c> - over ALL committed recordings,
     /// narrowed to one tree's members when <c>tree</c> is given. The narrowing uses
     /// the plain <c>RecordingTree.Recordings</c> membership walk rather than
-    /// <c>MissionLoopUnitBuilder.ComputeTrimmedMemberWindows</c>: the trimmed-window
+    /// <c>MissionMemberWindows.ComputeTrimmedMemberWindows</c>: the trimmed-window
     /// path needs a MissionThroughLineView and the UI's composition roots, i.e. the
     /// whole Missions-window view pipeline, to answer a question this verb only asks
     /// as a SCOPE filter (which vessels belong to this flight). The trim exists to

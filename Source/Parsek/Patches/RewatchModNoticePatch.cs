@@ -12,7 +12,9 @@ namespace Parsek
     /// the six-argument overload with <c>defaultColor</c>; the color overloads call the six-argument
     /// one directly. That one returns null itself while a scene load is in progress, so a null
     /// result is a stock outcome its callers already meet. A Prefix there returns null for a
-    /// hidden text and leaves every other message to stock.
+    /// hidden text and leaves every other message to stock. It also hides what a stock science or
+    /// progress source posts (<see cref="RewatchStockNotices"/>; the sources are the targets of
+    /// <see cref="RewatchStockNoticeSourcePatch"/>).
     /// </summary>
     [HarmonyPatch(typeof(ScreenMessages), "PostMessage", new Type[]
     {
@@ -25,9 +27,15 @@ namespace Parsek
         {
             if (ParsekGameModeGate.CheckInert("RewatchModNoticePatch.Prefix")) return true; // S9 game-mode gate
             bool hide;
+            string source = null;
             try
             {
                 hide = RewatchModNotices.ShouldHide(__1, RewatchHooks.CallIsRunning());
+                if (!hide)
+                {
+                    source = RewatchStockNotices.OpenSource;
+                    hide = RewatchStockNotices.ShouldHideScreen(__1, RewatchHooks.CallIsInVisitFlight(), source);
+                }
             }
             catch (Exception ex)
             {
@@ -37,6 +45,12 @@ namespace Parsek
             }
             if (!hide) return true;
             __result = null;
+            if (source != null)
+            {
+                ParsekLog.VerboseRateLimited("Rewatch", "stock-notice-hidden-" + source,
+                    RewatchStockNotices.FormatHiddenScreen(source, __1), 10.0);
+                return false;
+            }
             ParsekLog.VerboseRateLimited("Rewatch", "mod-notice-hidden-" + __1,
                 "Mod notice hidden during the rewatch: '" + __1 + "'", 10.0);
             return false;

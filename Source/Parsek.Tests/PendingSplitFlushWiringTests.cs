@@ -44,7 +44,9 @@ namespace Parsek.Tests
             var found = new SortedSet<string>(StringComparer.Ordinal);
             foreach (string path in Directory.GetFiles(ParsekSourceRoot(), "*.cs", SearchOption.AllDirectories))
             {
-                string prepared = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+                string raw = SourceTextCache.ReadAllText(path);
+                if (!SourceScanText.HoldsAny(raw, RecorderStart)) continue;
+                string prepared = SourceScanText.StripCommentsAndMaskLiterals(raw);
                 int idx = 0;
                 while ((idx = prepared.IndexOf(RecorderStart, idx, StringComparison.Ordinal)) >= 0)
                 {

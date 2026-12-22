@@ -162,12 +162,12 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string recalc = SourceTextCache.ReadAllText(Path.Combine(
-                root, "Source", "Parsek", "GameActions", "LedgerOrchestrator.Recalculate.cs"));
-            string patcher = SourceTextCache.ReadAllText(Path.Combine(
-                root, "Source", "Parsek", "GameActions", "KspStatePatcher.cs"));
-            string tech = SourceTextCache.ReadAllText(Path.Combine(
-                root, "Source", "Parsek", "GameActions", "KspStatePatcher.Tech.cs"));
+            string recalc = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                root, "Source", "Parsek", "GameActions", "LedgerOrchestrator.Recalculate.cs")));
+            string patcher = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                root, "Source", "Parsek", "GameActions", "KspStatePatcher.cs")));
+            string tech = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                root, "Source", "Parsek", "GameActions", "KspStatePatcher.Tech.cs")));
 
             Assert.Contains("ledgerNamedTechIds = KspStatePatcher.BuildLedgerNamedTechIds(Ledger.Actions);", recalc);
             Assert.Contains("ledgerNamedTechIds: ledgerNamedTechIds", recalc);

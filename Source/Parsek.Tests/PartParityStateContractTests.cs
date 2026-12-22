@@ -403,7 +403,7 @@ namespace Parsek.Tests
         {
             string path = System.IO.Path.Combine(SyntheticRecordingTests.ResolveProjectRoot(),
                 "Source", "Parsek", "TestCommands", "PartParityCaseCapture.cs");
-            string text = PartParityStateRulesTests.StripComments(System.IO.File.ReadAllText(path));
+            string text = PartParityStateRulesTests.StripComments(SourceTextCache.ReadAllText(path));
             var compositions = System.Text.RegularExpressions.Regex.Matches(text,
                     @"new\[\]\s*\{\s*((?:wc\.\w+Tiles\.ToArray\(\)\s*,?\s*)+)\}")
                 .Cast<System.Text.RegularExpressions.Match>()

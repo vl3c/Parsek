@@ -17,6 +17,8 @@ namespace Parsek.Tests.SaveRoundTrip
     [Collection("Sequential")]
     [SaveRoundTripCovers(typeof(RouteEvent))]
     [SaveRoundTripCovers(typeof(RouteEventLog))]
+    // BuildRunTable authors the folded table of the RouteRunTable kind, and the diff walks its fields.
+    [SaveRoundTripCovers(typeof(RouteRunTable))]
     public class RouteEventSaveRoundTripTests : IDisposable
     {
         public RouteEventSaveRoundTripTests()
@@ -44,6 +46,13 @@ namespace Parsek.Tests.SaveRoundTrip
                 // events, so it must come back equal to the one the written log had.
                 ["rowsByRoute"] = StaticFieldRule.Persisted(),
                 ["rowsByRouteCycle"] = StaticFieldRule.Persisted(),
+                ["tablesByRoute"] = StaticFieldRule.Persisted(),
+                ["eventsView"] = StaticFieldRule.NotPersisted(
+                    "the expanded view of the rows, built from them when it is read"),
+                ["eventsViewVersion"] = StaticFieldRule.NotPersisted(
+                    "the StateVersion the expanded view was built at"),
+                ["catchUpUT"] = StaticFieldRule.NotPersisted(
+                    "the warp catch-up under way; a load drops to 1x, so the next warp starts its own"),
                 ["NoRows"] = StaticFieldRule.Constant(),
                 ["IndexDisabledForTesting"] = StaticFieldRule.NotPersisted("test seam, false outside tests"),
                 // The run stamp lives only inside one catch-up window of one tick
@@ -57,11 +66,35 @@ namespace Parsek.Tests.SaveRoundTrip
         public static IEnumerable<object[]> EventTypes() =>
             Enum.GetValues(typeof(RouteEventType)).Cast<object>().Select(v => new object[] { Convert.ToInt32(v) });
 
-        private static RouteEvent BuildEvent(FieldRoundTrip rt, RouteEventType type)
+        internal static RouteEvent BuildEvent(FieldRoundTrip rt, RouteEventType type)
         {
             var e = rt.Build<RouteEvent>();
             e.Type = type;
-            return e;
+            return type == RouteEventType.RouteRunTable ? BuildRunTable(e) : e;
+        }
+
+        // The one row kind whose data is a folded table: five runs of a two-row group, the last
+        // two written in one tick.
+        private static RouteEvent BuildRunTable(RouteEvent filled)
+        {
+            var groups = new List<List<RouteEvent>>();
+            for (int run = 0; run < 5; run++)
+            {
+                var group = new List<RouteEvent>();
+                foreach (RouteEventType type in new[] { RouteEventType.RouteDispatched, RouteEventType.RouteCargoDelivered })
+                {
+                    RouteEvent row = filled.CopyRow();
+                    row.Type = type;
+                    row.RouteCycleId = "cycle-" + (7 + 2 * run);
+                    row.RunUT = 1000.25 + 300.5 * run;
+                    row.UT = 1100.125 + 400.0 * Math.Min(run, 3);
+                    group.Add(row);
+                }
+                groups.Add(group);
+            }
+            RouteRunTable table = RouteRunTable.TryCreate(groups);
+            Assert.NotNull(table);
+            return table.ToStoredRow();
         }
 
         [Theory]
@@ -115,15 +148,15 @@ namespace Parsek.Tests.SaveRoundTrip
 
                 var parsek = new ConfigNode("PARSEK");
                 RouteEventLog.SaveInto(parsek);
-                List<RouteEvent> decoded = RouteEventLog.ReadSavedEvents(parsek);
+                IReadOnlyList<RouteEvent> decoded = RouteEventLog.ReadSavedEvents(parsek);
                 RouteEventLog.ResetForTesting();
                 RouteEventLog.LoadFrom(parsek);
                 var read = StaticFieldRule.Snapshot(typeof(RouteEventLog), EventLogStatics);
 
                 var problems = StaticFieldRule.Diff(rt, typeof(RouteEventLog), EventLogStatics, written, read);
-                problems.AddRange(rt.Diff(written["events"], decoded, "RouteEventLog.ReadSavedEvents"));
+                problems.AddRange(rt.Diff(RouteEventRows.Of((IReadOnlyList<RouteEvent>)written["events"]).ToList(), decoded.ToList(), "RouteEventLog.ReadSavedEvents"));
                 Assert.True(problems.Count == 0, FieldRoundTrip.Report("RouteEventLog", problems));
-                Assert.Equal(Enum.GetValues(typeof(RouteEventType)).Length, RouteEventLog.Events.Count);
+                Assert.Equal(Enum.GetValues(typeof(RouteEventType)).Length, RouteEventLog.StoredRows.Count);
             });
         }
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 namespace Parsek
@@ -12,7 +13,19 @@ namespace Parsek
         {
             public long Cycle;
             public bool HoldSeen;
+            public double AskUT;
+            public bool Coasts;
         }
+
+        /// <summary>
+        /// Draws a line-end ghost, already placed at its end, <paramref name="coastSeconds"/> further on the
+        /// orbit it ended on; <paramref name="start"/> chooses that orbit. False when the end has none to coast on.
+        /// </summary>
+        internal delegate bool LineEndCoaster(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state, double endUT, double coastSeconds, bool start);
+
+        /// <summary>Host-supplied. Null (headless): every line-end ghost stays at its end spot.</summary>
+        internal LineEndCoaster CoastLineEndGhost;
 
         // Member index -> the cycle whose line-end hold was asked, and whether the watch was seen holding.
         // Index-keyed: cleared on every index shift and session reset (a hold is a few seconds).
@@ -22,6 +35,45 @@ namespace Parsek
         /// reads it when the member is its unit's own through-line root, so the post-hold step does not
         /// fall back onto the ended member's own ghost).</summary>
         internal bool IsUnitLineEndHeld(int memberIndex) => unitLineEndHolds.ContainsKey(memberIndex);
+
+        /// <summary>True while that hold draws its ghost coasting on the orbit it ended on, false while it
+        /// keeps the ghost at its end spot.</summary>
+        internal bool IsUnitLineEndCoasting(int memberIndex) =>
+            unitLineEndHolds.TryGetValue(memberIndex, out UnitLineEndHold hold) && hold.Coasts;
+
+        /// <summary>The ghost that hold coasts: the ended copy itself, not the member's next copy, which
+        /// takes the slot when the mission relaunches before the hold is over.</summary>
+        internal bool TryGetCoastingLineEndGhost(int memberIndex, out GhostPlaybackState ended)
+        {
+            ended = null;
+            return unitLineEndHolds.TryGetValue(memberIndex, out UnitLineEndHold hold) && hold.Coasts
+                && ghostStates.TryGetValue(memberIndex, out ended) && ended != null
+                && ended.loopCycleIndex == hold.Cycle;
+        }
+
+        /// <summary>
+        /// One frame of a line-end ghost's coast: chosen on the ask frame, then moved on by the game time
+        /// since. A coast that cannot be drawn any more is over for this hold, and the ghost goes back to
+        /// its end spot.
+        /// </summary>
+        internal bool TryCoastLineEnd(
+            int i, IPlaybackTrajectory traj, GhostPlaybackState state, double memberEndUT, double currentUT, bool ask)
+        {
+            if (CoastLineEndGhost == null)
+                return false;
+            if (ask)
+                return CoastLineEndGhost(i, traj, state, memberEndUT, 0.0, start: true);
+            if (!unitLineEndHolds.TryGetValue(i, out UnitLineEndHold hold) || !hold.Coasts)
+                return false;
+            if (CoastLineEndGhost(i, traj, state, memberEndUT, System.Math.Max(0.0, currentUT - hold.AskUT), start: false))
+                return true;
+            hold.Coasts = false;
+            unitLineEndHolds[i] = hold;
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "unit watch: the line-end coast of #{0} could not be drawn after {1:F1} s, back at its end spot",
+                i, System.Math.Max(0.0, currentUT - hold.AskUT)));
+            return false;
+        }
 
         /// <summary>
         /// The watched member's step while it is hidden (<see cref="GhostPlaybackLogic.DecideWatchedLineEnd"/>):
@@ -66,8 +118,8 @@ namespace Parsek
 
         /// <summary>
         /// Keeps the ended watched member drawn at its end spot (re-placed each frame: the floating origin
-        /// moves) and, on the first frame, applies its end's part events, records the hold and asks the
-        /// watch for it (<see cref="CameraActionType.EndHoldStart"/> on the loop channel, the quiet twin of
+        /// moves), or coasting on the orbit it ended on (<see cref="TryCoastLineEnd"/>), and, on the first
+        /// frame, applies its end's part events, records the hold and asks the watch for it (<see cref="CameraActionType.EndHoldStart"/> on the loop channel, the quiet twin of
         /// the explosion hold). A ghost whose anchor is gone is hidden and the camera holds where it is.
         /// </summary>
         private void HoldWatchedLineEnd(
@@ -78,6 +130,7 @@ namespace Parsek
         {
             bool anchorUnresolved = true;
             Vector3 anchor = Vector3.zero;
+            bool coasts = false;
             bool atStationDock = IsWatchedLineEndAtStationDock(unit, i, ctx.currentUT, spanLoopUT);
             if (atStationDock)
             {
@@ -98,12 +151,17 @@ namespace Parsek
             else if (state != null && state.ghost != null)
             {
                 state.anchorRetiredThisFrame = false;
-                PositionGhostAtLoopEndUT(i, traj, state, memberEndUT);
+                coasts = !ask && TryCoastLineEnd(i, traj, state, memberEndUT, ctx.currentUT, ask: false);
+                if (!coasts)
+                    PositionGhostAtLoopEndUT(i, traj, state, memberEndUT);
                 if (!RelativeAnchorResolution.ShouldSkipPostPositionPipeline(state.anchorRetiredThisFrame))
                 {
                     if (ask)
+                    {
                         ApplyEndPartEvents(i, traj, state, memberEndUT,
                             System.Math.Max(0.0, spanLoopUT - memberEndUT), suppressVisualFx);
+                        coasts = TryCoastLineEnd(i, traj, state, memberEndUT, ctx.currentUT, ask: true);
+                    }
                     anchor = ReadGhostWorldPosition(state);
                     anchorUnresolved = false;
                 }
@@ -115,7 +173,10 @@ namespace Parsek
             }
             if (!ask)
                 return;
-            unitLineEndHolds[i] = new UnitLineEndHold { Cycle = unitCycle, HoldSeen = false };
+            unitLineEndHolds[i] = new UnitLineEndHold
+            {
+                Cycle = unitCycle, HoldSeen = false, AskUT = ctx.currentUT, Coasts = coasts
+            };
             ParsekLog.Info("CameraFollow", GhostPlaybackLogic.FormatWatchedLineEndLine(
                 unit.OwnerIndex, i, traj?.RecordingId, unitCycle, traj?.TerminalStateValue, spanLoopUT,
                 memberEndUT,

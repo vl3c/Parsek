@@ -79,7 +79,7 @@ namespace Parsek.Tests
         {
             string body = ReadMethodBody(
                 "private IEnumerator DeferredSeedAndRecalculate()",
-                "Route through the guarded helper");
+                "LoadTimeSweep.SweepDiscardedAnAttempt(");
 
             int firstYield = body.IndexOf("yield return null;", StringComparison.Ordinal);
 
@@ -233,7 +233,7 @@ namespace Parsek.Tests
             }
             Assert.True(File.Exists(scenarioPath),
                 $"ParsekScenario.cs not found at {scenarioPath}");
-            return ParsekScenarioSourceFiles.ReadText(scenarioPath);
+            return SourceScanText.StripCSharpComments(ParsekScenarioSourceFiles.ReadText(scenarioPath));
         }
 
         private static string ReadMethodBody(string signature, string endAnchor)

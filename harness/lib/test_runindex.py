@@ -39,8 +39,14 @@ for _p in (HARNESS_ROOT, HERE, TOOLS_DIR):
 import hlib  # noqa: E402
 import runindex  # noqa: E402
 import run  # noqa: E402
+import _fixture_corpus as corpus  # noqa: E402
 import run_index  # noqa: E402
 from test_run_smoke import FakeRuntime, _make_spec, _write_manifest  # noqa: E402
+
+
+def setUpModule():
+    corpus.share_toml(run)
+
 
 LANE = "B11-mun-orbit"
 

@@ -35,12 +35,13 @@ namespace Parsek.Tests
 
         private static IEnumerable<string> LoadEachFixture()
         {
-            foreach (string fixture in MissionProfileFixtureTests.FixturesWithTrees())
-            {
-                string dir = Path.Combine(MissionProfileFixtureTests.FixtureRoot(), fixture);
-                if (!SplitRuleV4Phase0Tests.Load(dir, 0)) continue;
-                yield return fixture;
-            }
+            using (new EncounterMemo())
+                foreach (string fixture in MissionProfileFixtureTests.FixturesWithTrees())
+                {
+                    string dir = Path.Combine(MissionProfileFixtureTests.FixtureRoot(), fixture);
+                    if (!SplitRuleV4Phase0Tests.Load(dir, 0)) continue;
+                    yield return fixture;
+                }
         }
 
         // ------------------------------------------------------------------ the fixed tier set
@@ -88,9 +89,9 @@ namespace Parsek.Tests
         // The live UvLambert moved on on 2026-12-18 (todo REAIM-ECCENTRIC-FIXED-VINF-SEARCH step 1,
         // the bracketed fallback after a failed Newton solve) and version 4 keeps the frozen solve,
         // so a coast may differ only where the frozen measurement refused and the live one measured
-        // an escaping (hyperbolic) flyby: four fast moon flybys in the Jool fixtures, whose pair
-        // Newton never converged on. Any other difference is drift.
-        private const int FallbackGainedCoasts = 4;
+        // an escaping (hyperbolic) flyby: four fast moon flybys in the Jool fixtures and the Duna
+        // arrival coast of duna-direct-landing-recorded, whose pair Newton never converged on. Any other difference is drift.
+        private const int FallbackGainedCoasts = 5;
 
         [Fact]
         public void MeasuredTier_FrozenCopyEqualsTheLiveMeasurementOnEveryFixtureCoast()

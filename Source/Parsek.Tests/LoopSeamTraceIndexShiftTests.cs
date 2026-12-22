@@ -11,7 +11,7 @@ namespace Parsek.Tests
     public class LoopSeamTraceIndexShiftTests : IDisposable
     {
         private readonly List<string> logLines = new List<string>();
-        private readonly ParsekFlightGhostPositioner positioner = new ParsekFlightGhostPositioner(null);
+        private readonly ParsekFlightGhostPositioner positioner = new ParsekFlightGhostPositioner(null, null);
 
         public LoopSeamTraceIndexShiftTests()
         {
