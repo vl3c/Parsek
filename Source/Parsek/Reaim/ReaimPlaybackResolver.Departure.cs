@@ -28,6 +28,47 @@ namespace Parsek.Reaim
             public double ResidualDeg;
         }
 
+        // The window build's departure step: on a turned window replaces the leg, its arrival turn and
+        // its SOI entry by the joint solve's and returns the engaged line (logged once the window's
+        // segments are assembled); on any other window changes nothing, logs the reason and returns null.
+        private static string ApplyDepartureTurn(
+            string memberId, long windowIndex, ReaimMissionPlan plan,
+            ReaimWindowPlanner.ReaimWindowSchedule schedule, CelestialBody launchBody, CelestialBody targetBody,
+            double departureUT, double tofSeconds, bool prograde, int usedCandidateIndex,
+            bool centreTiltRepinned, bool arrivalTurned,
+            ref Orbit transferOrbit, ref double arrivalTurnDeg, ref double soiEntryUT, ref double departureTurnDeg)
+        {
+            if (!OrbitDepartureTurn.IsSwitchOn)
+                return null;
+            var ic = CultureInfo.InvariantCulture;
+            string decline = TrySolveDepartureTurn(
+                windowIndex, plan, launchBody, targetBody, departureUT, tofSeconds, prograde,
+                usedCandidateIndex, centreTiltRepinned, arrivalTurned,
+                out DepartureTurnSolution turn, out string detail);
+            if (decline != null)
+            {
+                // An ineligible unit's reason is on its build line.
+                if (plan.DepartureTurnEligible)
+                    ParsekLog.Info("Reaim",
+                        $"departure turn declined: member={memberId} window={windowIndex.ToString(ic)} " +
+                        $"reason={decline} ({detail ?? "<none>"}) - today's departure look this window");
+                return null;
+            }
+            transferOrbit = turn.Transfer;
+            departureTurnDeg = turn.DepartPsiDeg;
+            if (arrivalTurned)
+                arrivalTurnDeg = turn.ArrivePsiDeg;
+            else
+                soiEntryUT = ReaimTransferSynthesizer.FirstSampleInTargetSoi(
+                    transferOrbit, targetBody, departureUT, departureUT + tofSeconds);
+            ParsekLog.Verbose("ReaimPlayback",
+                $"member={memberId} window={windowIndex.ToString(ic)} departure turn solved: {detail}" +
+                (arrivalTurned ? $" arrivePsi={arrivalTurnDeg.ToString("F3", ic)}deg" : ""));
+            return FormatDepartureTurnEngaged(memberId, windowIndex, turn.DepartPsiDeg, turn.ResidualDeg,
+                DepartureTurnAdvanceSeconds(
+                    plan, schedule, windowIndex, turn.DepartPsiDeg, launchBody.rotationPeriod));
+        }
+
         // One window's departure turn from the plan's stored legs. Null when it turns, else the first
         // failing reason: the unit's own (null detail, already logged at the build), then the window's.
         private static string TrySolveDepartureTurn(
@@ -150,7 +191,8 @@ namespace Parsek.Reaim
                     $"departStep={r.DepartStepDeg.ToString("F5", ic)}deg departGap={departGap.ToString("F1", ic)}m " +
                     $"arriveGap={arriveGap.ToString("F1", ic)}m endMissSoi={r.EndMissSoi.ToString("F4", ic)} " +
                     $"vinfLat={r.CentreVinfLatitudeDeg.ToString("F2", ic)}deg today={r.TodayMismatchDeg.ToString("F2", ic)}deg " +
-                    $"left={r.ResidualDeg.ToString("F2", ic)}deg minExitRatio={r.MinExitRadiusRatio.ToString("F4", ic)}";
+                    $"left={r.ResidualDeg.ToString("F2", ic)}deg minExitRatio={r.MinExitRadiusRatio.ToString("F4", ic)} " +
+                    $"legSma={orbit.semiMajorAxis.ToString("R", ic)} legEcc={orbit.eccentricity.ToString("F4", ic)}";
                 if (!OrbitArrivalTurn.EndpointWithinTolerance(departGap, launchBody.sphereOfInfluence)
                     || !OrbitArrivalTurn.EndpointWithinTolerance(arriveGap, targetBody.sphereOfInfluence))
                     return OrbitDepartureTurn.ReasonEndpoint;
@@ -181,7 +223,7 @@ namespace Parsek.Reaim
 
         /// <summary>The launch advance of window <paramref name="window"/> once it turns by
         /// <paramref name="departPsiDeg"/>: the clock's own formula
-        /// (<see cref="GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds"/>) over the launch
+        /// (<c>GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds</c> makes the same two calls) over the launch
         /// displacement the unit's build stamped on the plan. For the log. Pure.</summary>
         internal static double DepartureTurnAdvanceSeconds(
             ReaimMissionPlan plan, ReaimWindowPlanner.ReaimWindowSchedule schedule, long window,
@@ -189,7 +231,7 @@ namespace Parsek.Reaim
         {
             double raw = double.IsNaN(plan.DepartureTurnLaunchOffsetSeconds)
                 ? 0.0
-                : GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(
+                : OrbitDepartureTurn.UnturnedLaunchAdvanceSeconds(
                     plan.DepartureTurnLaunchOffsetSeconds, 0.0, window, schedule.CadenceSeconds, launchDaySeconds);
             return OrbitDepartureTurn.TurnedLaunchAdvanceSeconds(raw, departPsiDeg, launchDaySeconds);
         }

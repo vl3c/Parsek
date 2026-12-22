@@ -942,37 +942,10 @@ namespace Parsek.Reaim
             // from the recorded SOI exit turned by psiD, with the arrival's turn (when this window has
             // one) read from the same solve, so both ends meet the drawn orbits. The solves above ran
             // unchanged: a window that declines keeps their conic, arrival turn and clock bit for bit.
-            string engagedLine = null;
-            if (OrbitDepartureTurn.IsSwitchOn)
-            {
-                string departDecline = TrySolveDepartureTurn(
-                    windowIndex, plan, launchBody, targetBody, departureUT, usedTofSeconds, progradeWanted,
-                    usedCandidateIndex, centreTiltRepinned, arrivalTurned,
-                    out DepartureTurnSolution turn, out string departDetail);
-                if (departDecline == null)
-                {
-                    transferOrbit = turn.Transfer;
-                    departureTurnDeg = turn.DepartPsiDeg;
-                    if (arrivalTurned)
-                        arrivalTurnDeg = turn.ArrivePsiDeg;
-                    else
-                        soiEntryUT = ReaimTransferSynthesizer.FirstSampleInTargetSoi(
-                            transferOrbit, targetBody, departureUT, departureUT + usedTofSeconds);
-                    engagedLine = FormatDepartureTurnEngaged(memberId, windowIndex, turn.DepartPsiDeg,
-                        turn.ResidualDeg, DepartureTurnAdvanceSeconds(
-                            plan, schedule, windowIndex, turn.DepartPsiDeg, launchBody.rotationPeriod));
-                    ParsekLog.Verbose("ReaimPlayback",
-                        $"member={memberId} window={windowIndex.ToString(ic)} departure turn solved: {departDetail}" +
-                        (arrivalTurned ? $" arrivePsi={arrivalTurnDeg.ToString("F3", ic)}deg" : ""));
-                }
-                else if (plan.DepartureTurnEligible)
-                {
-                    // An ineligible unit's reason is on its build line.
-                    ParsekLog.Info("Reaim",
-                        $"departure turn declined: member={memberId} window={windowIndex.ToString(ic)} " +
-                        $"reason={departDecline} ({departDetail ?? "<none>"}) - today's departure look this window");
-                }
-            }
+            string engagedLine = ApplyDepartureTurn(
+                memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,
+                progradeWanted, usedCandidateIndex, centreTiltRepinned, arrivalTurned,
+                ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT, ref departureTurnDeg);
 
             OrbitSegment transferSeg = ReaimOrbitSegmentConverter.ToSegment(transferOrbit, plan.CommonAncestor);
             // Shift the transfer's epoch from the absolute departure into recorded-span time so the

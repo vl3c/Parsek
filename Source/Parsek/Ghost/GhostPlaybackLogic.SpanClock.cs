@@ -1262,13 +1262,10 @@ namespace Parsek
                 return 0.0;
             if (double.IsNaN(phaseAnchorUT) || double.IsNaN(spanStartUT))
                 return 0.0;
-            double raw = 0.0;
-            if (arrivalTurnSource == null || !arrivalTurnSource.UnturnedLaunchIsAligned)
-            {
-                double offN = (phaseAnchorUT - spanStartUT) + cycleIndex * cadence;
-                double d = offN % tSid;
-                raw = (d + tSid) % tSid;
-            }
+            double raw = arrivalTurnSource != null && arrivalTurnSource.UnturnedLaunchIsAligned
+                ? 0.0
+                : Parsek.Reaim.OrbitDepartureTurn.UnturnedLaunchAdvanceSeconds(
+                    phaseAnchorUT, spanStartUT, cycleIndex, cadence, launchBodyRotationPeriod);
             return arrivalTurnSource == null
                 ? raw
                 : Parsek.Reaim.OrbitDepartureTurn.TurnedLaunchAdvanceSeconds(

@@ -481,7 +481,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | revert | 26 | IR 4, QL 4, RW 4, VN 3, LAB 2, FAR 1, FXR 1, LX 1, REV 1, RF 1 +4 |
 | reload | 242 | V 30, QL 25, RF 17, EVA 11, LAB 10, SPW 9, FW 8, RW 8, MINE 7 +65 |
 | save | 408 | RW 28, QL 26, V 21, MRW 19, RVR 18, EVA 17, LAB 14, RF 14, CS 13 +96 |
-| warp | 461 | FW 34, RW 28, V 23, PP 20, LAB 18, EVA 17, MRW 16, QL 16, MINE 15 +114 |
+| warp | 462 | FW 34, RW 28, V 24, PP 20, LAB 18, EVA 17, MRW 16, QL 16, MINE 15 +114 |
 | physics-warp | 25 | QL 5, ASR 4, MRW 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1 +2 |
 | time-jump | 162 | V 44, RVR 16, FW 12, RF 9, TP 8, IR 6, QL 6, S 6, GUI 5, H 5 +30 |
 | scene-change | 294 | V 32, RW 28, QL 14, RF 13, MRW 12, CS 11, RLH 9, IR 8, LAB 8, FW 7 +85 |
@@ -510,7 +510,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 | Tylo | 13 | 1 | - | - | 3 | 1 | 2 | - | 1 | 2 | - | - |
 | Bop | 8 | - | - | - | 2 | - | 1 | - | 1 | 2 | - | - |
 | Pol | 4 | - | - | - | 1 | - | 1 | - | 1 | 1 | - | - |
-| Eeloo | 4 | - | - | - | - | 1 | 1 | - | 1 | 1 | - | - |
+| Eeloo | 4 | - | - | - | - | 1 | 2 | - | 1 | 1 | - | - |
 | Sun | 12 | - | - | - | 3 | 3 | 10 | - | 10 | 3 | - | - |
 | (none derived) | 186 | 8 | 14 | 6 | 22 | 56 | 33 | - | 48 | 25 | 3 | 2 |
 
@@ -682,7 +682,7 @@ Lanes per family (rows) per timeline operation (columns).
 | TSG | 1 | - | - | - | - | - | 1 | - | - | 1 | - | - |
 | TSS | 3 | 2 | - | - | 3 | 3 | 3 | - | - | 2 | - | - |
 | UIS | 1 | - | - | - | - | - | - | - | - | - | - | - |
-| V | 69 | - | - | - | 30 | 21 | 23 | 1 | 44 | 32 | - | - |
+| V | 69 | - | - | - | 30 | 21 | 24 | 1 | 44 | 32 | - | - |
 | VB | 1 | - | - | - | - | 1 | 1 | - | - | - | - | - |
 | VN | 16 | 2 | 3 | 3 | 7 | 9 | 9 | - | - | 3 | - | - |
 | W | 1 | - | - | - | - | - | 1 | - | 1 | - | - | - |
@@ -769,7 +769,7 @@ Lanes per family (rows) per timeline operation (columns).
 | LoadGame | 914 | H 75, V 69, B 42, FW 34, RF 34, GUI 28, RW 28, QL 27, PP 25, L 23 +163 |
 | SetSetting | 902 | H 75, V 69, B 42, FW 34, RF 33, GUI 28, RW 28, QL 27, PP 25, L 23 +162 |
 | StopRecording | 514 | V 65, FW 29, RF 27, RW 27, RVR 23, EVA 21, LAB 17, H 15, MINE 15 +106 |
-| WarpToUT | 461 | FW 34, RW 28, V 23, PP 20, LAB 18, EVA 17, MRW 16, QL 16, MINE 15 +114 |
+| WarpToUT | 462 | FW 34, RW 28, V 24, PP 20, LAB 18, EVA 17, MRW 16, QL 16, MINE 15 +114 |
 | SaveGame | 408 | RW 28, QL 26, V 21, MRW 19, RVR 18, EVA 17, LAB 14, RF 14, CS 13 +96 |
 | DiscardTree | 348 | V 65, FW 29, RVR 23, LAB 17, EVA 16, H 15, MINE 15, B 14, IR 10 +70 |
 | RecordingState | 337 | RF 29, V 23, FW 20, QL 20, EVA 14, LAB 14, MINE 13, VN 12, CS 11 +78 |
@@ -2715,7 +2715,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V11-moho-player-loop | operator | moho-orbit-recorded | seam | Moho | - | - | LIVE-PROVEN 2026-08-13 |
 | V11A-moho-loop-arrival | operator | moho-orbit-recorded | seam | Moho | time-jump | - | CENSUS PAIR ARMED 2026-08-14 (branch line... |
 | V12-eeloo-player-loop | operator | eeloo-orbit-recorded | seam | Eeloo | - | - | FLOWN TWICE GREEN 2026-08-13 AND ARMED TH... |
-| V12A-eeloo-loop-arrival | operator | eeloo-orbit-recorded | seam | Eeloo | time-jump | - | BOTH PASSES FLOWN, ARMED AND NEGATIVE-CON... |
+| V12A-eeloo-loop-arrival | operator | eeloo-orbit-recorded | seam | Eeloo | warp, time-jump | - | BOTH PASSES FLOWN, ARMED AND NEGATIVE-CON... |
 | V13-jool-player-loop | operator | jool-orbit-recorded | seam | Jool | - | - | THE JOOL PROGRAM'S LOOP-UNIT READING, ARM... |
 | V13A-jool-loop-arrival | operator | jool-orbit-recorded | seam | Jool | time-jump | - | CRITERION (b) RENDER-TOKEN CONTROL FLOWN... |
 | V14M-ike-player-loop | operator | ike-orbit-recorded | seam | Duna, Ike | time-jump | - | LIVE-PROVEN 2026-08-18 |

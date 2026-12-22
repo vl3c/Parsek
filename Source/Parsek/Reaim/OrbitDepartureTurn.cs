@@ -261,6 +261,24 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
+        /// Window <paramref name="window"/>'s launch advance with no turn, the clock's per-loop pad
+        /// alignment: the replay's displacement from the recorded launch, mod the launch body's day, in
+        /// [0, day). 0 for a body with no usable day or a NaN input.
+        /// </summary>
+        internal static double UnturnedLaunchAdvanceSeconds(
+            double phaseAnchorUT, double spanStartUT, long window, double cadence,
+            double launchBodyRotationPeriodSeconds)
+        {
+            double day = Math.Abs(launchBodyRotationPeriodSeconds);
+            if (double.IsNaN(day) || double.IsInfinity(day) || day <= 0.0
+                || double.IsNaN(phaseAnchorUT) || double.IsNaN(spanStartUT))
+                return 0.0;
+            double offset = (phaseAnchorUT - spanStartUT) + window * cadence;
+            double d = offset % day;
+            return (d + day) % day;
+        }
+
+        /// <summary>
         /// The seconds the launch moves EARLIER than its nominal instant, repaid at the SOI exit:
         /// <c>(rawAdvance - psiD / 360 * T) mod T</c> in [0, T), T the launch body's day
         /// (|rotation period|, a retrograde body turning the other way). <paramref
