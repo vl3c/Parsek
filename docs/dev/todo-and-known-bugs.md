@@ -4168,12 +4168,25 @@ blank the parts this install lacks, attach. `RaceWorld/RivalRelativeSections.cs`
   place the stretch: it is not drawn. The end of a section, where the last sample comes up to a sample
   interval early, is computed (0.5 s at most) or takes the next section's first sample (8 s at most);
   otherwise it is not drawn.
-- **End samples one physics frame off.** See RELATIVE-END-SAMPLE-ONE-FRAME-OFF. The loader takes exactly
-  one frame of the craft's motion back at the ends of a section beside a recorded anchor.
+- **End samples one physics frame off.** See RELATIVE-END-SAMPLE-ONE-FRAME-OFF. At the ends of a section
+  beside a recorded anchor the loader moves a sample that is exactly one frame of the craft's motion
+  behind. One that is a frame ahead is left as it is: no fixture has one there.
 - **Decoupled pieces** (`Header.ParentAnchored`, which R3W-03 must fill) play the copy as recorded and are
   not drawn where an own ghost of theirs is hidden: the loader asks the engine's own rule.
 - **Refusals.** missing-file, too-large, newer-format, unreadable, wrong-recording, bad-number,
-  missing-body, empty, no-parts. Each logs one line and makes the flight unplayable; none throws.
+  missing-body, empty, no-parts, too-much-work. Each logs one line and makes the flight unplayable; none
+  throws.
+- **Work budget** (`RivalWorkBudget`, 20 million visits a load). The holes are sorted and joined and the
+  points swept once, so that part grows with the file. Two steps still multiply: a decoupled piece's
+  sections against its own times, and the flat points against the Relative sections. They and the part
+  lookups charge the budget before they run, and a file over it is refused as too-much-work.
+- **Orbits stock cannot solve** are refused as bad-number: `StockOrbitLimits` (module Trajectory) derives
+  the range from the uncapped loops of the decompiled `Orbit` (a negative eccentricity, one within 1e-6
+  above or 1e-9 below 1, an axis of the wrong sign or under 1 m, an endless mean anomaly). It covers the
+  file's segments, its checkpoints and the header's terminal orbit. R3W-03 must ask it for every orbit it
+  reads from a tree file.
+- **Numbers in the ghost file.** Only the values the ghost is placed or shaped by are looked at
+  (`DropBadPlaces`), so a ship named Infinity or 1e20 plays.
 - **Text limits.** Stock's `ConfigNode` parser overflows the stack on deep nesting and takes minutes over a
   few hundred kilobytes of blank lines, shared brace lines or values in one node.
   `SnapshotSidecarCodec.TryLoadUntrusted` measures the text first; an own file is read as before.
@@ -4182,8 +4195,10 @@ blank the parts this install lacks, attach. `RaceWorld/RivalRelativeSections.cs`
 
 Cost (mono, cloud machine, main thread): 40 to 60 ms for the largest committed flight (92 parts, 171
 sections), 30 ms of it stock's parse of the ghost, which an own ghost pays too; 14 to 20 ms for a 14-part
-craft with 3000 points. A hostile file inside every limit costs about 3 s once. The plan pins no number;
-S11 measures the first open on the PC.
+craft with 3000 points. A trajectory file inside every limit costs about a second at the
+worst. The text of a hostile ghost
+file is held by the limits above, not by the budget. The plan pins no number; S11 measures the first open
+on the PC.
 
 Owed: R3W-10 calls it, one flight a frame. 42 of 737 committed recordings have no `_ghost.craft` because
 the ghost looks like the vessel; the exporter must write one for those.
@@ -4192,12 +4207,20 @@ Gates: `RivalFlightFlattenTests` (nine committed saves: within 0.5 m of the own 
 contact, rotation 2.5 degrees), `RivalFlightLoaderPayloadTests`. In-game cell
 `RaceRivalLane.RivalPayloadFromScratchCache`, never flown.
 
-## RELATIVE-END-SAMPLE-ONE-FRAME-OFF: the first or last body-fixed sample of a relative section can hold the place of the physics frame before or after its time [FILED 2026-12-22 by multiplayer R3W-04 from the committed fixture saves. OPEN in the recorder; low: an own ghost is drawn from the offset, which is right]
+## RELATIVE-END-SAMPLE-ONE-FRAME-OFF: the first or last body-fixed sample of a section, Relative or Absolute, can hold the place of the physics frame before its time [FILED 2026-12-22 by multiplayer R3W-04 from the committed fixture saves. OPEN in the recorder; low: beside an anchor an own ghost is drawn from the offset, which is right]
 
-The sample taken as a dock, an undock or a load starts or ends a section carries a body-fixed position off
-by exactly 0.02 s of the craft's motion, 41 to 45 m in low Kerbin orbit (depot 0c8ec58d, bdock-redock
+The sample taken as a dock, an undock or a load starts or ends a section carries a body-fixed position
+0.02 s of the craft's motion behind, 41 to 45 m in low Kerbin orbit (depot 0c8ec58d, bdock-redock
 1902b5ea and 1533a138, interbody 3700f40e, station-phasing bb1348c6). `RivalRelativeSections.RepairStaleEnds`
-corrects it for a rival's flight.
+moves it forward for a rival's flight, in a section beside a recorded anchor only.
+
+Absolute sections have it too, nearly always at their start: jool-tour e8a83295 section 17 of 171 (32 m),
+depot 3a881d7e section 0 (42 m), 71 ends in all over the committed saves, against 16 Relative ones. There
+the own ghost is drawn from the bad sample, so it jumps that far in one sample interval, and a rival's
+ghost does the same: the loader leaves these as they are.
+
+A miss of one frame AHEAD exists in one recording only (cs-career-mun2 to mun4 23e74057, Absolute section
+39, 10 m) and in no Relative section, so nothing repairs it.
 
 Seen by the player in one committed save: in station-phasing-recorded the ANCHOR's recording (station
 9bd8f7a1) holds such samples after an undock, so the own ghost is drawn up to 41 m from where the craft

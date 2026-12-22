@@ -332,7 +332,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AnEndSampleOnePhysicsFrameOff_IsPutBack_AndAFlownOneIsKept()
+        public void AnEndSampleOnePhysicsFrameBehind_IsPutBack_AndAFlownOneIsKept()
         {
             // 0.13 degrees a second at 230 km from the centre, plus the ground's own turn.
             double frame = 0.02 * (0.13 + 360.0 / 138984.38);
@@ -346,16 +346,15 @@ namespace Parsek.Tests
                 return copy;
             };
             foreach (int index in new[] { 0, path.Count - 1 })
-                foreach (double sign in new[] { -1.0, 1.0 })
-                {
-                    RivalRelativeSections.Result back = FlattenOne(moved(index, sign * frame), T0 + 2.0);
-                    Assert.Equal(1, back.RepairedCount);
-                    Assert.Equal(path[index].longitude, back.Sections[0].frames[index].longitude, 5);
-                    Assert.Equal(path[index].altitude, back.Sections[0].frames[index].altitude, 1);
-                    Assert.Equal(0, FlattenOne(moved(index, sign * frame * 0.5), T0 + 2.0).RepairedCount);
-                    Assert.Equal(0, FlattenOne(moved(index, sign * frame * 2.0), T0 + 2.0).RepairedCount);
-                }
-            Assert.Equal(0, FlattenOne(moved(4, frame), T0 + 2.0).RepairedCount);
+            {
+                RivalRelativeSections.Result back = FlattenOne(moved(index, -frame), T0 + 2.0);
+                Assert.Equal(1, back.RepairedCount);
+                Assert.Equal(path[index].longitude, back.Sections[0].frames[index].longitude, 5);
+                Assert.Equal(path[index].altitude, back.Sections[0].frames[index].altitude, 1);
+                foreach (double frames in new[] { -0.5, -2.0, 1.0 })
+                    Assert.Equal(0, FlattenOne(moved(index, frames * frame), T0 + 2.0).RepairedCount);
+            }
+            Assert.Equal(0, FlattenOne(moved(4, -frame), T0 + 2.0).RepairedCount);
         }
 
         // ----- broken and hostile files -----
@@ -529,6 +528,202 @@ namespace Parsek.Tests
             Assert.Equal(RivalFlightLoader.ReasonTooLarge, RefusalOf(rec));
         }
 
+        // ----- the work a file can ask for -----
+
+        // Every line of its flat points runs through the body, so nothing is settled early.
+        private static List<TrajectoryPoint> ThroughTheBody(double from, double step, int count)
+            => Enumerable.Range(0, count).Select(i =>
+            {
+                TrajectoryPoint p = At(from + i * step);
+                p.longitude = i % 2 * 180.0;
+                return p;
+            }).ToList();
+
+        // Sections that alternate between two far times: every second gap is the same hole again.
+        private static Recording RepeatedHoles(int sections, int points)
+        {
+            Recording rec = Recorded(1, Enumerable.Range(0, sections)
+                .Select(i => Flown(T0 + i * 1e-3 + i % 2 * 1e7, T0 + i * 1e-3 + i % 2 * 1e7)).ToArray());
+            rec.Points = ThroughTheBody(T0 + sections, 9e6 / points, points);
+            return rec;
+        }
+
+        // As many different holes as there may be sections.
+        private static Recording ManyHoles(int sections)
+        {
+            TrackSection[] flown = Enumerable.Range(0, sections).Select(i => Flown(T0 + i * 20, T0 + i * 20)).ToArray();
+            for (int i = 0; i < sections; i++)
+            {
+                flown[i].endUT += 5.0;
+                flown[i].frames = ThroughTheBody(flown[i].startUT, 5.0 / 7, 8);
+            }
+            return Recorded(1, flown);
+        }
+
+        private long WorkOf(Recording rec, bool parentAnchored = false)
+        {
+            logLines.Clear();
+            Loaded(rec, parentAnchored);
+            return long.Parse(Regex.Match(string.Join("\n", logLines), @"Payload loaded:.* work=(\d+) ").Groups[1].Value);
+        }
+
+        [Fact]
+        public void TwiceTheHolesAndSamples_IsTwiceTheWork()
+        {
+            long repeated = WorkOf(RepeatedHoles(200, 2000));
+            Assert.InRange(WorkOf(RepeatedHoles(400, 4000)), repeated, repeated * 2.2);
+            Assert.InRange(repeated, 2000, 50000);
+            long many = WorkOf(ManyHoles(500));
+            Assert.InRange(WorkOf(ManyHoles(1000)), many, many * 2.2);
+            Assert.InRange(many, 4000, 50000);
+        }
+
+        [Fact]
+        public void AFileThatCostsMoreThanItsBudget_IsRefusedByName()
+        {
+            // The rule for a decoupled piece is asked about every section, once per sample run.
+            Recording rec = ManyHoles(RivalFlightLoader.MaxSpans);
+            Write(rec);
+            RivalFlight piece = FlightFor(rec, parentAnchored: true);
+            Assert.False(Load(piece, out string reason));
+            Assert.Equal(RivalFlightLoader.ReasonTooMuchWork, reason);
+            Assert.Equal(reason, piece.UnplayableReason);
+            Assert.False(piece.HasPayload);
+            Assert.Empty(piece.Points);
+            Assert.Contains(logLines, l => l.Contains("reason=too-much-work detail=work="));
+            Assert.True(Load(FlightFor(rec), out reason), reason);
+
+            // A craft of parts nobody has.
+            Recording small = Recorded(1, Flown(T0, T0 + 10));
+            Write(small, Craft(Enumerable.Range(0, 1100).Select(i => "part." + (char)('a' + i % 26) + i + "x").ToArray()));
+            Assert.Equal(RivalFlightLoader.ReasonTooMuchWork, RefusalOf(small));
+        }
+
+        // The nested scans the sweep replaced, kept as what it must answer.
+        private static List<RivalUtWindow> NotDrawnByNestedScans(
+            List<TrackSection> sections, List<OrbitSegment> segments, List<TrajectoryPoint> points, List<OrbitSegment> bridges)
+        {
+            var notDrawn = new List<RivalUtWindow>();
+            foreach (UnrecordedCoastBridge.HoleResult hole in
+                UnrecordedCoastBridge.Scan(sections, segments, RivalFlightFlattenTests.Body))
+            {
+                if (hole.Built)
+                {
+                    bridges.Add(hole.Segment);
+                    continue;
+                }
+                for (int i = 0; i + 1 < points.Count; i++)
+                {
+                    TrajectoryPoint a = points[i], b = points[i + 1];
+                    if (!(b.ut > hole.StartUT) || !(a.ut < hole.EndUT)
+                        || RivalCoastHoles.LineStaysOutOfBody(a, b, RivalFlightFlattenTests.Body))
+                        continue;
+                    var open = new List<RivalUtWindow> { new RivalUtWindow
+                        { StartUT = Math.Max(a.ut, hole.StartUT), EndUT = Math.Min(b.ut, hole.EndUT) } };
+                    foreach (OrbitSegment s in segments)
+                        open = Without(open, s.startUT, s.endUT);
+                    foreach (TrackSection s in sections)
+                        open = Without(open, s.startUT, s.endUT);
+                    notDrawn.AddRange(open.Where(w => w.EndUT > w.StartUT));
+                }
+            }
+            return notDrawn;
+        }
+
+        private static List<RivalUtWindow> Without(List<RivalUtWindow> windows, double startUT, double endUT)
+            => windows.SelectMany(w => !(startUT < w.EndUT) || !(endUT > w.StartUT)
+                ? new[] { w }
+                : new[]
+                {
+                    new RivalUtWindow { StartUT = w.StartUT, EndUT = startUT },
+                    new RivalUtWindow { StartUT = endUT, EndUT = w.EndUT },
+                }.Where(left => left.EndUT > left.StartUT)).ToList();
+
+        [Theory]
+        [InlineData("jool-tour-recorded")]
+        [InlineData("interbody-route-recorded")]
+        [InlineData("duna-park-recorded")]
+        public void TheSweep_FindsWhatTheNestedScansFound(string save)
+        {
+            foreach (RecordingTree tree in RivalFlightFlattenTests.LoadTrees(Path.Combine(FixtureCorpus.HarnessSavesRoot(), save)))
+                foreach (Recording own in tree.Recordings.Values)
+                    CompareWithNestedScans(RivalRelativeSections.Flatten(own.TrackSections).Sections, own.OrbitSegments, own.Points);
+        }
+
+        [Fact]
+        public void TheSweep_FindsWhatTheNestedScansFound_InSectionsInOrder()
+        {
+            var random = new System.Random(5);
+            int windows = 0;
+            for (int round = 0; round < 200; round++)
+            {
+                var sections = new List<TrackSection>();
+                var segments = new List<OrbitSegment>();
+                double at = T0;
+                for (int i = 0; i < 12; i++)
+                {
+                    TrackSection s = Flown(at, at);
+                    s.endUT = at + random.Next(3) * 5;
+                    sections.Add(s);
+                    if (random.Next(3) == 0)
+                        segments.Add(new OrbitSegment { bodyName = "Mun", startUT = at + random.Next(30), endUT = at + 30 + random.Next(10) });
+                    at = s.endUT + random.Next(4) * 10;
+                }
+                windows += CompareWithNestedScans(sections, segments, ThroughTheBody(T0 - 7, 3.7, 120));
+            }
+            Assert.True(windows > 1000, "windows=" + windows);
+        }
+
+        private static int CompareWithNestedScans(
+            List<TrackSection> sections, List<OrbitSegment> segments, List<TrajectoryPoint> points)
+        {
+            var bridges = new List<OrbitSegment>();
+            List<RivalUtWindow> expected = NotDrawnByNestedScans(sections, segments, points, bridges);
+            RivalCoastHoles.Result found = RivalCoastHoles.Resolve(sections, segments, points, RivalFlightFlattenTests.Body);
+            Assert.Equal(expected, found.NotDrawn);
+            Assert.Equal(bridges, found.Bridges);
+            return expected.Count;
+        }
+
+        // ----- orbits stock cannot solve -----
+
+        [Theory]
+        [InlineData(-1.0, 230000.0, false)]
+        [InlineData(0.1, -230000.0, false)]
+        [InlineData(1.0, -230000.0, false)]
+        [InlineData(0.1, 0.0, false)]
+        [InlineData(0.1, 230000.0, true)]
+        public void AnOrbitStockCannotSolve_IsRefusedWhereverItIsStored(double eccentricity, double axis, bool loads)
+        {
+            var segment = new OrbitSegment { startUT = T0 + 10, endUT = T0 + 20, bodyName = "Mun",
+                semiMajorAxis = axis, eccentricity = eccentricity, epoch = T0 };
+            Recording flat = Recorded(1, Flown(T0, T0 + 10));
+            flat.OrbitSegments.Add(segment);
+            Recording checkpoint = Recorded(2, Flown(T0, T0 + 10), new TrackSection
+            {
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint, startUT = T0 + 10, endUT = T0 + 20,
+                frames = new List<TrajectoryPoint>(), bodyFixedFrames = new List<TrajectoryPoint>(),
+                checkpoints = new List<OrbitSegment> { segment },
+            });
+            foreach (Recording rec in new[] { flat, checkpoint })
+            {
+                Write(rec);
+                if (loads)
+                    Loaded(rec);
+                else
+                    Assert.Equal(RivalFlightLoader.ReasonBadNumber, RefusalOf(rec));
+            }
+
+            Recording plain = Recorded(1, Flown(T0, T0 + 10));
+            Write(plain);
+            RivalFlightHeader header = RivalFlightFlattenTests.HeaderOf(plain);
+            header.TerminalOrbitBody = "Mun";
+            header.TerminalOrbitSemiMajorAxis = axis;
+            header.TerminalOrbitEccentricity = eccentricity;
+            // A tree file writes no axis where there is no terminal orbit.
+            Assert.Equal(loads || axis == 0.0, Load(new RivalFlight(header), out _));
+        }
+
         [Theory]
         [InlineData(1)]
         [InlineData(2)]
@@ -641,7 +836,7 @@ namespace Parsek.Tests
                 {
                     Assert.True(SnapshotSidecarCodec.TryLoadUntrusted(path, out ConfigNode node, out SnapshotSidecarProbe probe),
                         path + ": " + probe.FailureReason);
-                    Assert.True(RivalFlightLoader.KeepFiniteNumbers(node), path);
+                    Assert.True(RivalFlightLoader.DropBadPlaces(node), path);
                     read++;
                 }
             Assert.True(read > 20, "read " + read);
@@ -662,7 +857,7 @@ namespace Parsek.Tests
             Assert.Equal("0,1.5,0", parts[1].GetValue("position"));
             Assert.Empty(parts[1].GetNodes());
             Assert.Single(parts[2].GetNodes());
-            Assert.Null(flight.GhostVisualSnapshot.GetNode("DISCOVERY").GetValue("lifetime"));
+            Assert.Equal("Infinity", flight.GhostVisualSnapshot.GetNode("DISCOVERY").GetValue("lifetime"));
             string line = Assert.Single(logLines, l => l.Contains("Payload loaded:"));
             Assert.Contains("parts=3 missingParts=1", line);
             Assert.EndsWith("missing=modded.tank", line);
@@ -692,6 +887,49 @@ namespace Parsek.Tests
             RivalFlight flight = FlightFor(rec);
             Assert.True(Load(flight, out string reason), reason);
             Assert.Equal(value, flight.GhostVisualSnapshot.GetNode("PART").GetValue(key));
+        }
+
+        [Theory]
+        [InlineData("Infinity")]
+        [InlineData("NaN")]
+        [InlineData("1e20")]
+        [InlineData("-1e999")]
+        public void AShipNamedLikeANumber_Plays(string name)
+        {
+            Recording rec = Recorded(1, Flown(T0, T0 + 10));
+            ConfigNode craft = Craft("mk1pod.v2");
+            craft.SetValue("name", name);
+            ConfigNode part = craft.GetNode("PART");
+            part.AddValue("title", name);
+            part.GetNode("MODULE").AddValue("vesselName", name);
+            Write(rec, craft);
+            RivalFlight flight = FlightFor(rec);
+            Assert.True(Load(flight, out string reason), reason);
+            Assert.Equal(name, flight.GhostVisualSnapshot.GetValue("name"));
+            part = flight.GhostVisualSnapshot.GetNode("PART");
+            Assert.Equal(name, part.GetValue("title"));
+            Assert.Equal(name, part.GetNode("MODULE").GetValue("vesselName"));
+        }
+
+        [Fact]
+        public void ABadCentreOfMass_IsRefused_AndABadPieceOfAPartFallsBack()
+        {
+            Recording rec = Recorded(1, Flown(T0, T0 + 10));
+            ConfigNode craft = Craft("fuelLine");
+            craft.AddValue("CoM", "0,Infinity,0");
+            Write(rec, craft);
+            Assert.Equal(RivalFlightLoader.ReasonBadNumber, RefusalOf(rec));
+
+            craft = Craft("fuelLine");
+            ConfigNode line = craft.GetNode("PART").AddNode("PARTDATA");
+            line.AddValue("pos", "0,NaN,0");
+            line.AddValue("rot", "0,0,0,1");
+            Write(rec, craft);
+            RivalFlight flight = FlightFor(rec);
+            Assert.True(Load(flight, out string reason), reason);
+            line = flight.GhostVisualSnapshot.GetNode("PART").GetNode("PARTDATA");
+            Assert.Null(line.GetValue("pos"));
+            Assert.Equal("0,0,0,1", line.GetValue("rot"));
         }
 
         // ----- the source -----

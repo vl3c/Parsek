@@ -169,10 +169,12 @@ namespace Parsek
         /// Relative section is left in it: its points are metres beside another vessel, which a
         /// rival flight has no way to find, and read as latitude and longitude they lie deep inside
         /// the body. <paramref name="bodies"/> gives the body constants the coast bridges need
-        /// (<see cref="CoastBridgePlayback.LiveBodies"/> in the game).
+        /// (<see cref="CoastBridgePlayback.LiveBodies"/> in the game). <paramref name="budget"/> is that of
+        /// the load; when it runs out nothing is attached.
         /// </summary>
         internal bool AttachPayload(
-            RivalFlightPayload payload, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, out string reason)
+            RivalFlightPayload payload, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, out string reason,
+            RivalWorkBudget budget = null)
         {
             reason = attached ? RefusedAlreadyAttached
                 : payload == null ? RefusedNoPayload
@@ -186,21 +188,30 @@ namespace Parsek
                 return false;
             }
 
-            points = payload.Points ?? points;
-            trackSections = payload.TrackSections ?? trackSections;
-            partEvents = payload.PartEvents ?? partEvents;
-            ghostVisualSnapshot = payload.GhostVisualSnapshot;
-
+            List<TrajectoryPoint> newPoints = payload.Points ?? points;
+            List<TrackSection> newSections = payload.TrackSections ?? trackSections;
             List<OrbitSegment> recorded = payload.OrbitSegments ?? orbitSegments;
-            RivalCoastHoles.Result coast = RivalCoastHoles.Resolve(trackSections, recorded, points, bodies);
-            orbitSegments = UnrecordedCoastBridge.MergeForPlayback(recorded, coast.Bridges);
+            RivalCoastHoles.Result coast = RivalCoastHoles.Resolve(newSections, recorded, newPoints, bodies, budget);
             // A stretch the loader could not place is placed after all where a bridge covers it, as
             // an own ghost is drawn there.
-            notDrawnWindows = payload.NotDrawnWindows ?? notDrawnWindows;
-            for (int i = 0; i < coast.Bridges.Count; i++)
-                notDrawnWindows = RivalCoastHoles.Subtract(
-                    notDrawnWindows, coast.Bridges[i].startUT, coast.Bridges[i].endUT);
-            notDrawnWindows.AddRange(coast.NotDrawn);
+            List<RivalUtWindow> newNotDrawn = payload.NotDrawnWindows ?? notDrawnWindows;
+            if (coast.Bridges.Count > 0)
+            {
+                var bridged = new RivalSpanCover(coast.Bridges.ConvertAll(
+                    b => new RivalUtWindow { StartUT = b.startUT, EndUT = b.endUT }));
+                var open = new List<RivalUtWindow>(newNotDrawn.Count);
+                for (int i = 0; i < newNotDrawn.Count; i++)
+                    bridged.AddOpenParts(newNotDrawn[i], open, budget);
+                newNotDrawn = open;
+            }
+            newNotDrawn.AddRange(coast.NotDrawn);
+
+            points = newPoints;
+            trackSections = newSections;
+            partEvents = payload.PartEvents ?? partEvents;
+            ghostVisualSnapshot = payload.GhostVisualSnapshot;
+            orbitSegments = UnrecordedCoastBridge.MergeForPlayback(recorded, coast.Bridges);
+            notDrawnWindows = newNotDrawn;
             attached = true;
 
             // The interface promises StartUT / EndUT never lie inside the playable payload. A tree

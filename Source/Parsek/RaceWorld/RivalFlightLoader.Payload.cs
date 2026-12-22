@@ -29,18 +29,18 @@ namespace Parsek
         internal const string ReasonMissingBody = "missing-body";
         internal const string ReasonEmpty = "empty";
         internal const string ReasonNoParts = "no-parts";
+        internal const string ReasonTooMuchWork = "too-much-work";
 
         /// <summary>
         /// Largest value a file may hold. Vectors are floats once they are placed, so a finite number
         /// whose square is not a finite float becomes an infinite length there.
         /// </summary>
         internal const double MaxAbsNumber = 1e18;
-        /// <summary>Most track sections and orbit segments together. The scans over them are quadratic;
-        /// the largest recording of the committed fixture saves holds 376.</summary>
+        /// <summary>Most track sections and orbit segments together. Playback walks the lists of a flight
+        /// in every frame it is drawn; the largest recording of the committed fixture saves holds 376.</summary>
         internal const int MaxSpans = 5000;
-        /// <summary>Most (spans x samples): the time the scans of the points against the spans may
-        /// take, about a second at the worst.</summary>
-        internal const long MaxSpanSamples = 200L * 1000 * 1000;
+        // Asking the install for a part it lacks compares the name with every part there is.
+        private const long PartLookupUnits = 20000;
 
         /// <summary>
         /// Loads the flight's payload and attaches it: decode, check every number, flatten the relative
@@ -67,6 +67,11 @@ namespace Parsek
             {
                 reason = Load(flight, paths, bodies, hasPart, ref detail);
             }
+            catch (RivalWorkBudget.ExceededException ex)
+            {
+                reason = ReasonTooMuchWork;
+                detail = ex.Message;
+            }
             catch (Exception ex)
             {
                 reason = ReasonUnreadable;
@@ -85,9 +90,15 @@ namespace Parsek
             Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, Func<string, bool> hasPart, ref string detail)
         {
             Stopwatch clock = Stopwatch.StartNew();
+            var budget = new RivalWorkBudget();
+            if (!CanSolveTerminalOrbit(flight.Header, bodies))
+            {
+                detail = "terminal orbit";
+                return ReasonBadNumber;
+            }
             string reason = DecodeTrajectory(flight.Header, paths.TrajectoryPath,
                     out RecordingTrajectoryPayload decoded, ref detail)
-                ?? CheckTrajectory(decoded, bodies, ref detail);
+                ?? CheckTrajectory(decoded, bodies, budget, ref detail);
             if (reason != null)
                 return reason;
             double decodeMs = clock.Elapsed.TotalMilliseconds;
@@ -98,33 +109,33 @@ namespace Parsek
                 RivalRelativeSections.RepairStaleEnds(ref flat, bodies);
             var payload = new RivalFlightPayload
             {
-                Points = BodyFixedPoints(decoded, flat.Sections),
+                Points = BodyFixedPoints(decoded, flat.Sections, budget),
                 OrbitSegments = decoded.OrbitSegments,
                 TrackSections = flat.Sections,
                 PartEvents = decoded.PartEvents,
                 NotDrawnWindows = flat.NotDrawn
             };
             if (flight.Header.ParentAnchored)
-                AddUncoveredSpans(flight, decoded, flat.NotDrawn);
+                AddUncoveredSpans(flight, decoded, flat.NotDrawn, budget);
             RivalRelativeSections.CloseEnds(flat);
             double flattenMs = clock.Elapsed.TotalMilliseconds - decodeMs;
 
-            reason = ReadGhost(paths.GhostPath, hasPart, out payload.GhostVisualSnapshot,
+            reason = ReadGhost(paths.GhostPath, hasPart, budget, out payload.GhostVisualSnapshot,
                 out int parts, out List<string> missing, ref detail);
             if (reason != null)
                 return reason;
             double ghostMs = clock.Elapsed.TotalMilliseconds - decodeMs - flattenMs;
             int notDrawn = flat.NotDrawn.Count;
-            if (!flight.AttachPayload(payload, bodies, out reason))
+            if (!flight.AttachPayload(payload, bodies, out reason, budget))
                 return reason;
 
             ParsekLog.Info(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
                 "Payload loaded: player={0} rec={1} format={2} sections={3} flattened={4} unplaced={5} repaired={6} "
-                + "notDrawn={7} points={8} parts={9} missingParts={10} ms={11:F1} (decode={12:F1} flatten={13:F1} "
-                + "ghost={14:F1}){15}",
+                + "notDrawn={7} points={8} parts={9} missingParts={10} work={11} ms={12:F1} (decode={13:F1} "
+                + "flatten={14:F1} ghost={15:F1}){16}",
                 flight.Header.PlayerId, flight.Header.RecordingId, decoded.FormatVersion, flat.Sections.Count,
                 flat.FlattenedCount, flat.UnplacedCount, flat.RepairedCount, notDrawn, payload.Points.Count, parts, missing.Count,
-                clock.Elapsed.TotalMilliseconds, decodeMs, flattenMs, ghostMs, DescribeMissing(missing)));
+                budget.Spent, clock.Elapsed.TotalMilliseconds, decodeMs, flattenMs, ghostMs, DescribeMissing(missing)));
             return null;
         }
 
@@ -184,11 +195,11 @@ namespace Parsek
         // no place to draw at.
         private static string CheckTrajectory(
             RecordingTrajectoryPayload decoded, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies,
-            ref string detail)
+            RivalWorkBudget budget, ref string detail)
         {
             var names = new HashSet<string>(StringComparer.Ordinal);
             string bad = BadPoints(decoded.Points, names) ? "point"
-                : BadSegments(decoded.OrbitSegments, names) ? "orbit segment"
+                : BadSegments(decoded.OrbitSegments, bodies, names) ? "orbit segment"
                 : null;
             long samples = decoded.Points.Count;
             long spans = decoded.OrbitSegments.Count + (long)decoded.TrackSections.Count;
@@ -201,7 +212,7 @@ namespace Parsek
                 if (Bad(s.startUT) || Bad(s.endUT) || Bad(s.sampleRateHz) || Bad(s.boundaryDiscontinuityMeters)
                     || double.IsInfinity(s.minAltitude) || double.IsInfinity(s.maxAltitude)
                     || BadPoints(s.frames, names) || BadPoints(s.bodyFixedFrames, names)
-                    || BadSegments(s.checkpoints, names))
+                    || BadSegments(s.checkpoints, bodies, names))
                     bad = "section " + i.ToString(CultureInfo.InvariantCulture);
                 else if (s.referenceFrame < ReferenceFrame.Absolute || s.referenceFrame > ReferenceFrame.OrbitalCheckpoint)
                 {
@@ -217,13 +228,14 @@ namespace Parsek
                 detail = bad;
                 return ReasonBadNumber;
             }
-            if (spans > MaxSpans || spans * samples > MaxSpanSamples)
+            if (spans > MaxSpans)
             {
                 detail = string.Format(CultureInfo.InvariantCulture, "spans={0} samples={1}", spans, samples);
                 return ReasonTooLarge;
             }
             if (samples + spans == 0)
                 return ReasonEmpty;
+            budget.Charge(samples + spans);
             foreach (string name in names)
             {
                 if (bodies(name).HasValue)
@@ -256,7 +268,8 @@ namespace Parsek
             return false;
         }
 
-        private static bool BadSegments(List<OrbitSegment> segments, HashSet<string> names)
+        private static bool BadSegments(
+            List<OrbitSegment> segments, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, HashSet<string> names)
         {
             string lastName = null;
             for (int i = 0; i < Count(segments); i++)
@@ -267,12 +280,36 @@ namespace Parsek
                     || Bad(s.meanAnomalyAtEpoch) || Bad(s.epoch)
                     || Bad(s.orbitalFrameRotation.x) || Bad(s.orbitalFrameRotation.y)
                     || Bad(s.orbitalFrameRotation.z) || Bad(s.orbitalFrameRotation.w)
-                    || Bad(s.angularVelocity.x) || Bad(s.angularVelocity.y) || Bad(s.angularVelocity.z))
+                    || Bad(s.angularVelocity.x) || Bad(s.angularVelocity.y) || Bad(s.angularVelocity.z)
+                    || !StockOrbitLimits.CanSolve(s, GravParameterOf(s.bodyName, bodies)))
                     return true;
                 AddName(names, ref lastName, s.bodyName);
             }
             return false;
         }
+
+        // 0 for a body this install lacks: the flight is refused for that.
+        private static double GravParameterOf(string body, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+            => bodies(body ?? "")?.Rotation.GravParameter ?? 0.0;
+
+        // The orbit the tree file gives for after the end, asked for from the end on.
+        private static bool CanSolveTerminalOrbit(
+            RivalFlightHeader header, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+            => string.IsNullOrEmpty(header.TerminalOrbitBody) || header.TerminalOrbitSemiMajorAxis == 0.0
+                || StockOrbitLimits.CanSolve(
+                    new OrbitSegment
+                    {
+                        startUT = header.EndUT,
+                        endUT = header.EndUT,
+                        semiMajorAxis = header.TerminalOrbitSemiMajorAxis,
+                        eccentricity = header.TerminalOrbitEccentricity,
+                        inclination = header.TerminalOrbitInclination,
+                        longitudeOfAscendingNode = header.TerminalOrbitLAN,
+                        argumentOfPeriapsis = header.TerminalOrbitArgumentOfPeriapsis,
+                        meanAnomalyAtEpoch = header.TerminalOrbitMeanAnomalyAtEpoch,
+                        epoch = header.TerminalOrbitEpoch
+                    },
+                    GravParameterOf(header.TerminalOrbitBody, bodies));
 
         private static void AddName(HashSet<string> names, ref string lastName, string name)
         {
@@ -288,7 +325,7 @@ namespace Parsek
         // body-fixed. A file whose flat list was stored keeps it, less the entries that are metres beside
         // an anchor and have no body-fixed copy.
         private static List<TrajectoryPoint> BodyFixedPoints(
-            RecordingTrajectoryPayload decoded, List<TrackSection> flattened)
+            RecordingTrajectoryPayload decoded, List<TrackSection> flattened, RivalWorkBudget budget)
         {
             var points = new List<TrajectoryPoint>(decoded.Points.Count);
             if (decoded.SectionAuthoritative)
@@ -300,8 +337,10 @@ namespace Parsek
             }
             else
             {
+                List<TrackSection> relative = decoded.TrackSections.FindAll(s => s.referenceFrame == ReferenceFrame.Relative);
+                ChargeClassification(relative, decoded.Points.Count, budget);
                 for (int i = 0; i < decoded.Points.Count; i++)
-                    if (FlatPointFrameDispatch.Classify(decoded.TrackSections, decoded.Points[i],
+                    if (FlatPointFrameDispatch.Classify(relative, decoded.Points[i],
                             out TrajectoryPoint bodyFixed) != FlatPointFrame.RelativeNoShadow)
                         points.Add(bodyFixed);
             }
@@ -309,12 +348,39 @@ namespace Parsek
             return points;
         }
 
+        // Every point is held against every Relative section, and against each sample of one that shares
+        // its time.
+        private static void ChargeClassification(List<TrackSection> relative, int points, RivalWorkBudget budget)
+        {
+            for (int i = 0; i < relative.Count; i++)
+            {
+                List<TrajectoryPoint> frames = relative[i].frames;
+                int sharing = 1;
+                int run = 1;
+                for (int k = 1; k < Count(frames); k++)
+                {
+                    // Out of order a search can start anywhere and walk to the end.
+                    if (frames[k].ut < frames[k - 1].ut)
+                    {
+                        sharing = frames.Count;
+                        break;
+                    }
+                    run = frames[k].ut - frames[k - 1].ut <= 2.0 * FlatPointFrameDispatch.UtToleranceSeconds
+                        ? run + 1 : 1;
+                    sharing = Math.Max(sharing, run);
+                }
+                budget.Charge((long)points * sharing);
+            }
+        }
+
         // An own ghost that is anchored to a parent is hidden wherever its samples do not cover the time
         // (DebrisRelativePlaybackPolicy), a rule that asks for the parent's id, which a rival flight
         // answers with null. So the rule is asked here, about the sections as recorded, once per span
-        // between two times at which its answer can change.
+        // between two times at which its answer can change. The engine also counts a coast bridge as
+        // cover; RivalFlight.AttachPayload takes the bridges out of what is found here. Each question
+        // walks every section and segment, so this step alone grows with the square of their number.
         private static void AddUncoveredSpans(
-            RivalFlight flight, RecordingTrajectoryPayload decoded, List<RivalUtWindow> notDrawn)
+            RivalFlight flight, RecordingTrajectoryPayload decoded, List<RivalUtWindow> notDrawn, RivalWorkBudget budget)
         {
             var asOwn = new Recording
             {
@@ -325,6 +391,7 @@ namespace Parsek
                 TrackSections = decoded.TrackSections
             };
             var edges = new List<double> { flight.StartUT, flight.EndUT };
+            long perQuestion = decoded.OrbitSegments.Count + decoded.TrackSections.Count;
             AddEnds(edges, decoded.Points);
             for (int i = 0; i < decoded.OrbitSegments.Count; i++)
             {
@@ -338,16 +405,18 @@ namespace Parsek
                 edges.Add(section.endUT);
                 AddEnds(edges, section.frames);
                 AddEnds(edges, section.bodyFixedFrames);
+                // The rule looks for the samples of a section without any in the flat list.
+                if (section.referenceFrame == ReferenceFrame.Relative && Count(section.frames) == 0)
+                    perQuestion = decoded.OrbitSegments.Count + decoded.TrackSections.Count + (long)decoded.Points.Count;
             }
             edges.Sort();
+            budget.Charge(edges.Count * perQuestion);
             for (int i = 0; i + 1 < edges.Count; i++)
             {
                 double startUT = edges[i];
                 double endUT = edges[i + 1];
                 // The rule's own tolerance around an edge.
-                if (endUT - startUT <= 4e-6
-                    || !GhostPlaybackEngine.ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
-                        asOwn, startUT + (endUT - startUT) * 0.5))
+                if (endUT - startUT <= 4e-6 || !IsUncovered(asOwn, startUT + (endUT - startUT) * 0.5))
                     continue;
                 int last = notDrawn.Count - 1;
                 if (last >= 0 && notDrawn[last].EndUT == startUT)
@@ -356,6 +425,11 @@ namespace Parsek
                     RivalRelativeSections.AddWindow(notDrawn, startUT, endUT);
             }
         }
+
+        private static bool IsUncovered(Recording asOwn, double ut)
+            => DebrisRelativePlaybackPolicy.ShouldRetireOutsideAuthoredRelativeCoverage(asOwn, ut, out var miss)
+                && !(DebrisRelativePlaybackPolicy.IsSectionMissAPredictedTailMayCover(miss)
+                    && GhostPlaybackEngine.IsInAcceptedPredictedTail(asOwn, ut));
 
         private static void AddEnds(List<double> edges, List<TrajectoryPoint> points)
         {
@@ -368,7 +442,7 @@ namespace Parsek
         // ----- the ghost file -----
 
         private static string ReadGhost(
-            string path, Func<string, bool> hasPart, out ConfigNode ghost, out int parts,
+            string path, Func<string, bool> hasPart, RivalWorkBudget budget, out ConfigNode ghost, out int parts,
             out List<string> missing, ref string detail)
         {
             ghost = null;
@@ -388,12 +462,12 @@ namespace Parsek
                         ? ReasonNewerFormat
                     : ReasonUnreadable;
             }
-            if (!KeepFiniteNumbers(node))
+            if (!DropBadPlaces(node))
             {
                 detail = "ghost snapshot";
                 return ReasonBadNumber;
             }
-            parts = StripMissingParts(node, hasPart, missing);
+            parts = StripMissingParts(node, hasPart, missing, budget);
             if (parts == 0)
             {
                 detail = "missing=" + missing.Count.ToString(CultureInfo.InvariantCulture);
@@ -403,43 +477,57 @@ namespace Parsek
             return null;
         }
 
-        /// <summary>
-        /// Takes out of the snapshot every value that is not a usable number (stock itself writes
-        /// Infinity into the DISCOVERY node). False when it is one that places the craft or one of its
-        /// parts: leaving that out would put the part somewhere else.
-        /// </summary>
-        internal static bool KeepFiniteNumbers(ConfigNode snapshot)
+        // What the ghost builder places a part, and the craft around its centre of mass, by.
+        private static readonly string[] PartPlaceKeys = { "pos", "position", "rot", "rotation" };
+        private static readonly string[] CraftPlaceKeys = { "CoM" };
+        // What it shapes or turns a piece of a part by: a line's far end, a fairing's rings, a light, a
+        // RealChute canopy. Everything else in the file is a name, a state or a number it checks itself.
+        private static readonly string[] ShapeKeys =
         {
-            if (DropBadNumbers(snapshot) > 0)
+            "pos", "rot", "h", "r", "rotationAngle", "pitchAngle", "originalSize",
+            "forcedOrientation", "maxRotation", "deployedDiameter", "referenceDiameter"
+        };
+
+        /// <summary>
+        /// Looks at the values the ghost is placed by. False when one that places the craft or one of its
+        /// parts is not a usable number: leaving it out would put the part somewhere else. One that shapes a
+        /// piece of a part is taken out, and the builder falls back to the part's own. No other value is
+        /// read, so a ship may be called Infinity or 1e20.
+        /// </summary>
+        internal static bool DropBadPlaces(ConfigNode snapshot)
+        {
+            if (DropBadNumbers(snapshot, CraftPlaceKeys))
                 return false;
-            foreach (ConfigNode child in snapshot.nodes)
+            foreach (ConfigNode part in snapshot.nodes)
             {
-                bool part = child.name == "PART";
-                if (DropBadNumbers(child) > 0 && part)
+                if (part.name != "PART")
+                    continue;
+                if (DropBadNumbers(part, PartPlaceKeys))
                     return false;
-                foreach (ConfigNode below in child.nodes)
-                    DropBadNumbersBelow(below);
+                foreach (ConfigNode below in part.nodes)
+                    DropBadShapes(below);
             }
             return true;
         }
 
-        private static void DropBadNumbersBelow(ConfigNode node)
+        private static void DropBadShapes(ConfigNode node)
         {
-            DropBadNumbers(node);
+            DropBadNumbers(node, ShapeKeys);
             foreach (ConfigNode child in node.nodes)
-                DropBadNumbersBelow(child);
+                DropBadShapes(child);
         }
 
-        private static int DropBadNumbers(ConfigNode node)
+        private static bool DropBadNumbers(ConfigNode node, string[] keys)
         {
-            int dropped = 0;
-            for (int i = node.values.Count - 1; i >= 0; i--)
+            bool dropped = false;
+            foreach (string key in keys)
             {
-                ConfigNode.Value value = node.values[i];
-                if (!HoldsBadNumber(value.value))
+                // The builder reads the first value of a key.
+                string value = node.GetValue(key);
+                if (value == null || !HoldsBadNumber(value))
                     continue;
-                node.values.Remove(value);
-                dropped++;
+                node.RemoveValues(key);
+                dropped = true;
             }
             return dropped;
         }
@@ -447,13 +535,9 @@ namespace Parsek
         // One number or a comma separated vector of them, as the ghost builder reads them.
         private static bool HoldsBadNumber(string text)
         {
-            if (string.IsNullOrEmpty(text))
-                return false;
             foreach (string token in text.Split(','))
             {
                 string number = token.Trim();
-                if (number.Length == 0 || char.IsLetter(number[0]) && "NnIi".IndexOf(number[0]) < 0)
-                    continue;
                 if (double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
                         ? Bad(value)
                         : IsOverflow(number))
@@ -485,7 +569,8 @@ namespace Parsek
         /// list; without a name the ghost build passes it over. A kerbal on EVA always stays: the ghost
         /// dresser puts a part this install has in place of a suit it lacks (multiplayer design 7.4 and 7.6).
         /// </summary>
-        internal static int StripMissingParts(ConfigNode snapshot, Func<string, bool> hasPart, List<string> missing)
+        internal static int StripMissingParts(
+            ConfigNode snapshot, Func<string, bool> hasPart, List<string> missing, RivalWorkBudget budget)
         {
             int left = 0;
             var known = new Dictionary<string, bool>(StringComparer.Ordinal);
@@ -496,6 +581,7 @@ namespace Parsek
                     continue;
                 if (!known.TryGetValue(name, out bool here))
                 {
+                    budget.Charge(PartLookupUnits);
                     here = GhostPlaybackLogic.IsSplashKerbalPartName(name) || hasPart(name);
                     known[name] = here;
                     if (!here)
