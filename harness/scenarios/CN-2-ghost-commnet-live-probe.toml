@@ -172,6 +172,9 @@ required  = [
   # watched preset ghost's map vessel, and the cell saw the planetarium camera stay on it.
   "\\[GhostMap\\] Restored map focus to watched ghost 'Ghost: CN [A-Za-z ]+' \\(recIndex=[0-9]+\\)",
   "\\[WatchTest\\] WatchMapFocusRestore: map focus held on watched ghost #[0-9]+ 'Ghost: CN [A-Za-z ]+' ghostPid=[0-9]+ after 15 frames",
+  # Docking mode picked on the map clears stock's whole control lock stack; the watch goes
+  # on, so its lock is back within a few frames (project review STA-2).
+  "\\[WatchTest\\] WatchMapFocusRestore: docking mode on the map: mode=DOCKING watchLockRightAfter=False watchLockAfterFrames=True",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

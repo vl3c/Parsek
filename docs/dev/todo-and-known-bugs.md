@@ -62,7 +62,7 @@ Small items, listed only here ("once" = read once, not checked again):
   - ARC-1: the Tracking Station lifts the historical gate for every mission during a Re-Fly; `GhostMapPresence.SourceResolution.cs` 2565, use `IsInReFlySessionTree`. Test, reach not shown.
   - PAT-2: a Space Center ghost beyond 25 km is toggled every frame. PAT-4: a loop whose parts are all missing is rebuilt and logged every frame. Both `ParsekKSC.cs`.
   - PAT-5: map Switch-To through the dialog skips `SetNeutralControls`; `MapFocusObjectOnSelectPatch.ArmIntentAndSwitchTo`. PAT-7: the crash check does not wait 10 s after an error; `PredictedCrashReconcilerHost`.
-  - STA-2: docking mode on the map drops the watch control lock; add FLIGHTUIMODE to both `WatchModeController` masks. STA-3: Esc does not close the Tracking Station ghost popup; `UpdateSelectedGhostPopup`.
+  - ~~STA-2: docking mode on the map drops the watch control lock.~~ DONE 2026-12-22: both watches put their lock back on the next frame (`ReassertWatchModeControlLock`, `FarWatchController.ReassertInputLock`), and so does a Mission Rewatch's end countdown (`RewatchSession.ReassertEndingWarpLock`, unit test only); FLIGHTUIMODE was not added to the masks because it also blocks the maneuver editor. Flown 2026-12-22, lane CN-2: red on c9fba3777 (`watchLockAfterFrames=False`), green on d34aa4a02. ~~STA-3: Esc does not close the Tracking Station ghost popup.~~ DONE 2026-12-22: `ParsekTrackingStation.WasGhostPopupClosedByStock` clears the selection. Flown 2026-12-22, lane H23: red on c9fba3777 (the popup came back), green on d34aa4a02 (`escClosed=true`).
   - Log noise and garbage: GPE1-1, GPE1-4, MAP2-5, REC2-7, PERF-8, and once: GPE1-7, GPE2-3, GPE2-4, MAP1-6.
 - Career, rewind and routes
   - GAP1-3: a one-shot strategy can count as active for good after a rewind and block a slot; `StrategyReservationPredicates.EvaluateActivation`. Test.
@@ -166,20 +166,25 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## REFLY-DIALOG-ESC-LOCKS-CONTROLS: Esc on the "Revert during Re-Fly" dialog leaves the ship with every control locked [FILED 2026-12-22 from the project review, findings RWD2-1 and RWD2-2; Re-Fly, dialogs, high, narrow trigger]
+## ~~REFLY-DIALOG-ESC-LOCKS-CONTROLS: Esc on the "Revert during Re-Fly" dialog leaves the ship with every control locked~~ DONE 2026-12-22 (branch claude/review-stuck-controls) [FILED 2026-12-22 from the project review, findings RWD2-1 and RWD2-2; Re-Fly, dialogs, high, narrow trigger]
 
 - What: the game runs on with no controls, no pause menu, no quicksave; the way out is Alt+F12's lock clear. The Seal confirmation leaks its lock too. "Continue Flying" leaves the game paused with no menu until Esc.
 - Cause: `ReFlyRevertDialog.Show` and `UnfinishedFlightSealHandler` (about 246-290) lock all controls and set no `OnDismiss`; stock's Esc runs no button callback (by reading, stock included). `RevertInterceptor.CancelHandler` (about 667) only logs.
 - Fix (S): set `popup.OnDismiss` in both (clear the lock and the visible flag, run cancel) as `MergeDialog.cs` 349 does, clear the lock when the popup is null, and call `PauseMenu.Close()` in the cancel handler. A scene change leaks both locks too.
+- Built: Esc on either dialog now does what Continue Flying / Cancel does (`ReFlyRevertDialog.ContinueFlying`, `UnfinishedFlightSealHandler.CancelConfirmation`, both wired to the popup's `OnDismiss`); a popup that did not open gives the lock back; `OnLoad` drops both locks. `RevertInterceptor.CancelHandler` closes the pause menu stock left open, except in the frame the pause key is released, when stock closes it itself. A Retry or Discard Re-Fly that is refused or fails, and a main-menu exit whose save fails after the merge dialog, close it by the same rule (`CloseLeftoverPauseMenu`).
+- Proof: `ReFlyRevertDialogTests`, `UnfinishedFlightSealHandlerTests`; a source test holds every dialog that locks all controls to an `OnDismiss`. Flown 2026-12-22, lane ESC-1: red on c9fba3777 (Esc left `lockHeld=True`, Continue Flying left `paused=True`; the Seal dialog left its lock), green on d34aa4a02 (7 of 7). The refused Retry / Discard and the failed save are covered by unit tests only.
+- Left: a merge refused in the scene-exit dialog shows the dialog again with Discard only, over the paused game; that Discard keeps the player in flight and does not close the pause menu, so the game stays paused until Esc. A finalize that throws, a Discard that is refused, and a main-menu exit without the dialog whose save fails leave it paused too. Closing the menu at the refusal would run the flight behind an open dialog, so this needs its own change.
 
 ---
 
-## MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS: Esc out of the merge dialog after "Space Center" leaves the running flight without KSP's vessel id tables [FILED 2026-12-22 from the project review, finding STA-1; scene exit, low-medium]
+## ~~MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS: Esc out of the merge dialog after "Space Center" leaves the running flight without KSP's vessel id tables~~ DONE 2026-12-22 (branch claude/review-stuck-controls) [FILED 2026-12-22 from the project review, finding STA-1; scene exit, low-medium]
 
 - What: during a Re-Fly, Space Center from the pause menu, then Esc on the dialog. Parsek stops placing the icons of existing map ghosts, and a route may not find its depot by id.
 - Cause: stock `PauseMenu.saveAndExit` clears the persistentId tables before the scene load that `SceneExitInterceptor` blocks; nothing refills them.
 - Proof: by reading; the look on the map needs a flight.
 - Fix (S): refill the three tables from `FlightGlobals.Vessels` whenever the dialog ends with the player still in flight.
+- Built: a scene load that is refused in flight refills the three tables at once (`HighLogic_LoadScene_Patch.Postfix`, `SceneExitInterceptor.RefillVesselIdTables`, by stock `AddVessel`'s rule, rows already there kept), so Esc, a refused merge and a failed save are all covered; a failed save behind the dialog refills them too.
+- Proof: `SceneExitInterceptorTests`. Flown 2026-12-22, lane ESC-1: red on c9fba3777 (`merge dialog closed via=esc: vesselFound=False partFound=False`), green on d34aa4a02.
 
 ---
 
@@ -374,11 +379,13 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## LOGISTICS-LOCKS-CAMERA: the camera stays locked after a scene change made with the mouse over the Logistics window [FILED 2026-12-22 from the project review, finding GUI-3; windows, medium]
+## ~~LOGISTICS-LOCKS-CAMERA: the camera stays locked after a scene change made with the mouse over the Logistics window~~ DONE 2026-12-22 (branch claude/review-stuck-controls) [FILED 2026-12-22 from the project review, finding GUI-3; windows, medium]
 
 - What: it stays locked until Logistics is opened again and the mouse leaves it.
 - Cause: `ParsekUI.Cleanup` (about 2033) releases every window's lock except those of Logistics and the Test Runner.
 - Proof: test `GUI-3`. Fix (S): loop over `ParsekWindowSet`.
+- Built: `ParsekUI.Cleanup` releases the Logistics and Test Runner locks too; `ParsekUIWindowSetCharacterizationTests` holds it to every window of `ParsekWindowSet` that has a lock (red on main for these two).
+- Real trigger: a window lying over Logistics (Recordings, Timeline) with the pointer inside both, then Rewind. Leaving with Esc does not do it (Esc closes the windows first), nor F9 (blocked while the mouse is over a window).
 
 ---
 

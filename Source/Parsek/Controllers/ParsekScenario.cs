@@ -1361,6 +1361,8 @@ namespace Parsek
             ctx.Phase = "reset-dialog";
             mergeDialogPending = false;
             InputLockManager.RemoveControlLock("ParsekMergeDialog");
+            InputLockManager.RemoveControlLock(ReFlyRevertDialog.DialogLockId);
+            InputLockManager.RemoveControlLock(UnfinishedFlightSealHandler.DialogLockId);
 
             // GUI state gallery (design-gui-state-gallery.md 7.5, layer 4). A mock
             // scope is a static on an automation-only type and every exit path clears
