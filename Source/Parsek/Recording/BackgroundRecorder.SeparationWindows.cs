@@ -399,10 +399,17 @@ namespace Parsek
             if (childPids == null) return 0;
 
             int created = 0;
+            int alreadyRecorded = 0;
             for (int i = 0; i < childPids.Count; i++)
             {
                 uint pid = childPids[i];
                 Vessel childVessel = FlightRecorder.FindVesselByPid(pid);
+                if (IsPieceAlreadyRecordedBySameSplit(tree, bp, pid, childVessel, "BgRecorder",
+                        "Background separation"))
+                {
+                    alreadyRecorded++;
+                    continue;
+                }
                 ConfigNode preSnapshot = coalescer.GetPreCapturedSnapshot(pid);
                 if (controlled && ParsekFlight.ShouldSkipDeadOnArrivalControlledChild(
                         childVesselIsAlive: childVessel != null,
@@ -463,7 +470,41 @@ namespace Parsek
                     $"parentRec={parentRec.RecordingId} alive={(childVessel != null ? "true" : "false")} " +
                     $"debrisExpiry={(controlled ? "none" : FormatDebrisUT(bp.UT + DebrisTTLSeconds))}");
             }
+            if (alreadyRecorded > 0)
+                ParsekLog.Info("BgRecorder",
+                    $"Background separation: {alreadyRecorded.ToString(CultureInfo.InvariantCulture)} " +
+                    $"{(controlled ? "controlled" : "debris")} piece(s) already recorded by the same separation, " +
+                    $"not recorded twice: bp={bp.Id} parentRec={parentRec.RecordingId}");
             return created;
+        }
+
+        /// <summary>
+        /// The last check before a separation gives a piece a recording: true (with one Info line
+        /// naming the recording it has) when the piece already got one from the same separation
+        /// on the other side (the flown ship's breakup and a background ship's window collected
+        /// it both), so no second recording is made. A stale BackgroundMap entry is logged and
+        /// ignored. Shared by the background windows and the focused breakup.
+        /// </summary>
+        internal static bool IsPieceAlreadyRecordedBySameSplit(
+            RecordingTree tree, BranchPoint bp, uint pid, Vessel liveVessel, string tag, string context)
+        {
+            string staleReason;
+            string existingId = SegmentBoundaryLogic.FindRecordingOfPieceFromThisSplit(
+                tree, pid, bp.UT, bp.Id, AnchorDetector.TryReadLiveVesselGuid(liveVessel), out staleReason);
+            if (existingId != null)
+            {
+                Recording existing = tree.Recordings[existingId];
+                ParsekLog.Info(tag,
+                    $"{context}: piece already recorded by the same separation, no second recording: " +
+                    $"pid={pid} existingRec={existingId} existingParentBp={existing.ParentBranchPointId ?? "(none)"} " +
+                    $"bp={bp.Id} ut={bp.UT.ToString("F2", CultureInfo.InvariantCulture)}");
+                return true;
+            }
+            if (staleReason != null)
+                ParsekLog.Verbose(tag,
+                    $"{context}: stale BackgroundMap entry for pid={pid} ignored ({staleReason}); " +
+                    $"the piece gets its own recording at bp={bp.Id}");
+            return false;
         }
 
         #endregion

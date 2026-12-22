@@ -113,6 +113,8 @@ Not released yet.
   (DATE-LINE-LONGITUDE-AVERAGED)
 - **A booster you dropped lands on the ground in the replay,** instead of hanging in the air above
   it, by about 60 m near the launch pad. (TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND)
+- **When your ship and another ship of the flight break up in the same moment,** each piece is
+  recorded once, so none shows two ghosts. (REC2-3)
 
 ### Mission Rewatch
 
@@ -215,6 +217,8 @@ Not released yet.
   and Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
 - **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**
   for the rest of that flight. (MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS)
+- **Switching away from a ship that did nothing no longer loses a separation another ship of the
+  flight had meanwhile:** it keeps its pieces and can still be flown again. (GAP3-2)
 
 ### Saving and loading
 

@@ -383,21 +383,22 @@ namespace Parsek
         {
             // Find new vessel PIDs that appeared since the pre-break snapshot
             var newVesselInfos = new List<(uint pid, string name, bool hasController)>();
+            int foreignOriginSkipped = 0;
             if (FlightGlobals.Vessels != null)
             {
+                IReadOnlyDictionary<uint, uint> decoupleOrigins = ReadDecoupleOriginByNewPid();
                 for (int i = 0; i < FlightGlobals.Vessels.Count; i++)
                 {
                     Vessel v = FlightGlobals.Vessels[i];
                     if (v == null) continue;
-                    if (GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) continue;
-                    if (v.persistentId == parentPid) continue;
-
-                    // Only consider vessels that didn't exist before the break
-                    if (preBreakPids != null && preBreakPids.Contains(v.persistentId))
+                    BackgroundSplitScanCandidate candidate = ClassifyBackgroundSplitScanCandidate(
+                        v.persistentId, parentPid, preBreakPids, tree, decoupleOrigins);
+                    if (candidate == BackgroundSplitScanCandidate.ForeignOrigin)
+                    {
+                        foreignOriginSkipped++;
                         continue;
-
-                    // Skip vessels we're already tracking in the tree
-                    if (tree.BackgroundMap.ContainsKey(v.persistentId))
+                    }
+                    if (candidate == BackgroundSplitScanCandidate.Skip)
                         continue;
 
                     // Skip a piece another parent's open separation window already holds
@@ -427,7 +428,63 @@ namespace Parsek
                 }
             }
 
+            if (foreignOriginSkipped > 0)
+                ParsekLog.Info("BgRecorder",
+                    $"Background split scan: skipped {foreignOriginSkipped.ToString(CultureInfo.InvariantCulture)} " +
+                    $"new vessel(s) that came off another vessel (decouple origin chain never reaches " +
+                    $"parentPid={parentPid})");
+
             return newVesselInfos;
+        }
+
+        /// <summary>How the background split scan treats one live vessel.</summary>
+        internal enum BackgroundSplitScanCandidate
+        {
+            Consider = 0,
+            Skip = 1,
+            ForeignOrigin = 2,
+        }
+
+        /// <summary>
+        /// The per-vessel prefilter of the background split scan over the vessel's persistent id:
+        /// <see cref="BackgroundSplitScanCandidate.Skip"/> for a ghost map vessel, the parent
+        /// itself, a vessel that existed before the break or a background member;
+        /// <see cref="BackgroundSplitScanCandidate.ForeignOrigin"/> for a piece whose decouple
+        /// origin chain never reaches <paramref name="parentPid"/> (it came off another vessel in
+        /// the same instant, such as the flown ship in a collision, which records it); else
+        /// <see cref="BackgroundSplitScanCandidate.Consider"/>. A piece whose origin is unknown is
+        /// considered, as on the focused side (<see cref="SegmentBoundaryLogic.IsForeignDecoupleOrigin"/>).
+        /// Pure.
+        /// </summary>
+        internal static BackgroundSplitScanCandidate ClassifyBackgroundSplitScanCandidate(
+            uint pid,
+            uint parentPid,
+            HashSet<uint> preBreakPids,
+            RecordingTree tree,
+            IReadOnlyDictionary<uint, uint> decoupleOriginByNewPid)
+        {
+            if (GhostMapPresence.IsGhostOrDroneVessel(pid)) return BackgroundSplitScanCandidate.Skip;
+            if (pid == parentPid) return BackgroundSplitScanCandidate.Skip;
+
+            // Only consider vessels that didn't exist before the break
+            if (preBreakPids != null && preBreakPids.Contains(pid))
+                return BackgroundSplitScanCandidate.Skip;
+
+            // Skip vessels we're already tracking in the tree
+            if (tree?.BackgroundMap != null && tree.BackgroundMap.ContainsKey(pid))
+                return BackgroundSplitScanCandidate.Skip;
+
+            if (SegmentBoundaryLogic.IsForeignDecoupleOrigin(pid, parentPid, decoupleOriginByNewPid))
+                return BackgroundSplitScanCandidate.ForeignOrigin;
+
+            return BackgroundSplitScanCandidate.Consider;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static IReadOnlyDictionary<uint, uint> ReadDecoupleOriginByNewPid()
+        {
+            ParsekFlight flight = ParsekFlight.Instance;
+            return flight != null ? flight.decoupleOriginByNewPid : null;
         }
 
         /// <summary>
