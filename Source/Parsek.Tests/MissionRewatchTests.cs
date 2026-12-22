@@ -790,7 +790,7 @@ namespace Parsek.Tests
             // is still in progress), so the addon posts from a later main-menu frame.
             Assert.DoesNotContain(screenMessages, m => m.Contains("Your save was put back"));
             Assert.Equal(RecoveryMessageStep.Posted, RewatchRecoveryAddon.TickRecoveryMessage("c4", 2));
-            Assert.Contains(screenMessages, m => m == RewatchRecoveryAddon.RecoveryMessage);
+            Assert.Contains(screenMessages, m => m == RewatchPutBackGate.RecoveryMessage);
             // The message is logged with its posted flag (lane MRW-4 pins it).
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Recovery message shown folder=c4 posted=True frames=2"));
         }
@@ -1205,7 +1205,15 @@ namespace Parsek.Tests
             using (FileStream held = HoldOpen(holdTheCopy ? Path.Combine(root, "lk2", "copy", "persistent.sfs") : persistent))
             {
                 if (held == null) return;
-                Assert.Equal(0, RunRecoveryAs("p2", root));
+                int restored = RunRecoveryAs("p2", root);
+                // Off Windows a rename replaces a file someone holds open, so nothing has to wait.
+                if (!holdTheCopy && Path.DirectorySeparatorChar == '/')
+                {
+                    Assert.Equal(1, restored);
+                    Assert.Equal("GAME { UT = 1 }", File.ReadAllText(persistent));
+                    return;
+                }
+                Assert.Equal(0, restored);
             }
             Assert.Equal("GAME { UT = 5 }", File.ReadAllText(persistent));
             Assert.True(RewatchReturnPoint.MarkerExists(root, "lk2"));

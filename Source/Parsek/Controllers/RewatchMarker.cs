@@ -29,8 +29,9 @@ namespace Parsek
         /// <summary>
         /// Lower-case hex SHA-1, or null. In a listing: the current file's, when it was hashed.
         /// In a marker: the entry digest an older marker carries for every file it copied; a
-        /// marker written since the faster entry (design 11.19) carries none, and each file
-        /// is then judged against its copy byte for byte. Always null for a <c>Backup/</c> name.
+        /// marker written since the faster entry (design 11.19) carries only the career file's
+        /// (<see cref="RewatchRestorePlan.IsCareerFile"/>), and each other file is judged against
+        /// its copy byte for byte. Always null for a <c>Backup/</c> name.
         /// </summary>
         internal string Sha1;
         internal bool IsBackupName;
@@ -190,6 +191,14 @@ namespace Parsek
     /// <summary>What the return compare does to the save folder (6.2).</summary>
     internal sealed class RewatchRestorePlan
     {
+        /// <summary>The career file: the one file that says which world the folder is. It is put back last.</summary>
+        internal const string CareerFileName = "persistent.sfs";
+
+        internal static bool IsCareerFile(string path)
+        {
+            return string.Equals(Norm(path), CareerFileName, StringComparison.OrdinalIgnoreCase);
+        }
+
         internal readonly List<string> Restore = new List<string>();
         internal readonly List<string> Delete = new List<string>();
         internal readonly List<string> Unchanged = new List<string>();
@@ -257,7 +266,8 @@ namespace Parsek
         /// file is left alone; a listed <c>Backup/</c> name that is gone is a Warn only; each
         /// current file the marker does not list is deleted when it was last written at or after
         /// <paramref name="visitStartedUtcTicks"/> and left alone when it is older (the default
-        /// leaves nothing alone). Paths compare case-blind.
+        /// leaves nothing alone). Paths compare by
+        /// <see cref="PathComparerFor"/>.
         /// With <paramref name="trustBefore"/> (the size and time prefilter, 11.16) a current
         /// file that carries no hash is unchanged when <see cref="IsStatTrusted"/> holds; the
         /// default trusts nothing. A file whose content must be decided (present, the recorded
@@ -274,12 +284,13 @@ namespace Parsek
             ICollection<string> contentRequired = null, long visitStartedUtcTicks = long.MinValue)
         {
             var plan = new RewatchRestorePlan();
-            var cur = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
+            StringComparer paths = PathComparerFor(marker);
+            var cur = new Dictionary<string, RewatchFileEntry>(paths);
             if (current != null)
                 for (int i = 0; i < current.Count; i++)
                     if (current[i] != null && !string.IsNullOrEmpty(current[i].Path))
                         cur[Norm(current[i].Path)] = current[i];
-            var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var listed = new HashSet<string>(paths);
             if (marker != null)
             {
                 for (int i = 0; i < marker.Count; i++)
@@ -330,6 +341,20 @@ namespace Parsek
             return plan;
         }
 
+        /// <summary>
+        /// How paths are matched: case-blind, as Windows names files, unless the listing holds two
+        /// names that differ only by capitals (a case-sensitive disk), which must not be mixed up.
+        /// </summary>
+        internal static StringComparer PathComparerFor(IList<RewatchFileEntry> files)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (files != null)
+                for (int i = 0; i < files.Count; i++)
+                    if (files[i] != null && !string.IsNullOrEmpty(files[i].Path) && !seen.Add(Norm(files[i].Path)))
+                        return StringComparer.Ordinal;
+            return StringComparer.OrdinalIgnoreCase;
+        }
+
         internal static string Norm(string p)
         {
             return (p ?? "").Replace('\\', '/').TrimStart('/');
@@ -378,7 +403,7 @@ namespace Parsek
         /// failed the next start puts the save back.
         /// </summary>
         LeaveToSession,
-        /// <summary>An unreadable marker: Warn, keep.</summary>
+        /// <summary>A marker in a phase this build does not know (a newer build's): Warn, keep, never wait for it.</summary>
         KeepUnreadable,
     }
 
@@ -418,6 +443,27 @@ namespace Parsek
             if (posted)
                 return RecoveryMessageStep.Posted;
             return framesTried >= RecoveryMessageMaxFrames ? RecoveryMessageStep.GiveUp : RecoveryMessageStep.KeepWaiting;
+        }
+
+        /// <summary>A save that is not back yet is refused this many times before the last try.</summary>
+        internal const int RefusalsBeforeLastTry = 3;
+        /// <summary>And for at least this long since the first refusal, so quick clicks do not end the wait.</summary>
+        internal const float SecondsBeforeLastTry = 60f;
+
+        /// <summary>
+        /// Pure (6.4): this try must end the wait. A file that refuses for good (a rights problem, a
+        /// broken disk) must never keep the player out of his save.
+        /// </summary>
+        internal static bool IsLastTry(int refusals, float secondsSinceFirstRefusal)
+        {
+            return refusals >= RefusalsBeforeLastTry && secondsSinceFirstRefusal >= SecondsBeforeLastTry;
+        }
+
+        /// <summary>Pure (6.4): a scene that runs a loaded save, by its <c>GameScenes</c> name.</summary>
+        internal static bool SceneLoadsASave(string destination)
+        {
+            return destination == "SPACECENTER" || destination == "FLIGHT" || destination == "TRACKSTATION"
+                || destination == "EDITOR";
         }
 
         /// <summary>Pure (6.4): the action for one marker directory.</summary>
@@ -506,7 +552,7 @@ namespace Parsek
             if (recoveryRule != RewatchMarker.CurrentRecoveryRule
                 && (plan.LeftAlone.Count > 0 || plan.Delete.Exists(IsPlayedOnEvidence)))
                 return false;
-            var cur = new Dictionary<string, RewatchFileEntry>(StringComparer.OrdinalIgnoreCase);
+            var cur = new Dictionary<string, RewatchFileEntry>(RewatchRestorePlan.PathComparerFor(current));
             if (current != null)
                 for (int i = 0; i < current.Count; i++)
                     if (current[i] != null && !string.IsNullOrEmpty(current[i].Path))

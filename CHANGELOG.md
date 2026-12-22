@@ -84,6 +84,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **After a crash in a rewatch, your save opens only once it is really put back;** a message says
+  which file another program is using. (REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START)
 - **No more short beep in a rewatch each time a kerbal leaves or boards a ship.**
   (REWATCH-EVA-BLEEP)
 - **A rewatch's `>>>` warp starts at full speed, slows faster and stops 5 s before the moment**
