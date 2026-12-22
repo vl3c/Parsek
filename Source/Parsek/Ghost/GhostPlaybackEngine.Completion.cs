@@ -150,7 +150,7 @@ namespace Parsek
                         ctx.warpRate, skipPartEvents: true, suppressVisualFx: true,
                         allowTransientEffects: false);
                     if (ShouldCompleteParentAnchoredDebrisEndpointCoverageMiss(
-                            traj, endpointCoverageUT))
+                            traj, endpointCoverageUT, catalog))
                     {
                         ParsekLog.VerboseRateLimited("Engine", $"past-end-coverage-retired-{i}",
                             $"past-end completion finalized: parent-anchored debris outside relative coverage #{i} \"{traj?.VesselName}\"");
@@ -558,10 +558,11 @@ namespace Parsek
 
         internal static bool ShouldCompleteParentAnchoredDebrisEndpointCoverageMiss(
             IPlaybackTrajectory traj,
-            double endpointCoverageUT)
+            double endpointCoverageUT,
+            IPlaybackCatalog catalog = null)
         {
             return ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
-                traj, endpointCoverageUT);
+                traj, endpointCoverageUT, catalog);
         }
 
         internal static double ResolveRecordingEndpointPlaybackUT(IPlaybackTrajectory traj)

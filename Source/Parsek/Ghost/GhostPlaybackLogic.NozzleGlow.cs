@@ -451,7 +451,11 @@ namespace Parsek
             return null;
         }
 
-        private static Recording GetNozzleGlowSplitParent(Recording rec)
+        /// <summary><see cref="ResolveNozzleGlowSplitParent"/> over the player's committed trees. Not
+        /// a playback catalog lookup: only a <see cref="Recording"/> of the player's gets here
+        /// (<see cref="ResolveNozzleGlowHistoryRecording"/>), so another timeline's trajectory reads
+        /// no tree.</summary>
+        internal static Recording GetNozzleGlowSplitParent(Recording rec)
             => ResolveNozzleGlowSplitParent(rec, FindTreeById(RecordingStore.CommittedTrees, rec?.TreeId));
 
         /// <summary>
