@@ -142,7 +142,7 @@ namespace Parsek.Reaim
         // the real build runs headless on stock Orbit objects. Null in production.
         internal static Func<string, CelestialBody> BodyLookupForTesting;
 
-        // Test-only: builds as if OrbitArrivalTurn.ShippedFoldPolicy were this. Null in production.
+        // Test-only: builds as if both shipped fold policies of OrbitArrivalTurn were this. Null in production.
         internal static TransferFoldPolicy? FoldPolicyForTesting;
 
         /// <summary>True when this window's build solves the arrival shell for a LANDING (the plan
@@ -1160,7 +1160,8 @@ namespace Parsek.Reaim
             }
             return SolveShellLive(launchBody, targetBody, departureUT, tofSeconds, prograde,
                 entryPos, entryVel, RecordedExitVelocity(plan, launchBody), centreTiltRepinned,
-                FoldPolicyForTesting ?? OrbitArrivalTurn.ShippedFoldPolicy, out live);
+                FoldPolicyForTesting ?? (ShouldSolveLandingTurn(plan)
+                    ? OrbitArrivalTurn.ShippedLandingFoldPolicy : OrbitArrivalTurn.ShippedFoldPolicy), out live);
         }
 
         // The recorded escape's launch-body-relative velocity (.xzy) at the recorded SOI exit; zero

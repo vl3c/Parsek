@@ -25,8 +25,13 @@ namespace Parsek.Reaim
     /// </summary>
     internal static partial class OrbitArrivalTurn
     {
-        /// <summary>THE SWITCH: what playback passes as <see cref="ShellInputs.Fold"/>.</summary>
-        internal const TransferFoldPolicy ShippedFoldPolicy = TransferFoldPolicy.Never;
+        /// <summary>THE SWITCH: what playback passes as <see cref="ShellInputs.Fold"/> for an
+        /// arrival that stays in orbit (owner ruling 2026-12-22: a flight to a tilted planet may
+        /// bend in mid-course where that makes the path smoother).</summary>
+        internal const TransferFoldPolicy ShippedFoldPolicy = TransferFoldPolicy.WhereSmaller;
+
+        /// <summary>The same for a landing, whose extra wait follows psi: one arc until step T5.</summary>
+        internal const TransferFoldPolicy ShippedLandingFoldPolicy = TransferFoldPolicy.Never;
 
         /// <summary>A turned window whose every corner is at most this keeps one arc.</summary>
         internal const double KeepOneArcDeg = 5.0;

@@ -52,6 +52,9 @@ namespace Parsek.Tests
         {
             ReaimPlaybackResolver.BodyLookupForTesting = null;
             ReaimPlaybackResolver.FoldPolicyForTesting = null;
+            ReaimPlaybackResolver.Shared.ResetForTesting();
+            GhostMapPresence.ResetForTesting();
+            RecordingStore.ResetForTesting();
             Planetarium.Zup = originalZup;
             Planetarium.fetch = originalPlanetarium;
             OptimizerRepeatPassSweepTests.Reset();
@@ -108,7 +111,7 @@ namespace Parsek.Tests
         }
 
         // One window through the public resolver call, with the lines it logged.
-        private static List<OrbitSegment> Build(Subject s, long window, TransferFoldPolicy policy, List<string> lines)
+        private static List<OrbitSegment> Build(Subject s, long window, TransferFoldPolicy? policy, List<string> lines)
         {
             ReaimPlaybackResolver.FoldPolicyForTesting = policy;
             lines.Clear();
@@ -253,6 +256,73 @@ namespace Parsek.Tests
                 Assert.True(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
                     segs, recorded, "Sun", "Sun", recorded[n - 1].endUT, recorded[n].startUT));
             }
+        }
+
+        // What playback ships: an arrival that stays in orbit folds, a landing keeps one arc.
+        [Theory]
+        [InlineData("moho-orbit-recorded", true)]
+        [InlineData("eve3-landing-stock", false)]
+        [InlineData("duna-direct-landing-recorded", false)]
+        public void TheShippedPolicy_FoldsOrbitArrivalsOnly(string fixture, bool orbitArrival)
+        {
+            Subject s = Load(fixture);
+            Assert.Equal(orbitArrival, s.Plan.OrbitArrivalTurnEligible);
+            Assert.Equal(!orbitArrival, ReaimPlaybackResolver.ShouldSolveLandingTurn(s.Plan));
+            var lines = new List<string>();
+            List<OrbitSegment> shipped = Build(s, 0, null, lines);
+            output.WriteLine(lines.Single(l => l.Contains("transfer plane:")));
+            Assert.Equal(orbitArrival ? "two" : "one", Token(lines, "transfer plane:", "legs"));
+            if (!orbitArrival) Assert.Equal(OrbitArrivalTurn.PlaneFoldOff, Token(lines, "transfer plane:", "reason"));
+            Assert.Equal(Bits(Build(s, 0, orbitArrival ? TransferFoldPolicy.WhereSmaller : TransferFoldPolicy.Never, lines)),
+                Bits(shipped));
+        }
+
+        // The map's stored arc window, widened over the recorded coast's equal fragments, stops at the
+        // fold: the recorded coast starts with the first arc and runs on past it.
+        [Theory]
+        [InlineData("eve-orbit-recorded")]
+        [InlineData("moho-orbit-recorded")]
+        [InlineData("eeloo-orbit-recorded")]
+        [InlineData("jool-orbit-recorded")]
+        [InlineData("dres-orbit-recorded")]
+        public void TheFirstArcsLine_StopsAtTheFold(string fixture)
+        {
+            Subject s = Load(fixture);
+            GhostMapPresence.ResetForTesting();
+            RecordingStore.ResetForTesting();
+            // Fragments of one coast, as the recorder leaves them at a mode change.
+            List<OrbitSegment> recorded = s.Member.OrbitSegments;
+            int sunStart = recorded.FindIndex(x => x.bodyName == "Sun" && x.startUT == s.Plan.RecordedDepartureUT);
+            Assert.True(sunStart >= 0);
+            RecordingStore.AddCommittedInternal(s.Member);
+            const uint pid = 812345u;
+            const double shift = 4096.0;
+            int overrun = 0, two = 0;
+            for (long w = 0; w <= 20; w++)
+            {
+                ReaimPlaybackResolver.Shared.ResetForTesting();
+                double Bound(double start, double end)
+                {
+                    GhostMapPresence.TrackEndpointTailGhostBoundsForTesting(pid, 0, s.Member.RecordingId, "Sun",
+                        start + shift, end + shift);
+                    GhostMapPresence.ghostOrbitEpochShift[pid] = shift;
+                    GhostMapPresence.ghostOrbitLoopShiftedPids.Add(pid);
+                    Assert.True(GhostMapPresence.TryGetVisibleOrbitBoundsForGhostVessel(pid, start + shift + 1.0, out _, out double e));
+                    return e - shift;
+                }
+                Assert.True(ReaimPlaybackResolver.Shared.TryResolveWindowSegments(s.Member.RecordingId, recorded,
+                    s.Plan, s.Unit.Schedule, w, out List<OrbitSegment> segs, out _));
+                int first = segs.FindIndex(x => x.bodyName == "Sun");
+                if (segs[first + 1].bodyName != "Sun") continue;
+                two++;
+                Assert.Equal(segs[first].endUT, Bound(segs[first].startUT, segs[first].endUT), 3);
+                Assert.Equal(segs[first + 1].endUT, Bound(segs[first + 1].startUT, segs[first + 1].endUT), 3);
+                ReaimPlaybackResolver.Shared.ResetForTesting(); // the widening with no window to ask
+                if (Bound(segs[first].startUT, segs[first].endUT) > segs[first].endUT + 1.0) overrun++;
+            }
+            output.WriteLine(fixture + " two=" + two + " would overrun=" + overrun + " recorded: "
+                + string.Join(" ", recorded.Select(x => x.bodyName + "[" + x.startUT.ToString("F0", IC) + "," + x.endUT.ToString("F0", IC) + "]")));
+            Assert.True(two > 0);
         }
 
         // A fold the stock conics do not confirm is solved again as one arc: the window keeps its turn

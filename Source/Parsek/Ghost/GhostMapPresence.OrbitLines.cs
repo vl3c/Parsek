@@ -1036,6 +1036,14 @@ namespace Parsek
             if (fragmentCount <= 1)
                 return;
 
+            // The first arc of a folded re-aimed transfer starts with the recorded coast and ends in
+            // the middle of it: widened over that coast it would be drawn on past the fold, along an
+            // orbit the ship leaves there.
+            if (rawEnd < rawExpandedEnd
+                && Parsek.Reaim.ReaimPlaybackResolver.Shared.IsBuiltOrbitChange(
+                    committed[recordingIndex].RecordingId, rawEnd))
+                return;
+
             // The expansion is purely ADDITIVE: it widens one applied fragment across its element-
             // equivalent recorded neighbours so the same-orbit coast draws in one frame. It must NEVER
             // shrink the stored window. A re-aimed loop transfer stores the FULL synthesized
