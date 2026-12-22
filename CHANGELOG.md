@@ -241,7 +241,7 @@ Not released yet.
 - **Kerbals still out on a mission when you rewind keep the experience they had earned on it** once
   their ship is back and you recover it. (REWIND-LOSES-OPEN-CREW-XP)
 - **A ship that comes back at its flight's end now has the kerbals who flew it aboard,** also when
-  a stand-in flew it, never an empty seat. (STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL)
+  a stand-in flew it. (STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL)
 - **The crew of a ship that just came back are no longer offered for your next launch,** and a
   stand-in aboard a ship is no longer deleted when the kerbal he stands in for returns.
 - **Experience a kerbal banked in a lab is no longer lost by a later rewind** once he is recovered.

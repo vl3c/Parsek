@@ -123,7 +123,7 @@ After merging, wait on the pad (or time warp) until UT reaches the recording's t
 
 ### Crew Management
 
-When you choose "Merge to Timeline", the recorded crew (e.g. Jeb) are reserved for the deferred vessel spawn. A replacement kerbal with the same trait is hired automatically so your available crew pool stays the same size. When the recording ends and the vessel appears, the kerbals who flew it are aboard and the replacement is removed, whether you are in a flight, in the Tracking Station or at the Space Center at that moment. A replacement who flew a mission himself comes back in that ship, not the kerbal he stood in for, and is not removed while he is aboard it. They stay reserved until you recover the vessel.
+When you choose "Merge to Timeline", the recorded crew (e.g. Jeb) are reserved for the deferred vessel spawn. A replacement kerbal with the same trait is hired automatically so your available crew pool stays the same size. When the recording ends and the vessel appears, the kerbals who flew it are aboard and the replacement is removed, whether you are in a flight, in the Tracking Station or at the Space Center at that moment. A replacement who flew a mission himself comes back in that ship, not the kerbal he stood in for, and is not removed while he is aboard it. The recorded crew stay reserved until you recover the vessel.
 
 ### Timeline Window
 
