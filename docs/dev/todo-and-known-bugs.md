@@ -272,11 +272,10 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## WARP-LOSES-DEADLINE-PENALTY: a contract that expires in the same warp tick as another contract or a committed row is never charged [FILED 2026-12-22 from the project review, finding LED2-4; career, medium]
+## ~~WARP-LOSES-DEADLINE-PENALTY: a contract that expires in the same warp tick as another contract or a committed row is never charged~~ DONE 2026-12-22 (FILED 2026-12-22 from the project review, finding LED2-4; career, medium; flight owed)
 
-- What: warping at the Space Center or Tracking Station, two 5,000 penalties cost only 5,000.
-- Cause: an injected deadline fail moves no pool because stock should charge it, but the patch removes the contract from stock's list first (`BuildCurrentContractRemovalKeys`).
-- Proof: test `LED2-4` (ledger half). Fix (S): leave a live Active contract alone when its only end is an injected deadline. Waiting one frame is not enough.
+- Built: a live Active contract whose only end is the deadline fail the walk injects stays in stock's list until stock's own update expires and charges it (`ContractsModule.GetUnchargedDeadlineFails`, `KspStatePatcher.AddUnchargedDeadlineKeeps`). A contract with a complete, fail or cancel on the timeline is closed as before, and nothing is rebuilt for the kept one.
+- Proof: `UnchargedDeadlineKeepTests`. Touches stock's live contract list: lane `CT-5-two-deadlines-in-one-warp-tick`, authored, never flown. Log: `PatchContracts: left 1 Active contract(s) past their deadline for stock to expire and charge`, then two `Game state: ContractFailed ... deadline expiry` lines.
 
 ---
 

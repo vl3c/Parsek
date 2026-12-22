@@ -159,6 +159,8 @@ Not released yet.
   when you repeat it after a rewind. (PRE-PARSEK-SCIENCE-FORGOTTEN)
 - **A part lent to you for a test contract is taken back when a rewound timeline ends that
   contract,** as in stock, instead of staying free to use. (CONTRACT-CLOSE-SKIPS-CLEANUP)
+- **Two contracts that run out in the same moment of a fast time warp now both charge their
+  penalty,** as in stock. Before, only the first did. (WARP-LOSES-DEADLINE-PENALTY)
 
 ### Rewind
 
