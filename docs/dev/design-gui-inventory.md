@@ -1914,6 +1914,9 @@ of the 17 patched funnels; uGUI and anything drawn through `GUI.DrawTextureWithT
 `GUI.DrawTexture` (the markers' icons) are not. Marker LABELS are separate from marker ICONS:
 `MapMarkerRenderer.ShouldDrawLabel(sticky, hover) => sticky || hover`, so a capture with the
 pointer parked off the map carries icons and no label text.
+A marker, and a trajectory line Parsek draws, can take a style (a color and a label prefix:
+`Ghost: Ana - Kerbal X`). Nothing passes one: the player's own ghosts have none and keep the stock
+grey icon and line and the yellow label.
 
 | surface | draw site | scene | interaction | what only it carries |
 |---|---|---|---|---|

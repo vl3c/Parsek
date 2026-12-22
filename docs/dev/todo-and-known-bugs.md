@@ -4826,6 +4826,37 @@ options it was built with. The style is asked only when the fallback sphere is m
 asked per frame (`PlaybackTrajectoryStyleTests` gates it over the IL). Nothing implements the two
 sources yet: the rival lane does (plan R3W-15, R5-09), and R5-04 is the style's next reader.
 
+## MP-A5-MAP-VESSEL-STYLE, R5-04 as built: a ghost map vessel's name takes a style [DONE 2026-12-22 for the name, branch `mp/r5-04-map-style`; no product change; the orbit color lands with R3W-18]
+
+`GhostMapPresence.ComposeGhostVesselName(name, style)` replaces `BuildGhostProtoVesselName(name)`:
+`Ghost: `, then the style's label prefix, then the name (`Ghost: Ana - Kerbal X`). Every own site
+passes null and gets the text it had: the ghost ProtoVessel build, the in-place refresh after a
+rename, and the Tracking Station's focus target, whose first name was a literal of its own. A rival's
+map vessel is in none of the collections the refresh walks, so a rename cannot strip its prefix.
+
+Open, in R3W-18's pull request (its tick is the first caller): `GhostMapVessels.ApplyOrbitStyle`,
+`NeedsOrbitColor`, their xUnit cells and the in-game `GhostMap.StyledGhostMapVesselKeepsColor`.
+Decompiled KSP 1.12.5 for that task: `OrbitRenderer.Start` is the only stock code that colors a
+vessel's own orbit renderer (0.71 grey), `OrbitRendererBase.SetColor` keeps the color on that
+renderer (`nodeColor` for the icon, half of it for the line) and touches no material, so coloring one
+map vessel cannot tint another.
+
+## MP-A5-MAP-OVERLAY-STYLE, R5-05 as built: Parsek's map markers and trajectory lines can take a style [DONE 2026-12-22, branch `mp/r5-04-map-style`; seam only, no product change]
+
+`MapMarkerRenderer.DrawMarker` / `DrawMarkerAtScreen` and the two line builders of
+`GhostTrajectoryPolylineRenderer` (`BuildContinuousMapLine`, `RebuildLineForMode`) take an optional
+`PlaybackTrajectoryStyle`. No caller passes one, so in the flight map, the Tracking Station and a
+Mission Rewatch an own ghost's icon, label and lines are drawn as before. With a style the icon, the
+fallback diamond and the label take its color, the label its prefix (worded like
+`ComposeGhostVesselName`), and a line takes half its color as stock does for an orbit line, so both
+match the styled ghost's own map vessel.
+
+Nothing colored is shared: a line's color is on its own vertices (decompiled Vectrosity
+`VectorLine.SetColor` writes the line's `m_lineColors` and no material), and a marker sets the GUI
+color and the label style's color again for each draw. A mode flip destroys a line and builds a new
+one, so a caller with a style passes it to `RebuildLineForMode` too. Whether anything ever passes a
+style is open: the plan gives a rival its map vessel's own icon (R3W-33, R3W-18) and no path line.
+
 ## MP-P2A-PLAYBACK-CATALOG, P2a-07 as built: the map's body-fixed anchor pid lookup reads the catalog [DONE 2026-11-16, branch `mp/p2a-07-map-state-vectors-catalog`; refactor, no product change; part of MP-P2A-PLAYBACK-CATALOG above]
 
 `GhostMapPresence.TryFindRecordingByIdForBodyFixedAnchorPid` (`GhostMapPresence.StateVectors.cs`,
