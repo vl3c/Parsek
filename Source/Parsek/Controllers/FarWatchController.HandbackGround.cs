@@ -1,4 +1,6 @@
 using System;
+using System.Runtime.CompilerServices;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -22,6 +24,157 @@ namespace Parsek
         private bool prelaunchGuardPrior;
         private bool shipPrelaunchAtStart;
         private int prelaunchGuardRearms;
+
+        // The hand-back waits for the still loaded ship to unload (7.2 step 1).
+        private bool awaitingShipUnload;
+        private int shipUnloadedFrames;
+
+        // A vessel whose ground never answered in the teardown: kept on rails while Idle.
+        private Vessel groundHoldVessel;
+        private bool groundHoldSpawned;
+        private double groundHoldRestHeight = double.NaN;
+        private int groundHoldReadyTicks;
+        private int groundHoldTicks;
+
+        // ------------------------------------------------------------------ unload first
+
+        /// <summary>
+        /// A landed ship that is still loaded when the hand-back starts (the watch ended before
+        /// stock unloaded it) unloads first: the drone goes past its unload range. False when the
+        /// drone goes beside the ship at once. Why: <see cref="FarWatchHandbackGround.ShouldUnloadBeforeHandback"/>.
+        /// </summary>
+        private bool BeginShipUnloadFirst()
+        {
+            awaitingShipUnload = false;
+            shipUnloadedFrames = 0;
+            Vessel s = ship;
+            if (s == null || drone == null || s.mainBody == null)
+                return false;
+            if (!FarWatchHandbackGround.ShouldUnloadBeforeHandback(s.loaded, s.LandedOrSplashed))
+                return false;
+            double range = ReadUnloadRangeCore(s);
+            double offset = FarWatchHandbackGround.UnloadPlacementMeters(range);
+            awaitingShipUnload = true;
+            framesInState = 0;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "hand-back waits for the loaded ship to unload first shipPid={0} sit={1} packed={2} unloadRangeM={3} droneOffsetM={4}",
+                s.persistentId, s.situation, s.packed, range.ToString("F0", ic), offset.ToString("F0", ic)));
+            PlaceBesideShip(offset);
+            return true;
+        }
+
+        /// <summary>One Update of that wait; true while the hand-back must not go on.</summary>
+        private bool StepShipUnloadFirst()
+        {
+            if (!awaitingShipUnload)
+                return false;
+            shipUnloadedFrames = ship.loaded ? 0 : shipUnloadedFrames + 1;
+            FarWatchUnloadStep step = FarWatchHandbackGround.DecideUnloadStep(shipUnloadedFrames, framesInState);
+            if (step == FarWatchUnloadStep.Wait)
+                return true;
+            awaitingShipUnload = false;
+            if (step == FarWatchUnloadStep.PlaceBeside)
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "ship unloaded before the hand-back shipPid={0} frames={1}; placing the drone beside it",
+                    ship.persistentId, framesInState));
+            else
+                ParsekLog.Warn(Tag, string.Format(ic,
+                    "ship still loaded {0} frames after the drone left its range shipPid={1}; handing back to it as it stands",
+                    framesInState, ship.persistentId));
+            framesInState = 0;
+            shipLoadedFrames = 0;
+            PlaceBesideShip(CameraDrone.HandbackOffsetMeters);
+            return true;
+        }
+
+        /// <summary>The distance at which stock unloads this vessel in its present situation; NaN when unreadable.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ReadUnloadRangeCore(Vessel v)
+        {
+            try
+            {
+                return v.vesselRanges.GetSituationRanges(v.situation).unload;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, "unload range read threw " + ex.GetType().Name);
+                return double.NaN;
+            }
+        }
+
+        // ------------------------------------------------------------------ the ground wait
+
+        /// <summary>Whether the ray down through <paramref name="v"/> hits the ground (layer 15).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool RaycastGroundUnder(Vessel v, double restHeight, out RaycastHit hit)
+        {
+            Vector3d sp = v.GetWorldPos3D();
+            Vector3d up = (sp - v.mainBody.position).normalized;
+            return Physics.Raycast((Vector3)(sp + up * FarWatchHandbackGround.GroundRayStartMeters), (Vector3)(-up), out hit,
+                (float)FarWatchHandbackGround.GroundRayLengthMeters(restHeight), 1 << 15);
+        }
+
+        /// <summary>
+        /// The teardown found no ground under the vessel: the watch ends and the player has the
+        /// controls back, but the vessel stays on rails (<see cref="TickGroundHold"/>).
+        /// </summary>
+        private void BeginGroundHold(Vessel v, bool spawned)
+        {
+            groundHoldVessel = v;
+            groundHoldSpawned = spawned;
+            groundHoldRestHeight = spawned ? double.NaN : shipRestHeight;
+            groundHoldReadyTicks = 0;
+            groundHoldTicks = 0;
+            ParsekLog.Warn(Tag, string.Format(ic,
+                "terrain under the {0} never answered in {1} ticks; it stays on rails until the ground answers pid={2} restHeightM={3}",
+                spawned ? "spawned vessel" : "ship", teardownTicks, v.persistentId,
+                double.IsNaN(groundHoldRestHeight) ? "nan" : groundHoldRestHeight.ToString("F3", ic)));
+        }
+
+        /// <summary>One physics tick while Idle: the vessel kept on rails for want of ground under it.</summary>
+        private void TickGroundHold()
+        {
+            Vessel v = groundHoldVessel;
+            if (ReferenceEquals(v, null))
+                return;
+            groundHoldTicks++;
+            bool alive = IsVesselAliveCore(v) && v.mainBody != null;
+            bool active = alive && IsActiveVesselCore(v);
+            RaycastHit hit;
+            groundHoldReadyTicks = active && RaycastGroundUnder(v, groundHoldRestHeight, out hit) ? groundHoldReadyTicks + 1 : 0;
+            switch (FarWatchHandbackGround.DecideGroundHold(alive, active, alive && v.loaded, alive && v.packed,
+                groundHoldReadyTicks, HoldTicksAfterTerrain))
+            {
+                case FarWatchGroundHoldStep.Keep:
+                    OrbitPhysicsManager.HoldVesselUnpack(2);
+                    ParsekLog.WarnRateLimited(Tag, "ground-hold", string.Format(ic,
+                        "still no ground under the vessel kept on rails pid={0} ticks={1}", v.persistentId, groundHoldTicks), 30.0);
+                    return;
+                case FarWatchGroundHoldStep.Release:
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "ground answered under the vessel kept on rails pid={0} ticks={1}; released", v.persistentId, groundHoldTicks));
+                    bool spawned = groundHoldSpawned;
+                    double rest = groundHoldRestHeight;
+                    groundHoldVessel = null;
+                    if (!spawned)
+                    {
+                        PlaceShipForRelease(v, rest);
+                        ArmShipSettle(v);
+                    }
+                    return;
+                default:
+                    DropGroundHold("vessel-left");
+                    return;
+            }
+        }
+
+        private void DropGroundHold(string reason)
+        {
+            if (ReferenceEquals(groundHoldVessel, null))
+                return;
+            groundHoldVessel = null;
+            ParsekLog.Info(Tag, string.Format(ic, "ground hold dropped reason={0} ticks={1}", reason, groundHoldTicks));
+        }
 
         /// <summary>At the hand-over out, with the ship active and resting: its height over the ground.</summary>
         private void CaptureShipRestHeight()
@@ -185,9 +338,8 @@ namespace Parsek
         /// ship back at its rest height over the ground (the altitude stock's rails placement
         /// reads), so it unpacks with no gap to fall. One decision line.
         /// </summary>
-        private void PlaceShipForRelease()
+        private void PlaceShipForRelease(Vessel s, double restHeight)
         {
-            Vessel s = ship;
             bool alive = IsVesselAliveCore(s);
             bool landed = alive && s.Landed;
             bool splashed = alive && s.Splashed;
@@ -199,7 +351,7 @@ namespace Parsek
                 before = h >= 0f ? h : double.NaN;
             }
             FarWatchGroundPlacementDecision d = FarWatchHandbackGround.DecidePlacement(alive, landed, splashed, packed,
-                shipRestHeight, before);
+                restHeight, before);
             double altBefore = alive ? s.altitude : double.NaN;
             double after = before;
             if (d.Kind == FarWatchGroundPlacement.Placed)
@@ -217,7 +369,7 @@ namespace Parsek
                 }
             }
             ParsekLog.Info(Tag, FarWatchHandbackGround.FormatPlacementLine(d.Kind, alive ? s.persistentId : 0u,
-                alive ? s.situation.ToString() : null, shipRestHeight, before, after, d.DeltaMeters,
+                alive ? s.situation.ToString() : null, restHeight, before, after, d.DeltaMeters,
                 altBefore, alive ? s.altitude : double.NaN, prelaunchGuardShip != null && prelaunchGuardShip == s,
                 alive && s.vesselSpawning));
         }

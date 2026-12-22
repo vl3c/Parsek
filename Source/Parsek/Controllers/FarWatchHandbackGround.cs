@@ -41,6 +41,36 @@ namespace Parsek
         Restore,
     }
 
+    /// <summary>One Update of the wait for the still loaded ship to unload before the hand-back (7.2 step 1).</summary>
+    internal enum FarWatchUnloadStep
+    {
+        /// <summary>The ship is still loaded, or its neighbours have not had their own Update yet.</summary>
+        Wait,
+        /// <summary>The ship is unloaded: the drone goes beside it and it loads anew.</summary>
+        PlaceBeside,
+        /// <summary>The ship never unloaded: the hand-back goes on with it as it stands.</summary>
+        GiveUp,
+    }
+
+    /// <summary>One tick of the teardown's wait for the ground under the vessel (7.2 step 6).</summary>
+    internal enum FarWatchTerrainStep
+    {
+        Wait,
+        /// <summary>The ground answered long enough: the unpack hold is released.</summary>
+        Release,
+        /// <summary>No ground within the wait: the watch ends, the vessel stays on rails until the ground answers.</summary>
+        KeepOnRails,
+    }
+
+    /// <summary>One tick of a vessel kept on rails after the watch, for want of ground under it.</summary>
+    internal enum FarWatchGroundHoldStep
+    {
+        Keep,
+        Release,
+        /// <summary>The vessel is gone, not the active one, unloaded or off rails already: not ours any more.</summary>
+        Drop,
+    }
+
     internal struct FarWatchGroundPlacementDecision
     {
         internal FarWatchGroundPlacement Kind;
@@ -195,6 +225,87 @@ namespace Parsek
             d.Kind = FarWatchGroundPlacement.Placed;
             d.DeltaMeters = delta;
             return d;
+        }
+
+        // ------------------------------------------------------------------ unload first
+
+        /// <summary>How far past the ship's own unload range the drone goes, so stock's range test is clearly met.</summary>
+        internal const double UnloadPlacementMarginMeters = 500.0;
+        /// <summary>The placement when the ship has no usable unload range (stock's landed range is 2500 m).</summary>
+        internal const double UnloadPlacementMinMeters = 3000.0;
+        /// <summary>Updates in a row the ship must read unloaded: one more than the ship's own needs, so every
+        /// vessel beside it has run its own range test with the drone away.</summary>
+        internal const int UnloadedFramesNeeded = 2;
+        /// <summary>Updates after which a ship that never unloads is handed back as it stands.</summary>
+        internal const int UnloadMaxFrames = 300;
+
+        /// <summary>
+        /// Whether the hand-back first sends the drone out of the ship's range so stock unloads it
+        /// (todo FAR-WATCH-PULLS-A-CLAMPED-SHIP). The far watch moves the floating origin while a
+        /// landed ship is loaded, which stock never does (<c>Krakensbane.SafeToEngage</c>), and
+        /// <c>FloatingOrigin.setOffset</c> leaves every joint pinned to a world point behind: a
+        /// launch clamp's (<c>LaunchClamp.SetJoint</c>; not removed on rails unless the clamp is
+        /// the root part) and a standing kerbal's. They pull the ship to the old point when it
+        /// comes off rails. An unload destroys them and the reload makes new ones in the right
+        /// place. A ship that is not on the ground has none.
+        /// </summary>
+        internal static bool ShouldUnloadBeforeHandback(bool shipLoaded, bool landedOrSplashed)
+        {
+            return shipLoaded && landedOrSplashed;
+        }
+
+        /// <summary>The drone's height over the ship while the ship unloads: past its own unload range.</summary>
+        internal static double UnloadPlacementMeters(double unloadRangeMeters)
+        {
+            if (double.IsNaN(unloadRangeMeters) || double.IsInfinity(unloadRangeMeters))
+                return UnloadPlacementMinMeters;
+            return Math.Max(UnloadPlacementMinMeters, unloadRangeMeters + UnloadPlacementMarginMeters);
+        }
+
+        /// <summary>One Update of the unload wait.</summary>
+        internal static FarWatchUnloadStep DecideUnloadStep(int unloadedFrames, int frames)
+        {
+            if (unloadedFrames >= UnloadedFramesNeeded)
+                return FarWatchUnloadStep.PlaceBeside;
+            return frames > UnloadMaxFrames ? FarWatchUnloadStep.GiveUp : FarWatchUnloadStep.Wait;
+        }
+
+        // ------------------------------------------------------------------ the ground wait
+
+        /// <summary>The ground ray starts this far over the vessel.</summary>
+        internal const double GroundRayStartMeters = 20.0;
+        /// <summary>The ground ray's shortest length; a known rest height is added to it.</summary>
+        internal const double GroundRayMinMeters = 200.0;
+
+        /// <summary>
+        /// The ground ray's length from <see cref="GroundRayStartMeters"/> over the vessel: at least
+        /// <see cref="GroundRayMinMeters"/>, and always past the height the ship rested at when the
+        /// watch began.
+        /// </summary>
+        internal static double GroundRayLengthMeters(double restHeight)
+        {
+            return IsHeight(restHeight) ? GroundRayMinMeters + restHeight : GroundRayMinMeters;
+        }
+
+        /// <summary>
+        /// The teardown's ground wait: release once the ray hit <paramref name="needed"/> ticks in a
+        /// row. A vessel whose ground never answered is not released: stock keeps such a vessel on
+        /// rails too (<c>Vessel.CheckGroundCollision</c> with no hit), except where it skips that check.
+        /// </summary>
+        internal static FarWatchTerrainStep DecideTerrainWait(int readyTicks, int needed, int ticks, int maxTicks)
+        {
+            if (readyTicks >= needed)
+                return FarWatchTerrainStep.Release;
+            return ticks < maxTicks ? FarWatchTerrainStep.Wait : FarWatchTerrainStep.KeepOnRails;
+        }
+
+        /// <summary>One tick of the hold that outlives the watch: only for the active vessel, loaded and packed.</summary>
+        internal static FarWatchGroundHoldStep DecideGroundHold(bool alive, bool active, bool loaded, bool packed,
+            int readyTicks, int needed)
+        {
+            if (!alive || !active || !loaded || !packed)
+                return FarWatchGroundHoldStep.Drop;
+            return readyTicks >= needed ? FarWatchGroundHoldStep.Release : FarWatchGroundHoldStep.Keep;
         }
 
         private static bool IsHeight(double h)
