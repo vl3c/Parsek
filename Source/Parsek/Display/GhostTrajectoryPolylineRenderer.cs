@@ -2685,7 +2685,7 @@ namespace Parsek.Display
                             scene, recordingIndex, rec, set, secondaryHeadUT, currentUT, loopUnits,
                             secondaryGhostPid, drawFrame, surface, committed, suppressed,
                             ref frameForwardLegs, ref frameForwardArcs, ref frameForwardSkippedGapHold,
-                            boundaryOverlapSecondary: true, copyCycle: secondaryHeadCycle);
+                            copyCycle: secondaryHeadCycle, boundaryOverlapSecondary: true);
                     }
                 }
 

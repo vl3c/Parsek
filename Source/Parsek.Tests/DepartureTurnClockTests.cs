@@ -13,8 +13,8 @@ namespace Parsek.Tests
     /// Step P3 of the departure turn (docs/dev/plans/plan-reaim-departure-restitch.md section 3, todo
     /// REAIM-SOI-EDGE-DEPARTURE-JUMP): the clock. A window whose launch side turns by psiD launches
     /// up to a day early, when the launch planet stands psiD further round, and waits its advance out at
-    /// the recorded SOI exit, so everything after the exit keeps its instants. No production unit turns yet (the switch is off and
-    /// no solve writes a turn), so every cell injects one.
+    /// the recorded SOI exit, so everything after the exit keeps its instants. Most cells
+    /// inject a turn; the committed units also run on the turns the resolver solves.
     ///
     /// <para>The oracle is <see cref="Oracle"/>: the copies a live instant shows, worked out from the
     /// unit's numbers and the injected turns alone. Every clock reader must agree with it, across windows 0
@@ -607,21 +607,34 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// The committed units through the resolver's own window answer: with fake turns each reader launches
-        /// each window where the oracle says, the timeline from the SOI exit on is today's, and a unit that
-        /// may not turn never asks.
+        /// The committed units through the resolver's own window answer: with fake turns, and with the turns
+        /// the resolver solves on the stock planets ("solved"), each reader launches each window where the
+        /// oracle says, the timeline from the SOI exit on is today's, and a unit that may not turn never asks.
         /// </summary>
         [Theory]
+        [InlineData("solved")]
         [InlineData("odd-turned")]
         [InlineData("every-window")]
         public void WithTurns_EveryCommittedReaimUnit_LaunchesEarlier_AndArrivesAsToday(string turns)
         {
+            bool solved = turns == "solved";
+            using (solved ? new StockReaimBodies() : null)
+                CheckCommittedUnits(solved ? null : Turns[turns]);
+        }
+
+        // turns null: the windows are the resolver's own, solved.
+        private static void CheckCommittedUnits(Func<long, double> turns)
+        {
             var rows = new List<string>();
+            int asked = 0, turned = 0;
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
-                FakeWindows(Turns[turns]);
+                if (turns != null)
+                    FakeWindows(turns);
                 OrbitDepartureTurn.SwitchOffForTesting = true;
                 List<Built> off = CommittedUnits(fx, true).ToList();
+                if (turns == null)
+                    ReaimPlaybackResolver.Shared.ResetForTesting();
                 OrbitDepartureTurn.SwitchOffForTesting = false;
                 List<Built> on = CommittedUnits(fx, true).ToList();
                 for (int i = 0; i < on.Count; i++)
@@ -633,7 +646,11 @@ namespace Parsek.Tests
                         continue;
                     }
                     Assert.False(u.ReaimPlan.Value.DepartureTurnNoRoomBeforeFirst);
-                    var o = new Oracle(u, Turns[turns], u.ArrivalTurnSource.UnturnedLaunchIsAligned);
+                    Func<long, double> psi = turns ?? SolvedTurns(on[i]);
+                    for (long n = 0; turns == null && n <= Windows; n++, asked++)
+                        if (psi(n) != 0.0)
+                            turned++;
+                    var o = new Oracle(u, psi, u.ArrivalTurnSource.UnturnedLaunchIsAligned);
                     int compared = 0;
                     double worst = 0.0, exit = GhostPlaybackLogic.CompressSpanUT(u.RecordedSoiExitUT, u.LoiterCuts);
                     for (long n = 0; n <= Windows; n++)
@@ -671,6 +688,30 @@ namespace Parsek.Tests
                 }
             }
             Assert.Equal(20, rows.Count);
+            if (turns == null)
+            {
+                Assert.Equal(20 * ((int)Windows + 1), asked);
+                Assert.Equal(asked - 1, turned); // the one committed window that declines is Dres 18
+            }
+        }
+
+        // The turns the resolver answers for the unit's transfer member, solved once per window.
+        private static Func<long, double> SolvedTurns(Built b)
+        {
+            GhostPlaybackLogic.LoopUnit u = b.Unit;
+            Recording t = b.Committed[u.TransferMemberIndex];
+            ReaimMemberKey key = u.ResolveReaimMemberKey(t.RecordingId, t.OrbitSegments);
+            var known = new Dictionary<long, double>();
+            return w =>
+            {
+                if (!known.TryGetValue(w, out double psi))
+                {
+                    Assert.True(ReaimPlaybackResolver.Shared.TryGetWindowDecision(key, t.OrbitSegments,
+                        u.ReaimPlan.Value, u.ReaimSchedule.Value, w, out ReaimPlaybackResolver.WindowDecision d), b.Name);
+                    known[w] = psi = d.DepartureTurnDeg;
+                }
+                return psi;
+            };
         }
 
         private static bool Shows(GhostPlaybackLogic.LoopUnit u, double ut, long cycle)

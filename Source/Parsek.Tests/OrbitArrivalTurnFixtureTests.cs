@@ -59,6 +59,7 @@ namespace Parsek.Tests
         {
             internal string Name;
             internal double IncDeg, Soi, Mu;
+            internal OrbitSegment Elements;
             internal BallisticExtrapolator.TwoBodyOrbit Orbit;
 
             internal Planet(string name, double sma, double ecc, double incDeg, double lanDeg,
@@ -71,6 +72,7 @@ namespace Parsek.Tests
                     longitudeOfAscendingNode = lanDeg, argumentOfPeriapsis = argPeDeg,
                     meanAnomalyAtEpoch = mna, epoch = 0.0,
                 };
+                Elements = seg;
                 Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(seg, SunMu, out Orbit));
             }
 

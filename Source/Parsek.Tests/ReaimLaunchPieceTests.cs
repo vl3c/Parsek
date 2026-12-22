@@ -354,6 +354,7 @@ namespace Parsek.Tests
         [InlineData("dres-orbit-recorded")]
         public void SwitchedOff_NothingIsTurned_AndNoPieceLinkIsSet(string fixture)
         {
+            OrbitDepartureTurn.SwitchOffForTesting = true;
             Built b = Assert.Single(BuildAll(fixture));
             Assert.True(b.Plan.DepartureTurnEligible);
             Assert.NotEmpty(b.Plan.LaunchPieces.TurnedIds);
