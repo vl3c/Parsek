@@ -7,13 +7,16 @@ namespace Parsek
     /// <summary>
     /// What a race name and a display name may hold, and the save folder name made from the two.
     /// A name is written into cfg files, where a brace or <c>//</c> cuts the value and a control
-    /// character makes <see cref="RaceCfgText"/> refuse the whole file.
+    /// character makes <see cref="RaceCfgText"/> refuse the whole file. Invisible characters are
+    /// refused too: two names could look the same and differ, and some of them count as blanks to one
+    /// text function and not to another.
     /// </summary>
     internal static class RaceNames
     {
         internal const string Empty = "empty";
         internal const string TooLong = "too-long";
         internal const string Characters = "characters";
+        internal const string Invisible = "invisible";
 
         private const string SaveNameSeparator = " - ";
 
@@ -28,7 +31,22 @@ namespace Parsek
                 return Empty;
             if (trimmed.Length > RaceManifestCodec.MaxNameLength)
                 return TooLong;
-            return FitsCfgValue(trimmed) ? null : Characters;
+            return !FitsCfgValue(trimmed) ? Characters : HasInvisible(trimmed) ? Invisible : null;
+        }
+
+        /// <summary>A line or paragraph separator, or a format character (zero-width, direction, joiner, tag).</summary>
+        private static bool HasInvisible(string text)
+        {
+            for (int i = 0; i < text.Length; i++)
+            {
+                UnicodeCategory category = CharUnicodeInfo.GetUnicodeCategory(text, i);
+                if (category == UnicodeCategory.Format || category == UnicodeCategory.LineSeparator
+                    || category == UnicodeCategory.ParagraphSeparator)
+                    return true;
+                if (char.IsHighSurrogate(text[i]))
+                    i++;
+            }
+            return false;
         }
 
         /// <summary>Whether a race cfg file holding the text as a value reads back.</summary>

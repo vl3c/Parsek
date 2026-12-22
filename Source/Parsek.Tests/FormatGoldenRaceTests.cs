@@ -194,6 +194,7 @@ namespace Parsek.Tests
             PlayerManifest player;
             string reason;
             Assert.True(RaceManifestCodec.TryReadPlayer(FileNode(RaceSession.OwnPlayerPath), out player, out reason), reason);
+            Assert.Equal(link.RaceId, player.RaceId);
             Assert.Equal(link.PlayerId, player.PlayerId);
             Assert.Equal(link.SiteSlot, player.SiteSlot);
         }

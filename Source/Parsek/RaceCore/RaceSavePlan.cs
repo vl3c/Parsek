@@ -77,7 +77,8 @@ namespace Parsek
             PlayerManifest back;
             string why;
             bool ok = TryFormat(RaceManifestCodec.WritePlayer(player), out PlayerFile, out node, out why)
-                && RaceManifestCodec.TryReadPlayer(node, out back, out why);
+                && RaceManifestCodec.TryReadPlayer(node, out back, out why)
+                && IsSame(RaceManifestCodec.KeyDisplayName, player.DisplayName, back.DisplayName, out why);
             reason = ok ? null : NotReadable(RaceManifestCodec.PlayerFileName, why);
             return ok;
         }
@@ -88,7 +89,9 @@ namespace Parsek
             RaceLocal back;
             string why;
             bool ok = TryFormat(RaceManifestCodec.WriteLocal(local), out LocalFile, out node, out why)
-                && RaceManifestCodec.TryReadLocal(node, out back, out why);
+                && RaceManifestCodec.TryReadLocal(node, out back, out why)
+                && IsSame(RaceManifestCodec.KeyDisplayName, local.DisplayName, back.DisplayName, out why)
+                && IsSame(RaceManifestCodec.KeySharedFolderPath, local.SharedFolderPath, back.SharedFolderPath, out why);
             reason = ok ? null : NotReadable(RaceManifestCodec.LocalFileName, why);
             return ok;
         }
@@ -98,6 +101,12 @@ namespace Parsek
             back = null;
             return RaceCfgText.TryFormat(contents, out bytes, out reason)
                 && RaceCfgText.TryParse(bytes, out back, out reason);
+        }
+
+        protected static bool IsSame(string key, string written, string back, out string reason)
+        {
+            reason = string.Equals(written, back, StringComparison.Ordinal) ? null : "differs:" + key;
+            return reason == null;
         }
 
         protected static string NotReadable(string file, string why)

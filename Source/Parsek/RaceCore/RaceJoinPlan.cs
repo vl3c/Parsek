@@ -53,7 +53,7 @@ namespace Parsek
                     : RaceSetupReasons.With(RaceSetupReasons.RaceUnreadable, why);
                 return false;
             }
-            RacePlayerFolders folders = RacePlayerFolders.Read(shared);
+            RacePlayerFolders folders = RacePlayerFolders.Read(shared, race.RaceId);
             // No players/ yet is the creator's record still on its way, not an empty race.
             if (folders.ListReason != null && folders.ListReason != RaceReadReasons.NotFound)
             {
@@ -130,7 +130,7 @@ namespace Parsek
                 return true;
             List<PlayerManifest> ignored;
             RaceClash clash = RaceSlots.ResolveClashes(
-                RaceSlots.RacePlayers(RacePlayerFolders.Read(shared).Players, out ignored), Link.PlayerId);
+                RaceSlots.RacePlayers(RacePlayerFolders.Read(shared, Link.RaceId).Players, out ignored), Link.PlayerId);
             return !ignored.Exists(p => p.PlayerId == Link.PlayerId) && (clash == null || clash.MoveToSlot < 0);
         }
 
@@ -153,7 +153,7 @@ namespace Parsek
             PlayerManifest player;
             if (!(startsOver
                     ? TryFindSeat(request.StartOverPlayerId, view.Folders, out player, out reason)
-                    : TryTakeSeat(request, view.Folders, install.UtcNow, out player, out reason)))
+                    : TryTakeSeat(request, view, install.UtcNow, out player, out reason)))
                 return false;
 
             int budget;
@@ -188,9 +188,10 @@ namespace Parsek
             return true;
         }
 
-        private static bool TryTakeSeat(RaceJoinRequest request, RacePlayerFolders folders, DateTime utcNow,
+        private static bool TryTakeSeat(RaceJoinRequest request, RaceJoinView view, DateTime utcNow,
             out PlayerManifest player, out string reason)
         {
+            RacePlayerFolders folders = view.Folders;
             player = null;
             string displayName;
             string bad = RaceNames.Check(request.DisplayName, out displayName);
@@ -215,7 +216,8 @@ namespace Parsek
             int look = request.Look ?? RaceSlots.FirstFreeLook(seated);
             if (!RaceSlots.FreeLooks(seated).Contains(look))
                 return Refuse(RaceSetupReasons.LookTaken, out reason);
-            player = new PlayerManifest(RaceIds.NewPlayerId(), displayName, look, RaceSlots.FirstFreeSlot(seated), utcNow);
+            player = new PlayerManifest(RaceIds.NewPlayerId(), displayName, look, RaceSlots.FirstFreeSlot(seated), utcNow,
+                view.Race.RaceId);
             reason = null;
             return true;
         }

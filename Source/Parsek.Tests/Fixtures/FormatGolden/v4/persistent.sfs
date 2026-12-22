@@ -2313,7 +2313,7 @@ GAME
 		name = ParsekScenario
 		scene = 7, 5, 8, 6
 		gameStateEventCount = 0
-		saveStamp = 1fa0045f10be4b02bee59c118804d61a
+		saveStamp = ced0a635cbba4f6282b5ea44f60993b0
 		parsekSaveFormat = 2
 		parsekWrittenBy = 1.0.5.0
 		GAME_STATE
@@ -2347,8 +2347,8 @@ GAME
 		name = ParsekRaceScenario
 		scene = 7, 5, 8, 6
 		raceLinkFormat = 1
-		raceId = race_3d50405a0f9b4208b1393aabd885828f
-		playerId = p_56feccff84654a138ffff4fc4a96e006
+		raceId = race_b0a16bb7c1cb43a2a8d12e31436794e4
+		playerId = p_caa8a18dbd9844b9a37fcaa8a8866cac
 		siteSlot = 0
 		siteTableId = kerbin-equator-1
 		ladderId = standard-1

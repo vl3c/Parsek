@@ -127,6 +127,10 @@ namespace Parsek.Tests
             string[] lines = SessionLines();
             Assert.Contains(lines, l => l.Contains("race.cfg not used, reason=other-race"));
             Assert.Contains(lines, l => l.Contains("own/player.cfg not used, reason=other-player"));
+
+            session = RaceSession.Open(Link(), new InMemoryRaceFolder().With("own/player.cfg", PlayerCfg(raceId: OtherRace)));
+            Assert.Null(session.DisplayName);
+            Assert.Contains(SessionLines(), l => l.Contains("own/player.cfg not used, reason=other-race"));
         }
 
         [Fact]
@@ -352,6 +356,17 @@ namespace Parsek.Tests
             Assert.Equal("other-race", status.Folder);
             Assert.Empty(status.Seats);
             Assert.Equal(new[] { "race.cfg" }, shared.Reads);
+        }
+
+        [Fact]
+        public void APlayerOfAnotherRace_HasNoSeatHere()
+        {
+            RaceStatus status = Status(Shared().WithPlayer(PlayerCfg(raceId: RaceId))
+                .WithPlayer(PlayerCfg(PlayerId('a'), "Vera", 1, 2, "2026-12-22T18:00:00Z", OtherRace)));
+            Assert.Equal("f:2:1", Seats(status));
+            Assert.Equal(new[] { PlayerId('a') }, status.OtherRace);
+            Assert.Null(status.Clash.SameSiteAs);
+            Assert.False(status.Clash.LookChanged || status.NameTaken);
         }
 
         [Fact]

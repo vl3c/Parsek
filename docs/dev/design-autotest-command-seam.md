@@ -6226,6 +6226,7 @@ OK payload, in this order; a field with nothing to say reads `none`:
 | `seats` | folder | how many of the four seats are taken |
 | `seat1` .. `seat4` | one per taken seat, in join order | `<player id>,<site>,<look>,<name>`; the name is last and may hold a comma |
 | `ignored` | folder | ids of players who joined a full race at the same moment |
+| `otherRace` | folder | ids of players whose record names another race, made in this folder at the same moment; they take no seat |
 | `refused` `firstRefused` | folder | player folders whose record does not read, and the first one's `<player id>:<why>` |
 | `freeSlot` `freeLooks` | folder | the site (1 to 3; 0 is the creator's) and the looks a joiner would get (-1, `none`: the race is full, refused folders counted) |
 | `seated` | folder | whether this player has a seat |
@@ -6277,8 +6278,8 @@ when the name is taken).
 
 **Reasons.** `RaceSetupReasons.All`, one token, a cause after a space where one is known:
 
-- REJECTED, nothing happened: `race-name-empty|too-long|characters`,
-  `display-name-empty|too-long|characters`, `look-invalid`, `mode-unsupported`, `end-date-past`,
+- REJECTED, nothing happened: `race-name-empty|too-long|characters|invisible`,
+  `display-name-empty|too-long|characters|invisible`, `look-invalid`, `mode-unsupported`, `end-date-past`,
   `part-set-unknown`, `making-history-missing`, `date-unit-not-second`, `file-not-readable`,
   `folder-path-unsafe`, `folder-characters`, `folder-path-too-long`, `folder-missing`,
   `folder-not-writable`, `folder-unreadable`, `folder-has-race`, `folder-has-players`,

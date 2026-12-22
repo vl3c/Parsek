@@ -35,6 +35,15 @@ namespace Parsek
         /// <summary>The site of the race's creator, the stock space center. No rule here gives it to anybody else.</summary>
         internal const int CreatorSlot = 0;
 
+        /// <summary>
+        /// Whether a record in the race's folder is of this race. One that names another race has no
+        /// seat here; one that names none is this race's.
+        /// </summary>
+        internal static bool IsOfRace(PlayerManifest player, string raceId)
+        {
+            return player.RaceId == null || player.RaceId == raceId;
+        }
+
         /// <summary>By join time, ties by player id. The one order every seat rule uses.</summary>
         internal static List<PlayerManifest> OrderPlayers(IEnumerable<PlayerManifest> players)
         {

@@ -35,8 +35,9 @@ namespace Parsek
     ///
     /// <para>The order is the save first and the shared folder last, <c>race.cfg</c> at the very end:
     /// that file is what makes the folder a race, and a player's record is what takes a seat, so a
-    /// crash at any point leaves neither a race nor a seat nobody can play. A step that fails undoes
-    /// the ones before it.</para>
+    /// crash at any point leaves neither a race nor a seat nobody can play. A crash of a create can
+    /// leave a save whose race is not in the folder, and its creator's record there. A step that fails
+    /// undoes the ones before it.</para>
     /// </summary>
     internal static class ParsekRaceSetup
     {

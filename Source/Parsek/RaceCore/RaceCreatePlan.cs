@@ -107,17 +107,19 @@ namespace Parsek
                 return Refuse(RaceSetupReasons.SavePathTooLong, out reason);
 
             // The creator has the first seat: the stock space center.
-            var player = new PlayerManifest(RaceIds.NewPlayerId(), displayName, request.Look, RaceSlots.CreatorSlot, install.UtcNow);
+            var player = new PlayerManifest(RaceIds.NewPlayerId(), displayName, request.Look, RaceSlots.CreatorSlot,
+                install.UtcNow, race.RaceId);
             var local = new RaceLocal { SharedFolderPath = folder, DisplayName = displayName, Look = request.Look };
             var built = new RaceCreatePlan(BuildLink(race, player, partSets),
                 request.SaveName ?? RaceNames.BuildSaveName(raceName, displayName, budget), folder, request.Look);
 
-            // Each file has to read back through the codec every player's game uses.
+            // Each file has to read back through the codec every player's game uses, and say the same.
             ConfigNode node;
             RaceManifest raceBack;
             string why;
             if (!TryFormat(RaceManifestCodec.WriteRace(race), out built.RaceFile, out node, out why)
-                || !RaceManifestCodec.TryReadRace(node, out raceBack, out why))
+                || !RaceManifestCodec.TryReadRace(node, out raceBack, out why)
+                || !IsSame(RaceManifestCodec.KeyName, raceName, raceBack.Name, out why))
                 return Refuse(NotReadable(RaceManifestCodec.RaceFileName, why), out reason);
             if (!built.TryFormatPlayer(player, out reason) || !built.TryFormatLocal(local, out reason))
                 return false;

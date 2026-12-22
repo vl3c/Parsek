@@ -16,7 +16,7 @@ namespace Parsek
         internal const string PartSetUnknown = "part-set-unknown";
         internal const string MakingHistoryMissing = "making-history-missing";
         internal const string DateUnitNotSecond = "date-unit-not-second";
-        /// <summary>A race file would not read back as it was written.</summary>
+        /// <summary>A race file would not read back as it was written; <c>differs:&lt;key&gt;</c>: it reads, as something else.</summary>
         internal const string FileNotReadable = "file-not-readable";
 
         internal const string FolderPathUnsafe = "folder-path-unsafe";
@@ -87,8 +87,8 @@ namespace Parsek
         /// <summary>Every token, mirrored by <c>hlib.RACESETUP_REASONS</c>.</summary>
         internal static readonly string[] All =
         {
-            "race-name-empty", "race-name-too-long", "race-name-characters",
-            "display-name-empty", "display-name-too-long", "display-name-characters",
+            "race-name-empty", "race-name-too-long", "race-name-characters", "race-name-invisible",
+            "display-name-empty", "display-name-too-long", "display-name-characters", "display-name-invisible",
             LookInvalid, ModeUnsupported, EndDatePast, PartSetUnknown, MakingHistoryMissing,
             DateUnitNotSecond, FileNotReadable,
             FolderPathUnsafe, FolderCharacters, FolderPathTooLong, FolderMissing, FolderNotWritable, FolderUnreadable,

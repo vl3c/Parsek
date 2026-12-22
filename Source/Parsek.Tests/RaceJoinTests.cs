@@ -89,6 +89,29 @@ namespace Parsek.Tests
             return Try(request, shared, out plan, change);
         }
 
+        // Two created a race in one synced folder at the same moment, and this is the race that stayed.
+        [Fact]
+        public void TheCreatorOfARaceThatLost_HasNoPartInThisOne()
+        {
+            string lostId = InMemoryRaceFolder.PlayerId('a');
+            ConfigNode lost = InMemoryRaceFolder.PlayerCfg(lostId, "Dan", 0, 1, "2026-12-22T18:30:00Z", InMemoryRaceFolder.RaceId);
+            InMemoryRaceFolder shared = Shared().WithPlayer(lost);
+            // He joins the race that stayed under the name he has in the lost one.
+            RaceJoinPlan plan = Plan(Request("Dan"), shared);
+            Assert.Equal(1, plan.Link.SiteSlot);
+            Assert.Equal(0, plan.Look);
+            shared.Files[plan.SharedPlayerPath] = plan.PlayerFile;
+            Assert.True(plan.HasSeat(shared));
+
+            Assert.Equal("player-unknown", Refused(new RaceJoinRequest
+            {
+                SharedFolderPath = "C:\\Sync\\Race", StartOverPlayerId = lostId,
+            }, shared));
+            // Nor is he the creator somebody is still waiting for.
+            lost.SetValue("siteSlot", "0");
+            Assert.StartsWith("players-arriving", Refused(Request(), Shared(creator: false).WithPlayer(lost)));
+        }
+
         [Fact]
         public void TheFirstJoiner()
         {
@@ -114,6 +137,7 @@ namespace Parsek.Tests
             RaceManifest race;
             Assert.True(RaceManifestCodec.TryReadRace(RaceCreatePlanTests.Parse(plan.RaceFile), out race, out reason), reason);
             Assert.Equal(race.RaceId, plan.Link.RaceId);
+            Assert.Equal(race.RaceId, player.RaceId);
             Assert.Equal(player.PlayerId, plan.Link.PlayerId);
             Assert.Equal(1, plan.Link.SiteSlot);
             Assert.Equal(race.DifficultyDigest, plan.Link.DifficultyDigest);

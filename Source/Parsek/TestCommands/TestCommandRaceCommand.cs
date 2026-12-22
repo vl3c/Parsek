@@ -81,6 +81,7 @@ namespace Parsek.TestCommands
             for (int i = 0; i < status.Seats.Count; i++)
                 add("seat" + Int(i + 1), FormatSeat(status.Seats[i]));
             add("ignored", Join(status.Ignored.Select(p => p.PlayerId)));
+            add("otherRace", Join(status.OtherRace));
             add("refused", Int(status.Refused.Count));
             if (status.Refused.Count > 0)
                 add("firstRefused", status.Refused[0]);
