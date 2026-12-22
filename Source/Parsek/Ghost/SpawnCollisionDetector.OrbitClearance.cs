@@ -33,7 +33,7 @@ namespace Parsek
         /// its own orbit (<see cref="SearchClearOrbitPhase"/>); otherwise the point is clear.
         /// </summary>
         internal static OrbitSpawnClearanceResult ResolveOrbitSpawnClearance(
-            Orbit spawnOrbit, CelestialBody body, double spawnUT, Bounds spawnBounds, float padding,
+            Orbit spawnOrbit, CelestialBody body, double spawnUT, SpawnBox spawnBox, float padding,
             uint exemptVesselPid, Recording spawningRecording, string site, string logContext)
         {
             var clear = new OrbitSpawnClearanceResult
@@ -47,17 +47,17 @@ namespace Parsek
             clear.VelocityZup = spawnOrbit.getOrbitalVelocityAtUT(spawnUT);
 
             OrbitSpawnClearanceResult rockResult;
-            if (TryResolveRockAtOrbitSpawn(spawnOrbit, body, spawnUT, spawnBounds, padding,
+            if (TryResolveRockAtOrbitSpawn(spawnOrbit, body, spawnUT, spawnBox, padding,
                     exemptVesselPid, spawningRecording, site, logContext, out rockResult))
                 return rockResult;
 
             var (overlap, _, blockerName, _) = CheckOverlapAgainstLoadedVessels(
-                clear.WorldPos, spawnBounds, padding, exemptVesselPid,
+                clear.WorldPos, spawnBox, padding, exemptVesselPid,
                 spawningRecording: spawningRecording, site: site);
             if (!overlap)
                 return clear;
 
-            return SearchClearOrbitPhase(spawnOrbit, body, spawnUT, spawnBounds, padding,
+            return SearchClearOrbitPhase(spawnOrbit, body, spawnUT, spawnBox, padding,
                 exemptVesselPid, spawningRecording, site, logContext, blockerName);
         }
 
@@ -68,7 +68,7 @@ namespace Parsek
         /// <see cref="OrbitSpawnClearanceOutcome.Blocked"/>); false when no rock is there.
         /// </summary>
         internal static bool TryResolveRockAtOrbitSpawn(
-            Orbit spawnOrbit, CelestialBody body, double spawnUT, Bounds spawnBounds, float padding,
+            Orbit spawnOrbit, CelestialBody body, double spawnUT, SpawnBox spawnBox, float padding,
             uint exemptVesselPid, Recording spawningRecording, string site, string logContext,
             out OrbitSpawnClearanceResult result)
         {
@@ -76,9 +76,9 @@ namespace Parsek
             if (spawnOrbit == null || body == null)
                 return false;
             Vector3d spawnPos = spawnOrbit.getPositionAtUT(spawnUT);
-            if (!TryFindRockBlocker(spawnPos, spawnBounds, padding, spawnUT, body, out SpawnRockBlocker rock))
+            if (!TryFindRockBlocker(spawnPos, spawnBox, padding, spawnUT, body, out SpawnRockBlocker rock))
                 return false;
-            result = ResolveRockPushOut(rock, body, spawnUT, spawnPos, spawnBounds, padding,
+            result = ResolveRockPushOut(rock, body, spawnUT, spawnPos, spawnBox, padding,
                 exemptVesselPid, spawningRecording, site, logContext);
             return true;
         }
@@ -90,7 +90,7 @@ namespace Parsek
         /// <see cref="OrbitSpawnClearance.PhaseShiftMaxMeters"/> is clear. Logged once per outcome.
         /// </summary>
         internal static OrbitSpawnClearanceResult SearchClearOrbitPhase(
-            Orbit spawnOrbit, CelestialBody body, double spawnUT, Bounds spawnBounds, float padding,
+            Orbit spawnOrbit, CelestialBody body, double spawnUT, SpawnBox spawnBox, float padding,
             uint exemptVesselPid, Recording spawningRecording, string site, string logContext,
             string initialBlockerName)
         {
@@ -127,14 +127,14 @@ namespace Parsek
                     return false;
                 }
                 var (ov, _, name, _) = CheckOverlapAgainstLoadedVessels(
-                    candidatePos, spawnBounds, padding, exemptVesselPid,
+                    candidatePos, spawnBox, padding, exemptVesselPid,
                     spawningRecording: spawningRecording, site: site + "-phase");
                 if (ov)
                 {
                     lastBlocker = name;
                     return false;
                 }
-                if (TryFindRockBlocker(candidatePos, spawnBounds, padding, spawnUT, body, out SpawnRockBlocker rock))
+                if (TryFindRockBlocker(candidatePos, spawnBox, padding, spawnUT, body, out SpawnRockBlocker rock))
                 {
                     rockBlocked++;
                     lastBlocker = rock.Name;
@@ -177,7 +177,7 @@ namespace Parsek
         /// </summary>
         internal static OrbitSpawnClearanceResult ResolveRockPushOut(
             SpawnRockBlocker rock, CelestialBody body, double spawnUT, Vector3d spawnPos,
-            Bounds spawnBounds, float padding, uint exemptVesselPid, Recording spawningRecording,
+            SpawnBox spawnBox, float padding, uint exemptVesselPid, Recording spawningRecording,
             string site, string logContext)
         {
             var result = new OrbitSpawnClearanceResult
@@ -188,7 +188,7 @@ namespace Parsek
             };
             Vector3d direction = OrbitSpawnClearance.ResolvePushOutDirection(
                 rock.Centre, spawnPos, spawnPos - body.position);
-            double boundsRadius = OrbitSpawnClearance.ResolveBoundsRadius(spawnBounds);
+            double boundsRadius = OrbitSpawnClearance.ResolveBoundsRadius(spawnBox.Local);
             double clearance = OrbitSpawnClearance.ResolveRockClearanceDistance(
                 rock.Radius, boundsRadius, OrbitSpawnClearance.RockPushOutMarginMeters);
             double start = (spawnPos - rock.Centre).magnitude;
@@ -196,7 +196,7 @@ namespace Parsek
             OrbitSpawnClearanceSearch search = direction.sqrMagnitude > 0.0
                 ? OrbitSpawnClearance.SearchPushOutDistance(start, OrbitSpawnClearance.RockPushOutStepMeters, max,
                     distance => rock.Loaded
-                        ? !OverlapsRockPart(rock.Centre + direction * distance, spawnBounds,
+                        ? !OverlapsRockPart(rock.Centre + direction * distance, spawnBox,
                             OrbitSpawnClearance.RockPushOutMarginMeters, rock.Part)
                         : distance >= clearance)
                 : new OrbitSpawnClearanceSearch();
@@ -221,7 +221,7 @@ namespace Parsek
                     // part of a Ship / Probe vessel the ordinary check would count again at its
                     // larger padding, so its part is left out (the holding vessel still blocks).
                     var (ov, _, name, _) = CheckOverlapAgainstLoadedVessels(
-                        pushedPos, spawnBounds, padding, exemptVesselPid,
+                        pushedPos, spawnBox, padding, exemptVesselPid,
                         spawningRecording: spawningRecording, site: site + "-rock",
                         ignorePart: rock.Part);
                     if (ov)
@@ -261,25 +261,25 @@ namespace Parsek
         /// ghost map vessels and rocks with no orbit are left out.
         /// </summary>
         internal static bool TryFindRockBlocker(
-            Vector3d spawnPos, Bounds spawnBounds, float padding, double ut, CelestialBody body,
+            Vector3d spawnPos, SpawnBox spawnBox, float padding, double ut, CelestialBody body,
             out SpawnRockBlocker rock)
         {
             rock = default(SpawnRockBlocker);
             if (body == null)
                 return false;
-            if (TryFindLoadedRockBlocker(spawnPos, spawnBounds, padding, body, out rock))
+            if (TryFindLoadedRockBlocker(spawnPos, spawnBox, padding, body, out rock))
                 return true;
-            return TryFindUnloadedRockBlocker(spawnPos, spawnBounds, padding, ut, body, out rock);
+            return TryFindUnloadedRockBlocker(spawnPos, spawnBox, padding, ut, body, out rock);
         }
 
         private static bool TryFindLoadedRockBlocker(
-            Vector3d spawnPos, Bounds spawnBounds, float padding, CelestialBody body,
+            Vector3d spawnPos, SpawnBox spawnBox, float padding, CelestialBody body,
             out SpawnRockBlocker rock)
         {
             rock = default(SpawnRockBlocker);
-            ResolveSpawnOverlapBox(spawnPos, spawnBounds, padding,
-                out Vector3 worldCenter, out Vector3 halfExtents, out Quaternion surfaceRot);
-            Collider[] hits = Physics.OverlapBox(worldCenter, halfExtents, surfaceRot,
+            ResolveSpawnOverlapBox(spawnPos, spawnBox, padding,
+                out Vector3 worldCenter, out Vector3 halfExtents, out Quaternion worldRotation);
+            Collider[] hits = Physics.OverlapBox(worldCenter, halfExtents, worldRotation,
                 PartOverlapLayerMask, QueryTriggerInteraction.Ignore);
             if (hits == null)
                 return false;
@@ -307,14 +307,14 @@ namespace Parsek
         }
 
         private static bool TryFindUnloadedRockBlocker(
-            Vector3d spawnPos, Bounds spawnBounds, float padding, double ut, CelestialBody body,
+            Vector3d spawnPos, SpawnBox spawnBox, float padding, double ut, CelestialBody body,
             out SpawnRockBlocker rock)
         {
             rock = default(SpawnRockBlocker);
             List<Vessel> vessels = FlightGlobals.Vessels;
             if (vessels == null)
                 return false;
-            double boundsRadius = OrbitSpawnClearance.ResolveBoundsRadius(spawnBounds);
+            double boundsRadius = OrbitSpawnClearance.ResolveBoundsRadius(spawnBox.Local);
             double largestReach = RockHalfExtentForClass(VesselSnapshotOps.RockLargestSizeClass)
                 + boundsRadius + padding;
             double bestDistance = double.MaxValue;
@@ -423,13 +423,13 @@ namespace Parsek
         }
 
         /// <summary>True when the spawn box at <paramref name="spawnPos"/> touches a collider of <paramref name="rockPart"/>.</summary>
-        private static bool OverlapsRockPart(Vector3d spawnPos, Bounds spawnBounds, float padding, Part rockPart)
+        private static bool OverlapsRockPart(Vector3d spawnPos, SpawnBox spawnBox, float padding, Part rockPart)
         {
             if (rockPart == null)
                 return false;
-            ResolveSpawnOverlapBox(spawnPos, spawnBounds, padding,
-                out Vector3 worldCenter, out Vector3 halfExtents, out Quaternion surfaceRot);
-            Collider[] hits = Physics.OverlapBox(worldCenter, halfExtents, surfaceRot,
+            ResolveSpawnOverlapBox(spawnPos, spawnBox, padding,
+                out Vector3 worldCenter, out Vector3 halfExtents, out Quaternion worldRotation);
+            Collider[] hits = Physics.OverlapBox(worldCenter, halfExtents, worldRotation,
                 PartOverlapLayerMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; hits != null && i < hits.Length; i++)
             {

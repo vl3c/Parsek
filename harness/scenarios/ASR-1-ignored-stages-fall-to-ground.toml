@@ -167,7 +167,9 @@ D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 8, max = 14 }
+# RE-PINNED 2026-12-22 (lane review) from {8, 14}: the last archived PASS
+# `2026-12-13_0245` read 10; this window holds on its last 6 PASS runs.
+count = { min = 10, max = 11 }
 
 [expectations.logContracts]
 # Every literal read from the source at the file named.
@@ -192,7 +194,7 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
 ]
 
-# REPORT-ONLY (gating absent). C#-dependent; arm after the first reading run.
+# C#-dependent; report-only until the arming of 2026-12-22 below.
 # The boosters fall INSIDE the bubble until near the ground (reading `2026-11-21_1839`:
 # tails 2.1-8.9 s, end altitude 63-65 m, one predicted segment each), so a tail minimum
 # says nothing about "ends at the ground"; the end altitude and the predicted segment do.
@@ -217,12 +219,16 @@ predictedSegments = { min = 1 }
 tailSeconds       = { min = 60 }
 endAltitudeMeters = { min = -500, max = 5000 }
 
-# REPORT-ONLY: one committed tree, nothing re-flown, nobody tombstoned.
+# Report-only until 2026-12-22: one committed tree, nothing re-flown, nobody tombstoned.
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0245`; every bound inverted reds.
+gating        = true
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0245`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 terminalStates = { Destroyed = { min = 6 } }

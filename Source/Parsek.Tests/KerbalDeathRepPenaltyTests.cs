@@ -286,7 +286,7 @@ namespace Parsek.Tests
             GameStateEvent evt = VesselLoss(200.0, 0.0, -10.0);
             evt.detail = detail;
             Assert.Equal(expected, KerbalDeathRepPenalty.HitCount(evt));
-            Assert.Equal("hits=" + (expected + 1), KerbalDeathRepPenalty.DetailWithOneMoreHit(evt));
+            Assert.Equal("hits=" + (expected + 1), KerbalDeathRepPenalty.DetailWithOneMoreHit(evt, VesselLoss(200.0, -10.0, -20.0)));
         }
 
         [Fact]

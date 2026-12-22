@@ -138,11 +138,11 @@ class ContinuationLaneTests(unittest.TestCase):
     def test_each_forge_joins_the_kerbin_jool_tree_and_poisons_the_other_moons(self):
         for moon, name in CONTINUATIONS.items():
             lc = _spec(name)["expectations"]["logContracts"]
-            self.assertIn("startrecording recordingId=\\w+ already=true", lc["required"])
-            self.assertIn("startrecording recordingId=\\w+ already=false", lc["forbidden"])
+            self.assertIn("startrecording recordingId=[\\w-]+ already=true", lc["required"])
+            self.assertIn("startrecording recordingId=[\\w-]+ already=false", lc["forbidden"])
             self.assertIn("SOI change boundary suppressed in tree mode: Jool to %s "
                           "\\(tree=6ec68e87b782476f970a71df8c8b4685," % moon, lc["required"])
-            self.assertIn("CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting "
+            self.assertIn("CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting "
                           "terminalOrbitBody=%s" % moon, lc["required"])
             for other in ("Laythe",) + JOOL_MOONS[1:]:
                 if other == moon:

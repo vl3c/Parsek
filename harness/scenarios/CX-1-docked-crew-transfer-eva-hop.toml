@@ -119,7 +119,9 @@ allowedAnomalies = []
 # The fixture's recordings plus the flight's: the two undock children, the two EVA recordings,
 # each EVA's vessel continuation and the two board children: 39, pinned exactly from the
 # 2026-10-17_0648 flight. Phase 2 (header): a window until the reading run re-pins it.
-count = { min = 30, max = 39 }
+# RE-PINNED 2026-12-22 (lane review) from {30, 39}: the last archived PASS
+# `2026-12-13_0319` read 32; this window holds on its last 6 PASS runs.
+count = { min = 31, max = 33 }
 
 [expectations.logContracts]
 required = [

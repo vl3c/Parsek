@@ -43,7 +43,7 @@ id = "RSQ-5-rescue-pod-held-until-pickup"
 #              standalone switch segment of F's tree (the KerbalRescue row); Rayvan out (an EVA
 #              split of the segment), PlaceBeside targetPid=F distance=4 (inside EvaBoard's 10 m),
 #              EvaBoard onto F.
-#   commit     1x to pr.ut+60, stop, CommitTree, stop (RC-6).
+#   commit     1x to pr.ut+25 (20 s past the board), stop, CommitTree, stop (RC-6).
 #   rewind     InvokeRewindToLaunch tree=latest: the clock is before the switch; the pod stays in
 #              the rewind save and is held for its segment (evidence=flies), its tip's spawn claim
 #              already free from the playback reset; Rayvan is the stranded kerbal with no slot.
@@ -147,7 +147,7 @@ steps = [
   { cmd = "MissionMark",    args = { label = "rsq5-board" },                               expect = "OK" },
   { cmd = "EvaBoard",       args = { targetPid = "${f.pid}" },                             expect = "OK", budget = 120 },
   { cmd = "RecordingState",                                                                expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "${pr.ut+60}", maxRate = "1" },                  expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "${pr.ut+25}", maxRate = "1" },                  expect = "OK", budget = 180 },
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
   # CommitTree re-takes the committed tree for the still-active Flea; stop it (RC-6).

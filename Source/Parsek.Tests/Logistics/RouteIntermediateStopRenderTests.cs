@@ -569,5 +569,109 @@ namespace Parsek.Tests.Logistics
             Assert.Null(MissionLoopUnitBuilder.ResolveMemberHiddenPartPids(
                 mission, new Dictionary<string, int> { { "a", 0 } }, new[] { 0 }));
         }
+
+        private static GhostPlaybackState MaskedGhost(params uint[] hidden)
+        {
+            return new GhostPlaybackState
+            {
+                logicalPartIds = new HashSet<uint> { 10, 11, 12, 20 },
+                loopPartMaskHiddenPids = new HashSet<uint>(hidden)
+            };
+        }
+
+        private static List<uint> Sorted(List<uint> pids)
+        {
+            pids?.Sort();
+            return pids;
+        }
+
+        // catches: a changed unit set leaving the station parts of the old mask hidden.
+        [Fact]
+        public void TakePartsNoLongerMasked_ReturnsOnlyWhatTheNewMaskDropped()
+        {
+            GhostPlaybackState state = MaskedGhost(10, 11, 12);
+
+            Assert.Equal(new List<uint> { 10, 12 },
+                Sorted(GhostPlaybackLogic.TakePartsNoLongerMasked(state, new HashSet<uint> { 11, 20 })));
+            Assert.Equal(new HashSet<uint> { 11 }, state.loopPartMaskHiddenPids);
+            Assert.Null(GhostPlaybackLogic.TakePartsNoLongerMasked(state, new HashSet<uint> { 11 }));
+
+            Assert.Equal(new List<uint> { 11 }, GhostPlaybackLogic.TakePartsNoLongerMasked(state, null));
+            Assert.Null(state.loopPartMaskHiddenPids);
+            Assert.Null(GhostPlaybackLogic.TakePartsNoLongerMasked(state, null));
+        }
+
+        // catches: the unmask showing a part that a decouple or destroy event removed while it
+        // was masked (the event takes it out of logicalPartIds).
+        [Fact]
+        public void TakePartsNoLongerMasked_PartGoneByAnEvent_StaysHidden()
+        {
+            GhostPlaybackState state = MaskedGhost(10, 11);
+            state.logicalPartIds.Remove(10);
+            Assert.Equal(new List<uint> { 11 }, GhostPlaybackLogic.TakePartsNoLongerMasked(state, null));
+
+            GhostPlaybackState allGone = MaskedGhost(10);
+            allGone.logicalPartIds.Remove(10);
+            Assert.Null(GhostPlaybackLogic.TakePartsNoLongerMasked(allGone, null));
+            Assert.Null(allGone.loopPartMaskHiddenPids);
+
+            GhostPlaybackState noPartList = MaskedGhost(10);
+            noPartList.logicalPartIds = null;
+            Assert.Null(GhostPlaybackLogic.TakePartsNoLongerMasked(noPartList, null));
+        }
+
+        // catches: ApplyLoopUnitPartMask leaving before the unmask when the ghost lost its mask or
+        // the unit set became empty (the ghost object calls cannot run headless).
+        [Fact]
+        public void SourceGate_ApplyLoopUnitPartMask_UnmasksBeforeItReturnsForNoMask()
+        {
+            string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
+            string src = SourceScanText.StripCSharpComments(System.IO.File.ReadAllText(System.IO.Path.Combine(
+                root, "Source", "Parsek", "Ghost", "GhostPlaybackLogic.PartEvents.cs")));
+            int start = src.IndexOf("void ApplyLoopUnitPartMask(", StringComparison.Ordinal);
+            Assert.True(start >= 0);
+            string body = src.Substring(start, src.IndexOf("int HideGhostParts(", start, StringComparison.Ordinal) - start);
+
+            int emptySet = body.IndexOf("(units.Count == 0 && state.loopPartMaskHiddenPids == null)", StringComparison.Ordinal);
+            int show = body.IndexOf("ShowGhostPartsNoLongerMasked(state, pids)", StringComparison.Ordinal);
+            int noMask = body.IndexOf("if (pids == null)", StringComparison.Ordinal);
+            int hide = body.IndexOf("HideGhostParts(state, pids)", StringComparison.Ordinal);
+            Assert.True(emptySet >= 0 && emptySet < show && show < noMask && noMask < hide,
+                $"emptySet={emptySet} show={show} noMask={noMask} hide={hide}");
+        }
+
+        // catches: a changed mask keeping the cached unit (and its old mask), and a mission without
+        // one paying a rebuild for a new token.
+        [Fact]
+        public void BuildSignature_CarriesTheMaskSorted_AndNothingWithoutOne()
+        {
+            RecordingTree tree = BuildTwoStopTree("t-sig");
+            var committed = new List<Recording>(tree.Recordings.Values);
+            var mission = new Mission("m-sig", "t-sig", "Sig") { LoopPlayback = true };
+            string Sign() => MissionLoopUnitBuilder.BuildSignature(
+                new List<Mission> { mission }, new[] { tree }, committed, AutoInterval);
+            Dictionary<string, HashSet<uint>> Map(params (string Id, uint[] Pids)[] rows)
+            {
+                var map = new Dictionary<string, HashSet<uint>>();
+                foreach (var row in rows) map[row.Id] = new HashSet<uint>(row.Pids);
+                return map;
+            }
+
+            string none = Sign();
+            Assert.DoesNotContain("HP:", none);
+            mission.RouteHiddenPartPidsByRecordingId = Map(("dockedA", new uint[0]));
+            Assert.Equal(none, Sign());
+
+            mission.RouteHiddenPartPidsByRecordingId = Map(("dockedA", new uint[] { 12, 9 }), ("b", new uint[] { 3 }));
+            string masked = Sign();
+            Assert.Contains("HP:b=3,~dockedA=9,12,~|", masked);
+            Assert.Equal(none, masked.Replace("HP:b=3,~dockedA=9,12,~|", string.Empty));
+
+            mission.RouteHiddenPartPidsByRecordingId = Map(("b", new uint[] { 3 }), ("dockedA", new uint[] { 9, 12 }));
+            Assert.Equal(masked, Sign());
+            mission.RouteHiddenPartPidsByRecordingId = Map(("b", new uint[] { 3 }), ("dockedA", new uint[] { 9 }));
+            Assert.NotEqual(masked, Sign());
+        }
     }
 }

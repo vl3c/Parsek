@@ -36,7 +36,7 @@ tier = "operator"
 # WHAT IS GATED ON BELIEF (reading-run pins): the booster in the rewind point's quicksave
 # keeps its staged parachute (the RP is captured one frame after the split; on the original
 # flight the booster descends under canopy, QL-2b / QL-4 measured), so the re-fly lands it
-# (QL-4 measured touchdown near UT 247 on the same profile; the warp goes to UT 400); the
+# (QL-4 measured touchdown near UT 247 on the same profile; the re-fly lands near UT 273 and the warp goes to UT 345); the
 # merge auto-seals the slot on its Landed ending (section 4.9; the reason is regexed); the
 # Tracking Station recovery of a Landed probe pays funds in this career (stock pays part
 # value times the distance factor; near KSC that is most of the craft cost).
@@ -92,7 +92,9 @@ steps = [
   { cmd = "PartAction",        args = { button = "inspect", part = "probeCoreOcto2.v2" }, label = "bst", expect = "OK" },
   { cmd = "MissionMark",       args = { label = "rfl2-descent" },                       expect = "OK" },
   # The descent under canopy (QL-4 measured touchdown near UT 247). CA-1's ladder and cap.
-  { cmd = "WarpToUT",          args = { ut = "400", maxRate = "2", ladder = "phys" },   expect = "OK", budget = 540 },
+  # Touchdown read at UT 273 (`2026-11-24_0406`); 345 (was 400) keeps the stock autosave
+  # at UT 332 inside the wait, and nothing read below happens after it.
+  { cmd = "WarpToUT",          args = { ut = "345", maxRate = "2", ladder = "phys" },   expect = "OK", budget = 540 },
   { cmd = "PartAction",        args = { button = "inspect", part = "probeCoreOcto2.v2" }, expect = "OK" },
   # ---- THE MERGE ----
   { cmd = "AnswerMergeDialog", args = { choice = "merge" },                             expect = "OK", budget = 240 },
@@ -146,7 +148,9 @@ allowedAnomalies = []
 [expectations.recordings]
 # DERIVED, wide until the reading run: the pod, the booster, the re-fly's own recording, plus
 # any optimizer split (RF-1's sandbox twin measured a surface-graze split summary).
-count = { min = 3, max = 8 }
+# RE-PINNED 2026-12-22 (lane review) from {3, 8}: the last archived PASS
+# `2026-11-24_0406` read 4 (older PASS runs read another count on older builds).
+count = { min = 4, max = 8 }
 
 [expectations.logContracts]
 required = [
@@ -208,11 +212,12 @@ forbidden = [
   "reason=predictedTouchdown [\\s\\S]*Re-Fly \\(Rewind-to-Separation\\) StartInvoke",
 ]
 
-# REPORT-ONLY until the reading run: supersede rows written, nothing tombstoned; the point
+# Report-only until 2026-12-22: supersede rows written, nothing tombstoned; the point
 # reaps once both slots are closed (the pod's focus slot and the sealed booster slot), so the
 # point count is left open.
 [expectations.rewind]
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0406`; every bound inverted reds.
+gating        = true
 rewindPoints  = { min = 0, max = 1 }
 supersedeRows = { min = 1 }
 tombstones    = { max = 0 }

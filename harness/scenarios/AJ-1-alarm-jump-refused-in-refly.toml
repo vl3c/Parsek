@@ -1,5 +1,7 @@
 schema = 1
 id = "AJ-1-alarm-jump-refused-in-refly"
+# ABSORBED S4.3-refly-discard-with-ghosts 2026-12-22 (lane review): the same Re-Fly and Discard without the
+# alarm press between them. Its ReFlyDiscard removal and reindex tokens are below.
 tier = "operator"
 # GC-13, todo GC13-ALARM-JUMP-BYPASSES-SWITCH-RULES: THE STOCK ALARM DIALOG'S JUMP BUTTON
 # DURING A RE-FLY. AUTHORED 2026-10-25, NEVER FLOWN.
@@ -69,14 +71,17 @@ steps = [
 
 [dimensionsCovered]
 # rewind-to-separation <- StartInvoke + Invocation complete (RF-L3's tokens).
-D9  = ["rewind-to-separation"]
+# `refly-gate`, `reconciliation-bundle`, `read-back-guard` from S4.3-refly-discard-with-ghosts, absorbed 2026-12-22 with its gates.
+D9  = ["rewind-to-separation", "refly-gate", "reconciliation-bundle", "read-back-guard"]
 D14 = ["sandbox", "scene-flight"]
 
 [expectations]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 1 }
+# RE-PINNED 2026-12-22 (lane review) from {1, none}: the last archived PASS
+# `2026-11-24_0653` read 4; this window holds on its last 5 PASS runs.
+count = { min = 4 }
 
 [expectations.logContracts]
 required = [
@@ -91,6 +96,13 @@ required = [
   "(?s)MISSIONMARK label=aj1-jump (?:(?!MISSIONMARK label=aj1-refused ).)*?alarmjump result targetPid=[0-9]+ targetIsGhost=false targetLoaded=\\S+ alarmId=[0-9]+ stockWouldShowJump=true jumpShown=false decision=refuse-refly jump=always pressed=true before=([0-9]+) after=\\1 switched=false sceneLoadRequested=false alarmRemoved=true",
   # The session survives the refused Jump and ends by the merge dialog's Discard (RF-L3).
   "End reason=discardReFlyAttemptFromMergeDialog",
+  # ABSORBED from S4.3-refly-discard-with-ghosts (lane review 2026-12-22):
+  "Re-Fly \\(Rewind-to-Separation\\) StartInvoke",
+  "ConsumePostLoad: restoring bundle with route-retire cutoffUT=",
+  "Restored: recs=.* pendingScience=",
+  "Removed Re-Fly attempt rec=",
+  "Committed recording #[0-9]+ \\(.*\\) removing - destroying its ghost state",
+  "Committed recording #[0-9]+ removed - reindexed engine, held, map and watch state",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

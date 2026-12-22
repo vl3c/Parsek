@@ -170,6 +170,7 @@ namespace Parsek
         {
             if (loopUnits == null)
                 loopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
+            NoteMapLoopUnits(loopUnits);
             RefreshGhostProtoNamesIfDisplayNamesMoved("trackstation");
             double currentUT = CurrentUTNow();
             var committed = RecordingStore.CommittedRecordings;
@@ -1728,6 +1729,7 @@ namespace Parsek
             // left out, so its first run seeds as an ordinary recording.
             GhostPlaybackLogic.LoopUnitSet loopUnits =
                 BuildStartupTrackingStationLoopUnits(committed).LiveAt(currentUT);
+            NoteMapLoopUnits(loopUnits);
 
             int created = 0, skippedDebris = 0, skippedSuppressed = 0, skippedSpawned = 0;
             int skippedTerminal = 0, skippedBeforeActivation = 0;

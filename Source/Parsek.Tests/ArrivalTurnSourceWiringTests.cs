@@ -364,6 +364,7 @@ namespace Parsek.Tests
         {
             "TryComputeSpanLoopUT", "ComputeSpanLoopFrame", "DecideUnitMemberRender",
             "DecideBoundaryOverlapSecondaryRender", "ComputeCappedLaunchAdvanceSeconds",
+            "ComputePerLoopLaunchAdvanceSeconds",
             "ComputeBoundaryOverlapAdvanceSeconds", "ComputeFirstInstanceLaunchAdvanceSeconds",
             "ResolveSpanLoopLaunchAdvances", "ResolveSpanLoopHoldsAndSlack",
             "ResolveSpanLoopFrameArrivalHold", "ResolvePerLoopArrivalHold", "LogSpanLoopLaunchAdvance",
@@ -417,7 +418,7 @@ namespace Parsek.Tests
             }
             Assert.True(offenders.Count == 0,
                 "clock calls that do not forward the arrival turn source:\n" + string.Join("\n", offenders));
-            Assert.True(calls >= 39, "the gate found only " + calls + " clock calls; it is not reading the source");
+            Assert.True(calls >= 38, "the gate found only " + calls + " clock calls; it is not reading the source");
             foreach (var file in Exempt)
                 foreach (var fn in file.Value)
                 {

@@ -95,6 +95,8 @@ coastWarpFactor            = 5
 soiLeadSeconds             = 3000
 approachWindowSeconds      = 10000
 approachMaxWarpFactor      = 3
+# Coast native lead: B25-laythe-orbit.toml has the reason and the numbers.
+soiNativeLeadSeconds       = 400
 flybyWarpFactor            = 2
 flybyMaxWarpFactor         = 3
 nodeArrivalMarginSeconds   = 15
@@ -133,7 +135,11 @@ allowedAnomalies = []
 # DERIVED from B38, not measured: B38 read 7 recordings in the one tree (the pad
 # head, Kerbin->Jool and the hop after the commit-time re-split). Re-pin from the
 # first reading.
-count = { min = 5, max = 9 }
+# RE-PINNED 2026-12-22 (lane review) from {5, 9}: the last archived PASS
+# `2026-11-24_0245` read 6; this window holds on its last 3 PASS runs.
+# RE-PINNED 2026-12-22 again: split rule v4 also cuts the hop at its burns (the departure, a
+# second burn, the capture). This lane read 9; a hop with one burn more reads 10 (B38).
+count = { min = 8, max = 10 }
 
 [expectations.logContracts]
 # Tree identity, as B38: the restore took B22's tree back, the seam found the
@@ -143,14 +149,14 @@ required  = [
   "Recording started",
   "Recording stopped",
   "TryRestoreCommittedTreeForSpawnedActiveVessel: restored tree 'Duna Rocket'",
-  "startrecording recordingId=\\w+ already=true",
+  "startrecording recordingId=[\\w-]+ already=true",
   "SOI change boundary suppressed in tree mode: Jool to Vall \\(tree=6ec68e87b782476f970a71df8c8b4685,",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Vall",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Vall",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "startrecording recordingId=\\w+ already=false",
+  "startrecording recordingId=[\\w-]+ already=false",
   "discardtree discarded=true",
   "SOI change boundary suppressed in tree mode: \\w+ to Laythe",
   "SOI change boundary suppressed in tree mode: Laythe to \\w+",
@@ -163,13 +169,17 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# REPORT-ONLY until a reading (B38 read 0 / 0 / 0).
+# Report-only until 2026-12-22.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0245`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY. One committed tree is the save-side proof the hop joined B22's tree.
+# Report-only until 2026-12-22. One committed tree is the save-side proof the hop joined B22's tree.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0245`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 
 [runtime]

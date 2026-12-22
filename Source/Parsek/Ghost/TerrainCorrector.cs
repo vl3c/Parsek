@@ -88,6 +88,27 @@ namespace Parsek
             return new TailLiftPlan(terminalUT, terminalUT - rampSeconds, delta);
         }
 
+        /// <summary>
+        /// Pure: true when a surface recording's stored terrain height is really its height above
+        /// the ground. Builds up to 1.0.5 stored that for an end finalized from the cache (a
+        /// dropped booster), and a saved recording is never rewritten. Of the two readings of
+        /// the number, the one that puts the ground nearer to where it is now is taken: as a
+        /// terrain height the ground is at <paramref name="storedHeight"/>, as a height above
+        /// ground it is at <paramref name="recordedAltitude"/> minus it. A tie keeps the stored
+        /// meaning, and so does any unknown input. A real terrain height is taken for the other
+        /// only when the ground has sunk to under half its height, or when it has moved and
+        /// stands less high than the craft's own root above it (a few metres from sea level).
+        /// The ghost is then drawn at its recorded altitude, without the lift.
+        /// </summary>
+        internal static bool StoredTerrainIsHeightAboveGround(
+            double storedHeight, double recordedAltitude, double currentTerrain)
+        {
+            double asTerrainHeight = System.Math.Abs(currentTerrain - storedHeight);
+            double asHeightAboveGround = System.Math.Abs(
+                currentTerrain - (recordedAltitude - storedHeight));
+            return asHeightAboveGround < asTerrainHeight;
+        }
+
         internal static double EvaluateTailLift(double pointUT, in TailLiftPlan plan)
         {
             if (!plan.Active)

@@ -249,6 +249,10 @@ namespace Parsek
         // while the window is open rather than every IMGUI frame.
         private List<RouteCandidate> cachedCandidates = new List<RouteCandidate>();
         private float lastCandidateComputeRealtime = -1f;
+        // Which part of each flight that is refused whole can be a route, remembered between
+        // the candidate refreshes.
+        private readonly RouteTrimService.TrimOfferCache trimOffers =
+            new RouteTrimService.TrimOfferCache(RouteTrimService.SearchOffer);
         // DisplayNames.Version the candidate display cache was built under: a rename (a depot
         // origin's current name) rebuilds it at once instead of at the next throttle tick.
         private int candidateDisplayNamesVersion = int.MinValue;
@@ -554,6 +558,7 @@ namespace Parsek
         private string renamingRouteText;
         private bool renamingRouteFocused;
         private Rect renamingRouteRect;
+        private string renameCommitQueuedFor;
 
         // M4c round-trip link picker (synchronous IMGUI popup over its host window).
         // Persistent state (deliberately NOT in the frame-top pending reset): armed by
@@ -913,9 +918,11 @@ namespace Parsek
         /// Commits an active inline edit (M1 interval field / M2 rename field) when
         /// the player clicks OUTSIDE its field rect, mirroring
         /// <c>RecordingsTableUI.HandleRecordingsDefocus</c> and the SettingsWindowUI
-        /// click-outside-commit. Only acts on a MouseDown whose position is outside
-        /// the captured field rect (a non-zero-width rect from the previous frame's
-        /// draw). The route is resolved by the stored edit id from
+        /// click-outside-commit. Only a MouseDown outside the captured field rect ends an
+        /// edit. The rename commits on the Layout pass after it
+        /// (<see cref="EditFieldClickAway.TakeCommitOnLayout(ref string, string, Rect)"/>),
+        /// because it removes the Name line; the interval swaps one text field for another
+        /// and commits at once. The route is resolved by the stored edit id from
         /// <paramref name="routes"/>; both commit helpers run their action directly,
         /// so a resolved-null id just clears the edit state.
         /// </summary>
@@ -926,11 +933,18 @@ namespace Parsek
             if (Event.current.type == EventType.Layout && RewatchEditLock.IsLocked)
                 CancelEditsForRewatch();
 
-            if (renamingRouteId != null && EditFieldClickAway.IsPressOutside(renamingRouteRect))
+            if (EditFieldClickAway.TakeCommitOnLayout(
+                    ref renameCommitQueuedFor, renamingRouteId, renamingRouteRect))
             {
-                CommitRouteRename(FindRouteById(routes, renamingRouteId));
+                // The press already released the keyboard; by now another field may hold it.
+                CommitRouteRename(FindRouteById(routes, renamingRouteId), releaseKeyboard: false);
             }
-            else if (intervalEditRouteId != null && EditFieldClickAway.IsPressOutside(intervalEditRect))
+            else if (renameCommitQueuedFor != null && Event.current.type == EventType.MouseDown)
+            {
+                GUIUtility.keyboardControl = 0;
+            }
+
+            if (intervalEditRouteId != null && EditFieldClickAway.IsPressOutside(intervalEditRect))
             {
                 Route route = FindRouteById(routes, intervalEditRouteId);
                 if (route != null)

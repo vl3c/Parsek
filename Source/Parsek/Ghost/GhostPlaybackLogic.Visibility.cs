@@ -161,6 +161,7 @@ namespace Parsek
             // here means the same thing as at the playback event sites.
             var partContainer = GhostVisualBuilder.GetGhostPartContainer(state.ghost.transform);
             if (partContainer == null) return 0;
+            state.loopPartMaskHiddenPids = null;
             int reactivated = 0;
             for (int c = 0; c < partContainer.childCount; c++)
             {
@@ -608,13 +609,17 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Everything on the ghost that shows by which other parts are still there: a strut or fuel
+        /// line by its target, a base corridor's arms by its neighbours. True when anything changed.
+        /// </summary>
         internal static bool RefreshCompoundPartVisibility(GhostPlaybackState state)
         {
-            if (state == null || state.ghost == null || state.compoundPartInfos == null
-                || state.compoundPartInfos.Count == 0)
-                return false;
+            if (state == null || state.ghost == null) return false;
+            bool changed = GhostAttachedMeshes.Refresh(
+                state.synthesizedMotionInfos?.attachedMeshes, state.logicalPartIds);
+            if (state.compoundPartInfos == null || state.compoundPartInfos.Count == 0) return changed;
 
-            bool changed = false;
             var logicalPartIds = state.logicalPartIds;
             for (int i = 0; i < state.compoundPartInfos.Count; i++)
             {

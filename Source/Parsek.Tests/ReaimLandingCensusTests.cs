@@ -291,10 +291,14 @@ namespace Parsek.Tests
             }
             string Got(int b) => units[b].ToString(CultureInfo.InvariantCulture) + " units digest="
                 + digests[b].ToString("x16", CultureInfo.InvariantCulture);
+            // 133 units since the committed fixture station-direct-recorded (its one tree); without
+            // it the other 132 read the earlier digest unchanged.
+            // 132 units since the derived fixture rover-relay-c-trimmed-only (a unit for each of its
+            // three trees); without it the other 129 read the earlier digest unchanged.
             // 129 units since the committed fixture moho2-landing-stock (a faithful unit: its
             // transfer leaves a five-revolution solar park); the other 128 read the earlier digest
             // unchanged, and the landing piece switch moves nothing here (same digest off and on).
-            Assert.Equal("129 units digest=b4ad9adfe13b5649", Got(0));
+            Assert.Equal("133 units digest=ecd303999551630e", Got(0));
             // Two refused flights on the bare recorded span and the half-aimed one on the Duna window.
             Assert.Equal("3 units digest=4aa2bd078d20ff5f", Got(1));
             Assert.Equal(new[] { "duna-direct-landing-recorded" }, turned.Distinct());

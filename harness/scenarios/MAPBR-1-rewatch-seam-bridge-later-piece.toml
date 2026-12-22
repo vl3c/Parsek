@@ -91,6 +91,8 @@ ascentTimeoutSeconds      = 420
 circularizeTimeoutSeconds = 300
 deorbitPeriapsisMeters    = 25000
 retroSettleSeconds        = 10
+# B4's faster retrograde slew (B4-reentry-splashdown.toml has the measurement).
+retroStoppingTimeSeconds  = 3
 warpAboveAltMeters        = 70000
 warpHopSeconds            = 120
 chuteDeployAltMeters      = 12000
@@ -112,7 +114,8 @@ pairs = [ { reference = "mapbr1-ref", candidate = "mapbr1-after" } ]
 minCompared = { kerbals = 1, vessels = 1 }
 
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-20_1616`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 
 [expectations.logContracts]

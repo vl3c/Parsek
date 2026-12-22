@@ -430,6 +430,9 @@ namespace Parsek
             string stationConstraintState = "skipped";
             uint emittedStationPid = 0;
             StationLockResult stationLock = default;
+            // What the departure turn reads of the extraction (step 7h): the mission's launch body and
+            // its constraints. The transfer row of a moon launch names the planet.
+            ConstraintExtraction departureExtraction = default;
             // M-MIS-8 FAIL CLOSED: with cross-tree partner-journey members aboard, the
             // periodicity extraction and the re-aim classifier only see the mission's OWN tree
             // (two trees = two launches, two pads, two constraint sets), so a phase-locked
@@ -454,6 +457,7 @@ namespace Parsek
                 ConstraintExtraction extraction = ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
                     mission.SpanStartFloorUT, routeFocus);
+                departureExtraction = extraction;
                 stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
                 // The lock is focused only when the extraction was: a cross-parent route keeps
                 // today's extraction and lock, which the re-aim arrival hold reads.
@@ -705,6 +709,13 @@ namespace Parsek
                 }
             }
 
+            // 7h. Departure turn (OrbitDepartureTurn): decided after ApplyReaim has settled every
+            //     arrival hold, so no hold-room check reads a launch hold this turn would switch on.
+            if (reaimPlan.HasValue)
+                reaimPlan = StampDepartureTurn(
+                    mission, tree, committed, memberIndices, departureExtraction, bodyInfo, reaimPlan.Value,
+                    transferMemberIndex, spanStartUT, spanEndUT, phaseAnchorUT, fallMembers);
+
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the
             //    optional re-aim plan + synodic schedule drive the flight engine's per-window transfer
@@ -730,6 +741,8 @@ namespace Parsek
             Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys =
                 BuildReaimMemberKeys(committed, memberArray, reaimPlan, reaimSchedule);
             Recording laterPieceTransfer = ResolveLaterPieceTransfer(committed, transferMemberIndex, reaimPlan);
+            bool unturnedLaunchIsAligned = EngageDepartureTurnClock(
+                reaimPlan, bodyInfo, ref launchHoldEngaged, ref launchHoldRotationPeriod, ref launchHoldSoiExitUT);
             unit = new GhostPlaybackLogic.LoopUnit(
                 ownerIndex, memberArray, spanStartUT, spanEndUT, effectiveCadence, phaseAnchorUT,
                 effectiveOverlapCadence, memberWindowByIndex, relaunchSchedule, reaimPlan, reaimSchedule,
@@ -751,10 +764,11 @@ namespace Parsek
                 reaimMemberKeys,
                 unreservedCadenceSeconds,
                 unreservedPhaseAnchorUT,
-                // Only a landing-turn unit carries one (every clock reader forwards it); a null
-                // source keeps every hold, launch advance and countdown as it was.
-                arrivalTurnSource: BuildLandingArrivalTurnSource(
-                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys),
+                // Only a unit that turns its landing or its launch carries one (every clock reader
+                // forwards it); a null source keeps every hold, launch advance and countdown as it was.
+                arrivalTurnSource: BuildWindowTurnSource(
+                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys,
+                    unturnedLaunchIsAligned),
                 // Only an engaged parking-path descent unit carries one: its trigger and loiter
                 // clamps read each window's applied capture shift (W1 landings PR A3).
                 descentCaptureShiftSource: BuildDescentCaptureShiftSource(
@@ -775,6 +789,90 @@ namespace Parsek
                 emittedStationPid, phaseLocked, phaseAnchorUT, spanStartUT, relaunchSchedule,
                 stationLock);
 
+            return true;
+        }
+
+        /// <summary>
+        /// The departure turn's unit decision (OrbitDepartureTurn.DecideEligibility, plan
+        /// plan-reaim-departure-restitch.md section 6) stamped on <paramref name="plan"/>, with one
+        /// Info line per build naming the first failing reason. Pure apart from the log.
+        /// </summary>
+        private static ReaimMissionPlan StampDepartureTurn(
+            Mission mission, RecordingTree tree, IReadOnlyList<Recording> committed, List<int> memberIndices,
+            in ConstraintExtraction extraction, IBodyInfo bodyInfo, ReaimMissionPlan plan, int transferMemberIndex,
+            double spanStartUT, double spanEndUT, double phaseAnchorUT, int fallMembers)
+        {
+            var members = new List<Recording>(memberIndices.Count);
+            for (int m = 0; m < memberIndices.Count; m++)
+                if (memberIndices[m] >= 0 && memberIndices[m] < committed.Count && committed[memberIndices[m]] != null)
+                    members.Add(committed[memberIndices[m]]);
+            List<Recording> riders = CollectLoopRiders(committed, memberIndices, mission.TreeId);
+            bool falls = fallMembers > 0;
+            for (int r = 0; r < riders.Count && !falls; r++)
+                falls = GhostPlaybackLogic.HasPredictedDataPast(riders[r], spanEndUT + LoopTiming.BoundaryEpsilon);
+            bool station = StationOriginLock.HasOriginStation(mission);
+            for (int c = 0; extraction.Constraints != null && c < extraction.Constraints.Count && !station; c++)
+                station = extraction.Constraints[c].Kind == ConstraintKind.VesselOrbital
+                    && string.Equals(extraction.Constraints[c].BodyName, plan.LaunchBody, StringComparison.Ordinal);
+            var inputs = new Parsek.Reaim.OrbitDepartureTurn.EligibilityInputs
+            {
+                LaunchBody = plan.LaunchBody,
+                MissionLaunchBody = extraction.LaunchBodyName,
+                CommonAncestor = plan.CommonAncestor,
+                RecordedSoiExitUT = plan.RecordedSoiExitUT,
+                RecordedArrivalUT = plan.RecordedArrivalUT,
+                SpanStartUT = spanStartUT,
+                DepartedFromHeliocentricPark = plan.DepartedFromHeliocentricPark,
+                LaunchDaySeconds = bodyInfo.RotationPeriod(plan.LaunchBody),
+                HasLaunchStation = station,
+                FallsPastSpan = falls,
+                TransferMember = transferMemberIndex >= 0 && transferMemberIndex < committed.Count
+                    ? committed[transferMemberIndex] : null,
+                Members = members,
+                LoopRiders = riders,
+                MemberIndices = memberIndices,
+                BranchPoints = tree.BranchPoints,
+                ReferenceBodyOf = b => bodyInfo.ReferenceBodyName(b),
+            };
+            plan.DepartureTurnDecline = Parsek.Reaim.OrbitDepartureTurn.DecideEligibility(inputs, out string detail);
+            plan.DepartureTurnEligible = plan.DepartureTurnDecline == null;
+            plan.DepartureTurnNoRoomBeforeFirst = plan.DepartureTurnEligible
+                && !Parsek.Reaim.OrbitDepartureTurn.FirstCopyHasRoom(phaseAnchorUT, spanEndUT, inputs.LaunchDaySeconds);
+            if (!SuppressLogging)
+                ParsekLog.Info("Reaim",
+                    $"MissionLoopUnit: mission='{mission.Name}' departure turn " +
+                    (plan.DepartureTurnEligible
+                        ? $"ELIGIBLE ({plan.LaunchBody}->{plan.TargetBody})" +
+                          (plan.DepartureTurnNoRoomBeforeFirst
+                              ? $", window 0 keeps today's departure reason={Parsek.Reaim.OrbitDepartureTurn.ReasonNoRoomBeforeFirst}"
+                              : "")
+                        : $"not eligible reason={plan.DepartureTurnDecline}" +
+                          (detail != null ? $" at={detail}" : "") +
+                          $" ({plan.LaunchBody}->{plan.TargetBody}): today's departure look"));
+            return plan;
+        }
+
+        /// <summary>
+        /// Switches the launch hold on for a pad-snapped unit whose launches may turn
+        /// (plan-reaim-departure-restitch.md section 3, trap 2): the snap left it off because a whole
+        /// number of launch-planet days needs no early launch, but a turned window does. Runs after
+        /// every hold-room check, which must read the hold as the snap left it: counting a launch day
+        /// there would cost a tight unit its arrival hold. Returns true when the unit is pad-snapped,
+        /// so a window with no turn launches at its nominal start exactly
+        /// (<see cref="GhostPlaybackLogic.ArrivalTurnSource.UnturnedLaunchIsAligned"/>). Changes
+        /// nothing, and returns false, for a unit that already holds, may not turn, or while the
+        /// switch is off. Pure.
+        /// </summary>
+        private static bool EngageDepartureTurnClock(
+            ReaimMissionPlan? reaimPlan, IBodyInfo bodyInfo,
+            ref bool launchHoldEngaged, ref double launchHoldRotationPeriod, ref double launchHoldSoiExitUT)
+        {
+            if (!Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn || launchHoldEngaged
+                || !reaimPlan.HasValue || !reaimPlan.Value.DepartureTurnEligible)
+                return false;
+            launchHoldEngaged = true;
+            launchHoldRotationPeriod = bodyInfo.RotationPeriod(reaimPlan.Value.LaunchBody);
+            launchHoldSoiExitUT = reaimPlan.Value.RecordedSoiExitUT;
             return true;
         }
 
@@ -802,23 +900,30 @@ namespace Parsek
         /// no multiple up to the bound fits (today's cadence and look kept). Pure apart from the log.
         /// </summary>
         /// <summary>
-        /// The arrival turn source of a landing-turn unit (W1 landings PR E1): the transfer
+        /// The window turn source of a landing-turn unit (W1 landings PR E1), and of a departure-turn
+        /// unit while <see cref="Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn"/>: the transfer
         /// member's id, recorded segments and re-aim cache key, answering each window's angle from
         /// that window's ONE cached entry (<see cref="Parsek.Reaim.ReaimPlaybackResolver.TryGetWindowDecision"/>,
         /// the entry the flight render and the map draw the turned arrival from), so the drawn turn
         /// and the clock's extra wait never disagree. A declined, faithful or failed window answers
-        /// 0 (today's hold). Null for every unit the plan did not stamp landing-turn eligible, so
-        /// every other clock is byte-identical. Pure apart from the resolver's cache.
+        /// 0 (today's hold, today's launch). Each end answers only for a unit that turns it: a
+        /// launch-only unit's arrival answer stays 0, because an orbit arrival is turned in the
+        /// drawing and its clock waits for nothing. Null for every other unit, so its clock is
+        /// byte-identical. Pure apart from the resolver's cache.
         /// </summary>
-        internal static GhostPlaybackLogic.ArrivalTurnSource BuildLandingArrivalTurnSource(
+        internal static GhostPlaybackLogic.ArrivalTurnSource BuildWindowTurnSource(
             IReadOnlyList<Recording> committed,
             int transferMemberIndex,
             ReaimMissionPlan? reaimPlan,
             ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule,
-            Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys)
+            Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys,
+            bool unturnedLaunchIsAligned = false)
         {
-            if (!reaimPlan.HasValue || !reaimSchedule.HasValue
-                || !Parsek.Reaim.ReaimPlaybackResolver.ShouldSolveLandingTurn(reaimPlan.Value))
+            if (!reaimPlan.HasValue || !reaimSchedule.HasValue)
+                return null;
+            bool landing = Parsek.Reaim.ReaimPlaybackResolver.ShouldSolveLandingTurn(reaimPlan.Value);
+            bool launch = Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn && reaimPlan.Value.DepartureTurnEligible;
+            if (!landing && !launch)
                 return null;
             if (committed == null || transferMemberIndex < 0 || transferMemberIndex >= committed.Count)
                 return null;
@@ -831,15 +936,20 @@ namespace Parsek
             IReadOnlyList<OrbitSegment> segments = tm.OrbitSegments;
             ReaimMissionPlan plan = reaimPlan.Value;
             ReaimWindowPlanner.ReaimWindowSchedule schedule = reaimSchedule.Value;
-            return new GhostPlaybackLogic.ArrivalTurnSource(memberId, segments, key,
-                window => Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetWindowDecision(
+            Parsek.Reaim.ReaimPlaybackResolver.WindowDecision Decision(long window)
+                => Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetWindowDecision(
                         key, segments, plan, schedule, window,
                         out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision)
                     && decision.Reaimed
-                    ? decision.OrbitArrivalTurnDeg
-                    : 0.0,
-                targetBody: plan.TargetBody,
-                turnedRiderIds: plan.LandingTurnRiderIds);
+                    ? decision
+                    : default(Parsek.Reaim.ReaimPlaybackResolver.WindowDecision);
+            return new GhostPlaybackLogic.ArrivalTurnSource(memberId, segments, key,
+                landing ? window => Decision(window).OrbitArrivalTurnDeg : (Func<long, double>)null,
+                targetBody: landing ? plan.TargetBody : null,
+                turnedRiderIds: landing ? plan.LandingTurnRiderIds : null,
+                launchTurnDegreesForWindow: launch
+                    ? window => Decision(window).DepartureTurnDeg : (Func<long, double>)null,
+                unturnedLaunchIsAligned: unturnedLaunchIsAligned);
         }
 
         /// <summary>
@@ -2840,6 +2950,7 @@ namespace Parsek
                     // mission without one keeps its signature byte-identical.
                     if (m.SpanStartFloorUT > 0.0)
                         sb.Append("SF:").Append(m.SpanStartFloorUT.ToString("R", ic)).Append('|');
+                    AppendHiddenPartDigest(sb, m, ic);
                     // Sorted + joined so set order never perturbs the signature. The interval-level
                     // trim keys (ExcludedIntervalKeys) drive the unit's members + span, so fold
                     // them in (a start/end-trim change must rebuild).
@@ -2949,6 +3060,36 @@ namespace Parsek
             }
             sb.Append(rollingHash.ToString(ic));
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// Appends a route-owned mission's hidden part map (recording id: its part pids), sorted, so
+        /// a changed middle-stop mask rebuilds the unit that carries it. Nothing is appended for a
+        /// mission that hides no part, which keeps its signature byte-identical.
+        /// </summary>
+        private static void AppendHiddenPartDigest(System.Text.StringBuilder sb, Mission mission, CultureInfo ic)
+        {
+            Dictionary<string, HashSet<uint>> map = mission.RouteHiddenPartPidsByRecordingId;
+            if (map == null)
+                return;
+            var ids = new List<string>();
+            foreach (var kv in map)
+                if (!string.IsNullOrEmpty(kv.Key) && kv.Value != null && kv.Value.Count > 0)
+                    ids.Add(kv.Key);
+            if (ids.Count == 0)
+                return;
+            ids.Sort(StringComparer.Ordinal);
+            sb.Append("HP:");
+            for (int i = 0; i < ids.Count; i++)
+            {
+                var pids = new List<uint>(map[ids[i]]);
+                pids.Sort();
+                sb.Append(ids[i]).Append('=');
+                for (int p = 0; p < pids.Count; p++)
+                    sb.Append(pids[p].ToString(ic)).Append(',');
+                sb.Append('~');
+            }
+            sb.Append('|');
         }
 
         /// <summary>

@@ -22,7 +22,7 @@ namespace Parsek.Reaim
     /// launch body must therefore stand psiD further round when the body-fixed ascent replays
     /// (<see cref="TurnedLaunchAdvanceSeconds"/>).</para>
     /// </summary>
-    internal static class OrbitDepartureTurn
+    internal static partial class OrbitDepartureTurn
     {
         internal const int Passes = 3;
 
