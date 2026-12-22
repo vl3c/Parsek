@@ -51,7 +51,7 @@ namespace Parsek.Tests
         }
 
         // A frame of skipped entries reaches no positioner member; any call is a test failure.
-        private sealed class UnreachedPositioner : IGhostPositioner
+        internal sealed class UnreachedPositioner : IGhostPositioner
         {
             public void InterpolateAndPosition(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, bool suppressFx)
                 => throw new InvalidOperationException("positioner reached");

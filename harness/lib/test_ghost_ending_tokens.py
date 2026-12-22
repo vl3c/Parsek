@@ -8,8 +8,9 @@ The reason literal is held to the engine by `test_ghostlife`.
 import glob
 import os
 import re
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENARIOS = os.path.join(HERE, "..", "scenarios")
@@ -63,8 +64,7 @@ class GhostEndingTokenTests(unittest.TestCase):
         offenders = set()
         unread = {}
         for path in sorted(glob.glob(os.path.join(SCENARIOS, "*.toml"))):
-            with open(path, "rb") as f:
-                spec = tomllib.load(f)
+            spec = load_toml(path)
             contracts = spec.get("expectations", {}).get("logContracts", {}) or {}
             for token in contracts.get("required", []) or []:
                 if "phase=MeshDestroyed " not in token:

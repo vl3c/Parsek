@@ -7,19 +7,26 @@ namespace Parsek
 {
     // The flight scene's IGhostPositioner: places ghosts from recorded trajectories (points,
     // orbits, surface, relative and body-fixed sections, loops) and owns the positioning caches
-    // nothing else reads. ParsekFlight builds the playback engine with it and keeps the state its
-    // other paths share (orbit cache, log-once sets, the Re-Fly dense-frame cache).
+    // nothing else reads. ParsekFlight builds the playback engine with it. The per-engine state its
+    // other paths share (orbit cache, re-apply entries, log-once sets, loop units) is on the lane it
+    // is given; the Re-Fly dense-frame cache stays on ParsekFlight.
     internal sealed partial class ParsekFlightGhostPositioner : IGhostPositioner
     {
         private readonly ParsekFlight host;
+
+        // The engine this positioner places ghosts for: its caches, entries and log-once sets.
+        // Held as a field, so a second positioner on the same host reads its own lane.
+        private readonly ParsekFlightPlaybackLane lane;
 
         // The recordings this positioner resolves by id (focus tree, diagnostic parent lookup,
         // the pending tree of the anchor resolver context). Never null.
         private readonly IPlaybackCatalog catalog;
 
-        internal ParsekFlightGhostPositioner(ParsekFlight host, IPlaybackCatalog catalog = null)
+        internal ParsekFlightGhostPositioner(
+            ParsekFlight host, ParsekFlightPlaybackLane lane, IPlaybackCatalog catalog = null)
         {
             this.host = host;
+            this.lane = lane;
             this.catalog = catalog ?? RecordingPlaybackCatalog.Own;
         }
 
@@ -205,7 +212,7 @@ namespace Parsek
             TrackSection section)
         {
             BeginLoopTurnBack(state, drawnUT, recordingId);
-            activeRelativeAnchorRecordingId = GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId);
+            activeRelativeAnchorRecordingId = GhostPlaybackLogic.TurnBackAnchorKey(section);
         }
 
         private void EndLoopTurnBack()
@@ -626,8 +633,7 @@ namespace Parsek
         ZoneRenderingResult IGhostPositioner.ApplyZoneRendering(int index, GhostPlaybackState state,
             IPlaybackTrajectory traj, double distance, double playbackUT, int protectedIndex)
         {
-            // Delegates to the private ApplyZoneRendering which has the same signature
-            return host.ApplyZoneRenderingImpl(index, state, traj, distance, playbackUT, protectedIndex);
+            return lane.Watch.ApplyZoneRendering(index, state, traj, distance, playbackUT, protectedIndex);
         }
 
         // The body lookups below run per frame for every ghost. Each matcher is the predicate of
@@ -727,9 +733,7 @@ namespace Parsek
         /// </summary>
         Vector3d? ResolveCameraAnchorWorldPosition()
         {
-            if (host.watchMode != null
-                && host.watchMode.IsWatchingGhost
-                && host.watchMode.TryGetWatchedGhostAnchorWorldPosition(out Vector3d watchedAnchor)
+            if (lane.Watch.TryGetWatchedGhostAnchorWorldPosition(out Vector3d watchedAnchor)
                 && ParsekFlight.IsFiniteVector3d(watchedAnchor))
             {
                 return watchedAnchor;

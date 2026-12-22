@@ -150,13 +150,21 @@ Click: `ParsekLog.Info("UI", "Mission Profile button: tree=... mission=... name=
 
 | Column | Width | Content |
 |---|---|---|
-| Time | 100 | First row: the launch date (the Log's first cell, through the same date-formatter delegate `FormatStepTimes` takes, so the pure builder never calls `KSPUtil`). Every other row: `T+h:mm:ss` from the mission start (`StructureTimeFormatter.FormatElapsed`, floored, hours unbounded). Child lines keep the mission clock (Apollo GET / MET). |
+| Time | 130 | First row: the launch date (the Log's first cell, through the same date-formatter delegate `FormatStepTimes` takes, so the pure builder never calls `KSPUtil`). Every other row: the elapsed time from the mission start (`StructureTimeFormatter.FormatElapsed`, floored): `T+0:03:00`, `T+5:00:00`, from a day on `T+40d 0:00:00`, from a year on `T+2y 371d 1:51:18`, zero parts kept, in the game's calendar, stock's Kerbin or Earth one or a calendar mod's (owner report 2026-12-21, "a normal readable mission elapsed time" for `T+7655:51:18`; owner ruling 2026-12-22 (card)). The builder is headless, so the calendar comes in on the request (`MissionProfileRequest.Calendar`, default Kerbin's). Child lines keep the mission clock (Apollo GET / MET). |
 | Element | expands | The tree: indent + caret (phases and vessel headers) + the element label (section 3). |
 | Location | 150 | Where it happens, never a repeat of the label; on an event only when it differs from its phase's location or names a site or biome (owner decision 2026-11-22): `Kerbin, Launch Pad`, `Kerbin`, `Mun`, `Kerbin, Shores`, `Kerbin -> Mun` for a transfer (the Log's `StructureLocationFormatter` words). An orbit phase is labelled `Kerbin orbit` and located `Kerbin`. |
-| Duration | 80 | Phases and burns: `3m 52s`, `2h 26m`, `4d 2h` (KSP 6-hour days). Instant events: empty. |
+| Duration | 80 | Phases and burns: `3m 52s`, `2h 26m`, `4d 2h`, `2y 371d` (the top two units, same calendar as Time). Instant events: empty. |
 | Spent (header `Spent \u0394v`, the Greek capital delta) | 80 | Drawn in the house orange, a new palette entry `ParsekUI.StatusColorKind.Orange` = (1, 0.6, 0.25), #ff9940, between the countdown amber #ffcc66 and the error red (owner decision 2026-11-22: "use an orange color for the spent deltav values"); the `~` of an estimate in the same orange. Delta-v spent: per burn, per phase (the sum of its burns, ascent and landing included) and per vessel line, from the game's own delta-v recorded at each step (section 8.1). Flights recorded before that: burns only, `~` estimate (4.6) or `-`. |
 | Left (header `Left \u0394v`) | 80 | Delta-v left after the burn, at the phase end, at a staging that dropped fuel, and at the line's end (8.1). Empty for flights recorded before that. |
-| Orbit / result | 190 | The orbit a coast holds or a burn produced: `83 x 77 km, 0.1 deg` (Ap x Pe above the surface, inclination). Hyperbolic: `escape, Pe 38 km`. Encounters: `Mun encounter, Pe 229 km`. Surface: `landed 3,854 m`. End rows: the outcome. |
+
+There is no `Orbit / result` column any more (owner report 2026-12-21: "I'm not sure if the last
+column with orbit / result brings any value - the entry title text is rather clear about what is
+going on"; owner ruling 2026-12-22 (card); Q13). Element takes its 190 units, and
+what the column said is in the row's hover (2.4). The builder still fills `MissionProfileRow.Result`:
+the orbit a coast holds or a burn produced, `83 x 77 km, 0.1 deg` (Ap x Pe above the surface,
+inclination); hyperbolic, `escape, Pe 38 km`; an encounter, `Mun encounter, Pe 229 km`; the surface,
+`landed 3,854 m`; an ending, the outcome. The hovers are built from it, the tests hold every hover
+to it, and the column comes back as three lines in the window.
 
 Units: km above 10 km, m below; delta-v in m/s, whole numbers; inclination one decimal; the in-game
 cell prints the degree sign (stock KSP does; this doc writes "deg" to stay ASCII). All numbers
@@ -170,8 +178,10 @@ with the game date and time the row happened at, to the second (`Y1, D32, 03:22:
 owner request 2026-12-01: the calendar time of a touchdown should not need the Timeline). The Log's
 hover does the same. Examples (date prefix left out):
 
-- burn: `Transfer burn: 29 s at 82 km on the LV-T45, 862 m/s spent, 1,022 m/s left. Orbit after: Ap 11,524 km, Pe 82 km, 0.9 deg; Mun encounter.`
-- phase: `Mun orbit: 2h 26m, 229 x 229 km then 45 x 30 km, 2 burns, 2 EVAs.`
+- burn: `Transfer burn: 29 s at 82 km on the LV-T45, 862 m/s spent, 1,022 m/s left. Orbit after: Ap 11,524 km, Pe 82 km, 0.9 deg; Mun encounter, Pe 229 km.`
+- burn group: `Landing burns (4): 1m 8s of engine time over 2m 58s, 211 m/s spent. Open it to see each burn. Orbit after: ...` (the last burn's orbit, when known)
+- phase: `Mun orbit: 2h 26m, 229 x 229 km then 45 x 30 km, 2 burns, 2 EVAs.`; a transfer says where it arrives (`..., into Mun orbit, 2 burns.`), a dock which ship was absorbed, an orbit left on an escape or an encounter says so
+- SOI change, touchdown: `Entered Mun SOI: Pe 140 km.`, `Touchdown: landed 3,854 m.`
 - inferred: `Capture burn: 23 s at periapsis. Orbit after inferred from the altitude holding at 140 km for 3 minutes; no orbit sample, so no delta-v.`
 - data gap: `Orbit after the burn is unknown: the vessel stayed in physics range and no orbit sample was recorded.`
 - vessel header: `Kerbal X Probe: separated at T+0:05:01 (decoupled); 1 phase; ends Orbiting Kerbin. Aboard: probe x1.`
@@ -254,7 +264,7 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
   clipped or flown again, no other mission's dock and no drawn line under it
   (`MissionProfileBuilder.IsQuietPlacedPart`) is drawn as its `Part placed: <part>` event row alone:
   no caret, Result the part's outcome (`Landed`; `Landed, <body>` only when the part ended on
-  another body than the phase the row sits in), hover the event's followed by `It stays where it
+  another body than the phase the row sits in), hover the event's followed by that outcome and `It stays where it
   was placed.` The row stays on the kerbal's line, so its `>>>` in a rewatch keeps watching the
   kerbal. A part that did anything after its placement (moved, flew, was destroyed) keeps its own
   line under the row. The part's 13 s line in the play test was the recording stopping, not the
@@ -700,7 +710,11 @@ with no behaviour change, because the Recording module may not call up into Reai
   300 s and at least 60 s apart, each at least 2 s from the coast's ends and from any engine, RCS,
   decouple, undock or dock part event (a tap under the 1 s thrust debounce never leaves the coast
   label; a decoupler's ejection force, a port's push and the mass a dock joins move the vessel off
-  the coast's conic the same way, todo PROFILE-STEP3-REVIEW-LEFTOVERS item 4). The coast's points
+  the coast's conic the same way, todo PROFILE-STEP3-REVIEW-LEFTOVERS item 4), and never inside a
+  firing span: an engine or RCS module fires from its start to its stop, and a steady firing writes
+  events only at its start, a throttle change and its stop, so an RCS burn that never leaves the
+  coast label (an RCS firing does not make a section `ExoPropulsive`) would otherwise put its
+  middle in the pair (todo MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN, the rules in 10.4). The coast's points
   are read as one de-duplicated list over the whole line, across piece and section boundaries, so a
   re-cut row cannot change the pair (row independence, 4.1). By 4.8.2 every coast that needs a
   measurement is at least 120 s long, so the 60 s are there unless events eat them. On a coast
@@ -1593,7 +1607,9 @@ section 10): every flight flown after it ships carries real figures.
 - `[Profile]` Verbose, one summary per build: `lines=N phases=N events=N burns=N dvEstimated=a/b
   inferred=N orbitUnknown=N unclassified=N reflown=N clippedByInclude=N` (batch counters), and since
   4.8.6 the maneuver and measured-orbit counts (10.3, 10.4), `mergedPiecesLeft=N` (section 5), and
-  `quietParts=N lonePhasesDropped=N evaFolded=N` (section 3, R1, R3 and R4).
+  `quietParts=N lonePhasesDropped=N evaFolded=N` (section 3, R1, R3 and R4), and
+  `measureBurnPoints=N` (4.8.1: points left out of a measured coast only because they lie in a
+  firing span).
 - `[Profile]` Verbose per merged piece a line leaves to the run that reached it first (section 5):
   `Profile line stops at a merge: line= owner= piece= origin= pieceStart= rowEnd=`.
 - `[Profile]` Verbose per line (bounded by the line count, under 20 in practice): line id, pieces,
@@ -1725,7 +1741,7 @@ A.3's approach burns and final orbit read the stored terminal orbit (`117 x 102 
   dock-partner resolvers, the committed trees and their mission names, and the career totals summed
   from ELS rows tagged to the effective ids (`SumCareer`: science, funds and reputation earnings,
   spendings, penalties, milestones and contract results).
-- Draw: seven columns of 2.3; the Element cell carries the depth indent and a caret slot (a
+- Draw: the columns of 2.3 (seven as built then); the Element cell carries the depth indent and a caret slot (a
   clickable glyph on a row other rows hang under); Summary, line headers and each line's main phases bold
   (`IsStrongRow`, owner 2026-12-03: "all main profile sections should be in bold text"; a sub-phase
   hangs under a phase row and stays in the body style), the Empty row muted,
@@ -1880,6 +1896,27 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   decoupled, undocked, docked), sorted once per line and cut to the coast's window by binary
   search. One measured slot serves both ends when only one
   pair was measured (a coast is thrust-free).
+- Firing spans (2026-12-21, todo MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN): the line's engine and RCS
+  events are also read once into firing spans (`MeasuredOrbit.BuildFiringSpans`, `Ctx.FiringSpans`)
+  and every point inside one is dropped, both ends included, however far from its events
+  (`TryMeasureCoast` / `SelectUsable` optional `firingSpans`). A module is keyed by kind, part and
+  module index; an engine fires from an `EngineIgnited` or `EngineThrottle` at a positive throttle
+  to an `EngineShutdown` or a zero throttle, an RCS module from an `RCSActivated` at a positive
+  power to an `RCSStopped` (or a zero `RCSThrottle`). An `RCSThrottle` never opens a span: the
+  current recorder writes it only inside an activated firing, and an older recorder's
+  `RCSActivated` at power 0 (the RCS action group going on) and 0.05-step powers say when a burst
+  began, never when it ended (fixture mun-landing-recorded's pod). A span with no closing event
+  ends at its module's last event: a part that leaves the vessel while firing (a stage dropped
+  before burnout) gets no stop event, and the module stays "on", so every later optimizer cut
+  writes its activation again (`RecordingOptimizer.BuildTransientStateSeeds`). An activation of a
+  module already left on is therefore a restatement: it neither opens a span nor moves the end of
+  one, and a cut never changes the spans (row independence, 4.1). In player terms: dropping a
+  stage that is still burning never costs a later coast its orbit. Split rule version 4 keeps its own frozen copy
+  (`SplitRuleV4.Measured.cs`), which does not read spans. In a recording from 1.0.0 to 1.0.3 (the
+  toggle-based RCS recorder) an `RCSActivated` with power whose firing faded under the 0.05 step
+  stays open to the module's next throttle or stop event: points are dropped and a measurement may
+  be refused, never misread. A part that leaves while firing and docks back later can do the same. Not changed: a coast that holds a firing is still one coast, and a pair may
+  straddle a short firing (todo MEASURED-COAST-HOLDS-A-FIRING).
 - Tier: `ProfileEvidenceTier.Measured` sits between `Inferred` and `Stored` (a burn's tier is the
   weaker side). `ProfileOrbit` carries `HasMeasured` / `Measured` (no node, argument of periapsis
   or anomaly, so it never stands in for `Elements`), `HasShape` (stored or measured: the row prints
@@ -2064,7 +2101,7 @@ Interview of 2026-11-22 (owner answers, quoted where the wording matters):
 | Q9 | Debris | Each piece's ending in the stage separation hover. |
 | Q10 | Key numbers | Speed, max-Q and heating are out ("not relevant"). |
 | Q12 | Summary contents | Bodies and landing sites, crew and EVA time, career results, craft facts. |
-| Q13 | Columns | Time, Element, Location, Duration, Spent, Left, Orbit / result. |
+| Q13 | Columns | Time, Element, Location, Duration, Spent, Left, Orbit / result. Reopened by the owner 2026-12-21: `Orbit / result` left out (owner ruling 2026-12-22 (card)), its text in the hover (2.3). |
 
 | Q11 | Maximum altitude | Only as the result of a phase that shows no orbit (4.6). |
 | Q14 | Redundant elements | Remove `Landing legs down` rows; events show a Location only where it differs from their phase or names a site or biome. Liftoff, Atmosphere exit and the vessel row's Spent / Left stay. |
@@ -2182,10 +2219,15 @@ pins these rows (`AppendixA1_*`, `AppendixA2_*`, `AppendixA3_*`). The first writ
 before the build; section 10.1 lists how the built rows read them. Conventions: a leading `- ` per
 level below the phase rows marks the tree depth (events and burns inside a phase, a child line
 under its separation); the header row's time is the game's date (the fixture test formats it as
-`UT <seconds>`); a day is a 6-hour Kerbin day (`1d 2h` is 8h 37m); the window draws `deg` as the
+`UT <seconds>`); a day is a 6-hour Kerbin day (`1d 2h` is 8h 37m); since 2026-12-21 the Time cells
+from six hours on read days (2.3: `T+18:22:02` below is drawn `T+3d 0:22:02`), which the tables do
+not repeat; the window draws `deg` as the
 degree sign. The fixtures predate 8.1, so Spent shows the estimate fallback on burns only and Left
 is empty; the estimates are the build's stored-frame vector computation (11.1), `-` where a burn
 has no orbit on one side. Each fixture's Summary block follows its table as one line.
+
+The `Orbit / result` column of the tables is `MissionProfileRow.Result`: the window stopped drawing
+it on 2026-12-21 (2.3, Q13) and says it in the row's hover.
 
 ### A.1 CS Mun Science (`cs-career-mun4`): Mun orbit, two EVAs, return, recovery
 

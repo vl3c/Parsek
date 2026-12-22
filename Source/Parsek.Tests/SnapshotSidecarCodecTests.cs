@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text;
 using Parsek.Tests.Generators;
 using Xunit;
@@ -138,6 +139,200 @@ namespace Parsek.Tests
             Assert.Null(loaded);
             Assert.True(probe.Success);
             Assert.Equal("wrapped snapshot parse failed", probe.FailureReason);
+        }
+
+        // ------------------------------------------------------------------ what a file unpacks to
+
+        private const int DeclaredBytes = 1024;
+        private const int BombBytes = 64 * 1024 * 1024;
+        private const int HeaderBytes = 25;
+
+        [Fact]
+        public void TryLoad_BombBehindASmallDeclaredLength_IsRefusedAfterReadingAFractionOfIt()
+        {
+            byte[] bomb = CompressZeros(BombBytes);
+            string path = Path.Combine(tempDir, "bomb.craft");
+            WriteEnvelope(path, bomb, DeclaredBytes, 0);
+            AssertRefused(path, "uncompressed length mismatch");
+
+            // The inflater pulls its input as it goes, so the input it consumed says how far it
+            // ran: the whole 64 MiB needs every compressed byte, one byte past 1 KiB one buffer.
+            var input = new CountingStream(bomb);
+            Assert.False(SnapshotSidecarCodec.TryInflate(input, DeclaredBytes, out byte[] inflated));
+            Assert.Null(inflated);
+            Assert.True(bomb.Length > 60 * 1024, "bomb is " + bomb.Length + " bytes");
+            Assert.True(input.BytesRead <= 16 * 1024, "consumed " + input.BytesRead + " of " + bomb.Length);
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(1)]
+        public void TryLoad_DeclaredLengthOffByOne_IsRefused(int offBy)
+        {
+            byte[] payload = SerializeWrappedPayload(VesselSnapshotBuilder.ProbeShip("Liar", pid: 5001).Build());
+            string path = Path.Combine(tempDir, "liar.craft");
+            WriteEnvelope(path, Compress(payload), payload.Length + offBy, ComputeCrc32(payload));
+            AssertRefused(path, "uncompressed length mismatch");
+        }
+
+        [Fact]
+        public void TryLoad_TruncatedFile_IsRefused()
+        {
+            byte[] payload = SerializeWrappedPayload(VesselSnapshotBuilder.ProbeShip("Cut", pid: 5002).Build());
+            byte[] compressed = Compress(payload);
+            string path = Path.Combine(tempDir, "cut.craft");
+
+            WriteEnvelope(path, compressed, payload.Length, ComputeCrc32(payload));
+            byte[] file = File.ReadAllBytes(path);
+            Array.Resize(ref file, file.Length - 10);
+            File.WriteAllBytes(path, file);
+            AssertRefused(path, "compressed payload truncated");
+
+            // The header agrees with the shortened file, so only the inflater can tell.
+            Array.Resize(ref compressed, compressed.Length / 2);
+            WriteEnvelope(path, compressed, payload.Length, ComputeCrc32(payload));
+            Assert.False(SnapshotSidecarCodec.TryLoad(path, out ConfigNode loaded, out SnapshotSidecarProbe probe));
+            Assert.Null(loaded);
+            Assert.False(string.IsNullOrEmpty(probe.FailureReason));
+        }
+
+        // A stream may hand over less than it is asked for. A single read per payload would take the
+        // first short one for the whole snapshot.
+        [Theory]
+        [InlineData(1)]
+        [InlineData(7)]
+        public void TryInflate_StreamOfShortReads_StillReadsEveryByte(int mostPerRead)
+        {
+            byte[] payload = SerializeWrappedPayload(VesselSnapshotBuilder.ProbeShip("Slow", pid: 5003).Build());
+            byte[] compressed = Compress(payload);
+
+            Assert.True(SnapshotSidecarCodec.TryInflate(
+                new ShortReadStream(compressed, mostPerRead), payload.Length, out byte[] inflated));
+            Assert.Equal(payload, inflated);
+
+            Assert.False(SnapshotSidecarCodec.TryInflate(
+                new ShortReadStream(compressed, mostPerRead), payload.Length - 1, out inflated));
+            Assert.Null(inflated);
+            Assert.False(SnapshotSidecarCodec.TryInflate(
+                new ShortReadStream(compressed, mostPerRead), payload.Length + 1, out inflated));
+            Assert.Null(inflated);
+        }
+
+        [Fact]
+        public void TryVerifyPayload_LargestPayloadTheWriterAllows_StillReads()
+        {
+            var payload = new byte[SnapshotSidecarCodec.MaxPayloadBytes];
+            for (int i = 0; i < payload.Length; i++)
+                payload[i] = (byte)(i >> 10);
+            string path = Path.Combine(tempDir, "largest.craft");
+            WriteEnvelope(path, Compress(payload), payload.Length, ComputeCrc32(payload));
+            Assert.True(SnapshotSidecarCodec.TryVerifyPayload(path, out SnapshotSidecarProbe probe), probe.FailureReason);
+        }
+
+        [Fact]
+        public void EveryCommittedSnapshot_InflatesToTheBytesAnUnboundedReadGives()
+        {
+            int checkedFiles = 0;
+            foreach (string saveDir in FixtureCorpus.SaveDirs())
+            {
+                string recordings = Path.Combine(saveDir, "Parsek", "Recordings");
+                if (!Directory.Exists(recordings))
+                    continue;
+                foreach (string path in Directory.GetFiles(recordings, "*.craft"))
+                {
+                    if (!SnapshotSidecarCodec.TryProbe(path, out SnapshotSidecarProbe probe) || !probe.Supported)
+                        continue;
+                    byte[] file = File.ReadAllBytes(path);
+                    byte[] expected;
+                    using (var output = new MemoryStream())
+                    {
+                        using (var inflater = new DeflateStream(
+                                   new MemoryStream(file, HeaderBytes, file.Length - HeaderBytes),
+                                   CompressionMode.Decompress))
+                            inflater.CopyTo(output);
+                        expected = output.ToArray();
+                    }
+
+                    Assert.True(SnapshotSidecarCodec.TryInflate(
+                        new MemoryStream(file, HeaderBytes, file.Length - HeaderBytes),
+                        probe.UncompressedLength, out byte[] actual), path);
+                    Assert.True(expected.SequenceEqual(actual), path);
+                    Assert.True(SnapshotSidecarCodec.TryVerifyPayload(path, out probe), path + ": " + probe.FailureReason);
+                    checkedFiles++;
+                }
+            }
+            Assert.True(checkedFiles > 1000, "checked " + checkedFiles);
+        }
+
+        private static void AssertRefused(string path, string reason)
+        {
+            Assert.False(SnapshotSidecarCodec.TryLoad(path, out ConfigNode loaded, out SnapshotSidecarProbe probe));
+            Assert.Null(loaded);
+            Assert.Equal(reason, probe.FailureReason);
+            Assert.False(SnapshotSidecarCodec.TryVerifyPayload(path, out probe));
+            Assert.Equal(reason, probe.FailureReason);
+        }
+
+        private static byte[] CompressZeros(int count)
+        {
+            using (var stream = new MemoryStream())
+            {
+                using (var deflater = new DeflateStream(stream, CompressionLevel.Optimal, leaveOpen: true))
+                {
+                    var block = new byte[1024 * 1024];
+                    for (int left = count; left > 0; left -= block.Length)
+                        deflater.Write(block, 0, Math.Min(left, block.Length));
+                }
+
+                return stream.ToArray();
+            }
+        }
+
+        private static void WriteEnvelope(string path, byte[] compressed, int declaredLength, uint crc)
+        {
+            using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var writer = new BinaryWriter(stream, Encoding.UTF8))
+            {
+                writer.Write(Encoding.ASCII.GetBytes("PSN0"));
+                writer.Write(SnapshotSidecarCodec.CurrentVersion);
+                writer.Write(RecordingStore.CurrentRecordingSchemaGeneration);
+                writer.Write(CodecDeflate);
+                writer.Write(declaredLength);
+                writer.Write(compressed.Length);
+                writer.Write(crc);
+                writer.Write(compressed);
+            }
+        }
+
+        private sealed class CountingStream : MemoryStream
+        {
+            internal long BytesRead;
+
+            internal CountingStream(byte[] bytes) : base(bytes, false)
+            {
+            }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                int read = base.Read(buffer, offset, count);
+                BytesRead += read;
+                return read;
+            }
+        }
+
+        private sealed class ShortReadStream : MemoryStream
+        {
+            private readonly int mostPerRead;
+
+            internal ShortReadStream(byte[] bytes, int mostPerRead) : base(bytes, false)
+            {
+                this.mostPerRead = mostPerRead;
+            }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                return base.Read(buffer, offset, Math.Min(count, mostPerRead));
+            }
         }
 
         private static byte[] SerializeWrappedPayload(ConfigNode node)

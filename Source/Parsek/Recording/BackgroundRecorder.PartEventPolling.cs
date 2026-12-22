@@ -105,6 +105,9 @@ namespace Parsek
         ///                                       (wheel MOTOR spin excluded — derived from ground speed at playback)
         ///     [x] CheckConverterState         - ConverterActivated / ConverterDeactivated
         ///     [x] CheckWheelDamageState       - WheelBroken / WheelRepaired
+        ///     [x] CheckModPartModuleState     - the modules of ModPartModuleTable: DeployableExtended / DeployableRetracted,
+        ///                                       DeployableBroken, ShroudJettisoned, LightOn / LightOff, ThermalAnimation*,
+        ///                                       ModuleSpinStarted / Stopped, ModuleClipPlayed
         ///     [x] CheckEvaState               - EvaJetpackDeployed / EvaJetpackStowed / EvaRagdollStarted / EvaRagdollEnded
         ///                                       (jetpack THRUST is flight-only by nature: a background
         ///                                        kerbal receives no input, so the edge never fires. That
@@ -141,6 +144,7 @@ namespace Parsek
             CheckControlSurfaceState(v, state, treeRec, ut);
             CheckRobotArmScannerState(v, state, treeRec, ut);
             CheckAnimateHeatState(v, state, treeRec, ut);
+            CheckModPartModuleState(v, state, treeRec, ut);
             CheckAnimateGenericState(v, state, treeRec, ut);
             CheckLightState(v, state, treeRec, ut);
             CheckGearState(v, state, treeRec, ut);
@@ -436,7 +440,25 @@ namespace Parsek
             Recording treeRec, double ut)
         {
             PartStatePoller.PollAnimateGeneric(v, state.deployedAnimateGenericModules,
-                state.loggedAnimateGenericClassificationMisses, ut, BindPollSink(state, treeRec));
+                state.loggedAnimateGenericClassificationMisses, ut, BindPollSink(state, treeRec),
+                state.cachedModPartModules);
+        }
+
+        /// <summary>The mod part modules Parsek supports by name; nothing on a vessel without one.</summary>
+        private void CheckModPartModuleState(Vessel v, BackgroundVesselState state,
+            Recording treeRec, double ut)
+        {
+            if (state.cachedModPartModules == null) return;
+            ModPartModulePoll.Poll(v, state.cachedModPartModules, new ModPartStateSets
+            {
+                deployed = state.deployedAnimateGenericModules,
+                jettisonedShrouds = state.jettisonedShrouds,
+                lightsOn = state.lightsOn,
+                spinningParts = state.spinningParts,
+                heatLevels = state.animateHeatLevels,
+                brokenDeployables = state.brokenDeployables,
+                clipLevels = state.modClipLevels,
+            }, ut, BindPollSink(state, treeRec));
         }
 
         private void CheckRoboticState(Vessel v, BackgroundVesselState state,

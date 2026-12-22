@@ -1,0 +1,106 @@
+schema = 1
+id = "DKN-2-two-other-ships-dock"
+tier = "operator"
+# =====================================================================================
+# DKN-2: TWO OTHER SHIPS DOCK 100 M AWAY WHILE A THIRD ONE IS RECORDED (todo
+# TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING). LIVE-PROVEN 2026-12-22, red on the build before the fix
+# and PASS on the fix.
+#
+# THE DEFECT. Stock docks any two loaded ships whose ports meet, flown or not, and
+# `ParsekFlightSplitBrancher.OnPartCouple` read "I am not the one that stays" as "I am the
+# one absorbed": the watcher's recording ended Docked and the rest of the flight was stored
+# as the station's.
+#
+# ON THE BUILD BEFORE THE FIX (7efd68940, flown 2026-12-22): `onPartCouple (tree): dock merge
+# pending (merged=2710523000, absorbed=2710522000, isTarget=False)`, which is forbidden below,
+# so the lane reads PARSEK-FAIL(expectations) there.
+#
+# HOST: `dkn-drift-dock-lko` (harness/tools/build_dock_neighbours_fixtures.py), save UT 355.83:
+#   `DKN Watcher` (active, pid 2710522000) 100 m behind `DKN Station` (pid 2710523000), and
+#   `DKN Tug` (pid 2710524000) port to port with the station, drifting onto it at 0.15 m/s.
+#   The ports close about 49 s after the save's UT (about UT 405); nobody flies either ship.
+#
+# THE ROUTE, no mission: record the watcher, wait at 1x to UT 450 (the dock at about 405 plus
+# room for the magnets to settle), then stop, commit and save.
+#
+# FAST-LANE CHECKLIST: (1) no committed host has two ships about to join by themselves; (2)
+# explicit-UT waits only; (3) 95 s of 1x, about half of it the drift the recording needs
+# before the couple; (4) to (5) no burn, no coast; (6) a dock that never happens fails its
+# own required line; no retry (deterministic); (7) count 1..1; (8) about 3 min of wall
+# expected; (9) flight_efficiency.py owed.
+# =====================================================================================
+description = "DKN-2: the recorded watcher floats 100 m from a station while an unflown tug drifts into the station's port and docks; the watcher's own recording must go on as the watcher's, with no Dock ending and no second recording."
+instanceProfile = "stock-minimal"
+tags = ["dock", "third-party-dock", "DKN-2", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/dkn-drift-dock-lko"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "dkn2-drift" },                         expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "450", maxRate = "1" },                    expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "dkn2-joined" },                        expect = "OK" },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop it (RC-6).
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "dkn2-committed-${c0.count}" },         expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+# single-node <- the watcher's one recording and no `Tree merge created:` line
+D5  = ["single-node"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY until the windows are read off the green run. The tug is part of the station.
+gating         = false
+trees          = { min = 1, max = 1 }
+branchPoints   = { Dock = { min = 0, max = 0 } }
+vesselNames    = { "DKN Tug" = { min = 0, max = 0 }, "DKN Station" = { min = 1, max = 1 }, "DKN Watcher" = { min = 1, max = 1 } }
+recordingNames = { "DKN Watcher" = { min = 1, max = 1 }, "DKN Station" = { min = 0, max = 0 } }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  # The two ports joined while the watcher was recorded ...
+  "MISSIONMARK label=dkn2-drift [\\s\\S]*OnPartCouple producer classified: kind=[A-Za-z]+ fromPart=dockingPort3 toPart=dockingPort3 involvesEva=False[\\s\\S]*MISSIONMARK label=dkn2-joined ",
+  # ... and the watcher's recorder kept going.
+  "onPartCouple: neither ship is the recorded vessel \\(fromPid=(?:2710523000|2710524000), toPid=(?:2710523000|2710524000), recordedPid=2710522000\\)",
+  "committree committed=true",
+  "MISSIONMARK label=dkn2-committed-1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "dock merge pending ",
+  "Tree merge created: ",
+]
+
+[runtime]
+# LoadGame 300, the start 180, the wait 240, the commit and the save 120 each, and the
+# synchronous steps' own allowance.
+budgetSeconds = 2700
+
+[retry]
+policy = "none"

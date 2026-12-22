@@ -26925,6 +26925,61 @@ namespace Parsek.InGameTests
                 + " clearance=" + clearance.ToString("F2", CultureInfo.InvariantCulture) + "m"
                 + " tolerance=" + tolerance.ToString("F2", CultureInfo.InvariantCulture) + "m");
 
+            // The same contract for points about a metre apart on sloping ground, at a
+            // lander root's clearance and at that of a kerbal on a hill whose triangles lie
+            // below the PQS height: each must read its own ground, not a neighbour's
+            // (todos REWATCH-LANDER-GHOST-FLOATS and REWATCH-EVA-GHOST-HOVER). The steepest
+            // of a row of candidate sites west of the KSC is used.
+            const double stepDeg = 0.0001;
+            double slopeLon = startLon;
+            double slopeRise = 0.0;
+            for (int i = 0; i < 100; i++)
+            {
+                double lon = startLon - 0.05 * i;
+                double rise = System.Math.Abs(
+                    kerbin.TerrainAltitude(startLat, lon + stepDeg * (sampleCount - 1), true)
+                    - kerbin.TerrainAltitude(startLat, lon, true));
+                if (rise > slopeRise) { slopeRise = rise; slopeLon = lon; }
+            }
+            InGameAssert.IsTrue(slopeRise > 0.5,
+                "Pipeline_Terrain slope: no sloping site found (best rise "
+                + slopeRise.ToString("F3", CultureInfo.InvariantCulture) + " m over 7 m)");
+            Parsek.Rendering.TerrainCacheBuckets.ResetForTesting();
+            double slopeWorst = 0.0;
+            foreach (double slopeClearance in new[] { 4.3, -1.6 })
+            {
+                for (int i = 0; i < sampleCount; i++)
+                {
+                    double lon = slopeLon + stepDeg * i;
+                    double recorded = kerbin.TerrainAltitude(startLat, lon, true) + slopeClearance;
+                    double drawn = ParsekFlight.ResolvePhase7EffectiveAltitude(
+                        kerbin, startLat, lon, recorded, slopeClearance, ReferenceFrame.Absolute);
+                    slopeWorst = System.Math.Max(slopeWorst, System.Math.Abs(drawn - recorded));
+                }
+                var held = new TrajectoryPoint
+                {
+                    ut = 3000.0,
+                    latitude = startLat,
+                    longitude = slopeLon,
+                    altitude = kerbin.TerrainAltitude(startLat, slopeLon, true) + slopeClearance,
+                    rotation = Quaternion.identity,
+                    bodyName = "Kerbin",
+                    recordedGroundClearance = slopeClearance,
+                };
+                double heldAlt = ParsekFlight.ApplyLandedGhostClearance(held, index: 0,
+                    vesselName: "PipelineTerrainSlope", recordedTerrainHeight: double.NaN,
+                    recordedGroundClearance: slopeClearance).altitude;
+                slopeWorst = System.Math.Max(slopeWorst, System.Math.Abs(heldAlt - held.altitude));
+            }
+            ParsekLog.Info("Pipeline-Terrain",
+                "Pipeline_Terrain_RoverClearance_StaysConstant: slope lon="
+                + slopeLon.ToString("F4", CultureInfo.InvariantCulture)
+                + " riseM=" + slopeRise.ToString("F3", CultureInfo.InvariantCulture)
+                + " maxDeviation=" + slopeWorst.ToString("F4", CultureInfo.InvariantCulture) + "m");
+            InGameAssert.IsTrue(slopeWorst < tolerance,
+                "Pipeline_Terrain slope: drawn " + slopeWorst.ToString("F4", CultureInfo.InvariantCulture)
+                + " m off the recorded height");
+
             // Also exercise the NaN-clearance fall-through path: a legacy
             // point should be rendered at its recorded altitude unchanged.
             var legacyPoint = new TrajectoryPoint

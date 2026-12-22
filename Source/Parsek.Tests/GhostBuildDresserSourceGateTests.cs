@@ -78,7 +78,11 @@ namespace Parsek.Tests
             List<MethodBase> calls = ILCallSet.CalledMethods(ILCallSet.Method(typeof(GhostVisualBuilder), "AddPartVisuals"));
             int skinned = calls.FindIndex(m => m.Name == "CloneSkinnedMeshRenderers");
             Assert.True(calls.FindIndex(IsApply) >= 0 && calls.FindIndex(IsApply) < skinned);
-            foreach (string stage in new[] { "ApplyVariantTextureRules", "ApplyFlagDecals", "BuildFairingVisual" })
+            foreach (string stage in new[]
+                {
+                    "ApplyVariantTextureRules", "ApplyFlagDecals", "BuildFairingVisual", "ApplyB9MaterialRules",
+                    "TryBuildModPartGlow", "AppendModPartLight", "AppendModPartLamps", "ApplyResourceLamps", "BuildModPartClips",
+                })
                 Assert.True(calls.FindIndex(m => m.Name == stage) > skinned, stage);
         }
 

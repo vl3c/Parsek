@@ -18,6 +18,7 @@ import copy
 import html.parser
 import io
 import json
+import pickle
 import os
 import re
 import shutil
@@ -299,6 +300,12 @@ class GroupTests(unittest.TestCase):
         self.assertEqual([ppv.SKIN_BASE, ppv.SKIN_VARIANT, ppv.SKIN_B9],
                          [self.rows[i]["skinKind"] for i in tank["cases"]])
 
+    def test_a_scaled_case_is_its_own_kind_even_when_it_comes_first(self):
+        row = {"skinProof": {"module": ppv.PART_SCALE_MODULE, "requested": "0.5"}}
+        self.assertEqual(ppv.SKIN_SCALED, ppv.skin_kind(row, True))
+        self.assertEqual(ppv.SKIN_SCALED, ppv.skin_kind(row, False))
+        self.assertIn(ppv.SKIN_SCALED, ppv._SKIN_KIND_ORDER)
+
     def test_group_verdict_is_the_worst_skin_and_its_trigger_names_the_skin(self):
         tank = self.groups["Tank"]
         self.assertEqual(pp.VERDICT_WARN, tank["verdict"])
@@ -492,10 +499,10 @@ class CliTests(unittest.TestCase):
         self.sweep = os.path.join(self.tmp, "pp1 sweep")
         os.makedirs(self.sweep)
         with open(os.path.join(self.sweep, pp.MANIFEST_FILE), "w") as fh:
-            json.dump(manifest(CASES), fh)
+            fh.write(json.dumps(manifest(CASES)))
         for cid, sc in sweep_sidecars().items():
             with open(os.path.join(self.sweep, cid + pp.SIDECAR_SUFFIX), "w") as fh:
-                json.dump(sc, fh)
+                fh.write(json.dumps(sc))
             if sc["setup"]["status"] != "crashed":
                 _png(os.path.join(self.sweep, cid + pp.ATLAS_SUFFIX))
                 _png(os.path.join(self.sweep, cid + pp.THUMB_SUFFIX))
@@ -649,7 +656,7 @@ def _relabel(label_dir, label):
         m = json.load(fh)
     m["label"] = label
     with open(path, "w", encoding="utf-8") as fh:
-        json.dump(m, fh)
+        fh.write(json.dumps(m))
 
 
 def write_synthetic_state_set(root):
@@ -671,7 +678,7 @@ def write_synthetic_state_set(root):
                            "missingRendered": 0, "extraRendered": 0})
     m["progress"]["cases"] = m["progress"]["completeCases"] = len(m["cases"])
     with open(os.path.join(stowed, pp.MANIFEST_FILE), "w", encoding="utf-8") as fh:
-        json.dump(m, fh)
+        fh.write(json.dumps(m))
     tpp._build_state_sweep(orbit, orbit_cases())
     tpp._build_state_sweep(air, air_cases(), settings={"states": "semi,full", "contexts": "air"})
     _relabel(air, "pp5")
@@ -848,7 +855,7 @@ class StateGroupingTests(_StateSetMixin, unittest.TestCase):
                 if "Blob" in k:
                     v["stowedRef"][k] = 0
         with open(path, "w", encoding="utf-8") as fh:
-            json.dump(doc, fh)
+            fh.write(json.dumps(doc))
         outcome, detail = pp.judge_state_control(doc)
         self.assertEqual(pp.CONTROLS_BAD, outcome)
         data = self.data()
@@ -1027,6 +1034,7 @@ def write_synthetic_fx_sweep(root, name="pp7"):
 
 
 _FX_TEMPLATE = []
+_FX_DATA = []
 
 
 def fx_sweep_copy(root, name="pp7"):
@@ -1052,7 +1060,12 @@ class _FxSetMixin:
         self.dir = fx_sweep_copy(self.tmp)
         self.sweep = ppv.load_sweep(self.dir)
         self.sweep["imageUrl"] = lambda n: "../" + n if n in self.sweep["files"] else None
-        self.data = ppv.build_site_data([self.sweep])
+        # The page data of the untouched copy, built once; only the sweep's dir is this test's.
+        if not _FX_DATA:
+            unittest.addModuleCleanup(_FX_DATA.clear)
+            _FX_DATA.append(pickle.dumps(ppv.build_site_data([self.sweep])))
+        self.data = pickle.loads(_FX_DATA[0])
+        self.data["sweeps"][0]["dir"] = self.sweep["dir"]
         self.by_id = {c["caseId"]: c for c in self.data["cases"]}
 
     def _edit(self, case_id, fn, d=None):
@@ -1061,7 +1074,7 @@ class _FxSetMixin:
             doc = json.load(fh)
         fn(doc)
         with open(path, "w", encoding="utf-8") as fh:
-            json.dump(doc, fh)
+            fh.write(json.dumps(doc))
 
     def _edit_manifest(self, fn, d=None):
         path = os.path.join(d or self.dir, pp.MANIFEST_FILE)
@@ -1069,7 +1082,7 @@ class _FxSetMixin:
             doc = json.load(fh)
         fn(doc)
         with open(path, "w", encoding="utf-8") as fh:
-            json.dump(doc, fh)
+            fh.write(json.dumps(doc))
 
 
 class FxRowTests(_FxSetMixin, unittest.TestCase):
@@ -1182,7 +1195,9 @@ class FxRowTests(_FxSetMixin, unittest.TestCase):
             sc = json.loads(json.dumps(self.sweep["sidecars"][FX_RCS]))
             for block, value in edits.items():
                 sc[block].update(value)
-            sweep = dict(self.sweep, sidecars=dict(self.sweep["sidecars"], **{FX_RCS: sc}))
+            # The damaged case beside one sound one: the rest of the sweep adds nothing here
+            # and this page is built about 150 times.
+            sweep = dict(self.sweep, sidecars={FX_SHORT: self.sweep["sidecars"][FX_SHORT], FX_RCS: sc})
             data = ppv.build_site_data([sweep])
             ppv.render_data_js(data)
             return [c for c in data["cases"] if c["caseId"] == FX_RCS][0]["fx"]
@@ -1651,7 +1666,7 @@ class FxPageTests(unittest.TestCase):
         with open(paths[0], "w", encoding="utf-8") as fh:
             fh.write(PAGE_RUNNER)
         with open(paths[1], "w", encoding="utf-8") as fh:
-            json.dump({"data": data_js, "script": script, "reduce": reduce, "out": paths[2]}, fh)
+            fh.write(json.dumps({"data": data_js, "script": script, "reduce": reduce, "out": paths[2]}))
         r = subprocess.run([shutil.which("node"), paths[0], paths[1]], capture_output=True, text=True)
         if r.returncode:
             raise AssertionError(r.stderr)
@@ -2034,7 +2049,7 @@ def _run_runner(tmp, runner, data_js, reduce=False, extra=None):
     req = {"data": data_js, "script": script, "reduce": reduce, "out": paths[2]}
     req.update(extra or {})
     with open(paths[1], "w", encoding="utf-8") as fh:
-        json.dump(req, fh)
+        fh.write(json.dumps(req))
     r = subprocess.run([shutil.which("node"), paths[0], paths[1]], capture_output=True, text=True)
     if r.returncode:
         raise AssertionError(r.stderr)
@@ -2831,7 +2846,7 @@ class MalformedMotionTests(unittest.TestCase):
                 sc = json.load(fh)
             MALFORMED_MOTION[names[i % len(names)]][0](sc)
             with open(path, "w", encoding="utf-8") as fh:
-                json.dump(sc, fh)
+                fh.write(json.dumps(sc))
         out = os.path.join(tmp, "site")
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(0, ppv.main([d, "--out", out, "--gif"]))

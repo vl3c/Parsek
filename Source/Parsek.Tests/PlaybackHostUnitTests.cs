@@ -720,7 +720,7 @@ namespace Parsek.Tests
         [Fact]
         public void GhostPosEntryRecordingId_Precedence()
         {
-            var e = new ParsekFlight.GhostPosEntry
+            var e = new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 recordingId = "own",
                 anchorRecordingId = "anchor",

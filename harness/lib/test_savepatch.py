@@ -37,6 +37,7 @@ import hlib  # noqa: E402
 import savepatch  # noqa: E402
 import build_career_pad_craft as nodebase  # noqa: E402
 import build_rover_relay_c_recorded as relayc  # noqa: E402
+from _fixture_corpus import load_toml, scenario_names  # noqa: E402
 
 FIXTURE_NAME = "rover-relay-c-recorded"
 FIXTURE_SFS = os.path.join(HARNESS_ROOT, "fixtures", "saves", FIXTURE_NAME,
@@ -210,6 +211,37 @@ class SyntheticResourceTests(unittest.TestCase):
                          {"pid": 222, "resources": {"LiquidFuel": 0}}])
         self.assertEqual(2, len(_diff_lines(_SYNTHETIC, after)))
         self.assertEqual(2, len(notes))
+
+    def test_full_and_empty_write_every_tank_of_a_multi_tank_vessel(self):
+        path = os.path.join(HARNESS_ROOT, "fixtures", "saves",
+                            "bdock-redock-transfer-recorded", "persistent.sfs")
+        with open(path, encoding="utf-8", newline="") as f:
+            text = f.read()
+        after, notes = savepatch.apply_live_state(
+            text, [{"pid": 2710512000, "resources": {"Ore": "full"}},
+                   {"pid": 2710513000, "resources": {"Ore": "empty"}}])
+        lines = _lines(after)
+        ore = {pid: [savepatch.get_value(lines, n, "amount")
+                     for n in savepatch._resource_nodes(lines, span, "Ore")]
+               for _name, pid, span in savepatch.flightstate_vessels(lines)}
+        self.assertEqual(["75"] * 3, ore["2710512000"])
+        self.assertEqual(["0"] * 3, ore["2710513000"])
+        self.assertEqual("pid=2710512000 name=Station A resources=[Ore 0->75 Ore 75->75 "
+                         "Ore 75->75] inventory=keep", notes[0])
+
+    def test_a_tank_word_needs_a_tank_and_a_number_still_needs_one_tank(self):
+        for value in savepatch.TANK_WORDS:
+            with self.assertRaises(savepatch.LiveStatePatchError):
+                savepatch.apply_live_state(
+                    _SYNTHETIC, [{"pid": 111, "resources": {"Ore": value}}])
+            self.assertEqual([], savepatch.validate_live_state(
+                {"liveState": [{"pid": 1, "resources": {"Ore": value}}]}))
+            # One named tank takes a number only.
+            self.assertTrue(savepatch.validate_live_state({"liveState": [
+                {"pid": 1, "partResources": [
+                    {"part": "tank", "resources": {"Ore": value}}]}]}))
+        self.assertTrue(savepatch.validate_live_state(
+            {"liveState": [{"pid": 1, "resources": {"Ore": "half"}}]}))
 
     def test_above_max_is_a_hard_error_not_a_clamp(self):
         with self.assertRaises(savepatch.LiveStatePatchError) as ctx:
@@ -1012,6 +1044,19 @@ class SyntheticFillTests(unittest.TestCase):
         self.assertEqual("evaChute,evaChute,evaChute", csv)
         self.assertIn("fill=evaChute x2 slots=3 [c0s0,c0s2]", notes[0])
 
+    def test_several_parts_are_dealt_in_turn_over_the_free_slots(self):
+        text = _fill_save([(1, "evaChute", "900")], [(0, "evaScienceKit", "901")])
+        after, notes = self._fill(
+            text, {"pid": 111,
+                   "fill": {"part": "evaScienceKit,evaChute", "slots": 4}})
+        (entries, csv), = self._slots(after, 111)
+        self.assertEqual([(0, "evaScienceKit"), (1, "evaChute"), (2, "evaChute"),
+                          (3, "evaScienceKit")], entries)
+        self.assertEqual("evaScienceKit,evaChute,evaChute,evaScienceKit", csv)
+        self.assertIn("fill=evaScienceKit,evaChute x3 slots=4 [c0s0,c0s2,c0s3]", notes[0])
+        self.assertTrue(savepatch.validate_live_state({"liveState": [
+            {"pid": 1, "fill": {"part": "evaChute, evaScienceKit", "slots": 3}}]}))
+
     def test_the_note_only_appears_when_the_key_is_declared(self):
         text = _fill_save([(0, "evaChute", "900")], None)
         _after, notes = self._fill(text, {"pid": 111, "inventory": "keep",
@@ -1452,9 +1497,11 @@ class CommittedSpecUsageTests(unittest.TestCase):
         # EVA-15 removes the index-0 asteroid so a Space Center save written after the
         # rewind strips Kerbal X focuses the first pad `Kerbal X Debris` (1365670035).
         # SPW-4/6/7/9 remove only the asteroid (EVA-15's recipe); SPW-5 also removes the
-        # four pad debris so the save after the strip focuses `Kerbal X Probe`.
+        # four pad debris so the save after the strip focuses `Kerbal X Probe`. FW-37 removes
+        # the Probe, beside which the mission is locked to a live station and never overlaps.
         "eva2-lko-crewed": (
             1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
+            2614652043,   # `Kerbal X Probe`, 16 m from the crewed Kerbal X (FW-37)
             1365670035,   # `Kerbal X Debris`, pad
             3734310169,   # `Kerbal X Debris`, pad
             1277750907,   # `Kerbal X Debris`, pad
@@ -1486,6 +1533,12 @@ class CommittedSpecUsageTests(unittest.TestCase):
         "b1-pad-craft": (
             2774188063,   # `Ast. OTI-107`, FLIGHTSTATE index 0
         ),
+        # IR-6b fills the origin station's tanks and empties the destination's, so four
+        # runs fit and a fifth exactly.
+        "bdock-redock-transfer-recorded": (
+            2710512000,   # `Station A`, 3 RadialOreTanks, the route's origin
+            2710513000,   # `Station B`, 3 RadialOreTanks, the destination
+        ),
         # EVA-20 retypes the crewless rover Debris (`vesselType = "Debris"`) so stock's
         # EVA construction PickupPart will take a leaf off it.
         "eva-construct-pad": (
@@ -1494,11 +1547,9 @@ class CommittedSpecUsageTests(unittest.TestCase):
     }
 
     def _specs(self):
-        import tomllib
         scenarios = os.path.join(HARNESS_ROOT, "scenarios")
-        for name in sorted(n for n in os.listdir(scenarios) if n.endswith(".toml")):
-            with open(os.path.join(scenarios, name), "rb") as fh:
-                yield name, tomllib.load(fh)
+        for name in scenario_names():
+            yield name, load_toml(os.path.join(scenarios, name))
 
     def test_live_state_only_names_derived_fixtures_and_pids(self):
         for name, spec in self._specs():
@@ -1541,6 +1592,7 @@ class CommittedSpecUsageTests(unittest.TestCase):
                 self.assertIn(str(entry.get("pid")), live,
                               "%s declares pid %r, which %s does not carry"
                               % (name, entry.get("pid"), template))
+        self.assertTrue(cache, "no committed spec declares [[fixture.liveState]]")
 
     def test_a_declared_fill_capacity_matches_the_builders_measured_constant(self):
         """`fill.slots` is the ONE number in this mechanism that no committed

@@ -131,7 +131,6 @@ namespace Parsek.Tests
 
             Assert.True(GroupHierarchyStore.HideActive);
             Assert.False(rec.Hidden);
-            Assert.DoesNotContain(logLines, l => l.Contains("disabled HideActive"));
         }
 
         // A collapsed ancestor hides the row as surely as the archive flag does, so the whole

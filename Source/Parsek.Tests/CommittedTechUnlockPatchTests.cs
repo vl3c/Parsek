@@ -285,7 +285,7 @@ namespace Parsek.Tests
                 if (rel.StartsWith("bin/") || rel.StartsWith("obj/") || rel.StartsWith("InGameTests/"))
                     continue;
                 int calls = System.Text.RegularExpressions.Regex.Matches(
-                    SourceTextCache.ReadAllText(path), @"ResearchAndDevelopment\.RefreshTechTreeUI\(").Count;
+                    SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)), @"ResearchAndDevelopment\.RefreshTechTreeUI\(").Count;
                 for (int i = 0; i < calls; i++)
                     callers.Add(rel);
             }

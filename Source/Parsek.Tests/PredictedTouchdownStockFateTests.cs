@@ -665,8 +665,8 @@ namespace Parsek.Tests
         [Fact]
         public void OnLoad_EveryTimeTravelBreakSiteForgetsTheStamps()
         {
-            string text = ParsekScenarioSourceFiles.ReadAll(
-                ParsekScenarioOnLoadCharacterizationTests.ParsekSourceRoot());
+            string text = SourceScanText.StripCSharpComments(ParsekScenarioSourceFiles.ReadAll(
+                ParsekScenarioOnLoadCharacterizationTests.ParsekSourceRoot()));
             int breaks = 0, forgets = 0, at = 0;
             while ((at = text.IndexOf("StockShadowTakeBack.NoteLoad(", at, StringComparison.Ordinal)) >= 0)
             {

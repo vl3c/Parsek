@@ -25,6 +25,7 @@ for _p in (HERE, HARNESS):
 import hlib  # noqa: E402
 import runindex  # noqa: E402
 import watchlane as wl  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 
 def _spec(steps, watch=None, kind="seam"):
@@ -339,7 +340,7 @@ class GeneratorTests(unittest.TestCase):
         self.assertIsNone(wl.hold_refusal(spec))
         plan = wl.plan_hold(spec)
         self.assertEqual(len(cmds) - 1, plan.hold_index)
-        registry = tomllib.load(open(os.path.join(HARNESS, "coverage", "registry.toml"), "rb"))
+        registry = load_toml(os.path.join(HARNESS, "coverage", "registry.toml"))
         self.assertEqual([], list(hlib.validate_spec(spec, registry, [], None).errors))
         self.assertTrue(text.isascii())
 
@@ -349,7 +350,7 @@ class GeneratorTests(unittest.TestCase):
         self.assertEqual("12", steps[0]["args"]["focusPid"])
         warp = [s for s in steps if s["cmd"] == "WarpToUT"]
         self.assertEqual(["${slp.relaunchUt+5}"], [s["args"]["ut"] for s in warp])
-        registry = tomllib.load(open(os.path.join(HARNESS, "coverage", "registry.toml"), "rb"))
+        registry = load_toml(os.path.join(HARNESS, "coverage", "registry.toml"))
         self.assertEqual([], list(hlib.validate_spec(spec, registry, [], None).errors))
 
     def test_map_scene_frames_and_dumps(self):
@@ -362,7 +363,7 @@ class GeneratorTests(unittest.TestCase):
         self.assertEqual(("Sun", "50000000000"), (cam["focus"], cam["distance"]))
         req = spec["expectations"]["logContracts"]["required"]
         self.assertIn("dumpmapgeometry ok label=wl-t-transfer scene=FLIGHT ", req)
-        registry = tomllib.load(open(os.path.join(HARNESS, "coverage", "registry.toml"), "rb"))
+        registry = load_toml(os.path.join(HARNESS, "coverage", "registry.toml"))
         self.assertEqual([], list(hlib.validate_spec(spec, registry, [], None).errors))
 
     def test_bad_params_refuse(self):
@@ -394,8 +395,7 @@ class CommittedWatchLaneSyncTests(unittest.TestCase):
             with open(path, "rb") as fh:
                 # Line endings are the checkout's (autocrlf), not the generator's.
                 raw = fh.read().replace(b"\r\n", b"\n")
-            spec = tomllib.loads(raw.decode("utf-8"))
-            if "watch" not in spec:
+            if "watch" not in load_toml(path):
                 continue
             found += 1
             argv = make_watch_lane.recorded_argv(raw.decode("utf-8"))
@@ -457,7 +457,7 @@ class HoldSmokeTests(unittest.TestCase):
         plan = wl.plan_hold(spec)
         hold = run.HoldContext(plan, 1.0, None, "--id SMOKE-fake")
         start = time.time()
-        result = run.run_attempt(spec, self.instance, self.tmp, self._runtime(4.0), 1, False,
+        result = run.run_attempt(spec, self.instance, self.tmp, self._runtime(3.0), 1, False,
                                  self.logger, hold=hold)
         elapsed = time.time() - start
         self.assertEqual("OBSERVED", result["verdict"], result.get("note"))
@@ -487,7 +487,7 @@ class HoldSmokeTests(unittest.TestCase):
         spec = self._spec()
         spec["fixture"]["saveTemplate"] = os.path.join(self.tmp, "no-such-template")
         hold = run.HoldContext(wl.plan_hold(spec), 1.0, None, "--id SMOKE-fake")
-        result = run.run_attempt(spec, self.instance, self.tmp, self._runtime(4.0), 1, False,
+        result = run.run_attempt(spec, self.instance, self.tmp, self._runtime(2.5), 1, False,
                                  self.logger, hold=hold)
         self.assertEqual("INVALID", result["verdict"])
         self.assertEqual("hold", result["mode"])
@@ -500,7 +500,7 @@ class HoldSmokeTests(unittest.TestCase):
         spec["driver"]["steps"].insert(1, {"cmd": "SetSetting", "args": {
             "name": "x", "value": "${nope.field+5}"}, "expect": "OK"})
         hold = run.HoldContext(wl.plan_hold(spec), 1.0, None, "--id SMOKE-fake")
-        result = run.run_attempt(spec, self.instance, self.tmp, self._runtime(4.0), 1, False,
+        result = run.run_attempt(spec, self.instance, self.tmp, self._runtime(2.5), 1, False,
                                  self.logger, hold=hold)
         self.assertEqual(("OBSERVED", wl.SUBKIND_SETUP_INCOMPLETE),
                          (result["verdict"], result["subkind"]))

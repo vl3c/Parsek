@@ -651,6 +651,8 @@ def build_row(run_id: str, result: Optional[Dict], manifest: Optional[Dict],
         return None, "no readable result json"
     if hlib.is_hold_result(result):
         return None, "attended hold run (run.py --hold): not indexed"
+    if hlib.is_uncounted_result(result):
+        return None, "provisional shared-boot run (its flight alone is the run): not indexed"
     verdict = result.get("verdict")
     if not isinstance(verdict, str) or not verdict:
         return None, "result json has no verdict"

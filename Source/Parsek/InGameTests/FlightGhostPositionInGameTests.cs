@@ -281,7 +281,7 @@ namespace Parsek.InGameTests
             loop = false;
             clock = "live";
 
-            GhostPlaybackLogic.LoopUnitSet units = flight.cachedLoopUnits;
+            GhostPlaybackLogic.LoopUnitSet units = flight.Lane.cachedLoopUnits;
             if (units != null && units.TryGetUnitForMember(idx, out GhostPlaybackLogic.LoopUnit unit))
             {
                 loop = true;

@@ -516,7 +516,7 @@ namespace Parsek.Tests
             string path = System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Recording", file);
-            string source = System.IO.File.ReadAllText(path);
+            string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             int body = source.IndexOf(method, StringComparison.Ordinal);
             Assert.True(body >= 0, method);
             int frame = source.IndexOf(context, body, StringComparison.Ordinal);
