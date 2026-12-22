@@ -1539,6 +1539,9 @@ namespace Parsek.TestCommands
             string verb = head.Verb ?? string.Empty;
             long seq = NextSeq();
             WriteJournal(TestCommandJournal.FormatClaimed(id, seq, verb, SessionId(), WallClockSeconds()), id, "CLAIMED");
+            // The head never executed, so the screen its administration-not-ready defer hosted
+            // has no other release (no-op for every other verb).
+            ReleaseHiddenAdministrationScreen(verdict);
             EmitExecutedTerminal(id, seq, verb, verdict, null, msg, dequeueHead: true);
         }
 
@@ -1550,6 +1553,7 @@ namespace Parsek.TestCommands
         {
             string id = head.Id;
             TestCommandDiagnostics.DispatchInterrupted(id, JournalPhase.Claimed);
+            ReleaseHiddenAdministrationScreen("INTERRUPTED");
             long seq = NextSeq();
             string line = TestCommandResponse.FormatResponseLine(
                 id, head.Verb ?? string.Empty, "INTERRUPTED", seq, CurrentUt(), null, "interrupted-claimed");
