@@ -9193,6 +9193,45 @@ class TwoBootSmokeTests(unittest.TestCase):
                            hlib.RELAUNCH_OLD_FILE_AGE_SECONDS - 60)
         self.assertEqual(1, self._harness_log().count("planted an old file between the boots"))
 
+    def test_the_held_file_is_held_across_the_relaunch_and_let_go_after_the_next_step(self):
+        spec = self._two_boot_spec("exit")
+        spec["driver"]["steps"][2]["relaunchHoldFile"] = "persistent.sfs"
+        rt = FakeRuntime("pass")
+        opened = []
+        real_open = run._open_exclusive
+        real_launch = rt.launch
+        closed_at_launch = []
+
+        def opening(path):
+            handle = real_open(path) if os.name != "nt" else open(path, "rb")
+            opened.append((path, handle))
+            return handle
+
+        def launching(*args, **kwargs):
+            closed_at_launch.append([h.closed for _, h in opened])
+            return real_launch(*args, **kwargs)
+        rt.launch = launching
+        run._open_exclusive = opening
+        try:
+            result = self._run(spec, rt)
+        finally:
+            run._open_exclusive = real_open
+        self._assert_two_boot_pass(result, rt, "exit")
+        self.assertEqual([os.path.join(self.instance, "saves", "fresh-career",
+                                       "persistent.sfs")], [p for p, _ in opened])
+        # Not held in boot 1; held when boot 2 starts; free at the end.
+        self.assertEqual([[], [False]], closed_at_launch)
+        self.assertTrue(opened[0][1].closed)
+        self.assertIn("released the held file (step id=%s answered)" % hlib.step_id_for_index(3),
+                      self._harness_log())
+
+    def test_a_missing_file_is_not_held(self):
+        drive = run.DriveResult()
+        self.assertFalse(run.hold_file(drive, self.tmp, "none.txt", self.logger))
+        self.assertIsNone(drive.held_file)
+        run.release_held_file(drive, self.logger, "nothing held")
+        self.assertIn("file NOT held", self._harness_log())
+
     def test_an_existing_file_is_never_overwritten(self):
         save = os.path.join(self.tmp, "a-save")
         os.makedirs(save)
