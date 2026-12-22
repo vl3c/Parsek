@@ -134,9 +134,11 @@ namespace Parsek.Display
         /// replaced transfer: drawn, they land where the RECORDED transfer went (the Duna supply ship's
         /// two Sun legs, 12.4 Gm off its icon), and anchored they meet only the recorded conics. True
         /// when <paramref name="effective"/> is a re-aimed list (not the recorded list by reference),
-        /// the leg is on the re-aimed body <paramref name="reaimedBodyName"/>, and a same-body effective
-        /// segment spans the whole leg. A faithful member (effective == recorded by reference) and a
-        /// leg on any other body answer false, so their drawing is unchanged. xUnit-testable.
+        /// the leg is on the re-aimed body <paramref name="reaimedBodyName"/>, and same-body effective
+        /// segments that touch end to start span the whole leg (a folded transfer is two of them, and
+        /// its fold may lie inside a recorded burn). A gap of any length between them is not spanned.
+        /// Reads the list in its start order. A faithful member (effective == recorded by reference)
+        /// and a leg on any other body answer false, so their drawing is unchanged. xUnit-testable.
         /// </summary>
         internal static bool IsLegSupersededByReaimedConic(
             List<OrbitSegment> effective, List<OrbitSegment> recorded, string reaimedBodyName,
@@ -149,12 +151,15 @@ namespace Parsek.Display
                 return false;
             if (double.IsNaN(legStartUT) || double.IsNaN(legEndUT) || legEndUT < legStartUT)
                 return false;
+            double coveredToUT = legStartUT;
             for (int i = 0; i < effective.Count; i++)
             {
                 OrbitSegment s = effective[i];
                 if (s.endUT <= s.startUT) continue;
                 if (!string.Equals(s.bodyName, reaimedBodyName, StringComparison.Ordinal)) continue;
-                if (s.startUT <= legStartUT && s.endUT >= legEndUT)
+                if (s.startUT > coveredToUT || s.endUT < coveredToUT) continue;
+                coveredToUT = s.endUT;
+                if (coveredToUT >= legEndUT)
                     return true;
             }
             return false;

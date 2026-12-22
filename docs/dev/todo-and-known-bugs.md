@@ -1721,6 +1721,7 @@ Seen and fixed (log level and volume only; every decision is unchanged):
 - Plan: `docs/dev/plans/plan-reaim-transfer-plane.md`. Draw two arcs of one conic folded in mid-course, as the recorded flights were flown. Departure, flight time and arrival stay where they are.
 - Measured (`BrokenPlaneTransferTests`, windows 0 to 20 of eight fixtures): all those arrivals turn, no departure kink over 1.3 degrees in a folded window, a mid-course corner of at most 12.8; windows with every corner at most 10 degrees go from 40 to 152 of 168, at most 30 from 100 to 168.
 - In the tree: `Reaim/BrokenPlaneTransfer.cs`, the pure solve and the choice of the fold, called by nothing in production.
+- Built, step T1: `ReaimSegmentAssembler.ReplaceHeliocentricLeg` stores a second arc from the fold on (`FoldRefusal`: `fold-too-small` when the coalescer would merge the two, `fold-outside-leg`), and `IsLegSupersededByReaimedConic` hides a recorded burn leg that touching Sun segments span together. No caller passes a second arc yet.
 - Traps for the build: `IsLegSupersededByReaimedConic` needs one segment over a recorded burn leg, and `CoalesceSameOrbitFragments` merges arcs that differ by 0.01 degree or less (plan section 6).
 - Open: the owner's word on showing the mid-course corner (plan section 7; proposed: wherever it makes the largest corner smaller), then steps T1 to T5.
 

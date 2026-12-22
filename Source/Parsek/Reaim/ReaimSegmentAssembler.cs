@@ -367,6 +367,13 @@ namespace Parsek.Reaim
         /// approach connects to the re-aimed transfer's actual SOI-entry bearing. The rotation and the
         /// time-shift are independent and compose; the body-fixed descent members never route through
         /// here, so the landing site is untouched by construction (the ratified recorded-site decision).</para>
+        ///
+        /// <para><paramref name="secondArc"/> (default null = one arc, byte-identical) with
+        /// <paramref name="foldUT"/> (recorded-span UT): a folded transfer
+        /// (<see cref="BrokenPlaneTransfer"/>). The leg is then two touching Sun segments, the first
+        /// ending and the second starting at exactly <paramref name="foldUT"/>, so no instant between
+        /// the render bounds is uncovered. The caller asks <see cref="FoldRefusal"/> first: a fold it
+        /// refuses returns null here, because the first arc alone does not reach the target.</para>
         /// </summary>
         internal static List<OrbitSegment> ReplaceHeliocentricLeg(
             IReadOnlyList<OrbitSegment> memberSegments, OrbitSegment transferSegment,
@@ -375,7 +382,8 @@ namespace Parsek.Reaim
             double parkDeltaLonDeg = 0.0,
             double captureRetimeShiftSeconds = 0.0, string targetBody = null,
             double arrivalRestitchRotationDeg = 0.0,
-            bool includePredictedArrivalSegments = false)
+            bool includePredictedArrivalSegments = false,
+            OrbitSegment? secondArc = null, double foldUT = double.NaN)
         {
             if (memberSegments == null || string.IsNullOrEmpty(commonAncestor))
                 return null;
@@ -394,6 +402,9 @@ namespace Parsek.Reaim
                 renderStart = recordedDepartureUT;
                 renderEnd = recordedArrivalUT;
             }
+            if (secondArc.HasValue
+                && FoldRefusal(transferSegment, secondArc.Value, commonAncestor, foldUT, renderStart, renderEnd) != null)
+                return null;
 
             var result = new List<OrbitSegment>(memberSegments.Count + 1);
             bool replaced = false;
@@ -411,7 +422,21 @@ namespace Parsek.Reaim
                         transfer.endUT = renderEnd;
                         transfer.bodyName = commonAncestor;
                         transfer.isPredicted = false;
-                        result.Add(transfer);
+                        if (secondArc.HasValue)
+                        {
+                            transfer.endUT = foldUT;
+                            OrbitSegment second = secondArc.Value;
+                            second.startUT = foldUT;
+                            second.endUT = renderEnd;
+                            second.bodyName = commonAncestor;
+                            second.isPredicted = false;
+                            result.Add(transfer);
+                            result.Add(second);
+                        }
+                        else
+                        {
+                            result.Add(transfer);
+                        }
                         replaced = true;
                     }
                     // else: a further heliocentric coast in the window collapses into the one arc.
@@ -471,6 +496,31 @@ namespace Parsek.Reaim
             // ChainAssembler (the two renderers do not share an upstream list). Loop-only + in-memory -
             // the recorded data is never touched. See TrajectoryMath.CoalesceSameOrbitFragments.
             return TrajectoryMath.CoalesceSameOrbitFragments(result);
+        }
+
+        /// <summary>The fold instant is not strictly inside the drawn leg.</summary>
+        internal const string FoldOutsideLeg = "fold-outside-leg";
+
+        /// <summary>The two arcs are so nearly one orbit that every reader that coalesces same-orbit
+        /// fragments (<see cref="TrajectoryMath.CoalesceSameOrbitFragments"/>) would merge them into
+        /// the first arc, which misses the target.</summary>
+        internal const string FoldTooSmall = "fold-too-small";
+
+        /// <summary>
+        /// Null when a folded transfer may be stored as two segments, else the reason the caller
+        /// keeps one arc: <see cref="FoldOutsideLeg"/> or <see cref="FoldTooSmall"/>. The merge test
+        /// is the coalescer's own predicate, so the two cannot disagree. Pure.
+        /// </summary>
+        internal static string FoldRefusal(OrbitSegment firstArc, OrbitSegment secondArc,
+            string commonAncestor, double foldUT, double legStartUT, double legEndUT)
+        {
+            if (!(foldUT > legStartUT) || !(foldUT < legEndUT))
+                return FoldOutsideLeg;
+            firstArc.bodyName = commonAncestor;
+            secondArc.bodyName = commonAncestor;
+            firstArc.isPredicted = false;
+            secondArc.isPredicted = false;
+            return TrajectoryMath.CanCoalesceOrbitFragments(firstArc, secondArc) ? FoldTooSmall : null;
         }
     }
 }
