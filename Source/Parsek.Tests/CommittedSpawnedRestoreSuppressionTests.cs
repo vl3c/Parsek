@@ -283,8 +283,9 @@ namespace Parsek.Tests
             var callers = new List<string>();
             foreach (string file in Directory.GetFiles(sourceDir, "*.cs", SearchOption.AllDirectories))
             {
-                string text = SourceScanText.StripCommentsAndMaskLiterals(
-                    ParsekFlightSourceFiles.ReadText(file).Replace("\r\n", "\n"));
+                string raw = ParsekFlightSourceFiles.ReadText(file);
+                if (!SourceScanText.HoldsAny(raw, ".SuppressCommittedSpawnedRestoreForActiveVessel(")) continue;
+                string text = SourceScanText.StripCommentsAndMaskLiterals(raw.Replace("\r\n", "\n"));
                 if (text.Contains(".SuppressCommittedSpawnedRestoreForActiveVessel("))
                     callers.Add(Path.GetFileName(file));
             }

@@ -344,8 +344,8 @@ namespace Parsek.Tests
             // Source-text wiring gate (the codebase's wiring-test pattern): the
             // durable-snapshot strip must run in a finally that covers every resolution
             // exit of the spawn attempt, or a dirty sidecar save can persist the stamp.
-            string source = VesselSpawnerSourceFiles.ReadAll(
-                Path.GetDirectoryName(FindSourceFile("Controllers/VesselSpawner.cs")));
+            string source = SourceScanText.StripCSharpComments(VesselSpawnerSourceFiles.ReadAll(
+                Path.GetDirectoryName(FindSourceFile("Controllers/VesselSpawner.cs"))));
             int callIdx = source.IndexOf(
                 "StripDeliberatePositionOverrideStampFromRecording(rec, logContext);",
                 StringComparison.Ordinal);

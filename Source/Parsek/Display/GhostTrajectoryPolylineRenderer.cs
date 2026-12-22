@@ -97,18 +97,19 @@ namespace Parsek.Display
             public int DrawStart;
             public int DrawEnd;
             public int PointCount;
+            public bool InSpace;
         }
 
         private static readonly Func<LegClipLogState, string> LegClipFormatter = FormatLegClipLine;
 
         /// <summary>The <c>Leg clipped:</c> line: a drawn leg whose drawn sample range is
-        /// narrower than the leg (<c>kind=head</c> the head's leg, <c>kind=run</c> a leg ahead).
-        /// Pure.</summary>
+        /// narrower than the leg (<c>kind=head</c> the head's leg, <c>kind=run</c> a leg ahead);
+        /// <c>inSpace=1</c> when its samples are drawn where they were in space (3.8). Pure.</summary>
         internal static string FormatLegClipLine(LegClipLogState s)
             => string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "Leg clipped: rec={0} leg={1} kind={2} from={3:F1} to={4:F1} drawStart={5} drawEnd={6} m={7}",
+                "Leg clipped: rec={0} leg={1} kind={2} from={3:F1} to={4:F1} drawStart={5} drawEnd={6} m={7}{8}",
                 s.RecordingId, s.LegIndex, s.Forward ? "run" : "head", s.From, s.To,
-                s.DrawStart, s.DrawEnd, s.PointCount);
+                s.DrawStart, s.DrawEnd, s.PointCount, s.InSpace ? " inSpace=1" : string.Empty);
 
         /// <summary>The values of one <c>Forward arc clipped:</c> line (3.4, 7.1).</summary>
         internal struct ForwardArcClipLogState
@@ -1518,6 +1519,12 @@ namespace Parsek.Display
                 // of the body's spin it is turned forward by, so it meets the conic's end
                 // (ForwardLegSeamSpinSeconds). 0 for every other leg.
                 public double seamSpinSeconds;
+                // A coast on one orbit with no conic of its own recording on both sides
+                // (design-map-lines-by-section.md 3.8, DecideLegInSpace): every sample is drawn
+                // where it was in space, at the body's rotation of its own UT against the head's
+                // (inSpaceHeadUT), so the stretch lies on the orbit around it.
+                public bool inSpace;
+                public double inSpaceHeadUT;
                 // Phase 5b: evaluate the orbit<->landing G1 tangent seam after this leg draws (the
                 // stitched descent member's seam-entry leg, owned draw, tracing on - the pure gate
                 // CrossMemberSeamStitcher.ShouldEvaluateTangentSeamAtDraw). The tangents exist only at
@@ -1752,6 +1759,9 @@ namespace Parsek.Display
             }
             private readonly Dictionary<string, RunLegClipEntry> runLegClips =
                 new Dictionary<string, RunLegClipEntry>(StringComparer.Ordinal);
+            // The line-run line's (LogLineRun) composed rate-limit key per recording id.
+            private readonly Dictionary<string, string> lineRunLogKeys =
+                new Dictionary<string, string>(StringComparer.Ordinal);
             // The Leg clipped: line's composed rate-limit key per recording id (the Render run:
             // pattern above), so a steady clip allocates nothing.
             private readonly Dictionary<string, string> legClipLogKeys =
@@ -2779,16 +2789,18 @@ namespace Parsek.Display
                     // body-fixed otherwise), connected by the seam bridges.
                     double clipFrom = p.hasClip ? p.clipFromUT : double.NaN;
                     double clipTo = p.hasClip ? p.clipToUT : double.NaN;
+                    double inSpaceUT = p.inSpace ? p.inSpaceHeadUT : double.NaN;
                     bool legDrawn = p.ownedByTreatment
                         ? Parsek.MapRender.TracedPathTreatment.TryDrawOwnedLeg(
                             ref leg, p.rec, p.body, pendingTargetLayer, frame, p.recordingId, p.legIndex, p.ghostPid,
                             clipFromUT: clipFrom, clipToUT: clipTo, turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack,
-                            anchorSegments: p.anchorSegments)
+                            anchorSegments: p.anchorSegments, inSpaceHeadUT: inSpaceUT)
                         : TryDrawLeg(
                             ref leg, p.rec, p.body, pendingTargetLayer, frame, p.recordingId, p.legIndex,
                             requireConicAnchor: p.requireConicAnchor,
                             clipFromUT: clipFrom, clipToUT: clipTo, turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack,
-                            seamSpinSeconds: p.seamSpinSeconds, anchorSegments: p.anchorSegments);
+                            seamSpinSeconds: p.seamSpinSeconds, anchorSegments: p.anchorSegments,
+                            inSpaceHeadUT: inSpaceUT);
                     if (legDrawn && p.hasClip) LogLegClipped(p, leg);
                     // Persist the lazily-inflated line + the lastDrawnFrame stamp back into the cached
                     // array (set.legs is the same array reference the dict holds).
@@ -3828,66 +3840,8 @@ namespace Parsek.Display
                     }
                 }
 
-                // Resolve per-member EFFECTIVE segments (CRITICAL sourcing: re-aim-resolved, == recorded
-                // by reference for faithful members) + the per-member synodic window index for the arc
-                // cache keys, and CONCATENATE into the chain-wide window source. Per-member coalesce
-                // first (plan: gaps-between-same-body-segments must not split the forward chain).
-                chainRunMemberSegsScratch.Clear();
-                chainRunMemberReaimScratch.Clear();
-                chainRunMemberTurnBackScratch.Clear();
-                chainRunMemberEffectiveScratch.Clear();
-                chainRunConcatScratch.Clear();
-                // The chain's recorded data end (max member EndUT): lets the window keep the run
-                // alive while the icon rides a TRAILING leg past the last conic (review MAJOR-1)
-                // without letting STATIC recordings (headUT = live now, far past the data) paint
-                // their full paths.
-                double chainDataEndUT = double.NegativeInfinity;
-                // The chain's recorded data START (min member StartUT): a head before it means the
-                // recording / chain has not begun (no ghost yet), so the window refuses the run.
-                double chainDataStartUT = double.PositiveInfinity;
-                for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
-                {
-                    var member = chainRunMemberScratch[mi];
-                    if (member.rec.StartUT < chainDataStartUT)
-                        chainDataStartUT = member.rec.StartUT;
-                    List<OrbitSegment> memberEffective = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
-                        member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,
-                        loopUnits, out long memberReaimWindow);
-                    List<OrbitSegment> memberCoalesced =
-                        TrajectoryMath.CoalesceSameOrbitFragments(memberEffective);
-                    chainRunMemberSegsScratch.Add(memberCoalesced);
-                    chainRunMemberReaimScratch.Add(memberReaimWindow);
-                    chainRunMemberTurnBackScratch.Add(
-                        ResolveLegLoopTurnBack(member.index, currentUT, headUT, committed, loopUnits));
-                    chainRunMemberEffectiveScratch.Add(memberEffective);
-                    if (memberCoalesced != null)
-                        chainRunConcatScratch.AddRange(memberCoalesced);
-                    // Re-aim descent trigger (Clamp B, applied PER-MEMBER): cap a NON-descent transfer/owner
-                    // member's EndUT CONTRIBUTION at its SHIFTED parking-conic end (deorbit+captureShift) before
-                    // maxing, so the chain data end is clamped regardless of which member DRIVES the run. The
-                    // re-aim shifts that member's destination parking conics ~|captureShift| EARLIER (PR #1177);
-                    // leaving the window at the UNSHIFTED rec.EndUT lets ComputeForwardWindow's past-end branch
-                    // fire once the loiter/descent icon passes the shifted conic and paint the member's own
-                    // unshifted recorded approach tail as a spurious "second path". The OLD clamp (below) keyed on
-                    // recordingIndex only, so when a DESCENT member drove the chain pass (its Descent window) the
-                    // transfer member was a run member but never the recordingIndex and was never clamped - the
-                    // 2026-06-21 C4 stray heliocentric line beside the descent. Byte-identical for non-descent
-                    // members / non-re-aim chains (ClampChainDataEndForDescentTransfer returns the value unchanged).
-                    double memberEndUTClamped = ClampChainDataEndForDescentTransfer(
-                        member.rec.EndUT, member.index, loopUnits, currentUT);
-                    if (memberEndUTClamped > chainDataEndUT)
-                        chainDataEndUT = memberEndUTClamped;
-                }
-
-                // Window source: members are StartUT-ordered and partition the recorded-UT axis, so the
-                // concatenation is time-sorted. RE-coalesce the chain-wide list so a same-orbit coast
-                // split ACROSS a member boundary (e.g. a full-loop parking orbit entered in one segment
-                // and left in the next, where each fragment alone spans < one period) reads as ONE
-                // segment for the full-loop stop test. Single member -> its own coalesced list,
-                // byte-identical to the pre-chain behaviour.
-                List<OrbitSegment> windowSegs = chainRunMemberScratch.Count <= 1
-                    ? (chainRunMemberSegsScratch.Count > 0 ? chainRunMemberSegsScratch[0] : null)
-                    : TrajectoryMath.CoalesceSameOrbitFragments(chainRunConcatScratch);
+                List<OrbitSegment> windowSegs = CollectRunMemberSegments(
+                    currentUT, headUT, loopUnits, committed, out double chainDataStartUT, out double chainDataEndUT);
 
                 ForwardRenderWindow.ForwardWindow window =
                     ForwardRenderWindow.ComputeForwardWindow(
@@ -3926,6 +3880,12 @@ namespace Parsek.Display
                     LogLeglessFallback(rec.RecordingId, mapGroup);
                     return;
                 }
+                // The line goes on across branch points to the group's end (2.6). A run whose pieces
+                // are still ahead, while another run's piece holds the head, draws nothing: that run
+                // draws them (the 1 s before-data slack would draw them twice).
+                if (!TakeLinePieces(rec, mapGroup, headUT, currentUT, committed, loopUnits,
+                        ref windowSegs, ref window, ref chainDataEndUT))
+                    return;
                 // The stay test and the stay ellipse read the head member's map vessel once (3.3,
                 // 3.5). The boundary-overlap secondary is a second head of the same recording and
                 // draws no stay ellipse.
@@ -3965,9 +3925,12 @@ namespace Parsek.Display
                 // clipped after the walk from this one value, never from a second resolve. The
                 // boundary-overlap secondary is a second head of the same recording and keeps
                 // today's whole head leg, so it stores nothing.
+                // A piece taken from further along the line (2.6) has no head leg and gets no
+                // answer: its own run, not started, gives none either.
                 if (!boundaryOverlapSecondary)
                     for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
-                        runLegClips[chainRunMemberScratch[mi].rec.RecordingId] =
+                        if (IsOwnRunMember(chainRunMemberScratch[mi].rec, rec))
+                            runLegClips[chainRunMemberScratch[mi].rec.RecordingId] =
                             new RunLegClipEntry
                             {
                                 Window = runWindow, HeadUT = headUT, Frame = drawFrame,
@@ -4107,7 +4070,11 @@ namespace Parsek.Display
                             CelestialBody legBody = ResolveBodyByName(scene, leg.bodyName);
                             if (legBody == null) continue;
                             if (!WillLegDraw(leg.PointCount, true)) continue;
-                            double legSeamSpin = ForwardLegSeamSpinSeconds(legSeamUT, headUT);
+                            // A coast on one orbit cut out of its own recording's conics (an EVA, a
+                            // short physics spell) lies on that orbit (3.8): no seam turn.
+                            bool legInSpace = DecideLegInSpace(
+                                runWindow, member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);
+                            double legSeamSpin = legInSpace ? 0.0 : ForwardLegSeamSpinSeconds(legSeamUT, headUT);
                             if (legSeamSpin != 0.0)
                                 // Per frame per turned leg: the interpolated key and message are
                                 // built only when the line emits.
@@ -4129,6 +4096,8 @@ namespace Parsek.Display
                                 forward = true,
                                 requireConicAnchor = false,
                                 seamSpinSeconds = legSeamSpin,
+                                inSpace = legInSpace,
+                                inSpaceHeadUT = headUT,
                                 hasClip = true,
                                 clipFromUT = fwdClip.From,
                                 clipToUT = fwdClip.To,
@@ -4296,6 +4265,116 @@ namespace Parsek.Display
             }
 
             /// <summary>
+            /// The run's window source over <see cref="chainRunMemberScratch"/>: fills the per-member
+            /// scratch lists (index-aligned with the members) and returns the run-wide segment list
+            /// with the run's recorded data span. Called again when the run is extended along its
+            /// line (<see cref="TakeLinePieces"/>).
+            /// </summary>
+            private List<OrbitSegment> CollectRunMemberSegments(
+                double currentUT, double headUT, GhostPlaybackLogic.LoopUnitSet loopUnits,
+                IReadOnlyList<Recording> committed, out double chainDataStartUT, out double chainDataEndUT)
+            {
+                // Resolve per-member EFFECTIVE segments (CRITICAL sourcing: re-aim-resolved, == recorded
+                // by reference for faithful members) + the per-member synodic window index for the arc
+                // cache keys, and CONCATENATE into the chain-wide window source. Per-member coalesce
+                // first (plan: gaps-between-same-body-segments must not split the forward chain).
+                chainRunMemberSegsScratch.Clear();
+                chainRunMemberReaimScratch.Clear();
+                chainRunMemberTurnBackScratch.Clear();
+                chainRunMemberEffectiveScratch.Clear();
+                chainRunConcatScratch.Clear();
+                // The chain's recorded data end (max member EndUT): lets the window keep the run
+                // alive while the icon rides a TRAILING leg past the last conic (review MAJOR-1)
+                // without letting STATIC recordings (headUT = live now, far past the data) paint
+                // their full paths.
+                chainDataEndUT = double.NegativeInfinity;
+                // The chain's recorded data START (min member StartUT): a head before it means the
+                // recording / chain has not begun (no ghost yet), so the window refuses the run.
+                chainDataStartUT = double.PositiveInfinity;
+                for (int mi = 0; mi < chainRunMemberScratch.Count; mi++)
+                {
+                    var member = chainRunMemberScratch[mi];
+                    if (member.rec.StartUT < chainDataStartUT)
+                        chainDataStartUT = member.rec.StartUT;
+                    List<OrbitSegment> memberEffective = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
+                        member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,
+                        loopUnits, out long memberReaimWindow);
+                    List<OrbitSegment> memberCoalesced =
+                        TrajectoryMath.CoalesceSameOrbitFragments(memberEffective);
+                    chainRunMemberSegsScratch.Add(memberCoalesced);
+                    chainRunMemberReaimScratch.Add(memberReaimWindow);
+                    chainRunMemberTurnBackScratch.Add(
+                        ResolveLegLoopTurnBack(member.index, currentUT, headUT, committed, loopUnits));
+                    chainRunMemberEffectiveScratch.Add(memberEffective);
+                    if (memberCoalesced != null)
+                        chainRunConcatScratch.AddRange(memberCoalesced);
+                    // Re-aim descent trigger (Clamp B, applied PER-MEMBER): cap a NON-descent transfer/owner
+                    // member's EndUT CONTRIBUTION at its SHIFTED parking-conic end (deorbit+captureShift) before
+                    // maxing, so the chain data end is clamped regardless of which member DRIVES the run. The
+                    // re-aim shifts that member's destination parking conics ~|captureShift| EARLIER (PR #1177);
+                    // leaving the window at the UNSHIFTED rec.EndUT lets ComputeForwardWindow's past-end branch
+                    // fire once the loiter/descent icon passes the shifted conic and paint the member's own
+                    // unshifted recorded approach tail as a spurious "second path". The OLD clamp (below) keyed on
+                    // recordingIndex only, so when a DESCENT member drove the chain pass (its Descent window) the
+                    // transfer member was a run member but never the recordingIndex and was never clamped - the
+                    // 2026-06-21 C4 stray heliocentric line beside the descent. Byte-identical for non-descent
+                    // members / non-re-aim chains (ClampChainDataEndForDescentTransfer returns the value unchanged).
+                    double memberEndUTClamped = ClampChainDataEndForDescentTransfer(
+                        member.rec.EndUT, member.index, loopUnits, currentUT);
+                    if (memberEndUTClamped > chainDataEndUT)
+                        chainDataEndUT = memberEndUTClamped;
+                }
+
+                // Window source: members are StartUT-ordered and partition the recorded-UT axis, so the
+                // concatenation is time-sorted. RE-coalesce the chain-wide list so a same-orbit coast
+                // split ACROSS a member boundary (e.g. a full-loop parking orbit entered in one segment
+                // and left in the next, where each fragment alone spans < one period) reads as ONE
+                // segment for the full-loop stop test. Single member -> its own coalesced list,
+                // byte-identical to the pre-chain behaviour.
+                return chainRunMemberScratch.Count <= 1
+                    ? (chainRunMemberSegsScratch.Count > 0 ? chainRunMemberSegsScratch[0] : null)
+                    : TrajectoryMath.CoalesceSameOrbitFragments(chainRunConcatScratch);
+            }
+
+            /// <summary>
+            /// THE LINE RUNS ACROSS BRANCH POINTS (design-map-lines-by-section.md 2.6): a vessel's
+            /// line is cut into a new recording at every branch point (a kerbal out and back in, an
+            /// undock, a staging), each on a chain of its own. The run whose recording holds the
+            /// head takes the line's following pieces up to the group's end
+            /// (<see cref="AddLinePiecesAhead"/>) and reads its window over them, so the
+            /// line does not stop at the branch point. False when the run draws nothing: its pieces
+            /// are not reached and another run draws them. No group, or a stretch on the ground (or
+            /// flown over it), and nothing changes.
+            /// </summary>
+            private bool TakeLinePieces(
+                Recording rec, MapGroupAnswer answer, double headUT, double currentUT,
+                IReadOnlyList<Recording> committed, GhostPlaybackLogic.LoopUnitSet loopUnits,
+                ref List<OrbitSegment> segs, ref ForwardRenderWindow.ForwardWindow window, ref double dataEndUT)
+            {
+                if (answer.Group == null || answer.Group.Rule == MapGroupRule.SurfaceOrAir) return true;
+                IReadOnlyList<MapLinePiece> pieces = answer.Pieces;
+                int headPiece = MapLinePieces.FindHeadPiece(pieces, headUT);
+                int own = chainRunMemberScratch.Count;
+                MapLineRunRole role = ResolveLineRunRole(pieces, headPiece, chainRunMemberScratch, headUT);
+                if (role == MapLineRunRole.NotReached)
+                {
+                    LogLineRun(rec.RecordingId, answer, headPiece, headUT, own, -1);
+                    return false;
+                }
+                if (role != MapLineRunRole.HoldsHead) return true;
+                AddLinePiecesAhead(
+                    pieces, headPiece, answer.Group.EndUT, committed, loopUnits, chainRunMemberScratch);
+                int added = chainRunMemberScratch.Count - own;
+                if (added == 0) return true;
+                segs = CollectRunMemberSegments(
+                    currentUT, headUT, loopUnits, committed, out double dataStartUT, out dataEndUT);
+                window = ForwardRenderWindow.ComputeForwardWindow(
+                    segs, headUT, ResolveBodyMu, dataEndUT, dataStartUT);
+                LogLineRun(rec.RecordingId, answer, headPiece, headUT, own, added);
+                return true;
+            }
+
+            /// <summary>
             /// The head-gated legs' clips (design-map-lines-by-section.md 3.2), after the walk: the
             /// head's leg of a run draws from the head to the group's stop (or as its bracket pair
             /// when an ellipse stands for the stay), read from the run answer the forward pass stored
@@ -4310,16 +4389,34 @@ namespace Parsek.Display
                 {
                     PendingLegDraw p = pendingDraws[i];
                     if (p.forward || !p.clipHead || p.recordingId == null) continue;
-                    if (!runLegClips.TryGetValue(p.recordingId, out RunLegClipEntry entry)) continue;
-                    if (entry.HeadUT != p.clipHeadUT) continue;
                     if (!polylineCache.TryGetValue(p.recordingId, out var set) || set.legs == null
                         || p.legIndex < 0 || p.legIndex >= set.legs.Length)
                         continue;
                     LegPolyline leg = set.legs[p.legIndex];
+                    List<OrbitSegment> ownSegs = p.rec != null ? p.rec.OrbitSegments : null;
+                    bool answered = runLegClips.TryGetValue(p.recordingId, out RunLegClipEntry entry)
+                        && entry.HeadUT == p.clipHeadUT;
+                    bool inSpace = answered
+                        && DecideLegInSpace(entry.Window, ownSegs, leg.bodyName, leg.startUT, leg.endUT);
+                    // A kerbal out in the middle of the ship's coast has no line group of its own (2.8):
+                    // its leg follows the ship's answer, so both draw on the one orbit.
+                    if (!inSpace && (!answered || entry.Window.Group == null) && p.rec != null
+                        && !string.IsNullOrEmpty(p.rec.EvaCrewName)
+                        && !string.IsNullOrEmpty(p.rec.ParentRecordingId)
+                        && runLegClips.TryGetValue(p.rec.ParentRecordingId, out RunLegClipEntry ship)
+                        && ship.HeadUT == p.clipHeadUT
+                        && DecideLegInSpace(ship.Window, ownSegs, leg.bodyName, leg.startUT, leg.endUT))
+                    {
+                        entry = ship;
+                        answered = inSpace = true;
+                    }
+                    if (!answered) continue;
                     MapLegClip clip = DecideRunLegClip(entry.Window, true, leg.startUT, leg.endUT, p.clipHeadUT);
                     p.hasClip = true;
                     p.clipFromUT = clip.From;
                     p.clipToUT = clip.To;
+                    p.inSpace = inSpace;
+                    p.inSpaceHeadUT = p.clipHeadUT;
                     pendingDraws[i] = p;
                 }
             }
@@ -4341,6 +4438,7 @@ namespace Parsek.Display
                 {
                     RecordingId = p.recordingId, LegIndex = p.legIndex, Forward = p.forward,
                     From = p.clipFromUT, To = p.clipToUT, DrawStart = s, DrawEnd = e, PointCount = m,
+                    InSpace = p.inSpace,
                 }, LegClipFormatter, RenderRunLogIntervalSeconds);
             }
 
@@ -4397,6 +4495,40 @@ namespace Parsek.Display
                 => ParsekLog.VerboseRateLimitedComposed(DriverTag, CurrentArcOnHiddenLineKey,
                     new CurrentArcLogState { Scene = scene, Shown = shown, LeftToStock = leftToStock },
                     CurrentArcOnHiddenLineFormatter, 5.0);
+
+            private struct LineRunLogState
+            {
+                public string RecordingId;
+                public string HeadPieceId;
+                public int PieceIndex;
+                public int Pieces;
+                public int OwnMembers;
+                public int Added;
+                public double HeadUT;
+                public double GroupEndUT;
+            }
+
+            private static readonly Func<LineRunLogState, string> LineRunFormatter = st => string.Format(
+                System.Globalization.CultureInfo.InvariantCulture, st.Added < 0
+                    ? "Forward pass skipped (line piece not reached): rec={0} headPiece={1} ({2}/{3}) headUT={4:F1}"
+                    : "Line runs past its branch points: rec={0} headPiece={1} ({2}/{3}) headUT={4:F1} "
+                        + "ownMembers={5} added={6} groupEnd={7:F1}",
+                st.RecordingId, st.HeadPieceId, st.PieceIndex + 1, st.Pieces, st.HeadUT, st.OwnMembers,
+                st.Added, st.GroupEndUT);
+
+            /// <summary>The run's place on its line (2.6): the pieces it took past its own, or
+            /// (<paramref name="added"/> -1) that its pieces are not reached yet. Built only on a frame
+            /// it prints.</summary>
+            private void LogLineRun(string recordingId, MapGroupAnswer answer, int headPiece, double headUT,
+                int ownMembers, int added)
+                => ParsekLog.VerboseRateLimitedComposed(DriverTag,
+                    CachedKey(lineRunLogKeys, "fwd-line.", recordingId),
+                    new LineRunLogState
+                    {
+                        RecordingId = recordingId, HeadPieceId = answer.Pieces[headPiece].RecordingId, PieceIndex = headPiece,
+                        Pieces = answer.Pieces.Count, HeadUT = headUT, OwnMembers = ownMembers, Added = added,
+                        GroupEndUT = answer.Group.EndUT,
+                    }, LineRunFormatter, RenderRunLogIntervalSeconds);
 
             private void LogLeglessFallback(string recordingId, MapGroupAnswer answer)
                 => ParsekLog.VerboseRateLimitedComposed(DriverTag,

@@ -369,7 +369,9 @@ namespace Parsek.Tests
                 if (rel.StartsWith("bin", StringComparison.OrdinalIgnoreCase)
                     || rel.StartsWith("obj", StringComparison.OrdinalIgnoreCase))
                     continue;
-                string prepared = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+                string raw = SourceTextCache.ReadAllText(path);
+                if (!SourceScanText.HoldsAny(raw, needle)) continue;
+                string prepared = SourceScanText.StripCommentsAndMaskLiterals(raw);
                 int at = 0;
                 while ((at = prepared.IndexOf(needle, at, StringComparison.Ordinal)) >= 0)
                 {

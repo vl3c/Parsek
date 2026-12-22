@@ -12,8 +12,9 @@ Stdlib only; ASCII only; no em dashes.
 import importlib.util
 import os
 import re
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 HARNESS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILDER = os.path.join(HARNESS_ROOT, "tools", "build_duna_ike_recorded_replay_scope.py")
@@ -83,8 +84,7 @@ class DunaIkeReplayScopeFixtureTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(path), path)
 
     def test_dup1_names_this_fixture_and_the_head(self):
-        with open(DUP1, "rb") as fh:
-            spec = tomllib.load(fh)
+        spec = load_toml(DUP1)
         self.assertEqual("fixtures/saves/" + self.builder.TARGET, spec["fixture"]["saveTemplate"])
         required = spec["expectations"]["logContracts"]["required"]
         self.assertTrue(any(HEAD_ID in r for r in required), required)

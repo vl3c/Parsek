@@ -36,7 +36,7 @@ namespace Parsek.Tests
             string path = Path.Combine(
                 new[] { ResolveRepoRoot(), "Source", "Parsek" }.Concat(parts).ToArray());
             Assert.True(File.Exists(path), "source file moved, this gate is vacuous: " + path);
-            return ParsekDialogNamePrefixSourceGateTests.StripComments(File.ReadAllText(path));
+            return ParsekDialogNamePrefixSourceGateTests.StripComments(SourceTextCache.ReadAllText(path));
         }
 
         // ----- ResolveExpandSets vs TestCommandUiState.ExpandPrefixesFor -----

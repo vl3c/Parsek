@@ -51,7 +51,7 @@ namespace Parsek.Tests
             string path = Path.Combine(projectRoot, Path.Combine("Source", "Parsek"),
                                        Path.Combine(relParts));
             Assert.True(File.Exists(path), $"source not found at {path}");
-            return File.ReadAllText(path);
+            return SourceTextCache.ReadAllText(path);
         }
 
         /// <summary>Strip // and /* */ comments so prose cannot satisfy or violate a gate.</summary>
@@ -67,7 +67,8 @@ namespace Parsek.Tests
             Assert.True(a >= 0, $"start anchor not found: {startAnchor}");
             int b = src.IndexOf(endAnchor, a, StringComparison.Ordinal);
             Assert.True(b > a, $"end anchor not found after start: {endAnchor}");
-            return src.Substring(a, b - a);
+            // Cut at the raw text's comments, handed back without them (same length).
+            return SourceScanText.StripCSharpComments(src).Substring(a, b - a);
         }
 
         private static int Count(string haystack, string needle)
@@ -419,8 +420,8 @@ namespace Parsek.Tests
             // The other half of the contract, asserted so a future "tidy-up" that routes
             // the buttons through RunBatchSelector too is deliberate rather than
             // accidental. The operator picks the variant by which button they press.
-            string shortcut = ReadSource("InGameTests", "TestRunnerShortcut.cs");
-            string ui = ReadSource("UI", "TestRunnerUI.cs");
+            string shortcut = SourceScanText.StripCSharpComments(ReadSource("InGameTests", "TestRunnerShortcut.cs"));
+            string ui = SourceScanText.StripCSharpComments(ReadSource("UI", "TestRunnerUI.cs"));
             Assert.Contains("runner.RunAllIncludingFlightRestore();", shortcut);
             Assert.Contains("runner.RunCategoryIncludingFlightRestore(cat);", shortcut);
             Assert.Contains("testRunner.RunAllIncludingFlightRestore();", ui);

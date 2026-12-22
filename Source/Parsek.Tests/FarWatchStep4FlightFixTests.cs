@@ -51,7 +51,7 @@ namespace Parsek.Tests
         public void TryResolveWatchEntryState_RoutesTheBodyTermThroughTheDecision()
         {
             string path = Path.Combine(RepoRoot(), "Source", "Parsek", "Controllers", "WatchModeController.cs");
-            string text = File.ReadAllText(path);
+            string text = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(path));
             int start = text.IndexOf("private bool TryResolveWatchEntryState(", StringComparison.Ordinal);
             Assert.True(start >= 0, "TryResolveWatchEntryState moved: " + path);
             int end = text.IndexOf("private static void ShowUnattendedFlightWarningIfNeeded", start, StringComparison.Ordinal);

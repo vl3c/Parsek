@@ -1,40 +1,135 @@
+using System;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
     /// <summary>
-    /// Centralized time formatting that respects KSP's calendar settings.
-    /// Kerbin calendar: 6-hour days, 426-day years.
-    /// Earth calendar: 24-hour days, 365-day years.
-    /// All time display across the mod should use these methods to ensure
-    /// consistency with the player's GameSettings.KERBIN_TIME choice.
+    /// Centralized time formatting on the game's current calendar.
+    /// Stock Kerbin calendar: 6-hour days, 426-day years.
+    /// Stock Earth calendar: 24-hour days, 365-day years.
+    /// A mod's calendar: whatever its <c>KSPUtil.dateTimeFormatter</c> says.
+    /// All time display across the mod should use these methods, so a Parsek duration agrees
+    /// with the dates the game prints beside it.
     /// </summary>
     internal static class ParsekTimeFormat
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
-        /// <summary>Test hook: overrides GameSettings.KERBIN_TIME for unit tests.</summary>
+        /// <summary>Test hook: overrides GameSettings.KERBIN_TIME for unit tests, and with it
+        /// the live formatter (a stock calendar, whatever the host has installed).</summary>
         internal static bool? KerbinTimeOverrideForTesting;
 
-        internal static bool UseKerbinTime =>
-            KerbinTimeOverrideForTesting ?? GameSettings.KERBIN_TIME;
+        /// <summary>Test hook: stands in for <c>KSPUtil.dateTimeFormatter</c>. Wins over
+        /// <see cref="KerbinTimeOverrideForTesting"/>, which then only picks the stock calendar
+        /// an unusable formatter falls back to.</summary>
+        internal static IDateTimeFormatter FormatterOverrideForTesting;
 
-        internal static int SecsPerDay => UseKerbinTime ? 21600 : 86400;
-        internal static int DaysPerYear => UseKerbinTime ? 426 : 365;
-        internal static int SecsPerYear => DaysPerYear * SecsPerDay;
+        // The formatter lengths last written to the log, so each mod calendar is logged once.
+        private static (int minute, int hour, int day, int year)? loggedModLengths;
 
-        internal static void GetDayAndYearConstants(out int daySec, out int yearDays)
+        /// <summary>
+        /// The calendar the game shows right now. Read again on every call, never cached: the
+        /// player can switch the Kerbin / Earth setting and a mod installs its formatter late.
+        /// A cache built from formatted text keeps the value it was built under and compares.
+        /// Never throws. A stock formatter reads as stock's two calendars exactly; a mod's
+        /// formatter whose lengths are unusable, or that throws, reads as the stock calendar
+        /// the player's setting picks.
+        /// </summary>
+        internal static GameCalendar Calendar
         {
-            if (UseKerbinTime)
+            get
             {
-                daySec = 21600;
-                yearDays = 426;
+                if (FormatterOverrideForTesting == null && KerbinTimeOverrideForTesting.HasValue)
+                    return GameCalendar.Stock(KerbinTimeOverrideForTesting.Value);
+                IDateTimeFormatter formatter = ActiveFormatter();
+                if (formatter == null || formatter is KSPUtil.DefaultDateTimeFormatter)
+                    return StockCalendar();
+                return ReadModCalendar(formatter);
             }
+        }
+
+        // The hour and the minute follow the formatter as the day and the year do: the date the
+        // game prints beside a Parsek duration counts them that way, and so do the Hour and
+        // Minute boxes of Warp to time.
+        internal static int SecsPerMinute => Calendar.Minute;
+        internal static int SecsPerHour => Calendar.Hour;
+        internal static int SecsPerDay => Calendar.Day;
+        internal static int SecsPerYear => Calendar.Year;
+
+        private static GameCalendar ReadModCalendar(IDateTimeFormatter formatter)
+        {
+            int minute = 0, hour = 0, day = 0, year = 0;
+            string error = null;
+            try
+            {
+                minute = formatter.Minute;
+                hour = formatter.Hour;
+                day = formatter.Day;
+                year = formatter.Year;
+            }
+            catch (Exception ex)
+            {
+                error = ex.GetType().Name;
+                day = 0;
+            }
+            bool usable = GameCalendar.TryFromMod(minute, hour, day, year, out GameCalendar calendar);
+            LogModCalendar(formatter, minute, hour, day, year, usable, error);
+            return usable ? calendar : StockCalendar();
+        }
+
+        private static void LogModCalendar(IDateTimeFormatter formatter,
+            int minute, int hour, int day, int year, bool usable, string error)
+        {
+            // -1 marks "threw", which no unread length (0) can stand for.
+            var lengths = (minute, hour, day, error != null ? -1 : year);
+            if (loggedModLengths.HasValue && lengths.Equals(loggedModLengths.Value))
+                return;
+            loggedModLengths = lengths;
+            string read = string.Format(IC, "formatter={0} minute={1} hour={2} day={3} year={4}",
+                formatter.GetType().FullName, minute, hour, day, year);
+            if (usable)
+                ParsekLog.Info("Calendar", "Following the game's modded calendar: " + read);
             else
-            {
-                daySec = 86400;
-                yearDays = 365;
-            }
+                ParsekLog.Warn("Calendar", "Modded calendar unusable, stock lengths used: " + read
+                    + " error=" + (error ?? "none"));
+        }
+
+        /// <summary>The game's formatter (or the test's), null when it cannot be read.</summary>
+        private static IDateTimeFormatter ActiveFormatter()
+        {
+            if (FormatterOverrideForTesting != null)
+                return FormatterOverrideForTesting;
+            try { return ReadGameFormatterCore(); }
+            catch (Exception) { return null; }
+        }
+
+        // Out of line so a headless caller compiles without KSPUtil's own initializer.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static IDateTimeFormatter ReadGameFormatterCore() => KSPUtil.dateTimeFormatter;
+
+        private static GameCalendar StockCalendar()
+        {
+            if (KerbinTimeOverrideForTesting.HasValue)
+                return GameCalendar.Stock(KerbinTimeOverrideForTesting.Value);
+            try { return GameCalendar.Stock(ReadKerbinSettingCore()); }
+            catch (Exception) { return GameCalendar.StockKerbin; }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadKerbinSettingCore() => GameSettings.KERBIN_TIME;
+
+        /// <summary>
+        /// The game's own compact date for a UT, with the time and without seconds ("Y1, D05,
+        /// 2:14" on a stock calendar), or null when it cannot be printed.
+        /// </summary>
+        internal static string PrintGameDate(double ut)
+        {
+            IDateTimeFormatter formatter = ActiveFormatter();
+            if (formatter == null)
+                return null;
+            try { return formatter.PrintDateCompact(ut, true, false); }
+            catch (Exception) { return null; }
         }
 
         /// <summary>
@@ -43,30 +138,19 @@ namespace Parsek
         internal static string FormatDuration(double seconds)
         {
             if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0) seconds = 0;
+            GameCalendar cal = Calendar;
             long total = (long)seconds;
-            if (total < 60) return total.ToString(IC) + "s";
-            if (total < 3600) return (total / 60).ToString(IC) + "m " + (total % 60).ToString(IC) + "s";
-
-            long secsPerDay = SecsPerDay;
-            long secsPerYear = SecsPerYear;
-
-            if (total < secsPerDay)
-                return (total / 3600).ToString(IC) + "h " + ((total % 3600) / 60).ToString(IC) + "m";
-
-            if (total < secsPerYear)
-            {
-                long days = total / secsPerDay;
-                long hours = (total % secsPerDay) / 3600;
-                return hours > 0
-                    ? days.ToString(IC) + "d " + hours.ToString(IC) + "h"
-                    : days.ToString(IC) + "d";
-            }
-
-            long years = total / secsPerYear;
-            long remDays = (total % secsPerYear) / secsPerDay;
-            return remDays > 0
-                ? years.ToString(IC) + "y " + remDays.ToString(IC) + "d"
-                : years.ToString(IC) + "y";
+            cal.Split(total, out long y, out long d, out long h, out long m, out long s);
+            if (total < cal.Minute) return s.ToString(IC) + "s";
+            if (total < cal.Hour) return m.ToString(IC) + "m " + s.ToString(IC) + "s";
+            if (total < cal.Day) return h.ToString(IC) + "h " + m.ToString(IC) + "m";
+            if (total < cal.Year)
+                return h > 0
+                    ? d.ToString(IC) + "d " + h.ToString(IC) + "h"
+                    : d.ToString(IC) + "d";
+            return d > 0
+                ? y.ToString(IC) + "y " + d.ToString(IC) + "d"
+                : y.ToString(IC) + "y";
         }
 
         /// <summary>
@@ -78,18 +162,7 @@ namespace Parsek
         {
             if (seconds <= 0) return "";
 
-            GetDayAndYearConstants(out int daySec, out int yearDays);
-            int hoursPerDay = daySec / 3600;
-
-            long totalSeconds = (long)seconds;
-            long s = totalSeconds % 60;
-            long totalMinutes = totalSeconds / 60;
-            long m = totalMinutes % 60;
-            long totalHours = totalMinutes / 60;
-            long h = totalHours % hoursPerDay;
-            long totalDays = totalHours / hoursPerDay;
-            long d = totalDays % yearDays;
-            long y = totalDays / yearDays;
+            Calendar.Split((long)seconds, out long y, out long d, out long h, out long m, out long s);
 
             var parts = new System.Collections.Generic.List<string>(5);
             if (y > 0) parts.Add(y.ToString(IC) + "y");
@@ -112,29 +185,41 @@ namespace Parsek
         {
             if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0) seconds = 0;
             years = days = hours = minutes = secs = 0;
+            GameCalendar cal = Calendar;
             double roundedSeconds = System.Math.Round(seconds, System.MidpointRounding.AwayFromZero);
-            if (roundedSeconds < 60)
+            if (roundedSeconds < cal.Minute)
             {
                 secs = (long)roundedSeconds;
                 return;
             }
 
-            GetDayAndYearConstants(out int daySec, out int yearDays);
-            long minutesPerDay = daySec / 60;
-            long totalMinutes = (long)System.Math.Round(seconds / 60.0, System.MidpointRounding.AwayFromZero);
-            minutes = totalMinutes % 60;
-            long totalHours = totalMinutes / 60;
-            hours = totalHours % (minutesPerDay / 60);
-            long totalDays = totalMinutes / minutesPerDay;
-            days = totalDays % yearDays;
-            years = totalDays / yearDays;
+            // Only the part inside the last day is rounded: on a calendar whose day or year is
+            // not a whole number of minutes, rounding the whole span would move the day itself.
+            years = (long)(seconds / cal.Year);
+            double inYear = seconds - years * (double)cal.Year;
+            days = (long)(inYear / cal.Day);
+            double inDay = inYear - days * (double)cal.Day;
+            long wholeMinutes = (long)System.Math.Round(inDay / cal.Minute, System.MidpointRounding.AwayFromZero);
+            // The year's last day is cut short when the year is not a whole number of days.
+            long dayLength = System.Math.Min(cal.Day, cal.Year - days * cal.Day);
+            if (wholeMinutes * cal.Minute >= dayLength)
+            {
+                wholeMinutes = 0;
+                days++;
+                if (days * cal.Day >= cal.Year)
+                {
+                    days = 0;
+                    years++;
+                }
+            }
+            cal.Split(wholeMinutes * cal.Minute, out _, out _, out hours, out minutes, out _);
         }
 
         /// <summary>
         /// A jump length in words for a confirmation dialog: years (only when there are any),
         /// days, hours and minutes, zero parts left out, joined "2 years, 3 days, 4 hours and
-        /// 5 minutes". Under a minute it reads in seconds ("45 seconds"). Follows the
-        /// player's calendar setting (Kerbin 6 h days and 426 d years, or Earth).
+        /// 5 minutes". Under a minute it reads in seconds ("45 seconds"). Follows
+        /// <see cref="Calendar"/>.
         /// </summary>
         internal static string FormatSpanWords(double seconds)
         {
@@ -203,6 +288,8 @@ namespace Parsek
         internal static void ResetForTesting()
         {
             KerbinTimeOverrideForTesting = null;
+            FormatterOverrideForTesting = null;
+            loggedModLengths = null;
         }
     }
 }

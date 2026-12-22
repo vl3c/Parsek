@@ -1892,9 +1892,11 @@ class Cl3SpecLogContractTests(unittest.TestCase):
     def test_every_pattern_compiles_and_is_ascii(self):
         # An escaping slip produces a pattern that COMPILES and matches nothing,
         # which reds a green run and looks exactly like a product defect.
+        self.assertTrue(self.required)
+        self.assertTrue(self.contracts["forbidden"])
         for pattern in self.required + self.contracts["forbidden"]:
             re.compile(pattern)
-            pattern.encode("ascii")
+            self.assertTrue(pattern.isascii(), pattern)
 
     def test_the_refly_milestones_r1_pins_are_all_present(self):
         # Both StartInvoke and the post-load completion must fire: that pair is

@@ -273,7 +273,7 @@ namespace Parsek.Tests
             FacilityRepairBlock.LogRepairAllowedForBuildings(LaunchPadId, Pad(false, true));
 
             Assert.Empty(dialogs);
-            Assert.DoesNotContain(logLines, l => l.Contains("Blocking facility repair"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Blocking "));
             Assert.Contains(logLines, l => l.Contains("[INFO][FacilityRepairPatch]")
                 && l.Contains("Allowing facility repair: 'SpaceCenter/LaunchPad' - destroyedBuildings=1, "
                     + "1 committed future repair(s) left to the intact rule, first building='" + PadBuilding + "' ut=1000 cost=0: ")

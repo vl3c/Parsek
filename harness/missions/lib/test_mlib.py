@@ -10261,11 +10261,14 @@ class LandingProgressVerdictTests(unittest.TestCase):
 
     def test_the_default_vertical_speed_preserves_the_original_behaviour(self):
         """The parameter is trailing-defaulted, so every pre-existing caller and
-        cell keeps the altitude-only contract."""
-        self.assertEqual(
-            mlib.landing_progress_verdict(99_900.0, 100_000.0, 901.0,
-                                          self.W, self.D),
-            mlib.LANDING_STALL_FLAT)
+        cell keeps the altitude-only contract: leaving it out reads exactly as an
+        unreadable channel does."""
+        for alt in (99_900.0, 90_000.0, 110_000.0):
+            self.assertEqual(
+                mlib.landing_progress_verdict(alt, 100_000.0, 901.0,
+                                              self.W, self.D),
+                mlib.landing_progress_verdict(alt, 100_000.0, 901.0,
+                                              self.W, self.D, float("nan")), alt)
 
     def test_blind_beats_both_holds(self):
         """An unreadable ALTITUDE is a CHANNEL fault and keeps its own name even

@@ -471,6 +471,14 @@ namespace Parsek.Tests
             string sig1 = MissionLoopUnitBuilder.BuildSignature(missions, new[] { f.Tree }, f.Committed, 30.0, f.Source);
             Assert.NotEqual(sig0, sig1);
 
+            // A route that starts coming back to its start station rebuilds too.
+            backing.RouteReturnDockUT = 958.55;
+            string sigReturn = MissionLoopUnitBuilder.BuildSignature(missions, new[] { f.Tree }, f.Committed, 30.0, f.Source);
+            Assert.NotEqual(sig1, sigReturn);
+            Assert.Contains("RR:958.55@", sigReturn);
+            backing.RouteReturnDockUT = double.NaN;
+            Assert.Equal(sig1, MissionLoopUnitBuilder.BuildSignature(missions, new[] { f.Tree }, f.Committed, 30.0, f.Source));
+
             StationLaunchCommitment.ResetForTesting();
             GhostPlaybackLogic.LoopUnit moved = BuildUnit(f, route, 4201.57, out _);
             Assert.True(moved.RelaunchSchedule.IsStationLadder);

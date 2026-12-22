@@ -49,7 +49,7 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", ".."));
             string path = Path.Combine(projectRoot, "Source", "Parsek", relativePath);
             Assert.True(File.Exists(path), "Source file not found at " + path);
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         [Fact]

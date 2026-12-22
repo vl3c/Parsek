@@ -58,6 +58,11 @@ namespace Parsek
         public bool? ladderExtended;
         /// <summary>Standalone ModuleAnimateGeneric animTime endpoint (mid-travel → null). Only read when the part has no dedicated animate handler.</summary>
         public bool? animateGenericDeployed;
+        /// <summary>
+        /// On a part with several recorded deploy modules, the saved state of each one that stands
+        /// at an end, by its index among the part's MODULE nodes; null on a part with one.
+        /// </summary>
+        public List<KeyValuePair<int, bool>> deployModuleStates;
         /// <summary>ModuleAnimationGroup.isDeployed.</summary>
         public bool? animationGroupDeployed;
         /// <summary>
@@ -82,6 +87,12 @@ namespace Parsek
         public float? lightBlinkRate;
         /// <summary>ModuleColorChanger.animState — only read when the part carries no ModuleLight, mirroring PartStateSeeder.SeedLights.</summary>
         public bool? colorChangerOn;
+        /// <summary>A covered mod module's spin flag (<see cref="ModPartModuleRow.spinField"/>): the
+        /// centrifuge was turning when the snapshot was taken.</summary>
+        public bool? modSpinning;
+        /// <summary>A covered mod module's saved clip levels (<see cref="ModClipRow.levelField"/>), as
+        /// (slot, saved number): the number that means the clip's end is the part prefab's. Null for none.</summary>
+        public List<KeyValuePair<int, float>> modClipNumbers;
         /// <summary>Per-servo poses in robotic-ordinal order. Null when the part carries no readable robotic pose.</summary>
         public List<SnapshotRoboticPose> roboticPoses;
 
@@ -93,6 +104,7 @@ namespace Parsek
             || ladderExtended.HasValue
             || cargoBayOpen.HasValue
             || animateGenericDeployed.HasValue
+            || (deployModuleStates != null && deployModuleStates.Count > 0)
             || animationGroupDeployed.HasValue
             || surfaceDeployed.HasValue
             || !string.IsNullOrEmpty(parachutePersistentState)
@@ -101,6 +113,8 @@ namespace Parsek
             || lightBlinking.HasValue
             || lightBlinkRate.HasValue
             || colorChangerOn.HasValue
+            || modSpinning.HasValue
+            || (modClipNumbers != null && modClipNumbers.Count > 0)
             || (roboticPoses != null && roboticPoses.Count > 0);
     }
 
@@ -374,6 +388,8 @@ namespace Parsek
                 if (agExtended || agRetracted)
                     baseline.animateGenericDeployed = agExtended;
             }
+            if (!hasDedicatedAnimateHandler)
+                ReadSnapshotAnimateGenericModules(modules, baseline);
 
             // Mirror PartStateSeeder.SeedLights: a ColorChanger only stands in for a
             // cabin light on parts that carry no ModuleLight, so the two never
@@ -381,7 +397,163 @@ namespace Parsek
             if (hasModuleLight)
                 baseline.colorChangerOn = null;
 
+            ReadSnapshotModPartModules(modules, hasDedicatedAnimateHandler, baseline);
+            ReadSnapshotEngineModeClip(modules, baseline);
+
             return baseline.HasAnyBaseline ? baseline : null;
+        }
+
+        /// <summary>
+        /// Every saved ModuleAnimateGeneric of a part that has several. A subclass is saved under
+        /// its own name and is known by the keys the base class persists.
+        /// </summary>
+        private static void ReadSnapshotAnimateGenericModules(ConfigNode[] modules, SnapshotPartBaseline baseline)
+        {
+            int count = 0;
+            for (int i = 0; i < modules.Length; i++)
+                if (IsSavedAnimateGeneric(modules[i])) count++;
+            if (count < 2) return;
+            baseline.deployModuleStates = new List<KeyValuePair<int, bool>>(count);
+            for (int i = 0; i < modules.Length; i++)
+            {
+                if (!IsSavedAnimateGeneric(modules[i])
+                    || !TryParseSnapshotFloat(modules[i].GetValue("animTime"), out float animTime)) continue;
+                FlightRecorder.ClassifyLadderState(animTime, out bool extended, out bool retracted);
+                if (extended || retracted)
+                    baseline.deployModuleStates.Add(new KeyValuePair<int, bool>(i, extended));
+            }
+        }
+
+        private static bool IsSavedAnimateGeneric(ConfigNode module)
+            => module != null && (module.GetValue("name") == "ModuleAnimateGeneric"
+                || (module.HasValue("animTime") && module.HasValue("animSwitch")));
+
+        /// <summary>
+        /// The covered mod modules of a snapshot PART node (<see cref="ModPartModuleTable"/>), read
+        /// into the baseline of the family each one records as: a deploy module replaces the
+        /// standalone ModuleAnimateGeneric read, a light module stands where the colour changer does.
+        /// </summary>
+        private static void ReadSnapshotModPartModules(
+            ConfigNode[] modules, bool stockDeployFamily, SnapshotPartBaseline baseline)
+        {
+            if (!HasTableModule(modules)) return;
+            List<string> names = SnapshotModuleNames(modules);
+            List<KeyValuePair<int, bool?>> deploys = null;
+            for (int i = 0; i < modules.Length; i++)
+            {
+                ModPartModuleRow[] rows = ModPartModuleTable.RowsOf(names[i]);
+                for (int r = 0; r < rows.Length; r++)
+                    if (ModPartModuleTable.TryGetOwningRow(
+                        names, i, rows[r].family, stockDeployFamily, out ModPartModuleRow row))
+                    {
+                        ReadSnapshotModPartModule(modules[i], i, row, baseline, ref deploys);
+                        // Modules that share the clip and disagree do not say where it stands: no
+                        // opinion, and the recording's start seed, read live, decides.
+                        if (row.startMarked && !SharersAgree(modules, names, i, row))
+                            baseline.animateGenericDeployed = null;
+                    }
+            }
+            if (deploys == null) return;
+            // The table's modules pose the part, not its ModuleAnimateGeneric.
+            baseline.deployModuleStates = null;
+            if (deploys.Count < 2) return;
+            baseline.deployModuleStates = new List<KeyValuePair<int, bool>>();
+            for (int i = 0; i < deploys.Count; i++)
+                if (deploys[i].Value.HasValue)
+                    baseline.deployModuleStates.Add(new KeyValuePair<int, bool>(deploys[i].Key, deploys[i].Value.Value));
+        }
+
+        private static bool SharersAgree(
+            ConfigNode[] modules, List<string> names, int owner, ModPartModuleRow row)
+        {
+            ModPartStateRead state = row.ReadSaved(modules[owner]);
+            for (int i = owner + 1; i < modules.Length; i++)
+                if (ModPartModuleTable.IsStartMarkedDeploy(names[i]) && row.ReadSaved(modules[i]) != state)
+                    return false;
+            return true;
+        }
+
+        private static void ReadSnapshotModPartModule(
+            ConfigNode module, int moduleIndex, ModPartModuleRow row, SnapshotPartBaseline baseline,
+            ref List<KeyValuePair<int, bool?>> deploys)
+        {
+            ModPartStateRead read = row.ReadSaved(module);
+            bool? state = read == ModPartStateRead.On ? true
+                : read == ModPartStateRead.Off ? false : (bool?)null;
+            if (row.family == ModPartStateFamily.Light)
+                baseline.colorChangerOn = state;
+            if (row.family != ModPartStateFamily.Deploy) return;
+
+            // The first one stands for the part; with a second, each is also kept by its index.
+            if (deploys == null)
+            {
+                baseline.animateGenericDeployed = state;
+                deploys = new List<KeyValuePair<int, bool?>>();
+            }
+            deploys.Add(new KeyValuePair<int, bool?>(moduleIndex, state));
+            if (row.brokenField != null
+                && TryParseSnapshotBool(module.GetValue(row.brokenField), out bool broken) && broken)
+                baseline.deployableBroken = true;
+            string spinField = row.savedSpinField ?? row.spinField;
+            if (spinField != null && !baseline.modSpinning.HasValue
+                && TryParseSnapshotBool(module.GetValue(spinField), out bool spinning))
+                baseline.modSpinning = spinning;
+            for (int c = 0; row.clips != null && c < row.clips.Length; c++)
+            {
+                if (row.clips[c].levelField == null
+                    || !TryParseSnapshotFloat(module.GetValue(row.clips[c].levelField), out float number)) continue;
+                if (baseline.modClipNumbers == null) baseline.modClipNumbers = new List<KeyValuePair<int, float>>();
+                baseline.modClipNumbers.Add(new KeyValuePair<int, float>(c, number));
+            }
+        }
+
+        /// <summary>
+        /// A mode clip (<see cref="ModPartModuleTable.MultiStateEngineModuleName"/>) saves nothing,
+        /// but stock's <c>MultiModeEngine</c> saves <c>runningPrimary</c>: False is the clip's far end.
+        /// </summary>
+        private static void ReadSnapshotEngineModeClip(ConfigNode[] modules, SnapshotPartBaseline baseline)
+        {
+            if (baseline.animateGenericDeployed.HasValue) return;
+            bool modeClip = false, second = false;
+            for (int i = 0; i < modules.Length; i++)
+            {
+                string name = modules[i]?.GetValue("name");
+                if (name == ModPartModuleTable.MultiStateEngineModuleName) modeClip = true;
+                else if (name == "MultiModeEngine")
+                    second = TryParseSnapshotBool(modules[i].GetValue("runningPrimary"), out bool primary) && !primary;
+            }
+            if (modeClip && second) baseline.animateGenericDeployed = true;
+        }
+
+        private static bool HasTableModule(ConfigNode[] modules)
+        {
+            for (int i = 0; i < modules.Length; i++)
+                if (ModPartModuleTable.Covers(modules[i]?.GetValue("name"))) return true;
+            return false;
+        }
+
+        private static List<string> SnapshotModuleNames(ConfigNode[] modules)
+        {
+            var names = new List<string>(modules.Length);
+            for (int i = 0; i < modules.Length; i++)
+                names.Add(modules[i]?.GetValue("name") ?? string.Empty);
+            return names;
+        }
+
+        /// <summary>
+        /// Pure: the saved state of the covered module of <paramref name="family"/> on a snapshot
+        /// PART node; Unreadable when the part has none.
+        /// </summary>
+        internal static ModPartStateRead ReadSavedModPartState(
+            ConfigNode partNode, ModPartStateFamily family, bool stockDeployFamily)
+        {
+            ConfigNode[] modules = partNode?.GetNodes("MODULE");
+            if (modules == null || !HasTableModule(modules)) return ModPartStateRead.Unreadable;
+            List<string> names = SnapshotModuleNames(modules);
+            for (int i = 0; i < modules.Length; i++)
+                if (ModPartModuleTable.TryGetOwningRow(names, i, family, stockDeployFamily, out ModPartModuleRow row))
+                    return row.ReadSaved(modules[i]);
+            return ModPartStateRead.Unreadable;
         }
 
         /// <summary>

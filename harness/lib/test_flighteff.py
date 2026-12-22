@@ -12,6 +12,7 @@ Runs under ``python -m unittest discover -s lib -q``. ASCII only; stdlib only.
 
 import ast
 import contextlib
+import functools
 import io
 import json
 import os
@@ -1393,11 +1394,14 @@ class PolicyMirrorTests(unittest.TestCase):
         self.assertEqual(mlib.BDOCK_RENDEZVOUS, fe.RENDEZVOUS_LEAD_KEY[1])
 
     @staticmethod
-    def _names_in(func_name):
-        tree = ast.parse(_read(_MLIB_PATH))
-        fn = [n for n in ast.walk(tree)
-              if isinstance(n, ast.FunctionDef) and n.name == func_name][0]
-        return {n.id for n in ast.walk(fn) if isinstance(n, ast.Name)}
+    @functools.lru_cache(maxsize=1)
+    def _mlib_functions():
+        return {n.name: n for n in ast.parse(_read(_MLIB_PATH)).body
+                if isinstance(n, ast.FunctionDef)}
+
+    def _names_in(self, func_name):
+        return {n.id for n in ast.walk(self._mlib_functions()[func_name])
+                if isinstance(n, ast.Name)}
 
     def test_release_tolerances(self):
         # The rendezvous hold releases RV_WARP_ARRIVAL_TOLERANCE_SECONDS (15 s)
