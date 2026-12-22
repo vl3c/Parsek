@@ -1,0 +1,404 @@
+using System;
+using System.Collections.Generic;
+
+namespace Parsek.Reaim
+{
+    /// <summary>
+    /// The once-per-build gate of the departure turn (plan
+    /// docs/dev/plans/plan-reaim-departure-restitch.md section 6, step P2; todo
+    /// REAIM-SOI-EDGE-DEPARTURE-JUMP), the launch-side twin of
+    /// <see cref="OrbitArrivalTurn.DecideEligibility"/>. A turned window turns every orbit of the
+    /// unit about the launch planet by psiD and launches when the planet stands psiD further round
+    /// (up to a day early, never late), so data stored as latitude and longitude follows with it. A unit is admitted only when that carries
+    /// everything it draws there: whatever stays where it is (a live station, a moon) or is drawn on
+    /// the repaid clock (body-fixed data after the ship has left) would stand psiD off the rest.
+    /// Stored data only, one reason per row of the plan's table. Pure.
+    /// </summary>
+    internal static partial class OrbitDepartureTurn
+    {
+        // ---- unit reasons (DecideEligibility, fixed order; the names the arrival turn already uses
+        // are its constants, exit-state is shared with the per-window solve) ----
+        /// <summary>The mission starts at a moon, or passes one of the launch planet's moons: the
+        /// moon is where the calendar puts it, not where a turned orbit would meet it.</summary>
+        internal const string ReasonLaunchMoon = "launch-moon";
+        /// <summary>A dock, undock or station at the launch planet: the live station does not
+        /// turn.</summary>
+        internal const string ReasonLaunchStation = "launch-station";
+        /// <summary>The launch planet does not turn, or its day is longer than
+        /// <see cref="MaxLaunchDaySeconds"/>: the ghost would stand at the SOI edge for days.</summary>
+        internal const string ReasonLaunchDay = "launch-day";
+        /// <summary>Ground or air data, a point-recorded burn or a ground-ending predicted fall at the
+        /// launch planet after the ship's exit (the advance is repaid by then), or the ship itself
+        /// back there.</summary>
+        internal const string ReasonLaunchDataAfterExit = "launch-data-after-exit";
+        /// <summary>A recording of the mission holds launch-side data drawn neither on an orbit nor on
+        /// the ground (a Relative section with no body-fixed cover, an unrecorded coast).</summary>
+        internal const string ReasonPieceNotTurnable = OrbitArrivalTurn.ReasonPieceNotTurnable;
+        /// <summary>The same for a dropped stage, or one not drawn on this unit's clock.</summary>
+        internal const string ReasonDebrisNotTurnable = OrbitArrivalTurn.ReasonDebrisNotTurnable;
+        /// <summary>A member or dropped stage falls on past the loop's span: its separate falling
+        /// copies need uniform cycles, which the launch hold ends.</summary>
+        internal const string ReasonFallPastSpan = "fall-past-span";
+
+        /// <summary>The longest launch-planet day a departure turns on (Kerbin 21,549 s, Duna 65,518 s
+        /// and Eve 80,500 s pass, Moho's 1,210,000 s does not): the ghost waits up to one day at the
+        /// SOI edge.</summary>
+        internal const double MaxLaunchDaySeconds = 100000.0;
+
+        /// <summary>How far an orbit segment's end may sit from the recorded SOI exit and still carry
+        /// the exit state, and the slack on "before / after the exit".</summary>
+        internal const double ExitSlackSeconds = 1.0;
+
+        // ---- the switch and the window decline that needs no solve ----
+        /// <summary>The first copy has less than one launch-planet day between the recorded flight's
+        /// end and its nominal start, so its early launch could be cut short
+        /// (<see cref="GhostPlaybackLogic.ComputeFirstInstanceLaunchAdvanceSeconds"/>) under a full
+        /// turn: the climb would leave the pad beside the turned orbit.</summary>
+        internal const string ReasonNoRoomBeforeFirst = "no-room-before-first";
+
+        /// <summary>Off until the drawing turns with the clock
+        /// (plan-reaim-departure-restitch.md, P5): no unit's launch moves and no solve reads the
+        /// stamp.</summary>
+        internal const bool DepartureTurnSwitch = false;
+
+        /// <summary>Test-only: turns the departure turn on.</summary>
+        internal static bool SwitchOnForTesting;
+
+        internal static bool IsSwitchOn => DepartureTurnSwitch || SwitchOnForTesting;
+
+        /// <summary>
+        /// True when the first copy's early launch always fits: a whole launch-planet day between
+        /// <paramref name="spanEndUT"/> and <paramref name="phaseAnchorUT"/>, since an advance is
+        /// under one day. Pure.
+        /// </summary>
+        internal static bool FirstCopyHasRoom(double phaseAnchorUT, double spanEndUT, double launchDaySeconds)
+            => phaseAnchorUT - spanEndUT >= Math.Abs(launchDaySeconds);
+
+        /// <summary>
+        /// Why window <paramref name="window"/> keeps today's departure before any solve, null when
+        /// it may turn: the unit's own decline, or no room before the first copy. Pure.
+        /// </summary>
+        internal static string DeclineWindowBeforeSolve(ReaimMissionPlan plan, long window)
+        {
+            if (!plan.DepartureTurnEligible)
+                return plan.DepartureTurnDecline ?? "not-decided";
+            return window == 0 && plan.DepartureTurnNoRoomBeforeFirst ? ReasonNoRoomBeforeFirst : null;
+        }
+
+        internal struct EligibilityInputs
+        {
+            public string LaunchBody;
+            /// <summary>The body the MISSION starts on. The plan's own launch body is the transfer
+            /// member's, which reads the planet for a moon launch that parks there first.</summary>
+            public string MissionLaunchBody;
+            public string CommonAncestor;
+            public double RecordedSoiExitUT;
+            public double RecordedArrivalUT;
+            /// <summary>The loop span's start: data and docks before it are not replayed.</summary>
+            public double SpanStartUT;
+            public bool DepartedFromHeliocentricPark;
+            public double LaunchDaySeconds;
+            /// <summary>The constraint extraction, or a supply route's origin, names a station at the
+            /// launch planet.</summary>
+            public bool HasLaunchStation;
+            /// <summary>A member or loop rider is drawn past the timing span.</summary>
+            public bool FallsPastSpan;
+            public Recording TransferMember;
+            public IReadOnlyList<Recording> Members;
+            public IReadOnlyList<Recording> LoopRiders;
+            /// <summary>Committed indices of the members (a rider rides this unit's clock when its
+            /// loop-sync parent is one).</summary>
+            public IReadOnlyCollection<int> MemberIndices;
+            /// <summary>The mission tree's branch points (docks and undocks are read from here).</summary>
+            public IReadOnlyList<BranchPoint> BranchPoints;
+            public Func<string, string> ReferenceBodyOf;
+        }
+
+        internal static string DecideEligibility(in EligibilityInputs i) => DecideEligibility(i, out _);
+
+        /// <summary>
+        /// Null when the unit's departures may turn, else the first failing reason in the fixed order:
+        /// no transfer member; not about the system root; a solar park; a moon at the launch end; a
+        /// station there; a loop anchor on any member; the launch day; no recorded orbit reaching a
+        /// valid SOI exit; launch-side data the repaid clock would misplace; a recording, then a
+        /// dropped stage, the turn cannot carry; a fall past the span. <paramref name="detail"/> names
+        /// the recording or branch point that declined, for the log. Pure.
+        /// </summary>
+        internal static string DecideEligibility(in EligibilityInputs i, out string detail)
+        {
+            detail = null;
+            Recording tm = i.TransferMember;
+            if (tm == null || string.IsNullOrEmpty(i.LaunchBody))
+                return OrbitArrivalTurn.ReasonNoTransferMember;
+            if (!OrbitArrivalTurn.IsSystemRoot(i.CommonAncestor, i.ReferenceBodyOf))
+                return OrbitArrivalTurn.ReasonNotHeliocentric;
+            if (i.DepartedFromHeliocentricPark)
+                return OrbitArrivalTurn.ReasonSolarPark;
+            if (TouchesLaunchMoon(i, out detail))
+                return ReasonLaunchMoon;
+            if (MeetsLaunchStation(i, out detail))
+                return ReasonLaunchStation;
+            if (i.Members != null)
+            {
+                for (int m = 0; m < i.Members.Count; m++)
+                {
+                    if (i.Members[m] == null || i.Members[m].LoopAnchorVesselId == 0)
+                        continue;
+                    detail = i.Members[m].RecordingId;
+                    return OrbitArrivalTurn.ReasonLoopAnchor;
+                }
+            }
+            double day = Math.Abs(i.LaunchDaySeconds);
+            if (!(day > 0.0) || !(day <= MaxLaunchDaySeconds))
+                return ReasonLaunchDay;
+            if (!HasExitState(i))
+                return ReasonExitState;
+
+            string launch = i.LaunchBody;
+            double exit = i.RecordedSoiExitUT;
+            Func<string, string> refOf = i.ReferenceBodyOf;
+            if (AnyRecording(i, r => HoldsMisplacedDataAfterExit(r, tm, launch, exit, refOf), out detail))
+                return ReasonLaunchDataAfterExit;
+            if (i.Members != null)
+            {
+                for (int m = 0; m < i.Members.Count; m++)
+                {
+                    if (i.Members[m] == null || LaunchSurfacesTurn(i.Members[m], i))
+                        continue;
+                    detail = i.Members[m].RecordingId;
+                    return ReasonPieceNotTurnable;
+                }
+            }
+            if (i.LoopRiders != null)
+            {
+                for (int r = 0; r < i.LoopRiders.Count; r++)
+                {
+                    Recording rider = i.LoopRiders[r];
+                    if (rider == null || !HoldsLaunchOrbitData(rider, i))
+                        continue; // body-fixed only: it turns with the planet by itself
+                    if (OrbitArrivalTurn.RidesUnitClock(rider, i.MemberIndices)
+                        && rider.LoopAnchorVesselId == 0 && LaunchSurfacesTurn(rider, i))
+                        continue;
+                    detail = rider.RecordingId;
+                    return ReasonDebrisNotTurnable;
+                }
+            }
+            return i.FallsPastSpan ? ReasonFallPastSpan : null;
+        }
+
+        private static bool AnyRecording(in EligibilityInputs i, Func<Recording, bool> test, out string id)
+        {
+            foreach (IReadOnlyList<Recording> list in new[] { i.Members, i.LoopRiders })
+            {
+                if (list == null)
+                    continue;
+                for (int k = 0; k < list.Count; k++)
+                {
+                    if (list[k] == null || !test(list[k]))
+                        continue;
+                    id = list[k].RecordingId;
+                    return true;
+                }
+            }
+            id = null;
+            return false;
+        }
+
+        private static bool TouchesLaunchMoon(in EligibilityInputs i, out string detail)
+        {
+            string launch = i.LaunchBody;
+            Func<string, string> refOf = i.ReferenceBodyOf;
+            if (!string.IsNullOrEmpty(i.MissionLaunchBody)
+                && !string.Equals(i.MissionLaunchBody, launch, StringComparison.Ordinal))
+            {
+                detail = "start=" + i.MissionLaunchBody;
+                return true;
+            }
+            if (!OrbitArrivalTurn.IsSystemRoot(refOf != null ? refOf(launch) : null, refOf))
+            {
+                detail = "start=" + launch;
+                return true;
+            }
+            double from = i.SpanStartUT;
+            return AnyRecording(i, r => OrbitArrivalTurn.AnyBodyAfter(r, from,
+                b => OrbitArrivalTurn.IsMoonOf(b, launch, refOf)), out detail);
+        }
+
+        // A station at the launch planet, from the constraint extraction, a dock / undock / foreign
+        // transfer of a member there, or a member recorded against a vessel outside the unit.
+        private static bool MeetsLaunchStation(in EligibilityInputs i, out string detail)
+        {
+            detail = null;
+            if (i.HasLaunchStation)
+                return true;
+            if (i.BranchPoints != null)
+            {
+                for (int b = 0; b < i.BranchPoints.Count; b++)
+                {
+                    BranchPoint bp = i.BranchPoints[b];
+                    if (bp == null || !JoinsAnotherVessel(bp) || !(bp.UT >= i.SpanStartUT - ExitSlackSeconds)
+                        || !IsAtLaunchPlanet(bp, i))
+                        continue;
+                    detail = bp.Type + "@" + bp.Id;
+                    return true;
+                }
+            }
+            if (i.Members == null)
+                return false;
+            for (int m = 0; m < i.Members.Count; m++)
+            {
+                Recording r = i.Members[m];
+                if (r?.TrackSections == null || !string.IsNullOrEmpty(r.ParentAnchorRecordingId))
+                    continue;
+                for (int t = 0; t < r.TrackSections.Count; t++)
+                {
+                    TrackSection sec = r.TrackSections[t];
+                    if (sec.referenceFrame != ReferenceFrame.Relative || !(sec.endUT > i.SpanStartUT)
+                        || !SectionIsAt(sec, i.LaunchBody, i.ReferenceBodyOf)
+                        || OrbitArrivalTurn.FindRecordingById(sec.anchorRecordingId, i.Members, i.LoopRiders) != null)
+                        continue;
+                    detail = r.RecordingId;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // A dock's partner recorded in the mission's own tree is no proof that it is not a station
+        // (a depot joins the tree as a background member), so every dock and undock counts. A board
+        // with one parent boards a vessel the tree does not hold.
+        private static bool JoinsAnotherVessel(BranchPoint bp)
+        {
+            switch (bp.Type)
+            {
+                case BranchPointType.Dock:
+                case BranchPointType.Undock:
+                case BranchPointType.InventoryTransfer:
+                    return true;
+                case BranchPointType.Board:
+                    return bp.ParentRecordingIds == null || bp.ParentRecordingIds.Count < 2;
+                default:
+                    return false;
+            }
+        }
+
+        // True when a unit member of the branch point has orbit or section data at the launch planet
+        // at its UT.
+        private static bool IsAtLaunchPlanet(BranchPoint bp, in EligibilityInputs i)
+        {
+            foreach (List<string> ids in new[] { bp.ParentRecordingIds, bp.ChildRecordingIds })
+            {
+                if (ids == null)
+                    continue;
+                for (int k = 0; k < ids.Count; k++)
+                {
+                    Recording r = OrbitArrivalTurn.FindRecordingById(ids[k], i.Members, null);
+                    if (r == null)
+                        continue;
+                    double lo = bp.UT - ExitSlackSeconds, hi = bp.UT + ExitSlackSeconds;
+                    if (r.OrbitSegments != null)
+                        for (int s = 0; s < r.OrbitSegments.Count; s++)
+                            if (r.OrbitSegments[s].startUT <= hi && r.OrbitSegments[s].endUT >= lo
+                                && OrbitArrivalTurn.InDestinationSystem(r.OrbitSegments[s].bodyName, i.LaunchBody, i.ReferenceBodyOf))
+                                return true;
+                    if (r.TrackSections != null)
+                        for (int t = 0; t < r.TrackSections.Count; t++)
+                            if (r.TrackSections[t].startUT <= hi && r.TrackSections[t].endUT >= lo
+                                && SectionIsAt(r.TrackSections[t], i.LaunchBody, i.ReferenceBodyOf))
+                                return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool SectionIsAt(TrackSection sec, string body, Func<string, string> refOf)
+        {
+            string at = sec.frames != null && sec.frames.Count > 0 ? sec.frames[0].bodyName
+                : sec.bodyFixedFrames != null && sec.bodyFixedFrames.Count > 0 ? sec.bodyFixedFrames[0].bodyName
+                : sec.checkpoints != null && sec.checkpoints.Count > 0 ? sec.checkpoints[0].bodyName
+                : null;
+            return OrbitArrivalTurn.InDestinationSystem(at, body, refOf);
+        }
+
+        private static bool HasExitState(in EligibilityInputs i)
+        {
+            double exit = i.RecordedSoiExitUT;
+            if (double.IsNaN(exit) || double.IsInfinity(exit)
+                || !(exit > i.SpanStartUT) || !(exit < i.RecordedArrivalUT))
+                return false;
+            List<OrbitSegment> segs = i.TransferMember.OrbitSegments;
+            for (int s = 0; segs != null && s < segs.Count; s++)
+            {
+                if (!segs[s].isPredicted && segs[s].startUT < exit
+                    && Math.Abs(segs[s].endUT - exit) <= ExitSlackSeconds
+                    && string.Equals(segs[s].bodyName, i.LaunchBody, StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
+        }
+
+        // Launch-planet data after the ship's exit that the repaid clock leaves psiD off the turned
+        // orbits: body-fixed points of any vessel, a predicted fall the playback turns with the planet
+        // (owner ruling R4b), and, for the ship's own line, any data at all (it came back).
+        private static bool HoldsMisplacedDataAfterExit(Recording r, Recording tm, string launch, double exit,
+            Func<string, string> refOf)
+        {
+            double after = exit + ExitSlackSeconds;
+            if ((ReferenceEquals(r, tm) || OrbitArrivalTurn.IsSameVesselLine(tm, r)) && r.OrbitSegments != null)
+            {
+                for (int s = 0; s < r.OrbitSegments.Count; s++)
+                    if (r.OrbitSegments[s].endUT > after
+                        && OrbitArrivalTurn.InDestinationSystem(r.OrbitSegments[s].bodyName, launch, refOf))
+                        return true;
+            }
+            if (OrbitArrivalTurn.HasGroundEndingPredictedTailAfter(r, after)
+                && OrbitArrivalTurn.InDestinationSystem(r.OrbitSegments[r.OrbitSegments.Count - 1].bodyName, launch, refOf))
+                return true;
+            if (r.TrackSections == null || r.TrackSections.Count == 0)
+                return OrbitArrivalTurn.AnyPointAfter(r.Points, exit,
+                    b => OrbitArrivalTurn.InDestinationSystem(b, launch, refOf));
+            for (int t = 0; t < r.TrackSections.Count; t++)
+            {
+                TrackSection sec = r.TrackSections[t];
+                if (sec.endUT > after && sec.referenceFrame != ReferenceFrame.OrbitalCheckpoint
+                    && SectionIsAt(sec, launch, refOf))
+                    return true;
+            }
+            return false;
+        }
+
+        // Every launch-side surface of r is an orbit (the turn's LAN) or body-fixed (the planet).
+        private static bool LaunchSurfacesTurn(Recording r, in EligibilityInputs i)
+        {
+            if (r.TrackSections == null)
+                return true;
+            for (int t = 0; t < r.TrackSections.Count; t++)
+            {
+                TrackSection sec = r.TrackSections[t];
+                if (sec.referenceFrame == ReferenceFrame.Relative && sec.endUT > i.SpanStartUT
+                    && SectionIsAt(sec, i.LaunchBody, i.ReferenceBodyOf)
+                    && !OrbitArrivalTurn.RelativeSectionIsBodyFixed(sec, r, i.Members, i.LoopRiders))
+                    return false;
+            }
+            return !OrbitArrivalTurn.HasUnrecordedCoastAfter(r, i.LaunchBody, i.SpanStartUT, i.ReferenceBodyOf);
+        }
+
+        // Anything of r at the launch planet the planet itself does not carry: an orbit, or a surface
+        // LaunchSurfacesTurn refuses.
+        private static bool HoldsLaunchOrbitData(Recording r, in EligibilityInputs i)
+        {
+            if (r.OrbitSegments != null)
+                for (int s = 0; s < r.OrbitSegments.Count; s++)
+                    if (r.OrbitSegments[s].endUT > i.SpanStartUT
+                        && OrbitArrivalTurn.InDestinationSystem(r.OrbitSegments[s].bodyName, i.LaunchBody, i.ReferenceBodyOf))
+                        return true;
+            if (r.TrackSections != null)
+                for (int t = 0; t < r.TrackSections.Count; t++)
+                    if (r.TrackSections[t].endUT > i.SpanStartUT
+                        && r.TrackSections[t].referenceFrame == ReferenceFrame.OrbitalCheckpoint
+                        && SectionIsAt(r.TrackSections[t], i.LaunchBody, i.ReferenceBodyOf))
+                        return true;
+            return !LaunchSurfacesTurn(r, i);
+        }
+    }
+}
