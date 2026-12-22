@@ -5024,6 +5024,8 @@ blank the parts this install lacks, attach. `RaceWorld/RivalRelativeSections.cs`
   orbit may not lie beyond 1e18 m at the times it is asked for. It covers the
   file's segments, its checkpoints and the header's terminal orbit; the header loader (R3W-03) asks it
   about the same terminal orbit.
+- **Known edge, not handled:** a craft at rest within about 260 m of a pole of Kerbin has an eccentricity
+  within 1e-9 of 1, so a flight that stored an orbit there is refused. No committed recording has one.
 - **Numbers in the ghost file.** Only the values the ghost is placed or shaped by are looked at
   (`DropBadPlaces`), so a ship named Infinity or 1e20 plays.
 - **Text limits.** Stock's `ConfigNode` parser overflows the stack on deep nesting and takes minutes over a

@@ -619,6 +619,48 @@ namespace Parsek.Tests
             Assert.Equal(RivalFlightLoader.ReasonTooMuchWork, RefusalOf(rec));
         }
 
+        // The coverage rule looks for the samples of a section that has none in the flat list: asked about
+        // each of these, it would copy the list of 100,000 points 1,400 times.
+        [Fact]
+        public void SectionsWithoutSamples_DoNotSendTheRuleThroughTheFlatList()
+        {
+            TrackSection[] sections = Enumerable.Range(0, 700).Select(i => Flown(T0, T0)).ToArray();
+            for (int i = 0; i < sections.Length; i++)
+            {
+                sections[i].referenceFrame = ReferenceFrame.OrbitalCheckpoint;
+                sections[i].startUT = i == 0 ? T0 : T0 + i * 20;
+                sections[i].endUT = i == 0 ? T0 + 25000 : T0 + i * 20 + 5;
+                sections[i].frames = new List<TrajectoryPoint>();
+            }
+            Recording rec = Recorded(2, sections);
+            rec.Points = Enumerable.Range(0, 100000).Select(i => At(T0 + i * 0.25)).ToList();
+            Write(rec);
+            RivalFlight piece = FlightFor(rec, parentAnchored: true);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Assert.True(Load(piece, out string reason), reason);
+            Assert.InRange(clock.Elapsed.TotalSeconds, 0.0, 5.0);
+            Assert.False(piece.IsNotDrawnAt(T0 + 12.0));
+
+            for (int i = 0; i < sections.Length; i++)
+                sections[i].referenceFrame = ReferenceFrame.Relative;
+            rec.TrackSections = sections.ToList();
+            Write(rec);
+            Assert.False(Load(FlightFor(rec, parentAnchored: true), out reason));
+            Assert.Equal(RivalFlightLoader.ReasonTooMuchWork, reason);
+        }
+
+        // The end of a stretch is computed from the last samples, and these two lie 4 microseconds apart.
+        [Fact]
+        public void AComputedEndNothingCanBePlacedAt_IsNotDrawnInstead()
+        {
+            TrackSection beside = Beside(T0, T0 + 1.5, 2);
+            beside.bodyFixedFrames = new List<TrajectoryPoint> { At(T0), At(T0 + 1), At(T0 + 1 + 4e-6, 9e17) };
+            RivalFlight flight = Loaded(Recorded(2, beside));
+            Assert.All(flight.TrackSections.SelectMany(s => s.frames).Concat(flight.Points),
+                p => Assert.InRange(Math.Abs(p.altitude), 0.0, RivalFlightLoader.MaxAbsNumber));
+            Assert.True(flight.IsNotDrawnAt(T0 + 1.25));
+        }
+
         // Sections that overlap, share edges, end before they start, or hold two samples of one time.
         [Fact]
         public void ThePlacedPoints_AreWhatTheDispatchAnswersOverAllSections()

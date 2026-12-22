@@ -443,7 +443,6 @@ namespace Parsek
             var edges = new List<double> { flight.StartUT, flight.EndUT };
             long perQuestion = decoded.OrbitSegments.Count * SegmentUnitsPerQuestion
                 + decoded.TrackSections.Count * SectionUnitsPerQuestion;
-            bool looksInFlatList = false;
             AddEnds(edges, decoded.Points);
             for (int i = 0; i < decoded.OrbitSegments.Count; i++)
             {
@@ -457,11 +456,7 @@ namespace Parsek
                 edges.Add(section.endUT);
                 AddEnds(edges, section.frames);
                 AddEnds(edges, section.bodyFixedFrames);
-                // The rule looks for the samples of a section without any in the flat list.
-                looksInFlatList |= section.referenceFrame == ReferenceFrame.Relative && Count(section.frames) == 0;
             }
-            if (looksInFlatList)
-                perQuestion += decoded.Points.Count * FlatPointUnitsPerQuestion;
             edges.Sort();
             for (int i = 0; i + 1 < edges.Count; i++)
             {
@@ -470,8 +465,16 @@ namespace Parsek
                 // The rule's own tolerance around an edge.
                 if (endUT - startUT <= 4e-6)
                     continue;
+                double middle = startUT + (endUT - startUT) * 0.5;
                 budget.Charge(perQuestion);
-                if (!IsUncovered(asOwn, startUT + (endUT - startUT) * 0.5))
+                // The rule looks for the samples of a section that has none in the flat list, for any
+                // section, though it hides nothing in one that is not Relative: such a one is not asked about.
+                int at = TrajectoryMath.FindTrackSectionForUT(decoded.TrackSections, middle);
+                if (at >= 0 && decoded.TrackSections[at].referenceFrame != ReferenceFrame.Relative)
+                    continue;
+                if (at >= 0 && Count(decoded.TrackSections[at].frames) == 0)
+                    budget.Charge(decoded.Points.Count * FlatPointUnitsPerQuestion);
+                if (!IsUncovered(asOwn, middle))
                     continue;
                 int last = notDrawn.Count - 1;
                 if (last >= 0 && notDrawn[last].EndUT == startUT)
