@@ -96,6 +96,13 @@ id = "FW-31-far-watch-w-mission-copies"
 # RE-PINNED 2026-12-22 (todo OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP): the last two required
 # patterns read the map spine's log (tag MapRender, verbose, about once in 2 s per ghost and 5 s
 # for the summary). A copy on the head's clock would read driveUT == headUT. Refly owed.
+# WITHOUT THE PROBE (2026-12-22): flight `2026-12-22_0427` INVALID(driver-verdict-mismatch), the
+# second W refused `not-watching`. Kerbal X Probe (pid 2614652043) flies 16 m beside Kerbal X, so the
+# recording is Relative to it, and since the lone-station schedule (PR #3349, owner ruling Q6: a
+# looped mission that meets one station is timed to that station) the loop is locked to it:
+# `lone station schedule: station=2614652043 period=1956.91s`, cadence 1956.9 for the asked 490,
+# `overlaps=no`. The Probe is taken out before the load, as in FW-37, so the recording is Absolute
+# and the mission has no constraint again.
 # GUESSED (the next flight confirms): the dish's retract animation length (a few seconds;
 # the recording stops 12 s after the press, and the span pin admits an end anywhere in
 # 1200-1229, so a short animation that leaves a 1-2 s trim still passes), the cycle numbers
@@ -124,6 +131,12 @@ tags = ["FW-31", "far-watch", "loop-playback", "watch-mode", "kerbin", "pending-
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
 injectedRecordings = "none"
 craft              = []
+
+# Kerbal X Probe, 16 m beside Kerbal X: with it in the world the mission is timed to it as a
+# station and never overlaps (see WITHOUT THE PROBE above).
+[[fixture.liveState]]
+pid    = 2614652043
+remove = true
 
 [driver]
 kind = "seam"
