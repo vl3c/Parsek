@@ -340,7 +340,7 @@ namespace Parsek
                         $"Watch cycle bridge rebound to the rebuilt ghost: rec=#{watchedRecordingIndex} " +
                         $"id={watchedRecordingId ?? "null"} cycle={watchedOverlapCycleIndex} " +
                         $"target='{flightCamera.Target?.name ?? "null"}' " +
-                        $"cameraOn={flightCamera.gameObject.activeInHierarchy}");
+                        $"cameraOn={IsCameraPivotOn(flightCamera)}");
                     DestroyWatchCycleBridgeAnchor();
                     return;
 

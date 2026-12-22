@@ -49,8 +49,21 @@ namespace Parsek
             ParsekLog.InfoRateLimited("CameraFollow",
                 "hidden-ghost-bridge:" + watchedRecordingIndex.ToString(CultureInfo.InvariantCulture) + ":" + context,
                 FormatHiddenGhostBridgeLine(context, watchedRecordingIndex, watchedRecordingId,
-                    target.name, camera.gameObject.activeInHierarchy),
+                    target.name, IsCameraPivotOn(camera)),
                 2.0);
+        }
+
+        /// <summary>
+        /// The logged <c>cameraOn</c>: the pivot the camera and the listener hang under is active.
+        /// Never the camera's own object: stock switches that off for the map view and moves the
+        /// listener onto the pivot (decompiled CameraManager.SetCameraMap: DisableCamera(false),
+        /// then gameObject.SetActive(false)).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsCameraPivotOn(FlightCamera camera)
+        {
+            Transform pivot = camera.transform.parent;
+            return pivot != null && pivot.gameObject.activeInHierarchy;
         }
 
         /// <summary>True when the camera may ride this ghost: it has a pivot and is shown.</summary>
