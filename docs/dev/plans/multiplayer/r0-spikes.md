@@ -669,8 +669,9 @@ Common to every spike task below:
     ground are unchanged, a rocket on a copy does not count as at the KSC, and removing the copies
     restores the ground bit for bit.
   - **The 150 ground heights are the same to the last bit** in every process and on both installs
-    (digest `A36747401BD1EB76`), so R2-03 clones the stock ground patch. No mirrored patch appears
-    on the far side of Kerbin.
+    (digest `A36747401BD1EB76`), so R2-03 clones the stock ground patch. No mirrored patch was
+    seen on the far side of Kerbin, but the look was at the wrong point: a height query does find one
+    (R2-03, as built).
   - Recovery on a copy pays by the distance to the real KSC (0.107 at site 1).
   - **The one visible flaw:** the grass plates under the buildings are pale yellow-green with hard
     edges against the darker natural grass, strongest at site 1. Recolouring them is polish (R2-16).

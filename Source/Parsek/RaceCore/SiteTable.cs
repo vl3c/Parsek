@@ -12,14 +12,18 @@ namespace Parsek
     {
         internal const double StockCentreLatitude = -0.074;
         internal const double StockCentreLongitude = -74.64;
+        internal const double StockGroundHeightMeters = 66.0;
 
-        /// <summary>PROVISIONAL: stock's Runway27 spawn point (RACE-0's reading, longitude
-        /// -74.4927) moved out by the 0.0055 degrees the west threshold lies outside the Runway
-        /// spawn point. Spike S4a's footprint dump has the measured strip.</summary>
-        internal const double StockRunwayEndLatitude = -0.0502;
-        internal const double StockRunwayEndLongitude = -74.4872;
+        /// <summary>The two ends of the runway's own surface, measured in the game (spike S4a). Its
+        /// west end lies some 100 m outside the threshold that <see cref="HomeSpaceCenter"/>
+        /// names.</summary>
+        internal const double StockRunwayWestLatitude = -0.0485;
+        internal const double StockRunwayWestLongitude = -74.7395;
+        internal const double StockRunwayEastLatitude = -0.0503;
+        internal const double StockRunwayEastLongitude = -74.4774;
 
-        /// <summary>PROVISIONAL, as the runway end.</summary>
+        /// <summary>Half the paved strip, an estimate; the solid surface around it is 190 m
+        /// wide.</summary>
         internal const double RunwayHalfWidthMeters = 35.0;
 
         internal const double PadAreaRadiusMeters = 100.0;
@@ -34,14 +38,17 @@ namespace Parsek
         /// <summary>The natural ground height the site is flattened at.</summary>
         internal readonly double GroundHeightMeters;
 
+        /// <summary>The turn about Kerbin's axis, degrees east, and the rise that take the stock KSC
+        /// here; see <see cref="SitePlacementMath"/>.</summary>
+        internal readonly double LongitudeShift;
+        internal readonly double HeightAboveStockMeters;
+
         internal readonly double PadLatitude;
         internal readonly double PadLongitude;
 
-        /// <summary>The runway's west threshold, and its east end.</summary>
+        /// <summary>The runway's west threshold, where stock sets a plane down.</summary>
         internal readonly double RunwayThresholdLatitude;
         internal readonly double RunwayThresholdLongitude;
-        internal readonly double RunwayEndLatitude;
-        internal readonly double RunwayEndLongitude;
 
         /// <summary>The pad circle and the runway strip, each with its margin (design 7.3); the
         /// only definition of a race's launch areas. Test with
@@ -50,22 +57,22 @@ namespace Parsek
 
         internal SiteRow(int slot, double centreLongitude, double groundHeightMeters)
         {
-            double shift = centreLongitude - StockCentreLongitude;
+            double shift = LaunchAreaGeometry.WrappedDeltaLongitudeDegrees(centreLongitude, StockCentreLongitude);
             Slot = slot;
             CentreLatitude = StockCentreLatitude;
             CentreLongitude = centreLongitude;
             GroundHeightMeters = groundHeightMeters;
+            LongitudeShift = shift;
+            HeightAboveStockMeters = groundHeightMeters - StockGroundHeightMeters;
             PadLatitude = HomeSpaceCenter.StockPadLatitude;
             PadLongitude = Shifted(HomeSpaceCenter.StockPadLongitude, shift);
             RunwayThresholdLatitude = HomeSpaceCenter.StockRunwayThresholdLatitude;
             RunwayThresholdLongitude = Shifted(HomeSpaceCenter.StockRunwayThresholdLongitude, shift);
-            RunwayEndLatitude = StockRunwayEndLatitude;
-            RunwayEndLongitude = Shifted(StockRunwayEndLongitude, shift);
             LaunchAreas = new[]
             {
                 LaunchArea.Circle(PadLatitude, PadLongitude, PadAreaRadiusMeters),
-                LaunchArea.Strip(RunwayThresholdLatitude, RunwayThresholdLongitude,
-                    RunwayEndLatitude, RunwayEndLongitude,
+                LaunchArea.Strip(StockRunwayWestLatitude, Shifted(StockRunwayWestLongitude, shift),
+                    StockRunwayEastLatitude, Shifted(StockRunwayEastLongitude, shift),
                     RunwayHalfWidthMeters, RunwayAreaMarginMeters),
             };
         }
@@ -88,7 +95,7 @@ namespace Parsek
         /// </summary>
         private static readonly SiteRow[] KerbinEquator1 =
         {
-            new SiteRow(0, SiteRow.StockCentreLongitude, 66.0),
+            new SiteRow(0, SiteRow.StockCentreLongitude, SiteRow.StockGroundHeightMeters),
             new SiteRow(1, 106.7, 135.0),
             new SiteRow(2, 18.8, 520.0),
             new SiteRow(3, -162.3, 676.0),

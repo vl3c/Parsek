@@ -32,8 +32,8 @@
 #
 # The two writes design 15.4 names, reserved for the tasks that write them. Each allow line
 # lands with its file (a line naming a file that does not exist yet would be stale):
-#   R2-03:  allow Source/Parsek/RaceWorld/RaceSites.cs PQSCity the stock space center objects moved to the race site (design 15.4)
-#           allow Source/Parsek/RaceWorld/RaceSites.cs SpaceCenter the same, the space center's cached position
+#   R2-04:  allow Source/Parsek/RaceWorld/RaceSitesWorld.Move.cs PQSCity the stock space center objects moved to the race site (design 15.4)
+#           allow Source/Parsek/RaceWorld/RaceSitesWorld.Move.cs SpaceCenter the same, the space center's cached position
 #   R5-11:  allow Source/Parsek/RaceWorld/RaceLooks.cs .suit the suit of the player's OWN kerbals, stock roster field, cosmetic (design 15.4)
 # Not a design 15.4 write but expected: R1-10's Controllers/ParsekRaceSetup.cs creates the race
 # save (adds the race scenario proto, saves persistent.sfs); it adds its own allow lines with

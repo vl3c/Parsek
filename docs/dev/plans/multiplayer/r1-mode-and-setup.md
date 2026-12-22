@@ -711,7 +711,7 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     `GamePersistence`, `ScenarioRunner`, `ProtoScenarioModule` and a `.OnSave` member call (a
     scenario module's own `override void OnSave` has no dot, so R1-03's `ParsekRaceScenario`
     passes), and the stock state of the two design writes (`KerbalRoster`, `.suit`, `PQSCity`,
-    `SpaceCenter`), so the allow lines the header reserves for R2-03 (`RaceSites.cs`) and R5-11
+    `SpaceCenter`), so the allow lines the header reserves for R2-04 (`RaceSitesWorld.Move.cs`) and R5-11
     (`RaceLooks.cs`) carry weight. `Controllers/ParsekRace*.cs` is scanned by this gate too (the
     plan's race files; design 15.4 says "the three race modules"): R1-10's `ParsekRaceSetup`,
     which adds the race proto and saves the created game, adds its own allow lines with that

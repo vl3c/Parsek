@@ -16,18 +16,22 @@ namespace Parsek.Tests
     {
         private const string Table = RaceFormat.SiteTableKerbinEquator1;
         private readonly List<string> logLines = new List<string>();
+        private readonly FakeRaceSitesWorld kerbin = new FakeRaceSitesWorld();
 
         public RaceSitesTests()
         {
             ParsekLog.ResetTestOverrides();
             ParsekGameModeGate.ResetForTesting();
+            RaceSites.WorldForTesting = kerbin;
             BackToStock();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
         }
 
         public void Dispose()
         {
+            kerbin.Fails = null;
             BackToStock();
+            RaceSites.WorldForTesting = null;
             ParsekGameModeGate.ResetForTesting();
             ParsekLog.ResetTestOverrides();
         }
@@ -89,18 +93,50 @@ namespace Parsek.Tests
             game.SeamLoad(SinglePlayer);
             Assert.Equal(new[]
             {
-                "Reconcile: scene=SPACECENTER applied=stock wanted=kerbin-equator-1/2 action=Apply executed=False",
+                "Reconcile: scene=SPACECENTER applied=stock wanted=kerbin-equator-1/2 action=Apply",
                 "Reconcile: scene=FLIGHT applied=kerbin-equator-1/2 wanted=kerbin-equator-1/2 action=Nothing",
-                "Reconcile: scene=MAINMENU applied=kerbin-equator-1/2 wanted=stock action=Restore executed=False",
-                "Reconcile: scene=SPACECENTER applied=stock wanted=kerbin-equator-1/1 action=Apply executed=False",
-                "Reconcile: scene=SPACECENTER applied=kerbin-equator-1/1 wanted=kerbin-equator-1/2 action=RestoreThenApply executed=False",
-                "Reconcile: scene=SPACECENTER applied=kerbin-equator-1/2 wanted=stock action=Restore executed=False",
-            }, SitesLines().Select(l => l.Substring(l.IndexOf("Reconcile:", StringComparison.Ordinal))).ToArray());
+                "Reconcile: scene=MAINMENU applied=kerbin-equator-1/2 wanted=stock action=Restore",
+                "Reconcile: scene=SPACECENTER applied=stock wanted=kerbin-equator-1/1 action=Apply",
+                "Reconcile: scene=SPACECENTER applied=kerbin-equator-1/1 wanted=kerbin-equator-1/2 action=RestoreThenApply",
+                "Reconcile: scene=SPACECENTER applied=kerbin-equator-1/2 wanted=stock action=Restore",
+            }, SitesLines().Where(l => l.Contains("Reconcile:")).Select(l => l.Substring(l.IndexOf("Reconcile:", StringComparison.Ordinal))).ToArray());
             Assert.All(SitesLines(), l => Assert.Contains("[INFO]", l));
         }
 
         [Fact]
-        public void ASinglePlayerSession_LogsNothing()
+        public void EachChangeIsLoggedOnce_WithWhereTheHomeSiteIs()
+        {
+            var game = new Session();
+            game.Resume(RaceSlot2);
+            game.Launch();
+            game.SeamLoad(RaceSlot1);
+            game.MainMenu();
+            string[] done = SitesLines().Where(l => l.Contains("Sites ")).ToArray();
+            Assert.Equal(3, done.Length);
+            Assert.Contains("[INFO][RaceSites] Sites applied: table=kerbin-equator-1 home=2 lat=-0.0740 lon=18.8000 height=520.0 ms=", done[0]);
+            Assert.Contains("Sites applied: table=kerbin-equator-1 home=1 lat=-0.0740 lon=106.7000 height=135.0 ms=", done[1]);
+            Assert.Contains("Sites restored to stock: scene=MAINMENU ms=", done[2]);
+        }
+
+        /// <summary>Kerbin that cannot take the sites stays stock, says why, and is asked again at
+        /// the next scene request.</summary>
+        [Fact]
+        public void AFailedApply_LeavesStockKerbin_AndIsTriedAgain()
+        {
+            var game = new Session();
+            kerbin.Fails = "add-ground";
+            game.Resume(RaceSlot2);
+            Assert.Contains(SitesLines(), l => l.Contains("[WARN]")
+                && l.Contains("Sites apply failed at step=add-ground: refused add-ground; standing=stock"));
+            Assert.Empty(kerbin.Ground);
+            kerbin.Fails = null;
+            game.Launch();
+            AssertSites(RaceSlot2, "the next scene");
+            Assert.Equal(new[] { 1, 2, 3 }, kerbin.Ground);
+        }
+
+        [Fact]
+        public void ASinglePlayerSession_LogsNothing_AndTouchesNothing()
         {
             var game = new Session();
             foreach (Save save in new[] { SinglePlayer, SinglePlayerInert, Mission })
@@ -111,6 +147,7 @@ namespace Parsek.Tests
                 game.MainMenu();
             }
             Assert.Empty(SitesLines());
+            Assert.Empty(kerbin.Steps);
         }
 
         // ------------------------------------------------------------------ every way in
@@ -179,6 +216,7 @@ namespace Parsek.Tests
             game.Go(GameScenes.EDITOR);
             AssertSites(SinglePlayer, "the scene after it");
             Assert.Empty(SitesLines());
+            Assert.Empty(kerbin.Steps);
         }
 
         /// <summary>The net under the model: a scene built for the wrong game is warned about once,
@@ -227,7 +265,7 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("corrected after load"));
         }
 
-        private static void AssertSites(Save save, string where)
+        private void AssertSites(Save save, string where)
         {
             SitesState expected = save == null || save.Slot < 0 ? SitesState.Stock : new SitesState(Table, save.Slot);
             SitesDecision standing = RaceSites.Reconcile(expected, "assert");

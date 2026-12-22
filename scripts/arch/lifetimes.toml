@@ -1340,6 +1340,8 @@ name = "Parsek.RaceSites"
 reason = "Kerbin's objects outlive a save, so what a race changed on them does too"
 [type.fields]
 applied = "process: the sites that stand; reconciled with the entered game's race mark at every scene request, the main menu included"
+LiveWorld = "process: the one hand on Kerbin's objects; it holds the race's own objects while they stand and none after a restore"
+WorldForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.RaceFreeze"
