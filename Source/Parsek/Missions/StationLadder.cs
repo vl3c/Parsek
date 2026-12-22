@@ -63,18 +63,28 @@ namespace Parsek
     /// The coast rung 2 changes the laps of: the ship's last on-rails coast of at least one whole
     /// lap that ends before the destination dock. A run flies <c>RecordedLaps + n</c> whole laps
     /// of it, n in [<see cref="MinExtraLaps"/>, <see cref="MaxExtraLaps"/>] (at least one lap is
-    /// kept), and lasts <c>n * PeriodSeconds</c> longer; no burn changes.
+    /// kept), and lasts <c>n * PeriodSeconds</c> longer; no burn changes. The second form, a
+    /// coast under one lap (<see cref="FromDirect"/>), only ever flies more laps.
     /// </summary>
-    internal sealed class StationLadderCoast
+    internal sealed partial class StationLadderCoast
     {
         public double StartUT;
         public double EndUT;
         public double PeriodSeconds;
+        /// <summary>Whole laps recorded; 0 on a direct hop's coast.</summary>
         public long RecordedLaps;
+        /// <summary>Where the recorded clock waits while a direct hop's extra laps are flown
+        /// (<see cref="FromDirect"/>); NaN on a coast with whole recorded laps, whose last one is
+        /// repeated instead.</summary>
+        public double HoldUT = double.NaN;
         /// <summary>The recorded run's length (the spacing after a run with extra laps).</summary>
         public double SpanSeconds;
 
-        public long MinExtraLaps => 1 - RecordedLaps;
+        /// <summary>True on a direct hop's coast (<see cref="HoldUT"/>).</summary>
+        public bool HoldsClock => !double.IsNaN(HoldUT);
+
+        // With no whole lap recorded there is none to leave out.
+        public long MinExtraLaps => RecordedLaps >= 1 ? 1 - RecordedLaps : 0;
         public long MaxExtraLaps => StationLadder.MaxExtraLaps;
 
         /// <summary>
@@ -111,7 +121,8 @@ namespace Parsek
             var ic = CultureInfo.InvariantCulture;
             return StartUT.ToString("F2", ic) + ".." + EndUT.ToString("F2", ic)
                 + " lap=" + PeriodSeconds.ToString("F2", ic) + "s recorded=" + RecordedLaps.ToString(ic)
-                + " extra=" + MinExtraLaps.ToString(ic) + ".." + MaxExtraLaps.ToString(ic);
+                + " extra=" + MinExtraLaps.ToString(ic) + ".." + MaxExtraLaps.ToString(ic)
+                + (HoldsClock ? " hold=" + HoldUT.ToString("F2", ic) : "");
         }
     }
 
@@ -134,6 +145,8 @@ namespace Parsek
         /// only).</summary>
         public StationLadderCoast Coast;
         public double CapSeconds;
+        /// <summary>Which of several good launches a run takes.</summary>
+        public LadderLaunchRule Rule;
         public string Tag;
 
         /// <summary>The start station's grid origin: launch k of rung 1 is at
@@ -203,8 +216,68 @@ namespace Parsek
         public LadderLaunchSource Source;
     }
 
+    /// <summary>Which launch wins when several meet every strict station (rungs 1 and 2).</summary>
+    internal enum LadderLaunchRule : byte
+    {
+        /// <summary>The earliest launch, then the fewest changed laps (owner ruling R-2).</summary>
+        EarliestLaunch = 0,
+        /// <summary>The earliest arrival, then as above.</summary>
+        EarliestArrival = 1,
+    }
+
+    /// <summary>One launch that could be taken: its UT, its changed laps and the seconds they
+    /// add to the run.</summary>
+    internal struct LadderCandidate
+    {
+        public double LaunchUT;
+        public long Laps;
+        public double ExtraSeconds;
+    }
+
     internal static class StationLadder
     {
+        /// <summary>The rule every ladder is built with. <see cref="IsPreferred"/> is the one
+        /// place it is read.</summary>
+        internal const LadderLaunchRule LaunchRule = LadderLaunchRule.EarliestLaunch;
+
+        /// <summary>
+        /// Whether a direct hop's coast under one lap may fly extra laps. Off until flight, map,
+        /// Tracking Station and Space Center all place a held ship by its coast lead
+        /// (<see cref="GhostPlaybackLogic.SpanLoopFrame.CoastLeadSeconds"/>): a drawing that does
+        /// not read it freezes the ship for the whole hold.
+        /// </summary>
+        internal const bool DirectHopLapsEnabled = false;
+
+        /// <summary>
+        /// True when launch <paramref name="a"/> is taken over launch <paramref name="b"/> under
+        /// <paramref name="rule"/>; false for equal ones. A total order. Pure.
+        /// </summary>
+        internal static bool IsPreferred(LadderLaunchRule rule, in LadderCandidate a, in LadderCandidate b)
+        {
+            if (rule == LadderLaunchRule.EarliestArrival)
+            {
+                double arrivalA = a.LaunchUT + a.ExtraSeconds, arrivalB = b.LaunchUT + b.ExtraSeconds;
+                if (arrivalA != arrivalB)
+                    return arrivalA < arrivalB;
+            }
+            if (a.LaunchUT != b.LaunchUT)
+                return a.LaunchUT < b.LaunchUT;
+            if (Math.Abs(a.Laps) != Math.Abs(b.Laps))
+                return Math.Abs(a.Laps) < Math.Abs(b.Laps);
+            return a.Laps < b.Laps;
+        }
+
+        /// <summary>
+        /// True when the most extra laps of a coast (<see cref="MaxExtraLaps"/>) move the arrival
+        /// against a station by at least its tolerance: a lap close to the station's own leaves
+        /// it where it was. Pure.
+        /// </summary>
+        internal static bool LapsMoveTheArrival(double lapSeconds, double stationPeriodSeconds, double toleranceSeconds)
+        {
+            double step = Math.Abs(MissionPeriodicity.SignedPhaseWrap(lapSeconds, stationPeriodSeconds));
+            return MaxExtraLaps * step >= toleranceSeconds;
+        }
+
         /// <summary>The lookahead cap of rungs 1 and 2: 2 Kerbin days (2 x 6 h), independent of
         /// the calendar setting (lock plan 4.3; R-1: a lookahead, the run flies at once on rung 4
         /// when no earlier rung has a launch in it).</summary>
@@ -337,6 +410,7 @@ namespace Parsek
                 Strict = strict.ToArray(),
                 Coast = coast,
                 CapSeconds = WaitCapSeconds,
+                Rule = LaunchRule,
                 Tag = string.IsNullOrEmpty(tag) ? "?" : tag,
             };
             return true;

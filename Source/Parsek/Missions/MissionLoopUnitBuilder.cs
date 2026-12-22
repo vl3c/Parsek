@@ -1288,11 +1288,17 @@ namespace Parsek
                     // be the start station's piece the undock left behind) and with the
                     // destination-only extraction (the start station's undock would close the guard
                     // at once).
-                    StationLadderCoast coast = StationLadderCoast.From(
-                        BuildPhasingKnobInput(
-                            committed, memberIndices, FindMemberIndex(committed, memberIndices, dockCarrier),
-                            extraction, spanStartUT, spanEndUT, bodyInfo, mission.Name),
-                        originLock.Candidate.UT);
+                    int carrierIndex = FindMemberIndex(committed, memberIndices, dockCarrier);
+                    StationLadderCoast coast = ChooseLadderCoast(
+                        StationLadder.DirectHopLapsEnabled,
+                        StationLadderCoast.From(
+                            BuildPhasingKnobInput(
+                                committed, memberIndices, carrierIndex,
+                                extraction, spanStartUT, spanEndUT, bodyInfo, mission.Name),
+                            originLock.Candidate.UT),
+                        committed, memberIndices, carrierIndex, tree, extraction,
+                        ladderExtraction.Constraints, originLock.Candidate.UT, spanStartUT, spanEndUT,
+                        bodyInfo, mission.Id);
                     double minSpacing = cadence;
                     IReadOnlyList<StationCommittedLaunch> pins = StationLaunchCommitment.For(mission.Id, minSpacing);
                     string pinSource = pins != null ? "session" : "none";
@@ -1337,6 +1343,82 @@ namespace Parsek
                     $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} no station ladder: {reason}",
                     10.0);
             return false;
+        }
+
+        /// <summary>
+        /// The coast rung 2 changes the laps of. The recorded whole-lap coast
+        /// (<paramref name="wholeLap"/>, step 4) as it is while <paramref name="directHopLaps"/>
+        /// is off or when its laps change the arrival; otherwise the direct hop's coast under one
+        /// lap (<see cref="StationLadderCoast.FromDirect"/>), read on the docking ship's own line
+        /// up to the meeting with the destination, or the whole-lap coast again when there is
+        /// none, with one line naming why. Pure apart from that line.
+        /// </summary>
+        internal static StationLadderCoast ChooseLadderCoast(
+            bool directHopLaps, StationLadderCoast wholeLap,
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, int carrierIndex,
+            RecordingTree tree, ConstraintExtraction extraction, IReadOnlyList<PhaseConstraint> ladderConstraints,
+            double undockUT, double spanStartUT, double spanEndUT, IBodyInfo bodyInfo, string missionId)
+        {
+            if (!directHopLaps)
+                return wholeLap;
+            // A build with no ladder set gives an all-zero station, which the finder refuses.
+            PhaseConstraint origin = default(PhaseConstraint), destination = default(PhaseConstraint);
+            for (int i = (ladderConstraints?.Count ?? 0) - 1; i >= 0; i--)
+            {
+                if (ladderConstraints[i].Role == StationRole.Origin)
+                    origin = ladderConstraints[i];
+                else if (ladderConstraints[i].Role == StationRole.Destination)
+                    destination = ladderConstraints[i];
+            }
+            double tolerance = MissionPeriodicity.ToleranceSecondsFor(destination, null);
+            if (wholeLap != null && StationLadder.LapsMoveTheArrival(
+                    wholeLap.PeriodSeconds, destination.PeriodSeconds, tolerance))
+                return wholeLap;
+
+            List<OrbitSegment> segments = GatherSelfLineSegments(
+                committed, memberIndices, carrierIndex, out _, out HashSet<string> shipRecordingIds);
+            // The launch grid counts from UT0 and the clock from the span start (rule 5 of
+            // BuildPhasingKnobInput): apart, no lap count can be scored.
+            bool originsAgree = Math.Abs(extraction.UT0 - spanStartUT) <= 1.0;
+            string body = string.IsNullOrEmpty(origin.BodyName) || origin.BodyName == destination.BodyName
+                ? destination.BodyName : null;
+            var query = new DirectCoastQuery
+            {
+                Segments = segments,
+                UndockUT = originsAgree ? Math.Max(undockUT, spanStartUT) : double.NaN,
+                MeetingUT = ComputeCoastGuardUT(segments, extraction, spanEndUT, out _),
+                DockEventUTs = CollectDockEventUTs(tree, shipRecordingIds),
+                StationBody = body,
+                Limits = bodyInfo is IBodyOrbitLimitsSource source
+                    && source.TryGetOrbitLimits(body, out BodyOrbitLimits limits) ? limits : (BodyOrbitLimits?)null,
+                OriginPeriodSeconds = origin.PeriodSeconds,
+                OriginToleranceSeconds = MissionPeriodicity.ToleranceSecondsFor(origin, null),
+                DestinationPeriodSeconds = destination.PeriodSeconds,
+                DestinationToleranceSeconds = tolerance,
+                SpanSeconds = spanEndUT - spanStartUT,
+            };
+            StationLadderCoast direct = StationLadderCoast.FromDirect(query, out DirectCoastRefusal refusal, out string detail);
+            if (direct == null && !SuppressLogging)
+                ParsekLog.VerboseRateLimited("Mission", "station-ladder-direct|" + missionId + "|" + refusal,
+                    $"MissionLoopUnit: mission={missionId} direct coast refused: {refusal}" +
+                    (detail.Length > 0 ? $" ({detail})" : ""), 60.0);
+            return direct ?? wholeLap;
+        }
+
+        // The instants the ship docks or undocks: the tree's Dock and Undock branch points that
+        // name one of its recordings.
+        private static List<double> CollectDockEventUTs(RecordingTree tree, HashSet<string> shipRecordingIds)
+        {
+            var uts = new List<double>();
+            for (int i = 0; i < (tree?.BranchPoints?.Count ?? 0); i++)
+            {
+                BranchPoint bp = tree.BranchPoints[i];
+                if (bp == null || (bp.Type != BranchPointType.Dock && bp.Type != BranchPointType.Undock))
+                    continue;
+                if (shipRecordingIds.Overlaps(bp.ParentRecordingIds) || shipRecordingIds.Overlaps(bp.ChildRecordingIds))
+                    uts.Add(bp.UT);
+            }
+            return uts;
         }
 
         // The committed index of `rec` when it is a unit member, else -1.
@@ -3588,75 +3670,19 @@ namespace Parsek
             if (owner == null)
                 return null;
 
-            // Self-line segment gather: the owner plus every member of the SAME launch (chain
-            // continuation segments share the launch pid + guid; the partner / debris / probes do
-            // not). Sequential segments of one timeline sort cleanly into one list.
-            var segs = new List<OrbitSegment>();
-            int selfMembers = 0;
-            for (int mi = 0; mi < (memberIndices?.Count ?? 0); mi++)
-            {
-                int idx = memberIndices[mi];
-                if (idx < 0 || idx >= committed.Count)
-                    continue;
-                Recording rec = committed[idx];
-                if (rec == null)
-                    continue;
-                bool isSelf = idx == ownerIndex
-                    || VesselLaunchIdentity.RecordingsShareLaunch(owner, rec);
-                if (!isSelf)
-                    continue;
-                selfMembers++;
-                if (rec.OrbitSegments != null)
-                    segs.AddRange(rec.OrbitSegments);
-            }
+            List<OrbitSegment> segs = GatherSelfLineSegments(
+                committed, memberIndices, ownerIndex, out int selfMembers, out _);
             if (segs.Count == 0)
                 return null; // no loiter source on the self line: quietly no knob (common case)
 
-            segs.Sort((a, b) => a.startUT.CompareTo(b.startUT));
             List<ReaimLoiterCompressor.LoiterRun> runs =
                 ReaimLoiterCompressor.DetectRuns(segs, bodyInfo.GravParameter);
             if (runs.Count == 0)
                 return null; // no closed-orbit loiter at all: quietly no knob
 
-            // Guard UT (rule 2 / the 4.3 cut-placement rule): never cut at or past the first
-            // vessel rendezvous, never across a GENUINE third-body SOI boundary.
-            double guardUT = spanEndUT;
-            var constraints = extraction.Constraints;
-            // Rendezvous bodies = the body each VesselOrbital station ORBITS (BodyName, set to the
-            // orbited body by ClassifyVesselOrbitalConstraint). The phasing parking loiter that aligns
-            // a destination-body dock (e.g. a Mun-station rendezvous) is AROUND that body, AFTER the
-            // SOI entry into it. Treating the SOI entry into a rendezvous body as a guard would
-            // structurally exclude that loiter; only a genuine THIRD body (neither launch nor a
-            // rendezvous body, e.g. Minmus on a Kerbin->Mun->Minmus hop) must clamp the guard.
-            var rendezvousBodies = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < (constraints?.Count ?? 0); i++)
-            {
-                if (constraints[i].Kind != ConstraintKind.VesselOrbital)
-                    continue;
-                double rendezvousUT = extraction.UT0 + constraints[i].PhaseOffsetSeconds;
-                if (rendezvousUT < guardUT)
-                    guardUT = rendezvousUT;
-                if (!string.IsNullOrEmpty(constraints[i].BodyName))
-                    rendezvousBodies.Add(constraints[i].BodyName);
-            }
+            double guardUT = ComputeCoastGuardUT(
+                segs, extraction, spanEndUT, out HashSet<string> rendezvousBodies);
             string launchBody = extraction.LaunchBodyName;
-            if (!string.IsNullOrEmpty(launchBody))
-            {
-                for (int i = 0; i < segs.Count; i++)
-                {
-                    if (segs[i].isPredicted || string.IsNullOrEmpty(segs[i].bodyName))
-                        continue;
-                    // Skip the launch body AND any rendezvous body: their orbit segments (the pad
-                    // ascent, the destination-body parking loiter) are legitimate phasing-run terrain.
-                    // Clamp + stop only at the first segment whose body is NEITHER - a real SOI entry
-                    // into a third body the schedule cannot phase against.
-                    if (segs[i].bodyName == launchBody || rendezvousBodies.Contains(segs[i].bodyName))
-                        continue;
-                    if (segs[i].startUT < guardUT)
-                        guardUT = segs[i].startUT;
-                    break;
-                }
-            }
 
             // Phasing run = the LAST launch-body run ending before the guard (the parking orbit the
             // player phase-matched with). Earlier compressible runs get static keepRevs=1 cuts.
@@ -3738,6 +3764,89 @@ namespace Parsek
                 StaticCuts = staticCuts,
                 SpanSeconds = spanEndUT - spanStartUT,
             };
+        }
+
+        // Self-line segment gather: the owner plus every member of the SAME launch (chain
+        // continuation segments share the launch pid + guid; the partner / debris / probes do
+        // not). Sequential segments of one timeline sort cleanly into one list. An unusable owner
+        // gives none.
+        private static List<OrbitSegment> GatherSelfLineSegments(
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, int ownerIndex,
+            out int selfMembers, out HashSet<string> recordingIds)
+        {
+            var segs = new List<OrbitSegment>();
+            recordingIds = new HashSet<string>(StringComparer.Ordinal);
+            selfMembers = 0;
+            Recording owner = committed != null && ownerIndex >= 0 && ownerIndex < committed.Count
+                ? committed[ownerIndex] : null;
+            if (owner == null)
+                return segs;
+            for (int mi = 0; mi < (memberIndices?.Count ?? 0); mi++)
+            {
+                int idx = memberIndices[mi];
+                if (idx < 0 || idx >= committed.Count)
+                    continue;
+                Recording rec = committed[idx];
+                if (rec == null)
+                    continue;
+                bool isSelf = idx == ownerIndex
+                    || VesselLaunchIdentity.RecordingsShareLaunch(owner, rec);
+                if (!isSelf)
+                    continue;
+                selfMembers++;
+                if (!string.IsNullOrEmpty(rec.RecordingId))
+                    recordingIds.Add(rec.RecordingId);
+                if (rec.OrbitSegments != null)
+                    segs.AddRange(rec.OrbitSegments);
+            }
+            segs.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            return segs;
+        }
+
+        private static double ComputeCoastGuardUT(
+            IReadOnlyList<OrbitSegment> segs, ConstraintExtraction extraction, double spanEndUT,
+            out HashSet<string> rendezvousBodies)
+        {
+            // Guard UT (rule 2 / the 4.3 cut-placement rule): never cut at or past the first
+            // vessel rendezvous, never across a GENUINE third-body SOI boundary.
+            double guardUT = spanEndUT;
+            var constraints = extraction.Constraints;
+            // Rendezvous bodies = the body each VesselOrbital station ORBITS (BodyName, set to the
+            // orbited body by ClassifyVesselOrbitalConstraint). The phasing parking loiter that aligns
+            // a destination-body dock (e.g. a Mun-station rendezvous) is AROUND that body, AFTER the
+            // SOI entry into it. Treating the SOI entry into a rendezvous body as a guard would
+            // structurally exclude that loiter; only a genuine THIRD body (neither launch nor a
+            // rendezvous body, e.g. Minmus on a Kerbin->Mun->Minmus hop) must clamp the guard.
+            rendezvousBodies = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < (constraints?.Count ?? 0); i++)
+            {
+                if (constraints[i].Kind != ConstraintKind.VesselOrbital)
+                    continue;
+                double rendezvousUT = extraction.UT0 + constraints[i].PhaseOffsetSeconds;
+                if (rendezvousUT < guardUT)
+                    guardUT = rendezvousUT;
+                if (!string.IsNullOrEmpty(constraints[i].BodyName))
+                    rendezvousBodies.Add(constraints[i].BodyName);
+            }
+            string launchBody = extraction.LaunchBodyName;
+            if (!string.IsNullOrEmpty(launchBody))
+            {
+                for (int i = 0; i < segs.Count; i++)
+                {
+                    if (segs[i].isPredicted || string.IsNullOrEmpty(segs[i].bodyName))
+                        continue;
+                    // Skip the launch body AND any rendezvous body: their orbit segments (the pad
+                    // ascent, the destination-body parking loiter) are legitimate phasing-run terrain.
+                    // Clamp + stop only at the first segment whose body is NEITHER - a real SOI entry
+                    // into a third body the schedule cannot phase against.
+                    if (segs[i].bodyName == launchBody || rendezvousBodies.Contains(segs[i].bodyName))
+                        continue;
+                    if (segs[i].startUT < guardUT)
+                        guardUT = segs[i].startUT;
+                    break;
+                }
+            }
+            return guardUT;
         }
 
         /// <summary>

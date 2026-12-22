@@ -3273,6 +3273,10 @@ namespace Parsek
         public double ExtensionSeconds;        // d > 0 ? d * T_park : 0
         public double ExtensionWrapStartUT;    // RunEndUT - T_park (recorded; valid when ExtensionSeconds > 0)
         public double ExtensionWrapPeriod;     // T_park
+        /// <summary>The recorded instant the clock waits at for the whole extension while the ship
+        /// flies on round its orbit (a direct hop's extra laps, <see cref="StationLadderCoast.HoldUT"/>);
+        /// NaN for the wrap.</summary>
+        public double HoldUT;
         public double EffectiveSpanSeconds;    // span - totalCut + extension (per-launch spacing)
     }
 
@@ -3317,6 +3321,10 @@ namespace Parsek
         /// <summary>Station ladder only: <see cref="GridOriginUT"/> holds the grid origin. Clear
         /// (the default, a launch seeded from the save) allows a pin no move beyond 1 ms.</summary>
         public bool GridOriginKnown;
+
+        /// <summary>Station ladder only: the lap of the coast <see cref="ShiftRevs"/> counts, 0
+        /// when it counts none or a launch seeded from the save does not know it.</summary>
+        public double CoastLapSeconds;
     }
 
     /// <summary>
@@ -4077,11 +4085,13 @@ namespace Parsek
         }
 
         // The timing of one launch that flies d more whole laps of a recorded run than the
-        // recording did: the phasing knob's and the station ladder's rung 2 alike.
+        // recording did: the phasing knob's and the station ladder's rung 2 alike. With a
+        // `holdUT` the extra laps are flown while the clock waits there (no lap was recorded to
+        // repeat, so there is no wrap start).
         private static LaunchTimingEntry ComposeTimingEntry(
             double runStartUT, double runEndUT, double periodSeconds, long recordedRevs,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> staticCuts, double spanSeconds,
-            long d, double residualSeconds, bool withinTolerance)
+            long d, double residualSeconds, bool withinTolerance, double holdUT = double.NaN)
         {
             IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = staticCuts;
             double extension = 0.0;
@@ -4110,8 +4120,9 @@ namespace Parsek
                 WithinTolerance = withinTolerance,
                 Cuts = cuts,
                 ExtensionSeconds = extension,
-                ExtensionWrapStartUT = runEndUT - periodSeconds,
+                ExtensionWrapStartUT = double.IsNaN(holdUT) ? runEndUT - periodSeconds : double.NaN,
                 ExtensionWrapPeriod = periodSeconds,
+                HoldUT = holdUT,
                 EffectiveSpanSeconds = spanSeconds - totalCut + extension,
             };
         }

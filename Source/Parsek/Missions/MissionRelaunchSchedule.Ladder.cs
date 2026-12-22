@@ -208,53 +208,70 @@ namespace Parsek
             return true;
         }
 
-        // Rungs 1 and 2 (R-1, R-2): the earliest launch on the start station's grid in
+        // Rungs 1 and 2 (R-1, R-2): of the launches on the start station's grid in
         // [due, due + cap], both ends inclusive, with every strict station inside its tolerance,
-        // flown as recorded or with the fewest changed laps of the coast that bring it there
-        // (rung 1 when no lap has to change); with none, rung 4 at once: the destination's first
-        // window at or after due. On either grid the scan starts no earlier than the first step
-        // strictly after `afterUT`.
+        // flown as recorded or with changed laps of the coast, the one the ladder's rule prefers
+        // (StationLadder.IsPreferred: the earliest, then the fewest changed laps); with none,
+        // rung 4 at once: the destination's first window at or after due. On either grid the scan
+        // starts no earlier than the first step strictly after `afterUT`.
         private LadderLaunch LadderScan(long cycle, double due, double afterUT)
         {
             double ut0S = ladder.OriginGridUT0;
             double tS = ladder.OriginPeriodSeconds;
             long k0 = LadderFirstStep(due, afterUT, ut0S, tS);
             long k1 = StationLadder.GridFloor(due + ladder.CapSeconds, ut0S, tS);
+            LadderCandidate? best = null;
+            long bestK = 0;
+            double leastExtra = ladder.Coast != null ? LadderLapSeconds(ladder.Coast.MinExtraLaps) : 0.0;
             for (long k = k0; k <= k1; k++)
             {
-                if (LadderFindLaps(k, out long laps))
-                    return LadderOnGrid(cycle, StationLadderGrid.Origin, k, laps, due,
-                        (byte)(laps == 0 ? 1 : 2), LadderLaunchSource.Scan);
+                double launchUT = ut0S + k * tS;
+                // No later step can win once a step's best case does not.
+                if (best.HasValue && !StationLadder.IsPreferred(ladder.Rule,
+                        new LadderCandidate { LaunchUT = launchUT, ExtraSeconds = leastExtra }, best.Value))
+                    break;
+                if (LadderFindLaps(k, launchUT, ref best))
+                    bestK = k;
             }
+            if (best.HasValue)
+                return LadderOnGrid(cycle, StationLadderGrid.Origin, bestK, best.Value.Laps, due,
+                    (byte)(best.Value.Laps == 0 ? 1 : 2), LadderLaunchSource.Scan);
             long kD = LadderFirstStep(due, afterUT, ladder.DestinationGridUT0, ladder.DestinationPeriodSeconds);
             return LadderOnGrid(cycle, StationLadderGrid.Destination, kD, 0, due, 4, LadderLaunchSource.Scan);
         }
 
-        // The fewest changed laps of the coast that put every strict station inside its tolerance
-        // at step k of the start station's grid: 0 first, then -1, +1, -2, +2 and so on within the
-        // coast's limits (the same order as the phasing knob's).
-        private bool LadderFindLaps(long k, out long laps)
+        // Tries every lap count the coast can fly at step k of the start station's grid: 0 first,
+        // then -1, +1, -2, +2 and so on (the same order as the phasing knob's). Replaces `best`
+        // with each preferred one that puts every strict station inside its tolerance; true when
+        // it did.
+        private bool LadderFindLaps(long k, double launchUT, ref LadderCandidate? best)
         {
-            laps = 0;
-            if (LadderStrictWithin(StationLadderGrid.Origin, k, 0))
-                return true;
+            bool found = LadderTryLaps(k, launchUT, 0, ref best);
             if (ladder.Coast == null)
-                return false;
+                return found;
             long most = Math.Max(-ladder.Coast.MinExtraLaps, ladder.Coast.MaxExtraLaps);
             for (long n = 1; n <= most; n++)
             {
-                if (LadderLapsAllowed(-n) && LadderStrictWithin(StationLadderGrid.Origin, k, -n))
-                {
-                    laps = -n;
-                    return true;
-                }
-                if (LadderLapsAllowed(n) && LadderStrictWithin(StationLadderGrid.Origin, k, n))
-                {
-                    laps = n;
-                    return true;
-                }
+                found |= LadderTryLaps(k, launchUT, -n, ref best);
+                found |= LadderTryLaps(k, launchUT, n, ref best);
             }
-            return false;
+            return found;
+        }
+
+        private bool LadderTryLaps(long k, double launchUT, long laps, ref LadderCandidate? best)
+        {
+            if (!LadderLapsAllowed(laps))
+                return false;
+            var candidate = new LadderCandidate
+            {
+                LaunchUT = launchUT, Laps = laps, ExtraSeconds = LadderLapSeconds(laps),
+            };
+            if (best.HasValue && !StationLadder.IsPreferred(ladder.Rule, candidate, best.Value))
+                return false;
+            if (!LadderStrictWithin(StationLadderGrid.Origin, k, laps))
+                return false;
+            best = candidate;
+            return true;
         }
 
         // The smallest grid step at or after `due` and strictly after `afterUT` (ignored when NaN).
@@ -428,6 +445,12 @@ namespace Parsek
                 return "extraLaps=" + laps.ToString(ic) + " on rung " + pin.Rung.ToString(ic);
             if (!LadderLapsAllowed(laps))
                 return "the coast cannot fly extraLaps=" + laps.ToString(ic);
+            // A trim can leave a direct hop another coast with another lap: the same number of
+            // laps is then another run. A pin seeded from the save does not know its lap.
+            if (laps != 0 && ladder.Coast.HoldsClock && pin.CoastLapSeconds > 0.0
+                && Math.Abs(pin.CoastLapSeconds - ladder.Coast.PeriodSeconds) > StationLadder.CommitmentMoveSlackSeconds)
+                return $"announced on a coast lap of {pin.CoastLapSeconds.ToString("F2", ic)}s, " +
+                    $"now {ladder.Coast.PeriodSeconds.ToString("F2", ic)}s";
             bool onD = pin.Rung == 4;
             StationLadderGrid grid = onD ? StationLadderGrid.Destination : StationLadderGrid.Origin;
             double origin = onD ? ladder.DestinationGridUT0 : ladder.OriginGridUT0;
@@ -462,7 +485,8 @@ namespace Parsek
                     ladder.Coast.StartUT, ladder.Coast.EndUT, ladder.Coast.PeriodSeconds,
                     ladder.Coast.RecordedLaps, null, ladder.Coast.SpanSeconds, launch.Laps,
                     Math.Abs(launch.DestinationErrorSeconds),
-                    Math.Abs(launch.DestinationErrorSeconds) <= ladder.Strict[0].ToleranceSeconds);
+                    Math.Abs(launch.DestinationErrorSeconds) <= ladder.Strict[0].ToleranceSeconds,
+                    ladder.Coast.HoldUT);
             resolvedStationLaunches.Add(new StationCommittedLaunch
             {
                 LaunchUT = launch.LaunchUT,
@@ -471,6 +495,7 @@ namespace Parsek
                 Rung = launch.Rung,
                 GridOriginUT = launch.GridOriginUT,
                 GridOriginKnown = !double.IsNaN(launch.GridOriginUT),
+                CoastLapSeconds = launch.Laps != 0 && ladder.Coast != null ? ladder.Coast.PeriodSeconds : 0.0,
             });
         }
 
@@ -501,11 +526,13 @@ namespace Parsek
         }
 
         // The seconds a ladder launch moves a recorded event: its laps for an event at or after
-        // the coast's end, 0 before it.
+        // the coast's end (the held instant of a direct hop's coast), 0 before it.
         internal double LadderEventShiftSeconds(in LadderLaunch launch, double eventUT)
         {
-            return ladder?.Coast != null && launch.Laps != 0 && eventUT >= ladder.Coast.EndUT - 1e-6
-                ? LadderLapSeconds(launch.Laps) : 0.0;
+            if (ladder?.Coast == null || launch.Laps == 0)
+                return 0.0;
+            double from = ladder.Coast.HoldsClock ? ladder.Coast.HoldUT : ladder.Coast.EndUT - 1e-6;
+            return eventUT >= from ? LadderLapSeconds(launch.Laps) : 0.0;
         }
 
         // Extends the chain until its tail is after `ut` (or the valve parks it).

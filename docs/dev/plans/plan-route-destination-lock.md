@@ -687,6 +687,21 @@ For 1.0.6 (rungs 1, 2, 4):
   `[fable]`. The last 1.0.6 step: if it slips, rung 4 covers those routes and nothing else moves.
   Lane on a direct-hop different-orbit fixture (the step 4 fixture recorded twice, or one flight
   with both shapes).
+  Pure core BUILT 2026-12-22, switched off (`StationLadder.DirectHopLapsEnabled = false`: no route
+  flies it yet). The recorded clock waits at one instant inside the coast, its middle
+  (`StationLadderCoast.HoldUT`), while the ship flies n in [0, +30] whole laps of the coast's own
+  orbit; `SpanLoopFrame.CoastLeadSeconds` counts them, and a member in an orbit segment stands at
+  loop time plus lead. The finder is `StationLadderCoast.FromDirect`
+  (`Missions/StationLadderDirectCoast.cs`), read by `MissionLoopUnitBuilder.ChooseLadderCoast`: a
+  whole-lap coast whose laps change the arrival wins, else the latest coast under one lap between
+  the undock and the meeting, a transfer before a coast on A's own orbit. Refused, each by name in
+  one `direct coast refused: <reason>` line: `NoRailsCoast` (flown at 1x or in physics warp),
+  `OpenOrbit`, `PeriapsisTooLow`, `ApoapsisLeavesSphere`, `CrossesMoon` (the rest of the lap was
+  never flown, so the whole orbit is checked), `OtherBody`, `LapsDoNotHelp` (30 laps move the
+  arrival by less than the tolerance), `StartsBeforeUndock`, `EndsAfterMeeting`, `DockInside`,
+  `WholeLapRecorded`, `UnusableInput`. Which good launch wins is one comparison,
+  `StationLadder.IsPreferred`, set to the earliest launch (R-2) by `StationLadder.LaunchRule`.
+  Owed: every draw path reads the lead, then the switch; the lane.
 
 Also in 1.0.6 (owner, 2026-12-20 14:45Z; until then these were after 1.0.6):
 
