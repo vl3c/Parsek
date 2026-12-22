@@ -1150,6 +1150,28 @@ and Valentina freed). Whether KSP loads the overlapping parts and the Sepratron'
 derived is a first-flight observation. Drift-gated by `--check` and
 `harness/lib/test_station_pair_lko.py`.
 
+## The dkn-* hosts: dkn-claw-lko, dkn-drift-dock-lko, dkn-drift-dock-descent (GAME Mode = SANDBOX, derived from lab-lko-sandbox)
+
+`harness/tools/build_dock_neighbours_fixtures.py`, over the Klaw hosts' writer (same base, same
+save edits, UT 355.83). Ships about to join, for three docking cases no recorded flight holds:
+
+- `dkn-claw-lko` (DKN-1): `AST Klaw` (active, type Probe, pid 2710401000, the Klaw hosts' probe)
+  and `DKN Derelict` (type Ship, pid 2710521000, a full X200-16 tank with an OKTO) 60 m ahead,
+  standing on world up so its round side always faces the approach. The derelict outranks the
+  probe, so stock merges the probe INTO it.
+- `dkn-drift-dock-lko` (DKN-2): `DKN Watcher` (active, pid 2710522000) 100 m behind `DKN Station`
+  (type Ship, pid 2710523000), and `DKN Tug` (type Probe, pid 2710524000) 8 m above the station,
+  Jr port to Jr port, coming down at 0.15 m/s. The ports meet about 49 s after the save's UT
+  with nobody flying.
+- `dkn-drift-dock-descent` (DKN-3): the same station and tug, the tug active, both SUB_ORBITAL on
+  a 100 x 30 km ellipse on the way down, 125 s before 70 km.
+
+The tug's elements come from the station's state vector with the offset and the speed added
+along world up, so the approach is a straight line on the port axis. Part bodies are donor text
+byte for byte (`lab-lko-sandbox`, `bdock-recorded`, `miner-rover-full`); positions and
+identities are invented. That stock's port magnets finish the drift is a first-flight
+observation. Drift-gated by `--check` and `harness/lib/test_dock_neighbours_fixtures.py`.
+
 ## lab-pad-career (GAME Mode = CAREER, 1 VESSEL PRELAUNCH, derived from strategy-career + lab-pad-seeded)
 
 The LAB-12 host (a lab transmit under a science-taking strategy). `harness/tools/build_lab_pad_career.py`

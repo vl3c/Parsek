@@ -1,0 +1,129 @@
+schema = 1
+id = "DKN-1-claw-grabs-heavier-ship"
+tier = "operator"
+# =====================================================================================
+# DKN-1: A CLAW TUG GRABS A SHIP THAT OUTRANKS IT, THEN THE PLAYER LEAVES FOR THE SPACE
+# CENTER (todo CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED). AUTHORED 2026-12-22, NEVER FLOWN.
+#
+# THE DEFECT, found by reading. Stock merges the lower-ranked ship into the higher one (type
+# first, then mass). For a claw whose own ship is the lower one, ModuleGrappleNode.Grapple
+# moves the focus to the other ship BEFORE Part.Couple; a docking port couples first and
+# moves the focus after. The focus change put the recorder in the background, so the couple
+# found no recorder: the tug's recording broke off with no Docked ending, the merged ship was
+# not recorded, and the tug could be placed again later as a second ship. The Klaw lanes
+# (AST-*, COM-1) grab rocks, which rank below every ship, so they never take this order.
+#
+# EXPECTED ON THE BUILD BEFORE THE FIX: `onPartCouple: no dock merge armed` after the grab,
+# no `Tree merge created: type=Dock`, so this lane reads PARSEK-FAIL(expectations). Fly it
+# there once: the red is the proof that the defect is real.
+#
+# HOST: `dkn-claw-lko` (harness/tools/build_dock_neighbours_fixtures.py): `AST Klaw` (active,
+# type Probe, pid 2710401000, AST-1's probe) and `DKN Derelict` (type Ship, pid 2710521000, a
+# full X200-16 tank with an OKTO) 60 m ahead, its round side toward the probe. The save's UT
+# is 355.83.
+#
+# THE FLIGHT: AST-1's mission `ast_klaw_grab` with the derelict as the target (arm, target,
+# close under RCS until the part count rises, hold 10 s), then the scene exit with autoMerge
+# on, which commits the tree, and a save at the Space Center.
+#
+# FAST-LANE CHECKLIST: (1) no committed lane grabs a ship, and AST-1's own flight cannot take
+# a second target without losing its rock proof; (2) the one wait is an explicit-UT WarpToUT;
+# (3) the 1x time is the approach (AST-1: 126 s) and a 10 s hold; (4) no burns; (5) no
+# coasts; (6) approach give-up 300 s, target 30 s; no retry, so the red on the unfixed build
+# is flown once; (7) count 2..2 by design, structure windows to pin on the first green; (8)
+# expected about 4 min of wall; (9) flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "DKN-1 (never flown): a claw tug of type Probe grabs a heavier derelict of type Ship in low Kerbin orbit, so stock moves the focus to the derelict before it joins the two; the tug's recording must end Docked into a merge child that carries the joined ship, and after leaving for the Space Center there is no second tug."
+instanceProfile = "stock-minimal"
+tags = ["klaw", "grapple", "dock", "rcs", "scene-exit", "DKN-1", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/dkn-claw-lko"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "autopilot"
+mission = "ast_klaw_grab"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                              expect = "OK" },
+  { cmd = "DiscardTree",                                                                expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                             expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                             expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "370", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "dkn1-grab" },                          expect = "OK" },
+  { phase = "mission",         expect = "MISSION-OK", budget = 900 },
+  { cmd = "MissionMark",       args = { label = "dkn1-held" },                          expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                          expect = "OK", budget = 120 },
+  { cmd = "ListHandles",       args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "dkn1-committed-${c0.count}" },         expect = "OK" },
+  { cmd = "SaveGame",          args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[driver.missionParams]
+rockName               = "DKN Derelict"
+startSettleSeconds     = 5
+armSeconds             = 5
+targetTimeoutSeconds   = 30
+# The tank's wall is 1.25 m from its axis and the Klaw's cap about 0.6 m ahead of the probe's
+# centre; the last metres close at the 0.15 m/s floor, under stock's 0.3 m/s capture limit.
+standoffMeters         = 2
+approachTimeoutSeconds = 300
+holdSeconds            = 10
+settleSeconds          = 5
+
+[dimensionsCovered]
+# cross-tree-foreign-dock <- `Tree merge created: type=Dock, ... parents=[<root>], ...`
+# claw-producer           <- `OnPartCouple producer classified: kind=Grapple`
+D5  = ["cross-tree-foreign-dock"]
+D10 = ["claw-producer"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The tug (ends in the dock) and the merge child (the derelict holding the tug).
+count = { min = 2, max = 2 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY until the first green flight. No second tug in the produced save.
+gating            = false
+trees             = { min = 1, max = 1 }
+committedTrees    = { min = 1, max = 1 }
+branchPoints      = { Dock = { min = 1, max = 1 } }
+vesselNames       = { "AST Klaw" = { min = 0, max = 0 }, "DKN Derelict" = { min = 1, max = 1 } }
+recordingNames    = { "AST Klaw" = { min = 1, max = 1 }, "DKN Derelict" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  # THE GRAB reaches the couple with the tug's recorder still live ...
+  "MISSIONMARK label=dkn1-grab [\\s\\S]*OnPartCouple producer classified: kind=Grapple [^\\r\\n]*involvesEva=False",
+  # ... as the absorbed side of the merge ...
+  "MISSIONMARK label=dkn1-grab [\\s\\S]*onPartCouple \\(tree\\): dock merge pending \\(merged=2710521000, absorbed=2710401000, isTarget=False\\)",
+  # ... and the tug's recording is the merge's parent.
+  "startrecording recordingId=([0-9a-f]+) already=false[\\s\\S]*Tree merge created: type=Dock, bp=[^,\\r\\n]+, parents=\\[\\1\\], child=[0-9a-f]+ \\(pid=2710521000\\)",
+  "MISSIONMARK label=dkn1-held ",
+  "exittospacecenter start scene=FLIGHT autoMerge=true hasActiveTree=true hasPendingTree=false",
+  "MISSIONMARK label=dkn1-committed-2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "onPartCouple: no dock merge armed",
+]
+
+[runtime]
+# LoadGame 300, the start 180, the mission 900, the exit and the save 120 each, and the
+# synchronous steps' own allowance.
+budgetSeconds = 2700
+
+[retry]
+policy = "none"

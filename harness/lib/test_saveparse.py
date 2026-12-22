@@ -1092,6 +1092,12 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # two stations; harness/tools/build_station_pair_lko.py, the LSD-5 host), so it
         # carries the base's node.
         "station-pair-lko": True,
+        # The three dkn-* hosts are lab-lko-sandbox with every vessel replaced
+        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 / 2 / 3 hosts), so they
+        # carry the base's node.
+        "dkn-claw-lko": True,
+        "dkn-drift-dock-lko": True,
+        "dkn-drift-dock-descent": True,
         # lab-lko-relay is lab-lko-seeded's orbit with lab-pad-seeded's lab and CommNet
         # ground stations off (same builder, the LAB-11 host), so it carries the node too.
         "lab-lko-relay": True,
