@@ -506,6 +506,24 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
+## ~~REAIM-WINDOW-PICK-IGNORES-EARLY-LAUNCH~~: a looped flight to another planet that launches early reads the previous window until its nominal launch time [FOUND and FIXED 2026-12-22 by step P1 of `docs/dev/plans/plan-reaim-departure-restitch.md`; branch `claude/s3-p1-window-1797937154` (1.0.6); xUnit `ReaimWindowForCopyTests`; nothing visible today; re-aim, map, flight, low]
+
+- What was wrong: copy N of a re-aimed loop flies window N, and with the launch hold it launches up to one launch-body day before the window's nominal start. The span clock knows that; `ReaimPlaybackResolver` divided the live time by the cadence on its own (no launch hold), so from the early launch to the nominal start it answered window N-1. Every reader of a re-aimed surface went through it: flight ghost, map and Tracking Station lines, polyline, render chain, far watch, ghost CommNet, the manifest's window note. The early second ghost and a copy still falling from an older launch got the primary's window too, and on the exact nominal start the plain cycle read one window low.
+- Live today, by measurement (all committed fixtures, windows 0 to 20): all 13 launch-hold units are hit. Longest stretch per launch: dres 21135 s, duna-park 20969 s, eeloo 20590 s, eve-orbit and eve-gilly 21401 s, the eight jool units 21181 s. Nothing was drawn wrong: in that stretch the copy is still near Kerbin (at least 17134 s of recorded flight short of the SOI exit on eeloo, 18354 s jool, 33527 s dres, 88558 s eve, 270098 s duna-park), and the launch-side segments are the same in every window. None of them has the early second ghost in those windows. A turned launch side (plan step P5) would have shown it.
+- Fix: `GhostPlaybackLogic.ResolveReaimWindow(unit, liveUT, copyCycle)` is the one map from a live time, or a copy's cycle, to a window, on the span clock with the launch hold; `ResolveDrawnReaimWindow` is what a drawing reader uses. The resolver's methods take the window and call no clock. Flight copies (early second ghost, overlap and falling copies) and the map's overlap copies ask with their own cycle (`GhostPlaybackEngine.ResolveCopyTrajectory`, `ParsekFlightPlaybackHost.SelectReaimCopyTrajectory`, `ShadowRenderDriver.GetOrBuildChain`).
+- Kept on purpose: before the loop's anchor the first copy is window 0's, but it is still drawn from the recording (`DrawsRecordedLaunchBeforeAnchor`), because a window's flight trajectory has no climb (REAIM-LOOP-CLIMB-NOT-IN-WINDOW). Step P4 ends that rule.
+- Not changed: the map vessel of the early second ghost is still seeded from the recorded segments (`GhostMapPresence.OverlapInstances.cs`), the same elements while no window turns its launch side; step P5 must hand it the window's list. The supply route countdown (`Logistics/RouteOrchestrator.LoopClock.cs`, about :211) still counts to the nominal launch, up to a day late, and during an early launch to one already under way; owned by the routes thread.
+- Mutation: `ResolveReaimWindow` put back on the plain cycle reds 13 cells.
+
+---
+
+## REAIM-LOOP-CLIMB-NOT-IN-WINDOW: on a looped flight to another planet recorded in one piece, the flight ghost has no climb from the pad [FILED 2026-12-22 from step P1 of `docs/dev/plans/plan-reaim-departure-restitch.md`; the data is pinned, the look is by reading the code, not seen in game; re-aim, flight, low]
+
+- A re-aimed window's trajectory holds orbit segments only (`Reaim/ReaimedTrajectory.cs`: empty `Points` and `TrackSections`). On dres-orbit, eeloo-orbit and jool-orbit the first one starts 198.5 s after liftoff, on eve-orbit 152.6 s (`AWindowsFlightTrajectory_HasNoClimbFromThePad`), with more holes at the parking burns. There `PositionFromOrbitCore` finds no segment and leaves the ghost where it was. Missions whose climb is a separate recording are not touched.
+- The launch twin of REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS (fixed for landings). Fix: plan step P4, the window names the recorded launch sections. Proof first: watch a second loop's launch of eeloo-orbit from the pad.
+
+---
+
 ## REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet a map line can be drawn off its orbit or for the previous window [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
 
 - MAP2-1: `ResolveLandingTurnedMapOrbitSegments` returns nothing for an orbit arrival, so a burn between two target orbits is anchored to the unturned ones. MAP2-2: the anchor slides a long leg on a tilted orbit. MAP2-3: two caches key a window by number only, so a loop turned off and on shows the old path.

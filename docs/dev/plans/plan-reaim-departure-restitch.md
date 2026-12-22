@@ -127,7 +127,7 @@ One answer for every reader:
 
 Four traps, each a build requirement:
 
-1. The resolver picks the window from the live time WITHOUT the launch advance
+1. (Fixed by P1.) The resolver picks the window from the live time WITHOUT the launch advance
    (`TryResolveWindowEntry`, `ReaimPlaybackResolver.cs:469`). While copy N+1 is already launching, it
    answers window N, and before the anchor it answers none. Harmless now because launch-side segments
    are the same in every window; wrong as soon as they are turned per window. Readers must ask by the
@@ -238,12 +238,23 @@ Each is one PR, playback unchanged until P5.
 
 | PR | Work | Tests |
 |---|---|---|
-| P1 | The resolver answers by the drawn copy's cycle: `ResolveForFrame`, `TryResolveWindowSegments` and the piece twins take the cycle, called from `ParsekFlightPlaybackHost.cs:2601` and `:2642` and `GhostMapPresence.OrbitLines.cs:79` to `:175`; the early second ghost asks for its own cycle | primary and secondary in the borrow window get windows N and N+1; before the anchor, window 0; every other frame reads the same entry as before |
+| P1 (built 2026-12-22, todo REAIM-WINDOW-PICK-IGNORES-EARLY-LAUNCH) | The resolver answers by the drawn copy's cycle: `ResolveForFrame`, `TryResolveWindowSegments` and the piece twins take the cycle, called from `ParsekFlightPlaybackHost.cs:2601` and `:2642` and `GhostMapPresence.OrbitLines.cs:79` to `:175`; the early second ghost asks for its own cycle | primary and secondary in the borrow window get windows N and N+1; before the anchor, window 0; every other frame reads the same entry as before |
 | P2 | The unit decision (section 6) and its log line; plan fields in the window digest; no solve yet | one cell per row of section 6, a census over the fixtures |
 | P3 | The source answers both turns; the advance formula in `ComputePerLoopLaunchAdvanceSeconds`; raw advance exactly 0 on pad-snapped units; the four traps of section 3. No unit carries a nonzero turn yet | every reader gives the same launch time for a fake turn (extend `ArrivalTurnSourceWiringTests`, `RouteLoopClockHoldArgWiringTests`); zero turn is bit-identical on all fixtures |
 | P4 | Earlier pieces and dropped stages of the launch side, behind a switch that is off; the map line's anchor for turned launch orbits (the launch twin of `ResolveLandingTurnedMapOrbitSegments`, `GhostMapPresence.OrbitLines.cs:122`) and the flight ghost's recorded launch sections (twin of `TryFindLandingTurnSection`, because a window's own `TrackSections` are empty) | turned conic meets the body-fixed samples at the moved clock, per fixture hand-off |
 | P5 | Switch on: `BuildWindowSegments` calls the live solve, `ReplaceHeliocentricLeg` turns launch-body segments, decline = today | declined windows bit-identical; the fixture table through the resolver; in-game cell beside `OrbitArrivalTurnInGameTest` for the sign on the live frame |
 | P6 | Lanes | below |
+
+As built, P1 differs from its row in one point and leaves two things to later steps:
+
+- `GhostPlaybackLogic.ResolveReaimWindow` answers window 0 before the anchor, but readers draw through
+  `ResolveDrawnReaimWindow`, which keeps the recording there: a window's flight trajectory has no climb
+  on the four one-recording missions (first segment 152.6 to 198.5 s after liftoff). P4 gives the window
+  the recorded launch sections and must then delete `DrawsRecordedLaunchBeforeAnchor`, or copy 0 launches
+  unturned.
+- P5 must hand the window's segments to the map vessel of the early second ghost, still seeded from the
+  recorded ones (`CreateOverlapInstanceVessel`, `RefreshOverlapCopyOrbit`), and to the Space Center,
+  which never asks the resolver.
 
 Waits on: S2's parking-path arrival hold edits the same block of `MissionLoopUnitBuilder.cs`, so P2
 and P3 come after it lands. Nothing in `Source/Parsek/Logistics/` should need an edit: `RouteLoopClock`
