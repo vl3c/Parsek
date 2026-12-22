@@ -118,7 +118,9 @@ namespace Parsek
             return pids.Count == 0 || pids.Contains(kerbalPartPid);
         }
 
-        /// <summary>The committed tree of a trajectory's recording (a window is unwrapped).</summary>
+        /// <summary>The player's committed tree of a trajectory's recording (a window is unwrapped);
+        /// null for a trajectory that is no <see cref="Recording"/>, such as another
+        /// timeline's.</summary>
         internal static RecordingTree GetHeldDismountTree(IPlaybackTrajectory traj)
             => FindTreeById(RecordingStore.CommittedTrees, ResolveNozzleGlowHistoryRecording(traj)?.TreeId);
 

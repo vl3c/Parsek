@@ -112,10 +112,21 @@ namespace Parsek.Tests
         internal static IEnumerable<MethodBase> NamedMethods(MethodBase m)
             => Scan(m, new List<FieldWrite>(), skipMissingAssemblies: true);
 
+        /// <summary>Every method <paramref name="m"/> names, in IL order, with the opcode of the
+        /// instruction right before the call: <c>ldnull</c> there is a null last argument, the
+        /// shape an omitted optional reference parameter compiles to.</summary>
+        internal static IEnumerable<KeyValuePair<MethodBase, OpCode>> NamedMethodsWithLastPush(MethodBase m)
+        {
+            var pushes = new List<OpCode>();
+            List<MethodBase> named = Scan(m, new List<FieldWrite>(), skipMissingAssemblies: true, pushes).ToList();
+            return named.Select((callee, i) => new KeyValuePair<MethodBase, OpCode>(callee, pushes[i]));
+        }
+
         // Records the method's field writes and returns every method it names.
         private static IEnumerable<MethodBase> Scan(MethodBase m, List<FieldWrite> writes,
-            bool skipMissingAssemblies = false)
+            bool skipMissingAssemblies = false, List<OpCode> pushes = null)
         {
+            OpCode previous = OpCodes.Nop;
             var named = new List<MethodBase>();
             byte[] il = m.GetMethodBody()?.GetILAsByteArray();
             if (il == null) return named;
@@ -156,9 +167,14 @@ namespace Parsek.Tests
                 }
                 else if (op.OperandType == OperandType.InlineMethod)
                 {
-                    try { named.Add(m.Module.ResolveMethod(token, typeArgs, methodArgs)); }
+                    try
+                    {
+                        named.Add(m.Module.ResolveMethod(token, typeArgs, methodArgs));
+                        pushes?.Add(previous);
+                    }
                     catch (System.IO.FileNotFoundException) when (skipMissingAssemblies) { }
                 }
+                previous = op;
             }
             return named;
         }
