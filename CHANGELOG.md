@@ -239,6 +239,8 @@ Not released yet.
   it is refused until Parsek can record such a stop whole. (ROUTE-SPLIT-STAY-FREE-CARGO)
 - **A flight that drops cargo at two bases in turn is no longer refused as over-delivered.**
   (ROUTE-TWO-DROPS-REFUSED)
+- **When a route is changed while its ship is drawn docked at a middle stop,** station parts hidden
+  for the old route show again if the new one draws them. (ROUTES-FINISH-1-0-6)
 - **Clicking inside a name or loop period you are editing in a scrolled list no longer ends the
   edit,** and clicking anywhere else always does. (ROUTES-FINISH-1-0-6)
 
