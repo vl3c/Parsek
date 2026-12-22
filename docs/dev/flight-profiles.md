@@ -8,12 +8,12 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 | what | lanes |
 |---|---|
-| lanes | 879 |
+| lanes | 880 |
 | tier daily | 39 |
 | tier nightly | 354 |
-| tier operator | 481 |
+| tier operator | 482 |
 | tier longhaul | 5 |
-| profile stock-minimal | 781 |
+| profile stock-minimal | 782 |
 | profile stock-tree | 64 |
 | profile c1-career | 14 |
 | profile modded-compat | 12 |
@@ -21,9 +21,9 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-realchute | 2 |
 | profile modded-restock | 2 |
 | autopilot (mission) lanes | 182 |
-| seam-only lanes | 697 |
+| seam-only lanes | 698 |
 | LIVE-PROVEN date in status row | 758 |
-| no LIVE-PROVEN date | 121 |
+| no LIVE-PROVEN date | 122 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -31,7 +31,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 - Seam verbs (of 76 implemented): `CleanVessel`
 - Dimension values (2 of 254 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
-- In-game test categories (6 of 169 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`
+- In-game test categories (6 of 170 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`
 
 ## Lanes per family
 
@@ -176,7 +176,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | SH | 1 | - | - | 1 | - | - | 1 |
 | SLM | 3 | - | - | 3 | - | - | 3 |
 | SN | 1 | - | 1 | - | - | - | 1 |
-| SOI | 3 | - | - | 3 | - | 2 | 3 |
+| SOI | 4 | - | - | 4 | - | 2 | 3 |
 | SPL | 1 | - | - | 1 | - | - | 1 |
 | SPW | 11 | - | - | 11 | - | - | 11 |
 | SR | 1 | - | 1 | - | - | - | 1 |
@@ -211,7 +211,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 ## Lanes per host save
 
-The host is the leaf of `fixture.saveTemplate`. 179 hosts serve 879 lanes.
+The host is the leaf of `fixture.saveTemplate`. 179 hosts serve 880 lanes.
 
 | host save | lanes | families |
 |---|---|---|
@@ -307,6 +307,7 @@ The host is the leaf of `fixture.saveTemplate`. 179 hosts serve 879 lanes.
 | miner-rover-depot | 2 | MINE 2 |
 | minmus3-c1 | 2 | MRW 2 |
 | moho-orbit-recorded | 2 | V 2 |
+| mun-escape-probe-stack | 2 | SOI 2 |
 | mun-minmus-recorded | 2 | V 2 |
 | pbr-break-rover | 2 | PBR 1, PSP 1 |
 | refly-a-recorded-replay-scope | 2 | FW 2 |
@@ -368,7 +369,6 @@ The host is the leaf of `fixture.saveTemplate`. 179 hosts serve 879 lanes.
 | miner-rover-starved | 1 | MINE 1 |
 | minmus-mun-recorded | 1 | V 1 |
 | minmus-park-kerbalx | 1 | B 1 |
-| mun-escape-probe-stack | 1 | SOI 1 |
 | mun-landing-recorded-v4 | 1 | SGH 1 |
 | mun-orbit-recorded-v3 | 1 | GS 1 |
 | pol-orbit-recorded | 1 | V 1 |
@@ -440,8 +440,8 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 588 | 150 | 516 | RF 30, RW 28, FW 27, V 27, B 25, QL 25, EVA 20, GUI 19 +131 |
-| Mun | 95 | 15 | 85 | RW 24, V 8, FW 7, B 5, CS 5, RSQ 5, MRW 4, TP 4, SOI 3 +25 |
+| Kerbin | 589 | 150 | 516 | RF 30, RW 28, FW 27, V 27, B 25, QL 25, EVA 20, GUI 19 +131 |
+| Mun | 96 | 15 | 85 | RW 24, V 8, FW 7, B 5, CS 5, RSQ 5, MRW 4, SOI 4, TP 4 +25 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 13 | 4 | 7 | V 8, B 4, FAR 1 |
@@ -473,7 +473,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | warp | 429 | FW 32, RW 28, V 22, LAB 18, EVA 15, MINE 15, MRW 15, QL 15, PP 11 +112 |
 | physics-warp | 25 | QL 5, ASR 4, MRW 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1 +2 |
 | time-jump | 156 | V 44, RVR 16, FW 11, RF 9, TP 8, QL 6, S 6, GUI 5, H 5, MINE 5 +28 |
-| scene-change | 279 | V 31, RW 28, QL 14, RF 13, CS 11, MRW 11, RLH 9, LAB 8, IR 6 +82 |
+| scene-change | 280 | V 31, RW 28, QL 14, RF 13, CS 11, MRW 11, RLH 9, LAB 8, IR 6 +83 |
 | vessel-switch | 41 | FLY 6, S 5, EVA 3, RLH 3, ASR 2, CI 2, FW 2, MINE 2, SWC 2, SWL 2 +12 |
 | new-game | 3 | CS 2, SWS 1 |
 | (none) | 242 | H 70, B 37, GUI 22, L 16, V 13, GS 7, S 7, MC 5, PP 5, EVA 4, LT 4 +33 |
@@ -484,8 +484,8 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Kerbin | 588 | 133 | 61 | 19 | 197 | 304 | 353 | 23 | 66 | 233 | 35 | - |
-| Mun | 95 | 39 | 12 | 7 | 26 | 61 | 71 | - | 20 | 57 | 1 | 1 |
+| Kerbin | 589 | 133 | 61 | 19 | 197 | 304 | 353 | 23 | 66 | 234 | 35 | - |
+| Mun | 96 | 39 | 12 | 7 | 26 | 61 | 71 | - | 20 | 58 | 1 | 1 |
 | Minmus | 16 | - | - | - | 2 | 4 | 8 | 1 | 8 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | - | - | 1 | - | - | - |
 | Eve | 13 | - | - | - | 4 | 3 | 1 | - | 6 | 5 | 1 | - |
@@ -648,7 +648,7 @@ Lanes per family (rows) per timeline operation (columns).
 | SH | 1 | 1 | - | - | - | 1 | 1 | - | - | 1 | - | - |
 | SLM | 3 | - | - | - | 1 | 1 | 3 | - | - | 1 | - | - |
 | SN | 1 | - | - | - | - | - | - | - | - | - | - | - |
-| SOI | 3 | - | - | - | - | 1 | 1 | - | - | - | - | - |
+| SOI | 4 | - | - | - | - | 1 | 1 | - | - | 1 | - | - |
 | SPL | 1 | - | - | - | - | - | 1 | - | - | - | - | - |
 | SPW | 11 | 9 | - | - | 9 | 10 | 11 | 1 | - | 1 | - | - |
 | SR | 1 | - | - | 1 | - | 1 | 1 | - | - | 1 | 1 | - |
@@ -752,9 +752,9 @@ Lanes per family (rows) per timeline operation (columns).
 
 | verb | lanes | families |
 |---|---|---|
-| FlushAndQuit | 879 | H 75, V 68, B 42, RF 33, FW 32, GUI 28, RW 28, QL 26, L 23 +162 |
-| LoadGame | 879 | H 75, V 68, B 42, RF 33, FW 32, GUI 28, RW 28, QL 26, L 23 +162 |
-| SetSetting | 867 | H 75, V 68, B 42, FW 32, RF 32, GUI 28, RW 28, QL 26, L 23 +161 |
+| FlushAndQuit | 880 | H 75, V 68, B 42, RF 33, FW 32, GUI 28, RW 28, QL 26, L 23 +162 |
+| LoadGame | 880 | H 75, V 68, B 42, RF 33, FW 32, GUI 28, RW 28, QL 26, L 23 +162 |
+| SetSetting | 868 | H 75, V 68, B 42, FW 32, RF 32, GUI 28, RW 28, QL 26, L 23 +161 |
 | StopRecording | 500 | V 65, FW 28, RW 27, RF 26, RVR 23, EVA 19, LAB 17, H 15, MINE 15 +105 |
 | WarpToUT | 429 | FW 32, RW 28, V 22, LAB 18, EVA 15, MINE 15, MRW 15, QL 15, PP 11 +112 |
 | SaveGame | 393 | RW 28, QL 25, V 21, RVR 18, MRW 17, EVA 15, LAB 14, RF 14, CS 13 +95 |
@@ -762,12 +762,12 @@ Lanes per family (rows) per timeline operation (columns).
 | RecordingState | 327 | RF 28, V 22, FW 20, QL 19, LAB 14, EVA 13, MINE 13, VN 12, CS 11 +76 |
 | MissionMark | 307 | RW 28, EVA 17, LAB 17, MINE 13, SPW 11, CS 10, QL 9, RLH 9, IR 7 +95 |
 | StartRecording | 279 | RW 26, B 23, EVA 18, LAB 14, MINE 13, RLH 9, SPW 9, QL 8, VN 8 +76 |
-| RunTests | 258 | H 71, RW 27, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +63 |
+| RunTests | 259 | H 71, RW 27, V 13, CS 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, RF 4 +63 |
 | CommitTree | 252 | RW 27, EVA 17, QL 12, MINE 10, L 9, SPW 9, VN 9, CS 8, LAB 8, B 7 +75 |
 | ListHandles | 230 | RF 23, QL 19, EVA 15, MINE 13, CI 12, SPW 11, VN 11, LAB 9, IR 7 +61 |
 | TimeJump | 156 | V 44, RVR 16, FW 11, RF 9, TP 8, QL 6, S 6, GUI 5, H 5, MINE 5 +28 |
 | InvokeRewindToLaunch | 146 | RW 27, EVA 13, MINE 10, SPW 9, L 5, RSQ 5, PADX 3, SEAT 3, SRV 3 +48 |
-| ExitToSpaceCenter | 144 | RW 18, MRW 11, QL 10, RF 10, RLH 9, LAB 7, ASR 5, IR 5, LF 5, S 5 +37 |
+| ExitToSpaceCenter | 145 | RW 18, MRW 11, QL 10, RF 10, RLH 9, LAB 7, ASR 5, IR 5, LF 5, S 5 +38 |
 | MissionConfig | 128 | V 60, FW 26, TP 7, LF 5, LSD 4, GUI 3, WL 3, LX 2, AP 1, AT 1 +16 |
 | GoToEditor | 118 | RW 28, CS 11, RLH 7, CI 5, RSQ 5, FW 4, IR 3, LAB 3, STR 3, CT 2 +37 |
 | LaunchFromEditor | 116 | RW 28, CS 11, RLH 7, CI 5, RSQ 5, FW 4, IR 3, LAB 3, STR 3, CT 2 +35 |
@@ -831,7 +831,7 @@ Lanes per family (rows) per timeline operation (columns).
 
 ## Lanes per in-game test category
 
-Categories named by `RunTests` steps (`(all)`: a step with no category). 258 lanes run at least one batch.
+Categories named by `RunTests` steps (`(all)`: a step with no category). 259 lanes run at least one batch.
 
 | category | lanes | lane ids |
 |---|---|---|
@@ -873,6 +873,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 258 lan
 | CheckpointPlacement | 1 | CKP-1-checkpoint-framed-orbit-placement |
 | ClawCouple | 1 | H42-claw-couple |
 | ClockCauseScope | 1 | CLK-1-ground-station-contract-untagged |
+| ClockJumpOtherShips | 1 | SOI-4-clock-jump-other-ships |
 | Coalescer | 1 | H62-coalescer-isolated |
 | ContractReachedOutcome | 1 | L12-contract-reached-outcome-blocks-fail |
 | ConverterJumpLab | 1 | LAB-1-converter-jump-lab-ledger |
@@ -1005,8 +1006,8 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 258 lan
 
 | block | lanes present |
 |---|---|
-| logContracts | 878 |
-| recordings | 821 |
+| logContracts | 879 |
+| recordings | 822 |
 | rewind | 189 |
 | renderComposition | 42 |
 | routes | 42 |
@@ -2480,13 +2481,14 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 |---|---|---|---|---|---|---|---|
 | SN-1-startup-notices-clean-install | nightly | fresh-career | seam | Kerbin | - | StartupNotices | LIVE-PROVEN 2026-10-04 |
 
-### SOI (3)
+### SOI (4)
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | SOI-1-mun-exit-physics-burn | operator | mun-park-kerbalx | soi1_mun_exit_burn | Kerbin, Mun | - | - | LIVE-PROVEN 2026-11-04 |
 | SOI-2-mun-exit-formation-wingman | operator | mun-park-kerbalx | soi1_mun_exit_burn | Kerbin, Mun | - | - | LIVE-PROVEN 2026-11-17 |
 | SOI-3-bg-probe-mun-exit-on-rails | operator | mun-escape-probe-stack | seam | Kerbin, Mun | save, warp | BgSoiCrossingPlayback | LIVE-PROVEN 2026-11-21 |
+| SOI-4-clock-jump-other-ships | operator | mun-escape-probe-stack | seam | Kerbin, Mun | scene-change | ClockJumpOtherShips | AUTHORED 2026-12-22, NEVER FLOWN |
 
 ### SPL (1)
 

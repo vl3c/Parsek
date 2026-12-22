@@ -1,0 +1,107 @@
+schema = 1
+id = "SOI-4-clock-jump-other-ships"
+tier = "operator"
+# =====================================================================================
+# SOI-4: A CLOCK JUMP PAST AN UNLOADED SHIP'S SPHERE CHANGE MUST LEAVE THE SHIP WHERE A
+# RAILS WARP LEAVES IT. AUTHORED 2026-12-22, NEVER FLOWN.
+# =====================================================================================
+#
+# WHAT IT PROVES (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI, project review finding WAT-1).
+# Warp to time, Fast-Forward, a mission's Warp to and Real Spawn Control set the clock in one
+# step. Stock then puts every unloaded ship on its current conic at the new time and looks for
+# a sphere-of-influence change only inside the last physics tick, so an encounter inside the
+# jump is missed and an escape is converted at the jump's end. That was found by reading; this
+# lane is the live half.
+#
+# THE TRUTH IS STOCK'S OWN RAILS WARP. Each cell of the in-game category `ClockJumpOtherShips`
+# (SPACECENTER, where every ship is unloaded) rails-warps the real ship past the change, keeps
+# the orbit stock gave it, puts the clock and every ship's orbit back, runs the REAL jump over the
+# same time and compares the two orbits at one UT (50 km allowed; the predicted miss is 490 to
+# 22 000 km), then puts clock and ships back again, so the cells run in any order. Three cells:
+#   (1) `escape`: the fixture's own saved ship `Kerbal X`, on a Mun hyperbola that leaves the
+#       Mun at about UT 1316.9, forward jump of 40000 s.
+#   (2) `flyby`: an added unloaded probe on a Kerbin ellipse that enters the Mun's sphere after
+#       about 7950 s and leaves it after about 22270 s, forward jump of 40000 s.
+#   (3) `inside`: the same ellipse, the Real Spawn Control (epoch-shift) jump of 14400 s, which
+#       ends while the ship is inside the sphere.
+#
+# THE SAME LANE FLIES THE UNFIXED AND THE FIXED CODE. It ships as its own commit before the fix.
+#   (A) On the commit BEFORE the fix, expected RED: `total=3 passed=0 failed=3`, with
+#       `clock jump against warp: cell=escape ... gapMeters=` in the millions, `cell=flyby`
+#       jumpBody=Kerbin with a gap near 10 000 km (sma 7.24 Mm against warp's 12.2 Mm), and
+#       `cell=inside` with a gap near 500 km. That run confirms the bug.
+#   (B) On the fix, expected PASS 3 / 0, each gap under 50 km, and one
+#       `Time jump (<kind>): ship pid=... changes sphere ...` line per change.
+#   (C) If (A) comes back GREEN, stock follows the change by itself: the bug does not exist, the
+#       fix must not merge, and the todo entry is corrected instead.
+#   (D) A failure of the cell's own premise ("where stock's rails warp takes the ship") is a
+#       test outcome, not a Parsek finding: read the `ship orbit after warp:` line.
+#
+# NOT COVERED: the placement jump (Real Spawn Control "Ready" / "Leaves"), which needs a
+# recorded partner in flight. It runs the same call right before its clock set
+# (`TimeJumpOtherShipPathTests.EveryJumpCarriesTheOtherShipsRightBeforeItSetsTheClock`).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane").
+#   1 Reuse a flight: no host batches at the Space Center with a ship about to change sphere;
+#     the fixture is SOI-3's, nothing is flown.
+#   2-3 No waits: the cells warp themselves at 1000x (40 s per 40000 s). Not faster: stock converts a
+#       sphere EXIT up to one warp tick early (RW-26), which at 10000x moves the truth up to 170 km.
+#   4-5 No burns, no coasts. 6 Every seam step answers or the run is driver INVALID by name.
+#   7 No recording is made: count 0.
+#   8 Tier: operator until the first green flight, then by its measured p50.
+#   9 Measure with tools/flight_efficiency.py after that flight.
+# =====================================================================================
+description = "At the Space Center on mun-escape-probe-stack: the real forward and epoch-shift clock jumps past an unloaded ship's Mun exit, over a whole Mun fly-by and into one, each compared with where stock's own rails warp takes the same ship over the same time. Red before the fix for CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI (the ship keeps its old conic), green after it."
+instanceProfile = "stock-minimal"
+tags = ["SOI4", "ingame-batch", "time-jump", "cross-soi", "on-rails-soi", "mun", "kerbin", "reading-run"]
+
+[fixture]
+# SOI-3's fixture; nothing is launched, so no `fixtures/shared-ships.toml` row.
+saveTemplate       = "fixtures/saves/mun-escape-probe-stack"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # The save opens in FLIGHT on the escaping ship; at the Space Center it is unloaded.
+  { cmd = "ExitToSpaceCenter",                                                       expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "ClockJumpOtherShips" },             expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["mun", "kerbin", "warp-rails", "scene-ksc", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  # Interim pin: total exact, the split regexed until the first green flight (INTERIM_PIN_IDS).
+  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=0 category=ClockJumpOtherShips scene=SPACECENTER",
+  "\\[ClockJumpOtherShips\\] clock jump against warp: cell=escape kind=forward jump=40000 warpBody=Kerbin jumpBody=Kerbin gapMeters=[0-9]+\\.[0-9]",
+  "\\[ClockJumpOtherShips\\] clock jump against warp: cell=flyby kind=forward jump=40000 warpBody=Kerbin jumpBody=Kerbin gapMeters=[0-9]+\\.[0-9]",
+  "\\[ClockJumpOtherShips\\] clock jump against warp: cell=inside kind=epoch-shift jump=14400 warpBody=Mun jumpBody=Mun gapMeters=[0-9]+\\.[0-9]",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[ClockJumpOtherShips\\] could not remove the encounter vessel",
+]
+
+[runtime]
+# LoadGame 660, RunTests 300 + 60, the other four steps at 120.
+budgetSeconds = 1500
+
+[retry]
+# A reading run: on the unfixed code the red is the wanted answer, a second flight adds nothing.
+policy = "once"
+
+[expectedFail]
+bugId = ""
