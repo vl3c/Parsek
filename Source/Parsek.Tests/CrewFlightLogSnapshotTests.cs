@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
 using Xunit;
@@ -48,13 +49,22 @@ namespace Parsek.Tests
         private static string Text(FlightLog log) =>
             string.Join(" ", CrewFlightLogSnapshot.ReadLog(log).Select(e => e.Flight + ":" + e.Type + ":" + e.Target));
 
-        /// <summary>A committed flight's snapshot, through its text form as the sidecar stores it.</summary>
+        /// <summary>A committed flight's snapshot, written to a file and read back.</summary>
         private static ConfigNode Snapshot(string seated, string recordedName, FlightLog open)
         {
             var snap = new ConfigNode("VESSEL");
             snap.AddNode("PART").AddValue("crew", seated);
             CrewFlightLogSnapshot.WriteKerbal(snap, recordedName, CrewFlightLogSnapshot.ReadLog(open));
-            return snap.CreateCopy();
+            string path = Path.GetTempFileName();
+            try
+            {
+                snap.Save(path);
+                return ConfigNode.Load(path);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
         }
 
         private static readonly FlightLog MunTrip =
@@ -121,6 +131,7 @@ namespace Parsek.Tests
             CrewFlightLogSnapshot.RestoreForSpawnCore(Snapshot("Jeb", "Jeb", new FlightLog()), n => jeb, "test");
 
             Assert.Equal(0, jeb.flightLog.Count);
+            Assert.Contains(logLines, l => l.Contains("'Standin Kerman' outcome=NotAboard recorded=4"));
             Assert.False(Snapshot("Jeb", "Jeb", new FlightLog()).HasNode(CrewFlightLogSnapshot.NodeName));
         }
 

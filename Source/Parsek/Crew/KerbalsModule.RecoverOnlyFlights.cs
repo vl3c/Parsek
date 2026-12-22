@@ -45,7 +45,7 @@ namespace Parsek
         /// <summary>Counters of one <see cref="ResolveRecoverOnlyFlights"/> scan.</summary>
         internal struct RecoverOnlyScan
         {
-            /// <summary>Untagged ExperienceGained events whose entries are all empty-target Recover.</summary>
+            /// <summary>Untagged ExperienceGained events whose last flight is all empty-target Recover.</summary>
             public int RecoverOnlyEvents;
             /// <summary>Recover-only events with no untagged recovery funds row at their UT: skipped.</summary>
             public int Unmatched;
@@ -72,9 +72,20 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: the entries of the flight the recovery closed, the run under the LAST entry's
+        /// flight number. A lab visit puts earlier runs of the same trip in the event too (GAP4-3).
+        /// </summary>
+        internal static List<KerbalCareerLogEntry> LastFlightEntries(List<KerbalCareerLogEntry> entries)
+        {
+            return entries == null || entries.Count == 0
+                ? entries
+                : entries.FindAll(e => e.Flight == entries[entries.Count - 1].Flight);
+        }
+
+        /// <summary>
         /// Pure: the recover-only career-log entries, per kerbal, that existing data proves.
-        /// An event counts only when it is an untagged ExperienceGained whose entries are all
-        /// empty-target <c>Recover</c> (<see cref="IsRecoverOnlyEntrySet"/>) AND an untagged
+        /// An event counts only when it is an untagged ExperienceGained whose last flight's
+        /// entries (<see cref="LastFlightEntries"/>) are all empty-target <c>Recover</c> (<see cref="IsRecoverOnlyEntrySet"/>) AND an untagged
         /// recovery funds row sits at its UT: that row is the proof no recording owned the
         /// recovery, so no ledger row can hold it and no Re-Fly can need to erase it. Tagged
         /// events, flights with any other entry (their XP belongs to the ledger) and unmatched
@@ -104,7 +115,7 @@ namespace Parsek
                 var action = GameStateEventConverter.ConvertEvent(evt, null);
                 if (action == null || string.IsNullOrEmpty(action.KerbalCareerEntries))
                     continue;
-                var entries = KerbalCareerLogEntry.ParseSet(action.KerbalCareerEntries);
+                var entries = LastFlightEntries(KerbalCareerLogEntry.ParseSet(action.KerbalCareerEntries));
                 if (!IsRecoverOnlyEntrySet(entries))
                     continue;
 

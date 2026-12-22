@@ -54,6 +54,17 @@ namespace Parsek.Tests
             => Assert.Equal("Landed on Mun", Merged(b => b.VesselSituation = "Landed on Mun").VesselSituation);
 
         [Fact]
+        public void ABlankLaterEnd_ReplacesTheSeamsOwnText()
+        {
+            Recording merged = Merged(
+                b => { b.EndBiome = null; b.VesselSituation = null; },
+                a => { a.EndBiome = "Highlands"; a.VesselSituation = "Orbiting Mun"; });
+
+            Assert.Null(merged.EndBiome);
+            Assert.Null(merged.VesselSituation);
+        }
+
+        [Fact]
         public void TransferTarget_IsCarried()
             => Assert.Equal(777u, Merged(b => b.TransferTargetVesselPid = 777u).TransferTargetVesselPid);
 

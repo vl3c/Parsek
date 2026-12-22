@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Reflection;
 
 namespace Parsek
@@ -57,6 +58,13 @@ namespace Parsek
                 vessel.protoVessel != null && vessel.protoVessel.protoPartSnapshots != null
                     ? vessel.protoVessel.protoPartSnapshots.Count
                     : 0);
+        }
+
+        /// <summary>The kerbals aboard. Mid-unload stock's own <c>Vessel.GetVesselCrew</c> rebuilds
+        /// its list from the empty part list and answers nobody; the protoVessel still knows.</summary>
+        internal static List<ProtoCrewMember> ReadCrew(Vessel vessel)
+        {
+            return IsMidUnload(vessel) ? vessel.protoVessel.GetVesselCrew() : vessel.GetVesselCrew();
         }
     }
 }

@@ -164,7 +164,7 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void CaptureCore(Vessel vessel, ConfigNode snapshot)
         {
-            List<ProtoCrewMember> crew = vessel.GetVesselCrew();
+            List<ProtoCrewMember> crew = VesselUnloadState.ReadCrew(vessel);
             for (int i = 0; crew != null && i < crew.Count; i++)
             {
                 if (crew[i] != null)
@@ -198,7 +198,15 @@ namespace Parsek
                 ParsekLog.Verbose(Tag, $"Restore: no open flight log on the snapshot ({context})");
                 return;
             }
-            foreach (string name in CrewInventorySnapshot.CollectSeatedCrew(spawnNode))
+            List<string> seated = CrewInventorySnapshot.CollectSeatedCrew(spawnNode);
+            foreach (string name in recorded.Keys)
+            {
+                if (!seated.Contains(name))
+                    ParsekLog.Info(Tag,
+                        $"Restore: '{name}' outcome=NotAboard recorded=" +
+                        $"{recorded[name].Count.ToString(CultureInfo.InvariantCulture)} ({context})");
+            }
+            foreach (string name in seated)
             {
                 if (!recorded.TryGetValue(name, out List<KerbalCareerLogEntry> entries))
                     continue;

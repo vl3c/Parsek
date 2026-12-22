@@ -2850,6 +2850,8 @@ namespace Parsek
                              (trait.Length > 0 ? $";trait={trait}" : string.Empty)
                 };
                 Emit(ref evt, "ExperienceGained");
+                ParsekLog.Verbose("GameStateRecorder",
+                    $"ExperienceGained: '{member.name}' career log took entries={encoded}");
                 emitted++;
 
                 // A TAGGED event needs nothing here: a live recorder owns it and the

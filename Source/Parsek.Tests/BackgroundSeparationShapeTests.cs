@@ -630,5 +630,28 @@ namespace Parsek.Tests
             Assert.True(feed > 0 && undockFlush > feed && close > undockFlush && continuation > close,
                 $"feed={feed} undockFlush={undockFlush} close={close} continuation={continuation}");
         }
+
+        /// <summary>REC2-5: the size filter sits in front of the recording it stops.</summary>
+        [Fact]
+        public void RegisterSeparationChildren_AsksTheSizeFilterBeforeItMakesARecording()
+        {
+            string body = MethodBody(
+                ReadSource(Path.Combine("Recording", "BackgroundRecorder.SeparationWindows.cs")),
+                "private int RegisterBackgroundSeparationChildren(");
+            Assert.Matches(
+                @"if \(!controlled && childVessel != null && SkipSmallCrashFragment\(bp, parentRec, childVessel\)\)\s*"
+                + @"continue;[\s\S]*ParsekFlight\.CreateBreakupChildRecording\(", body);
+        }
+
+        /// <summary>REC2-6: the live post-split parent's snapshot reaches the continuation.</summary>
+        [Fact]
+        public void ParentContinuation_IsBuiltWithTheLiveParentsSnapshot()
+        {
+            string body = MethodBody(
+                ReadSource(Path.Combine("Recording", "BackgroundRecorder.SplitDetection.cs")),
+                "private Recording BuildBackgroundSplitParentContinuation(");
+            Assert.Matches(
+                @"liveParentSnapshot:\s*parentVessel != null\s*\?\s*FlightRecorder\.TryBackupSnapshot\(parentVessel\)", body);
+        }
     }
 }
