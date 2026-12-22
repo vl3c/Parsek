@@ -148,8 +148,8 @@ namespace Parsek
             var values = new GameplayValues();
             values.Part.Add("cost=" + ((double)cost).ToString("R", CultureInfo.InvariantCulture));
             AddValues(values.Part, partConfig, PartKeys);
-            foreach (ConfigNode resource in partConfig.GetNodes("RESOURCE").OrderBy(r => Last(r, "name") ?? "", StringComparer.Ordinal))
-                values.Part.Add("RESOURCE." + Clean(Last(resource, "name")) + "=" + Normalize(Last(resource, "maxAmount") ?? ""));
+            foreach (ConfigNode resource in partConfig.GetNodes("RESOURCE").OrderBy(r => r.GetValue("name") ?? "", StringComparer.Ordinal))
+                values.Part.Add("RESOURCE." + Clean(resource.GetValue("name")) + "=" + Normalize(resource.GetValue("maxAmount") ?? ""));
             foreach (ConfigNode cube in partConfig.GetNodes("DRAG_CUBE"))
             {
                 foreach (ConfigNode.Value value in cube.values)
@@ -158,11 +158,11 @@ namespace Parsek
 
             foreach (ConfigNode module in partConfig.GetNodes("MODULE"))
             {
-                string name = Clean(Last(module, "name"));
+                string name = Clean(module.GetValue("name"));
                 if (name == "ModulePartVariants")
                     AddVariants(values.Variants, module.GetNodes("VARIANT"), "", "mass", "cost");
                 else if (name == "ModuleB9PartSwitch")
-                    AddVariants(values.Variants, module.GetNodes("SUBTYPE"), Clean(Last(module, "moduleID")) + ":",
+                    AddVariants(values.Variants, module.GetNodes("SUBTYPE"), Clean(module.GetValue("moduleID")) + ":",
                         "addedMass", "addedCost", "tankType", "volumeMultiplier", "volumeAdded");
                 if (name.Length > 0 && Array.IndexOf(NotCounted, name) < 0)
                     values.Modules.Add(ReadModule(name, module));
@@ -179,7 +179,8 @@ namespace Parsek
             AddValues(group.Lines, module, keys.Values);
             foreach (string curve in keys.Curves)
             {
-                ConfigNode node = module.GetNode(curve);
+                // Each node of the name replaces the curve (decompiled FloatCurve.Load), so the last one holds.
+                ConfigNode node = module.GetNodes(curve).LastOrDefault();
                 if (node != null)
                     group.Lines.Add(curve + "=" + string.Join(";", node.GetValues("key").Select(Normalize)));
             }
@@ -187,8 +188,8 @@ namespace Parsek
             {
                 foreach (string kind in RateNodes)
                 {
-                    foreach (string line in module.GetNodes(kind).Select(r => kind + "." + Clean(Last(r, "name") ?? Last(r, "ResourceName"))
-                        + "=" + Normalize(Last(r, "rate") ?? Last(r, "Ratio") ?? Last(r, "amount") ?? "")).OrderBy(l => l, StringComparer.Ordinal))
+                    foreach (string line in module.GetNodes(kind).Select(r => kind + "." + Clean(r.GetValue("name") ?? r.GetValue("ResourceName"))
+                        + "=" + Normalize(r.GetValue("rate") ?? r.GetValue("Ratio") ?? r.GetValue("amount") ?? "")).OrderBy(l => l, StringComparer.Ordinal))
                         group.Lines.Add(line);
                 }
             }
@@ -201,8 +202,12 @@ namespace Parsek
             foreach (ConfigNode variant in variants)
             {
                 var group = new GameplayValues.ValueGroup(prefix + Clean(variant.GetValue("name")));
-                AddValues(group.Lines, variant, keys);
-                group.Lines.RemoveAll(l => l.EndsWith("=0", StringComparison.Ordinal));
+                foreach (string key in keys)
+                {
+                    string value = Normalize(variant.GetValue(key) ?? "0");
+                    if (value != "0")
+                        group.Lines.Add(key + "=" + value);
+                }
                 if (group.Lines.Count > 0)
                     into.Add(group);
             }
@@ -212,16 +217,12 @@ namespace Parsek
         {
             foreach (string key in keys)
             {
-                string value = Last(node, key);
+                // Stock sets a field once per line it finds, so of two lines the last one holds. (What it
+                // asks for by name, as in a resource or a variant, is the first.)
+                string value = node.GetValues(key).LastOrDefault();
                 if (value != null)
                     lines.Add(key + "=" + Normalize(value));
             }
-        }
-
-        // Stock sets a field once per line it finds, so of two lines the last one holds.
-        private static string Last(ConfigNode node, string key)
-        {
-            return node.GetValues(key).LastOrDefault();
         }
 
         /// <summary>One spelling per value: the numbers and yes/no words in it as .NET writes them, one blank between two.</summary>

@@ -70,6 +70,9 @@ namespace Parsek.Tests
         [InlineData("addedMass = 0.1", "addedMass = 0.2")]
         [InlineData("tankType = LF", "tankType = LFO")]
         [InlineData("name = ModuleCommand", "name = ModuleOther")]
+        // A patch that forgot the @: stock takes the last line of a field and the last node of a curve.
+        [InlineData("maxThrust = 215", "maxThrust = 215; maxThrust = 900")]
+        [InlineData("key = 1 270 }", "key = 1 270 } atmosphereCurve { key = 0 900 }")]
         public void EachListedValueCounts(string from, string to)
         {
             Assert.Contains(from, Part);
@@ -92,6 +95,11 @@ namespace Parsek.Tests
         [InlineData("key = 1 270", "key =  1\t270.0")]
         [InlineData("useVelCurve = True", "useVelCurve = true")]
         [InlineData("maxThrust = 215", "maxThrust = 1; maxThrust = 215")]
+        [InlineData("atmosphereCurve { key = 0 320", "atmosphereCurve { key = 0 900 } atmosphereCurve { key = 0 320")]
+        // Inside a resource or a variant stock takes the first line.
+        [InlineData("maxAmount = 90", "maxAmount = 90; maxAmount = 900")]
+        [InlineData("Ratio = 0.5 ", "Ratio = 0.5; Ratio = 9 ")]
+        [InlineData("cost = -100", "cost = -100; cost = -900")]
         public void NothingElseDoes(string from, string to)
         {
             Assert.Contains(from, Part);
