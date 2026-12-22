@@ -31,8 +31,8 @@ namespace Parsek
         // per-window list with that leg RE-AIMED; otherwise the recorded segments. Applies to ANY member
         // of a re-aim unit (the resolver's heliocentric pre-check leaves launch / arrival / debris
         // members on the faithful path, since only the inertial-fixed heliocentric leg needs re-aiming).
-        // The window is mapped from the LIVE <paramref name="liveCurrentUT"/> via the shared resolver
-        // (the SAME window the flight engine uses), and the returned list is in recorded-span time, so
+        // The window is the drawn copy's at the LIVE <paramref name="liveCurrentUT"/>
+        // (GhostPlaybackLogic.ResolveDrawnReaimWindow, the SAME one the flight engine takes), and the returned list is in recorded-span time, so
         // the caller searches it at the recorded-span effUT exactly as it would the recorded list.
         // Recording overload (tracking-station path).
         internal static List<OrbitSegment> ResolveEffectiveMapOrbitSegments(
@@ -61,13 +61,16 @@ namespace Parsek
         // WINDOW INDEX so the MapRender ShadowRenderDriver can key its chain cache on it (a window advance
         // changes the re-aimed geometry without changing the RECORDED OrbitSegments.Count, so the window is
         // the load-bearing cache discriminator). Reference-equality contract preserved exactly: a non-re-aim
-        // member / declined window / pre-first-window returns the RECORDED list UNCHANGED (Same reference)
+        // member / declined window / no window (no copy yet, or the first copy before the loop anchor) returns
+        // the RECORDED list UNCHANGED (Same reference)
         // with windowIndex = -1 (the caller's ReferenceEquals(effective, recorded) test at :6260 and the
         // ShadowRenderDriver's chainHasReaimedSegments flag both rely on this). A re-aimed window returns the
-        // synthesized list with windowIndex set to the resolver's cycle index.
+        // synthesized list with windowIndex set to the drawn copy's window. <paramref name="copyCycle"/> names
+        // the copy a reader draws when it is not the primary (the early second ghost asks for its own).
         internal static List<OrbitSegment> ResolveEffectiveMapOrbitSegments(
             int committedIndex, string recordingId, List<OrbitSegment> recorded,
-            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out long windowIndex)
+            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out long windowIndex,
+            long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             windowIndex = -1;
             if (string.IsNullOrEmpty(recordingId) || loopUnits == null)
@@ -76,11 +79,11 @@ namespace Parsek
                 return recorded;
             if (!unit.IsReaim)
                 return recorded;
+            long drawnWindow = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, liveCurrentUT, copyCycle);
             if (Parsek.Reaim.ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
                     unit.ResolveReaimMemberKey(recordingId, recorded),
                     recorded, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
-                    unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                    liveCurrentUT, out List<OrbitSegment> reaimed, out long resolvedWindow))
+                    drawnWindow, out List<OrbitSegment> reaimed, out long resolvedWindow))
             {
                 windowIndex = resolvedWindow;
                 LogMapEffectiveSegments(committedIndex, "RE-AIMED", reaimed, unit.ReaimPlan.Value.CommonAncestor);
@@ -93,8 +96,7 @@ namespace Parsek
                 && Parsek.Reaim.ReaimPlaybackResolver.Shared.TryResolvePieceWindowSegments(
                     unit.ResolveReaimMemberKey(unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments),
                     unit.LaterPieceTransferSegments, recordingId, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
-                    unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                    liveCurrentUT, out List<OrbitSegment> turnedPiece, out long pieceWindow))
+                    drawnWindow, out List<OrbitSegment> turnedPiece, out long pieceWindow))
             {
                 windowIndex = pieceWindow;
                 LogMapEffectiveSegments(committedIndex, "PIECE-TURNED", turnedPiece, unit.ReaimPlan.Value.CommonAncestor);
@@ -128,10 +130,11 @@ namespace Parsek
             Parsek.Reaim.ReaimMissionPlan plan = unit.ReaimPlan.Value;
             if (!Parsek.Reaim.ReaimPlaybackResolver.ShouldSolveLandingTurn(plan))
                 return null;
+            long drawnWindow = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, liveCurrentUT);
             Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
             Parsek.Reaim.ReaimPlaybackResolver resolver = Parsek.Reaim.ReaimPlaybackResolver.Shared;
             List<OrbitSegment> turnedPiece = ResolveLandingTurnedPieceSegments(
-                unit, plan, resolver, recordingId, liveCurrentUT, out string pieceBody);
+                unit, plan, resolver, recordingId, drawnWindow, out string pieceBody);
             if (turnedPiece != null)
             {
                 targetBody = pieceBody;
@@ -139,8 +142,7 @@ namespace Parsek
             }
             if (!resolver.TryResolveWindowSegments(
                     key, recorded, plan, unit.ReaimSchedule.Value,
-                    unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                    liveCurrentUT, out List<OrbitSegment> reaimed, out long window)
+                    drawnWindow, out List<OrbitSegment> reaimed, out long window)
                 || reaimed == null
                 || !resolver.TryGetWindowDecision(
                     key, recorded, plan, unit.ReaimSchedule.Value, window,
@@ -161,7 +163,7 @@ namespace Parsek
         // pieces). Null for a member that is not a switched-on piece, a faithful window or a miss.
         private static List<OrbitSegment> ResolveLandingTurnedPieceSegments(
             GhostPlaybackLogic.LoopUnit unit, Parsek.Reaim.ReaimMissionPlan plan,
-            Parsek.Reaim.ReaimPlaybackResolver resolver, string recordingId, double liveCurrentUT,
+            Parsek.Reaim.ReaimPlaybackResolver resolver, string recordingId, long drawnWindow,
             out string targetBody)
         {
             targetBody = null;
@@ -174,8 +176,7 @@ namespace Parsek
                 unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments);
             if (!resolver.TryResolvePieceWindowSegments(
                     transferKey, unit.LaterPieceTransferSegments, recordingId, plan, unit.ReaimSchedule.Value,
-                    unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                    liveCurrentUT, out List<OrbitSegment> turned, out long window)
+                    drawnWindow, out List<OrbitSegment> turned, out long window)
                 || turned == null
                 || !resolver.TryGetWindowDecision(
                     transferKey, unit.LaterPieceTransferSegments, plan, unit.ReaimSchedule.Value, window,

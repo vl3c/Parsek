@@ -28,6 +28,8 @@ Not released yet.
   the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
 - **The far camera stays on the copy of a looped mission you watch** when a newer copy launches
   beside your ship. (FAR-WATCH-DROPS-COPY-AT-A-LAUNCH)
+- **A rocket on its launch clamps can no longer be pulled out of place** when you stop watching a
+  far ghost right after you started. (FAR-WATCH-PULLS-A-CLAMPED-SHIP)
 - **A watched loop that ends in orbit keeps flying at its end,** and a watch left with no ghost of
   the mission to follow ends by itself after 45 s. (LOOP-WATCH-HOLD-HAS-NO-LIMIT)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
@@ -147,6 +149,8 @@ Not released yet.
   so its correction burns stay done. (TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT)
 - **A looped mission to another planet no longer jumps millions of km at each planet after its
   first loop:** every loop draws its own transfer. (REAIM-STALE-ORBIT-CACHE-SEAM-JUMP)
+- **A looped mission or supply route no longer stops for good after its 8192nd launch,** and
+  looped moon missions no longer cause a hitch late in a career. (LOOP-SCHEDULE-STOPS-AT-8192)
 - **Fewer hitches with the Missions window open:** a mission is worked out again only when
   something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
 - **The Recordings window no longer slows a large career to a crawl** once a flight has left a
