@@ -64,6 +64,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **No more short beep in a rewatch each time a kerbal leaves or boards a ship.**
+  (REWATCH-EVA-BLEEP)
 - **A rewatch's `>>>` warp starts at full speed, slows faster and stops 5 s before the moment**
   (30 s before a touchdown or dock); only your own warp keys or clicks stop it. (REWATCH-JUMP-WARP)
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
