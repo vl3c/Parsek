@@ -95,6 +95,11 @@ namespace Parsek
 
         /// <summary>Whether the main menu may load a save folder: false while a crashed rewatch's put-back is unfinished (6.4).</summary>
         internal static Func<string, bool> AllowMenuLoad;
+        /// <summary>
+        /// The visit's start (UTC ticks) while a save written now is the visit's rewound world, else 0:
+        /// the value of <see cref="RewatchVisitStamp"/>.
+        /// </summary>
+        internal static Func<long> VisitStampTicks;
 
         /// <summary>
         /// The rewatched mission's tree id while the visit is in its flight (Entering, Watching,
@@ -220,10 +225,11 @@ namespace Parsek
             BlocksVesselInteraction = blocksVesselInteraction;
         }
 
-        /// <summary>The session installs the gate that keeps a save closed until it is put back (6.4).</summary>
-        internal static void InstallPutBackGate(Func<string, bool> allowMenuLoad)
+        /// <summary>The session installs the gate that keeps a save closed until it is put back, and the stamp that says whose a save is (6.4).</summary>
+        internal static void InstallPutBackGate(Func<string, bool> allowMenuLoad, Func<long> visitStampTicks)
         {
             AllowMenuLoad = allowMenuLoad;
+            VisitStampTicks = visitStampTicks;
         }
 
         /// <summary>The session installs the jump's entry points (design 13).</summary>
@@ -336,6 +342,12 @@ namespace Parsek
         internal static bool CallAllowMenuLoad(string saveFolder)
         {
             return AllowMenuLoad == null || AllowMenuLoad(saveFolder);
+        }
+
+        /// <summary>0 (no visit) until the session installs the read.</summary>
+        internal static long CallVisitStampTicks()
+        {
+            return VisitStampTicks != null ? VisitStampTicks() : 0L;
         }
 
         internal static bool CallIsRunning()
