@@ -48,6 +48,7 @@ for _p in (LIB_DIR, PROVISION_DIR):
         sys.path.insert(0, _p)
 
 import ghostlife  # noqa: E402  (the pure sibling behind the ghostLifecycle row)
+import flightcensus  # noqa: E402  (the pure sibling behind the flightCensus row)
 import careercmp  # noqa: E402  (the pure career comparer behind the careerCompare row)
 import soakcheck  # noqa: E402  (the pure leak-soak judge behind the soak row)
 import hlib  # noqa: E402
@@ -3816,6 +3817,24 @@ def _career_compare_skipped(expectations: Dict, reason: str) -> Dict:
             "knownButClean": [], "comparedMin": {}}
 
 
+def _flight_census_unjudged(expectations: Dict, log_text: Optional[str], status: str,
+                            reason: str) -> Dict:
+    """The flightCensus row where the run is not judged: the facets, no verdict."""
+    snap = flightcensus.parse_flight_census(log_text)
+    return {"status": status, "reason": reason, "gating": False,
+            "declared": flightcensus.declared_flight_census_block(expectations),
+            "mismatches": [], "observed": flightcensus.observed_flight_census_facets(snap),
+            "parsed": snap.parsed, "parseError": snap.error}
+
+
+def _flight_census_summary(observed: Dict) -> str:
+    facets = observed.get(flightcensus.FLIGHT_CENSUS_BLOCK) or {}
+    return "lines=%s peakExpected=%s missing=%s neverDrawn=%s partsShort=%s malformed=%s" % (
+        facets.get("lines", "-"), facets.get("peakExpected", "-"),
+        facets.get("missing", "-"), len(facets.get("neverDrawn", [])),
+        facets.get("partsShort", "-"), facets.get("malformed", "-"))
+
+
 def _soak_skipped(expectations: Dict, reason: str) -> Dict:
     """The soak row's shape on every non-evaluating path."""
     return {"status": "SKIPPED", "reason": reason, "gating": False,
@@ -4358,6 +4377,11 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                        killed_gl_facets.get("spawnLines", "-"),
                        killed_gl_facets.get("destroyLines", "-"),
                        len(killed_gl_facets.get("unbalanced", []) or [])))
+        # The flight census is triage-only on a killed attempt, for the same reason.
+        detail["flightCensus"] = _flight_census_unjudged(
+            expectations, ghostlife_log_text, flightcensus.STATUS_REPORT, "killed-triage-only")
+        logger.info("Verify", "verify flightCensus status=REPORT (killed-triage-only) %s"
+                    % _flight_census_summary(detail["flightCensus"]["observed"]))
         # The career-compare row reads named saves out of the produced save folder;
         # a killed attempt may have written none of them, or half of one.
         detail["careerCompare"] = _career_compare_skipped(
@@ -4906,6 +4930,30 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                                   "(not gating; arm with gating = true inside the "
                                   "declared block after reading report-only runs): %s"
                         % (len(gl_report_only), gl_report_only))
+
+    # 7d2. Flight-scene ghost census: the [GhostCensus] lines (what should be drawn beside
+    # what is) against [expectations.flightCensus]. Same rules as 7d: read off the log text
+    # already in hand, facets always recorded, REPORT-ONLY unless the block is armed.
+    if not driver_valid:
+        detail["flightCensus"] = _flight_census_unjudged(
+            expectations, ghostlife_log_text, "SKIPPED", "driver-invalid")
+        logger.info("Verify", "verify flightCensus status=SKIPPED reason=driver-invalid")
+    else:
+        fc = flightcensus.evaluate_flight_census(
+            expectations, flightcensus.parse_flight_census(ghostlife_log_text))
+        if fc.gating:
+            verifiers["flight_census_mismatch"] = fc.status == flightcensus.STATUS_FAIL
+        detail["flightCensus"] = {
+            "status": fc.status, "reason": "", "gating": fc.gating, "declared": fc.declared,
+            "mismatches": list(fc.mismatches), "observed": fc.observed,
+            "parsed": fc.parsed, "parseError": fc.parse_error}
+        logger.info("Verify", "verify flightCensus status=%s gating=%s %s mismatches=%d "
+                              "declared=%s"
+                    % (fc.status, fc.gating, _flight_census_summary(fc.observed),
+                       len(fc.mismatches), fc.declared if fc.declared is not None else "-"))
+        if fc.mismatches and not fc.gating:
+            logger.warn("Verify", "flightCensus recorded %d report-only mismatch(es): %s"
+                        % (len(fc.mismatches), list(fc.mismatches)))
 
     # 7e. Part ghost parity verifier (docs/dev/design-part-ghost-parity.md sections 6
     # and 10). Active iff the spec drives a PartParitySweep step; judges the sweep
@@ -7981,6 +8029,12 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
                             % (", ".join(gl_declared), gl_assertions))
         else:
             verify_line += ", ghostLifecycle(facets only, no block declared)"
+        # flightCensus (row 7d2): only for a lane that declares the block.
+        fc_block = flightcensus.declared_flight_census_block(exp)
+        if fc_block is not None:
+            verify_line += (", flightCensus(%s; declared: %s)"
+                            % ("armed -> PARSEK-FAIL(flight-census) on a mismatch"
+                               if flightcensus.gating_armed(exp) else "report-only", fc_block))
         # careerCompare (row 7f): only for a lane that declares the block.
         cc_block = careercmp.declared_career_compare_block(exp)
         if cc_block is not None:

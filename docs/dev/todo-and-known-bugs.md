@@ -22,6 +22,27 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## LOOPED-RECORDING-GHOST-INVISIBLE-AFTER-A-HIDDEN-END: a recording looped on its own may show no ghost from its second pass on [FILED 2026-12-22 by the reviewer of PR 3461; OPEN; read from the code, NOT yet seen in game; flight scene]
+
+- Who meets it: a single recording set to loop (Recordings window), not a mission loop, whose pass ends in a crash or is followed by a wait. Mission loops build the ghost again on every launch.
+- Cause, as read: the end of a pass calls `GhostPlaybackLogic.HideAllGhostParts`, which switches off the ghost's `ghost_visuals` container. The next pass keeps the same ghost (`ReusePrimaryGhostAcrossCycle`), and `ReactivateGhostPartHierarchyForLoopRewind` switches on the parts inside the container but not the container itself. Nothing else in `Source/Parsek` switches it on.
+- Next: confirm it in game first (a looped crash through two passes with `ghostRenderTracing` on; the census would read `missing` with `no-visible-parts`), then switch the container on in the same helper.
+
+## FAR-GHOST-KEEPS-DROPPED-STAGES: a ghost 10 to 50 km away keeps the stages it dropped until it comes near or is hidden [FILED 2026-12-23 from the first ghost census flight; OPEN; low, flight scene]
+
+- What the player sees: an unwatched ghost more than 10 km away stays whole when it stages, while the dropped stage flies beside it as its own ghost, so that stage is drawn twice. A watched ghost is right.
+- Measured (LDL-1 `2026-12-22_2323`, DLL sha256 prefix 0a437133dc87): the same booster separation in two passes of one loop. At 8 m the ship goes from 40 to 26 parts; at 11.7 km the two boosters appear and the ship stays at 40 parts for 46 s, until it is hidden at 50 km.
+- Cause: `GhostPlaybackLogic.ApplyDistanceLodPolicy` skips every part event in the reduced tier (`FullFidelityRangeMeters` to `LoopSimplifiedMeters`), looped or not, as the LOD plan and design 11.2 say. The skip saves effects work, but it also drops the few events that change which parts exist.
+- Next: keep the skip for everything except the structural events (decoupled, destroyed, docked, undocked), without their one-shot effects; design 11.2 / 11.4 change with it. The census cannot flag this: its attached count follows the ghost's own state.
+
+## FLIGHT-GHOST-CENSUS-READING-RUNS: the flight ghost census is report-only until its lanes are read [FILED 2026-12-22; OPEN; test tooling]
+
+- Built 2026-12-22 (`docs/dev/plans/flight-ghost-census.md`, branch `claude/project-thread-75fbhs`): the `[GhostCensus]` log line and the harness row `flightCensus`, declared without `gating` on GS-8, GS-9, GS-12, GS-13, LDL-1, V12, V22M and V23M (not WL-1: a generated watch lane, and LDL-1 is its loop).
+- Read so far: LDL-1 `2026-12-22_2323` PASS, no mismatch (six debris ghosts drawn, `missing=0`, `partsShort=0`, no malformed line; skipped only `historical-not-replayed` and `superseded-by-relation`, hidden only `distance`). It found FAR-GHOST-KEEPS-DROPPED-STAGES.
+- Left: fly each lane once and read `missing`, `neverDrawn`, `reasons` and `partsShort`. A real finding gets its own entry. A lane whose facets match gets `allowedSkipReasons` from what it measured and `gating = true`, with the run id in `FLIGHTCENSUS_ARMED_SPECS`.
+
+---
+
 ## ~~END-HEIGHT-COUNTS-THE-SPACE-CENTER-GROUNDS: a craft that lands at the Space Center is drawn up to 4 m too low as its replay ends~~ DONE 2026-12-22, flight owed
 
 - The last seconds of such a landing are now drawn on the grounds it landed on (`FlightRecorderTerrainTests.TailLift_*`).
@@ -998,7 +1019,7 @@ Cause (read, not yet proven by a fix): `ParsekFlightPlaybackHost` (around line 1
 
 Fix (flight scene): `GhostPlaybackLogic.ResolveLoopingLike` is the flight host's loop term. A recording is looping-like by its own terms as before, or as a loop-synced child: its `LoopSyncParentIdx` names another committed recording that the engine drives on a loop clock (`GhostPlaybackEngine.ShouldLoopPlayback(parent)` or a mission loop unit member), the same parent test `TryUpdateLoopSyncedDebris` dispatches on, so the debris is exempt from the render half of the dormancy gate exactly when the engine would draw it on the parent's clock. Its own end spawn still takes the gate (`forSpawn`), and the debris of a parent that does not loop stays dormant. The host logs one rate-limited aggregate `Loop-synced children on a looping parent: N recording(s) ...` line. Tests: `LoopSyncedChildDormancyTests`. The map side is left as it is: spent debris stays hidden on the map and in the Tracking Station (owner ruling 2026-11-18). KSC has no loop-synced debris path (LOOP-FALL-KSC-TS-SINGLE-COPY).
 
-How testing missed it: every lane that counted debris ghosts (GS-7 / GS-8 / GS-9 / GS-12) reached playback through a Rewind-to-Launch, which puts every recording of the flight in replay scope; the lanes that loop a loaded fixture (WL-1, V12, V22M, V23M, GS-13) never counted debris, and GS-12's header carried "booster debris does not loop" as a known note with no todo id. The tracer only writes lines for ghosts that spawn, so an absent ghost reads as silence. Lanes: `LDL-1-looped-debris-no-rewind` (new: the loaded-save loop, two launches, a debris spawn required after each) and GS-12 (new required token: a debris spawn after the stage-1 loop arm). Plan for a census that names missing ghosts: `docs/dev/plans/flight-ghost-census.md`.
+How testing missed it: every lane that counted debris ghosts (GS-7 / GS-8 / GS-9 / GS-12) reached playback through a Rewind-to-Launch, which puts every recording of the flight in replay scope; the lanes that loop a loaded fixture (WL-1, V12, V22M, V23M, GS-13) never counted debris, and GS-12's header carried "booster debris does not loop" as a known note with no todo id. The tracer only writes lines for ghosts that spawn, so an absent ghost reads as silence. Lanes: `LDL-1-looped-debris-no-rewind` (new: the loaded-save loop, two launches, a debris spawn required after each) and GS-12 (new required token: a debris spawn after the stage-1 loop arm). A census that names missing ghosts is built (2026-12-22, `docs/dev/plans/flight-ghost-census.md`); LDL-1 declares it report-only, and the case of this entry is a unit cell of `FlightGhostCensusTests`.
 
 Proof (2026-11-27, parallel run `loop-debris-saveidx-2026-11-27`, automation DLL sha256 prefix 9a283490 built from `414a2d37a`): LDL-1 `2026-11-27_1708` PASS attempt 1; the six debris recordings went `skip=True reason=historical-not-replayed` -> `skip=False reason=none` at the loop arm and spawned 6 debris ghosts on each of the two loop launches (none before). GS-12 `2026-11-27_1708` PASS attempt 1 with the new token (156 debris spawns from loop copies after the stage-1 arm). Left: arming LDL-1's ghostLifecycle windows (its own pass).
 

@@ -210,6 +210,8 @@ namespace Parsek
 
         private void CountFrameSkip(GhostPlaybackSkipReason reason)
         {
+            if (censusNotes != null)
+                NoteCensusReason(FlightGhostCensus.StateOfSkipReason(reason), reason.ToLogToken());
             switch (reason)
             {
                 case GhostPlaybackSkipReason.NoRenderableData:

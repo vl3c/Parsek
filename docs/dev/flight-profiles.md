@@ -1046,6 +1046,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 265 lan
 | ledger | 26 |
 | analyzer | 20 |
 | ghostLifecycle | 12 |
+| flightCensus | 8 |
 | soak | 1 |
 | world | 1 |
 
