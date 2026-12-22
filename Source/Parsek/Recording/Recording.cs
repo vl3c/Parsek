@@ -128,6 +128,22 @@ namespace Parsek
         [NonSerialized] internal bool LoadedTrajectorySchemaCompatible;
         [NonSerialized] internal string LoadedTrajectorySchemaFailureReason;
 
+        // Set when an active or pending tree restore kept this recording although its files
+        // could not be read (todo LOAD-UNREADABLE-FILE-DROPS-RECORDING): memory names the
+        // epoch and hashes its save named and holds only what did load. No sidecar write and
+        // no optimizer pass touches it while set and nothing new was recorded into it, so a
+        // later load reads those files again. SidecarUnreadableKeptPayloadSize is its payload
+        // size at the keep (RecordingSidecarStore.PayloadSizeForUnreadableKeep): once something
+        // is recorded into it, its next write first reads the named bytes again and keeps them
+        // under the new data (RecordingSidecarStore.ResolveUnreadableKeepBeforeWrite).
+        // SidecarUnreadableKeptCommittedCopy is a copy of the committed recording a merge replaced
+        // with this one while its files were still held: the only holder of the committed data if
+        // those files turn out to be torn.
+        // All cleared with the hydration failure (RecordingSidecarStore.ClearSidecarLoadFailure).
+        [NonSerialized] internal bool SidecarUnreadableKept;
+        [NonSerialized] internal int SidecarUnreadableKeptPayloadSize;
+        [NonSerialized] internal Recording SidecarUnreadableKeptCommittedCopy;
+
         // Playback-only conics over the recording's unrecorded coast holes (UnrecordedCoastBridge,
         // todo REWATCH-COAST-THROUGH-BODY). Never written: a bridge put in OrbitSegments or
         // TrackSections would be promoted into a sidecar section on the next write.
@@ -1689,6 +1705,9 @@ namespace Parsek
             clone.SidecarVersionsResolved = source.SidecarVersionsResolved;
             clone.SidecarLoadFailed = source.SidecarLoadFailed;
             clone.SidecarLoadFailureReason = source.SidecarLoadFailureReason;
+            clone.SidecarUnreadableKept = source.SidecarUnreadableKept;
+            clone.SidecarUnreadableKeptPayloadSize = source.SidecarUnreadableKeptPayloadSize;
+            clone.SidecarUnreadableKeptCommittedCopy = source.SidecarUnreadableKeptCommittedCopy;
             clone.LoopSyncParentIdx = source.LoopSyncParentIdx;
             clone.CachedStats = source.CachedStats;
             clone.CachedStatsPointCount = source.CachedStatsPointCount;

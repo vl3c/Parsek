@@ -64,7 +64,10 @@ namespace Parsek
                     continue;
 
                 Recording restoredRec = Recording.DeepClone(pendingRec);
-                RecordingSidecarStore.ClearSidecarLoadFailure(restoredRec);
+                // A live copy that itself waits for its files keeps its mark: it holds at most
+                // what was recorded since, and cleared it would be written over them.
+                if (!pendingRec.SidecarUnreadableKept)
+                    RecordingSidecarStore.ClearSidecarLoadFailure(restoredRec);
                 restoredRec.MarkFilesDirty();
                 loadedTree.AddOrReplaceRecording(restoredRec);
                 restored++;
@@ -417,7 +420,9 @@ namespace Parsek
                     if (!loadedHasId)
                     {
                         Recording clone = Recording.DeepClone(committedRec);
-                        RecordingSidecarStore.ClearSidecarLoadFailure(clone);
+                        // One that waits for its files keeps its mark (see the salvage above).
+                        if (!committedRec.SidecarUnreadableKept)
+                            RecordingSidecarStore.ClearSidecarLoadFailure(clone);
                         // Mark dirty so the next OnSave rewrites the .sfs with the
                         // spliced shape AND advances the .prec sidecar epoch in
                         // lockstep — otherwise the committed-but-not-loaded recording
@@ -613,6 +618,10 @@ namespace Parsek
                 return 0;
             }
 
+            // A committed recording kept although its files could not be read is no truth to copy
+            // until they read.
+            SettleUnreadableKeptRecordings(committedTree, "SpliceMissingCommittedRecordings", settleLosses: false);
+
             int loadedBefore = loadedTree.Recordings != null ? loadedTree.Recordings.Count : 0;
             int committedCount = committedTree.Recordings != null ? committedTree.Recordings.Count : 0;
 
@@ -711,6 +720,27 @@ namespace Parsek
             if (loadedRec == null || committedRec == null)
                 return false;
 
+            // The committed copy lacks its data (its files could not be read) and the loaded one
+            // has its own: only the links and the open / closed state come over.
+            if (committedRec.SidecarUnreadableKept && !loadedRec.SidecarLoadFailed)
+            {
+                bool changed = !string.Equals(
+                    loadedRec.ChildBranchPointId, committedRec.ChildBranchPointId, StringComparison.Ordinal);
+                loadedRec.ChildBranchPointId = committedRec.ChildBranchPointId;
+                if (loadedRec.MergeState != MergeState.NotCommitted && loadedRec.MergeState != committedRec.MergeState)
+                {
+                    loadedRec.MergeState = committedRec.MergeState;
+                    changed = true;
+                }
+                ParsekLog.Info("Scenario",
+                    $"SpliceMissingCommittedRecordings: recording {loadedRec.RecordingId} keeps the data the save " +
+                    "loaded; its committed copy still waits for files that could not be read");
+                return changed;
+            }
+            // Neither copy has data, and only the loaded one knows it waits for its files.
+            if (loadedRec.SidecarUnreadableKept && committedRec.SidecarLoadFailed && !committedRec.SidecarUnreadableKept)
+                return false;
+
             // Detect divergence on split-relevant fields. SplitAtSection
             // mutates point count / last-point UT (truncation), TerminalStateValue
             // (moved to second half — first half ends up null), TerminalOrbitBody
@@ -732,6 +762,8 @@ namespace Parsek
                     committedRec.TerminalOrbitBody,
                     StringComparison.Ordinal)
                 || LastPointUTOrNaN(loadedRec) != LastPointUTOrNaN(committedRec)
+                // The loaded copy lacks a file's data (its snapshot, say) that memory still holds.
+                || (loadedRec.SidecarUnreadableKept && !committedRec.SidecarLoadFailed)
                 // MergeState is the open/closed source of truth after
                 // collapse-seal-into-mergestate. A sibling slot can be promoted
                 // to CommittedProvisional (open) AFTER RP creation, while the
@@ -800,6 +832,7 @@ namespace Parsek
             bool savedFilesDirty = loadedRec.FilesDirty;
             bool savedSidecarLoadFailed = loadedRec.SidecarLoadFailed;
             string savedSidecarLoadFailureReason = loadedRec.SidecarLoadFailureReason;
+            bool savedUnreadableKept = loadedRec.SidecarUnreadableKept;
             string savedPreReFlyAnchorSessionId = loadedRec.PreReFlyAnchorSessionId;
             List<TrajectoryPoint> savedPreReFlyAnchorPoints = loadedRec.PreReFlyAnchorPoints;
             List<OrbitSegment> savedPreReFlyAnchorOrbitSegments = loadedRec.PreReFlyAnchorOrbitSegments;
@@ -828,6 +861,15 @@ namespace Parsek
             loadedRec.SidecarEpochAdvancePending =
                 loadedRec.SidecarEpochAdvancePending || sourceClone.SidecarEpochAdvancePending;
             RecordingSidecarStore.ClearSidecarLoadFailure(loadedRec);
+            // A source that waits for its files hands its mark over with its epoch and hashes.
+            if (sourceClone.SidecarUnreadableKept)
+            {
+                loadedRec.SidecarLoadFailed = sourceClone.SidecarLoadFailed;
+                loadedRec.SidecarLoadFailureReason = sourceClone.SidecarLoadFailureReason;
+                loadedRec.SidecarUnreadableKept = true;
+                loadedRec.SidecarUnreadableKeptPayloadSize = sourceClone.SidecarUnreadableKeptPayloadSize;
+                loadedRec.SidecarUnreadableKeptCommittedCopy = sourceClone.SidecarUnreadableKeptCommittedCopy;
+            }
             // Mark dirty so the next OnSave rewrites the .sfs with the refreshed
             // shape + advances the .prec sidecar epoch in lockstep (same
             // contract as the missing-id splice path above).
@@ -850,13 +892,54 @@ namespace Parsek
                 // don't want a previously-dirty state to be downgraded just
                 // because the structural overwrite is canonical-by-itself.
                 loadedRec.FilesDirty = savedFilesDirty || loadedRec.FilesDirty;
-                loadedRec.SidecarLoadFailed = savedSidecarLoadFailed;
-                loadedRec.SidecarLoadFailureReason = savedSidecarLoadFailureReason;
+                // The failure of a kept copy went with its replacement by the committed data.
+                if (!savedUnreadableKept && !loadedRec.SidecarUnreadableKept)
+                {
+                    loadedRec.SidecarLoadFailed = savedSidecarLoadFailed;
+                    loadedRec.SidecarLoadFailureReason = savedSidecarLoadFailureReason;
+                }
                 loadedRec.PreReFlyAnchorSessionId = savedPreReFlyAnchorSessionId;
                 loadedRec.PreReFlyAnchorPoints = savedPreReFlyAnchorPoints;
                 loadedRec.PreReFlyAnchorOrbitSegments = savedPreReFlyAnchorOrbitSegments;
                 loadedRec.PreReFlyAnchorTrackSections = savedPreReFlyAnchorTrackSections;
             }
+        }
+
+        /// <summary>
+        /// Puts the data a recording lost with its unreadable files back from the committed copy of
+        /// the same recording: the trajectory when it has none, the snapshots it lacks. The
+        /// recording keeps every link and state of its own. False when there was nothing to take.
+        /// </summary>
+        private static bool TakeLostPayloadFrom(Recording rec, Recording committedCopy)
+        {
+            bool takeTrajectory = !HasTrajectoryPayload(rec) && HasTrajectoryPayload(committedCopy);
+            bool takeSnapshots = rec.VesselSnapshot == null && rec.GhostVisualSnapshot == null
+                && (committedCopy.VesselSnapshot != null || committedCopy.GhostVisualSnapshot != null);
+            if (!takeTrajectory && !takeSnapshots)
+                return false;
+            Recording source = Recording.DeepClone(committedCopy);
+            if (takeTrajectory)
+            {
+                rec.Points = source.Points ?? new List<TrajectoryPoint>();
+                rec.OrbitSegments = source.OrbitSegments ?? new List<OrbitSegment>();
+                rec.TrackSections = source.TrackSections ?? new List<TrackSection>();
+                rec.PartEvents = source.PartEvents ?? new List<PartEvent>();
+                rec.FlagEvents = source.FlagEvents ?? new List<FlagEvent>();
+                rec.SegmentEvents = source.SegmentEvents ?? new List<SegmentEvent>();
+                // The lost bytes stay unnamed: a save before the next write lands names these.
+                rec.PrecHash = source.PrecHash;
+            }
+            if (takeSnapshots)
+            {
+                rec.VesselSnapshot = source.VesselSnapshot;
+                rec.GhostVisualSnapshot = source.GhostVisualSnapshot;
+                rec.GhostSnapshotMode = source.GhostSnapshotMode;
+                rec.VesselSnapshotHash = source.VesselSnapshotHash;
+                rec.GhostSnapshotHash = source.GhostSnapshotHash;
+            }
+            RecordingSidecarStore.ClearSidecarLoadFailure(rec);
+            rec.MarkFilesDirty();
+            return true;
         }
 
         private static int CountOrNull<T>(List<T> list) => list != null ? list.Count : 0;
@@ -952,6 +1035,16 @@ namespace Parsek
             }
 
             if (!HasTrajectoryPayload(sourceRec))
+                return false;
+
+            // A source that waits for its own files holds at most what was recorded since. A
+            // target that waits for its files takes the committed copy only when both name the
+            // same bytes: a live attempt's save can hold more than the committed copy.
+            if (sourceRec.SidecarUnreadableKept)
+                return false;
+            if (loadedRec.SidecarUnreadableKept
+                && (string.IsNullOrEmpty(loadedRec.PrecHash)
+                    || !string.Equals(loadedRec.PrecHash, sourceRec.PrecHash, StringComparison.Ordinal)))
                 return false;
 
             // Repair must be scoped to records that explicitly failed to

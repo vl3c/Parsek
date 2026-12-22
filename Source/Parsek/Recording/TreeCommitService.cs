@@ -91,6 +91,10 @@ namespace Parsek
         public static bool CommitTree(RecordingTree tree, TreeCommitKind kind = TreeCommitKind.Flight)
         {
             if (tree == null) return false;
+            // A recording kept although its files could not be read is settled before the tree is
+            // history. Never dropped from the committed object itself or from an ending rewrite.
+            ParsekScenario.SettleUnreadableKeptRecordings(tree, "CommitTree",
+                settleLosses: kind == TreeCommitKind.Flight && !RecordingStore.CommittedTrees.Contains(tree));
             // A predicted chute touchdown committed while stock still holds its craft records
             // that fact, so a later disappearance reads as stock's deletion, not as a timeline
             // that has not reached the craft yet (PredictedTouchdownStockFate).
