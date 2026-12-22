@@ -297,14 +297,14 @@ namespace Parsek.Tests.Logistics
         public void NothingWorks_SearchIsBoundedResumesAndIsRememberedAfterwards()
         {
             RecordingTree tree = LongFlight(12, k => k % 2 == 0);
-            var cache = new RouteTrimService.TrimOfferCache(RouteTrimService.SearchOffer);
+            RouteTrimService.TrimOfferCache cache = CountingCache(out Func<int> tried);
             int sweeps = 0, total = 0;
             while (!logLines.Any(l => l.Contains("Trim offer:")))
             {
                 Sweep(cache, 1, new[] { tree }, out _, out List<RouteNearMiss> waiting);
                 Assert.Equal(RouteAnalysisStatus.MissingEndpointProof, Assert.Single(waiting).Status);
-                Assert.True(cache.TriedThisSweep <= RouteTrimService.TrimOfferCache.ChoicesPerSweep);
-                total += cache.TriedThisSweep;
+                Assert.True(tried() - total <= RouteTrimService.TrimOfferCache.ChoicesPerSweep);
+                total = tried();
                 Assert.True(++sweeps < 10, "never ends");
             }
             Assert.True(sweeps > 1, "one sweep did everything: " + total);
@@ -312,7 +312,19 @@ namespace Parsek.Tests.Logistics
 
             Sweep(cache, 1, new[] { tree }, out List<RouteCandidate> none, out _);
             Assert.Empty(none);
-            Assert.Equal(0, cache.TriedThisSweep);
+            Assert.Equal(total, tried());
+        }
+
+        // The window's cache, and how many choices its searches have tried so far.
+        private static RouteTrimService.TrimOfferCache CountingCache(out Func<int> tried)
+        {
+            var started = new List<RouteTrimService.TrimOfferSearch>();
+            tried = () => started.Sum(s => s.Tried);
+            return new RouteTrimService.TrimOfferCache((tree, whole) =>
+            {
+                started.Add(RouteTrimService.SearchOffer(tree, whole));
+                return started[started.Count - 1];
+            });
         }
 
         // catches: a commit elsewhere making the row vanish while the search runs again, an
@@ -322,13 +334,14 @@ namespace Parsek.Tests.Logistics
         {
             RecordingTree blocker = LongFlight(12, k => k % 2 == 0);
             RecordingTree tree = WorksFromB();
-            var cache = new RouteTrimService.TrimOfferCache(RouteTrimService.SearchOffer);
+            RouteTrimService.TrimOfferCache cache = CountingCache(out Func<int> tried);
             Sweep(cache, 1, new[] { tree }, out List<RouteCandidate> found, out _);
             RouteCandidate first = Assert.Single(found);
+            int once = tried();
 
             Sweep(cache, 1, new[] { tree }, out found, out _);
             Assert.Same(first, Assert.Single(found));
-            Assert.Equal(0, cache.TriedThisSweep);
+            Assert.Equal(once, tried());
 
             // The other flight uses up the sweep's choices first.
             Sweep(cache, 2, new[] { blocker, tree }, out found, out _);
