@@ -2040,7 +2040,7 @@ un-audited tree surface SealSlot already walks, never the audited flat lists.
 changes nothing, safe on an unmet tail). `SEAM_VERB_POST_MISSION_ROLE`: `recording` (its
 OK is a read-back of Parsek's own store).
 
-**First consumer.** `RH-1-live-rp-handle-rewind`: `bdock-recorded` (three harvested
+**First consumer.** `RH-1-live-rp-handle-rewind` (absorbed 2026-12-22 into `CI-2-refly-claim-tip-pid`, the same handle read and invoke): `bdock-recorded` (three harvested
 RewindPoints with real `Guid` ids and their quicksaves on disk, three
 `CommittedProvisional` slot tips), `ListHandles kind=rewindpoints` labelled `handles`,
 then `InvokeRewind rp=${handles.rp0} slot=<the open slot>` - the first driven rewind

@@ -1,5 +1,7 @@
 schema = 1
 id = "LSD-2-looped-dock-timing-only"
+# ABSORBED LSD-0-station-meeting-reading 2026-12-22 (lane review): it stopped after the loop was armed;
+# its StationMeeting reading line is below.
 tier = "operator"
 # =====================================================================================
 # LSD-2: A LOOPED SHIP MEETS THE LIVE STATION ON AN OLD RECORDING (TIMING ONLY).
@@ -115,12 +117,16 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] stretch None->Lead member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=TimingOnly ",
   "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=TimingOnly origin=(skewed-clock|window-end) dockUT=8949\\.27 [^\\r\\n]* ghostToStation=[0-9]{1,3}\\.[0-9]{2}m ",
   "\\[Parsek\\]\\[VERBOSE\\]\\[StationApproach\\] after-dock hide: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ loopUT=[0-9.]+ station pid=3620499050 is live",
+  # ABSORBED from LSD-0-station-meeting-reading (lane review 2026-12-22):
+  "\\[Parsek\\]\\[VERBOSE\\]\\[MissionPeriodicity\\] StationMeeting: mission='[^']*' tree=8c677bba0ec04e558c6ebec4ad8c3c9f source=(dock|relative|relative-owner) station=3620499050 [^\\r\\n]* meeting=Kerbin@[0-9.]+ [^\\r\\n]* class=(Match|Moved|Gone|NotAnOrbit|OtherBody) ",
 ]
 forbidden = [
   "missionconfig rejected", "missionconfig error",
   "startloopplayback rejected", "startloopplayback error",
   "StationApproach\\] MissionLoopUnit: [^\\r\\n]*tree=8c677bba0ec04e558c6ebec4ad8c3c9f no station approach",
   "StationApproach\\] station lost mid-cycle",
+  # ABSORBED from LSD-0-station-meeting-reading (lane review 2026-12-22):
+  "StationMeeting: [^\\r\\n]*measurement failed",
 ]
 
 [runtime]

@@ -52,6 +52,8 @@ id = "V32T-eve-gilly-continuation-ts-arrival"
 # MissionLoopUnitBuilder.LogArrivalAmberTransition) with the reason the reading
 # names, and forbid the ARRIVAL HOLD line.
 # =====================================================================================
+# ABSORBED V32M-eve-gilly-continuation-player-loop 2026-12-22 (lane review): its steps are this lane's first steps and its
+# gates were the same list, token for token.
 tier = "operator"
 description = "AUTHORED 2026-11-07, NEVER FLOWN. The Tracking Station half of the Kerbin->Eve->Gilly loop (tree harvested by B37-eve-gilly-continuation): after a jump past the replayed Gilly SOI entry, the TS ghost icon sits on Gilly with the lone-moon arrival hold engaged; the live MoonArrivalHold cell runs at the Space Center."
 instanceProfile = "stock-minimal"
@@ -91,7 +93,8 @@ steps = [
 
 [dimensionsCovered]
 D11 = ["arrival-hold"]
-D14 = ["eve", "gilly", "scene-ts", "scene-ksc", "sandbox"]
+# `scene-flight` from V32M-eve-gilly-continuation-player-loop, absorbed 2026-12-22 with its gates.
+D14 = ["eve", "gilly", "scene-ts", "scene-ksc", "sandbox", "scene-flight"]
 
 [expectations]
 # V14T / V15T / V16T measured `icon-off-orbit` after a single jump; if the reading

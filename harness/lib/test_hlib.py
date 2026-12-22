@@ -11407,7 +11407,6 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "GC-3-other-generation-tree-kept-inert.toml": "tier=operator by the calibration discipline, NOT debt: the live proof of GC-3 (PR #2158, todo GC3-SCHEMA-REJECTED-TREES-LOSE-EARNED-VALUE) on the derived `career-earned-pad-oldgen` fixture (tree-level generation 3): the tree is set aside inert on a cold boot, written back verbatim by a SaveGame, and set aside again by a cold save-file reload, with its tagged ledger rows kept. AUTHORED 2026-10-22, LIVE-PROVEN on its first flight `2026-10-22_1226`; every pinned count is derived from source and the fixture bytes (kept equal by test_career_earned_pad_oldgen.GC3SpecFixtureSyncTests)",
         # THE REWIND READ-BACK GUARD PAIR, 2026-09-27.
         "RB-1-rewind-readback-divergence.toml": "tier=operator on the calibration-discipline shape, NOT debt: flew the first live FLAGGED DIVERGENCE (a Step-3b resurrected-recovery retirement after a post-RP hire, on the rewind-readback preset over career-science-pad with the L3 Flea flight); RESHAPED 2026-10-20 for design 2.12 Rule 3 (Step 3b replaced by the claimed-vessel hold, the guard now reads within-expected-range), NOT RE-FLOWN. Owed: the re-flight, then the ordinary promotion call",
-        "RB-2-rewind-readback-within-range.toml": "tier=operator on the calibration-discipline shape, NOT debt: RB-1's control (the same flight with no post-RP spend, so the guard must read within-expected-range); RESHAPED 2026-10-20 for design 2.12 Rule 3 (the resurrected Flea is held, not retired), NOT RE-FLOWN. Owed: the re-flight, then the ordinary promotion call",
         "RB-3-refly-hold-redrawn-after-reload.toml": "tier=operator on RB-2's calibration-discipline shape and host, NOT debt: the Re-Fly invoke hold is saved on the session marker and redrawn after an F5 / F9 inside the session (todo REFLY-INVOKE-HOLDS-NOT-REDRAWN-AFTER-RELOAD). LIVE-PROVEN 2026-10-22 on its first flight (`2026-10-22_0710`). Owed: only the ordinary promotion call",
         # THE D17 PERSISTENT-ROTATION LANE, 2026-09-26.
         "MC-5-persistent-rotation.toml": "tier=operator on the calibration-discipline shape, NOT debt: the D17 `persistent-rotation` host (the pinned PersistentRotationUpgraded on modded-compat, the SpinVessel verb, a loop replay of the spin-forward segment). Reading `2026-09-26_1849`, armed re-flight `_1853` PASS attempt 1 with ghostLifecycle GATING, offline negative control red on every seeded fault; D17 claimed. Owed: only the ordinary promotion call (MC-3's nightly slot beside it)",
@@ -11422,7 +11421,6 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         # the calibration-discipline shape and NOT debt: each pins token SHAPES rather
         # than verdicts and pre-registers what GREEN / RED / INVALID mean, so the first
         # flight is a reading a human looks at, and what is owed is the FLIGHT.
-        "S4.3-refly-discard-with-ghosts.toml":     "tier=operator as a reading run, NOT debt: S4.2's seam cycle with the conclusion flipped to AnswerMergeDialog choice=discard, pinning ReFlyDiscard's per-recording removal line and ParsekFlight's two CommittedRecording* handler lines - PR #1591's never-driven path. Nothing armed; promotion is the reading run",
         "S4.4-refly-quicksave-mid-session.toml":   "tier=operator as a reading run, NOT debt: the deliberate experiment REFLY-BATCH-BASELINE-DISCARDS-LIVE-SESSION asked for (a real quicksave AND quickload from inside the live Re-Fly session, no batch - save alone is GREEN by construction since the verdict token has only load-path emitters), whose GREEN / INVALID / RED readings are pre-registered in the spec. Nothing armed; the reading decides which todo entry owns the finding",
         # THE L6 SPLIT-FLOOR PAIR, 2026-09-02: one fixture, one mission, ONE param
         # apart. Both operator, both reading runs, NEITHER debt.
@@ -11533,9 +11531,6 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "B36-duna-ike-continuation.toml": "tier=operator by the calibration discipline (derived windows, first run is a calibration reading), NOT debt; moon flight-test program Group A (2026-11-07): B23's machine from the unstripped `duna-direct-recorded`, the Ike hop appended to B17's tree, to harvest `duna-ike-recorded` for the lone-moon hold loop lanes; what is open is the flight, not a human review call",
         "B37-eve-gilly-continuation.toml": "tier=operator by the calibration discipline (derived windows, first run is a calibration reading), NOT debt; moon flight-test program Group A (2026-11-07): B24's machine from the unstripped `eve-orbit-recorded`, the Gilly hop appended to B16's tree, to harvest `eve-gilly-recorded` for the lone-moon hold loop lanes; what is open is the flight, not a human review call",
         "B38-jool-laythe-continuation.toml": "tier=operator by the calibration discipline (derived windows, first run is a calibration reading), NOT debt; moon flight-test program Group A (2026-11-07): B25's machine from the unstripped `jool-orbit-recorded`, the Laythe hop appended to B22's tree, to harvest `jool-laythe-recorded` for the lone-moon hold loop lanes; what is open is the flight, not a human review call",
-        "V31M-duna-ike-continuation-player-loop.toml": "tier=operator by the calibration discipline (its jump table comes from its own reading run, first run is a calibration reading), NOT debt; moon flight-test program Group A (2026-11-07, PR #2468): the player loop on B36's harvested `duna-ike-recorded` (one tree crossing Duna's SOI and Ike's), reading the lone-moon arrival hold and driving the MoonArrivalHold cell at the Space Center; what is open is the flight, not a human review call",
-        "V32M-eve-gilly-continuation-player-loop.toml": "tier=operator by the calibration discipline (its jump table comes from its own reading run, first run is a calibration reading), NOT debt; moon flight-test program Group A (2026-11-07, PR #2468): the player loop on B37's harvested `eve-gilly-recorded` (one tree crossing Eve's SOI and Gilly's), reading the lone-moon arrival hold on the eccentric Gilly and driving the MoonArrivalHold cell at the Space Center; what is open is the flight, not a human review call",
-        "V33M-jool-laythe-continuation-player-loop.toml": "tier=operator by the calibration discipline (its jump table comes from its own reading run, first run is a calibration reading), NOT debt; moon flight-test program Group A (2026-11-07, PR #2468): the player loop on B38's harvested `jool-laythe-recorded` (one tree crossing Jool's SOI and Laythe's, one Jool moon only), reading the lone-moon arrival hold and driving the MoonArrivalHold cell at the Space Center; what is open is the flight, not a human review call",
         "AIR-1-runway-circuit-splashdown.toml": "tier=operator by the calibration discipline (its glide slope and coastline are calibration readings), NOT debt; todo NEXT-TESTS-TO-BUILD-2026-11-11 item 3 (2026-11-16): the first lane that flies a plane, the stock Mallard from the Runway around a circuit to a splashdown east of KSC, committed, to harvest `air-circuit-recorded` (AIR-2 re-flies the circuit: a harvest carries no rewind save); LIVE-PROVEN 2026-11-16 (run 2026-11-16_2218, PASS attempt 1, 465 s, the fourth flight) and harvested; owed: the ordinary promotion call",
         "AIR-2-runway-circuit-ksc-ghost.toml": "tier=operator by the calibration discipline (it flies AIR-1's plane circuit, whose first three flights were driver-INVALID, and its first run is a calibration reading), NOT debt; todo NEXT-TESTS-TO-BUILD-2026-11-11 item 3 (2026-11-16): flies the Mallard's circuit itself on gs1-two-stage-pad (AIR-1's harvest carries no rewind save), commits, rewinds to launch and replays the plane's ghost at the Space Center, then reads the end spawn with LeafVesselPlacement; LIVE-PROVEN 2026-11-17 (run 2026-11-17_1402, PASS attempt 1, 558 s, first flight); owed: the ordinary promotion call",
         "BOAT-1-mallard-water-taxi.toml": "tier=operator by the calibration discipline (how fast the Mallard goes on its jets on water, whether it porpoises off the surface and how far it drifts after the cut are stock physics nobody has measured, first run is a calibration reading), NOT debt; todo NEXT-TESTS-TO-BUILD-2026-11-11 item 9 (audit B9, 2026-11-17): the stock Mallard afloat east of KSC (`mallard-splashed`, AIR-1's harvest with Parsek stripped) drives 400 m on the water and comes to rest (boat1_water_taxi), committed, Rewound-to-Launch, its KSC ghost replayed to the Splashed end and the end spawn read with LeafVesselPlacement; LIVE-PROVEN 2026-11-17 (run 2026-11-17_1419, PASS attempt 1, 207 s, first flight); owed: the ordinary promotion call",
@@ -11587,7 +11582,6 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-15-rewatch-coast-bridge-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-14, todo REWATCH-COAST-THROUGH-BODY): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), the one recording known to carry an unrecorded on-rails hole (7675375c), so a cadenced tier cannot fly it",
         "MRW-16-rewatch-skipped-piece-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-15, todo REWATCH-STUCK-ON-SKIPPED-PIECE): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). A rewatch warped at the cap over the lander's dock and undock, where the clock crosses recordings shorter than a ghost build, then a Profile jump to the ship's parachutes; careerCompare",
         "MRW-17-rewatch-undock-no-bob-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-16, todo GHOST-COAST-CHORD-BOB): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). A rewatch over the lander's undock writes the ship ghost's offset from the real lander every frame. FIRST GREEN 2026-12-16_2002",
-        "LSD-0-station-meeting-reading.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch claude/project-thread-9scy1x, never flown, tag `pending-flight`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 1 on bdock-recorded: loop tree 2 through MissionConfig and read the report-only StationMeeting line (meeting point, live pass, miss, move limit, class, bias, residuals); owed: the first flight",
         "LSD-1-looped-dock-live-station.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, re-pinned the same day against the committed bdock-relative-recorded, flown green 2026-12-11_2228 before its seam gate and LIVE-PROVEN 2026-12-11_2348 with it, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-relative-recorded: loop tree 55111233 and fly one cycle through the dock with the live station approach (lead skew, hand-over onto the live station, final on the port), gating the plan, the three stretches, dock-under-100-m and after-dock hide lines; the lock may read the undock-re-keyed station Gone (header); the dock line gates maxSeamJump under 5000 m",
         "LSD-2-looped-dock-timing-only.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, LIVE-PROVEN 2026-12-11_2217 on its first green flight, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-recorded: loop tree 2 and fly one cycle through the dock with the timing-only station approach (skewed clock on the recorded Absolute path), gating the plan, lead, dock-under-1000-m and after-dock hide lines",
         "KEY-1-menus-key-flight-ksc.toml": "tier=operator by the calibration discipline (authored 2026-12-14 on branch claude/project-thread-afkund, LIVE-PROVEN 2026-12-14_1800, tag `flown`), NOT debt; todo PARSEK-MENUS-KEY on b1-pad-craft: the Parsek menus key pressed as a real key (MenusKey op=press, a posted WM_KEYDOWN / WM_KEYUP read back through Unity's input) opening and closing the windows in flight, map view and at the Space Center, another key opening nothing, and a rebind through stock's settings save moving the key; owed: the ordinary promotion call",
@@ -11796,13 +11790,6 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         # RF-8 are INVALID with filed causes, and what every one of them still owes
         # is nothing - they are kept here because an operator-tier spec with no
         # `pending-operator` tag has to be classified somewhere.
-        "RF-1-continuation-stays-open.toml":
-            "operator by the reading-run discipline; LIVE-PROVEN, rewind block "
-            "armed 2026-09-09. Claim-gap wave: armed re-flight _2011 red on a UT "
-            "literal (re-pinned from bytes); the re-pin flew green 2026-09-11 "
-            "(_0138, controls _0142 / _0147), so D4 surface-graze-suppression and "
-            "seven coveredBy-only cells are claimed (D4 hysteresis moved to RVR-21 "
-            "2026-10-15)",
         "RF-2-two-reflies-in-sequence.toml":
             "operator by the reading-run discipline; AUTHORED 2026-09-09, NEVER "
             "FLOWN. Owes a flight, not a human call",
@@ -11909,14 +11896,6 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
             "defect in the first build (fixed); re-flight 2026-09-24_1811 PASS, rewind "
             "block armed off it. Discharged: cadence promotion is the only step left, a "
             "human call",
-        "RF-18-separation-slot-walks-own-eva.toml":
-            "operator by the reading-run discipline; AUTHORED 2026-09-27 as the live lane "
-            "of REFLY-SEPARATION-SLOT-THROUGH-OWN-EVA (owner ruling: a separation slot "
-            "follows its vessel through the crew's own EVA and re-board): GS-2's split, "
-            "then EvaExit + EvaBoard from the pod stack. Reading 2026-09-27_1334 PASS, "
-            "re-flight 2026-09-27_1439 PASS; rewind + structure ARMED 2026-09-27 on the "
-            "owner-delegated decision of 2026-09-27. Discharged: cadence promotion is the "
-            "step left, a human call",
         "RF-19-refly-session-eva-reboard-merges.toml":
             "operator by the reading-run discipline; AUTHORED 2026-09-27 as the live lane "
             "of REFLY-SESSION-EVA-CANNOT-SUPERSEDE (PR #1907 review): RF-13's re-fly to "
@@ -11958,9 +11937,6 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
             "Re-Fly of rp0 slot 1 merged, then the Kerbal X craft (baked pid 3620499050, "
             "the station a later docking claims) launched from the SPH and kept live by "
             "the chain feed. Owes a flight, then a fold into RH-1, not a human call",
-        "RH-1-live-rp-handle-rewind.toml":
-            "operator by the reading-run discipline (V1/V2/V24W precedent); AUTHORED "
-            "2026-09-08, NEVER FLOWN, reading pending. Owes a flight, not a human call",
         "S0.10-automerge-limbo-warm-exit.toml":
             "operator by the reading-run discipline (V1/V2/V24W precedent); AUTHORED "
             "2026-08-29, NEVER FLOWN, reading pending. Owes a flight, not a human call",
@@ -12375,7 +12351,6 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         # ARMED as its regression floor, so the post-reading arming call it was
         # waiting on has been taken. What remains is the ordinary operator -> cadence
         # promotion decision, which is a human call and not a debt this tag names.
-        "V9-dres-player-loop.toml":         "calibration-discipline - it began as a reading run (V8 iteration-1 pattern), MEASURED the optimizer/re-aim defect, and is now ARMED as that fix's regression floor (classification + schedule + count tokens, two decline reasons forbidden, control run recorded). Operator tier is the ordinary promotion call; the tilt disposition it could not reach is V10's lane, not outstanding work here",
         # V10 is operator by the same calibration discipline: it is a TimeJump
         # observation lane whose brackets are derived from a specific recording's
         # replay clock, so it is re-derived rather than re-run when the fixture
@@ -13105,7 +13080,6 @@ class SaveStructureVerifierWiringTests(unittest.TestCase):
                        # `2026-09-27_1334` and its re-flight `_1439` (rewindPoints 1,
                        # supersedeRows 0, tombstones 0; recordings 5, EVA 1 / Board 1),
                        # both re-read offline armed: PASS, mismatches 0.
-                       "RF-18-separation-slot-walks-own-eva.toml",
                        # CI-1: `structure` armed 2026-09-08 off its own reading run
                        # `2026-09-08_1054_CI-1-eva-switch-bg-member` (trees {1,2} for the
                        # duplicate-writer hazard, committedTrees 0, recordings 4,
@@ -13200,7 +13174,6 @@ class SaveStructureVerifierWiringTests(unittest.TestCase):
                        # RF-1 `recordings.structure`: armed 2026-09-29 (branch `arm-batch2`)
                        # off `2026-09-29_1520`, the first current-code reading after the
                        # SaveGame-before-reload spec fix; 8 of 8 bounds inverted offline.
-                       "RF-1-continuation-stays-open.toml",
                        # RF-10: `rewind` armed 2026-09-09 off its reading run. The
                        # safest arming in the program: the lane starts no recorder and
                        # runs no re-fly, so the three counts are the FIXTURE's identity
@@ -13834,7 +13807,6 @@ class SaveStructureVerifierWiringTests(unittest.TestCase):
                        # window (19 of 19). EVA-7 was re-flown armed on current main because both readings
                        # predate #1931 (the in-flight CommitTree now runs the optimizer): `2026-10-01_0804`
                        # PASS, gating PASS.
-                       "EVA-7-crew-inventory-spawn-after-rewind.toml",
                        "RF-16-hard-preset-refly-exit-merge.toml",
                        "RF-17-hard-preset-refly-exit-discard.toml",
                        "RF-20-stashed-eva-slot-refly.toml",
@@ -13894,6 +13866,9 @@ class SaveStructureVerifierWiringTests(unittest.TestCase):
                        # tightened to the measured 2 / Destroyed 1 / Orbiting 1 / JointBreak 1.
                        "STR-3-revert-takes-back-strategy-share.toml",
                        "SURV-2-recorded-half-destroyed-survivor-recorded.toml",
+                       # Lanes MERGED on 2026-12-22 left this set with their spec; their armed
+                       # windows are on the host: EVA-7 -> EVA-6, RF-1 -> RB-4, RF-18 -> RF-20,
+                       # V31M / V32M / V33M -> V31T / V32T / V33T.
                        # LANE REVIEW 2026-12-22, owner ruling V (2026-11-21: arm a report-only block once
                        # a second green flight reads the facets of the first): 230 report-only `rewind` /
                        # `recordings.structure` / `routes` blocks on 169 lanes armed in one pass. Each was
@@ -14037,11 +14012,8 @@ class SaveStructureVerifierWiringTests(unittest.TestCase):
                        "TSS-1-rover-delivery-ts-max-warp.toml",
                        "TSS-2-mun-orbit-end-ts.toml",
                        "TSS-3-two-deliveries-same-spot-ts.toml",
-                       "V31M-duna-ike-continuation-player-loop.toml",
                        "V31T-duna-ike-continuation-ts-arrival.toml",
-                       "V32M-eve-gilly-continuation-player-loop.toml",
                        "V32T-eve-gilly-continuation-ts-arrival.toml",
-                       "V33M-jool-laythe-continuation-player-loop.toml",
                        "V33T-jool-laythe-continuation-ts-arrival.toml",
                        "V34M-jool-vall-continuation-player-loop.toml",
                        "V35M-jool-tylo-continuation-player-loop.toml",
@@ -14910,16 +14882,13 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
                                     "V14M-ike-player-loop.toml",
                                     # [M] moon flight-test program Group A (2026-11-07):
                                     # bare, reading-pending, on B36's duna-ike-recorded.
-                                    "V31M-duna-ike-continuation-player-loop.toml",
                                     # [T] its Tracking Station half (one jump past the
                                     # replayed Ike SOI entry).
                                     "V31T-duna-ike-continuation-ts-arrival.toml",
                                     # [M] the same on B37's eve-gilly-recorded.
-                                    "V32M-eve-gilly-continuation-player-loop.toml",
                                     # [T] its Tracking Station half.
                                     "V32T-eve-gilly-continuation-ts-arrival.toml",
                                     # [M] the same on B38's jool-laythe-recorded.
-                                    "V33M-jool-laythe-continuation-player-loop.toml",
                                     # [T] its Tracking Station half (2026-11-14,
                                     # bare, reading-pending).
                                     "V33T-jool-laythe-continuation-ts-arrival.toml",
@@ -14944,7 +14913,6 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
                                     # warpBuckets ["warpPhys"].
                                     "V7W-minmus-physics-warp.toml",
                                     # [M] arm-only floor case, Dres fixture.
-                                    "V9-dres-player-loop.toml",
                                     # [M] 2026-11-14, the far-body timeline program.
                                     # DECLARED BARE: a looped Ike-orbit arc watched
                                     # across an F5 / F9; flown green 2026-11-14_1641,
