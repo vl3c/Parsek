@@ -171,6 +171,13 @@ namespace Parsek.Tests
             Assert.Equal("trajectory-unreadable", ShareFile("other", temp).Reason);
             File.WriteAllText(Head("text"), "no trajectory");
             Assert.Equal("trajectory-unreadable", ShareFile("text", temp).Reason);
+            // One that ends too early is damaged; "file-unread" would say another program holds it.
+            byte[] whole = File.ReadAllBytes(Head("a"));
+            foreach (int length in new[] { 20, whole.Length / 2, whole.Length - 1 })
+            {
+                File.WriteAllBytes(Head("a"), whole.Take(length).ToArray());
+                Assert.Equal("trajectory-unreadable", ShareFile("a", temp).Reason);
+            }
             Assert.All(logLines.Where(l => l.Contains("payload not derived")), l => Assert.Contains("[WARN][RaceExport]", l));
         }
 

@@ -57,7 +57,8 @@ namespace Parsek
             catch (Exception ex)
             {
                 // A file that this build cannot take apart costs its own mission, never the scene.
-                Fail(ex is IOException || ex is UnauthorizedAccessException ? ReasonFileUnread : ReasonUnreadable,
+                // A file that ends too early was read: it is damaged, not held by another program.
+                Fail(ex is IOException && !(ex is EndOfStreamException) || ex is UnauthorizedAccessException ? ReasonFileUnread : ReasonUnreadable,
                     ex.GetType().Name + ": " + ex.Message);
             }
             return true;

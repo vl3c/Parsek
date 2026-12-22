@@ -446,7 +446,7 @@ namespace Parsek.Tests
             pod.GhostVisualSnapshot = Walk("Rayvan Kerman");
             pod.GhostVisualSnapshot.SetValue("type", "Ship");
             AddTree("t1", pod, debris, own).TreeName = "Rayvan's Shipwreck #2";
-            PublicState state = new RaceExportSource { Localize = English }.Snapshot().Shared;
+            PublicState state = new RaceExportSource(PublicPayloadFixtures.GravParameterOf) { Localize = English }.Snapshot().Shared;
             Assert.Equal(new[] { "Kerbal's Derelict Debris", "Kerbal's Shipwreck", "Rayvan's Hope" },
                 state.Recordings.Select(r => r.VesselName).OrderBy(n => n, StringComparer.Ordinal));
             Assert.Equal("Kerbal's Shipwreck #2", state.Trees[0].Name);

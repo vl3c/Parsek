@@ -272,9 +272,15 @@ namespace Parsek
             {
                 foreach (string field in new[] { row.stateField, row.presentField, row.brokenField,
                     row.savedSpinField ?? row.spinField })
-                    fields.Add(field ?? "");
+                {
+                    if (field != null)
+                        fields.Add(field);
+                }
                 foreach (ModClipRow clip in row.clips ?? new ModClipRow[0])
-                    fields.Add(clip.levelField ?? "");
+                {
+                    if (clip.levelField != null)
+                        fields.Add(clip.levelField);
+                }
             }
             return fields;
         }
