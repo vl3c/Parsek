@@ -1,13 +1,21 @@
 # Multiplayer implementation - corrections to the design and open questions
 
-PLAN (2026-11-14). Found while planning. Folded into design v3 on 2026-11-15; this file stays
-as the record of what changed and why, and every design line number in it refers to v2. Two
-corrections were rejected and not folded: DC-037 and DC-062. The analysis document items
-(DC-126 to DC-132) went into the analysis document's addendum "Corrections found while planning
-(2026-11-14)", with the counts of DC-130 re-measured there; the parts of DC-126 and DC-128 that
-name design 15.6 and 15.11 went into v3 with the rest. DC-133 and DC-134 are `.claude/CLAUDE.md`
-items: they wait for the first code pull request that touches those areas (P2a-02 for DC-133;
-DC-134 has no owning task). The owner's answers of 2026-11-15 are marked in Part 2.
+PLAN (2026-11-14). Found while planning. Folded into design v3 on 2026-11-15; this file stays as
+the record of what changed and why, and every design line number in it refers to v2. Two
+corrections were rejected and not folded: DC-037 (accepted after all on 2026-12-22) and DC-062. The
+analysis document items (DC-126 to DC-132) went into the analysis document's addendum "Corrections
+found while planning (2026-11-14)", with the counts of DC-130 re-measured there; the parts of
+DC-126 and DC-128 that name design 15.6 and 15.11 went into v3 with the rest. DC-133 and DC-134 are
+`.claude/CLAUDE.md` items: they wait for the first code pull request that touches those areas
+(P2a-02 for DC-133; DC-134 has no owning task). The owner's answers of 2026-11-15 are marked in
+Part 2.
+
+Note of 2026-12-22: a second review, of the plan against the code of that day, was folded straight
+into the design and the plan files, so it has no DC numbers here; `task-index.md` E.3 lists what it
+changed in the plan and design 13.A and 13.B what it settled. It reverses what these corrections
+say on five points: the race gate answers two questions, not one; a share is stamped with the PC
+clock as it is; the shared trajectory is a copy made for sharing; the stock flag part has a model;
+a rival has a map icon inside an atmosphere (Q-23).
 
 Sources: the eleven plan files in this folder (sections 3, 4, 9 and 10). "Design" is
 `docs/dev/design-competitive-multiplayer.md`; "analysis" is
@@ -56,7 +64,7 @@ REJECTED item carries its check.
 | Where P10's core lives and who calls it | r0b-prep-small.md:793-795 vs r1-mode-and-setup.md:816-819 | DC-102 | R1's: setup composes in Controllers, so the "RaceWorld calls it" reason for LogIO falls away |
 | Who builds the A5 style seam | r3-rival-world.md:563-579 vs r5-looks.md:604-607 | DC-118 | R5-03 owns the type and the engine arguments, R5-04 and R5-05 the sites (base Parsek, lands right after P2c); R3W-15 shrinks to the rival lane's style source |
 | The missing-part strip and DLC suits | r3-rival-world.md:659-665 vs r5-looks.md:608-611 | DC-048 | R5's: R3W-21 keeps kerbal EVA part names for the dresser |
-| The launch-site circle cache | r0b-prep-small.md:784-792 vs r2-sites.md:779-782 | DC-036, DC-037 | The small plan's: the code admits `LaunchPad` and `Runway` names, so the cache can hold the stock KSC |
+| The launch-site circle cache | r0b-prep-small.md:784-792 vs r2-sites.md:779-782 | DC-036, DC-037 | Until 2026-12-22 the small plan's. Then the sites plan's: stock keeps the KSC pad and runway out of the list the cache reads, so nothing needs a filter |
 | Which task fixes the CLAUDE.md "zero Recording references" sentence | r0b-prep-playback.md:823-825 vs r3-rival-world.md:961-964 | DC-133 | P2a-02, the change that removes the reads |
 | Where "test tooling ran" lives | r3-export-and-exchange.md:881-883 vs r4-r6-board-and-rules.md:815-818 | DC-008 | Both: persisted on the race scenario node, exported as `DISCLOSURE testTooling` |
 | Tool time per recording or per tool | r3-export-and-exchange.md:877-880 vs r4-r6-board-and-rules.md:809-814 | DC-079 | Both: the recording keeps a first-use UT per tool; the standing carries `TOOL` children with `ut`, and the codec derives `ToolsFromUT` (their minimum) |
@@ -271,13 +279,17 @@ admits the names `LaunchPad` and `Runway`, so the cache probably also holds the 
 pad and runway, which in a race save at another site would retire flights parked at the stock
 KSC. Check: `Source/Parsek/Controllers/LaunchSiteExclusionZones.cs:79-83` (the name list) and
 `:302-303` (the filter that admits them). Edit: "the stock launch sites, possibly the KSC's own";
-the `runtime=N` log line settles it.
+the `runtime=N` log line settles it. REVERSED 2026-12-22: the read walks
+`PSystemSetup.LaunchSites`, and stock keeps the KSC pad and runway in
+`SpaceCenterFacilityLaunchSites` (decompiled), so the filter never meets those two names and the
+design's own words, "the other stock launch sites", are right.
 
 **DC-037 REJECTED.** Design 7.3 (lines 988-990). Found: r2-sites.md:779-782 says the cache
 needs no reset for the move because "the cached circles are the Making History sites, which do
 not move". Reason: the same read admits `LaunchPad` and `Runway`
 (`Source/Parsek/Controllers/LaunchSiteExclusionZones.cs:302-303`), so that claim is not established;
-keep P1-03's version key until the log check of DC-036 says otherwise.
+keep P1-03's version key until the log check of DC-036 says otherwise. ACCEPTED 2026-12-22 (see
+DC-036): the claim holds; the version key stays because it costs nothing.
 
 **DC-038 OWNER.** Design 7.3 (lines 948-951) and 8 case 21 (line 1640). Found:
 r2-sites.md:775-778. The race's "alternate sites off" maps onto stock `AllowOtherLaunchSites`,
@@ -787,7 +799,8 @@ r5-looks.md:630-632. The zip, the dev deploy and the harness deploy carry explic
 dialog need their own UI-scale host. Found: r1-mode-and-setup.md:824-826. Built from stock uGUI
 (a cloned button, `PopupDialog`) they follow the stock scale; a host is needed only for IMGUI
 fallbacks. Not checked: the claim is about stock behavior under the UI-scale setting, which S6
-shows. Edit after S6.
+shows. Edit after S6. S6 (2026-12-22): our pages fit at UI scale 1.5 and 2; stock's own difficulty
+panel does not. The claim stands.
 
 **DC-125 DETAIL.** Design 15.14 (lines 2405-2450). Found: test-and-harness.md:875-878. Missing
 gates the first commits meet: the OnSave / OnLoad characterization goldens, the hlib per-verb
@@ -888,7 +901,7 @@ Ordered by class: NOW, BEFORE-PHASE, AFTER-SPIKE, DESIGNER, ANSWERED. "Waits" na
 that need the answer. A question answered or re-timed after this list was written keeps its
 place and its number; its Class line says what changed (Q-03, Q-04, Q-05, Q-07, and the
 answers of 2026-11-15: Q-08 to Q-12, Q-14 to Q-17, Q-21, Q-22, Q-24; the answers of
-2026-11-16: Q-01, Q-02, Q-13).
+2026-11-16: Q-01, Q-02, Q-13; settled 2026-12-22: Q-23). Q-27 was added on 2026-12-22 and is open.
 
 ### NOW
 
@@ -1066,8 +1079,22 @@ creator get?**
 - Recommended: (a); the race file stores the full settings either way.
 - Source: r1-mode-and-setup.md:852-855. Waits: R1-15. Spike first: S6.
 - Class: ANSWERED 2026-11-15 by the owner, as a creator choice: the full stock difficulty panel,
-  with the four stock presets as the fallback if S6 shows the panel cannot be opened. S6 still
-  decides which of the two ships first.
+  with the four stock presets as the fallback if S6 shows the panel cannot be opened. S6
+  (2026-12-22): it opens and every value comes back, so the panel ships.
+
+**Q-27 May players in one multiplayer game mix ReStock and stock?** Asked on 2026-12-22, after spike
+S6 measured what ReStock changes. Cost, mass and thrust stay as in stock. But the attach points of four
+parts move by 4 to 16 cm (Mk1-3 pod, a heat shield, two engines), 11 engines can also be mounted on
+the side of a part, one adapter works with switchable attach points, and a few parts gain a node or a
+module (a decoupler on the inflatable airlock). ReStock+ also changes three stock parts, one tank's
+cost and fuel among them.
+- Options: (1) everyone in a game has the same ReStock setup; (2) mixing is allowed, and the
+  differences above are accepted.
+- Recommended: PENDING. For (1): one rule for all, and a craft fits together the same way in every
+  game. For (2): nobody has to install or remove a mod to join, and a ReStock player gains little.
+- Source: r0-spikes.md S6 ("As flown"); r1-mode-and-setup.md R1-19. Waits: R1-19 (before its value list
+  is frozen), and through it R1-20. Spike first: S6, done.
+- Class: OPEN.
 
 **Q-18 May the race copy files on one background worker?** Shared folders on cloud drives can
 freeze the game for seconds when a file is opened the first time. The worker would be the one
@@ -1132,7 +1159,8 @@ and says nothing about flight.
 - Options: (a) nothing, as in the Tracking Station; (b) the own-ghost marker, tinted later.
 - Recommended: (a) in R3, revisit with the looks phase.
 - Source: r3-rival-world.md:986-990. Waits: R5-05 (conditional), R3W-18. Spike first: none.
-  Class: DESIGNER; assume (a), which matches design 15.6 (line 2138).
+  Class: DESIGNER; assume (a), which matches design 15.6 (line 2138). Settled 2026-12-22, turned
+  around: one icon from the pad to the landing, like an own ghost (design 7.7, 13.B; R3W-33).
 
 **Q-24 Do the test races the automated flights play score anything?** Every race the harness
 plays is marked by the test tooling, so its own flights never score.

@@ -249,7 +249,7 @@ MAIN_MEMBERS = [
     "GetGhostOrbitEpochShift", "IconDrivePropagation", "RecordIconDrivePropagateUT",
     "TryGetFreshIconDrivePropagateUT", "MapLiveUTToEffUT",
     "AnyGhostHeadLeftAppliedSegment", "IsGhostMapVessel",
-    "RegisterGhostMapVesselPidForTesting", "BuildGhostProtoVesselName",
+    "RegisterGhostMapVesselPidForTesting", "ComposeGhostVesselName",
     "ResolveGhostProtoRename", "RefreshGhostProtoNamesIfDisplayNamesMoved",
     "RenameGhostProtoInPlace", "IsIconSuppressed", "NoBoundsSuppressTransition",
     "ClassifyNoBoundsSuppressionTransition", "ResolveMarkerDrawDecision",
