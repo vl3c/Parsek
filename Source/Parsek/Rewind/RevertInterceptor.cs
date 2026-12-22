@@ -573,9 +573,12 @@ namespace Parsek
 
             // Step 9a: what the rewind point's quicksave knew (its own PARSEK node, before step 9b
             // splices the live one into it), for the landed load's restored-world reconcile
-            // (todo REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE). A test load hook loads no game.
+            // (todo REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE) and its route reconcile. A test load
+            // hook loads no game.
+            ConfigNode rewindPointNode = loadGameHook != null ? null : ReadCurrentGameParsekScenarioNode();
+            ConfigNode landedRouteState = Logistics.RouteStore.CopySavedRouteState(rewindPointNode);
             ParsekScenario.ParkRestoredWorldSaveInventory(
-                loadGameHook != null ? null : ReadCurrentGameParsekScenarioNode(),
+                rewindPointNode,
                 RewindSpawnScope.RestoredWorldContextDiscardReFly,
                 marker?.TreeId);
 
@@ -588,7 +591,12 @@ namespace Parsek
             // DISCARD-REFLY-LANDS-ON-PERSISTENT-NOT-THE-REWIND-POINT). A failed write falls back
             // to the old landing rather than strand the player in an ended session.
             bool persistentWritten = WriteRewindPointGameAsPersistent(
-                loadGameHook != null, rpId, sessionId);
+                loadGameHook != null, rpId, sessionId, landedRouteState);
+            // Without the write the scene lands in the session's last persistent.sfs, whose own
+            // node holds the routes of that world.
+            if (!persistentWritten && loadGameHook == null)
+                landedRouteState = Logistics.RouteStore.CopySavedRouteState(
+                    ParsekScenario.TryLoadCarryForwardSourceParsekNode(out _));
 
             // Step 9c: an F9 during the session detached the committed copy of its tree, so the
             // pruned tree may be the only instance left; put it back committed before the scene
@@ -601,7 +609,7 @@ namespace Parsek
             // Its consumed line compares the scene's loaded clock with the clock of the rewind-point
             // quicksave just loaded (what the persistent write above put on disk).
             DiscardReFlyLoadIntent.Arm(target, sessionId,
-                loadGameHook != null ? double.NaN : ReadLoadedGameUT());
+                loadGameHook != null ? double.NaN : ReadLoadedGameUT(), landedRouteState);
 
             string facilityText = target == RevertTarget.Prelaunch
                 ? $" facility={facility}"
@@ -810,7 +818,7 @@ namespace Parsek
         /// happen; the caller dispatches the scene anyway.
         /// </summary>
         private static bool WriteRewindPointGameAsPersistent(
-            bool loadWasStubbed, string rpId, string sessionId)
+            bool loadWasStubbed, string rpId, string sessionId, ConfigNode landedRouteState)
         {
             var seam = DiscardReFlyWritePersistentForTesting;
             if (seam != null)
@@ -857,6 +865,10 @@ namespace Parsek
                         "- the scene will reload the session's last persistent.sfs");
                     return false;
                 }
+                // The carried node's routes are the abandoned session's; a cold load of this file
+                // needs the rewind point's own (RouteLoadReconcile.ReconcileColdLoadAfterDiscard).
+                if (landedRouteState != null)
+                    targetParsekNode.AddNode(landedRouteState.CreateCopy());
                 string result = GamePersistence.SaveGame(
                     game, "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
                 if (string.IsNullOrEmpty(result))
@@ -945,6 +957,8 @@ namespace Parsek
             string landedSavedAtUT = target.GetValue(SavedAtUTStamp.Key);
             target.ClearData();
             live.CopyTo(target);
+            // An earlier discard's route copy describes that discard's landing, not this one's.
+            target.RemoveNodes(Logistics.RouteStore.SavedRouteStateNodeName);
             if (!string.IsNullOrEmpty(landedSavedAtUT))
                 target.SetValue(SavedAtUTStamp.Key, landedSavedAtUT, true);
             target.RemoveNodes(StockPoolReference.NodeName);

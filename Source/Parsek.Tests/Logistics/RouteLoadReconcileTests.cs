@@ -213,15 +213,14 @@ namespace Parsek.Tests.Logistics
         // ------------------------------------------------------------------
 
         [Fact]
-        public void ResolveCutoff_IsTheLoadedSaveUT_ExceptARevertTakesTheEarlierLaunchBoundary()
+        public void ResolveCutoff_IsTheLoadedSaveUT_TheRevertBoundaryOnlyWithoutOne()
         {
             Assert.Equal(1200.0, RouteLoadReconcile.ResolveCutoffUT(LoadKind.QuickloadFlight, 1200.0, 900.0));
             Assert.Equal(1200.0, RouteLoadReconcile.ResolveCutoffUT(LoadKind.DiscardReFly, 1200.0, 900.0));
             Assert.Equal(1200.0, RouteLoadReconcile.ResolveCutoffUT(LoadKind.InSessionOther, 1200.0, double.NaN));
 
-            // A revert to the editor: the loaded game can carry the revert-moment clock, the
-            // revert prune's launch boundary is the instant the world went back to.
-            Assert.Equal(900.0, RouteLoadReconcile.ResolveCutoffUT(LoadKind.StockRevert, 1500.0, 900.0));
+            // A boundary that fell back to an older launch: the world is at the save's clock.
+            Assert.Equal(1500.0, RouteLoadReconcile.ResolveCutoffUT(LoadKind.StockRevert, 1500.0, 900.0));
             Assert.Equal(900.0, RouteLoadReconcile.ResolveCutoffUT(LoadKind.StockRevert, 900.0, 1500.0));
             Assert.Equal(1500.0, RouteLoadReconcile.ResolveCutoffUT(LoadKind.StockRevert, 1500.0, double.NaN));
             Assert.Equal(900.0, RouteLoadReconcile.ResolveCutoffUT(LoadKind.StockRevert, double.NaN, 900.0));
@@ -676,7 +675,9 @@ namespace Parsek.Tests.Logistics
 
             Assert.Contains("Logistics.RouteLoadReconcile.ReconcileAtInSessionLoad( refinedLoadKind, "
                 + "Logistics.RouteLoadReconcile.ResolveCutoffUT( refinedLoadKind, loadedSaveUTForRoutes, "
-                + "revertPruneCutoffUTForRoutes), loadedSaveUTForRoutes, node);", flat);
+                + "revertPruneCutoffUTForRoutes), loadedSaveUTForRoutes, "
+                + "Logistics.RouteLoadReconcile.ResolveSavedRouteNode( refinedLoadKind, node, "
+                + "ctx.DiscardReFlyRouteState));", flat);
             Assert.Contains("double loadedSaveUTForRoutes = KerbalsModule.ReadLoadedSaveUT();", flat);
             Assert.Contains("revertPruneCutoffUTForRoutes = pruneCutoffUT;", flat);
         }
