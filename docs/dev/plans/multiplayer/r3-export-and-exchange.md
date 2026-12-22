@@ -281,8 +281,9 @@ partial class split by stage (`RaceSync.cs`, `.Export.cs`, `.CopyOut.cs`, `.Impo
 `.Witness.cs`, `.Heal.cs`, `.Prune.cs`) so parallel tasks do not edit one file.
 `RaceExportSource` is split the same way (`.Milestones.cs`, `.Leftovers.cs`, `.Tools.cs`,
 `.Disclosure.cs`). Every log line uses a tag from {`RaceSync`, `RaceExport`, `RaceCopy`,
-`RaceWitness`, `FactCapture`}, entered in R1-06's tag list (OV-57: the poll and the import
-log under `RaceSync`, never `RaceImport`), and follows the batch counting convention.
+`RaceWitness`}, entered in R1-06's tag list (OV-57: the poll and the import
+log under `RaceSync`, never `RaceImport`), or the tag `FactCapture`, which stays off that list
+because no race file logs under it. Every line follows the batch counting convention.
 
 The uncalled-method ratchet (second-pass ruling A1; `uncalledInAssembly`,
 `docs/dev/arch/README.md:513-516`) counts every production method the roots do not reach,
@@ -659,8 +660,8 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   `ArmForLoadedSave(bool raceSave, string reason)`, which logs `[FactCapture]` only when
   the state changes, comparing against `Armed`, so the getter is reached here (A1). The
   neutral name keeps the base modules free of race names (15.4). R1-08's race session
-  build, which runs after the Cold reset of each load, calls `ArmForLoadedSave` (this task
-  adds the call). `TestToolingUsed` and `NoteTestTooling` are specified here and land with
+  build calls `ArmForLoadedSave` (this task adds the call; it does not always run after the Cold
+  reset, see "As built"). `TestToolingUsed` and `NoteTestTooling` are specified here and land with
   R3E-08, their first caller; `NoteDebugCompletion` lands with R3E-09.
 - **Proof:** `FactCaptureTests` (default false; arm and disarm log; no log without a change;
   the save-scoped reset clears it); a source wiring test that the arm call follows
@@ -668,10 +669,23 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   `ParsekScenarioSourceFiles.ReadText`, which inlines the `OnLoadFlow*` calls (OnLoad is a
   skeleton since pull request #2598).
 - **Registers:** `scripts/arch/lifetimes.toml` (`save`), `scripts/session-reset-allowlist.txt`,
-  `SaveScopedSessionResetTests.InventoryTypes`; the statics-written-by-another-type ratchet
+  `SaveScopedSessionResetTests.InventoryTypes`; `scripts/race-no-writer-allowlist.txt` (a `deny
+  type` line, which every `save` lifetime needs, and the `allow` line of the race host, the first
+  race file that names the switch); the statics-written-by-another-type ratchet
   is satisfied because only `FactCapture` writes its fields.
 - **Size:** S. **Depends on:** R1-04, R1-08. **PC:** no.
 - **Risk:** low; an arm before the reset would silently disarm, which the wiring test catches.
+- **As built** (in review; todo id `MP-FACT-CAPTURE`): the one arm call is the first line of
+  `ParsekRaceBoot.ReconcileSession` and passes `RaceGate.IsRaceActive`, so capture is off while
+  Parsek is off in a race save. Three things for the tasks that build on it:
+  - The race module can load before `ParsekScenario` runs the Cold reset (stock loads the modules
+    in the save's node order). The host's pass one frame after every load arms again, so the
+    switch is right from there on, not earlier.
+  - R3E-08: the command seam arms when the game starts, before any save is loaded, so a
+    `NoteTestTooling` that does nothing while disarmed misses it. It has to remember the seam for
+    the process and mark the save when the switch arms.
+  - R3E-15: for the same reason as the first point, a `RACE_FACTS` child restored in the race
+    module's `OnLoad` can be wiped by the Cold reset. Its restore must hold in both orders.
 
 ### R3E-07 The tool-use fact on a recording (A3 data)
 

@@ -5026,6 +5026,34 @@ Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `Ra
 `RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
 `RaceCommandSourceSyncTests`. The in-game proof rides on lane RACE-1 (T-13).
 
+## MP-FACT-CAPTURE: the switch for the facts only a race reads, `FactCapture` [BUILT 2026-12-22, branch `mp/r3e-06-fact-capture`; multiplayer R3E-06, design 7.12, 15.4; no player-visible change, nothing reads it until R3E-08]
+
+What: `Config/FactCapture.cs`, one bool. The coming capture sites (which tools a flight used, what
+happened to a vessel outside its recording) are ordinary Parsek code and ask `Armed`, so a
+single-player save records none of it. `[FactCapture]` logs a change and nothing else.
+
+Decided in it:
+
+- **It follows `RaceGate.IsRaceActive`, not `HasRaceMark`.** The mark's answer is for what the race
+  fixed in the player's world and stays true while Parsek is off. Recording facts is something the
+  race does, and while Parsek is off (teleport test mode, a load fault, a failed backup) it records
+  nothing and writes its scenario node back as loaded, so a fact noted then could not be kept.
+- **One arm call, in `ParsekRaceBoot.ReconcileSession`, before every way out of it.** The Cold
+  reset disarms, and it can run after the race module's own load. The host's pass one frame after
+  the load then keeps the session it finds, so an arm tied to opening a session would leave a
+  running race disarmed.
+- **What each way through a game does.** A single-player save after a race: the Cold reset
+  disarms, and so does the host's pass, which also covers a save Parsek stays out of (its `OnLoad`
+  returns before the reset). The main menu disarms at the scene request. A revert or an in-session
+  quickload in a race changes nothing and logs nothing. During a Mission Rewatch it stays armed;
+  the return is a Cold load of the save made before the visit.
+
+Owed: R3E-08 (the command seam, armed before any save is loaded) and R3E-15 (facts restored before the
+Cold reset), both under R3E-06 "As built" in `docs/dev/plans/multiplayer/r3-export-and-exchange.md`.
+
+Gates: `FactCaptureTests` (with the order in the source), `SaveScopedSessionResetTests`,
+`GrepAuditTests.RaceNoWriter_EverySaveLifetimeTypeIsDenied`.
+
 ## IR-6B-QUIT-EXCEPTION-PATTERN: lane IR-6b goes red on stock exceptions thrown while the game quits [FILED 2026-12-22 from the PC proof of the merge of main into `multiplayer` (1982e0536, PARSEK-FAIL(expectation)). OPEN; harness spec only, not a Parsek defect and not from the merge; low; the fix belongs on main]
 
 `IR-6b-route-warp-runs-folded` forbids `NullReferenceException` anywhere in the log. In that flight
