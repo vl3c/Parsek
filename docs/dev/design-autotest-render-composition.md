@@ -262,8 +262,9 @@ The catalog is encoded twice, deliberately in different forms:
   The C# exporter writes the live values of every tolerance the rules need,
   keyed by their code names: `PhaseSeamClassifier.DefaultTangentToleranceRadians`,
   the `SeamEndpointOracle` ratio tolerance, the bridge constants
-  (`BridgeMaxAngleRadians`, `BridgeMinAngleRadians`,
-  `BridgeChordMinAngleRadians`, `BridgeMaxSeamGapSeconds`,
+  (`BridgeMaxAngleRadians`, `BridgeMeetFloorRadians` (which replaced
+  `BridgeMinAngleRadians` and `BridgeChordMinAngleRadians` on 2026-12-06),
+  `BridgeMaxSeamGapSeconds`,
   `BridgeSeamSharedBoundaryToleranceSeconds`, `BridgeMergeSampleCount`),
   `AnchorMaxResidualKm` / `AnchorMaxRelResidual`, `SeedFreshnessFrames`, the
   descent member-selection epsilon, the loiter-run detection thresholds, and
@@ -420,6 +421,12 @@ rotation phase; descent head monotone and never before `RecordedDeorbitUT`;
 at most one descent member rendering at any instant; the landing dwell's
 terminal position within tolerance of the recorded site. CitedContract:
 `DescentTrigger`, the S4 recorded-site invariant (ratified 2026-07-07).
+The trigger recompute (leg 2) reads the capture shift the window was timed
+off from the event's own `detailE` when present: a heliocentric parking-path
+unit applies each window's own shift (`GhostPlaybackLogic.
+ResolveDescentCaptureShiftSeconds`, 0 on a window that falls back faithful),
+so the plan unit's one `captureShiftSeconds` is the fallback for a manifest
+or unit that carries no per-window value, never the input on such a unit.
 
 **RC-CYCLE (FAIL)** - cycles compared WITHIN the same warp bucket have
 isomorphic dwell/transition structure, with segment identity by ROLE
@@ -446,8 +453,15 @@ scope classification, zero co-draw violation records) went with the line on
 conservation both directions (a published ownership implies a draw record
 and vice versa); every visible-intent dwell has an icon or a marker decision
 true (never a blank icon). Marker half capped at WARN (see blind spot
-above). CitedContract: `GhostRenderIntent` single-treatment rule,
-`ResolveMarkerDrawDecision`.
+above). A dwell whose additive `iconMode` key (map icons step 6b, the ghost's
+`GhostIconPlacement.ModeToken` of the same sample as the marker triple,
+re-read with it at the close-time re-sample; `none` when never sampled) reads
+`placed` is not a blank icon with `markerDecision = False`: stock drew its
+icon at the record pose, and the placed mode deliberately draws no marker.
+Those dwells are counted in the `ownPlacedIconDwells` metric instead of
+raising the WARN; every other mode, and a manifest without the key, still
+warns. CitedContract: `GhostRenderIntent` single-treatment rule,
+`ResolveMarkerDrawDecision`, `GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement`.
 
 **RC-WARP (FAIL on armed specs)** - anti-vacuity: the manifest's warp
 histogram covers the buckets the spec declared, and at least one cataloged
@@ -699,12 +713,55 @@ same numbering.
    population of raises with their ratios attributed, and the manifests now carry
    per-raise `ANOMALY_ECHO` records with `ut` stamps to build it from offline.
 
+7. **The ratio tolerance has a phase-lock allowance for faithful loop replays
+   (2026-11-22, PR #2759, todo SEAM-ENDPOINT-LENS-FORBID-ON-PHASE-LOCKED-MOON-LOOPS).**
+   The single 1.005 ratio (`SeamEndpointOracle.DefaultRatioTolerance`) was
+   calibrated on re-aimed arcs. A faithful (not re-aimed) loop replay draws the
+   recorded conic with its epoch moved by the loop shift, and PhaseLock keeps the
+   destination's phase error inside `MissionPeriodicity.ToleranceSecondsFor`
+   (SOI radius / mean orbital speed), not at zero
+   (`docs/dev/done/plans/zero-drift-reschedule.md`). So a same-parent moon cadence
+   leaves a bounded miss by design. GS-13's Mun loop shift is 280142.5 s, two Mun
+   periods plus 2173.8 s (5.63 deg, about 1179 km, 0.485 of the SOI), and it read
+   ratio 1.0526. That reading only became reachable once split rule version 3
+   started the transfer piece before the SOI seam.
+   `SeamEndpointOracle.ResolveRatioTolerance` (primitive-only; its caller
+   `MapRenderProbe.ResolveSeamRatioTolerance` reads the destination's period,
+   mean speed and SOI through `IBodyInfo` and the band through
+   `ToleranceSecondsFor`) decides per sample:
+   - faithful seed on the shifted (`baked`) clock, residual inside the band:
+     `1.005 + residual x speed / SOI` (source `phase-lock`; a zero residual is
+     exactly the default). The residual is the circular phase error of the loop
+     shift against the destination's own orbit period about its parent.
+   - every other case keeps 1.005: a re-aimed or seedless sample (`default`); a
+     `raw` or `assumed-live` clock (`faithful-unshifted-clock`); a residual
+     outside the band (`faithful-unlocked`); missing body data
+     (`faithful-no-body-data`).
+   The `seam-endpoint-outside-soi` line carries `tolSource=` and
+   `phaseResidual=`, and a reading the allowance absorbs prints
+   `seam-endpoint phase-lock allowance: ...` (Verbose, rate-limited per pid).
+   GS-13 requires that allowance line and forbids `outsideSoi=[1-9]` again; V6M,
+   V7M, V14M and V21M keep their forbids. V8F's required raises (ratios 4.80 to
+   203.2) sit far above any allowance and are unchanged.
+   The destination is read at the live instant the ghost's own loop clock
+   reaches the recorded seam (`MapRenderProbe.ResolveDestinationSeamUT` over
+   `GhostPlaybackLogic.TryResolveLiveUTAtLoopUT`), not at `recordedSeamUT + the
+   current shift`: a probe frame inside a launch hold's SOI-exit repay sees a
+   shift the ghost will no longer have when it gets there (V10, 2026-12-19:
+   900.8 s early, ratio 1.0157 on an arc that ends at 0.91 SOI). The arc's
+   body-relative end is placed at that instant too, the tolerance's phase
+   residual uses that instant's shift, and the line prints `destSeamUT=`; with
+   no hold before the seam, or a unit clock that does not reproduce the drawn
+   shift, both instants are `seamUT`.
+
 Two further facts a reader of this design needs about what shipped:
 
 - **The manifest is `schemaVersion = 1` and stayed there.** The v1.1 pass added
   only OPTIONAL keys, absent when not measured, which the Python reader already
   tolerated: re-aim launch/destination body names on `PLAN.UNIT`, `detailD` on
-  `CLOCK_EVENT` (today only the `descent-phase` head UT), `ownerIndex` and the
+  `CLOCK_EVENT` (today only the `descent-phase` head UT), `detailE` on
+  `CLOCK_EVENT` (today only the `descent-phase` capture shift its trigger and
+  entry were timed off; added 2026-12-20, not in the debounce key), `ownerIndex` and the
   recorded-clock stamps `openLoopUT` / `closeLoopUT` on `DWELL`, and the
   observation-derived `hold-engage` / `hold-release` clock-event kinds. No
   version bump, because absence was already a defined state. The 2026-11-12

@@ -428,6 +428,27 @@ class SelectRunScreenshotsTests(unittest.TestCase):
                       "MapGeometryRecorder writes a different suffix from the one the "
                       "harvest collects, so no map dump would ever reach a _shots dir")
 
+    def test_the_fxc_index_suffix_is_the_one_the_rig_writes(self):
+        """SOURCE-SYNC, reading outside harness/ on purpose, the map pin's twin: the FXC
+        flight rig's pure half pins `OutputSuffix = ".fxc.json"` for the index the
+        reference page reads. If either end moves alone the harvest silently drops the
+        index while the PNGs it names still arrive."""
+        self.assertIn(".fxc.json", hlib.ARTIFACT_SHOTS_SUFFIXES)
+        repo_root = os.path.dirname(os.path.dirname(
+            os.path.dirname(os.path.abspath(__file__))))
+        path = os.path.join(repo_root, "Source", "Parsek", "InGameTests", "FxFlightComparePlan.cs")
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            src = fh.read()
+        self.assertIn('OutputSuffix = ".fxc.json"', src,
+                      "FxFlightComparePlan writes a different suffix from the one the "
+                      "harvest collects, so no FXC index would ever reach a _shots dir")
+
+    def test_an_fxc_index_is_harvested(self):
+        candidates = [("fxc1-real-m6-A1.png", 2000.0, 10), ("fxc1-index.fxc.json", 2000.5, 10),
+                      ("other.json", 2001.0, 10)]
+        selected, _, _ = hlib.select_run_screenshots(candidates, self.START)
+        self.assertEqual(["fxc1-real-m6-A1.png", "fxc1-index.fxc.json"], selected)
+
     def test_a_map_dump_is_harvested_and_a_plain_json_is_not(self):
         candidates = [("ts-a.png", 2000.0, 10), ("ts-a.map.json", 2000.5, 10),
                       ("other.json", 2001.0, 10)]

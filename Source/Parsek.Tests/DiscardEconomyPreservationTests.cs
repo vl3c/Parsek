@@ -336,6 +336,7 @@ namespace Parsek.Tests
             Assert.True(LedgerOrchestrator.IsIrreversibleLiveGameplayEvent(GameStateEventType.MilestoneAchieved));
             Assert.True(LedgerOrchestrator.IsIrreversibleLiveGameplayEvent(GameStateEventType.BuildingDestroyed));
             Assert.True(LedgerOrchestrator.IsIrreversibleLiveGameplayEvent(GameStateEventType.ScienceLabCredited));
+            Assert.True(LedgerOrchestrator.IsIrreversibleLiveGameplayEvent(GameStateEventType.KerbalRescued));
             Assert.False(LedgerOrchestrator.IsIrreversibleLiveGameplayEvent(GameStateEventType.BuildingRepaired));
             Assert.False(LedgerOrchestrator.IsIrreversibleLiveGameplayEvent(GameStateEventType.ContractAccepted));
             Assert.False(LedgerOrchestrator.IsIrreversibleLiveGameplayEvent(GameStateEventType.TechResearched));

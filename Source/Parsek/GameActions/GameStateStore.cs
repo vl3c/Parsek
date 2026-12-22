@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -28,6 +29,18 @@ namespace Parsek
         private static bool initialLoadDone = false;
         private static string lastSaveFolder = null;
 
+        // The last text this process wrote to each external mirror file (events, baselines),
+        // with the file's length and write time right after that write. A save whose node text
+        // and on-disk file state both still match skips the rewrite; anything else (a deleted,
+        // truncated or rewritten file, a changed node) writes as before.
+        private sealed class MirrorWrite
+        {
+            public string Text;
+            public SidecarVerifiedStamps.FileState State;
+        }
+        private static Dictionary<string, MirrorWrite> lastMirrorWrites =
+            new Dictionary<string, MirrorWrite>(StringComparer.Ordinal);
+
         internal static bool SuppressLogging = false;
 
         // UT window (seconds) for same-type/same-tag resource-event coalescing. Also the
@@ -46,6 +59,38 @@ namespace Parsek
         internal static int BaselineCount => baselines.Count;
 
         #region Event Management
+
+        /// <summary>
+        /// Every untagged event of <paramref name="type"/> the store still holds: those in
+        /// committed milestones first, then the live list (an event pruned from the live list
+        /// sits in a milestone; one not yet flushed sits only in the live list, so a copy in
+        /// both can appear twice and the caller dedups). Untagged events are never purged by
+        /// a recording discard, so this is the career-level record of what happened.
+        /// </summary>
+        internal static List<GameStateEvent> CollectUntaggedEvents(GameStateEventType type)
+        {
+            var result = new List<GameStateEvent>();
+            var stones = MilestoneStore.Milestones;
+            for (int m = 0; m < stones.Count; m++)
+            {
+                var stone = stones[m];
+                if (stone == null || !stone.Committed || stone.Events == null)
+                    continue;
+                for (int i = 0; i < stone.Events.Count; i++)
+                {
+                    var e = stone.Events[i];
+                    if (e.eventType == type && string.IsNullOrEmpty(e.recordingId))
+                        result.Add(e);
+                }
+            }
+            for (int i = 0; i < events.Count; i++)
+            {
+                var e = events[i];
+                if (e.eventType == type && string.IsNullOrEmpty(e.recordingId))
+                    result.Add(e);
+            }
+            return result;
+        }
 
         internal static void AddEvent(ref GameStateEvent e)
         {
@@ -463,6 +508,21 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Replaces the event at <paramref name="index"/> with <paramref name="replacement"/> when
+        /// that slot still holds <paramref name="target"/> (<see cref="EventIdentityMatches"/>).
+        /// Returns false, changing nothing, when it does not. Writes no log line: the unpaid
+        /// world-record reach (todo REPLAY-RECORD-UNPAID-REACH-LOST) calls it on record
+        /// improvement frames and logs rate-limited itself.
+        /// </summary>
+        internal static bool TryReplaceEventAt(int index, GameStateEvent target, GameStateEvent replacement)
+        {
+            if (index < 0 || index >= events.Count || !EventIdentityMatches(events[index], target))
+                return false;
+            events[index] = replacement;
+            return true;
+        }
+
+        /// <summary>
         /// Rewrites the <c>recordingId</c> of the first event matching the target's identity
         /// (ut/eventType/key/recordingId). Returns true when an entry was found and updated.
         /// Used by the deployed-science capture to untag the ScienceChanged event that stock
@@ -582,17 +642,120 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Removes visible events that have been consumed by milestone creation and ledger
-        /// conversion. Hidden tagged events from reverted-away branches are preserved so a
-        /// later F9 quickload that restores the matching recording ids can make them visible
-        /// again.
+        /// Drops the untagged <c>FundsChanged(VesselRollout)</c> capture of each pruned
+        /// rollout row (<see cref="FindRolloutEventIndexForRow"/>), one event per row, so a
+        /// reverted rollout leaves no observed funds behind for the KSC reconcile of the next
+        /// rollout at the same UT. A row of any other kind, and a row whose capture is not in
+        /// the store, drops nothing. Returns the number of events removed.
+        /// </summary>
+        internal static int RemoveRolloutEventsOfPrunedRows(
+            IReadOnlyList<GameAction> prunedRows, string reason)
+        {
+            if (prunedRows == null || prunedRows.Count == 0)
+                return 0;
+            int rolloutRows = 0;
+            int removed = 0;
+            for (int i = 0; i < prunedRows.Count; i++)
+            {
+                GameAction row = prunedRows[i];
+                if (!IsUntaggedRolloutRow(row))
+                    continue;
+                rolloutRows++;
+                int index = FindRolloutEventIndexForRow(events, row);
+                if (index < 0)
+                    continue;
+                var e = events[index];
+                events.RemoveAt(index);
+                removed++;
+                ParsekLog.Info("GameStateStore",
+                    "Removed reverted rollout capture: FundsChanged key='VesselRollout' ut=" +
+                    e.ut.ToString("F1", CultureInfo.InvariantCulture) +
+                    " delta=" + (e.valueAfter - e.valueBefore).ToString("F1", CultureInfo.InvariantCulture) +
+                    " cseq=" + e.captureSequence.ToString(CultureInfo.InvariantCulture) +
+                    " (its ledger row was pruned, reason=" + (reason ?? "unspecified") + ")");
+            }
+            if (rolloutRows > removed)
+            {
+                ParsekLog.Verbose("GameStateStore",
+                    "RemoveRolloutEventsOfPrunedRows: " +
+                    (rolloutRows - removed).ToString(CultureInfo.InvariantCulture) +
+                    " pruned rollout row(s) had no matching capture in the store (reason=" +
+                    (reason ?? "unspecified") + ")");
+            }
+            return removed;
+        }
+
+        internal static bool IsUntaggedRolloutRow(GameAction row)
+        {
+            return row != null
+                && row.Type == GameActionType.FundsSpending
+                && row.FundsSpendingSource == FundsSpendingSource.VesselBuild
+                && string.IsNullOrEmpty(row.RecordingId);
+        }
+
+        /// <summary>
+        /// The index of the latest untagged <c>FundsChanged</c> event keyed
+        /// <c>VesselRollout</c> that is the capture of <paramref name="row"/>: inside the KSC
+        /// reconcile window of the row's UT (<see cref="KscActionReconciler.KscReconcileEpsilonSeconds"/>,
+        /// the window the reconcile sums) and moving the pool by minus the row's cost (within
+        /// the reconcile's 1-fund tolerance). -1 when none matches. Pure over the list.
+        /// </summary>
+        internal static int FindRolloutEventIndexForRow(
+            IReadOnlyList<GameStateEvent> eventList, GameAction row)
+        {
+            if (eventList == null || !IsUntaggedRolloutRow(row))
+                return -1;
+            for (int i = eventList.Count - 1; i >= 0; i--)
+            {
+                var e = eventList[i];
+                if (e.eventType != GameStateEventType.FundsChanged)
+                    continue;
+                if (!string.Equals(e.key ?? "", RolloutEventKey, StringComparison.Ordinal))
+                    continue;
+                if (!string.IsNullOrEmpty(e.recordingId))
+                    continue;
+                if (Math.Abs(e.ut - row.UT) > KscActionReconciler.KscReconcileEpsilonSeconds)
+                    continue;
+                double delta = e.valueAfter - e.valueBefore;
+                if (Math.Abs(delta + row.FundsSpent) > RolloutEventCostTolerance)
+                    continue;
+                return i;
+            }
+            return -1;
+        }
+
+        private const string RolloutEventKey = "VesselRollout";
+        private const double RolloutEventCostTolerance = 1.0;
+
+        /// <summary>
+        /// <see cref="PruneProcessedEvents(ICollection{string}, string)"/> with no recording
+        /// converted by the caller.
         /// </summary>
         internal static int PruneProcessedEvents()
+            => PruneProcessedEvents(null, null);
+
+        /// <summary>
+        /// Removes visible events that have been consumed by milestone creation and ledger
+        /// conversion: every visible event at or below the committed milestone watermark
+        /// (<see cref="MilestoneStore.GetLatestCommittedEndUT"/>). Hidden tagged events from
+        /// reverted-away branches are preserved so a later F9 quickload that restores the
+        /// matching recording ids can make them visible again. An event still waiting for its
+        /// own commit is preserved too (<see cref="IsEventAwaitingOwnCommit"/>): the watermark
+        /// can lie above the live clock (a committed future after a rewind, a save's milestone
+        /// flush, a Re-Fly merge), and an award of a flight not committed yet that sits below
+        /// it would otherwise be lost before that flight's commit converts it
+        /// (todo WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE). <paramref name="convertedRecordingIds"/>
+        /// names the recordings the calling commit has just converted, whose events are
+        /// consumed even while their tree is still the active or pending one.
+        /// </summary>
+        internal static int PruneProcessedEvents(ICollection<string> convertedRecordingIds, string caller)
         {
             double threshold = MilestoneStore.GetLatestCommittedEndUT();
 
             int pruned = 0;
             int hiddenPreserved = 0;
+            int awaitingCommitPreserved = 0;
+            double earliestAwaitingUT = double.NaN;
             for (int i = events.Count - 1; i >= 0; i--)
             {
                 var e = events[i];
@@ -602,21 +765,61 @@ namespace Parsek
                     continue;
                 }
 
-                if (e.ut <= threshold)
+                if (e.ut > threshold)
+                    continue;
+
+                if (IsEventAwaitingOwnCommit(
+                        e.recordingId, convertedRecordingIds, RecordingStore.IsUncommittedLiveRecordingId))
                 {
-                    events.RemoveAt(i);
-                    pruned++;
+                    awaitingCommitPreserved++;
+                    if (double.IsNaN(earliestAwaitingUT) || e.ut < earliestAwaitingUT)
+                        earliestAwaitingUT = e.ut;
+                    continue;
                 }
+
+                events.RemoveAt(i);
+                pruned++;
             }
 
+            string callerLabel = caller ?? "unspecified";
             if (pruned > 0)
             {
                 ParsekLog.Info("GameStateStore",
                     $"PruneProcessedEvents: removed {pruned} events " +
-                    $"(threshold={threshold:F1}, hiddenPreserved={hiddenPreserved}, remaining={events.Count})");
+                    $"(threshold={threshold:F1}, hiddenPreserved={hiddenPreserved}, remaining={events.Count}, " +
+                    $"awaitingCommitPreserved={awaitingCommitPreserved}, caller={callerLabel})");
+            }
+            if (awaitingCommitPreserved > 0)
+            {
+                ParsekLog.Info("GameStateStore",
+                    $"PruneProcessedEvents: kept {awaitingCommitPreserved.ToString(CultureInfo.InvariantCulture)} " +
+                    $"event(s) at or below threshold={threshold.ToString("F1", CultureInfo.InvariantCulture)} " +
+                    $"(earliest ut={earliestAwaitingUT.ToString("F1", CultureInfo.InvariantCulture)}) tagged to the " +
+                    $"pending or active tree: their own commit has not converted them yet " +
+                    $"(caller={callerLabel}, converted={(convertedRecordingIds?.Count ?? 0).ToString(CultureInfo.InvariantCulture)})");
             }
 
             return pruned;
+        }
+
+        /// <summary>
+        /// True when an event tagged <paramref name="recordingId"/> still waits for the commit
+        /// that converts it into ledger rows: the tag names a recording of the pending or the
+        /// live active tree (<paramref name="isUncommittedLiveRecordingId"/>) and the calling
+        /// commit did not just convert it (<paramref name="convertedRecordingIds"/>). An
+        /// untagged event is never waiting (a Space Center event is filed when it happens).
+        /// Pure over its inputs.
+        /// </summary>
+        internal static bool IsEventAwaitingOwnCommit(
+            string recordingId,
+            ICollection<string> convertedRecordingIds,
+            Func<string, bool> isUncommittedLiveRecordingId)
+        {
+            if (string.IsNullOrEmpty(recordingId) || isUncommittedLiveRecordingId == null)
+                return false;
+            if (convertedRecordingIds != null && convertedRecordingIds.Contains(recordingId))
+                return false;
+            return isUncommittedLiveRecordingId(recordingId);
         }
 
         /// <summary>
@@ -956,25 +1159,100 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Captures a baseline if none exist or if a new one is warranted.
+        /// Captures a baseline if none exist or if a new one is warranted, and returns it (null
+        /// when skipped or failed).
         /// Called from TreeCommitService.CommitRecordingDirect() and FinalizeTreeCommit() as the single funnel point.
         /// Silently skipped in test environments (SuppressLogging = true).
         /// </summary>
-        internal static void CaptureBaselineIfNeeded()
+        internal static GameStateBaseline CaptureBaselineIfNeeded()
         {
             // Skip in test environments where Unity/KSP APIs aren't available
-            if (SuppressLogging) return;
+            if (SuppressLogging) return null;
 
             try
             {
                 ParsekLog.Verbose("GameStateStore", "CaptureBaselineIfNeeded: capturing baseline...");
                 var baseline = GameStateBaseline.CaptureCurrentState();
                 AddBaseline(baseline);
+                return baseline;
             }
             catch (Exception ex)
             {
                 ParsekLog.Warn("GameStateStore", $"Failed to capture baseline: {ex.Message}");
+                return null;
             }
+        }
+
+        /// <summary>
+        /// The install baseline's capture (the cold load's first baseline, which the facilities
+        /// module reads its install levels from): captures it and returns the retry to run as a
+        /// coroutine when its facility levels were deferred in a career (stock's facility
+        /// scenario had not loaded yet: a save whose ParsekScenario node loads before its
+        /// <c>ScenarioUpgradeableFacilities</c> node), else null.
+        /// </summary>
+        internal static IEnumerator CaptureInstallBaseline(bool isCareer)
+        {
+            GameStateBaseline baseline = CaptureBaselineIfNeeded();
+            if (!GameStateBaseline.ShouldRetryDeferredFacilityLevels(baseline, isCareer))
+                return null;
+            ParsekLog.Info("Baseline",
+                "Install baseline at ut=" + baseline.ut.ToString("F0", CultureInfo.InvariantCulture)
+                + " deferred its facility levels (" + baseline.facilityLevelsDeferral
+                + "): reading them again once stock's facility scenario has loaded");
+            return CompleteInstallBaselineFacilityLevels(baseline);
+        }
+
+        private const int InstallBaselineFacilityMaxAttempts = 10;
+
+        /// <summary>
+        /// The deferred install baseline's facility levels: one try a frame later, when the
+        /// scenario load pass has finished, then one a second, at most
+        /// <see cref="InstallBaselineFacilityMaxAttempts"/> tries, then one Warn. The baseline
+        /// keeps the capture's UT; the first try runs before any player action of the scene.
+        /// </summary>
+        private static IEnumerator CompleteInstallBaselineFacilityLevels(GameStateBaseline baseline)
+        {
+            Game game = HighLogic.CurrentGame;
+            string deferral = baseline.facilityLevelsDeferral;
+            for (int attempt = 1; attempt <= InstallBaselineFacilityMaxAttempts; attempt++)
+            {
+                if (attempt == 1)
+                    yield return null;
+                else
+                    yield return new UnityEngine.WaitForSecondsRealtime(1f);
+                if (!ReferenceEquals(game, HighLogic.CurrentGame) || !baselines.Contains(baseline))
+                {
+                    ParsekLog.Info("Baseline",
+                        "Install baseline facility levels: retry stopped (the game or its baselines changed)");
+                    yield break;
+                }
+                List<StockFacilityProbe> probes;
+                try
+                {
+                    probes = StockFacilityLevels.ReadLive();
+                }
+                catch (Exception ex)
+                {
+                    deferral = "reading stock's facilities threw " + ex.GetType().Name;
+                    continue;
+                }
+                int fromSave;
+                if (GameStateBaseline.TryCompleteDeferredFacilityLevels(baseline, probes, out fromSave, out deferral))
+                {
+                    ParsekLog.Info("Baseline",
+                        "Install baseline at ut=" + baseline.ut.ToString("F0", CultureInfo.InvariantCulture)
+                        + " completed after " + attempt.ToString(CultureInfo.InvariantCulture) + " try(s): "
+                        + StockFacilityLevels.FormatReadLevels(baseline.facilityLevels, fromSave, null));
+                    yield break;
+                }
+                if (baseline.facilityLevelsDeferral == null)
+                    yield break;
+            }
+            ParsekLog.Warn("Baseline",
+                "Install baseline at ut=" + baseline.ut.ToString("F0", CultureInfo.InvariantCulture)
+                + " still has no facility levels after "
+                + InstallBaselineFacilityMaxAttempts.ToString(CultureInfo.InvariantCulture)
+                + " tries (" + (deferral ?? "unreadable") + "): a facility whose rows leave the walk defaults to level 1");
         }
 
         internal static int PruneBaselinesAfterUT(
@@ -1066,6 +1344,11 @@ namespace Parsek
         internal const string AttemptEventsNodeName = "ATTEMPT_EVENTS";
         internal const string AttemptTreeIdKey = "attemptTreeId";
         internal const string AttemptArmReasonKey = "attemptArmReason";
+        // Optional (absent: every cutoff at its recording's end, as a save without them was
+        // armed): the recording the attempt resumed and the live UT it resumed at, so a cold
+        // re-arm rebuilds the same resume-instant cutoff.
+        internal const string AttemptResumedRecordingIdKey = "attemptResumedRecordingId";
+        internal const string AttemptResumeUTKey = "attemptResumeUT";
         internal const string BaselineNodeName = "PARSEK_BASELINE";
 
         /// <summary>
@@ -1113,6 +1396,7 @@ namespace Parsek
                 attemptNode.AddValue(AttemptTreeIdKey, attemptTreeId);
                 if (!string.IsNullOrEmpty(attemptArmReason))
                     attemptNode.AddValue(AttemptArmReasonKey, attemptArmReason);
+                AddAttemptResumeValues(attemptNode, attemptTreeId);
             }
 
             HashSet<string> skippedContractAcceptGuids = null;
@@ -1162,6 +1446,62 @@ namespace Parsek
             return build;
         }
 
+        /// <summary>
+        /// Writes the live attempt's resume facts (<see cref="AttemptResumedRecordingIdKey"/>,
+        /// <see cref="AttemptResumeUTKey"/>, round-trip format) into its <c>ATTEMPT_EVENTS</c>
+        /// node when <paramref name="attemptTreeId"/> is the armed attempt and it named them.
+        /// </summary>
+        internal static void AddAttemptResumeValues(ConfigNode attemptNode, string attemptTreeId)
+        {
+            if (attemptNode == null
+                || !string.Equals(attemptTreeId, RecordingStore.CommittedTreeRestoreAttemptTreeId, StringComparison.Ordinal))
+                return;
+            string resumedId = RecordingStore.CommittedTreeRestoreAttemptResumedRecordingId;
+            double resumeUT = RecordingStore.CommittedTreeRestoreAttemptResumeUT;
+            if (string.IsNullOrEmpty(resumedId) || double.IsNaN(resumeUT) || double.IsInfinity(resumeUT))
+                return;
+            attemptNode.AddValue(AttemptResumedRecordingIdKey, resumedId);
+            attemptNode.AddValue(AttemptResumeUTKey, resumeUT.ToString("R", CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>
+        /// Pure: reads the resume facts <see cref="AddAttemptResumeValues"/> wrote. False (null id,
+        /// NaN UT) when either key is absent or the UT does not parse as a finite number.
+        /// </summary>
+        internal static bool TryReadAttemptResumeValues(
+            ConfigNode attemptNode, out string resumedRecordingId, out double resumeUT)
+        {
+            resumedRecordingId = null;
+            resumeUT = double.NaN;
+            string id = attemptNode?.GetValue(AttemptResumedRecordingIdKey);
+            string text = attemptNode?.GetValue(AttemptResumeUTKey);
+            if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(text))
+                return false;
+            if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double ut)
+                || double.IsNaN(ut) || double.IsInfinity(ut))
+                return false;
+            resumedRecordingId = id;
+            resumeUT = ut;
+            return true;
+        }
+
+        /// <summary>
+        /// Pure: why <see cref="TryReadAttemptResumeValues"/> finds no resume facts in
+        /// <paramref name="attemptNode"/>: <c>no-attempt-node</c>, <c>no-resumed-recording-id</c>
+        /// (the save was written by a build without the keys, or the attempt named none),
+        /// <c>no-resume-ut</c>, <c>resume-ut-unreadable</c>; null when they read.
+        /// </summary>
+        internal static string AttemptResumeValuesMissingReason(ConfigNode attemptNode)
+        {
+            if (attemptNode == null)
+                return "no-attempt-node";
+            if (string.IsNullOrEmpty(attemptNode.GetValue(AttemptResumedRecordingIdKey)))
+                return "no-resumed-recording-id";
+            if (string.IsNullOrEmpty(attemptNode.GetValue(AttemptResumeUTKey)))
+                return "no-resume-ut";
+            return TryReadAttemptResumeValues(attemptNode, out _, out _) ? null : "resume-ut-unreadable";
+        }
+
         internal static bool SaveEventFile()
         {
             return WriteEventsNode(BuildEventsNode(
@@ -1192,7 +1532,12 @@ namespace Parsek
                     return false;
                 }
 
-                SafeWriteConfigNode(build.Root, path);
+                if (WriteMirrorUnlessUnchanged(build.Root, path))
+                {
+                    ParsekLog.Verbose("GameStateStore",
+                        $"Game state events file unchanged since this process last wrote it; write skipped ({path})");
+                    return true;
+                }
 
                 ParsekLog.Info("GameStateStore",
                     $"Saved {build.SavedEvents}/{events.Count} game state events, " +
@@ -1268,6 +1613,21 @@ namespace Parsek
                 ParsekLog.Warn("GameStateStore", $"Failed to load game state events from the save node: {ex.Message}");
                 return false;
             }
+        }
+
+        /// <summary>
+        /// The cold load of a save with no Parsek data (<c>ParsekScenario.ColdGameStateSource.FreshStart</c>):
+        /// the events, contract snapshots, science subjects and baselines start empty, as when no
+        /// file exists, and the once-per-folder load is marked done so nothing reads the folder's
+        /// files in their place later in the session.
+        /// </summary>
+        internal static void StartEmptyForSaveWithoutParsekData()
+        {
+            initialLoadDone = false;
+            BeginEventLoad("StartEmptyForSaveWithoutParsekData");
+            baselines.Clear();
+            ParsekLog.Verbose("GameStateStore",
+                "Game state events, contract snapshots and baselines start empty: the save has no Parsek data");
         }
 
         /// <summary>
@@ -1440,8 +1800,12 @@ namespace Parsek
         }
 
         /// <summary>Writes a built baseline node to its external per-UT file (the mirror).</summary>
-        internal static bool WriteBaselineNode(GameStateBaseline baseline, ConfigNode rootNode)
+        /// <remarks><paramref name="skippedUnchanged"/> is true when the file already held this baseline
+        /// from this process's last write (<see cref="WriteMirrorUnlessUnchanged"/>).</remarks>
+        internal static bool WriteBaselineNode(
+            GameStateBaseline baseline, ConfigNode rootNode, out bool skippedUnchanged)
         {
+            skippedUnchanged = false;
             if (baseline == null || rootNode == null) return false;
 
             string relativePath = RecordingPaths.BuildBaselineRelativePath(baseline.ut);
@@ -1461,9 +1825,9 @@ namespace Parsek
                     return false;
                 }
 
-                SafeWriteConfigNode(rootNode, path);
-
-                ParsekLog.Verbose("GameStateStore", $"Saved baseline at UT {baseline.ut:F0} to {path}");
+                skippedUnchanged = WriteMirrorUnlessUnchanged(rootNode, path);
+                if (!skippedUnchanged)
+                    ParsekLog.Verbose("GameStateStore", $"Saved baseline at UT {baseline.ut:F0} to {path}");
                 return true;
             }
             catch (Exception ex)
@@ -1553,6 +1917,32 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Writes a mirror file unless this process last wrote the same text there and the file
+        /// still has the length and write time that write left. Returns true when the write was
+        /// skipped; throws what <see cref="FileIOUtils.SafeWriteConfigNode"/> throws.
+        /// </summary>
+        internal static bool WriteMirrorUnlessUnchanged(ConfigNode node, string path)
+        {
+            string text = node.ToString();
+            if (lastMirrorWrites.TryGetValue(path, out MirrorWrite last)
+                && string.Equals(last.Text, text, StringComparison.Ordinal)
+                && last.State.Exists
+                && last.State.SameAs(SidecarVerifiedStamps.ReadFileState(path)))
+            {
+                return true;
+            }
+
+            lastMirrorWrites.Remove(path);
+            SafeWriteConfigNode(node, path);
+            lastMirrorWrites[path] = new MirrorWrite
+            {
+                Text = text,
+                State = SidecarVerifiedStamps.ReadFileState(path),
+            };
+            return false;
+        }
+
+        /// <summary>
         /// Builds a comma-separated distribution of event types from the given events list.
         /// Pure function — no side effects, no Unity dependencies.
         /// Example output: "ContractAccepted=2, FundsChanged=5, TechResearched=1"
@@ -1601,6 +1991,7 @@ namespace Parsek
             originalScienceValues.Clear();
             initialLoadDone = false;
             lastSaveFolder = null;
+            lastMirrorWrites.Clear();
             return dropped;
         }
 

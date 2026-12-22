@@ -307,6 +307,14 @@ namespace Parsek
 
         private void CommitAutoLoopEdit(ParsekSettings s)
         {
+            // The auto-launch period is a GameParameters field saved in persistent.sfs (not
+            // in settings.cfg), so a rewatch's restore would put it back: an edit left open
+            // when one started is dropped, never committed.
+            if (RewatchEditLock.RefuseEdit("settings-auto-loop"))
+            {
+                EndAutoLoopEdit();
+                return;
+            }
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             if (SettingsWindowPresentation.TryResolveAutoLoopEdit(
                 settingsAutoLoopText,
@@ -368,6 +376,14 @@ namespace Parsek
             // controls`). Read here rather than at the first gated section because the
             // auto-loop edit-state check below needs it too.
             UiComplexityMode complexity = ParsekUI.AppliedUiComplexityMode;
+
+            // A rewatch puts persistent.sfs back when it ends: an auto-launch edit open when
+            // it starts is dropped on the Layout pass, never committed.
+            if (Event.current.type == EventType.Layout && settingsAutoLoopEditing && RewatchEditLock.IsLocked)
+            {
+                EndAutoLoopEdit();
+                RewatchEditLock.LogCancelled("settings-auto-loop");
+            }
 
             // Click outside active settings edit field → commit.
             //
@@ -439,7 +455,8 @@ namespace Parsek
             }
 
             // Developer instrumentation (verbose logging, the three tracing toggles, the
-            // RewindPoints disk-usage readout, and the Settings-launched Test Runner).
+            // render probe, the RewindPoints disk-usage readout, and the Settings-launched
+            // Test Runner).
             // Hiding the section takes that launcher with it; the SEPARATE global
             // Ctrl+Shift+T `ParsekTestRunnerGlobal` window and its shortcut are never gated
             // in either mode (design 6.3) - the automated-testing harness needs them and
@@ -457,7 +474,9 @@ namespace Parsek
             tooltipEcho.Draw();
 
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(new GUIContent(
+            // Defaults also resets the auto-launch period, which persistent.sfs holds, so a
+            // rewatch greys it (its save is put back when it ends).
+            if (RewatchEditLock.Button("settings-defaults", new GUIContent(
                 "Defaults", SettingsWindowPresentation.DefaultsButtonTooltip)))
             {
                 ParsekLog.Verbose("UI", "Settings Defaults button clicked");
@@ -467,6 +486,7 @@ namespace Parsek
                 s.ghostRenderTracing = false;
                 s.mapRenderTracing = false;
                 s.ledgerTracing = false;
+                s.renderProbe = false;
                 s.writeReadableSidecarMirrors = defaults.WriteReadableSidecarMirrors;
                 s.SamplingDensityLevel = defaults.SamplingDensityLevel;
                 s.autoLoopIntervalSeconds = defaults.AutoLoopIntervalSeconds;
@@ -483,6 +503,7 @@ namespace Parsek
                 ParsekSettingsPersistence.RecordGhostRenderTracing(s.ghostRenderTracing);
                 ParsekSettingsPersistence.RecordMapRenderTracing(s.mapRenderTracing);
                 ParsekSettingsPersistence.RecordLedgerTracing(s.ledgerTracing);
+                ParsekSettingsPersistence.RecordRenderProbe(s.renderProbe);
                 RecordingStore.ReconcileReadableSidecarMirrorsForKnownRecordings();
                 // Defaults rewrites autoLoopIntervalSeconds, so any in-progress edit of it is
                 // stale: end it through the shared teardown (rect + keyboard focus too), not by
@@ -576,8 +597,10 @@ namespace Parsek
                     double displayVal = ParsekUI.ConvertFromSeconds(s.autoLoopIntervalSeconds, s.AutoLoopDisplayUnit);
                     string displayText = ParsekUI.FormatLoopValue(displayVal, s.AutoLoopDisplayUnit);
                     GUI.SetNextControlName("AutoLoopEdit");
+                    bool fieldLocked = RewatchEditLock.BeginGrey(out bool fieldRestore);
                     string newText = GUILayout.TextField(displayText, GUILayout.Width(45));
-                    if (GUI.GetNameOfFocusedControl() == "AutoLoopEdit")
+                    RewatchEditLock.EndGrey(fieldLocked, fieldRestore);
+                    if (!fieldLocked && GUI.GetNameOfFocusedControl() == "AutoLoopEdit")
                     {
                         settingsAutoLoopText = newText;
                         settingsAutoLoopEditing = true;
@@ -604,7 +627,8 @@ namespace Parsek
                     }
                 }
 
-                if (GUILayout.Button(ParsekUI.UnitLabel(s.AutoLoopDisplayUnit), GUILayout.Width(40)))
+                if (RewatchEditLock.Button("settings-auto-loop-unit",
+                        new GUIContent(ParsekUI.UnitLabel(s.AutoLoopDisplayUnit)), GUILayout.Width(40)))
                 {
                     if (settingsAutoLoopEditing)
                         CommitAutoLoopEdit(s);
@@ -699,6 +723,18 @@ namespace Parsek
                 s.ledgerTracing = ledgerTracing;
                 ParsekSettingsPersistence.RecordLedgerTracing(s.ledgerTracing);
                 ParsekLog.Info("UI", $"Setting changed: ledgerTracing={s.ledgerTracing}");
+            }
+
+            // Read every frame by the flight render probe (Diagnostics/RenderProbeAddon),
+            // so a change takes effect at once, mid-flight included.
+            bool renderProbe = GUILayout.Toggle(s.renderProbe,
+                new GUIContent(" Render probe",
+                    "Logs camera, warp, Scatterer, EVE changes. Ctrl+Shift+Y marks the log."));
+            if (renderProbe != s.renderProbe)
+            {
+                s.renderProbe = renderProbe;
+                ParsekSettingsPersistence.RecordRenderProbe(s.renderProbe);
+                ParsekLog.Info("UI", $"Setting changed: renderProbe={s.renderProbe}");
             }
 
             bool writeReadableSidecarMirrors = GUILayout.Toggle(s.writeReadableSidecarMirrors,

@@ -30,6 +30,8 @@ namespace Parsek.Tests.SaveRoundTrip
     [Collection("Sequential")]
     [SaveRoundTripCovers(typeof(TrajectorySidecarBinary))]
     [SaveRoundTripCovers(typeof(TrajectoryTextSidecarCodec))]
+    [SaveRoundTripCovers(typeof(TrajectorySidecarV2))]
+    [SaveRoundTripCovers(typeof(TrajectoryColumnCodec))]
     public class TrajectorySidecarSaveRoundTripTests : IDisposable
     {
         private readonly string tempDir;
@@ -163,7 +165,19 @@ namespace Parsek.Tests.SaveRoundTrip
 
         // ------------------------------------------------------------------ codecs
 
+        /// <summary>
+        /// The binary codec at format 1 (the row layout every recording committed before the
+        /// column layout keeps). A new recording is stamped 2, so the cell stamps the written
+        /// recording 1 for the layout it covers.
+        /// </summary>
         private Recording ThroughBinary(Recording written, int epoch, out TrajectorySidecarProbe probe,
+            out bool sectionAuthoritative)
+        {
+            written.RecordingFormatVersion = TrajectorySidecarBinary.V1FormatVersion;
+            return ThroughBinaryAsStamped(written, epoch, out probe, out sectionAuthoritative);
+        }
+
+        private Recording ThroughBinaryAsStamped(Recording written, int epoch, out TrajectorySidecarProbe probe,
             out bool sectionAuthoritative)
         {
             string path = Path.Combine(tempDir, written.RecordingId + ".prec");
@@ -174,6 +188,17 @@ namespace Parsek.Tests.SaveRoundTrip
             var read = new Recording { RecordingId = written.RecordingId };
             TrajectorySidecarBinary.Read(path, read, probe);
             return read;
+        }
+
+        /// <summary>
+        /// The binary codec at format 2 (the column codec inside one Deflate body), the layout a
+        /// new recording takes. The header-flags byte sits where format 1's flag byte does.
+        /// </summary>
+        private Recording ThroughBinaryV2(Recording written, int epoch, out TrajectorySidecarProbe probe,
+            out bool sectionAuthoritative)
+        {
+            written.RecordingFormatVersion = TrajectorySidecarV2.FormatVersion;
+            return ThroughBinaryAsStamped(written, epoch, out probe, out sectionAuthoritative);
         }
 
         /// <summary>The flag byte that follows the .prec header (magic, 3 ints, recording id).</summary>
@@ -242,7 +267,7 @@ namespace Parsek.Tests.SaveRoundTrip
 
                 Assert.Equal(written.RecordingId, probe.RecordingId);
                 Assert.Equal(7, probe.SidecarEpoch);
-                Assert.Equal(TrajectorySidecarBinary.CurrentBinaryVersion, probe.FormatVersion);
+                Assert.Equal(TrajectorySidecarBinary.V1FormatVersion, probe.FormatVersion);
                 Assert.Equal(RecordingStore.CurrentRecordingSchemaGeneration, probe.SchemaGeneration);
                 Assert.Equal(probe.FormatVersion, read.RecordingFormatVersion);
                 Assert.Equal(probe.SchemaGeneration, read.RecordingSchemaGeneration);
@@ -335,6 +360,44 @@ namespace Parsek.Tests.SaveRoundTrip
                 SegmentEvents = rec.SegmentEvents,
                 TrackSections = sections.ToList(),
             };
+        }
+
+        // ------------------------------------------------------------------ format 2
+
+        [Fact]
+        public void BinaryV2_SectionAuthoritative_EveryElementFieldRoundTrips()
+        {
+            FieldRoundTrip.UnderCommaCulture(() =>
+            {
+                Recording written = BuildSectionAuthoritative(6000);
+                Recording read = ThroughBinaryV2(written, 9, out TrajectorySidecarProbe probe, out bool sectionAuth);
+
+                Assert.True(sectionAuth, "rule A: the sections carry the whole flat trajectory");
+                List<string> problems = DiffTrajectory(written, read, "binary-v2");
+                Assert.True(problems.Count == 0, FieldRoundTrip.Report("Binary .prec v2 (section-authoritative)", problems));
+                Assert.Equal(TrajectorySidecarV2.FormatVersion, probe.FormatVersion);
+                Assert.Equal(9, probe.SidecarEpoch);
+                Assert.Equal(probe.FormatVersion, read.RecordingFormatVersion);
+                Assert.Equal(probe.SchemaGeneration, read.RecordingSchemaGeneration);
+            });
+        }
+
+        [Fact]
+        public void BinaryV2_Flat_EveryElementFieldRoundTrips()
+        {
+            // The flat lists go through the column codec: every TrajectoryPoint field,
+            // each with its distinct filled value, must survive the predictors and shuffle.
+            FieldRoundTrip.UnderCommaCulture(() =>
+            {
+                Recording written = BuildFlat(7000);
+                Recording read = ThroughBinaryV2(written, 4, out TrajectorySidecarProbe probe, out bool sectionAuth);
+
+                Assert.False(sectionAuth, "the flat tail extends the sections, so the writer must store the flat lists");
+                AssertFlatWriteOnlyAddedTheCheckpointBridge(written, BuildFlat(7000));
+                List<string> problems = DiffTrajectory(written, read, "binary-v2");
+                Assert.True(problems.Count == 0, FieldRoundTrip.Report("Binary .prec v2 (flat)", problems));
+                Assert.Equal(TrajectorySidecarV2.FormatVersion, probe.FormatVersion);
+            });
         }
 
         // ------------------------------------------------------------------ RELATIVE flat fallback

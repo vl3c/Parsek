@@ -21,8 +21,9 @@ namespace Parsek
     /// <see cref="ParsekScenario"/> then defers one frame and performs the
     /// expensive work: high-warp drop, PID-map population from live vessels, a
     /// stock KSP <c>GamePersistence.SaveGame</c> to a temporary filename in the
-    /// save root, and an atomic move to
-    /// <c>saves/&lt;save&gt;/Parsek/RewindPoints/&lt;rpId&gt;.sfs</c>. The warp rate
+    /// save root, and a compressed write to
+    /// <c>saves/&lt;save&gt;/Parsek/RewindPoints/&lt;rpId&gt;.sfs.gz</c> (or, under ruling R10
+    /// or when the compressed write fails, a move to <c>&lt;rpId&gt;.sfs</c>). The warp rate
     /// is restored in a <c>finally</c> so a mid-save throw does not leave the
     /// player stuck at rate 0.
     /// </para>
@@ -188,8 +189,166 @@ namespace Parsek
                 return rp;
             }
 
+            RegisterPendingWrite(scenario, rp, branchPoint, ctx);
             scenario.StartCoroutine(RunDeferred(rp, branchPoint, ctx));
             return rp;
+        }
+
+        /// <summary>What a scene exit does with a rewind point whose deferred write has not run.</summary>
+        internal enum PendingWriteAction
+        {
+            /// <summary>Write the quicksave now: the flight is still loaded.</summary>
+            WriteNow,
+            /// <summary>The flight is gone: roll the synchronous wiring back, as the coroutine would.</summary>
+            RollBack,
+            /// <summary>Nothing to do: already written or rolled back, or no longer listed.</summary>
+            Skip,
+        }
+
+        /// <summary>
+        /// Pure: the scene-exit decision for one pending write. A settled entry, or a point
+        /// no longer in the scenario's list (reaped or rolled back elsewhere), is skipped;
+        /// otherwise the write runs now while the scene is still FLIGHT and rolls back
+        /// otherwise (the deferred coroutine's own scene guard).
+        /// </summary>
+        internal static PendingWriteAction DecidePendingWriteAtSceneExit(
+            bool settled, bool stillListed, GameScenes loadedScene)
+        {
+            if (settled || !stillListed)
+                return PendingWriteAction.Skip;
+            return loadedScene == GameScenes.FLIGHT
+                ? PendingWriteAction.WriteNow
+                : PendingWriteAction.RollBack;
+        }
+
+        /// <summary>
+        /// Records <paramref name="ctx"/> as the pending deferred write of <paramref name="rp"/>
+        /// on the scenario that runs its coroutine, so a scene exit inside the deferred frame
+        /// can write it before stock destroys that scenario (and the coroutine with it). The
+        /// context is per Begin call, so it carries the write's own state.
+        /// </summary>
+        internal static void RegisterPendingWrite(
+            ParsekScenario scenario, RewindPoint rp, BranchPoint branchPoint, RewindPointAuthorContext ctx)
+        {
+            if (object.ReferenceEquals(null, scenario) || rp == null || ctx == null)
+                return;
+            ctx.DeferredRewindPoint = rp;
+            ctx.DeferredBranchPoint = branchPoint;
+            ctx.DeferredWriteSettled = false;
+            if (scenario.PendingRewindPointWrites == null)
+                scenario.PendingRewindPointWrites = new List<RewindPointAuthorContext>();
+            scenario.PendingRewindPointWrites.Add(ctx);
+        }
+
+        /// <summary>
+        /// Takes <paramref name="rp"/>'s entry off the scenario's pending list. False when
+        /// the entry was settled by an earlier scene-exit write or rollback (the coroutine
+        /// must not write it twice); true otherwise, including when no entry exists.
+        /// </summary>
+        internal static bool TryClaimPendingWrite(ParsekScenario scenario, RewindPoint rp)
+        {
+            if (object.ReferenceEquals(null, scenario) || scenario.PendingRewindPointWrites == null || rp == null)
+                return true;
+            var list = scenario.PendingRewindPointWrites;
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                var entry = list[i];
+                if (entry == null || !ReferenceEquals(entry.DeferredRewindPoint, rp)) continue;
+                list.RemoveAt(i);
+                return !entry.DeferredWriteSettled;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Runs, now, every deferred rewind-point write still pending on
+        /// <paramref name="scenario"/>. Called when the flight scene is about to go
+        /// (<c>onGameSceneLoadRequested</c>, before stock's <c>ScenarioRunner</c> destroys
+        /// the scenario and with it the one-frame coroutine): a separation flushed by the
+        /// scene-exit save or the exit's own flush otherwise loses its quicksave, and its
+        /// rewind point with it. Not called from inside <c>OnSave</c>: the write is a stock
+        /// <c>GamePersistence.SaveGame</c>, which would re-enter every scenario's
+        /// <c>OnSave</c>. Returns the number written.
+        /// </summary>
+        internal static int CompletePendingWritesBeforeSceneExit(ParsekScenario scenario, string reason)
+        {
+            if (object.ReferenceEquals(null, scenario) || scenario.PendingRewindPointWrites == null)
+                return 0;
+            var list = scenario.PendingRewindPointWrites;
+            if (list.Count == 0)
+                return 0;
+
+            GameScenes loadedScene = HighLogic.LoadedScene;
+            int written = 0;
+            int rolledBack = 0;
+            int skipped = 0;
+            // Snapshot: the write runs a stock save, which runs OnSave; nothing there adds an
+            // entry today, but the walk must not depend on that.
+            var entries = new List<RewindPointAuthorContext>(list);
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var entry = entries[i];
+                if (entry == null) continue;
+                RewindPoint rp = entry.DeferredRewindPoint;
+                bool stillListed = scenario.RewindPoints != null && rp != null
+                    && scenario.RewindPoints.Contains(rp);
+                var action = DecidePendingWriteAtSceneExit(entry.DeferredWriteSettled, stillListed, loadedScene);
+                entry.DeferredWriteSettled = true;
+                if (action == PendingWriteAction.Skip)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (action == PendingWriteAction.RollBack)
+                {
+                    ParsekLog.Warn("RewindSave",
+                        $"Aborted before the deferred frame: rp={rp.RewindPointId} " +
+                        $"scene={loadedScene} ({reason ?? "scene exit"})");
+                    RollbackBegin(rp, entry.DeferredBranchPoint, scenario);
+                    rolledBack++;
+                    continue;
+                }
+
+                ParsekLog.Info("RewindSave",
+                    $"Writing rp={rp.RewindPointId} now: the scene is leaving before its deferred frame " +
+                    $"({reason ?? "scene exit"})");
+                ExecuteDeferredBody(rp, entry.DeferredBranchPoint, entry);
+                written++;
+            }
+
+            ParsekLog.Info("RewindSave",
+                $"Pending rewind-point writes completed before scene exit ({reason ?? "scene exit"}): " +
+                $"written={written.ToString(CultureInfo.InvariantCulture)} " +
+                $"rolledBack={rolledBack.ToString(CultureInfo.InvariantCulture)} " +
+                $"skipped={skipped.ToString(CultureInfo.InvariantCulture)}");
+            return written;
+        }
+
+        /// <summary>
+        /// Called from <c>ParsekScenario.OnDestroy</c>: a pending write still unsettled
+        /// here will never run (its coroutine dies with the instance). The point is left
+        /// as it is, so the next load's missing-quicksave sweep concludes its slots and
+        /// reaps it; this only makes the loss visible. Returns the number reported.
+        /// </summary>
+        internal static int ReportUnwrittenPendingWritesAtDestroy(ParsekScenario scenario)
+        {
+            if (object.ReferenceEquals(null, scenario) || scenario.PendingRewindPointWrites == null)
+                return 0;
+            int reported = 0;
+            var list = scenario.PendingRewindPointWrites;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var entry = list[i];
+                if (entry == null || entry.DeferredWriteSettled) continue;
+                entry.DeferredWriteSettled = true;
+                reported++;
+                ParsekLog.Warn("RewindSave",
+                    $"Deferred write never ran: rp={entry.DeferredRewindPoint?.RewindPointId ?? "<null>"} - the scenario was " +
+                    "destroyed before its frame; the next load's sweep drops the point");
+            }
+            list.Clear();
+            return reported;
         }
 
         /// <summary>
@@ -203,6 +362,15 @@ namespace Parsek
             RewindPointAuthorContext ctx)
         {
             yield return null; // one-frame defer (§6.1 deferred quicksave)
+
+            // A scene exit inside the deferred frame may already have written (or rolled
+            // back) this point (CompletePendingWritesBeforeSceneExit).
+            if (!TryClaimPendingWrite(ctx?.Scenario, rp))
+            {
+                ParsekLog.Verbose("RewindSave",
+                    $"Deferred frame: rp={rp?.RewindPointId ?? "<null>"} already settled before the scene exit");
+                yield break;
+            }
 
             // Re-check scene guard: if the player quit to KSC / reverted between
             // Begin and the deferred frame, roll back the synchronous wiring.
@@ -324,7 +492,10 @@ namespace Parsek
                 var sw = Stopwatch.StartNew();
                 try
                 {
-                    string saveResult = save(tempName, saveFolder);
+                    // A side save: its OnSave stamp must not become the in-session canary's
+                    // reference, or the next scene's reload of persistent.sfs reads as foreign.
+                    string saveResult = ParsekScenario.RunSideSaveKeepingSaveStamp(
+                        () => save(tempName, saveFolder), "rewind-point quicksave rp=" + rp.RewindPointId);
                     sw.Stop();
                     if (string.IsNullOrEmpty(saveResult))
                     {
@@ -358,28 +529,22 @@ namespace Parsek
                 string src = Path.Combine(saveDir, tempName + ".sfs");
                 string dst = Path.Combine(destDir, rp.RewindPointId + ".sfs");
 
-                long bytes = 0;
-                try
+                var storeWatch = Stopwatch.StartNew();
+                if (!TryStoreRootQuicksave(rp, src, dst, saveDir, tempName,
+                        ctx.SlotRecordingLayoutResolver, out string writtenPath, out long bytes, out long rawBytes))
                 {
-                    FileIOUtils.SafeMove(src, dst, "RewindSave");
-                    try { bytes = new FileInfo(dst).Length; } catch { /* best-effort */ }
-
-                    // SaveGame also wrote a .loadmeta sidecar next to the temp .sfs in the
-                    // save root; only the .sfs moves, so delete the orphan instead of leaving
-                    // it to litter the save folder.
-                    FileIOUtils.DeleteSaveSidecarLoadMeta(saveDir, tempName, "RewindSave");
-                }
-                catch (Exception ex)
-                {
-                    ParsekLog.Error("RewindSave",
-                        $"Failed rp={rp.RewindPointId} reason=move:{ex.Message}");
                     RollbackBegin(rp, branchPoint, ctx.Scenario);
                     return;
                 }
+                storeWatch.Stop();
 
                 string relPath = RecordingPaths.BuildRewindPointRelativePath(rp.RewindPointId) ?? dst;
+                if (RewindFileContainer.IsCompressedPath(writtenPath))
+                    relPath = RewindFileContainer.CompressedPathFor(relPath);
+                var ic = CultureInfo.InvariantCulture;
                 ParsekLog.Info("RewindSave",
-                    $"Wrote rp={rp.RewindPointId} path={relPath} bytes={bytes} ms={sw.ElapsedMilliseconds}");
+                    $"Wrote rp={rp.RewindPointId} path={relPath} bytes={bytes.ToString(ic)} raw={rawBytes.ToString(ic)} " +
+                    $"ms={sw.ElapsedMilliseconds.ToString(ic)} storeMs={storeWatch.ElapsedMilliseconds.ToString(ic)}");
             }
             finally
             {
@@ -398,6 +563,155 @@ namespace Parsek
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Moves the root quicksave <paramref name="src"/> that <c>SaveGame</c> just wrote into
+        /// <c>Parsek/RewindPoints</c> (design-recorder-format-step.md 8.6.3): compressed as
+        /// <paramref name="dst"/> + <c>.gz</c> unless ruling R10 keeps the point plain
+        /// (<see cref="RewindPointPlainRule"/>), then deletes the root copy and its
+        /// <c>.loadmeta</c>. A failed compressed write falls back to today's plain move, so the
+        /// point stays re-flyable on every build. Never overwrites: a file already standing
+        /// under either stored name of <paramref name="dst"/> belongs to a point a save names,
+        /// so the write is refused (Error) and the root copy is left to the first-load sweep.
+        /// False when nothing was stored (the caller rolls the point back).
+        /// </summary>
+        internal static bool TryStoreRootQuicksave(
+            RewindPoint rp, string src, string dst, string saveDir, string tempName,
+            Func<string, int?> slotLayoutOf,
+            out string writtenPath, out long storedBytes, out long rawBytes)
+        {
+            writtenPath = null;
+            storedBytes = 0;
+            rawBytes = 0;
+            string rpId = rp?.RewindPointId ?? "<null>";
+
+            string existing = RewindFileContainer.ResolveExisting(dst);
+            if (existing != null)
+            {
+                ParsekLog.Error("RewindSave",
+                    $"Failed rp={rpId} reason={RewindFileContainer.ReasonDestinationExists} " +
+                    $"existing={Path.GetFileName(existing)} - not overwritten; the root copy is left to the first-load sweep");
+                return false;
+            }
+
+            bool plain = RewindPointPlainRule.MustWritePlain(
+                SlotOriginRecordingIds(rp), slotLayoutOf, out string plainReason, out int plainSlot, out string plainRec);
+            if (plain)
+            {
+                ParsekLog.Info("RewindSave",
+                    $"Rewind point kept plain: rp={rpId} reason={plainReason} " +
+                    $"slot={plainSlot.ToString(CultureInfo.InvariantCulture)} rec={plainRec ?? "(none)"}");
+            }
+            else if (RewindFileContainer.TryWriteCompressedFromPlain(
+                    src, dst, out RewindFileStats stats, out string failureReason))
+            {
+                writtenPath = RewindFileContainer.CompressedPathFor(dst);
+                storedBytes = stats.StoredBytes;
+                rawBytes = stats.RawBytes;
+                try
+                {
+                    // The root copy SaveGame wrote; its compressed copy is now the point's file.
+                    File.Delete(src);
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn("RewindSave",
+                        $"Root quicksave not deleted after its compressed copy rp={rpId}: {ex.Message} " +
+                        "- left to the first-load sweep");
+                }
+                FileIOUtils.DeleteSaveSidecarLoadMeta(saveDir, tempName, "RewindSave");
+                return true;
+            }
+            else
+            {
+                ParsekLog.Warn("RewindSave",
+                    $"Rewind point compression failed ({failureReason}); kept plain: rp={rpId}");
+            }
+
+            try
+            {
+                FileIOUtils.SafeMove(src, dst, "RewindSave");
+                writtenPath = dst;
+                try { storedBytes = new FileInfo(dst).Length; } catch { /* best-effort */ }
+                rawBytes = storedBytes;
+
+                // SaveGame also wrote a .loadmeta sidecar next to the temp .sfs in the
+                // save root; only the .sfs moves, so delete the orphan instead of leaving
+                // it to litter the save folder.
+                FileIOUtils.DeleteSaveSidecarLoadMeta(saveDir, tempName, "RewindSave");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Error("RewindSave",
+                    $"Failed rp={rpId} reason=move:{ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The origin recording id of each of the point's <c>ChildSlots</c>, in list order,
+        /// disabled slots included (null for a null slot): what ruling R10's
+        /// <see cref="RewindPointPlainRule"/> reads. Null for a null point, which the rule reads
+        /// as plain; an empty list for a point with no slot list.
+        /// </summary>
+        internal static List<string> SlotOriginRecordingIds(RewindPoint rp)
+        {
+            if (rp == null)
+                return null;
+            var ids = new List<string>();
+            if (rp.ChildSlots == null)
+                return ids;
+            for (int i = 0; i < rp.ChildSlots.Count; i++)
+                ids.Add(rp.ChildSlots[i]?.OriginChildRecordingId);
+            return ids;
+        }
+
+        /// <summary>
+        /// Builds a split's Re-Fly slots from its (vessel pid, recording) pairs, in pair order,
+        /// skipping a null recording, a recording with no id and, when
+        /// <paramref name="controllableFilter"/> is given, a pid it does not hold; and the
+        /// context the deferred write reads: the slot pid resolver and the slot layout resolver
+        /// (ruling R10), both from the recordings held at the split, so the write never looks
+        /// a recording up in a tree.
+        /// </summary>
+        internal static List<ChildSlot> BuildSlotsFromRecordings(
+            IReadOnlyList<(uint vesselPid, Recording rec)> pairs,
+            ICollection<uint> controllableFilter,
+            out RewindPointAuthorContext ctx)
+        {
+            var slots = new List<ChildSlot>();
+            var recIdToPid = new Dictionary<string, uint>(StringComparer.Ordinal);
+            var recIdToLayout = new Dictionary<string, int>(StringComparer.Ordinal);
+            int slotIndex = 0;
+            for (int i = 0; pairs != null && i < pairs.Count; i++)
+            {
+                var (pid, rec) = pairs[i];
+                if (rec == null) continue;
+                if (controllableFilter != null && !controllableFilter.Contains(pid)) continue;
+                if (string.IsNullOrEmpty(rec.RecordingId)) continue;
+
+                slots.Add(new ChildSlot
+                {
+                    SlotIndex = slotIndex++,
+                    OriginChildRecordingId = rec.RecordingId,
+                    Controllable = true,
+                    Disabled = false,
+                    DisabledReason = null
+                });
+                recIdToPid[rec.RecordingId] = pid;
+                recIdToLayout[rec.RecordingId] = rec.RecordingFormatVersion;
+            }
+
+            ctx = new RewindPointAuthorContext
+            {
+                RecordingResolver = recId =>
+                    recIdToPid.TryGetValue(recId ?? "", out var p) ? (uint?)p : null,
+                SlotRecordingLayoutResolver = recId =>
+                    recIdToLayout.TryGetValue(recId ?? "", out var layout) ? (int?)layout : null,
+            };
+            return slots;
         }
 
         /// <summary>
@@ -721,6 +1035,15 @@ namespace Parsek
         public Func<string, uint?> RecordingResolver;
 
         /// <summary>
+        /// Resolver that returns the layout (<c>Recording.RecordingFormatVersion</c>) of a
+        /// slot's <c>OriginChildRecordingId</c>, captured by the authoring site from the
+        /// recordings it holds at the split (<see cref="RewindPointAuthor.BuildSlotsFromRecordings"/>).
+        /// The deferred write reads it through <see cref="RewindPointPlainRule"/>:
+        /// when null, nothing resolves and the point is written plain (ruling R10's safe side).
+        /// </summary>
+        public Func<string, int?> SlotRecordingLayoutResolver;
+
+        /// <summary>
         /// Delegate that performs the stock KSP save and returns the save path
         /// string (empty/null = failure). Defaults to <c>GamePersistence.SaveGame</c>.
         /// </summary>
@@ -743,5 +1066,17 @@ namespace Parsek
         /// so the capture is drivable without the game runtime.
         /// </summary>
         public Func<List<RewindPointAuthor.ActiveContractCapture>> ActiveContractSource;
+
+        /// <summary>
+        /// The write this context was handed to <see cref="RewindPointAuthor.Begin"/> for, set
+        /// when Begin schedules the deferred coroutine (one context per Begin call). Read by
+        /// the scene-exit write and the coroutine, never persisted.
+        /// </summary>
+        internal RewindPoint DeferredRewindPoint;
+        internal BranchPoint DeferredBranchPoint;
+
+        /// <summary>True once the deferred write ran early at a scene exit or was rolled back:
+        /// the coroutine then does nothing.</summary>
+        internal bool DeferredWriteSettled;
     }
 }

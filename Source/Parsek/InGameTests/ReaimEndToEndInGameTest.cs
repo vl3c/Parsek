@@ -342,6 +342,7 @@ namespace Parsek.InGameTests
             long declinedBefore = ReaimTransferSynthesizer.DeclinedCorrectionCount;
             long unreachableBefore = ReaimTransferSynthesizer.UnreachablePlaneDeclineCount;
             long retainedBefore = ReaimTransferSynthesizer.RetainedTiltCount;
+            long repinMissBefore = ReaimTransferSynthesizer.RepinMissRetainedCount;
             double firstEcc = double.NaN, firstSma = double.NaN;
             double firstInc = double.NaN, lastInc = double.NaN;
             double firstLan = double.NaN, lastLan = double.NaN;
@@ -354,15 +355,20 @@ namespace Parsek.InGameTests
                 // every window - the loop-level assert below states that as its own contract - so the
                 // fired/noop tilt bound is what actually runs here, unchanged.
                 long retainedBeforeWindow = ReaimTransferSynthesizer.RetainedTiltCount;
+                long repinMissBeforeWindow = ReaimTransferSynthesizer.RepinMissRetainedCount;
                 bool ok = resolver.TryResolveWindowSegments(
                     memberId, memberSegments, plan, sched,
                     sched.PhaseAnchorUT, spanStart, spanEnd, sched.CadenceSeconds, currentUT,
                     out List<OrbitSegment> segs, out long windowIndex);
                 long retainedInWindow = ReaimTransferSynthesizer.RetainedTiltCount - retainedBeforeWindow;
+                // Both retain routes keep an un-corrected conic above the tilt bound (the gate's Retain and a
+                // fired re-pin that missed the target); the per-window bound reads either.
+                long keptUncorrectedInWindow = retainedInWindow
+                    + (ReaimTransferSynthesizer.RepinMissRetainedCount - repinMissBeforeWindow);
 
                 InGameAssert.IsTrue(ok, $"window k={k} must resolve a re-aimed transfer (congruent-window model, mid-band departure)");
                 InGameAssert.AreEqual(k, windowIndex, $"resolved window index must equal k={k}");
-                AssertSaneWindowSegments(ctx, segs, plan, goodDep, spanEnd, k, retainedInWindow);
+                AssertSaneWindowSegments(ctx, segs, plan, goodDep, spanEnd, k, keptUncorrectedInWindow);
 
                 OrbitSegment transfer = segs[1];
                 if (k == 0)
@@ -398,6 +404,11 @@ namespace Parsek.InGameTests
             // trips this assert whether it retains or declines - the tell did not weaken. What DID change is the
             // consequence of a hit: it used to fly the stale faithful transfer, it would now render a tilted
             // conic; either way it is the same frame bug and the same stop-the-line signal.
+            // A fired re-pin that misses Duna would now keep the un-corrected (tilted) conic instead of declining,
+            // so the Duna tilt floor also needs this count at zero: Duna's re-pin always reaches Duna.
+            long repinMissDelta = ReaimTransferSynthesizer.RepinMissRetainedCount - repinMissBefore;
+            InGameAssert.IsTrue(repinMissDelta == 0L,
+                $"a re-aimed Duna window's tilt re-pin must reach Duna (repinMissRetained={repinMissDelta.ToString(ic)} fired={firedDelta.ToString(ic)})");
             InGameAssert.IsTrue(unreachableDelta == 0L,
                 $"a re-aimed Duna window must never hit the unreachable-plane gate branch (fired={firedDelta.ToString(ic)} declined={declinedDelta.ToString(ic)} unreachable={unreachableDelta.ToString(ic)} retained={retainedDelta.ToString(ic)}); " +
                 "a Duna hit means the achievability gate is mis-measuring the target plane, so the transfer is not re-pinned onto Duna's plane (it misses Duna)");
@@ -609,7 +620,7 @@ namespace Parsek.InGameTests
         // counts from a calibrated two-body model; they cannot prove acceptance because the encounter check is
         // Unity-bound. This cell is that prediction's arbiter, so a disagreement is a real finding either way.
         [InGameTest(Category = "Periodicity", Scene = GameScenes.SPACECENTER,
-            Description = "Re-aim band WALK (Eeloo, e=0.26): at pinned-scan departures whose step-0 tof is infeasible, the FIRST accepted candidate sits OUTSIDE the recorded +-6% base band - the eccentricity-widened region is entered and USED, not merely computed (M-MIS-3 behavioural half)")]
+            Description = "Re-aim band WALK (Eeloo, e=0.26): maps where the FIRST accepted candidate lands at the pinned-scan departures whose step-0 tof is infeasible, and whether any sits OUTSIDE the recorded +-6% base band (M-MIS-3 behavioural half; reading posture since the 2026-12-18 re-aim repairs, the band bound is asserted)")]
         public void Reaim_KerbinToEeloo_BandWalk_AcceptsOutsideTheBaseBand()
         {
             var ic = CultureInfo.InvariantCulture;
@@ -732,13 +743,17 @@ namespace Parsek.InGameTests
                 $"recordedTof={ctx.TofSeconds.ToString("F0", ic)} geomTof={ctx.GeomTofSeconds.ToString("F0", ic)} |" +
                 detail.ToString());
 
-            // THE CLOSURE ASSERTION (M-MIS-3 behavioural half): at least one departure must accept OUTSIDE
-            // the recorded +-6% base band, i.e. in the region only the eccentricity gain opens. ARMED
-            // 2026-08-15 off the reading run that measured the map above.
-            InGameAssert.IsTrue(walked >= 1,
-                $"at least one step-0-infeasible departure must accept OUTSIDE the base band - that is the " +
-                $"M-MIS-3 behavioural closure (outsideBaseBand={walked.ToString(ic)} " +
-                $"insideBaseBand={acceptedInsideBase.ToString(ic)} declined={declinedEntirely.ToString(ic)})");
+            // THE CLOSURE ASSERTION WAS DISARMED 2026-12-18, READING POSTURE AGAIN. It was armed 2026-08-15
+            // as `walked >= 1` (at least one departure accepts OUTSIDE the recorded +-6% base band, the
+            // M-MIS-3 behavioural closure). The three walking departures (scan indices 24, 25, 26) left
+            // step 0 because a fired tilt re-pin then missed Eeloo (in the headless model; there the
+            // Newton iteration of UvLambert also fails to converge at 25 and 26); the two repairs of
+            // docs/dev/plans/plan-reaim-fixed-vinf-transfer-search.md (the bracketed Lambert fallback and
+            // the re-pin-miss retain) remove both causes, and the headless model then accepts step 0 at all
+            // 48 pinned departures, so nothing walks. Whether the widened band is still reached on the
+            // direct path is exactly the plan's step-3 reading: the next flight of M2 prints this cell's
+            // `outsideBaseBand=` and decides whether the cell is deleted or re-armed on what it shows
+            // (todo REAIM-ECCENTRIC-FIXED-VINF-SEARCH). Invariant (c) above stays asserted.
 
             // END TO END, ON THE DEEPEST WALK. Driving the resolver here is what makes the closure
             // PRODUCT-VISIBLE rather than synthesizer-level, and it is driven at the DEEPEST-walking
@@ -1222,16 +1237,21 @@ namespace Parsek.InGameTests
             {
                 double currentUT = sched.PhaseAnchorUT + k * sched.CadenceSeconds + 0.5 * span;
                 long retainedBeforeWindow = ReaimTransferSynthesizer.RetainedTiltCount;
+                long repinMissBeforeWindow = ReaimTransferSynthesizer.RepinMissRetainedCount;
                 bool ok = resolver.TryResolveWindowSegments(
                     memberId, memberSegments, plan, sched,
                     sched.PhaseAnchorUT, spanStart, spanEnd, sched.CadenceSeconds, currentUT,
                     out List<OrbitSegment> segs, out long windowIndex);
                 long retainedInWindow = ReaimTransferSynthesizer.RetainedTiltCount - retainedBeforeWindow;
+                // Both retain routes keep an un-corrected conic above the tilt bound (the gate's Retain and a
+                // fired re-pin that missed the target); the per-window bound reads either.
+                long keptUncorrectedInWindow = retainedInWindow
+                    + (ReaimTransferSynthesizer.RepinMissRetainedCount - repinMissBeforeWindow);
                 retainedTiltTotal += retainedInWindow;
                 InGameAssert.AreEqual(k, windowIndex, $"window index must equal k={k} on resolve AND on decline");
                 if (ok)
                 {
-                    AssertSaneWindowSegments(ctx, segs, plan, departureUT, spanEnd, k, retainedInWindow);
+                    AssertSaneWindowSegments(ctx, segs, plan, departureUT, spanEnd, k, keptUncorrectedInWindow);
                     resolvedCount++;
                     map.Append('R');
                 }
@@ -1250,8 +1270,9 @@ namespace Parsek.InGameTests
 
                 // Determinism: a cache-cleared re-solve of the SAME window must reproduce the
                 // outcome (and the same transfer conic when resolved). Also locks cache-vs-fresh
-                // equivalence.
-                resolver.Clear();
+                // equivalence. (OnLoopUnitsRebuilt keeps entries, so this private resolver drops
+                // them through the test reset to force the re-solve.)
+                resolver.ResetForTesting();
                 bool ok2 = resolver.TryResolveWindowSegments(
                     memberId, memberSegments, plan, sched,
                     sched.PhaseAnchorUT, spanStart, spanEnd, sched.CadenceSeconds, currentUT,
@@ -1821,10 +1842,11 @@ namespace Parsek.InGameTests
         // common-ancestor transfer / target arrival), sane elliptic transfer conic, recorded-span
         // placement. Reads the launch/target body names from the fixture so it is target-agnostic.
         //
-        // retainedTiltDelta is the RetainedTiltCount delta measured by the CALLER across THIS window's
-        // resolve (see the tilt-bound block below for why the assertion depends on it). 0 == no candidate
-        // in this window took the retain disposition, so every conic the resolver considered was
-        // fired-or-noop and the historical bound applies unchanged.
+        // retainedTiltDelta is the count of un-corrected conics kept in THIS window's resolve, measured by the
+        // CALLER: the RetainedTiltCount delta plus the RepinMissRetainedCount delta (a fired re-pin that
+        // missed the target keeps the un-corrected conic the same way); see the tilt-bound block below for why
+        // the assertion depends on it. 0 == no candidate in this window kept an un-corrected excessive conic,
+        // so every conic the resolver considered was fired-or-noop and the historical bound applies unchanged.
         private static void AssertSaneWindowSegments(
             ScanContext ctx, List<OrbitSegment> segs, ReaimMissionPlan plan, double departureUT, double spanEnd, long k,
             long retainedTiltDelta)

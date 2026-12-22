@@ -12,7 +12,7 @@ namespace Parsek
     {
         private GhostVisualLoadStatus BuildGhostVisualsWithMetrics(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
-            bool resetCompletedEventDedup, bool forceImmediateBuild,
+            bool resetCompletedEventDedup, bool forceImmediateBuild, double playbackUT,
             out HeaviestSpawnBuildType buildType)
         {
             GhostVisualLoadStatus status = GhostVisualLoadStatus.Failed;
@@ -23,12 +23,14 @@ namespace Parsek
             long preCallTicks = spawnStopwatch.ElapsedTicks;
             spawnStopwatch.Start();
             frameSpawnCount++;
+            spawnBudget.Consume();
             if (resetCompletedEventDedup)
                 completedEventFired.Remove(index);
 
             try
             {
-                status = TryPopulateGhostVisuals(index, traj, state, forceImmediateBuild, out buildType);
+                status = TryPopulateGhostVisuals(
+                    index, traj, state, forceImmediateBuild, playbackUT, out buildType);
                 return status;
             }
             finally
@@ -58,14 +60,15 @@ namespace Parsek
                     frameHeaviestSpawnOtherTicks = otherTicks < 0 ? 0 : otherTicks;
                     frameHeaviestSpawnBuildType = buildType;
                 }
-                if (status == GhostVisualLoadStatus.CompletedThisCall)
-                    DiagnosticsState.health.ghostBuildsThisSession++;
+                if (status == GhostVisualLoadStatus.CompletedThisCall
+                    && buildType != HeaviestSpawnBuildType.SeamHandover)
+                    diagnostics.CountGhostBuild();
             }
         }
 
         private GhostVisualLoadStatus TryPopulateGhostVisuals(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
-            bool forceImmediateBuild, out HeaviestSpawnBuildType buildType)
+            bool forceImmediateBuild, double playbackUT, out HeaviestSpawnBuildType buildType)
         {
             buildType = HeaviestSpawnBuildType.None;
             // Bug #450: reset per-call sub-phase deltas so a prior (shorter-lived) spawn's
@@ -80,6 +83,14 @@ namespace Parsek
             if (state == null)
                 return GhostVisualLoadStatus.Failed;
             state.audioPaused = ghostAudioPaused;
+
+            // A chain seam: the ended piece's ghost is the same ship, already built.
+            if (forceImmediateBuild && state.spawnedAtChainSeam && state.pendingVisualBuild == null
+                && TryHandOverSeamGhost(index, traj, state, playbackUT))
+            {
+                buildType = HeaviestSpawnBuildType.SeamHandover;
+                return GhostVisualLoadStatus.CompletedThisCall;
+            }
 
             Color ghostColor = new Color(0.2f, 1f, 0.4f, 0.8f); // bright green-cyan
             GhostBuildResult buildResult = null;
@@ -100,7 +111,8 @@ namespace Parsek
                 buildSnapshotResolveStopwatch.Start();
                 snapshot = GhostVisualBuilder.GetGhostSnapshot(traj);
                 buildSnapshotResolveStopwatch.Stop();
-                lastSpawnSnapshotResolveTicks = buildSnapshotResolveStopwatch.ElapsedTicks - snapshotResolvePre;
+                // Added, not set: a refused seam hand-over spent its decision here.
+                lastSpawnSnapshotResolveTicks += buildSnapshotResolveStopwatch.ElapsedTicks - snapshotResolvePre;
             }
 
             // Bug #450 sub-phase 2: timeline build (the dominant suspect). Covers both the
@@ -190,25 +202,14 @@ namespace Parsek
             long dictionariesPre = buildDictionariesStopwatch.ElapsedTicks;
             buildDictionariesStopwatch.Start();
             state.partTree = GhostVisualBuilder.BuildPartSubtreeMap(snapshot);
+            state.SetDecoupleSnapshot(snapshot);
             state.logicalPartIds = GhostVisualBuilder.BuildSnapshotPartIdSet(snapshot);
 
-            if (builtFromSnapshot)
-            {
-                state.materials = new List<Material>();
-            }
-            else
-            {
-                var m = ghost.GetComponent<Renderer>()?.material;
-                state.materials = m != null ? new List<Material> { m } : new List<Material>();
-            }
-
-            GhostPlaybackLogic.PopulateGhostInfoDictionaries(state, buildResult, traj);
-            GhostPlaybackLogic.InitializeInventoryPlacementVisibility(traj, state);
-            GhostPlaybackLogic.RefreshCompoundPartVisibility(state);
-            GhostPlaybackLogic.RecalculateCameraPivot(state);
+            InitializeBuiltGhostVisuals(state, buildResult, traj);
             GhostVisualBuilder.AttachGhostAudioToWatchPivot(buildResult, state.cameraPivot);
+            GhostAudioCensus.Request("ghost-build:'" + state.vesselName + "'", ghost);
             buildDictionariesStopwatch.Stop();
-            lastSpawnDictionariesTicks = buildDictionariesStopwatch.ElapsedTicks - dictionariesPre;
+            lastSpawnDictionariesTicks += buildDictionariesStopwatch.ElapsedTicks - dictionariesPre;
 
             // Bug #450 sub-phase 4: reentry FX. Bracket the ENTIRE reentry decision
             // (classification + build or skip) in a single window so the O(n)
@@ -216,9 +217,9 @@ namespace Parsek
             // is attributed to the reentry bucket rather than leaking into "other". If
             // the scan dominated and we lumped it into "other", Phase B would see a big
             // residual and pick the wrong fix branch.
-            // Gate reentry FX build: stationary part-showcase ghosts, EVA walks, and slow
-            // suborbital hops below Mach 1.5 can never produce reentry visuals, so we skip
-            // the mesh-combine + ParticleSystem + glow-material clone work entirely. With
+            // Gate reentry FX build: stationary part-showcase ghosts, EVA walks and slow
+            // rovers never reach the speed stock's effect needs in any stock air, so we skip
+            // the glow-material clone and sheath mesh work entirely. With
             // hundreds of ghosts looping, rebuilding reentry FX on every loop-cycle
             // boundary was the dominant cost in the map-view perf tank (#406).
             long reentryPre = buildReentryFxStopwatch.ElapsedTicks;
@@ -227,19 +228,19 @@ namespace Parsek
             {
                 // Bug #450 B3: defer the ~7 ms TryBuildReentryFx work to the first
                 // in-atmosphere frame. Ghosts that never enter atmosphere (orbital-only
-                // fly-bys, pad ghosts that never launch, sub-400 m/s suborbital hops
-                // that stay above the boundary) save the entire build cost. The lazy
+                // fly-bys, pad ghosts that never launch, slow hops that stay above the
+                // boundary) save the entire build cost. The lazy
                 // build fires from inside UpdateReentryFx after its body lookup so
                 // there is no duplicate FlightGlobals.Bodies.Find.
                 state.reentryFxInfo = null;
                 state.reentryFxPendingBuild = true;
-                DiagnosticsState.health.reentryFxDeferredThisSession++;
+                diagnostics.CountReentryFxDeferred();
             }
             else
             {
                 state.reentryFxInfo = null;
                 state.reentryFxPendingBuild = false;
-                DiagnosticsState.health.reentryFxSkippedThisSession++;
+                diagnostics.CountReentryFxSkipped();
                 ParsekLog.VerboseRateLimited("ReentryFx", $"skip-{index}",
                     $"Skipped reentry FX build for ghost #{index} \"{traj.VesselName}\" " +
                     $"— trajectory peak speed below {TrajectoryMath.ReentryPotentialSpeedFloor:F0} m/s " +
@@ -298,8 +299,8 @@ namespace Parsek
                 if (HasLoadedGhostVisuals(state))
                 {
                     PositionLoadedGhostAtPlaybackUT(index, traj, state, playbackUT);
-                    if (state.ghost.activeSelf)
-                        state.ghost.SetActive(false);
+                    if (IsGhostMeshActive(state))
+                        DeactivateGhostMesh(state);
                     ResetGhostAppearanceTracking(state);
                     ApplyFrameVisuals(index, traj, state, playbackUT, warpRate,
                         skipPartEvents: false, suppressVisualFx: true, allowTransientEffects: false);
@@ -310,7 +311,29 @@ namespace Parsek
                 }
             }
 
-            if (HasLoadedGhostVisuals(state))
+            bool hasLoadedVisuals = HasLoadedGhostVisuals(state);
+            if (hasLoadedVisuals && !overlapGhost && !float.IsNaN(state.warpZoneExemptLastRealtime))
+            {
+                float nowRealtime = ReadRealtimeSinceStartup();
+                bool keep = GhostPlaybackLogic.ShouldKeepWarpExemptGhostLoaded(
+                    overlapGhost, hasLoadedVisuals, state.warpZoneExemptLastRealtime, nowRealtime);
+                string keepLine = GhostPlaybackLogic.FormatWarpExemptKeepLoadedLine(
+                    index, state.vesselName, keep, state.warpZoneExemptLastRealtime, nowRealtime,
+                    ghostDistance);
+                if (keep)
+                {
+                    if (IsGhostMeshActive(state))
+                        DeactivateGhostMesh(state);
+                    ResetGhostAppearanceTracking(state);
+                    ParsekLog.VerboseRateLimited("Engine",
+                        "warp-exempt-keep-" + index.ToString(CultureInfo.InvariantCulture), keepLine, 30.0);
+                    return false;
+                }
+                ParsekLog.Verbose("Engine", keepLine);
+                state.warpZoneExemptLastRealtime = float.NaN;
+            }
+
+            if (hasLoadedVisuals)
             {
                 // Diagnostic (anchor-distance tracer): the ghost mesh is about to be torn down.
                 // Log the ghost-to-anchor-vehicle distance (state.lastDistance), the render
@@ -350,8 +373,10 @@ namespace Parsek
             if (traj.IsDebris && GhostVisualBuilder.GetGhostSnapshot(traj) == null)
                 return GhostVisualLoadStatus.Failed;
 
+            seamSpawnNote = default(SeamSpawnNote);
+            seamSpawnStopwatch.Restart();
             GhostVisualLoadStatus status = BuildGhostVisualsWithMetrics(
-                index, traj, state, resetCompletedEventDedup, forceImmediateBuild,
+                index, traj, state, resetCompletedEventDedup, forceImmediateBuild, playbackUT,
                 out HeaviestSpawnBuildType buildType);
             if (status == GhostVisualLoadStatus.Pending)
             {
@@ -370,7 +395,10 @@ namespace Parsek
             if (status != GhostVisualLoadStatus.CompletedThisCall)
                 return status;
 
-            PrimeLoadedGhostForPlaybackUT(index, traj, state, playbackUT);
+            // A handed-over ghost is already at this UT, and stays shown.
+            if (buildType != HeaviestSpawnBuildType.SeamHandover)
+                PrimeLoadedGhostForPlaybackUT(index, traj, state, playbackUT);
+            LogSeamSpawn(index, traj, state);
             if (state.pendingSpawnLifecycle != PendingSpawnLifecycle.None)
                 FinalizePendingSpawnLifecycle(index, traj, state, playbackUT, buildType);
             else
@@ -388,6 +416,7 @@ namespace Parsek
 
             state.playbackIndex = 0;
             state.partEventIndex = 0;
+            state.loopPartMaskCursor = -1;
             state.anchorRetiredThisFrame = false;
             double primePlaybackUT = ResolveVisiblePlaybackUT(traj, state, playbackUT);
             PositionLoadedGhostAtPlaybackUT(index, traj, state, primePlaybackUT);
@@ -422,6 +451,7 @@ namespace Parsek
 
             state.playbackIndex = 0;
             state.partEventIndex = 0;
+            state.loopPartMaskCursor = -1;
             // Bug #613 (PR #594 P1): clear retire signal before positioning;
             // gate visuals/activation/appearance on it after. Watch-sync runs
             // through the same relative-frame positioner as the per-frame
@@ -571,6 +601,28 @@ namespace Parsek
                 positioner.PositionFromOrbit(index, traj, state, playbackUT);
         }
 
+        /// <summary>
+        /// The build-and-initialise seam (design-part-ghost-parity D2): the per-part
+        /// initialisers a freshly built ghost goes through before playback, in the order the
+        /// engine's own load path runs them. The engine calls it from
+        /// <see cref="TryPopulateGhostVisuals"/>; a tool that builds a ghost outside playback
+        /// calls it so its ghost cannot drift from what playback shows.
+        ///
+        /// <para>Preconditions, as the load path sets them: <c>state.ghost</c>,
+        /// <c>state.partTree</c> and <c>state.logicalPartIds</c>
+        /// filled; <c>state.cameraPivot</c> optional (the pivot recompute no-ops without it).
+        /// Activation is not part of it: the load path keeps the ghost hidden until playback
+        /// positions it and then runs <see cref="ActivateGhostVisualsIfNeeded"/>.</para>
+        /// </summary>
+        internal static void InitializeBuiltGhostVisuals(
+            GhostPlaybackState state, GhostBuildResult buildResult, IPlaybackTrajectory traj)
+        {
+            GhostPlaybackLogic.PopulateGhostInfoDictionaries(state, buildResult, traj);
+            GhostPlaybackLogic.InitializeInventoryPlacementVisibility(traj, state);
+            GhostPlaybackLogic.RefreshCompoundPartVisibility(state);
+            GhostPlaybackLogic.RecalculateCameraPivot(state);
+        }
+
         private static bool ActivateGhostVisualsIfNeeded(GhostPlaybackState state)
         {
             if (state?.ghost == null)
@@ -578,8 +630,8 @@ namespace Parsek
 
             bool restoredDeferredState = state.deferVisibilityUntilPlaybackSync;
 
-            if (!state.ghost.activeSelf)
-                state.ghost.SetActive(true);
+            if (!IsGhostMeshActive(state))
+                ActivateGhostMesh(state);
 
             state.deferVisibilityUntilPlaybackSync = false;
             return restoredDeferredState;

@@ -263,6 +263,60 @@ namespace Parsek
         KerbalDismissal = 41,
 
         /// <summary>
+        /// The player terminated (the Tracking Station's Terminate / Delete) a REAL vessel
+        /// that is the live continuation of a committed recording (the same launch by
+        /// positive guid match, or the vessel Parsek spawned from it). Carries
+        /// <see cref="GameAction.RecordingId"/> (the owning committed recording, one row per
+        /// owning tree), <see cref="GameAction.RecoveredVesselName"/> and
+        /// <see cref="GameAction.RecoveredVesselPid"/> (the same <c>vesselName</c> /
+        /// <c>vesselPid</c> payload as <see cref="VesselRecovered"/>); the row's
+        /// <see cref="GameAction.UT"/> is the termination instant.
+        ///
+        /// <para>The termination twin of <see cref="VesselRecovered"/>: spawn evidence only,
+        /// non-economic, written in every game mode. A committed recording is never re-stamped
+        /// by a terminal event, so without this row the next flight scene read the vanished
+        /// vessel as a spawn death and spawned it again. Read by
+        /// <see cref="RecoveredRecordingEvidence.IsVesselTerminatedRow"/>: the end spawn is
+        /// refused and the spawn-death check clears the claim without counting a death. A
+        /// vessel destroyed any other way (a crash, an arrival explosion) writes nothing and
+        /// stays a spawn death, retried within <c>VesselSpawner.MaxSpawnDeathCycles</c>.</para>
+        ///
+        /// <para>Player terminations only: refused during a Re-Fly session and while crew
+        /// events are suppressed. Not resource-impacting, not a strict-block for a supersede,
+        /// retired with its owner by a Re-Fly supersede. Explicitly numbered and append-only;
+        /// an older build reads it as an unknown type (Warn) and loses only the evidence there.</para>
+        /// </summary>
+        VesselTerminated = 42,
+
+        /// <summary>
+        /// A crew-sensitive progress node first held a completion kind (todo
+        /// REPLAY-MANNED-UPGRADE-LOST): stock's <c>CrewSensitiveComplete</c> set
+        /// <c>IsCompleteManned</c> or <c>IsCompleteUnmanned</c> (on the first completion, or
+        /// later on a node already complete, which fires no <c>OnProgressComplete</c>).
+        /// Carries <see cref="GameAction.MilestoneId"/> and <see cref="GameAction.MilestoneKind"/>
+        /// ("manned" / "unmanned"). Tagged to the live recording and written when its tree
+        /// commits, like every flight event, so a discarded or superseded flight leaves no
+        /// kind; the patch walk restores the kinds of the rows it processes.
+        /// No value, not resource-impacting, retired with its owner by a Re-Fly supersede.
+        /// Explicitly numbered and append-only; an older build keeps it as an unknown type.
+        /// </summary>
+        MilestoneKindAchieved = 43,
+
+        /// <summary>
+        /// A world record (<c>RecordsAltitude</c> / <c>Depth</c> / <c>Speed</c> /
+        /// <c>Distance</c>) first reached without pay: the record stood in its unpaid first band,
+        /// below the first reward threshold (todo REPLAY-RECORD-UNPAID-REACH-LOST, owner ruling
+        /// 2026-12-01). Carries <see cref="GameAction.MilestoneId"/> and
+        /// <see cref="GameAction.MilestoneRecordReach"/> (the record value); its UT is the last
+        /// improvement's, the date stock gives the node. Tagged to the live recording and
+        /// written when its tree commits, one row per (milestone, recording); the replay restores
+        /// the node reached with that value and date while no threshold of the record is paid.
+        /// Zero money, not resource-impacting, retired with its owner by a Re-Fly supersede.
+        /// Explicitly numbered and append-only; an older build keeps it as an unknown type.
+        /// </summary>
+        MilestoneRecordReached = 44,
+
+        /// <summary>
         /// A REAL vessel that continues a committed recording ended outside any recording:
         /// destroyed or deleted (design-competitive-multiplayer 7.7, addition A2 of 15.11).
         /// Carries <see cref="GameAction.RecordingId"/> (the owning committed recording, one
@@ -283,7 +337,7 @@ namespace Parsek
         /// build reads it as an unknown type (Warn) and loses only the race fact there, the
         /// accepted one-way downgrade of an additive enum member.</para>
         /// </summary>
-        VesselEnded = 42
+        VesselEnded = 45
     }
 
     /// <summary>
@@ -410,7 +464,18 @@ namespace Parsek
         /// <c>AvailablePart</c> name. Stock charges it under the same
         /// <c>TransactionReasons.RnDPartPurchase</c> as a part purchase.
         /// </summary>
-        PartUpgrade = 8
+        PartUpgrade = 8,
+        /// <summary>
+        /// A live-only loss (design 3.15 step 9, owner ruling 2026-12-07): funds a cheat took
+        /// away (the Alt+F12 menu's minus buttons, the debug console's <c>/funds</c> setting a
+        /// lower value). <see cref="GameAction.IncomeReason"/> names the stock reason;
+        /// <see cref="GameAction.FundsSpent"/> is the positive amount stock removed. Filed
+        /// untagged at its own UT by <see cref="LiveOnlyIncome"/>; Parsek's own time travel to
+        /// before it keeps it (owner ruling 2026-12-11); loading a save made before it or reverting
+        /// the flight it was made in drops it. Not a
+        /// purchase: no part, no key, nothing reserved for it, stopped at 0 (owner ruling Q3).
+        /// </summary>
+        LiveOnly = 9
     }
 
     /// <summary>Where reputation earnings came from.</summary>
@@ -434,7 +499,15 @@ namespace Parsek
         /// the exchanger family's post-curve <c>ReputationChanged</c> capture) is a
         /// different mechanism and must not be confused with this.</para>
         /// </summary>
-        Strategy         = 3
+        Strategy         = 3,
+        /// <summary>
+        /// A live-only reputation gain (design 3.15 step 9, owner ruling 2026-12-07): a cheat's
+        /// reputation change as stock APPLIED it. <see cref="GameAction.NominalRep"/> is the
+        /// post-curve amount read off stock's own pool (a debug console set runs no curve at
+        /// all), so <c>ReputationModule</c> applies it as stored and never re-curves it. An
+        /// older cheat gain filed nominal from the currency query keeps <see cref="Other"/>.
+        /// </summary>
+        LiveOnly         = 4
     }
 
     /// <summary>Where reputation penalties came from.</summary>
@@ -488,7 +561,16 @@ namespace Parsek
         /// <para>Magnitude is POSITIVE, like every other member here: the sign lives in
         /// the action TYPE, not in the field.</para>
         /// </summary>
-        StrategyConverter = 5
+        StrategyConverter = 5,
+        /// <summary>
+        /// A live-only reputation loss (design 3.15 step 9, owner ruling 2026-12-07): a cheat's
+        /// reputation drop as stock APPLIED it (post-curve, positive magnitude in
+        /// <see cref="GameAction.NominalPenalty"/>). Pre-curved like <see cref="Strategy"/>:
+        /// <c>ReputationModule</c> never re-curves it. Parsek's own time travel to before it keeps
+        /// it (owner ruling 2026-12-11); loading a save made before it or reverting the flight it
+        /// was made in drops it.
+        /// </summary>
+        LiveOnly = 6
     }
 
     // KerbalEndState enum is in KerbalEndState.cs (Aboard=0, Dead=1, Recovered=2, Unknown=3)
@@ -611,19 +693,38 @@ namespace Parsek
         internal const string ConversionCauseKey = "conversionCause";
 
         /// <summary>
-        /// Live-only income (design 3.15 step 9): the stock transaction reason of an earning no
-        /// ledger channel converts (cheat currency, a mod's own reason). Set only on the
-        /// untagged row <see cref="LiveOnlyIncome"/> files at the earning's own UT; a
-        /// time-travel load to before that UT drops the row. Null on every other row. Additive
-        /// key <see cref="IncomeReasonKey"/>, written only when set; no schema bump.
+        /// Live-only rows (design 3.15 step 9): the stock transaction reason of an earning no
+        /// ledger channel converts (a mod's own reason, a Making History mission reward) and of
+        /// every cheat change of funds, science or reputation, up or down (owner ruling
+        /// 2026-12-07: <c>Cheating</c>, from the Alt+F12 menu or the debug console), and of the
+        /// rows a contract completed from the debug menu files (<see cref="CheatLedgerScope"/>).
+        /// Set only on the untagged rows filed at the change's own UT. A time-travel load to
+        /// before that UT drops the row, except that Parsek's own time travel keeps a cheat row
+        /// (<c>Cheating</c>, owner ruling 2026-12-11; <see cref="LiveOnlyIncome.ShouldDropOnLoad"/>).
+        /// Null on every other row. Additive key
+        /// <see cref="IncomeReasonKey"/>, written only when set; no schema bump.
         /// </summary>
         public string IncomeReason;
 
         /// <summary>ConfigNode key for <see cref="IncomeReason"/>; absent reads null.</summary>
         internal const string IncomeReasonKey = "incomeReason";
 
-        /// <summary>True for a live-only income row (<see cref="IncomeReason"/> set).</summary>
+        /// <summary>True for a live-only row, gain or loss (<see cref="IncomeReason"/> set).</summary>
         internal bool IsLiveOnlyIncome => !string.IsNullOrEmpty(IncomeReason);
+
+        /// <summary>
+        /// The id of the uninstall gap takeover that filed this row (the ledger's
+        /// <c>GAP_TAKEOVER</c> record id): a row dated at the reinstall moment for what
+        /// the player did while Parsek was uninstalled. Null on every other row. Persisted
+        /// under <see cref="TakeoverIdKey"/>, written only when set; no schema bump.
+        /// </summary>
+        public string TakeoverId;
+
+        /// <summary>ConfigNode key for <see cref="TakeoverId"/>; absent reads null.</summary>
+        internal const string TakeoverIdKey = "takeover";
+
+        /// <summary>True for a row the uninstall gap takeover filed.</summary>
+        internal bool IsGapTakeoverRow => !string.IsNullOrEmpty(TakeoverId);
 
         // ---- Derived fields (recalculated, NOT serialized) ----
 
@@ -776,6 +877,18 @@ namespace Parsek
         /// credits. Serialized sparsely (absent means 1).
         /// </summary>
         public float ScienceGainMultiplier = 1f;
+
+        /// <summary>
+        /// True on a <c>ScienceEarning</c> row dated at its capture UT (the subject had a
+        /// capture UT, design 3.15 step 2); false on a row dated at its recording's end
+        /// (no capture UT, or a row from before the key existed). The post-walk check reads
+        /// it to keep a capture-dated row's plain window at its UT: the row's
+        /// <see cref="StartUT"/> / <see cref="EndUT"/> are floats, and in a late career
+        /// (UT 2e8, one float step 16 s) a capture-dated span collapses into the shape of an
+        /// end-anchored one. Serialized sparsely (<see cref="ScienceCaptureDatedKey"/>,
+        /// written only when true).
+        /// </summary>
+        public bool ScienceCaptureDated;
 
         /// <summary>
         /// A continuous producer's id (a Breaking Ground deployed experiment, Kerbalism's
@@ -991,6 +1104,58 @@ namespace Parsek
         /// <summary>ConfigNode key for <see cref="MilestoneRecordBand"/>; absent reads null.</summary>
         internal const string MilestoneRecordBandKey = "milestoneRecordBand";
 
+        /// <summary>
+        /// Once-ever milestone rows only: how stock had the node complete when Parsek last saw
+        /// it complete at this row's UT (<see cref="MilestoneNodeDetails"/>): "manned",
+        /// "unmanned", "both" or "neither" (stock's <c>IsCompleteManned</c> /
+        /// <c>IsCompleteUnmanned</c>). Null when never read (every row written before the
+        /// field, and a row whose node was not seen complete at its UT). Its presence marks
+        /// the row's detail fields as read. Additive: written only when present.
+        /// </summary>
+        internal string MilestoneCompletedAs;
+
+        /// <summary>The node's first vessel name (stock <c>VesselRef</c>), null when the node has none or it was never read.</summary>
+        internal string MilestoneVesselName;
+
+        /// <summary>The node's first vessel flag URL (stock <c>VesselRef</c>), null when the node has none or it was never read.</summary>
+        internal string MilestoneVesselFlag;
+
+        /// <summary>The node's crew names joined the way stock saves them ("a, b"), null when the node has no crew reference or it was never read.</summary>
+        internal string MilestoneCrew;
+
+        internal const string MilestoneCompletedAsKey = "milestoneCompletedAs";
+        internal const string MilestoneVesselNameKey = "milestoneVesselName";
+        internal const string MilestoneVesselFlagKey = "milestoneVesselFlag";
+        internal const string MilestoneCrewKey = "milestoneCrew";
+
+        /// <summary>
+        /// Once-ever milestone rows only: the earliest UT the node is known complete by a
+        /// crewed (<see cref="MilestoneMannedUT"/>) or an uncrewed
+        /// (<see cref="MilestoneUnmannedUT"/>) vessel, NaN when unknown (todo
+        /// REPLAY-MANNED-UPGRADE-LOST). The completion kind is the row's own UT; the other kind
+        /// is the UT stock first set it on the already complete node (an upper bound when it
+        /// was first seen set in a save). A replay at clock C writes the kinds known by C.
+        /// Additive: written only when known.
+        /// </summary>
+        internal double MilestoneMannedUT = double.NaN;
+
+        /// <summary>See <see cref="MilestoneMannedUT"/>.</summary>
+        internal double MilestoneUnmannedUT = double.NaN;
+
+        /// <summary><see cref="GameActionType.MilestoneKindAchieved"/> rows: "manned" or "unmanned".</summary>
+        internal string MilestoneKind;
+
+        internal const string MilestoneKindKey = "milestoneKind";
+
+        /// <summary><see cref="GameActionType.MilestoneRecordReached"/> rows: the unpaid record
+        /// value stock held at the row's UT (NaN when unknown).</summary>
+        internal double MilestoneRecordReach = double.NaN;
+
+        internal const string MilestoneRecordReachKey = "milestoneRecordReach";
+
+        internal const string MilestoneMannedUTKey = "milestoneMannedUT";
+        internal const string MilestoneUnmannedUTKey = "milestoneUnmannedUT";
+
         // ---- Contract fields ----
 
         /// <summary>KSP's unique contract instance ID.</summary>
@@ -1096,17 +1261,21 @@ namespace Parsek
         /// </summary>
         public string KerbalCareerEntries;
 
-        // ---- Vessel recovery fields (VesselRecovered) ----
+        // ---- Vessel recovery fields (VesselRecovered, VesselTerminated) ----
 
         /// <summary>
         /// Display name of the recovered vessel on a <see cref="GameActionType.VesselRecovered"/>
-        /// row. Null on every other action type.
+        /// row, or of the terminated vessel on a <see cref="GameActionType.VesselTerminated"/>
+        /// row, as it was at the event; never rewritten (the career log shows the current name,
+        /// <see cref="GameActionDisplay.ResolveRecoveredVesselDisplayName"/>). Null on every other
+        /// action type.
         /// </summary>
         public string RecoveredVesselName;
 
         /// <summary>
         /// Persistent id of the recovered live vessel on a
-        /// <see cref="GameActionType.VesselRecovered"/> row (a Parsek spawn pid or the
+        /// <see cref="GameActionType.VesselRecovered"/> row, or of the terminated vessel on a
+        /// <see cref="GameActionType.VesselTerminated"/> row (a Parsek spawn pid or the
         /// recorded launch's pid). Diagnostic only: identity was decided at write time.
         /// 0 on every other action type.
         /// </summary>
@@ -1160,11 +1329,36 @@ namespace Parsek
         /// <summary>Name of the kerbal this stand-in replaces.</summary>
         public string ReplacesKerbal;
 
-        /// <summary>Stand-in kerbal's courage (randomized).</summary>
+        /// <summary>Stand-in kerbal's courage (randomized); a cheat-made kerbal's chosen courage
+        /// on his KerbalHire row (<see cref="CarriesCreatedKerbalStats"/>).</summary>
         public float Courage;
 
-        /// <summary>Stand-in kerbal's stupidity (randomized).</summary>
+        /// <summary>Stand-in kerbal's stupidity (randomized); a cheat-made kerbal's chosen
+        /// stupidity on his KerbalHire row (<see cref="CarriesCreatedKerbalStats"/>).</summary>
         public float Stupidity;
+
+        /// <summary>
+        /// A KerbalHire row filed for a kerbal the Alt+F12 debug menu made
+        /// (<see cref="CheatKerbalCreation"/>): his <c>ProtoCrewMember.Gender</c> name. It marks
+        /// the row as carrying the made kerbal's stats (<see cref="KerbalLevel"/>,
+        /// <see cref="Courage"/>, <see cref="Stupidity"/>, <see cref="KerbalVeteran"/>,
+        /// <see cref="KerbalBadass"/>), which are written only with it. Null on every other row.
+        /// Additive keys, written only when set; no schema bump.
+        /// </summary>
+        public string KerbalGender;
+
+        /// <summary>A cheat-made kerbal's experience level (0-5) as the debug menu set it.</summary>
+        public int KerbalLevel;
+
+        /// <summary>A cheat-made kerbal's veteran flag.</summary>
+        public bool KerbalVeteran;
+
+        /// <summary>A cheat-made kerbal's badass flag.</summary>
+        public bool KerbalBadass;
+
+        /// <summary>True when this KerbalHire row carries a made kerbal's stats
+        /// (<see cref="KerbalGender"/> set).</summary>
+        internal bool CarriesCreatedKerbalStats => !string.IsNullOrEmpty(KerbalGender);
 
         // ---- Facility fields ----
 
@@ -1213,7 +1407,7 @@ namespace Parsek
         // ---- Initial seed fields ----
 
         /// <summary>Career starting funds, extracted from save file.</summary>
-        public float InitialFunds;
+        public double InitialFunds;
 
         /// <summary>
         /// True on a <see cref="GameActionType.FundsInitial"/> seed whose ZERO was read off a
@@ -1226,10 +1420,10 @@ namespace Parsek
         public bool InitialFundsConfirmedZero;
 
         /// <summary>Existing science balance when Parsek is first installed mid-career.</summary>
-        public float InitialScience;
+        public double InitialScience;
 
         /// <summary>Existing reputation when Parsek is first installed mid-career.</summary>
-        public float InitialReputation;
+        public double InitialReputation;
 
         /// <summary>
         /// On a <see cref="GameActionType.ReputationInitial"/> seed read off the LIVE pool:
@@ -1255,6 +1449,22 @@ namespace Parsek
 
         /// <summary>Sparse ReputationInitial key for <see cref="SeedCaptureUT"/>.</summary>
         internal const string SeedCaptureUTKey = "seedCaptureUT";
+
+        /// <summary>
+        /// On a seed row (<see cref="GameActionType.FundsInitial"/>,
+        /// <see cref="GameActionType.ScienceInitial"/>, <see cref="GameActionType.ReputationInitial"/>):
+        /// the game UT at which Parsek created it, i.e. when Parsek first ran on this save. The
+        /// row's own <see cref="UT"/> stays 0, so every walk applies the seed first; this value
+        /// is display only (the Timeline shows a mid-career start at it, see
+        /// <see cref="ParsekStartMoment"/>) and dates the contracts adopted at install
+        /// (<see cref="PreLedgerContractAdoption"/>). NaN when not recorded: a seed written
+        /// before this key existed, or a refusal-fallback seed that stands for career start.
+        /// Sparse on disk.
+        /// </summary>
+        public double ParsekStartUT = double.NaN;
+
+        /// <summary>Sparse seed-row key for <see cref="ParsekStartUT"/>.</summary>
+        internal const string ParsekStartUTKey = "parsekStartUT";
 
         // ================================================================
         // Derived fields — set during recalculation walk, NOT serialized
@@ -1308,6 +1518,17 @@ namespace Parsek
         /// <summary>Transformed rep reward after strategy application (derived, not serialized).</summary>
         public float TransformedRepReward;
 
+        /// <summary>
+        /// Count it once (owner ruling 2026-12-11): the part of a mission or mod income row's
+        /// captured amount (its own units: funds, science, NOMINAL reputation) the walk does not
+        /// credit because another timeline already earned that much under the same reason and
+        /// currency (<see cref="LiveOnlyIncome.DecideAbsorb"/>). Set before the module walk, reset with
+        /// <see cref="Effective"/>, NOT serialized: the ledger rows, their capture order and the
+        /// saved timeline breaks decide it again on every walk. Declared last: the codec golden
+        /// fills fields in declaration order.
+        /// </summary>
+        public float LiveOnlyAbsorbed;
+
         // ================================================================
         // Serialization
         // ================================================================
@@ -1357,6 +1578,8 @@ namespace Parsek
                 node.AddValue(ConversionCauseKey, ConversionCause);
             if (!string.IsNullOrEmpty(IncomeReason))
                 node.AddValue(IncomeReasonKey, IncomeReason);
+            if (!string.IsNullOrEmpty(TakeoverId))
+                node.AddValue(TakeoverIdKey, TakeoverId);
 
             switch (Type)
             {
@@ -1424,6 +1647,7 @@ namespace Parsek
                     SerializeKerbalRecovered(node);
                     break;
                 case GameActionType.VesselRecovered:
+                case GameActionType.VesselTerminated:
                     SerializeVesselRecovered(node);
                     break;
                 case GameActionType.VesselEnded:
@@ -1431,6 +1655,15 @@ namespace Parsek
                     break;
                 case GameActionType.ResourceScanUnlocked:
                     SerializeResourceScanUnlocked(node);
+                    break;
+                case GameActionType.MilestoneKindAchieved:
+                    if (MilestoneId != null) node.AddValue("milestoneId", MilestoneId);
+                    if (MilestoneKind != null) node.AddValue(MilestoneKindKey, MilestoneKind);
+                    break;
+                case GameActionType.MilestoneRecordReached:
+                    if (MilestoneId != null) node.AddValue("milestoneId", MilestoneId);
+                    if (!double.IsNaN(MilestoneRecordReach) && !double.IsInfinity(MilestoneRecordReach))
+                        node.AddValue(MilestoneRecordReachKey, MilestoneRecordReach.ToString("R", IC));
                     break;
                 case GameActionType.ScienceLabEarning:
                     SerializeScienceLabEarning(node);
@@ -1544,6 +1777,8 @@ namespace Parsek
             a.ConversionCause = string.IsNullOrEmpty(causeStr) ? null : causeStr;
             string incomeStr = node.GetValue(IncomeReasonKey);
             a.IncomeReason = string.IsNullOrEmpty(incomeStr) ? null : incomeStr;
+            string takeoverStr = node.GetValue(TakeoverIdKey);
+            a.TakeoverId = string.IsNullOrEmpty(takeoverStr) ? null : takeoverStr;
 
             switch (a.Type)
             {
@@ -1611,6 +1846,7 @@ namespace Parsek
                     DeserializeKerbalRecovered(node, a);
                     break;
                 case GameActionType.VesselRecovered:
+                case GameActionType.VesselTerminated:
                     DeserializeVesselRecovered(node, a);
                     break;
                 case GameActionType.VesselEnded:
@@ -1618,6 +1854,14 @@ namespace Parsek
                     break;
                 case GameActionType.ResourceScanUnlocked:
                     DeserializeResourceScanUnlocked(node, a);
+                    break;
+                case GameActionType.MilestoneKindAchieved:
+                    a.MilestoneId = node.GetValue("milestoneId");
+                    a.MilestoneKind = node.GetValue(MilestoneKindKey);
+                    break;
+                case GameActionType.MilestoneRecordReached:
+                    a.MilestoneId = node.GetValue("milestoneId");
+                    a.MilestoneRecordReach = ParseOptionalUT(node, MilestoneRecordReachKey);
                     break;
                 case GameActionType.ScienceLabEarning:
                     DeserializeScienceLabEarning(node, a);
@@ -1676,6 +1920,9 @@ namespace Parsek
                 n.AddValue("startUT", StartUT.ToString("R", IC));
                 n.AddValue("endUT", EndUT.ToString("R", IC));
             }
+            // Sparse: an end-anchored row writes the same bytes it always did.
+            if (ScienceCaptureDated)
+                n.AddValue(ScienceCaptureDatedKey, "True");
             // Sparse (design 3.15 step 7): only a continuous producer's slice carries them.
             if (!string.IsNullOrEmpty(ProducerId))
             {
@@ -1705,6 +1952,9 @@ namespace Parsek
             TryParseFloat(n, "startUT", out a.StartUT);
             if (!TryParseFloat(n, "endUT", out a.EndUT))
                 a.EndUT = float.NaN;
+            bool captureDated;
+            a.ScienceCaptureDated = bool.TryParse(n.GetValue(ScienceCaptureDatedKey), out captureDated)
+                && captureDated;
             string producer = n.GetValue(ProducerIdKey);
             if (!string.IsNullOrEmpty(producer))
             {
@@ -1719,6 +1969,9 @@ namespace Parsek
 
         /// <summary>Sparse ScienceEarning key for <see cref="ScienceGainMultiplier"/>.</summary>
         internal const string ScienceGainMultiplierKey = "scienceGainMultiplier";
+
+        /// <summary>Sparse ScienceEarning key for <see cref="ScienceCaptureDated"/>.</summary>
+        internal const string ScienceCaptureDatedKey = "captureDated";
 
         /// <summary>
         /// Pure: maps a captured multiplier to the value the ledger applies. Stock's slider
@@ -1827,6 +2080,17 @@ namespace Parsek
             string band = RecordThresholdBand.Format(MilestoneRecordBand);
             if (band != null)
                 n.AddValue(MilestoneRecordBandKey, band);
+            if (MilestoneCompletedAs != null)
+            {
+                n.AddValue(MilestoneCompletedAsKey, MilestoneCompletedAs);
+                if (MilestoneVesselName != null) n.AddValue(MilestoneVesselNameKey, MilestoneVesselName);
+                if (MilestoneVesselFlag != null) n.AddValue(MilestoneVesselFlagKey, MilestoneVesselFlag);
+                if (MilestoneCrew != null) n.AddValue(MilestoneCrewKey, MilestoneCrew);
+            }
+            if (!double.IsNaN(MilestoneMannedUT))
+                n.AddValue(MilestoneMannedUTKey, MilestoneMannedUT.ToString("R", IC));
+            if (!double.IsNaN(MilestoneUnmannedUT))
+                n.AddValue(MilestoneUnmannedUTKey, MilestoneUnmannedUT.ToString("R", IC));
         }
 
         private static void DeserializeMilestone(ConfigNode n, GameAction a)
@@ -1836,6 +2100,17 @@ namespace Parsek
             TryParseFloat(n, "milestoneRepAwarded", out a.MilestoneRepAwarded);
             // Backward compat: pre-fix saves have no milestoneSciAwarded key; default to 0.
             TryParseFloat(n, "milestoneSciAwarded", out a.MilestoneScienceAwarded);
+
+            // Stock node details (todo REPLAY-MILESTONE-DETAILS-LOST); absent on older rows.
+            a.MilestoneCompletedAs = n.GetValue(MilestoneCompletedAsKey);
+            if (a.MilestoneCompletedAs != null)
+            {
+                a.MilestoneVesselName = n.GetValue(MilestoneVesselNameKey);
+                a.MilestoneVesselFlag = n.GetValue(MilestoneVesselFlagKey);
+                a.MilestoneCrew = n.GetValue(MilestoneCrewKey);
+            }
+            a.MilestoneMannedUT = ParseOptionalUT(n, MilestoneMannedUTKey);
+            a.MilestoneUnmannedUT = ParseOptionalUT(n, MilestoneUnmannedUTKey);
 
             // An absent band key is a row that does not name its thresholds (every row an
             // older build wrote): the walk derives its positions from the count below.
@@ -2035,6 +2310,15 @@ namespace Parsek
             if (KerbalName != null) n.AddValue("kerbalName", KerbalName);
             if (KerbalRole != null) n.AddValue("kerbalRole", KerbalRole);
             n.AddValue("hireCost", HireCost.ToString("R", IC));
+            if (CarriesCreatedKerbalStats)
+            {
+                n.AddValue("kerbalGender", KerbalGender);
+                n.AddValue("kerbalLevel", KerbalLevel.ToString(IC));
+                n.AddValue("courage", Courage.ToString("R", IC));
+                n.AddValue("stupidity", Stupidity.ToString("R", IC));
+                n.AddValue("kerbalVeteran", KerbalVeteran.ToString(IC));
+                n.AddValue("kerbalBadass", KerbalBadass.ToString(IC));
+            }
         }
 
         private static void DeserializeKerbalHire(ConfigNode n, GameAction a)
@@ -2042,6 +2326,19 @@ namespace Parsek
             a.KerbalName = n.GetValue("kerbalName");
             a.KerbalRole = n.GetValue("kerbalRole");
             TryParseFloat(n, "hireCost", out a.HireCost);
+            string gender = n.GetValue("kerbalGender");
+            if (string.IsNullOrEmpty(gender))
+                return;
+            a.KerbalGender = gender;
+            TryParseInt(n, "kerbalLevel", out a.KerbalLevel);
+            TryParseFloat(n, "courage", out a.Courage);
+            TryParseFloat(n, "stupidity", out a.Stupidity);
+            string veteran = n.GetValue("kerbalVeteran");
+            if (veteran != null)
+                bool.TryParse(veteran, out a.KerbalVeteran);
+            string badass = n.GetValue("kerbalBadass");
+            if (badass != null)
+                bool.TryParse(badass, out a.KerbalBadass);
         }
 
         private void SerializeKerbalDismissal(ConfigNode n)
@@ -2280,14 +2577,22 @@ namespace Parsek
             n.AddValue("initialFunds", InitialFunds.ToString("R", IC));
             if (InitialFundsConfirmedZero)
                 n.AddValue(InitialFundsConfirmedZeroKey, InitialFundsConfirmedZero.ToString());
+            SerializeParsekStartUT(n);
         }
 
         private static void DeserializeFundsInitial(ConfigNode n, GameAction a)
         {
-            TryParseFloat(n, "initialFunds", out a.InitialFunds);
+            TryParseDouble(n, "initialFunds", out a.InitialFunds);
             string confirmedZero = n.GetValue(InitialFundsConfirmedZeroKey);
             if (confirmedZero != null)
                 bool.TryParse(confirmedZero, out a.InitialFundsConfirmedZero);
+            a.ParsekStartUT = ParseOptionalUT(n, ParsekStartUTKey);
+        }
+
+        private void SerializeParsekStartUT(ConfigNode n)
+        {
+            if (!double.IsNaN(ParsekStartUT) && !double.IsInfinity(ParsekStartUT))
+                n.AddValue(ParsekStartUTKey, ParsekStartUT.ToString("R", IC));
         }
 
         /// <summary>Sparse FundsInitial key for <see cref="InitialFundsConfirmedZero"/>.</summary>
@@ -2296,16 +2601,19 @@ namespace Parsek
         private void SerializeScienceInitial(ConfigNode n)
         {
             n.AddValue("initialScience", InitialScience.ToString("R", IC));
+            SerializeParsekStartUT(n);
         }
 
         private static void DeserializeScienceInitial(ConfigNode n, GameAction a)
         {
-            TryParseFloat(n, "initialScience", out a.InitialScience);
+            TryParseDouble(n, "initialScience", out a.InitialScience);
+            a.ParsekStartUT = ParseOptionalUT(n, ParsekStartUTKey);
         }
 
         private void SerializeReputationInitial(ConfigNode n)
         {
             n.AddValue("initialReputation", InitialReputation.ToString("R", IC));
+            SerializeParsekStartUT(n);
             if (SeedPendingRecordingIds == null || SeedPendingRecordingIds.Count == 0
                 || double.IsNaN(SeedCaptureUT))
                 return;
@@ -2319,7 +2627,8 @@ namespace Parsek
 
         private static void DeserializeReputationInitial(ConfigNode n, GameAction a)
         {
-            TryParseFloat(n, "initialReputation", out a.InitialReputation);
+            TryParseDouble(n, "initialReputation", out a.InitialReputation);
+            a.ParsekStartUT = ParseOptionalUT(n, ParsekStartUTKey);
             string captureUT = n.GetValue(SeedCaptureUTKey);
             string[] pending = n.GetValues(SeedPendingRecordingKey);
             double ut;
@@ -2331,6 +2640,30 @@ namespace Parsek
         }
 
         // ---- Parse helpers ----
+
+        /// <summary>An optional UT key: NaN when absent or not a finite number.</summary>
+        private static double ParseOptionalUT(ConfigNode n, string key)
+        {
+            string raw = n.GetValue(key);
+            if (raw != null && double.TryParse(raw, NumberStyles.Float, IC, out double value)
+                && !double.IsNaN(value) && !double.IsInfinity(value))
+            {
+                return value;
+            }
+            return double.NaN;
+        }
+
+        // The seed amounts are stored as doubles (a funds pool is a double, and a float seed
+        // rounded a large pool by up to its last float step). Same keys: a value an older
+        // build wrote as a float string parses to the decimal it wrote, within half a step
+        // of its ninth significant digit of the float that build held.
+        private static bool TryParseDouble(ConfigNode n, string key, out double result)
+        {
+            result = 0.0;
+            string val = n.GetValue(key);
+            if (val == null) return false;
+            return double.TryParse(val, NS, IC, out result);
+        }
 
         private static bool TryParseFloat(ConfigNode n, string key, out float result)
         {

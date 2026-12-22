@@ -335,9 +335,10 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void EveryReadOnly_FlatAndWindowed()
         {
-            Assert.Equal("every 4.0d", LogisticsRoutePresentation.FormatEveryReadOnly(false, 1, "4.0d"));
-            Assert.Equal("every window", LogisticsRoutePresentation.FormatEveryReadOnly(true, 1, "394.8d"));
-            Assert.Equal("every 2nd window", LogisticsRoutePresentation.FormatEveryReadOnly(true, 2, "789.6d"));
+            // The column header says Every, so the cell carries no "every" of its own.
+            Assert.Equal("4m 42s", LogisticsRoutePresentation.FormatEveryReadOnly(false, 1, "4m 42s"));
+            Assert.Equal("window", LogisticsRoutePresentation.FormatEveryReadOnly(true, 1, "1y 3d"));
+            Assert.Equal("2nd window", LogisticsRoutePresentation.FormatEveryReadOnly(true, 2, "2y 6d"));
             Assert.Equal("-", LogisticsRoutePresentation.FormatEveryReadOnly(false, 1, "-"));
         }
 
@@ -463,19 +464,75 @@ namespace Parsek.Tests.Logistics
             Assert.DoesNotContain("->", LogisticsRoutePresentation.FormatFromTo("KSC", "Depot"));
         }
 
-        // The detail block's Interact slots: Rename, Delete and Update parts in both modes
-        // (Update parts changes which parts take cargo, not when a route runs, so it is not
-        // route tuning), Link round-trip after them in Advanced, so a Basic block needs three
-        // lines and an Advanced one four, and a mode switch never moves the first three.
+        // The detail block's Interact slots (owner layout 2026-12-12): Rename | Delete on the
+        // first line, Log under them, Trim... directly under Log (owner ruling 2026-12-12),
+        // then Update parts in both modes (it changes which parts take cargo, not when a route
+        // runs, so it is not route tuning), then Link round-trip in Advanced, so a mode switch
+        // never moves the first four.
         [Fact]
-        public void DetailSlots_RenameDeleteUpdatePartsThenLinkInAdvanced()
+        public void DetailSlots_RenameDeleteThenLogThenTrimThenUpdatePartsThenLinkInAdvanced()
         {
-            Assert.Equal(0, LogisticsWindowUI.RenameSlot);
-            Assert.Equal(1, LogisticsWindowUI.DeleteSlot);
-            Assert.Equal(2, LogisticsWindowUI.UpdatePartsSlot);
-            Assert.Equal(3, LogisticsWindowUI.LinkSlot);
-            Assert.Equal(3, LogisticsWindowUI.RouteDetailSlotCount(false));
-            Assert.Equal(4, LogisticsWindowUI.RouteDetailSlotCount(true));
+            Assert.Equal(4, LogisticsWindowUI.RouteDetailSlotCount(false));
+            Assert.Equal(5, LogisticsWindowUI.RouteDetailSlotCount(true));
+            foreach (bool tuning in new[] { false, true })
+            {
+                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.RenameDelete, LogisticsWindowUI.RouteDetailSlotAt(0, tuning));
+                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.Log, LogisticsWindowUI.RouteDetailSlotAt(1, tuning));
+                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.Trim, LogisticsWindowUI.RouteDetailSlotAt(2, tuning));
+                Assert.Equal(LogisticsWindowUI.RouteDetailSlot.UpdateParts, LogisticsWindowUI.RouteDetailSlotAt(3, tuning));
+                for (int i = 0; i < LogisticsWindowUI.RouteDetailSlotCount(tuning); i++)
+                    Assert.NotEqual(LogisticsWindowUI.RouteDetailSlot.None, LogisticsWindowUI.RouteDetailSlotAt(i, tuning));
+            }
+            Assert.Equal(LogisticsWindowUI.RouteDetailSlot.Link, LogisticsWindowUI.RouteDetailSlotAt(4, true));
+            Assert.Equal(LogisticsWindowUI.RouteDetailSlot.None, LogisticsWindowUI.RouteDetailSlotAt(4, false));
+            Assert.Equal(LogisticsWindowUI.RouteDetailSlot.None, LogisticsWindowUI.RouteDetailSlotAt(5, true));
+        }
+
+        // The route row's Watch (owner request 2026-12-12): always drawn, live in flight when
+        // a member ghost of the route can be watched or is watched (W*, a stop), greyed with
+        // its reason otherwise.
+        [Fact]
+        public void RouteWatch_GreyedOutsideFlight()
+        {
+            RouteWatchView v = LogisticsRoutePresentation.DecideRouteWatch(false, true, true, 4, null);
+            Assert.False(v.Enabled);
+            Assert.False(v.Watching);
+            Assert.Equal(LogisticsRoutePresentation.RouteWatchNotInFlightReason, v.Reason);
+        }
+
+        [Fact]
+        public void RouteWatch_GreyedWhileNoGhostFlies()
+        {
+            RouteWatchView v = LogisticsRoutePresentation.DecideRouteWatch(true, false, false, -1, "far");
+            Assert.False(v.Enabled);
+            Assert.Equal(LogisticsRoutePresentation.RouteWatchNoGhostReason, v.Reason);
+        }
+
+        [Fact]
+        public void RouteWatch_LiveWhenAMemberIsWatchable()
+        {
+            RouteWatchView v = LogisticsRoutePresentation.DecideRouteWatch(true, true, false, 7, null);
+            Assert.True(v.Enabled);
+            Assert.False(v.Watching);
+            Assert.Equal(string.Empty, v.Reason);
+        }
+
+        [Fact]
+        public void RouteWatch_GreyedWithTheWatchRefusal()
+        {
+            RouteWatchView v = LogisticsRoutePresentation.DecideRouteWatch(true, true, false, -1, "Too far to watch");
+            Assert.False(v.Enabled);
+            Assert.Equal("Too far to watch", v.Reason);
+            RouteWatchView fallback = LogisticsRoutePresentation.DecideRouteWatch(true, true, false, -1, null);
+            Assert.Equal(LogisticsRoutePresentation.RouteWatchUnavailableReason, fallback.Reason);
+        }
+
+        [Fact]
+        public void RouteWatch_WatchingIsALiveStop()
+        {
+            RouteWatchView v = LogisticsRoutePresentation.DecideRouteWatch(true, false, true, -1, null);
+            Assert.True(v.Enabled);
+            Assert.True(v.Watching);
         }
 
         // ------------------------------------------------------------------
@@ -503,7 +560,7 @@ namespace Parsek.Tests.Logistics
             float pair = 83f;
             Assert.Equal(2f * pair + MissionsWindowUI.InteractButtonGap + 2f * MissionsWindowUI.InteractCellInset,
                 LogisticsRoutePresentation.InteractColumnWidth(pair));
-            foreach (string label in new[] { "Activate", "Pause", "Cancel", "Delivering...", "Pausing...", "Send", "Go to", "Log" })
+            foreach (string label in new[] { "Activate", "Pause", "Cancel", "Delivering...", "Pausing...", "Send", "Go to", "Watch", "W*" })
                 Assert.Contains(label, LogisticsRoutePresentation.InteractGridLabels);
         }
 

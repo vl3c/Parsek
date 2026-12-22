@@ -352,6 +352,7 @@ namespace Parsek.InGameTests
             public double LoopStartUT => double.NaN;
             public double LoopEndUT => double.NaN;
             public TerminalState? TerminalStateValue => TerminalState.Orbiting;
+            public bool QuietDestroyedEnd => false;
             public SurfacePosition? SurfacePos => null;
             public double TerrainHeightAtEnd => double.NaN;
             public bool PlaybackEnabled => true;

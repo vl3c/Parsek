@@ -98,6 +98,9 @@ namespace Parsek
             // Station FF) moves the clock past committed-future rows the same way the clock
             // cursor does, so the reached rows get the same treatment; a backward jump
             // reaches none of them.
+            // A held live-event walk came first in the per-request order, so it walks before
+            // the floor can expire (RunAsClockAdvance drains too late for that).
+            LiveRecalcBatch.DrainBeforeOtherWalk(RecalculateAndPatchForLiveTimelineEvent);
             ExpireHeldThroughFloorAtTrustedClock(utCutoff, "time-jump");
             RunAsClockAdvance(() => RecalculateAndPatchForCurrentTimelineUT(utCutoff, "time-jump"));
         }
@@ -149,11 +152,33 @@ namespace Parsek
         /// the same full walk as before. The derived fields the post-walk reconciliation reads
         /// are filled either way: a cutoff walk fills the rows it walks, and its projection walk
         /// fills the rows past the cutoff.
+        /// <para>Inside OnLoad (ONLOAD-COMMIT-WALK-PATCHES-THE-FUTURE) the walk is full, for the
+        /// derived fields, and writes nothing into KSP: the live clock there is the pre-load one,
+        /// so a full patch would put the committed future (reputation, world-firsts, subject
+        /// science) into stock until the load's own walk at the loaded clock took it out. The
+        /// load's walk is the one patch (<c>RecalculateLedgerForInSessionLoad</c> in the same
+        /// OnLoad, the Cold deferred seed after it); <see cref="IsLoadCommitPatchOwed"/> stays set
+        /// until a walk reaches its patch decision, and
+        /// <see cref="PayOwedLoadCommitPatch"/> is the fallback when none did.</para>
         /// </summary>
         private static void RecalculateAndPatchAfterCommit(string reason)
         {
             bool onLoad = ParsekScenario.IsOnLoadInProgress;
             bool rewindAdjust = RecordingStore.RewindUTAdjustmentPending;
+            if (onLoad)
+            {
+                ParsekLog.Info(Tag,
+                    "Commit ledger walk during OnLoad: full walk, KSP state patch left to the load's own walk " +
+                    "at the loaded clock - reason=" + reason +
+                    " rewindUTAdjustmentPending=" + rewindAdjust);
+                RecalculateAndPatchCore(
+                    utCutoff: null,
+                    bypassPatchDeferral: false,
+                    authoritativeRepeatableRecordState: false,
+                    techPatchCutoff: null,
+                    patchLeftToLoadWalkReason: reason);
+                return;
+            }
             if (!ShouldCommitWalkUseLiveClock(onLoad, rewindAdjust))
             {
                 ParsekLog.Verbose(Tag,
@@ -168,6 +193,84 @@ namespace Parsek
                 ParsekScenario.GetCurrentTimelineUTForLedgerRecalc(), reason);
         }
 
+        /// <summary>The patch-deferral reason a commit walk inside OnLoad logs.</summary>
+        internal const string LoadCommitPatchLeftReason = "left to the load's walk";
+
+        /// <summary>Reason of the fallback walk <see cref="PayOwedLoadCommitPatch"/> runs.</summary>
+        internal const string OwedLoadCommitPatchReason = "owed-load-commit-patch";
+
+        /// <summary>
+        /// True while a commit walk inside OnLoad has left its KSP patch to the load's own walk
+        /// and no walk has reached its patch decision since (ONLOAD-COMMIT-WALK-PATCHES-THE-FUTURE).
+        /// </summary>
+        internal static bool IsLoadCommitPatchOwed => loadCommitPatchOwed;
+
+        private static void MarkLoadCommitPatchOwed(string reason)
+        {
+            loadCommitPatchOwed = true;
+            // Same head as the ordinary deferral line, which the offline ledger audit reads as
+            // a walk that did not patch.
+            ParsekLog.Verbose(Tag,
+                "RecalculateAndPatch: deferred KSP state patch (" + LoadCommitPatchLeftReason +
+                ": commit inside OnLoad, reason=" + reason + "); owed until the next walk patches");
+        }
+
+        private static void ClearLoadCommitPatchOwed(string patchDeferralReason)
+        {
+            if (!loadCommitPatchOwed)
+                return;
+            loadCommitPatchOwed = false;
+            ParsekLog.Info(Tag,
+                "RecalculateAndPatch: the KSP state patch an OnLoad commit left owed is this walk's " +
+                (string.IsNullOrEmpty(patchDeferralReason)
+                    ? "(patched)"
+                    : "(deferred: " + patchDeferralReason + ")"));
+        }
+
+        /// <summary>
+        /// Pure: true when the fallback for an owed OnLoad-commit patch may run now: a patch is
+        /// owed, no OnLoad runs, no rewind UT adjustment and no deferred load walk is pending
+        /// (each of those patches itself), the currency modules have loaded and the clock is
+        /// real.
+        /// </summary>
+        internal static bool ShouldPayOwedLoadCommitPatch(
+            bool owed, bool onLoadInProgress, bool rewindUtAdjustmentPending,
+            bool deferredLoadWalkPending, bool currenciesLoaded, bool clockReady)
+        {
+            return owed && !onLoadInProgress && !rewindUtAdjustmentPending
+                && !deferredLoadWalkPending && currenciesLoaded && clockReady;
+        }
+
+        /// <summary>
+        /// The fallback when the walk an OnLoad commit left its KSP patch to did not run (the
+        /// load stopped between the commit and its own walk): one current-timeline walk at the
+        /// live clock, the walk the load would have run. One-shot: the owed mark is cleared
+        /// before the walk, so a walk that throws is not retried every frame.
+        /// <paramref name="loadWalkSkippedByDesign"/> is true when the load's walk returned early on
+        /// purpose (a sandbox has no currency to seed): the same walk, logged at Info, because
+        /// the Warn is for a load that stopped.
+        /// </summary>
+        internal static void PayOwedLoadCommitPatch(double currentUT, bool cutoffScene,
+            bool loadWalkSkippedByDesign = false)
+        {
+            if (!loadCommitPatchOwed)
+                return;
+            loadCommitPatchOwed = false;
+            string detail = "patching now at currentUT=" + currentUT.ToString("R", CultureInfo.InvariantCulture) +
+                " cutoffScene=" + cutoffScene;
+            if (loadWalkSkippedByDesign)
+                ParsekLog.Info(Tag,
+                    "An OnLoad commit left its KSP state patch to the load's own walk, which skipped by design " +
+                    "(no currency to seed): " + detail);
+            else
+                ParsekLog.Warn(Tag,
+                    "An OnLoad commit left its KSP state patch to the load's own walk, which did not run: " + detail);
+            if (cutoffScene)
+                RecalculateAndPatchForCurrentTimelineIfFutureActions(currentUT, OwedLoadCommitPatchReason);
+            else
+                RecalculateAndPatch();
+        }
+
         /// <summary>
         /// The cheap crossed-an-end check for time passing OUTSIDE the paths that already
         /// recalculate (scene load, commit, rewind, flight warp exit): the KSC and
@@ -180,6 +283,12 @@ namespace Parsek
         /// Returns true when it recalculated.
         /// </summary>
         internal static bool RecalculateIfKerbalReservationReleaseDue(double nowUT, string reason)
+            => RecalculateIfKerbalReservationReleaseDue(nowUT, reason, null);
+
+        /// <summary><paramref name="beforeWalk"/> runs only when the release walks, right
+        /// before the walk (the flight clock's rewatch log boundary).</summary>
+        internal static bool RecalculateIfKerbalReservationReleaseDue(
+            double nowUT, string reason, Action beforeWalk)
         {
             var kerbals = kerbalsModule;
             if (kerbals == null) return false;
@@ -202,9 +311,18 @@ namespace Parsek
                 + next.ToString("R", CultureInfo.InvariantCulture)
                 + " nowUT=" + nowUT.ToString("R", CultureInfo.InvariantCulture)
                 + " reason=" + safeReason + " - recalculating");
-            RecalculateAndPatchForCurrentTimelineIfFutureActions(nowUT, safeReason);
-            var after = kerbalsModule;
-            postWalkCountAfterReservationReleaseTrigger = after != null ? after.PostWalkCount : -1;
+            try
+            {
+                beforeWalk?.Invoke();
+                RecalculateAndPatchForCurrentTimelineIfFutureActions(nowUT, safeReason);
+            }
+            finally
+            {
+                // Noted when the walk throws too, or the next frame would run it again. The next
+                // walk that finishes, for any reason, re-arms the release if it is still due.
+                var after = kerbalsModule;
+                postWalkCountAfterReservationReleaseTrigger = after != null ? after.PostWalkCount : -1;
+            }
             return true;
         }
 
@@ -218,6 +336,11 @@ namespace Parsek
             string reason)
         {
             string safeReason = string.IsNullOrEmpty(reason) ? "live-event" : reason;
+            // LEDGER-RECOVERY-RECALC-PER-SUBJECT: inside one stock recovery call the walk
+            // runs once, when the batch closes, after every row of the recovery is in.
+            if (LiveRecalcBatch.TryAbsorb(
+                    eventUT, safeReason, clockAdvanceRecalcInProgress, DescribeLiveRecalcCoalesceRefusal))
+                return;
             bool hasFuture = HasActionsAfterUT(eventUT);
             ParsekLog.Verbose(Tag,
                 $"Live-event recalc decision: reason={safeReason} eventUT={eventUT.ToString("R", CultureInfo.InvariantCulture)} " +
@@ -233,6 +356,34 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Why a live-event recalculation must walk at once instead of joining the open
+        /// <see cref="LiveRecalcBatch"/>, or null to join it. A walk first takes the
+        /// once-per-save captures it still owes (<see cref="PrepareRecalculationWalk"/>), and
+        /// those read live stock state and the rows already in the ledger: moving that walk to
+        /// the end of the batch would move the moment of the capture. Each capture counts as
+        /// settled once taken, or (the stock module captures read) when its stock source is
+        /// absent, so the capture defers whatever the moment. The live probes are read only
+        /// for a capture not yet taken.
+        /// </summary>
+        internal static string DescribeLiveRecalcCoalesceRefusal()
+        {
+            bool progressSettled = Ledger.ProgressSeed.Captured
+                || !ReadProgressSeedProbe().TrackerPresent;
+            bool subjectSettled = Ledger.SubjectSeed.Captured
+                || !ReadSubjectSeedProbe().RndPresent;
+            bool contractSettled = Ledger.ContractAdoption.Captured
+                || !ReadContractAdoptionProbe().ContractSystemPresent;
+            return LiveRecalcBatch.DecideCoalesceRefusal(
+                fundsSeedDone,
+                scienceSeedDone,
+                repSeedDone,
+                progressSettled,
+                subjectSettled,
+                contractSettled,
+                Ledger.OpenGapTakeover != null);
+        }
+
+        /// <summary>
         /// The clock cursor's recalculation (<see cref="CareerLedgerClockCursor"/>, the Space
         /// Center and Tracking Station warp). Same walk as
         /// <see cref="RecalculateAndPatchForLiveTimelineEvent"/>, plus one thing: the
@@ -245,6 +396,9 @@ namespace Parsek
         /// </summary>
         internal static void RecalculateAndPatchForClockAdvance(double currentUT, string reason)
         {
+            // A held live-event walk came first in the per-request order: it walks under the
+            // held-through floor it would have seen, before the clock expires that floor.
+            LiveRecalcBatch.DrainBeforeOtherWalk(RecalculateAndPatchForLiveTimelineEvent);
             ExpireHeldThroughFloorAtTrustedClock(currentUT, reason ?? "clock-advance");
             RunAsClockAdvance(() => RecalculateAndPatchForLiveTimelineEvent(currentUT, reason));
         }
@@ -265,6 +419,9 @@ namespace Parsek
 
         private static void RunAsClockAdvance(Action recalc)
         {
+            // A live-event recalculation the open batch holds ran before this clock advance in
+            // the per-request order, so it walks now, outside the clock-advance flag.
+            LiveRecalcBatch.DrainBeforeOtherWalk(RecalculateAndPatchForLiveTimelineEvent);
             bool previous = clockAdvanceRecalcInProgress;
             clockAdvanceRecalcInProgress = true;
             try
@@ -347,6 +504,36 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: the KerbalHire rows of <paramref name="reached"/> the walk charges, in order.
+        /// A hire the walk already owns (design 3.15 step 6, judged over
+        /// <paramref name="actions"/>) is not charged, so it makes nobody: a kerbal dismissed
+        /// since the purchase that owns him is not hired for free, and a debug-menu creation
+        /// row owned by a later-captured plain hire of the same name stays that hire's.
+        /// </summary>
+        internal static List<GameAction> CollectChargedHireRows(
+            IList<GameAction> reached, IReadOnlyList<GameAction> actions, out int ownedHires)
+        {
+            ownedHires = 0;
+            var rows = new List<GameAction>();
+            if (reached == null)
+                return rows;
+            HashSet<GameAction> ownedPurchases = null;
+            for (int i = 0; i < reached.Count; i++)
+            {
+                GameAction a = reached[i];
+                if (a == null || a.Type != GameActionType.KerbalHire || string.IsNullOrEmpty(a.KerbalName))
+                    continue;
+                if (ownedPurchases == null)
+                    ownedPurchases = PurchaseStateRule.CollectAlreadyOwned(actions);
+                if (ownedPurchases.Contains(a))
+                    ownedHires++;
+                else
+                    rows.Add(a);
+            }
+            return rows;
+        }
+
+        /// <summary>
         /// For a clock-advance recalc: the committed-future rows (at the last applied patch)
         /// this advance reaches, or null when it reaches none (the guard then runs
         /// unchanged). The pool patches treat such a crossing as authoritative only when live
@@ -366,31 +553,16 @@ namespace Parsek
                 return null;
 
             var crossing = new KspStatePatcher.ClockCrossing { CrossedRows = crossed.Count };
+            int ownedHires;
+            crossing.CrossedHireRows.AddRange(CollectChargedHireRows(crossed, actions, out ownedHires));
             var labels = new List<string>(Math.Min(crossed.Count, 10));
-            // A hire the walk already owns (design 3.15 step 6) is not charged, so it makes
-            // nobody: a kerbal dismissed since the purchase that owns him is not hired for free.
-            HashSet<GameAction> ownedPurchases = null;
-            int ownedHires = 0;
-            for (int i = 0; i < crossed.Count; i++)
-            {
-                if (crossed[i].Type == GameActionType.KerbalHire
-                    && !string.IsNullOrEmpty(crossed[i].KerbalName))
-                {
-                    if (ownedPurchases == null)
-                        ownedPurchases = PurchaseStateRule.CollectAlreadyOwned(actions);
-                    if (ownedPurchases.Contains(crossed[i]))
-                        ownedHires++;
-                    else
-                        crossing.CrossedHireKerbals.Add(crossed[i].KerbalName);
-                }
-                if (i < 10)
-                    labels.Add(crossed[i].Type + "@" + crossed[i].UT.ToString("R", CultureInfo.InvariantCulture));
-            }
+            for (int i = 0; i < crossed.Count && i < 10; i++)
+                labels.Add(crossed[i].Type + "@" + crossed[i].UT.ToString("R", CultureInfo.InvariantCulture));
             ParsekLog.Info(Tag,
                 $"Clock-crossing reached committed-future rows: crossed={crossed.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"[{string.Join(", ", labels.ToArray())}] " +
                 $"cutoff={(utCutoff.HasValue ? utCutoff.Value.ToString("R", CultureInfo.InvariantCulture) : "null")} " +
-                $"hires={crossing.CrossedHireKerbals.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"hires={crossing.CrossedHireRows.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"ownedHiresSkipped={ownedHires.ToString(CultureInfo.InvariantCulture)}");
             return crossing;
         }
@@ -398,11 +570,15 @@ namespace Parsek
         /// <summary>
         /// Post-supersede tombstone refresh. The broad tombstone scope can remove
         /// career effects from the full ELS after the normal commit-time recalc has
-        /// already run, so this path walks the full timeline, bypasses live-tree
-        /// deferral, and still enables an authoritative repeatable-record patch.
-        /// Tech-tree patching stays disabled unless the current tombstone pass
-        /// retired a ScienceSpending row that may need a baseline-seeded unlock
-        /// removed.
+        /// already run, so this path walks the ELS (tombstoned rows already out),
+        /// bypasses live-tree deferral, and still enables an authoritative
+        /// repeatable-record patch. The walk is cut at the live clock when committed
+        /// rows lie past it (<see cref="DecideTombstoneWalkCutoff"/>), so the pools,
+        /// world-firsts and subject science the stock patch writes are the career at
+        /// now, never the committed future (REFLY-TOMBSTONE-WALK-PATCHES-THE-FUTURE:
+        /// Durable Save #1 follows this walk). Tech-tree patching stays disabled unless
+        /// the current tombstone pass retired a ScienceSpending row that may need a
+        /// baseline-seeded unlock removed; its cutoff is separate and unchanged.
         /// </summary>
         internal static void RecalculateAndPatchAfterTombstones(
             IReadOnlyCollection<string> currentTombstonedScienceSpendingNodeIds)
@@ -411,14 +587,50 @@ namespace Parsek
                 currentTombstonedScienceSpendingNodeIds.Count > 0;
             FacilityStatePatcher.ForceDefaultFacilitiesForNextPatch(
                 BuildTombstonedFacilityIdsForPatch());
+
+            bool onLoad = ParsekScenario.IsOnLoadInProgress;
+            bool rewindAdjust = RecordingStore.RewindUTAdjustmentPending;
+            double clockUT = ParsekScenario.GetCurrentTimelineUTForLedgerRecalc();
+            bool clockUsable = ShouldCommitWalkUseLiveClock(onLoad, rewindAdjust)
+                && IsCurrentUtReadyForCutoff(clockUT);
+            double? walkCutoff = DecideTombstoneWalkCutoff(
+                clockUT, clockUsable, clockUsable && HasActionsAfterUT(clockUT));
+            if (walkCutoff.HasValue)
+            {
+                ParsekLog.Info(Tag,
+                    "Tombstone refresh walk cut at the clock: cutoffUT=" +
+                    walkCutoff.Value.ToString("R", CultureInfo.InvariantCulture) +
+                    " (committed rows lie past it and stay out of stock)");
+            }
+            else
+            {
+                ParsekLog.Verbose(Tag,
+                    "Tombstone refresh walk: full replay (cutoffUT=null) - clockUsable=" + clockUsable +
+                    " onLoadInProgress=" + onLoad + " rewindUTAdjustmentPending=" + rewindAdjust);
+            }
+
             RecalculateAndPatchCore(
-                utCutoff: null,
+                utCutoff: walkCutoff,
                 bypassPatchDeferral: true,
                 authoritativeRepeatableRecordState: true,
                 techPatchCutoff: patchTechTree ? double.MaxValue : (double?)null,
                 excludeTombstonedTechFromBaseline: patchTechTree,
                 suppressSuspiciousDrawdownWarnings: false,
                 tombstonePath: true);
+        }
+
+        /// <summary>
+        /// Pure: the cutoff of the post-tombstone refresh walk. The live clock when it is
+        /// usable (not inside OnLoad, no rewind UT adjustment pending, positive) and committed
+        /// rows lie past it; null (the full walk) otherwise, where nothing is ahead of the
+        /// clock to leak or the clock cannot be trusted.
+        /// </summary>
+        internal static double? DecideTombstoneWalkCutoff(
+            double clockUT, bool clockUsable, bool hasActionsAfterClock)
+        {
+            if (!clockUsable || !hasActionsAfterClock)
+                return null;
+            return clockUT;
         }
 
         private static void RecalculateAndPatchCore(
@@ -430,8 +642,14 @@ namespace Parsek
             bool suppressSuspiciousDrawdownWarnings = false,
             bool tombstonePath = false,
             double? deadlineClockUT = null,
-            bool reFlyDiscard = false)
+            bool reFlyDiscard = false,
+            string patchLeftToLoadWalkReason = null)
         {
+            // A walk that starts while a live-event recalculation is held by the open batch
+            // runs the held one first, so the batch never reorders walks.
+            LiveRecalcBatch.DrainBeforeOtherWalk(RecalculateAndPatchForLiveTimelineEvent);
+            var timing = new RecalculationTiming();
+            lastRecalculationUnfinished = true;
             Initialize();
 
             // The rewind lead window (todo REWIND-LEAD-WINDOW-KSC-ACTIONS-LAND-IN-THE-FUTURE):
@@ -447,30 +665,46 @@ namespace Parsek
 
             var actions = BuildRecalculationActions();
             LogRecalculationInputSummary(actions, utCutoff);
+            timing.Mark(RecalculationPhase.Prepare);
 
-            WalkLedgerAndReconcile(actions, utCutoff, deadlineClockUT);
+            WalkLedgerAndReconcile(actions, utCutoff, deadlineClockUT, timing);
 
             // #466: a live or pending tree means KSP's mutable state may already include
             // uncommitted in-flight effects that the committed-only ledger cannot see yet.
             // Walking the committed ledger is still useful, but writing that partial state
             // back into KSP is destructive. Rewind-style cutoff walks remain authoritative.
-            // A ledger held from a newer Parsek version walks empty: patching KSP from that walk
+            // A ledger held unreadable walks empty: patching KSP from that walk
             // would reset the career's pools to seed values, so no walk patches this session
             // (cutoff walks included).
-            string patchDeferralReason = ResolveRecalcPatchDeferralReason(bypassPatchDeferral);
-            if (!string.IsNullOrEmpty(patchDeferralReason))
-                ApplyDeferredPatchMilestoneReach(actions, utCutoff, patchDeferralReason);
+            string patchDeferralReason;
+            if (!string.IsNullOrEmpty(patchLeftToLoadWalkReason))
+            {
+                // A commit inside OnLoad: no write into KSP at all, not even the add-only
+                // milestone mirror (its clock is not trusted there either); the load's own
+                // walk at the loaded clock patches once.
+                patchDeferralReason = LoadCommitPatchLeftReason;
+                MarkLoadCommitPatchOwed(patchLeftToLoadWalkReason);
+            }
             else
-                PatchKspFromRecalculatedWalk(
-                    actions,
-                    utCutoff,
-                    authoritativeRepeatableRecordState,
-                    techPatchCutoff,
-                    excludeTombstonedTechFromBaseline,
-                    suppressSuspiciousDrawdownWarnings,
-                    tombstonePath,
-                    deadlineClockUT,
-                    reFlyDiscard);
+            {
+                patchDeferralReason = ResolveRecalcPatchDeferralReason(bypassPatchDeferral);
+                ClearLoadCommitPatchOwed(patchDeferralReason);
+                if (!string.IsNullOrEmpty(patchDeferralReason))
+                    ApplyDeferredPatchMilestoneReach(actions, utCutoff, patchDeferralReason);
+                else
+                    PatchKspFromRecalculatedWalk(
+                        actions,
+                        utCutoff,
+                        authoritativeRepeatableRecordState,
+                        techPatchCutoff,
+                        excludeTombstonedTechFromBaseline,
+                        suppressSuspiciousDrawdownWarnings,
+                        tombstonePath,
+                        deadlineClockUT,
+                        reFlyDiscard);
+            }
+            lastPatchDeferred = !string.IsNullOrEmpty(patchDeferralReason);
+            timing.Mark(RecalculationPhase.Patch);
 
             // #391 / cutoff-cache follow-up: rebuild committedScienceSubjects from
             // the full surviving ledger, not from the current-UT ScienceModule. Cutoff
@@ -479,12 +713,14 @@ namespace Parsek
             // committed science rows that still survive in the ledger.
             // The cache is a load-recovery source persisted beside the events; an empty walk of a
             // held ledger must not overwrite it.
-            if (!Ledger.IsHeldFromNewerVersion)
+            if (!Ledger.IsHeldUnreadable)
                 RebuildCommittedScienceFromSurvivingLedger(actions);
+            timing.Mark(RecalculationPhase.Science);
 
             LogRecalculateAndPatchComplete(
-                actions, utCutoff, patchDeferralReason, authoritativeRepeatableRecordState);
+                actions, utCutoff, patchDeferralReason, authoritativeRepeatableRecordState, timing);
 
+            lastRecalculationUnfinished = false;
             LedgerTimelineSignal.OnTimelineDataChanged?.Invoke();
         }
 
@@ -510,6 +746,25 @@ namespace Parsek
             EnsurePreLedgerProgressSeed();
             milestonesModule.SetPreLedgerProgressSeed(Ledger.ProgressSeed);
 
+            // For contracts: adopt (once per save) the contracts Active at install, before
+            // this walk builds the active set the contract patch keeps. Until it runs the
+            // patch removes no Active contract.
+            EnsurePreLedgerContractAdoption(false, out _);
+            // Per science subject, the same: what R&D held before the ledger began. Until it
+            // is captured PatchPerSubjectScience skips, so no subject is written down.
+            EnsurePreLedgerSubjectSeed();
+            scienceModule.SetPreLedgerSubjectSeed(Ledger.SubjectSeed);
+            // An uninstall gap the load detected: take over what the player did while Parsek
+            // was uninstalled, dated at the reinstall, before this walk builds its action list
+            // (design-uninstall-gap-takeover.md). A category not ready yet defers, and its
+            // stock patch is skipped until it runs.
+            EnsureUninstallGapTakeover(false);
+
+            // A facility whose rows leave the walk goes back to its level at the install,
+            // not level 1 (a career Parsek joined mid-way bought those levels outside the
+            // ledger).
+            ApplyFacilityInstallLevels();
+
             // End-state population safety net: catch recordings with unpopulated end states
             PopulateUnpopulatedCrewEndStates();
         }
@@ -517,17 +772,31 @@ namespace Parsek
         /// <summary>
         /// The engine walk of <see cref="RecalculateAndPatchCore"/> and what must follow it
         /// before any KSP patch decision: the slot limits, the post-walk reconciliation
-        /// and, for a cutoff walk, the crew reservations rebuilt from the full ledger.
+        /// and, for a cutoff walk, the crew reservations rebuilt from the full ledger. Its
+        /// kerbals walks (up to three) share one reading of the recordings' crew.
         /// </summary>
         internal static void WalkLedgerAndReconcile(
-            List<GameAction> actions, double? utCutoff, double? deadlineClockUT)
+            List<GameAction> actions, double? utCutoff, double? deadlineClockUT,
+            RecalculationTiming timing = null)
+        {
+            if (kerbalsModule == null)
+                WalkLedgerAndReconcileCore(actions, utCutoff, deadlineClockUT, timing);
+            else
+                kerbalsModule.ShareCrewNames(
+                    () => WalkLedgerAndReconcileCore(actions, utCutoff, deadlineClockUT, timing));
+        }
+
+        private static void WalkLedgerAndReconcileCore(
+            List<GameAction> actions, double? utCutoff, double? deadlineClockUT,
+            RecalculationTiming timing)
         {
             // A cutoff engine walk sees only the rows up to the cutoff; the kerbals module's
             // authoritative walk is RecomputeAfterCutoffWalk below, so this one records no
             // release / re-reserve transitions.
             if (utCutoff.HasValue && kerbalsModule != null)
                 kerbalsModule.MarkNextWalkProvisional();
-            RecalculationEngine.Recalculate(moduleSet, actions, utCutoff, deadlineClockUT);
+            RecalculationEngine.Recalculate(moduleSet, actions, utCutoff, deadlineClockUT, timing);
+            timing?.Mark(RecalculationPhase.Walk);
 
             // FacilitiesModule is dispatched after contracts/strategies, so a
             // facility upgrade's final slot limit is only known after the walk.
@@ -540,7 +809,9 @@ namespace Parsek
             // after derived fields (Transformed*Reward/EffectiveRep/
             // EffectiveScience) are populated and before the later KSP patch/defer
             // branch decides whether this walk mutates live game state.
-            ReconcilePostWalk(GameStateStore.Events, actions, utCutoff);
+            ReconcilePostWalk(GameStateStore.Events, actions, utCutoff,
+                ReadPendingScienceCreditForPostWalk);
+            timing?.Mark(RecalculationPhase.Reconcile);
 
             // Cutoff walks intentionally keep resources/career state at the rewind
             // or jump target. Crew reservations are different: committed future
@@ -549,21 +820,22 @@ namespace Parsek
             // Roster mutation still happens below through the existing patch gate.
             if (utCutoff.HasValue)
                 CrewReservationManager.RecomputeAfterCutoffWalk(utCutoff.Value);
+            timing?.Mark(RecalculationPhase.Crew);
         }
 
         /// <summary>
         /// Why <see cref="RecalculateAndPatchCore"/> must not patch KSP state from this walk,
-        /// or null when it may: a ledger held from a newer version (logged, rate limited),
+        /// or null when it may: a held unreadable ledger (logged, rate limited),
         /// else, unless the caller bypasses deferral, a live or pending tree.
         /// </summary>
         internal static string ResolveRecalcPatchDeferralReason(bool bypassPatchDeferral)
         {
-            string patchDeferralReason = Ledger.IsHeldFromNewerVersion
+            string patchDeferralReason = Ledger.IsHeldUnreadable
                 ? HeldLedgerPatchDeferralReason
                 : bypassPatchDeferral
                     ? null
                     : GetKspPatchDeferralReason();
-            if (Ledger.IsHeldFromNewerVersion)
+            if (Ledger.IsHeldUnreadable)
                 ParsekLog.InfoRateLimited(Tag, "held-ledger-patch-skipped",
                     "RecalculateAndPatch: KSP state patch skipped (" + HeldLedgerPatchDeferralReason +
                     "); funds, science, reputation, tech, contracts, facilities and strategies keep the save's values");
@@ -663,11 +935,12 @@ namespace Parsek
 
         /// <summary>
         /// The closing line of <see cref="RecalculateAndPatchCore"/>, printed only when the
-        /// walk's shape (row count, cutoff, deferral, repeatable-record mode) changed.
+        /// walk's shape (row count, cutoff, deferral, repeatable-record mode) changed. Ends
+        /// with how long the recalculation took, by phase, when <paramref name="timing"/> is given.
         /// </summary>
         internal static void LogRecalculateAndPatchComplete(
             List<GameAction> actions, double? utCutoff, string patchDeferralReason,
-            bool authoritativeRepeatableRecordState)
+            bool authoritativeRepeatableRecordState, RecalculationTiming timing = null)
         {
             string completeStateKey = string.Format(
                 CultureInfo.InvariantCulture,
@@ -679,7 +952,7 @@ namespace Parsek
             ParsekLog.VerboseOnChange(Tag,
                 "recalculate-and-patch-complete",
                 completeStateKey,
-                $"RecalculateAndPatch complete: {actions.Count} actions walked");
+                $"RecalculateAndPatch complete: {actions.Count} actions walked" + timing?.Describe());
         }
 
         /// <summary>
@@ -776,12 +1049,19 @@ namespace Parsek
             // no burst and emits nothing.
             LedgerTrace.BeginRecalc();
 
+            // Every step below runs through KspStatePatcher.RunPatchStep: a step that throws is
+            // logged with its name and the next step still runs, so a mid-patch exception never
+            // leaves the rest of stock unpatched (roster, pools, facilities, milestones,
+            // contracts, strategies, hires, rescues, dismissals).
+            var failedSteps = new List<string>();
+
             // KSP state mutations (PostWalk already called by engine). Repeatable
             // Records* nodes only rebuild strictly from ledger-backed thresholds on
             // rewind-style cutoff walks; normal same-branch recalculations preserve the
             // live in-tier best value because that finer-grained partial progress is not
             // persisted in the ledger.
-            kerbalsModule.ApplyToRoster(HighLogic.CurrentGame?.CrewRoster);
+            KspStatePatcher.RunPatchStep(Tag, "roster", failedSteps,
+                () => kerbalsModule.ApplyToRoster(HighLogic.CurrentGame?.CrewRoster));
             // #559: tech-tree patching is gated on a supplied cutoff, NOT on being a rewind.
             // Live unlocks that happened after the latest captured baseline are not replayed
             // by any ledger action, so a cutoff-less (techPatchCutoff == null) patch would
@@ -808,96 +1088,127 @@ namespace Parsek
             Dictionary<string, KspStatePatcher.UnaffordableUnlockDrop> unaffordableTechDrops = null;
             List<string> committedTechUnlockIds = null;
             double? committedTechUnlockLiveUt = null;
-            if (techPatchCutoff.HasValue)
+            HashSet<string> ledgerNamedTechIds = null;
+            // Planning only (no stock write); a throw drops the whole plan, which PatchTechTree's
+            // null-target guard reads as no tech patch.
+            bool techPlanned = KspStatePatcher.RunPatchStep(Tag, "tech-plan", failedSteps, () =>
             {
-                if (excludeTombstonedTechFromBaseline)
-                    baselineTechExclusions = BuildTombstonedScienceSpendingNodeIds();
+                if (techPatchCutoff.HasValue)
+                {
+                    if (excludeTombstonedTechFromBaseline)
+                        baselineTechExclusions = BuildTombstonedScienceSpendingNodeIds();
 
-                targetTechIds = KspStatePatcher.BuildTargetTechIdsForPatch(
-                    GameStateStore.Baselines,
-                    actions,
-                    techPatchCutoff,
-                    baselineTechExclusions,
-                    out unaffordableTechDrops);
-                techBaselineUt = KspStatePatcher.GetSelectedTechBaselineUt(
-                    GameStateStore.Baselines,
-                    techPatchCutoff);
-                ParsekLog.Verbose(Tag,
-                    "RecalculateAndPatch: tech-tree patch enabled " +
-                    $"(walkCutoff={(utCutoff.HasValue ? utCutoff.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "null")}, " +
-                    $"techCutoff={techPatchCutoff.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}, " +
-                    $"baselineUt={(techBaselineUt.HasValue ? techBaselineUt.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "null")}, " +
-                    $"baselineTechExclusions={(baselineTechExclusions == null ? "0" : baselineTechExclusions.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))}, " +
-                    $"targetCount={(targetTechIds == null ? "null" : targetTechIds.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))}, " +
-                    $"unaffordableTechDrops={(unaffordableTechDrops == null ? "null" : unaffordableTechDrops.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))})");
-            }
-            else
+                    targetTechIds = KspStatePatcher.BuildTargetTechIdsForPatch(
+                        GameStateStore.Baselines,
+                        actions,
+                        techPatchCutoff,
+                        baselineTechExclusions,
+                        out unaffordableTechDrops);
+                    techBaselineUt = KspStatePatcher.GetSelectedTechBaselineUt(
+                        GameStateStore.Baselines,
+                        techPatchCutoff);
+                    // A node researched in the loaded save that no row of any state names
+                    // was researched outside the ledger (an uninstall gap): PatchTechTree
+                    // keeps it instead of re-locking it (KspStatePatcher.ResolveTechRelockOutcome).
+                    ledgerNamedTechIds = KspStatePatcher.BuildLedgerNamedTechIds(Ledger.Actions);
+                    ParsekLog.Verbose(Tag,
+                        "RecalculateAndPatch: tech-tree patch enabled " +
+                        $"(walkCutoff={(utCutoff.HasValue ? utCutoff.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "null")}, " +
+                        $"techCutoff={techPatchCutoff.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}, " +
+                        $"baselineUt={(techBaselineUt.HasValue ? techBaselineUt.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : "null")}, " +
+                        $"baselineTechExclusions={(baselineTechExclusions == null ? "0" : baselineTechExclusions.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))}, " +
+                        $"targetCount={(targetTechIds == null ? "null" : targetTechIds.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))}, " +
+                        $"unaffordableTechDrops={(unaffordableTechDrops == null ? "null" : unaffordableTechDrops.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))})");
+                }
+                else
+                {
+                    double liveUT = CommittedFutureIndexCache.CurrentUT();
+                    committedTechUnlockIds = KspStatePatcher.PlanCommittedTechUnlocksForPatch(
+                        actions,
+                        techPatchCutoff,
+                        liveUT,
+                        RecordingStore.RewindUTAdjustmentPending,
+                        out string unlockSkipReason);
+                    if (committedTechUnlockIds != null)
+                        committedTechUnlockLiveUt = liveUT;
+                    ParsekLog.Verbose(Tag,
+                        "RecalculateAndPatch: no cutoff supplied — skipping tech-tree patch to preserve live unlocks; " +
+                        (committedTechUnlockIds == null
+                            ? $"committed tech unlocks skipped (reason={unlockSkipReason}, " +
+                              $"liveUT={liveUT.ToString("R", CultureInfo.InvariantCulture)})"
+                            : $"committed tech unlocks add-only at liveUT={liveUT.ToString("R", CultureInfo.InvariantCulture)} " +
+                              $"(count={committedTechUnlockIds.Count.ToString(CultureInfo.InvariantCulture)}, " +
+                              $"ids=[{KspStatePatcher.ComposeBoundedIdentitySample(committedTechUnlockIds, 10)}])"));
+                }
+            });
+            if (!techPlanned)
             {
-                double liveUT = CommittedFutureIndexCache.CurrentUT();
-                committedTechUnlockIds = KspStatePatcher.PlanCommittedTechUnlocksForPatch(
-                    actions,
-                    techPatchCutoff,
-                    liveUT,
-                    RecordingStore.RewindUTAdjustmentPending,
-                    out string unlockSkipReason);
-                if (committedTechUnlockIds != null)
-                    committedTechUnlockLiveUt = liveUT;
-                ParsekLog.Verbose(Tag,
-                    "RecalculateAndPatch: no cutoff supplied — skipping tech-tree patch to preserve live unlocks; " +
-                    (committedTechUnlockIds == null
-                        ? $"committed tech unlocks skipped (reason={unlockSkipReason}, " +
-                          $"liveUT={liveUT.ToString("R", CultureInfo.InvariantCulture)})"
-                        : $"committed tech unlocks add-only at liveUT={liveUT.ToString("R", CultureInfo.InvariantCulture)} " +
-                          $"(count={committedTechUnlockIds.Count.ToString(CultureInfo.InvariantCulture)}, " +
-                          $"ids=[{KspStatePatcher.ComposeBoundedIdentitySample(committedTechUnlockIds, 10)}])"));
+                targetTechIds = null;
+                techBaselineUt = null;
+                unaffordableTechDrops = null;
+                committedTechUnlockIds = null;
+                committedTechUnlockLiveUt = null;
             }
 
             // Committed hires whose funds row the stock pool reference still counts as not
             // applied: the ones this pass's funds patch applies are made below.
-            List<GameAction> unappliedHireRows =
-                CollectHireRowsNotAppliedByFunds(StockPoolReference.Funds, actions);
+            List<GameAction> unappliedHireRows = new List<GameAction>();
+            KspStatePatcher.RunPatchStep(Tag, "hire-plan", failedSteps,
+                () => unappliedHireRows = CollectHireRowsNotAppliedByFunds(StockPoolReference.Funds, actions));
 
-            KspStatePatcher.PatchAll(scienceModule, fundsModule, reputationModule,
-                milestonesModule, facilitiesModule, contractsModule,
-                targetTechIds,
-                authoritativeRepeatableRecordState: authoritativeRepeatableRecordState,
-                techUtCutoff: techPatchCutoff,
-                techBaselineUt: techBaselineUt,
-                suppressSuspiciousDrawdownWarnings: suppressSuspiciousDrawdownWarnings,
-                authoritativeReduction: authoritativeReduction,
-                unaffordableTechDrops: unaffordableTechDrops,
-                strategies: strategiesModule,
-                partPurchaseActions: actions,
-                walkUtCutoff: utCutoff,
-                committedTechUnlockIds: committedTechUnlockIds,
-                committedTechUnlockLiveUt: committedTechUnlockLiveUt,
-                deadlineClockUT: deadlineClockUT);
+            KspStatePatcher.RunPatchStep(Tag, "patch-all", failedSteps, () =>
+                KspStatePatcher.PatchAll(scienceModule, fundsModule, reputationModule,
+                    milestonesModule, facilitiesModule, contractsModule,
+                    targetTechIds,
+                    authoritativeRepeatableRecordState: authoritativeRepeatableRecordState,
+                    techUtCutoff: techPatchCutoff,
+                    techBaselineUt: techBaselineUt,
+                    suppressSuspiciousDrawdownWarnings: suppressSuspiciousDrawdownWarnings,
+                    authoritativeReduction: authoritativeReduction,
+                    unaffordableTechDrops: unaffordableTechDrops,
+                    strategies: strategiesModule,
+                    partPurchaseActions: actions,
+                    walkUtCutoff: utCutoff,
+                    committedTechUnlockIds: committedTechUnlockIds,
+                    committedTechUnlockLiveUt: committedTechUnlockLiveUt,
+                    deadlineClockUT: deadlineClockUT,
+                    ledgerNamedTechIds: ledgerNamedTechIds));
 
             // A hire the clock reached was never made in stock (the load put the kerbal back
             // among the applicants); make it now, uncharged, in the pass whose funds patch
             // takes its cost. A skipped funds patch leaves the hire and its charge both unmade
             // until a later pass applies the row, crossing or not.
-            var crossing = KspStatePatcher.ActiveClockCrossing;
-            List<string> hiresToMake = ResolveCommittedHiresToMake(
-                crossing, unappliedHireRows, StockPoolReference.Funds);
-            if (crossing != null && crossing.CrossedHireKerbals.Count > 0 && !crossing.FundsApplied)
+            KspStatePatcher.RunPatchStep(Tag, "hires", failedSteps, () =>
             {
-                ParsekLog.Warn(Tag,
-                    $"Clock-crossing hire(s) not made: the funds patch did not apply the reached rows " +
-                    $"({(crossing.NoFundsPool ? "no funds pool" : "skipped; the pass whose funds patch applies them makes them")}); " +
-                    $"kerbals=[{string.Join(", ", crossing.CrossedHireKerbals.ToArray())}]");
-            }
-            if (hiresToMake.Count > 0)
-            {
-                KerbalsModule.PromoteReachedCommittedHires(
-                    HighLogic.CurrentGame?.CrewRoster, hiresToMake);
-            }
+                var crossing = KspStatePatcher.ActiveClockCrossing;
+                List<GameAction> hiresToMake = ResolveCommittedHiresToMake(
+                    crossing, unappliedHireRows, StockPoolReference.Funds);
+                if (crossing != null && crossing.CrossedHireRows.Count > 0 && !crossing.FundsApplied)
+                {
+                    ParsekLog.Warn(Tag,
+                        $"Clock-crossing hire(s) not made: the funds patch did not apply the reached rows " +
+                        $"({(crossing.NoFundsPool ? "no funds pool" : "skipped; the pass whose funds patch applies them makes them")}); " +
+                        $"kerbals=[{string.Join(", ", KerbalsModule.ReachedHireNames(crossing.CrossedHireRows).ToArray())}]");
+                }
+                if (hiresToMake.Count > 0)
+                {
+                    KerbalsModule.PromoteReachedCommittedHires(
+                        HighLogic.CurrentGame?.CrewRoster, hiresToMake);
+                }
+            });
+
+            // A rescue whose rescue flight the clock has seen end (todo
+            // REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER): a load back in time left the rescued
+            // kerbal Unowned (or off the roster); make him crew where the flight left him, once.
+            KspStatePatcher.RunPatchStep(Tag, "rescues", failedSteps,
+                () => ApplyReachedCommittedRescues(actions, kerbalsModule));
 
             // A dismissal the clock reached (design section 9.12.1): a load back in time put
             // the kerbal back on the crew list; make him an applicant again, once. After the
             // hires, so a hire and a later dismissal both reached in one pass end with him
             // dismissed.
-            ApplyReachedCommittedDismissals(actions, kerbalsModule);
+            KspStatePatcher.RunPatchStep(Tag, "dismissals", failedSteps,
+                () => ApplyReachedCommittedDismissals(actions, kerbalsModule));
 
             // LedgerTrace Tier-A: emit ONE structural snapshot per recalc, here (after
             // PatchAll), never inside a Patch* (that would emit 7x). Built from data
@@ -911,9 +1222,15 @@ namespace Parsek
                 // cutoff = the walk cutoff (utCutoff), the UT this recalc was scoped to
                 // (null on a live walk); NOT techPatchCutoff, which is the narrower
                 // tech-tree-patch-only cutoff.
-                LedgerTrace.EmitStructural(BuildLedgerStructuralSnapshot(
-                    targetTechIds, utCutoff, authoritativeReduction));
+                KspStatePatcher.RunPatchStep(Tag, "trace-snapshot", failedSteps,
+                    () => LedgerTrace.EmitStructural(BuildLedgerStructuralSnapshot(
+                        targetTechIds, utCutoff, authoritativeReduction)));
             }
+
+            if (failedSteps.Count > 0)
+                ParsekLog.Warn(Tag,
+                    $"RecalculateAndPatch: {failedSteps.Count.ToString(CultureInfo.InvariantCulture)} stock patch step(s) " +
+                    $"failed: [{string.Join(", ", failedSteps.ToArray())}]; every other step was applied");
         }
 
         /// <summary>
@@ -943,11 +1260,82 @@ namespace Parsek
 
         private static bool HasDismissalRow(IReadOnlyList<GameAction> actions)
         {
+            return HasRowOfType(actions, GameActionType.KerbalDismissal);
+        }
+
+        private static bool HasRowOfType(IReadOnlyList<GameAction> actions, GameActionType type)
+        {
             if (actions == null) return false;
             for (int i = 0; i < actions.Count; i++)
-                if (actions[i] != null && actions[i].Type == GameActionType.KerbalDismissal)
+                if (actions[i] != null && actions[i].Type == type)
                     return true;
             return false;
+        }
+
+        /// <summary>
+        /// The live half of the reached-rescue pass: plans against the kerbal walk's clock
+        /// (raised to the held-through UT), the dismissal pass's clock, reading each rescue
+        /// flight's end off the effective recordings, and makes each named kerbal crew.
+        /// </summary>
+        private static void ApplyReachedCommittedRescues(
+            IReadOnlyList<GameAction> actions, KerbalsModule kerbals)
+        {
+            if (!HasRowOfType(actions, GameActionType.KerbalRescue))
+                return;
+            double clockUT = kerbals != null ? kerbals.WalkClockUT : double.NaN;
+            string skipReason;
+            List<KerbalsModule.RescueToMake> rescues = PlanReachedCommittedRescues(
+                actions, IsCommittedRowRecording, EffectiveRescueFlightInfo(),
+                clockUT, LedgerHeldWindow.HeldThroughUT,
+                RecordingStore.RewindUTAdjustmentPending, out skipReason);
+            if (rescues == null)
+            {
+                ParsekLog.VerboseOnChange(Tag, "rescue-pass-skip", skipReason,
+                    "Committed rescues not applied this pass: reason=" + skipReason +
+                    " walkClockUT=" + clockUT.ToString("R", CultureInfo.InvariantCulture));
+                return;
+            }
+            if (rescues.Count > 0)
+                KerbalsModule.PromoteReachedCommittedRescues(
+                    HighLogic.CurrentGame?.CrewRoster, rescues, KspStatePatcher.ReadCrewAboardAnyVessel);
+        }
+
+        /// <summary>The tree and end of every effective recording, by id.</summary>
+        private static Func<string, RescueFlightRecordingInfo?> EffectiveRescueFlightInfo()
+        {
+            var infoById = new Dictionary<string, RescueFlightRecordingInfo>(StringComparer.Ordinal);
+            var ers = EffectiveState.ComputeERS();
+            if (ers != null)
+            {
+                for (int i = 0; i < ers.Count; i++)
+                {
+                    Recording rec = ers[i];
+                    if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) continue;
+                    infoById[rec.RecordingId] = new RescueFlightRecordingInfo(rec.TreeId, rec.EndUT);
+                }
+            }
+            return id =>
+            {
+                RescueFlightRecordingInfo info;
+                return id != null && infoById.TryGetValue(id, out info)
+                    ? info : (RescueFlightRecordingInfo?)null;
+            };
+        }
+
+        /// <summary>
+        /// What the reached-rescue pass reads of a recording: its tree and its end. A rescued
+        /// kerbal's rescue flight is the tree of the recording his rescue row is tagged to.
+        /// </summary>
+        internal struct RescueFlightRecordingInfo
+        {
+            public string TreeId;
+            public double EndUT;
+
+            public RescueFlightRecordingInfo(string treeId, double endUT)
+            {
+                TreeId = treeId;
+                EndUT = endUT;
+            }
         }
 
         /// <summary>A row counts as committed when it has no recording (a Space Center row) or
@@ -973,19 +1361,52 @@ namespace Parsek
             IReadOnlyList<GameAction> actions, Func<string, bool> isCommittedRecording,
             double clockUT, double heldThroughUT, bool rewindUtAdjustmentPending, out string skipReason)
         {
+            double nowUT;
+            if (!TryResolveRosterPassNow(clockUT, heldThroughUT, rewindUtAdjustmentPending,
+                    out nowUT, out skipReason))
+                return null;
+            return ResolveCommittedDismissalsToMake(actions, isCommittedRecording, nowUT);
+        }
+
+        /// <summary>
+        /// Pure: the reached-rescue pass's plan, under the dismissal pass's skips and clock
+        /// (<see cref="PlanReachedCommittedDismissals"/>), or null when it must not run.
+        /// </summary>
+        internal static List<KerbalsModule.RescueToMake> PlanReachedCommittedRescues(
+            IReadOnlyList<GameAction> actions, Func<string, bool> isCommittedRecording,
+            Func<string, RescueFlightRecordingInfo?> recordingInfo,
+            double clockUT, double heldThroughUT, bool rewindUtAdjustmentPending, out string skipReason)
+        {
+            double nowUT;
+            if (!TryResolveRosterPassNow(clockUT, heldThroughUT, rewindUtAdjustmentPending,
+                    out nowUT, out skipReason))
+                return null;
+            return ResolveCommittedRescuesToMake(actions, isCommittedRecording, recordingInfo, nowUT);
+        }
+
+        /// <summary>
+        /// Pure: the ledger's now for a roster pass (<paramref name="clockUT"/> raised to
+        /// <paramref name="heldThroughUT"/>), or false with the skip reason while a rewind's
+        /// UT adjustment is pending or the clock is not a usable UT.
+        /// </summary>
+        private static bool TryResolveRosterPassNow(
+            double clockUT, double heldThroughUT, bool rewindUtAdjustmentPending,
+            out double nowUT, out string skipReason)
+        {
+            nowUT = double.NaN;
             if (rewindUtAdjustmentPending)
             {
                 skipReason = DismissalSkipRewindPending;
-                return null;
+                return false;
             }
             if (double.IsNaN(clockUT) || double.IsInfinity(clockUT) || !IsCurrentUtReadyForCutoff(clockUT))
             {
                 skipReason = DismissalSkipClockNotReady;
-                return null;
+                return false;
             }
             skipReason = null;
-            return ResolveCommittedDismissalsToMake(
-                actions, isCommittedRecording, LedgerHeldWindow.ApplyHeldFloor(clockUT, heldThroughUT));
+            nowUT = LedgerHeldWindow.ApplyHeldFloor(clockUT, heldThroughUT);
+            return true;
         }
 
         /// <summary>
@@ -1002,30 +1423,142 @@ namespace Parsek
         internal static List<string> ResolveCommittedDismissalsToMake(
             IReadOnlyList<GameAction> actions, Func<string, bool> isCommittedRecording, double nowUT)
         {
-            var latest = new Dictionary<string, GameAction>(StringComparer.Ordinal);
-            if (actions != null)
+            return NamesWhoseLatestRowIs(
+                CollectLatestReachedRosterRows(actions, isCommittedRecording, nowUT),
+                GameActionType.KerbalDismissal);
+        }
+
+        /// <summary>
+        /// Pure: the kerbals the reached-rescue pass makes crew at <paramref name="nowUT"/>
+        /// (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER). Per kerbal name, the latest
+        /// committed roster row at or before now (walk order; the rows
+        /// <see cref="ResolveCommittedDismissalsToMake"/> reads) decides: a
+        /// <see cref="GameActionType.KerbalRescue"/> names him, once the flight that rescued
+        /// him has ended (<see cref="ResolveRescueFlightEndUT"/> at or before now). Until then
+        /// his fate is sealed on the committed timeline: he stays as the load left him
+        /// (Unowned, or off the roster) and his hold demands no stand-in
+        /// (<see cref="KerbalsModule.IsRescueFlightHold"/>). A later dismissal hides the rescue:
+        /// a dismissed applicant can expire off the roster and stock can give his name to a
+        /// new Unowned contract kerbal, who must never be made crew. A later hire or stand-in
+        /// of the name hides it too. Committed as in
+        /// <see cref="ResolveCommittedDismissalsToMake"/>. A null
+        /// <paramref name="recordingInfo"/> reads every flight as ending at its rescue row.
+        /// Ordered by kerbal name, without repeats.
+        /// </summary>
+        internal static List<KerbalsModule.RescueToMake> ResolveCommittedRescuesToMake(
+            IReadOnlyList<GameAction> actions, Func<string, bool> isCommittedRecording,
+            Func<string, RescueFlightRecordingInfo?> recordingInfo, double nowUT)
+        {
+            var result = new List<KerbalsModule.RescueToMake>();
+            Dictionary<string, GameAction> latest =
+                CollectLatestReachedRosterRows(actions, isCommittedRecording, nowUT);
+            List<string> names = NamesWhoseLatestRowIs(latest, GameActionType.KerbalRescue);
+            for (int i = 0; i < names.Count; i++)
             {
-                for (int i = 0; i < actions.Count; i++)
+                GameAction row = latest[names[i]];
+                double flightEndUT = ResolveRescueFlightEndUT(actions, row, isCommittedRecording, recordingInfo);
+                if (flightEndUT > nowUT)
                 {
-                    GameAction a = actions[i];
-                    if (a == null || string.IsNullOrEmpty(a.KerbalName)) continue;
-                    string joined;
-                    if (a.Type != GameActionType.KerbalDismissal
-                        && !KerbalsModule.TryGetRosterCreatedKerbalName(a, out joined))
-                        continue;
-                    if (a.UT > nowUT) continue;
-                    if (!string.IsNullOrEmpty(a.RecordingId)
-                        && (isCommittedRecording == null || !isCommittedRecording(a.RecordingId)))
-                        continue;
-                    GameAction held;
-                    if (!latest.TryGetValue(a.KerbalName, out held)
-                        || RecalculationEngine.CompareWalkOrder(a, held) > 0)
-                        latest[a.KerbalName] = a;
+                    ParsekLog.VerboseRateLimited(Tag, "rescue-flight-not-ended|" + names[i],
+                        $"Committed rescue of '{names[i]}' (row ut=" +
+                        row.UT.ToString("R", CultureInfo.InvariantCulture) +
+                        ") waits for the flight that rescued him to end at ut=" +
+                        flightEndUT.ToString("R", CultureInfo.InvariantCulture) +
+                        " (now=" + nowUT.ToString("R", CultureInfo.InvariantCulture) +
+                        "); he stays held as the load left him");
+                    continue;
                 }
+                result.Add(new KerbalsModule.RescueToMake(names[i], row.KerbalRole));
             }
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: when the flight that rescued a kerbal ends, as far as he is concerned: the
+        /// latest end among his rescue row's recording and every committed
+        /// <see cref="GameActionType.KerbalAssignment"/> row naming him whose recording is in
+        /// that recording's tree (the leg that carries him last: recovered, or aboard the
+        /// vessel its tip spawns), and never before the rescue row itself. An ownerless rescue
+        /// (no recording, e.g. a recovery from the Tracking Station), or one whose recording
+        /// <paramref name="recordingInfo"/> does not know, ends at its row.
+        /// </summary>
+        internal static double ResolveRescueFlightEndUT(
+            IReadOnlyList<GameAction> actions, GameAction rescueRow, Func<string, bool> isCommittedRecording,
+            Func<string, RescueFlightRecordingInfo?> recordingInfo)
+        {
+            if (rescueRow == null) return double.NaN;
+            double endUT = rescueRow.UT;
+            if (string.IsNullOrEmpty(rescueRow.RecordingId) || recordingInfo == null)
+                return endUT;
+            RescueFlightRecordingInfo? own = recordingInfo(rescueRow.RecordingId);
+            if (!own.HasValue)
+                return endUT;
+            endUT = LaterFiniteUT(endUT, own.Value.EndUT);
+            string treeId = own.Value.TreeId;
+            if (string.IsNullOrEmpty(treeId) || actions == null)
+                return endUT;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                GameAction a = actions[i];
+                if (a == null || a.Type != GameActionType.KerbalAssignment
+                    || !string.Equals(a.KerbalName, rescueRow.KerbalName, StringComparison.Ordinal)
+                    || string.IsNullOrEmpty(a.RecordingId))
+                    continue;
+                if (isCommittedRecording == null || !isCommittedRecording(a.RecordingId))
+                    continue;
+                RescueFlightRecordingInfo? leg = recordingInfo(a.RecordingId);
+                if (!leg.HasValue || !string.Equals(leg.Value.TreeId, treeId, StringComparison.Ordinal))
+                    continue;
+                endUT = LaterFiniteUT(endUT, leg.Value.EndUT);
+            }
+            return endUT;
+        }
+
+        private static double LaterFiniteUT(double a, double b)
+        {
+            if (double.IsNaN(b) || double.IsInfinity(b)) return a;
+            return b > a ? b : a;
+        }
+
+        /// <summary>
+        /// Pure: per kerbal name, the latest committed row at or before
+        /// <paramref name="nowUT"/> (walk order) among the roster-creating rows and the
+        /// dismissals. A row tagged to a recording outside the committed set
+        /// (<paramref name="isCommittedRecording"/>; null treats every tagged row as not
+        /// committed) is not counted.
+        /// </summary>
+        private static Dictionary<string, GameAction> CollectLatestReachedRosterRows(
+            IReadOnlyList<GameAction> actions, Func<string, bool> isCommittedRecording, double nowUT)
+        {
+            var latest = new Dictionary<string, GameAction>(StringComparer.Ordinal);
+            if (actions == null)
+                return latest;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                GameAction a = actions[i];
+                if (a == null || string.IsNullOrEmpty(a.KerbalName)) continue;
+                string joined;
+                if (a.Type != GameActionType.KerbalDismissal
+                    && !KerbalsModule.TryGetRosterCreatedKerbalName(a, out joined))
+                    continue;
+                if (a.UT > nowUT) continue;
+                if (!string.IsNullOrEmpty(a.RecordingId)
+                    && (isCommittedRecording == null || !isCommittedRecording(a.RecordingId)))
+                    continue;
+                GameAction held;
+                if (!latest.TryGetValue(a.KerbalName, out held)
+                    || RecalculationEngine.CompareWalkOrder(a, held) > 0)
+                    latest[a.KerbalName] = a;
+            }
+            return latest;
+        }
+
+        private static List<string> NamesWhoseLatestRowIs(
+            Dictionary<string, GameAction> latest, GameActionType type)
+        {
             var names = new List<string>();
             foreach (var kv in latest)
-                if (kv.Value.Type == GameActionType.KerbalDismissal)
+                if (kv.Value.Type == type)
                     names.Add(kv.Key);
             names.Sort(StringComparer.Ordinal);
             return names;
@@ -1063,25 +1596,27 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: the kerbals to hire after one pass. A clock crossing's reached hires when its
+        /// Pure: the hire rows to make after one pass. A clock crossing's reached hires when its
         /// funds patch applied them, plus every row
         /// of <paramref name="unappliedBefore"/> that <paramref name="fundsAfter"/> now counts
         /// as applied: a hire whose crossing skipped the funds patch is made by the later pass
-        /// that takes its cost. Ordered, without repeats.
+        /// that takes its cost. Ordered, one row per kerbal (the first reached): the row
+        /// itself, so the hire pass knows whether the row it reached is a debug-menu creation
+        /// row (<see cref="KerbalsModule.ReachedCreationRow"/>) and not only a name.
         /// </summary>
-        internal static List<string> ResolveCommittedHiresToMake(
+        internal static List<GameAction> ResolveCommittedHiresToMake(
             KspStatePatcher.ClockCrossing crossing, IList<GameAction> unappliedBefore,
             StockPoolReferenceState fundsAfter)
         {
-            var names = new List<string>();
+            var rows = new List<GameAction>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             if (crossing != null && crossing.FundsApplied)
             {
-                for (int i = 0; i < crossing.CrossedHireKerbals.Count; i++)
+                for (int i = 0; i < crossing.CrossedHireRows.Count; i++)
                 {
-                    string name = crossing.CrossedHireKerbals[i];
-                    if (!string.IsNullOrEmpty(name) && seen.Add(name))
-                        names.Add(name);
+                    GameAction row = crossing.CrossedHireRows[i];
+                    if (row != null && !string.IsNullOrEmpty(row.KerbalName) && seen.Add(row.KerbalName))
+                        rows.Add(row);
                 }
             }
             if (unappliedBefore != null && fundsAfter != null)
@@ -1095,15 +1630,15 @@ namespace Parsek
                         || double.IsNaN(counted.Effect))
                         continue;
                     applied++;
-                    if (seen.Add(a.KerbalName))
-                        names.Add(a.KerbalName);
+                    if (!string.IsNullOrEmpty(a.KerbalName) && seen.Add(a.KerbalName))
+                        rows.Add(a);
                 }
                 if (applied > 0)
                     ParsekLog.Info(Tag,
                         $"Committed hire row(s) applied by this funds patch: count={applied.ToString(CultureInfo.InvariantCulture)} " +
                         $"crossing={(crossing != null)}");
             }
-            return names;
+            return rows;
         }
 
         /// <summary>
@@ -1486,6 +2021,174 @@ namespace Parsek
             }
 
             return found;
+        }
+
+        /// <summary>
+        /// Whether the flight clock may pass from <paramref name="afterUT"/> (the ledger's now at
+        /// the last row the clock reached, exclusive) to <paramref name="currentUT"/> with no
+        /// recalculation: every row it reached is a crew assignment and nothing else the clock
+        /// decides became due (<see cref="WhyCrossingRecalculates"/>). A crew hold that ends is
+        /// not asked here: the flight clock has its own check
+        /// (<see cref="RecalculateIfKerbalReservationReleaseDue"/>). Asked once per reached row.
+        /// </summary>
+        internal static bool ClockPassesCrewRowsOnly(double afterUT, double currentUT)
+        {
+            Func<string, RescueFlightRecordingInfo?> recordingInfo = null;
+            HashSet<string> tombstoned = null;
+            bool tombstonesRead = false;
+            int resolvedDeadlinesPassed;
+            string why = WhyCrossingRecalculates(Ledger.Actions, afterUT, currentUT, rescue =>
+            {
+                recordingInfo = recordingInfo ?? EffectiveRescueFlightInfo();
+                return ResolveRescueFlightEndUT(Ledger.Actions, rescue, IsCommittedRowRecording, recordingInfo);
+            }, row => kerbalsModule != null
+                && kerbalsModule.ReachedAssignmentLeavesSlots(row.KerbalName, currentUT),
+            row =>
+            {
+                // The walk reads the effective ledger: a tombstoned row resolves nothing there.
+                if (!tombstonesRead)
+                {
+                    tombstoned = BuildTombstonedActionIds();
+                    tombstonesRead = true;
+                }
+                return tombstoned != null && row.ActionId != null && tombstoned.Contains(row.ActionId);
+            }, out resolvedDeadlinesPassed);
+            // A walk that threw partway, a crew hold release's included, is tried again here.
+            if (why == null && lastRecalculationUnfinished)
+                why = "the last recalculation did not finish";
+            // While a flight tree defers the patch there is none to make here. Otherwise this
+            // clock's patch would bring the game up to a walk that could not patch, and file a
+            // pool that moved as a stock pool adjustment dated here.
+            if (why == null && GetKspPatchDeferralReason() == null)
+                why = lastPatchDeferred ? "the last patch was deferred"
+                    : KspStatePatcher.LivePoolsMovedSinceLastPatch() ? "a stock pool moved since the last patch"
+                    : null;
+            ParsekLog.Verbose(Tag,
+                "Flight clock crossing: window=(" +
+                afterUT.ToString("R", CultureInfo.InvariantCulture) + ", " +
+                currentUT.ToString("R", CultureInfo.InvariantCulture) + "] " +
+                (why == null ? "passed, crew assignments only" : "recalculates for: " + why) +
+                (resolvedDeadlinesPassed > 0
+                    ? " (deadlines of contracts resolved before the stretch read as nothing due: "
+                        + resolvedDeadlinesPassed.ToString(CultureInfo.InvariantCulture) + ")"
+                    : ""));
+            return why == null;
+        }
+
+        /// <summary>
+        /// Pure: why the clock moving over (<paramref name="afterUT"/>, <paramref name="currentUT"/>]
+        /// needs a recalculation, or null when it changes nothing. The reservations come from
+        /// every committed assignment whatever the clock, and no pool, contract, building, tech
+        /// or world-first reads one. Needed for: any other row; an assignment whose walk would
+        /// change a crew slot (<see cref="KerbalsModule.ReachedAssignmentLeavesSlots"/>); the
+        /// ledger's last row (from there the walk has no cutoff, and only such
+        /// a walk applies kerbal experience); a contract deadline (the walk charges an unresolved
+        /// contract's penalty at the first clock past it); the end of a flight that rescued a
+        /// kerbal (the pass that makes him crew waits for it).
+        /// </summary>
+        internal static string WhyCrossingRecalculates(
+            IReadOnlyList<GameAction> actions, double afterUT, double currentUT,
+            Func<GameAction, double> rescueFlightEndUT, Func<GameAction, bool> assignmentLeavesSlots)
+        {
+            int resolvedDeadlinesPassed;
+            return WhyCrossingRecalculates(actions, afterUT, currentUT, rescueFlightEndUT,
+                assignmentLeavesSlots, null, out resolvedDeadlinesPassed);
+        }
+
+        /// <summary>
+        /// <see cref="WhyCrossingRecalculates(IReadOnlyList{GameAction}, double, double, Func{GameAction, double}, Func{GameAction, bool})"/>
+        /// with the effective ledger's tombstones (<paramref name="isTombstoned"/>, null: none) and
+        /// the count of contract deadlines in the stretch that need nothing because the contract
+        /// was resolved before it (<see cref="IsContractResolvedForDeadlineByClock"/>). The walk
+        /// charges a deadline only to a contract it still tracks
+        /// (<see cref="ContractsModule.PrePass(List{GameAction}, double?, double?)"/>), so the
+        /// deadline of a contract completed on time, failed or cancelled long before changes no
+        /// career value (todo REWATCH-ATMO-ENTRY-RECALC: a rewatch's atmosphere entry walked the
+        /// whole ledger for the deadline of a contract completed years earlier).
+        /// </summary>
+        internal static string WhyCrossingRecalculates(
+            IReadOnlyList<GameAction> actions, double afterUT, double currentUT,
+            Func<GameAction, double> rescueFlightEndUT, Func<GameAction, bool> assignmentLeavesSlots,
+            Func<GameAction, bool> isTombstoned, out int resolvedDeadlinesPassed)
+        {
+            resolvedDeadlinesPassed = 0;
+            bool rowAhead = false;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                GameAction a = actions[i];
+                if (a == null || RecalculationEngine.IsSeedType(a.Type))
+                    continue;
+                if (a.UT > currentUT)
+                {
+                    rowAhead = true;
+                    continue;
+                }
+                if (a.UT > afterUT && a.Type != GameActionType.KerbalAssignment)
+                    return a.Type + " row";
+                if (a.UT > afterUT && !assignmentLeavesSlots(a))
+                    return "crew slot of " + a.KerbalName;
+                // At afterUT itself counts: the last walk may have judged it a moment too early.
+                if (a.Type == GameActionType.ContractAccept
+                    && a.DeadlineUT >= afterUT && a.DeadlineUT <= currentUT)
+                {
+                    if (!IsContractResolvedForDeadlineByClock(actions, a, currentUT, isTombstoned))
+                        return "contract deadline";
+                    resolvedDeadlinesPassed++;
+                }
+                if (a.Type == GameActionType.KerbalRescue)
+                {
+                    double endUT = rescueFlightEndUT(a);
+                    if (endUT > afterUT && endUT <= currentUT)
+                        return "end of a rescue flight";
+                }
+            }
+            return rowAhead ? null : "last row of the ledger";
+        }
+
+        /// <summary>
+        /// Pure: true when the walk at a clock of <paramref name="clockUT"/> no longer tracks
+        /// <paramref name="accept"/>'s deadline, so reaching it charges nothing: a later row of
+        /// the same contract at or before the clock, not tombstoned, resolves it the way
+        /// <see cref="ContractsModule.PrePass(List{GameAction}, double?, double?)"/> reads one (a
+        /// fail or a cancel; a completion before the deadline, or a gap takeover row). Only
+        /// rows strictly after the accept count: the walk's order between two rows at one UT
+        /// is not read here, so such a pair keeps the recalculation. A row after the clock
+        /// is the committed future and resolves nothing yet.
+        /// </summary>
+        internal static bool IsContractResolvedForDeadlineByClock(
+            IReadOnlyList<GameAction> actions, GameAction accept, double clockUT,
+            Func<GameAction, bool> isTombstoned)
+        {
+            if (actions == null || accept == null || string.IsNullOrEmpty(accept.ContractId))
+                return false;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                GameAction r = actions[i];
+                if (r == null || ReferenceEquals(r, accept))
+                    continue;
+                if (!string.Equals(r.ContractId, accept.ContractId, StringComparison.Ordinal))
+                    continue;
+                if (!(r.UT > accept.UT) || r.UT > clockUT)
+                    continue;
+                bool resolves;
+                switch (r.Type)
+                {
+                    case GameActionType.ContractFail:
+                    case GameActionType.ContractCancel:
+                        resolves = true;
+                        break;
+                    case GameActionType.ContractComplete:
+                        resolves = r.IsGapTakeoverRow
+                            || ContractsModule.IsBeforeContractDeadline(r.UT, accept.DeadlineUT, accept.UT);
+                        break;
+                    default:
+                        resolves = false;
+                        break;
+                }
+                if (resolves && (isTombstoned == null || !isTombstoned(r)))
+                    return true;
+            }
+            return false;
         }
 
         private static string GetKspPatchDeferralReason()

@@ -19,8 +19,10 @@ namespace Parsek.Patches
     /// counted, so its legs have nothing to follow. A part or part upgrade purchase is scoped
     /// around stock's own charge (<c>Funding.onPartPurchased</c> / <c>onUpgradePurchased</c>,
     /// reason <c>RnDPartPurchase</c>), so a strategy discount on it follows the purchase row;
-    /// a facility repair's legs are split per building by the recorder door from the repair
-    /// scope (<c>StrategyConversionCapture.SplitRepairLegs</c>), not from a scope here.
+    /// a facility upgrade is scoped around <c>SpaceCenterBuilding.UpgradeFacility</c> (reason
+    /// <c>StructureConstruction</c>), so its leg follows the upgrade row; a facility repair's
+    /// legs are split per building by the recorder door from the repair scope
+    /// (<c>StrategyConversionCapture.SplitRepairLegs</c>), not from a scope here.
     /// </summary>
     internal static class ConversionCauseScopePatchSupport
     {
@@ -231,6 +233,45 @@ namespace Parsek.Patches
             catch (Exception) { key = null; }
             __state = ConversionCauseScopePatchSupport.Open("PartUpgradeConversionCauseScopePatch.Prefix",
                 GameActionType.FundsSpending, key, TransactionReasons.RnDPartPurchase.ToString());
+        }
+
+        static Exception Finalizer(Exception __exception, int __state)
+        {
+            return ConversionCauseScopePatchSupport.Close(__exception, __state);
+        }
+    }
+
+    /// <summary>
+    /// A facility upgrade's charge: <c>SpaceCenterBuilding.UpgradeFacility(bool)</c> (private),
+    /// reason <c>StructureConstruction</c>, keyed by the facility id the upgrade row carries
+    /// (<c>Facility.id</c>, the id <c>OnKSCFacilityUpgrading</c> hands the recorder). KSP
+    /// 1.12.5, decompiled: the method's affordability check is a bare
+    /// <c>CurrencyModifierQuery.RunQuery</c>, which fires no <c>OnCurrencyModified</c>, so
+    /// the one query a strategy leg is captured from is the
+    /// <c>Funding.AddFunds(-cost, StructureConstruction)</c> that follows it. The funds half
+    /// of that charge is the row's own observed net cost (no funds leg is written for this
+    /// reason); a reputation or science leg rides the same query and names the upgrade as
+    /// its cause, so it goes uncounted with an upgrade the walk already owns. A stock Rebuild
+    /// (<c>DowngradeFacility</c>) opens no scope: its legs stay as captured.
+    /// </summary>
+    [HarmonyPatch(typeof(SpaceCenterBuilding), "UpgradeFacility", typeof(bool))]
+    internal static class FacilityUpgradeConversionCauseScopePatch
+    {
+        static void Prefix(SpaceCenterBuilding __instance, out int __state)
+        {
+            string facilityId = null;
+            try { facilityId = __instance != null && __instance.Facility != null ? __instance.Facility.id : null; }
+            catch (Exception) { facilityId = null; }
+            __state = OpenFor(facilityId);
+        }
+
+        /// <summary>Opens the upgrade scope for <paramref name="facilityId"/> (the prefix's
+        /// decision over the id it read); returns the token the finalizer closes.</summary>
+        internal static int OpenFor(string facilityId)
+        {
+            return ConversionCauseScopePatchSupport.Open("FacilityUpgradeConversionCauseScopePatch.Prefix",
+                GameActionType.FacilityUpgrade, string.IsNullOrEmpty(facilityId) ? null : facilityId,
+                TransactionReasons.StructureConstruction.ToString());
         }
 
         static Exception Finalizer(Exception __exception, int __state)

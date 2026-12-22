@@ -59,6 +59,15 @@ namespace Parsek.Tests
         [InlineData("Recover")]
         [InlineData("TrackingStationRecover")]
         [InlineData("KscMarkerRecover")]
+        [InlineData("GoToTrackingStation")]
+        [InlineData("LeaveTrackingStation")]
+        [InlineData("MemoryProbe")]
+        [InlineData("FrameProbe")]
+        [InlineData("PlaceBeside")]
+        [InlineData("CleanVessel")]
+        [InlineData("CheatTeleport")]
+        [InlineData("MenusKey")]
+        [InlineData("SetVesselOrbit")]
         [InlineData("ReFlyRevert")]
         [InlineData("RenameVessel")]
         [InlineData("PartAction")]
@@ -75,6 +84,9 @@ namespace Parsek.Tests
         [InlineData("PickUpFlag")]
         [InlineData("DumpMapGeometry")]
         [InlineData("MapCamera")]
+        [InlineData("PartParitySweep")]
+        [InlineData("ExitToMainMenu")]
+        [InlineData("EvaMove")]
         public void ImplementedVerbs_ClassifyImplemented(string verb)
         {
             Assert.Equal(TestCommandVerbClass.Implemented, TestCommandVerbs.Classify(verb));
@@ -229,7 +241,31 @@ namespace Parsek.Tests
             // takes down the nearest real flag through stock's own FlagSite.PickUp.
             // The map-geometry pair DumpMapGeometry / MapCamera is ADDITIVE (60 -> 62; reserved
             // unchanged at 4): the map's drawn geometry as JSON, and the map camera framed by value.
-            Assert.Equal(62, TestCommandVerbs.ImplementedVerbNames.Count);
+            // PartParitySweep is ADDITIVE (62 -> 63; reserved unchanged at 4): one time-boxed step
+            // of the part ghost parity capture (real one-part vessels beside their ghosts).
+            // ExitToMainMenu is ADDITIVE (63 -> 64; reserved unchanged at 4): the flight Esc-menu
+            // Quit to Main Menu (stock saveAndExit(MAINMENU)).
+            // EvaMove is ADDITIVE (64 -> 65; reserved unchanged at 4): the active EVA kerbal
+            // driven by jetpack or on foot with the player's own movement input.
+            // FarWatch is ADDITIVE (65 -> 66; reserved unchanged at 4): the far watch's camera
+            // drone start / stop / status (design-far-watch.md 17.4).
+            // The Tracking Station route is ADDITIVE (66 -> 68; reserved unchanged at 4): the
+            // in-session building click and the Leave button.
+            // MemoryProbe is ADDITIVE (68 -> 69; reserved unchanged at 4): the leak soak's reading.
+            // PlaceBeside is ADDITIVE (69 -> 70; reserved unchanged at 4): stock's Rendezvous
+            // cheat, so a lane can put a rescue craft beside a stranded pod (RSQ-5).
+            // Rewatch is ADDITIVE (70 -> 71; reserved unchanged at 4): Mission Rewatch step 1.
+            // CleanVessel is ADDITIVE (71 -> 72; reserved unchanged at 4): stock's auto-clean
+            // of a named unloaded vessel, the recovery that can run during a live Re-Fly.
+            // FrameProbe is ADDITIVE (72 -> 73; reserved unchanged at 4): the map icons step 12
+            // cost check (frame time and three timed Parsek passes).
+            // CheatTeleport is ADDITIVE (73 -> 74; reserved unchanged at 4): a player Set Orbit
+            // teleport through the teleport test mode's dialog (design-teleport-test-mode.md).
+            // MenusKey is ADDITIVE (74 -> 75; reserved unchanged at 4): the Parsek menus key
+            // pressed as a real key, rebound and read (todo PARSEK-MENUS-KEY).
+            // SetVesselOrbit is ADDITIVE (75 -> 76; reserved unchanged at 4): a non-active
+            // orbiting vessel moved off its orbit on rails and back (todo LSD5-SEPRATRON-NO-PUSH).
+            Assert.Equal(76, TestCommandVerbs.ImplementedVerbNames.Count);
             Assert.Equal(4, TestCommandVerbs.ReservedVerbNames.Count);
         }
 

@@ -62,13 +62,23 @@ namespace Parsek.Tests
 
             Assert.Equal(1, CountGhostSkipLines("rec-cache-a"));
 
-            host.DestroyAllTimelineGhosts();
+            host.DestroyAllTimelineGhosts("test-cleanup");
 
             Assert.Empty(GetActiveGhostSkipReasonIdentities(host));
 
             LogNoRenderableData("rec-cache-a", 0);
 
             Assert.Equal(2, CountGhostSkipLines("rec-cache-a"));
+        }
+
+        [Theory]
+        [InlineData(GameScenes.FLIGHT, "scene-change-FLIGHT")]
+        [InlineData(GameScenes.SPACECENTER, "scene-change-SPACECENTER")]
+        [InlineData(GameScenes.TRACKSTATION, "scene-change-TRACKSTATION")]
+        public void SceneChangeGhostCleanupReason_NamesTheDestination(GameScenes destination, string expected)
+        {
+            // Not "rewind": the flight teardown runs on every scene exit and quickload.
+            Assert.Equal(expected, ParsekFlight.SceneChangeGhostCleanupReason(destination));
         }
 
         private void LogNoRenderableData(string recordingId, int index)

@@ -35,7 +35,7 @@ namespace Parsek
             internal static SmoothingSpline Fit(
                 IList<TrajectoryPoint> samples, double tension, out string failureReason)
             {
-                return Fit(samples, tension, out failureReason, rejected: null);
+                return Fit(samples, tension, out failureReason, null, out _);
             }
 
             /// <summary>
@@ -46,12 +46,16 @@ namespace Parsek
             /// minimum or the fit returns invalid with a populated
             /// <paramref name="failureReason"/> so the orchestrator can fall
             /// through to the legacy bracket lerp (HR-9 visible failure).
+            /// Also reports how many samples were skipped as exact
+            /// duplicates of the previous kept sample
+            /// (<see cref="IsExactDuplicateSample"/>).
             /// </summary>
             internal static SmoothingSpline Fit(
                 IList<TrajectoryPoint> samples, double tension, out string failureReason,
-                OutlierFlags rejected)
+                OutlierFlags rejected, out int exactDuplicateCount)
             {
                 failureReason = null;
+                exactDuplicateCount = 0;
 
                 if (samples == null)
                 {
@@ -74,7 +78,11 @@ namespace Parsek
 
                 double prevUT = double.NegativeInfinity;
                 double prevLon = double.NaN;
+                double prevRawLat = double.NaN;
+                double prevRawLon = double.NaN;
+                double prevRawAlt = double.NaN;
                 int kept = 0;
+                int exactDuplicates = 0;
                 for (int i = 0; i < rawCount; i++)
                 {
                     if (rejected != null && rejected.IsRejected(i)) continue;
@@ -84,6 +92,17 @@ namespace Parsek
                     {
                         failureReason = $"sample {i} contains NaN or non-finite component (ut={p.ut} lat={p.latitude} lon={p.longitude} alt={p.altitude})";
                         return default(SmoothingSpline);
+                    }
+                    // A sample byte-equal to the previous kept one (same UT, same
+                    // position) adds no knot: the recorder tolerates equal-UT appends
+                    // (a boundary or debris seed repeated at a section start, a
+                    // structural snapshot taken at the UT of the last sample) and
+                    // leaves the dedup to its consumers. Only a different position at
+                    // the same UT, or a UT going back, fails the fit.
+                    if (kept > 0 && IsExactDuplicateSample(p, prevUT, prevRawLat, prevRawLon, prevRawAlt))
+                    {
+                        exactDuplicates++;
+                        continue;
                     }
                     if (kept > 0 && p.ut <= prevUT)
                     {
@@ -109,14 +128,18 @@ namespace Parsek
 
                     prevUT = p.ut;
                     prevLon = lon;
+                    prevRawLat = p.latitude;
+                    prevRawLon = p.longitude;
+                    prevRawAlt = p.altitude;
                     kept++;
                 }
 
+                exactDuplicateCount = exactDuplicates;
                 if (kept < 4)
                 {
                     failureReason = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "after-rejection sample count {0} < min 4 (rejected {1} of {2})",
-                        kept, rawRejectedCount, rawCount);
+                        "after-rejection sample count {0} < min 4 (rejected {1} of {2}, exact duplicates {3})",
+                        kept, rawRejectedCount, rawCount, exactDuplicates);
                     return default(SmoothingSpline);
                 }
 
@@ -140,6 +163,20 @@ namespace Parsek
                     FrameTag = 0, // body-fixed
                     IsValid = true,
                 };
+            }
+
+            /// <summary>
+            /// True when <paramref name="p"/> repeats the previous kept sample
+            /// exactly: the same UT and the same latitude, longitude and
+            /// altitude (raw, before the longitude unwrap). Pure.
+            /// </summary>
+            internal static bool IsExactDuplicateSample(
+                TrajectoryPoint p, double prevUT, double prevLat, double prevLon, double prevAlt)
+            {
+                return p.ut == prevUT
+                    && p.latitude == prevLat
+                    && p.longitude == prevLon
+                    && p.altitude == prevAlt;
             }
 
             /// <summary>

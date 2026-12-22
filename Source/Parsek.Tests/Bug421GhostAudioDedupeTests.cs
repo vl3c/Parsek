@@ -64,18 +64,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void SecondWarn_ForSameGhostPidClip_IsSuppressed()
-        {
-            GhostVisualBuilder.WarnMissingAudioClipOnce(
-                "ghost_42", 100000, "sound_IonEngine", "ionEngine");
-            GhostVisualBuilder.WarnMissingAudioClipOnce(
-                "ghost_42", 100000, "sound_IonEngine", "ionEngine");
-
-            // Exactly one emission total — second call was silently deduped.
-            Assert.Equal(1, CountMissingClipWarnsFor("sound_IonEngine", 100000));
-        }
-
-        [Fact]
         public void RepeatedWarns_ForSameGhostPidClip_EmitExactlyOnce()
         {
             // The reported bug was 7 identical warns in 3.5 minutes — simulate that

@@ -16,11 +16,28 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void LegacyEqualVersionPair_IsRejected()
+        public void PreBaselineEqualVersionPair_IsRejected()
         {
-            Assert.False(RecordingSidecarStore.IsAcceptableSidecarVersionLag(
-                RecordingStore.CurrentRecordingFormatVersion - 1,
-                RecordingStore.CurrentRecordingFormatVersion - 1));
+            int preBaseline = SaveFormat.RecordingFormat.Baseline - 1;
+            Assert.False(RecordingSidecarStore.IsAcceptableSidecarVersionLag(preBaseline, preBaseline));
+        }
+
+        [Fact]
+        public void OlderRegisteredLayoutPair_IsAccepted()
+        {
+            // A recording committed in the row layout keeps it: format 1 metadata beside a
+            // header-1 sidecar is current for that recording, never a lag to upgrade.
+            Assert.Equal(2, RecordingStore.CurrentRecordingFormatVersion);
+            Assert.True(RecordingSidecarStore.IsAcceptableSidecarVersionLag(
+                TrajectorySidecarBinary.V1FormatVersion,
+                TrajectorySidecarBinary.V1FormatVersion));
+        }
+
+        [Fact]
+        public void NewerEqualVersionPair_IsRejected()
+        {
+            int newer = RecordingStore.CurrentRecordingFormatVersion + 1;
+            Assert.False(RecordingSidecarStore.IsAcceptableSidecarVersionLag(newer, newer));
         }
 
         [Fact]

@@ -49,6 +49,14 @@ namespace Parsek
         /// proto vessel), <c>marker</c> (Parsek's IMGUI marker) or null (nothing drawn).</summary>
         internal string Source;
 
+        /// <summary>Additive key <c>mode</c>: the ghost's placement record of the capture frame
+        /// (<c>GhostIconPlacement</c>, map icons step 6): <c>conic</c> (stock's icon on the
+        /// ghost's conic), <c>placed</c> (stock's icon at the pose the placement pass wrote, the
+        /// line off), <c>fallback</c> (Parsek's plain marker), <c>hidden</c> (nothing draws), or
+        /// <c>none</c> (no record this frame: a pid-0 entry, or a ghost the pass did not see).
+        /// See <see cref="MapGeometryDecisions.IconModeToken"/>.</summary>
+        internal string Mode;
+
         /// <summary>NOT WRITTEN. The icon's WORLD position as captured, kept until the ghost's
         /// body is known (a pid-0 entry learns its body only after every line and marker is
         /// read); <see cref="Pos"/> is resolved from it relative to that body.</summary>
@@ -179,6 +187,44 @@ namespace Parsek
 
         /// <summary>Treatment token: the Director's intent is hidden this frame.</summary>
         internal const string NoneTreatment = "None";
+
+        /// <summary><c>icon.mode</c>: stock's icon on the ghost's conic.</summary>
+        internal const string IconModeConic = GhostIconPlacement.ModeTokenConic;
+
+        /// <summary><c>icon.mode</c>: stock's icon at the placement record's pose, the line off.</summary>
+        internal const string IconModePlaced = GhostIconPlacement.ModeTokenPlaced;
+
+        /// <summary><c>icon.mode</c>: Parsek's plain marker draws the ghost.</summary>
+        internal const string IconModeFallback = GhostIconPlacement.ModeTokenFallback;
+
+        /// <summary><c>icon.mode</c>: nothing draws the ghost.</summary>
+        internal const string IconModeHidden = GhostIconPlacement.ModeTokenHidden;
+
+        /// <summary><c>icon.mode</c>: no placement record of the capture frame.</summary>
+        internal const string IconModeNone = GhostIconPlacement.ModeTokenNone;
+
+        /// <summary>
+        /// The <c>icon.mode</c> token of one ghost: its placement record's mode when the
+        /// placement pass recorded it on the capture frame, else <see cref="IconModeNone"/>.
+        /// </summary>
+        internal static string IconModeToken(bool hasPlacementThisFrame, GhostIconMode mode)
+        {
+            return GhostIconPlacement.ModeToken(hasPlacementThisFrame, mode);
+        }
+
+        /// <summary>Counts one proto ghost's <c>icon.mode</c> into the capture summary.</summary>
+        internal static void CountIconMode(CaptureSummary s, string mode)
+        {
+            if (s == null) return;
+            switch (mode)
+            {
+                case IconModeConic: s.IconConic++; break;
+                case IconModePlaced: s.IconPlaced++; break;
+                case IconModeFallback: s.IconFallback++; break;
+                case IconModeHidden: s.IconHidden++; break;
+                default: s.IconNoRecord++; break;
+            }
+        }
 
         internal const string KindOrbit = "orbit";
         internal const string KindPolyline = "polyline";
@@ -407,6 +453,8 @@ namespace Parsek
             /// <summary>Proto orbit lines whose opacity could not be read (the old rule
             /// decided them).</summary>
             internal int OrbitOpacityUnknown;
+            /// <summary>Proto ghosts by <c>icon.mode</c> (map icons step 6b).</summary>
+            internal int IconConic, IconPlaced, IconFallback, IconHidden, IconNoRecord;
         }
 
         /// <summary>The capture's one Info line, invariant culture. A frame-offset error under
@@ -429,11 +477,13 @@ namespace Parsek
                 "legRefs={6} arcs={7} bridges={8} markersDrawn={9} markerBodiesBySoi={10} " +
                 "scaledOffset={11} maxScaledCentreSkewM={12} " +
                 "iconLineMeasured={13} maxIconToOrbitLineM={14} orbitLinesFaded={15} " +
-                "orbitOpacityUnknown={16}",
+                "orbitOpacityUnknown={16} iconConic={17} iconPlaced={18} iconFallback={19} " +
+                "iconHidden={20} iconNoRecord={21}",
                 s.Frame, s.Scene ?? "?", s.Bodies, s.Ghosts, s.ProtoGhosts, s.Legs,
                 s.LegRefs, s.Arcs, s.Bridges, s.MarkersDrawn, s.MarkerBodiesBySoi,
                 offset, skew, s.IconLineMeasured, icon,
-                s.OrbitLinesFaded, s.OrbitOpacityUnknown);
+                s.OrbitLinesFaded, s.OrbitOpacityUnknown,
+                s.IconConic, s.IconPlaced, s.IconFallback, s.IconHidden, s.IconNoRecord);
         }
 
         internal const string ReferenceRecorded = "recorded";
@@ -889,6 +939,8 @@ namespace Parsek
                 }
                 if (g.Icon.Source != null)
                     sb.Append(", \"source\": ").Append(Str(g.Icon.Source));
+                if (g.Icon.Mode != null)
+                    sb.Append(", \"mode\": ").Append(Str(g.Icon.Mode));
                 sb.Append('}');
             }
             if (g.MarkerDecision != null)

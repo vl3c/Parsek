@@ -30,8 +30,10 @@ Source/Parsek/Recording/SidecarFileCommitBatch.cs
 Source/Parsek/InGameTests/
 
 # Generic safe-write helpers (temp + rename of the caller's own target, and the
-# .loadmeta sidecar KSP writes next to a root save).
-Source/Parsek/LogIO/FileIOUtils.cs 12
+# .loadmeta sidecar KSP writes next to a root save, and the load sweep's restore of a
+# fixed-path store file an interrupted move-aside swap left missing: the ledger, game-state,
+# milestone and settings files, none in the three directories).
+Source/Parsek/LogIO/FileIOUtils.cs 16
 # New-save core: stock's New Game overwrite of saves/<save> (files, then directories, keeping
 # a top-level entry the caller names; the NewGame verb keeps Ships/), at the main menu with no
 # game loaded. Callers: the NewGame seam verb, later the race create.
@@ -40,9 +42,15 @@ Source/Parsek/LogIO/NewSaveStarter.cs 4
 Source/Parsek/Analyzer/Rules/Inv10CodecRoundtrip.cs 1
 # Career-start snapshot: the root temp written by SaveGame, and its move INTO Parsek/Saves.
 Source/Parsek/Harness/CareerStartSnapshot.cs 2
-# Rewind save capture (FlightRecorder.CaptureRewindSave, in the recorder's start-recording
-# partial): the root temp written by SaveGame, and its move INTO Parsek/Saves.
-Source/Parsek/Recording/FlightRecorder.StartRecording.cs 2
+# Rewind save capture (FlightRecorder.CaptureRewindSave and StoreRootRewindSave, in the
+# recorder's start-recording partial): the root temp written by SaveGame (deleted on a failed
+# capture and after its compressed copy is written), and the plain fallback's move INTO
+# Parsek/Saves.
+Source/Parsek/Recording/FlightRecorder.StartRecording.cs 3
+# Rewind file container: the compressed copy TryWriteCompressedFromPlain itself wrote in the
+# same call when it fails its read-back (the name was free before the write, so no save can
+# name it); the caller then takes its plain fallback.
+Source/Parsek/LogIO/RewindFileContainer.cs 1
 # Ledger baselines under Parsek/GameState.
 Source/Parsek/GameActions/GameStateStore.cs 1
 # The save-root parsek_rw_*.sfs temp copies a crashed rewind left behind (LoadExternalFiles,
@@ -57,7 +65,31 @@ Source/Parsek/LogIO/PreParsekBackup.cs 2
 Source/Parsek/Rewind/RevertInterceptor.cs 2
 # Re-Fly save-root temp quicksave.
 Source/Parsek/Rewind/RewindInvoker.cs 1
+# The private system-temp copy a compressed point quicksave is expanded into for its
+# ConfigNode.Load (LoadStoredQuicksaveNode; outside the save folder).
+Source/Parsek/Rewind/RewindPointQuicksaveReader.cs 1
+# Rewind-point authoring (TryStoreRootQuicksave): the root temp written by SaveGame, deleted
+# after its compressed copy is written into Parsek/RewindPoints.
+Source/Parsek/Rewind/RewindPointAuthor.cs 1
 # Save-root temp copies of a rewind save.
 Source/Parsek/Rewind/RewindLauncher.cs 2
 # Harness screenshot command: its own output file.
 Source/Parsek/TestCommands/ParsekTestCommandAddon.CaptureScreenshot.cs 1
+# Mission Rewatch's return point (design-mission-rewatch.md 5.2, 6.2): the marker's own
+# temp + rename and the copy / point directory under GameData/Parsek/PluginData/Rewatch
+# (4 hits), and the restore that puts a WHOLE save folder back as it was before the visit
+# (6.2: a file the marker does not list is deleted, sidecars included). Like NewGame, every
+# save that could name a deleted sidecar is the visit's own and is replaced with the folder,
+# so the collector's rule has nothing left to protect there.
+# The marker itself is written by FileIOUtils.SafeWriteConfigNode; the one File.Move here puts
+# back a marker an interrupted write left under its temp name.
+Source/Parsek/Controllers/RewatchReturnPoint.cs 5
+# Part parity sweep (automation / in-game test only): op=reset removes its own label directory
+# under <KSP root>/parsek-partparity/<label>/, and the sweep deletes its own inflight.txt there
+# (once when a stale one is resolved at step start, once after each case) and its own
+# isolate.txt there when the isolation list empties. Nothing under saves/.
+Source/Parsek/TestCommands/PartParitySweepRunner.cs 4
+# Lost switch link repair (plan-switch-link-old-saves.md 7.1): moves the backups an older build
+# wrote beside the saves into Parsek/Backups/pre-switch-link-repair (rename only, never over an
+# existing file). Nothing under Parsek/Recordings, Parsek/RewindPoints or Parsek/Saves.
+Source/Parsek/Rewind/LostSwitchLinkRepair.cs 1

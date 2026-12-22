@@ -46,6 +46,47 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The standalone half (a) of <see cref="IsOverlapRecording"/>, answered every frame without
+        /// allocating, for the map group fallback (docs/dev/design-map-lines-by-section.md 2.7, 2.8).
+        /// The map renderer asks it only when no chain-run member has a loop unit, where half (b) is
+        /// false. For a recording outside the global auto-launch queue it IS the predicate (whose
+        /// path allocates nothing there). For an auto-queue loop the predicate builds the queue as
+        /// two lists per call only to read its size and the recording's slot, so this twin counts
+        /// the queue instead; the launch cadence is the base interval times the queue size either
+        /// way. <c>MapGroupOverlapFactTests</c> holds the twin equal to the predicate.
+        /// </summary>
+        internal static bool IsStandaloneOverlapRecording(
+            Recording rec, int recIdx, IReadOnlyList<Recording> committed)
+        {
+            if (rec == null || !rec.LoopPlayback) return false;
+            if (recIdx < 0 || committed == null || !GhostPlaybackLogic.ShouldUseGlobalAutoLaunchQueue(rec))
+                return IsOverlapRecording(rec, recIdx, committed, null);
+            return IsAutoQueueOverlap(rec, recIdx, committed);
+        }
+
+        // The auto-queue branch of IsOverlapRecording (a) with the queue counted
+        // (GhostPlaybackLogic.TryResolveAutoLoopLaunchSchedule: cadence = gap * queue size, found
+        // when the recording at recIdx is itself in the queue).
+        private static bool IsAutoQueueOverlap(Recording rec, int recIdx, IReadOnlyList<Recording> committed)
+        {
+            if (!GhostPlaybackEngine.ShouldLoopPlayback(rec)) return false;
+            double duration = GhostPlaybackEngine.EffectiveLoopDuration(rec);
+            if (duration <= LoopTiming.MinLoopDurationSeconds) return false;
+            double globalInterval = ParsekSettings.Current?.autoLoopIntervalSeconds
+                                    ?? LoopTiming.DefaultLoopIntervalSeconds;
+            double interval = GhostPlaybackLogic.ResolveLoopInterval(
+                rec, globalInterval, LoopTiming.DefaultLoopIntervalSeconds, LoopTiming.MinCycleDuration);
+            if (recIdx < committed.Count && GhostPlaybackLogic.ShouldUseGlobalAutoLaunchQueue(committed[recIdx]))
+            {
+                int queued = 0;
+                for (int i = 0; i < committed.Count; i++)
+                    if (GhostPlaybackLogic.ShouldUseGlobalAutoLaunchQueue(committed[i])) queued++;
+                interval *= queued;
+            }
+            return GhostPlaybackLogic.IsOverlapLoop(interval, duration);
+        }
+
+        /// <summary>
         /// Source (b) predicate: is <paramref name="recIdx"/> a member of a looped Mission unit that
         /// SELF-OVERLAPS (span &gt; 0 &amp;&amp; OverlapCadenceSeconds &lt; span via
         /// <see cref="GhostPlaybackLogic.UnitMemberOverlaps"/>) AND this member's trimmed render window
@@ -60,12 +101,24 @@ namespace Parsek
                 return false;
             if (!loopUnits.TryGetUnitForMember(recIdx, out GhostPlaybackLogic.LoopUnit unit))
                 return false;
-            if (!GhostPlaybackLogic.UnitMemberOverlaps(unit))
-                return false;
-
             double memberStartUT = unit.MemberStartUT(recIdx, rec.StartUT);
             double memberEndUT = unit.MemberEndUT(recIdx, rec.EndUT);
-            return memberEndUT - memberStartUT > LoopTiming.MinLoopDurationSeconds;
+            return IsUnitMemberDrawnPerInstance(unit, loopUnits, memberEndUT)
+                && memberEndUT - memberStartUT > LoopTiming.MinLoopDurationSeconds;
+        }
+
+        /// <summary>
+        /// Is this unit member drawn as one copy per launch on this set's scene? Yes when the mission
+        /// overlaps itself, and in flight and the Tracking Station
+        /// (<see cref="GhostPlaybackLogic.LoopUnitSet.DrawsFallCopies"/>) when the member's predicted
+        /// fall outlasts the recorded span of a uniform unit, as the flight engine draws its mesh.
+        /// </summary>
+        private static bool IsUnitMemberDrawnPerInstance(
+            in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet loopUnits, double memberEndUT)
+        {
+            return GhostPlaybackLogic.UnitMemberOverlaps(unit)
+                || (loopUnits.DrawsFallCopies
+                    && GhostPlaybackLogic.MemberFallUsesOverlapSchedule(unit, memberEndUT));
         }
 
         /// <summary>
@@ -216,8 +269,8 @@ namespace Parsek
         ///   duration        = memberEndUT - memberStartUT
         ///   playbackStartUT = memberStartUT
         ///   scheduleStartUT = ComputeMemberOverlapScheduleStartUT(PhaseAnchorUT, SpanStartUT, memberStartUT)
-        ///   effectiveCadence= ComputeEffectiveLaunchCadence(OverlapCadenceSeconds, duration, cap)
-        ///   cycleDuration   = max(effectiveCadence, MinCycleDuration)
+        ///   effectiveCadence= MemberOverlapCycleSeconds (the engine's, the Space Center's and the watch clock's)
+        ///   cycleDuration   = effectiveCadence
         /// SPAN-CLOCK CAVEAT: the overlap path uses this RAW schedule with ComputeOverlapCyclePlaybackUT,
         /// NOT ResolveTrackingStationSampleUT / ResolveMapPresenceSampleUT (the span-clock NON-overlap
         /// path with loiter-cut / arrival-hold / re-aim remapping). The engine's overlap branch
@@ -239,11 +292,11 @@ namespace Parsek
                 return false;
             if (!loopUnits.TryGetUnitForMember(recIdx, out GhostPlaybackLogic.LoopUnit unit))
                 return false;
-            if (!GhostPlaybackLogic.UnitMemberOverlaps(unit))
-                return false;
-
             double memberStartUT = unit.MemberStartUT(recIdx, rec.StartUT);
             double memberEndUT = unit.MemberEndUT(recIdx, rec.EndUT);
+            if (!IsUnitMemberDrawnPerInstance(unit, loopUnits, memberEndUT))
+                return false;
+
             duration = memberEndUT - memberStartUT;
             if (duration <= LoopTiming.MinLoopDurationSeconds)
                 return false;
@@ -251,9 +304,9 @@ namespace Parsek
             playbackStartUT = memberStartUT;
             scheduleStartUT = GhostPlaybackLogic.ComputeMemberOverlapScheduleStartUT(
                 unit.PhaseAnchorUT, unit.SpanStartUT, memberStartUT);
-            effectiveCadence = GhostPlaybackLogic.ComputeEffectiveLaunchCadence(
-                unit.OverlapCadenceSeconds, duration, GhostPlayback.MaxOverlapGhostsPerRecording);
-            cycleDuration = Math.Max(effectiveCadence, LoopTiming.MinCycleDuration);
+            effectiveCadence = GhostPlaybackLogic.MemberOverlapCycleSeconds(
+                unit, duration, GhostPlaybackLogic.MemberHasLoopFall(unit, memberEndUT));
+            cycleDuration = effectiveCadence;
             return true;
         }
     }

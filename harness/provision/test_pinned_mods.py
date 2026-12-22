@@ -82,12 +82,14 @@ class PinnedModArtifactTests(unittest.TestCase):
     def setUp(self):
         self.pins = _load("pins.toml")
 
-    def test_modded_compat_fetches_both_pinned_zips_and_stock_minimal_none(self):
+    def test_modded_compat_fetches_every_pinned_zip_and_stock_minimal_none(self):
         mc = provlib.pinned_mod_artifacts(self.pins, _load("profiles/modded-compat.toml"))
-        self.assertEqual(["persistentrotation", "spacetuxlibrary"], [a.comp for a in mc])
+        self.assertEqual(["persistentrotation", "spacetuxlibrary", "utilityweight", "picoport"],
+                         [a.comp for a in mc])
         for a in mc:
             self.assertIsNotNone(provlib.artifact_cache_key(a.sha256), a.comp)
-            self.assertTrue(a.url.startswith("https://github.com/linuxgurugamer/"), a.url)
+            self.assertTrue(a.url.startswith(("https://github.com/linuxgurugamer/",
+                                              "https://github.com/yalov/")), a.url)
         self.assertEqual([], provlib.pinned_mod_artifacts(
             self.pins, _load("profiles/stock-minimal.toml")))
 
@@ -101,8 +103,45 @@ class PinnedModArtifactTests(unittest.TestCase):
         self.assertEqual(["PersistentRotation"], self.pins["persistentrotation"]["gamedataFolders"])
         self.assertEqual(["SpaceTuxLibrary"], self.pins["spacetuxlibrary"]["gamedataFolders"])
 
+    def test_the_mod_part_pins_carry_the_ckan_meta_digests(self):
+        # Pinned on 2026-11-26 from the one approved download of each zip, each hashing to
+        # the CKAN-meta record's sha256 (UtilityWeight-2.0.0.ckan, PicoPort-0.1.6.4.ckan).
+        self.assertEqual("868549f7c6b2a39bfa0a965879317ce0d67dd0c840e14e1d9356269dfbe8b96a",
+                         self.pins["utilityweight"]["sha256"])
+        self.assertEqual("e3f44c6c39229a16ef6a5d0a064cc45134b036dad3c1cd68502735e5939233d9",
+                         self.pins["picoport"]["sha256"])
+        self.assertEqual(["UtilityWeight"], self.pins["utilityweight"]["gamedataFolders"])
+        self.assertEqual(["SHED"], self.pins["picoport"]["gamedataFolders"])
+
+    def test_the_realchute_pin_carries_the_ckan_meta_digest(self):
+        # Pinned on 2026-12-20 from the one download of the zip, which hashed to the
+        # CKAN-meta record's sha256 (RealChute-v1.4.10.1.ckan); the whole RealChute
+        # folder is installed, Patches included (todo REALCHUTE-SUPPORT).
+        self.assertEqual("8204d2f98e2e73a9f525b4b613f211be9e329cb4a89d0259557859f1f0292070",
+                         self.pins["realchute"]["sha256"])
+        self.assertEqual(["RealChute"], self.pins["realchute"]["gamedataFolders"])
+        self.assertEqual("1.4.10.1", self.pins["realchute"]["version"])
+
+    def test_only_modded_realchute_pins_realchute(self):
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = [n for n in names
+                   if any(o.get("pin") == "realchute"
+                          for o in _load("profiles/" + n).get("optionalMods", []))]
+        self.assertEqual(["modded-realchute.toml"], holders)
+
+    def test_both_modded_profiles_pin_the_mod_parts(self):
+        for prof in ("profiles/modded-compat.toml", "profiles/modded-restock.toml",
+                     "profiles/modded-realchute.toml"):
+            opts = {o["name"]: o for o in _load(prof)["optionalMods"]}
+            self.assertEqual("utilityweight", opts["UtilityWeight"]["pin"], prof)
+            self.assertEqual("picoport", opts["PicoPort"]["pin"], prof)
+            self.assertTrue(opts["UtilityWeight"]["required"], prof)
+            self.assertTrue(opts["PicoPort"]["required"], prof)
+
     def test_every_profile_pin_resolves_to_a_valid_table(self):
-        for name in ("modded-compat.toml", "stock-minimal.toml", "stock-tree.toml"):
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        self.assertIn("modded-restock.toml", names)
+        for name in names:
             for opt_name, key in provlib.profile_pinned_mods(_load("profiles/" + name)):
                 self.assertIsNone(provlib.validate_pinned_mod_pin(key, self.pins.get(key)),
                                   "%s: %s -> %s" % (name, opt_name, key))
@@ -129,7 +168,7 @@ class PinnedModArtifactTests(unittest.TestCase):
     def test_the_action_plan_names_the_pinned_install_only_where_declared(self):
         mc = provlib.build_action_plan(self.pins, _load("profiles/modded-compat.toml"))
         pinned = [a.detail for a in mc if "pinned optional mod" in a.detail]
-        self.assertEqual(2, len(pinned))
+        self.assertEqual(4, len(pinned))
         self.assertTrue(any("GameData/PersistentRotation" in d for d in pinned))
         sm = provlib.build_action_plan(self.pins, _load("profiles/stock-minimal.toml"))
         self.assertFalse(any("pinned optional mod" in a.detail for a in sm))

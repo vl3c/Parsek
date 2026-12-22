@@ -365,7 +365,11 @@ namespace Parsek.Tests
 
             Assert.True(GroupHierarchyStore.TryGetGroupParent("Kerbal X / Debris", out var parent));
             Assert.Equal("Kerbal X", parent);
-            Assert.NotNull(node.GetNode("GROUP_HIERARCHY"));
+            ConfigNode folders = node.GetNode(GroupHierarchyStore.FoldersNodeName);
+            Assert.NotNull(folders);
+            Assert.Null(node.GetNode("GROUP_HIERARCHY"));
+            Assert.Contains(folders.GetNodes(GroupHierarchyStore.FolderNodeName),
+                f => f.GetValue("name") == "Kerbal X / Debris" && !string.IsNullOrEmpty(f.GetValue("parent")));
             Assert.Contains(logLines, l =>
                 l.Contains("[GroupHierarchy]")
                 && l.Contains("Skipping group hierarchy prune reason=save while Re-Fly session is active"));

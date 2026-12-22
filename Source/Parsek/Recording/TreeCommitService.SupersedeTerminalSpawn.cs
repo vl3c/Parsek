@@ -11,6 +11,10 @@ namespace Parsek
         /// materialized from another recording, the older recording is an intermediate
         /// endpoint. Its ghost should still play, but its terminal real-vessel spawn
         /// must be suppressed so the later continuation owns the final vessel spawn.
+        /// A recording is never superseded by one of its own ancestors in the tree
+        /// (<see cref="IsTreeAncestorOf"/>): an ancestor ends where its descendants start,
+        /// so it never carries the ship past them. Marks of that kind a save already holds
+        /// are cleared first (<see cref="ClearAncestorTerminalSpawnSupersedeMarks"/>).
         /// </summary>
         internal static int MarkSupersededTerminalSpawnsForContinuedSources(
             RecordingTree tree,
@@ -20,9 +24,15 @@ namespace Parsek
                 return 0;
             if (RecordingStore.CommittedRecordings == null || RecordingStore.CommittedRecordings.Count == 0)
                 return 0;
+            ClearAncestorTerminalSpawnSupersedeMarks(tree, RecordingStore.CommittedRecordings, logContext);
 
             double treeStartUT = GetTreeStartUT(tree);
-            int marked = 0;
+            if (double.IsNaN(treeStartUT))
+                ParsekLog.Verbose("RecordingStore",
+                    $"{logContext ?? "MarkSupersededTerminalSpawns"}: tree '{tree.Id ?? "<no-id>"}' " +
+                    "has no recording with a start; only the spawned-pid match can mark a " +
+                    "terminal spawn superseded");
+            int marked = 0, refusedAncestor = 0;
             foreach (Recording continued in tree.Recordings.Values)
             {
                 if (continued == null || continued.VesselPersistentId == 0)
@@ -45,9 +55,16 @@ namespace Parsek
                             treeStartUT,
                             out string matchReason))
                         continue;
+                    if (IsTreeAncestorOf(tree, continued.RecordingId, prior.RecordingId))
+                    {
+                        refusedAncestor++;
+                        continue;
+                    }
 
+                    // .sfs metadata only (written by every OnSave): not FilesDirty, which
+                    // would rewrite the sidecars and advance the epoch a supply route built
+                    // from this recording compares (todo ROUTE-SOURCE-EPOCH-ON-METADATA-REWRITE).
                     prior.TerminalSpawnSupersededByRecordingId = continued.RecordingId;
-                    prior.FilesDirty = true;
                     marked++;
                     ParsekLog.Info("RecordingStore",
                         string.Format(CultureInfo.InvariantCulture,
@@ -62,9 +79,116 @@ namespace Parsek
                 }
             }
 
+            if (refusedAncestor > 0)
+                ParsekLog.Verbose("RecordingStore",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "{0}: tree '{1}' refused {2} terminal spawn supersede mark(s) whose continuation is " +
+                        "an ancestor of the recording (it ends where the recording's own line starts)",
+                        logContext ?? "MarkSupersededTerminalSpawns", tree.Id ?? "<no-id>", refusedAncestor));
             if (marked > 0)
                 RecordingStore.BumpStateVersion();
             return marked;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="ancestorId"/> is an ancestor of <paramref name="descendantId"/> in
+        /// <paramref name="tree"/>: reached walking up from the descendant through the branch point
+        /// each recording starts at (its <see cref="BranchPoint.ParentRecordingIds"/>) and through the
+        /// earlier pieces of its own chain (same <see cref="Recording.ChainId"/> and branch, a lower
+        /// index). False when either id is missing from the tree or both are the same. Pure.
+        /// </summary>
+        internal static bool IsTreeAncestorOf(RecordingTree tree, string ancestorId, string descendantId)
+        {
+            if (tree?.Recordings == null || string.IsNullOrEmpty(ancestorId) || string.IsNullOrEmpty(descendantId)
+                || string.Equals(ancestorId, descendantId, StringComparison.Ordinal)
+                || !tree.Recordings.ContainsKey(ancestorId)
+                || !tree.Recordings.TryGetValue(descendantId, out Recording start) || start == null)
+                return false;
+            var visited = new HashSet<string>(StringComparer.Ordinal) { descendantId };
+            var queue = new Queue<Recording>();
+            queue.Enqueue(start);
+            while (queue.Count > 0)
+            {
+                Recording r = queue.Dequeue();
+                if (!string.IsNullOrEmpty(r.ParentBranchPointId) && tree.BranchPoints != null)
+                {
+                    for (int b = 0; b < tree.BranchPoints.Count; b++)
+                    {
+                        BranchPoint bp = tree.BranchPoints[b];
+                        if (bp == null || bp.ParentRecordingIds == null
+                            || !string.Equals(bp.Id, r.ParentBranchPointId, StringComparison.Ordinal))
+                            continue;
+                        for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
+                        {
+                            string pid = bp.ParentRecordingIds[p];
+                            if (string.Equals(pid, ancestorId, StringComparison.Ordinal))
+                                return true;
+                            if (!string.IsNullOrEmpty(pid) && visited.Add(pid)
+                                && tree.Recordings.TryGetValue(pid, out Recording parent) && parent != null)
+                                queue.Enqueue(parent);
+                        }
+                    }
+                }
+                if (string.IsNullOrEmpty(r.ChainId))
+                    continue;
+                foreach (Recording o in tree.Recordings.Values)
+                {
+                    if (o == null || ReferenceEquals(o, r) || string.IsNullOrEmpty(o.RecordingId)
+                        || !string.Equals(o.ChainId, r.ChainId, StringComparison.Ordinal)
+                        || o.ChainBranch != r.ChainBranch || o.ChainIndex >= r.ChainIndex)
+                        continue;
+                    if (string.Equals(o.RecordingId, ancestorId, StringComparison.Ordinal))
+                        return true;
+                    if (visited.Add(o.RecordingId))
+                        queue.Enqueue(o);
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Clears every terminal spawn supersede mark (<see cref="Recording.TerminalSpawnSupersededByRecordingId"/>)
+        /// that names an ancestor of the marked recording in <paramref name="tree"/>
+        /// (<see cref="IsTreeAncestorOf"/>), the mark <see cref="MarkSupersededTerminalSpawnsForContinuedSources"/>
+        /// never writes: an ancestor whose predicted ending outlived its continuation (todo
+        /// PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE) marked its own descendants, which then never
+        /// spawn their ship again. Checks the tree's recordings and, when given, the instances in
+        /// <paramref name="alsoCheck"/> that carry an id of the tree (the committed copies a commit
+        /// replaces). A mark is .sfs metadata, not recording content. One Info line per cleared mark.
+        /// Returns how many were cleared.
+        /// </summary>
+        internal static int ClearAncestorTerminalSpawnSupersedeMarks(
+            RecordingTree tree, IReadOnlyList<Recording> alsoCheck, string logContext)
+        {
+            if (tree?.Recordings == null || tree.Recordings.Count == 0)
+                return 0;
+            var candidates = new List<Recording>(tree.Recordings.Values);
+            if (alsoCheck != null)
+                for (int i = 0; i < alsoCheck.Count; i++)
+                {
+                    Recording r = alsoCheck[i];
+                    if (r != null && !string.IsNullOrEmpty(r.RecordingId)
+                        && tree.Recordings.TryGetValue(r.RecordingId, out Recording own) && !ReferenceEquals(own, r))
+                        candidates.Add(r);
+                }
+            int cleared = 0;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                Recording rec = candidates[i];
+                if (rec == null || string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
+                    || !IsTreeAncestorOf(tree, rec.TerminalSpawnSupersededByRecordingId, rec.RecordingId))
+                    continue;
+                string by = rec.TerminalSpawnSupersededByRecordingId;
+                rec.TerminalSpawnSupersededByRecordingId = null;
+                cleared++;
+                ParsekLog.Info("RecordingStore",
+                    $"{logContext ?? "ClearAncestorTerminalSpawnSupersedeMarks"}: terminal spawn of recording " +
+                    $"'{rec.RecordingId}' vessel='{rec.VesselName ?? "<unnamed>"}' is no longer superseded by " +
+                    $"'{by}' (tree '{tree.Id ?? "<no-id>"}'): that recording is its own ancestor");
+            }
+            if (cleared > 0)
+                RecordingStore.BumpStateVersion();
+            return cleared;
         }
 
         internal static int MarkSupersededTerminalSpawnsForCommittedContinuations(
@@ -145,7 +269,7 @@ namespace Parsek
                 prior.TerminalSpawnSupersededByRecordingId = mergedContinuationRecordingId;
                 prior.VesselSpawned = false;
                 prior.SpawnedVesselPersistentId = 0;
-                prior.FilesDirty = true;
+                // .sfs metadata only, so not FilesDirty (see the continuation mark above).
                 marked++;
                 ParsekLog.Info("RecordingStore",
                     string.Format(CultureInfo.InvariantCulture,
@@ -335,6 +459,148 @@ namespace Parsek
 
         internal const double LaterSpawnOwnerEndToleranceSeconds = 1e-3;
 
+        /// <summary>
+        /// Owner ruling Q1b at a dock, a claw grab or a boarding with a vessel of an EARLIER
+        /// committed mission: joining an abandoned vessel whose committed recording kept a
+        /// predicted ending counts as flying it again. For each Dock / Board branch point of
+        /// <paramref name="tree"/> whose partner stamp (<c>TargetVesselPersistentId</c> +
+        /// <c>TargetVesselGuid</c>) names exactly one committed vessel-line end of another tree
+        /// that still carries a predicted ending and whose real data ends at or before the
+        /// merge, the prediction is dropped at the merge UT (coast kept to the merge when the
+        /// merged vessel's orbit, captured at the merge, shows it stayed on the predicted
+        /// conic), the recording ends Docked / Boarded at the merge, and its crew rows are
+        /// re-derived (the predicted crash had killed them, owner ruling Q6c; they now live on
+        /// the combined ship). Runs at the commit, not at the merge: a Discard of the flight, or
+        /// a revert that puts the vessel back on its fall, leaves the committed mission as it
+        /// was. Returns how many partner recordings it took over.
+        /// </summary>
+        internal static int TakeOverPredictedEndingsOfMergePartners(
+            RecordingTree tree, string logContext = "CommitTree")
+        {
+            if (tree?.BranchPoints == null || tree.BranchPoints.Count == 0)
+                return 0;
+            if (RecordingStore.CommittedRecordings == null || RecordingStore.CommittedRecordings.Count == 0)
+                return 0;
+
+            int taken = 0;
+            for (int b = 0; b < tree.BranchPoints.Count; b++)
+            {
+                BranchPoint bp = tree.BranchPoints[b];
+                if (bp == null || (bp.Type != BranchPointType.Dock && bp.Type != BranchPointType.Board))
+                    continue;
+                if (bp.TargetVesselPersistentId == 0u || double.IsNaN(bp.UT) || double.IsInfinity(bp.UT))
+                    continue;
+
+                Recording partner = FindCommittedPredictedMergePartner(tree, bp, out int candidates);
+                if (partner == null)
+                {
+                    if (candidates > 1)
+                        ParsekLog.Info("RecordingStore",
+                            string.Format(CultureInfo.InvariantCulture,
+                                "{0}: merge partner of bp={1} pid={2} ambiguous ({3} committed predicted " +
+                                "endings match), none taken over",
+                                logContext ?? "CommitTree", bp.Id ?? "(null)", bp.TargetVesselPersistentId, candidates));
+                    continue;
+                }
+
+                TerminalState? previousTerminal = partner.TerminalStateValue;
+                bool previousPredicted = partner.TerminalPredicted;
+                TakeoverCoastEvidence? coast = null;
+                if (tree.MergePartnerCoastEvidence != null && bp.Id != null
+                    && tree.MergePartnerCoastEvidence.TryGetValue(bp.Id, out TakeoverCoastEvidence captured))
+                    coast = captured;
+
+                PredictedEndingDropResult drop = PredictedEndingTakeover.DropPredictedEndingForTakeover(
+                    partner, bp.UT, "MergePartner." + bp.Type, coast);
+                if (!drop.TerminalCleared)
+                    continue;
+
+                TerminalState mergedEnding = bp.Type == BranchPointType.Dock
+                    ? TerminalState.Docked : TerminalState.Boarded;
+                if (!PredictedEndingTakeover.TryGetLastRealUT(partner, out double lastRealUT)
+                    || bp.UT > lastRealUT)
+                    partner.ExplicitEndUT = bp.UT;
+                partner.StampTerminalState(mergedEnding, (logContext ?? "CommitTree") + ".MergePartner");
+                partner.MarkFilesDirty();
+                int crewRows = LedgerOrchestrator.RefreshTakenOverMergePartnerCrewRows(
+                    partner, previousTerminal, previousPredicted, (logContext ?? "CommitTree") + ".MergePartner");
+                taken++;
+                ParsekLog.Info("RecordingStore",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "{0}: merge partner's predicted ending taken over: partner='{1}' vessel='{2}' " +
+                        "tree={3} by bp={4} type={5} in tree={6} ut={7} previousTerminal={8} " +
+                        "previousPredicted={9} terminal={10} coast={11} crewRows={12} (owner ruling Q1b)",
+                        logContext ?? "CommitTree",
+                        partner.RecordingId,
+                        partner.VesselName ?? "",
+                        partner.TreeId ?? "(null)",
+                        bp.Id ?? "(null)",
+                        bp.Type,
+                        tree.Id ?? "(null)",
+                        bp.UT.ToString("F3", CultureInfo.InvariantCulture),
+                        previousTerminal.HasValue ? previousTerminal.Value.ToString() : "null",
+                        previousPredicted ? "true" : "false",
+                        mergedEnding,
+                        drop.CoastKeptToTakeover ? "kept-to-merge" : (drop.Reason ?? "cut"),
+                        crewRows));
+            }
+
+            if (taken > 0)
+                RecordingStore.BumpStateVersion();
+            return taken;
+        }
+
+        /// <summary>
+        /// The committed recording <see cref="TakeOverPredictedEndingsOfMergePartners"/> takes
+        /// over for <paramref name="bp"/>: a recording of another tree that is the partner's
+        /// launch or its Parsek spawn (<see cref="VesselLaunchIdentity.CandidateMatchesRecording"/>),
+        /// ends its vessel line (no child branch point), still carries a predicted ending, and
+        /// whose real data ends at or before the merge. Null unless exactly one matches
+        /// (<paramref name="candidates"/> counts them). Read-only.
+        /// </summary>
+        internal static Recording FindCommittedPredictedMergePartner(
+            RecordingTree tree, BranchPoint bp, out int candidates)
+        {
+            candidates = 0;
+            if (tree == null || bp == null || bp.TargetVesselPersistentId == 0u)
+                return null;
+            Recording found = null;
+            for (int i = 0; i < RecordingStore.CommittedRecordings.Count; i++)
+            {
+                Recording rec = RecordingStore.CommittedRecordings[i];
+                if (rec == null || string.IsNullOrEmpty(rec.RecordingId))
+                    continue;
+                if (string.Equals(rec.TreeId, tree.Id, StringComparison.Ordinal))
+                    continue;
+                if (tree.Recordings != null && tree.Recordings.ContainsKey(rec.RecordingId))
+                    continue;
+                if (!string.IsNullOrEmpty(rec.ChildBranchPointId))
+                    continue;
+                // Version 4 (design 5.4): an old tip a later flight extended keeps its terminal
+                // fields as commit evidence, not an ending; read as a chain middle, never taken over.
+                if (SplitRuleV4.IsLinkedOldTip(rec, RecordingStore.CommittedRecordings))
+                    continue;
+                if (!VesselLaunchIdentity.CandidateMatchesRecording(
+                        rec, bp.TargetVesselPersistentId, bp.TargetVesselGuid, matchSource: true, matchSpawn: true))
+                    continue;
+                if (!PredictedEndingTakeover.HasPredictedEnding(rec))
+                    continue;
+                if (PredictedEndingTakeover.TryGetLastRealUT(rec, out double lastRealUT)
+                    && lastRealUT > bp.UT + PredictedEndingTakeover.PredictedTerminalUTToleranceSeconds)
+                    continue;
+                candidates++;
+                found = rec;
+            }
+            return candidates == 1 ? found : null;
+        }
+
+        /// <summary>
+        /// The earliest start of any recording in the tree that has a start at all: trajectory
+        /// bounds or an explicit start. A recording with neither reads <c>StartUT</c> 0.0, which
+        /// is not a start and would pull the tree to UT 0, so it is skipped. NaN when no
+        /// recording has a start; the contiguity branch of
+        /// <see cref="ShouldMarkSupersededTerminalSpawn"/> then refuses.
+        /// </summary>
         internal static double GetTreeStartUT(RecordingTree tree)
         {
             if (tree == null || tree.Recordings == null || tree.Recordings.Count == 0)
@@ -344,6 +610,9 @@ namespace Parsek
             foreach (Recording rec in tree.Recordings.Values)
             {
                 if (rec == null)
+                    continue;
+                if (!rec.TryGetActualTrajectoryBounds(out _, out _)
+                    && double.IsNaN(rec.ExplicitStartUT))
                     continue;
                 double startUT = rec.StartUT;
                 if (startUT < min)

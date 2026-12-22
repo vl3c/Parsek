@@ -7,8 +7,9 @@ namespace Parsek.Tests
     /// <summary>
     /// The predicted-continuation-tail render contract outside the polyline builder
     /// (see <c>docs/dev/design-map-ts-render-architecture.md</c>, "Predicted continuation
-    /// tails on the map"). Four families, each closing a measured gap from the
-    /// 2026-09-08 re-fly forensics:
+    /// tails on the map"). Three families, each closing a measured gap from the
+    /// 2026-09-08 re-fly forensics (the flight-map marker's RELATIVE-frame dispatch moved to
+    /// <c>GhostMapPlacementResolverTests</c>):
     /// <list type="bullet">
     /// <item>the pure conic-radius / span-above-surface math the ownership split rests on;</item>
     /// <item>defect (B): map presence resolving its SEGMENT LOOKUP through the chain's
@@ -16,8 +17,7 @@ namespace Parsek.Tests
     /// chain in <see cref="RecordingStore"/>;</item>
     /// <item><see cref="TrajectoryMath.TryGetOrbitWindowForMapDisplay"/>, which had ZERO
     /// xUnit coverage and whose merge behaviour across the recorded/predicted boundary
-    /// is a deliberate asymmetry worth pinning;</item>
-    /// <item>the flight-map marker's RELATIVE-frame dispatch.</item>
+    /// is a deliberate asymmetry worth pinning.</item>
     /// </list>
     /// Fixture elements are the measured ones from the session's TIP sidecar (Kerbin,
     /// radius 600000, GM 3.5316e12, sma 865777.71214532177, ecc 0.31755526014312058).
@@ -496,121 +496,103 @@ namespace Parsek.Tests
         }
 
         // =====================================================================
-        // 2b. PREDICTED-TAIL-CHAIN-HEAD-HOLDS-MAP-PRESENCE: a member that borrows its tip's
-        // orbit also takes the tip's ending, so a split crash flight matches an unsplit one.
+        // 2b. Map icons step 9 (MAP-ICON-GROUND-ENDINGS) flipped the PREDICTED-TAIL-CHAIN-HEAD-
+        // HOLDS-MAP-PRESENCE ruling of 2026-11-07: no member borrows its tip's ending any more.
+        // That borrow made a crash flight's HEAD proto-less to match the unsplit crash flight,
+        // which had no map vessel at all; since step 9 the unsplit crash flight keeps one for its
+        // life, so the HEAD keeps its own ending and its own map vessel, and one vessel per chain
+        // comes from the chain owner rule instead (ChainSplitParityTests).
         // =====================================================================
 
-        private static GhostMapPresence.MapPresenceChainTipTerminalResolver StubTip(
-            string id, TerminalState? terminal, Action onConsulted = null)
-        {
-            return (IPlaybackTrajectory traj, out string tipId, out TerminalState? tipTerminal) =>
-            {
-                onConsulted?.Invoke();
-                tipId = id;
-                tipTerminal = terminal;
-                return true;
-            };
-        }
-
         [Fact]
-        public void EligibilityTerminal_HeadWithoutSegments_TakesTheCrashTipsEnding()
+        public void PresenceTerminal_HeadWithoutSegments_KeepsItsOwnEnding_NoBorrowFromACrashTip()
         {
-            var head = ChainMember("rec_head", "chain_x", 0);
-            TerminalState? terminal = GhostMapPresence.ResolveMapPresenceEligibilityTerminal(
-                head, StubTip("rec_tip", TerminalState.Destroyed), out string tipId);
+            // Flipped (was EligibilityTerminal_HeadWithoutSegments_TakesTheCrashTipsEnding): the
+            // HEAD of a crash chain reads its own (open) ending and passes the presence gate.
+            RegisterSplitChain(out Recording head, out Recording tip);
+            tip.TerminalStateValue = TerminalState.Destroyed;
 
-            Assert.Equal(TerminalState.Destroyed, terminal);
-            Assert.Equal("rec_tip", tipId);
-            Assert.False(GhostMapPresence.IsTerminalStateEligibleForMapPresence(terminal));
-        }
-
-        [Theory]
-        [InlineData(TerminalState.Orbiting)]
-        [InlineData(TerminalState.SubOrbital)]
-        [InlineData(TerminalState.Docked)]
-        public void EligibilityTerminal_HeadWithoutSegments_EligibleTipKeepsTheHeadsOwn(
-            TerminalState tipTerminal)
-        {
-            var head = ChainMember("rec_head", "chain_x", 0);
-            TerminalState? terminal = GhostMapPresence.ResolveMapPresenceEligibilityTerminal(
-                head, StubTip("rec_tip", tipTerminal), out string tipId);
+            TerminalState? terminal = GhostMapPresence.ResolveGhostProtoPresenceTerminal(head);
 
             Assert.Null(terminal);
-            Assert.Null(tipId);
+            Assert.True(GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(terminal));
+            Assert.True(GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(
+                GhostMapPresence.ResolveGhostProtoPresenceTerminal(tip)));
         }
 
         [Fact]
-        public void EligibilityTerminal_MemberWithItsOwnSegments_NeverConsultsTheTip()
+        public void PresenceTerminal_OwnLandedEnding_NowPassesTheGate()
         {
-            // A middle member with an orbit of its own (days in orbit before a fatal reentry)
-            // keeps its own map vessel: same additive condition as the segment lender.
-            var middle = ChainMember("rec_mid", "chain_x", 1);
-            middle.OrbitSegments.Add(TailSegment(CoastStartUT, AtmosphereEntryUT, predicted: false));
-            bool consulted = false;
-
-            TerminalState? terminal = GhostMapPresence.ResolveMapPresenceEligibilityTerminal(
-                middle, StubTip("rec_tip", TerminalState.Destroyed, () => consulted = true),
-                out string tipId);
-
-            Assert.False(consulted);
-            Assert.Null(terminal);
-            Assert.Null(tipId);
-        }
-
-        [Fact]
-        public void EligibilityTerminal_OwnIneligibleTerminal_StaysRefused()
-        {
+            // Flipped (was EligibilityTerminal_OwnIneligibleTerminal_StaysRefused): a Landed
+            // recording keeps a map vessel for its life (its stock icon rides the descent and the
+            // touchdown pose) instead of logging "skipped ghost map ... Landed".
             var rec = ChainMember("rec_a", "chain_x", 0);
             rec.TerminalStateValue = TerminalState.Landed;
-            bool consulted = false;
 
-            TerminalState? terminal = GhostMapPresence.ResolveMapPresenceEligibilityTerminal(
-                rec, StubTip("rec_tip", TerminalState.Orbiting, () => consulted = true), out _);
+            TerminalState? terminal = GhostMapPresence.ResolveGhostProtoPresenceTerminal(rec);
 
-            Assert.False(consulted);
             Assert.Equal(TerminalState.Landed, terminal);
+            Assert.True(GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(terminal));
         }
 
         [Fact]
-        public void EligibilityTerminal_NoTipToBorrow_KeepsTheOwnTerminal()
+        public void MapPresenceGhostSource_HeadOfACrashChain_OnTheCoast_BorrowsTheCoastAgain()
         {
-            var rec = ChainMember("rec_a", "chain_x", 0);
-            TerminalState? terminal = GhostMapPresence.ResolveMapPresenceEligibilityTerminal(
-                rec,
-                (IPlaybackTrajectory traj, out string tipId, out TerminalState? tipTerminal) =>
-                {
-                    tipId = null;
-                    tipTerminal = TerminalState.Destroyed;
-                    return false;
-                },
-                out string reported);
-
-            Assert.Null(terminal);
-            Assert.Null(reported);
-        }
-
-        [Fact]
-        public void MapPresenceGhostSource_HeadOfACrashChain_IsRefusedOnTheCoast()
-        {
-            // The measured shape with the TIP carrying the crash: the HEAD used to resolve a
-            // Segment source from the TIP's coast down to impact (the Tracking Station drew a stock
-            // vessel the unsplit flight never gets). It is now refused like the TIP itself.
+            // Flipped (was MapPresenceGhostSource_HeadOfACrashChain_IsRefusedOnTheCoast): the
+            // pure resolver gives the HEAD the TIP's coast past its own end, exactly as for an
+            // orbit chain. Whether that HEAD may hold a map vessel there is the chain owner rule's
+            // answer, not the ending's: see the next cell.
             RegisterSplitChain(out Recording head, out Recording tip);
             tip.TerminalStateValue = TerminalState.Destroyed;
 
             int cachedIndex = -1;
             TrackingStationGhostSourceForTest source = Resolve(head, 1500.0, ref cachedIndex,
-                out _, out string skipReason);
+                out OrbitSegment segment, out string skipReason);
 
-            Assert.Equal(TrackingStationGhostSourceForTest.Other, source);
-            Assert.Equal("terminal-Destroyed", skipReason);
+            Assert.Equal(TrackingStationGhostSourceForTest.Segment, source);
+            Assert.Equal(TailSma, segment.semiMajorAxis, 3);
+            Assert.Null(skipReason);
         }
 
         [Fact]
-        public void MapPresenceGhostSource_HeadOfACrashChain_InsideItsOwnSpan_IsRefusedToo()
+        public void LiveTrackingStationSource_HeadOfAChain_PastItsEnd_LeavesTheVesselToTheTip()
         {
-            // The flight-view flash: at the HEAD's own last points above the atmosphere it took
-            // the state-vector path and seeded an ellipse the vessel never flew.
+            // The chain owner rule (map icons step 9): the live Tracking Station resolve refuses a
+            // chain member past its own end once a later member took the vessel over, so the HEAD
+            // never shows a second icon on the TIP's coast; the TIP's own vessel shows the ship.
+            RegisterSplitChain(out Recording head, out Recording tip);
+            tip.TerminalStateValue = TerminalState.Destroyed;
+            // Two pieces of one flight share the launch (the takeover lookup's identity).
+            head.VesselPersistentId = 424242u;
+            tip.VesselPersistentId = 424242u;
+            GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid => false);
+            try
+            {
+                GhostMapPresence.TrackingStationGhostSource headSource =
+                    GhostMapPresence.ResolveTrackingStationPlacedSource(
+                        0, head, null, 1500.0, 1500.0, GhostPlaybackLogic.LoopUnitSet.Empty, "test",
+                        out _, out _, out string headReason);
+                GhostMapPresence.TrackingStationGhostSource tipSource =
+                    GhostMapPresence.ResolveTrackingStationPlacedSource(
+                        1, tip, null, 1500.0, 1500.0, GhostPlaybackLogic.LoopUnitSet.Empty, "test",
+                        out _, out _, out _);
+
+                Assert.Equal(GhostMapPresence.TrackingStationGhostSource.None, headSource);
+                Assert.Equal(GhostMapPresence.TrackingStationGhostSkipChainContinued, headReason);
+                Assert.Equal(GhostMapPresence.TrackingStationGhostSource.Segment, tipSource);
+            }
+            finally
+            {
+                GhostPlaybackLogic.SetVesselExistsOverrideForTesting(null);
+            }
+        }
+
+        [Fact]
+        public void MapPresenceGhostSource_HeadOfACrashChain_InsideItsOwnSpan_TakesItsOwnStateVector()
+        {
+            // Flipped (was MapPresenceGhostSource_HeadOfACrashChain_InsideItsOwnSpan_IsRefusedToo):
+            // inside its own span the HEAD of a crash chain resolves like the HEAD of an orbit
+            // chain; the step 7 line rule keeps a suborbital seed's stock line off.
             RegisterSplitChain(out Recording head, out Recording tip);
             tip.TerminalStateValue = TerminalState.Destroyed;
 
@@ -618,8 +600,8 @@ namespace Parsek.Tests
             TrackingStationGhostSourceForTest source = Resolve(head, 150.0, ref cachedIndex,
                 out _, out string skipReason);
 
-            Assert.Equal(TrackingStationGhostSourceForTest.Other, source);
-            Assert.Equal("terminal-Destroyed", skipReason);
+            Assert.Equal(TrackingStationGhostSourceForTest.StateVector, source);
+            Assert.Null(skipReason);
         }
 
         [Fact]
@@ -885,89 +867,6 @@ namespace Parsek.Tests
             };
             Assert.False(TrajectoryMath.TryGetOrbitWindowForMapDisplay(
                 segments, 100.0, out _, out _, out _, out _, out _, out _));
-        }
-
-        // =====================================================================
-        // 4. The flight-map marker's RELATIVE-frame dispatch
-        // =====================================================================
-
-        private static TrackSection Section(
-            double startUT, double endUT, ReferenceFrame frame,
-            List<TrajectoryPoint> bodyFixed = null)
-        {
-            return new TrackSection
-            {
-                environment = SegmentEnvironment.ExoBallistic,
-                referenceFrame = frame,
-                source = TrackSectionSource.Active,
-                startUT = startUT,
-                endUT = endUT,
-                frames = new List<TrajectoryPoint>(),
-                checkpoints = new List<OrbitSegment>(),
-                bodyFixedFrames = bodyFixed,
-                sampleRateHz = 10f
-            };
-        }
-
-        [Fact]
-        public void MapMarkerFrameSource_RelativeWithoutBodyFixed_Refuses()
-        {
-            // The CLAUDE.md footgun: in a Relative section latitude/longitude/altitude are
-            // anchor-local METRE offsets, so reading them geographically puts the marker inside
-            // the planet. There is nothing to fall back to, so the read must refuse.
-            var sections = new List<TrackSection>
-            {
-                Section(0.0, 100.0, ReferenceFrame.Absolute),
-                Section(100.0, 200.0, ReferenceFrame.Relative)
-            };
-
-            var source = ParsekFlightMapMarkers.ResolveMapMarkerFrameSource(
-                sections, 150.0, out List<TrajectoryPoint> resolved);
-
-            Assert.Equal(ParsekFlightMapMarkers.MapMarkerFrameSource.RelativeUnresolved, source);
-            Assert.Null(resolved);
-        }
-
-        [Fact]
-        public void MapMarkerFrameSource_RelativeWithBodyFixedShadow_UsesTheShadow()
-        {
-            var shadow = new List<TrajectoryPoint> { Point(100.0, 1000.0), Point(200.0, 2000.0) };
-            var sections = new List<TrackSection>
-            {
-                Section(100.0, 200.0, ReferenceFrame.Relative, shadow)
-            };
-
-            var source = ParsekFlightMapMarkers.ResolveMapMarkerFrameSource(
-                sections, 150.0, out List<TrajectoryPoint> resolved);
-
-            Assert.Equal(ParsekFlightMapMarkers.MapMarkerFrameSource.SectionBodyFixedFrames, source);
-            Assert.Same(shadow, resolved);
-        }
-
-        [Fact]
-        public void MapMarkerFrameSource_AbsoluteAndOutOfSection_KeepTheFlatPointsPath()
-        {
-            // The whole existing population: an Absolute recording, and a UT outside every
-            // section, must read exactly as before.
-            var sections = new List<TrackSection>
-            {
-                Section(0.0, 100.0, ReferenceFrame.Absolute)
-            };
-
-            Assert.Equal(
-                ParsekFlightMapMarkers.MapMarkerFrameSource.FlatPoints,
-                ParsekFlightMapMarkers.ResolveMapMarkerFrameSource(sections, 50.0, out List<TrajectoryPoint> a));
-            Assert.Null(a);
-
-            Assert.Equal(
-                ParsekFlightMapMarkers.MapMarkerFrameSource.FlatPoints,
-                ParsekFlightMapMarkers.ResolveMapMarkerFrameSource(sections, 500.0, out List<TrajectoryPoint> b));
-            Assert.Null(b);
-
-            Assert.Equal(
-                ParsekFlightMapMarkers.MapMarkerFrameSource.FlatPoints,
-                ParsekFlightMapMarkers.ResolveMapMarkerFrameSource(null, 50.0, out List<TrajectoryPoint> c));
-            Assert.Null(c);
         }
     }
 }

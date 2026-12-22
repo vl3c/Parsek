@@ -311,6 +311,8 @@ namespace Parsek.Tests
             Assert.Contains("double coldLoadedSaveUT = ReadLoadedFlightStateUTRaw();", flat);
             Assert.Contains("double reconcileUT = coldClockUT;", flat);
             Assert.Contains("LedgerOrchestrator.OnKspLoad( validIds, reconcileUT,", flat);
+            // The boot load's walk cuts at the save's own clock (REPUTATION-UNCUT-WALK-WRITES-FUTURE).
+            Assert.Contains("loadedSaveUT: coldLoadedSaveUT);", flat);
             Assert.Contains("double reconcileUtForLoops = coldClockUT;", flat);
             Assert.Contains("double loadUT = coldClockUT;", flat);
             Assert.Contains("double currentUT = coldClockUT;", flat);
@@ -398,6 +400,24 @@ namespace Parsek.Tests
             Assert.Contains(SourceScanText.IfConditions(body),
                 c => Collapse(c).Contains("refinedLoadKind == LoadKind.DiscardReFly"));
             Assert.Contains("ApplyDiscardReFlyVesselHolds(recordings, KerbalsModule.ReadLoadedSaveUT())", Collapse(body));
+        }
+
+        // catches: dropping the in-session restore of the persisted spawn-death count. The
+        // tree-mutable-state reset zeroes the count; without the restore an in-session load
+        // re-arms a recording whose spawn kept dying, so the 3-cycle cap never binds
+        // (SPAWNED-VESSEL-TERMINATED-RESPAWNS).
+        [Fact]
+        public void InSessionLoadRestoresTheSpawnDeathCountAfterTheReset()
+        {
+            string body = PreparedMethodBody(ScenarioPath, "public override void OnLoad(ConfigNode node)");
+            Assert.Equal(1, Occurrences(body, "RestorePersistedSpawnDeathCount("));
+            int reset = IndexOrFail(body, "ResetTreeRecordingMutableStateForLoad(recordings);");
+            int pid = IndexOrFail(body, "recordings[i].SpawnedVesselPersistentId = savedPid;");
+            int restore = IndexOrFail(body, "RestorePersistedSpawnDeathCount(recordings[i], savedTreeRecNode);");
+            int abandon = IndexOrFail(body, "RestorePersistedTerminalAbandon(");
+            Assert.True(reset < pid && pid < restore && restore < abandon,
+                "load-reconcile gate: the in-session restore loop must put the persisted spawn-death "
+                + "count back after the tree-mutable-state reset, beside the spawned-pid restore");
         }
 
         [Fact]
@@ -491,6 +511,22 @@ namespace Parsek.Tests
 
         private static string ReadParsekSourcePrepared(string relPath)
             => SourceScanText.StripCommentsAndMaskLiterals(ReadParsekSource(relPath));
+
+        // ---- the live-only pass's held rows ----
+
+        // catches: the in-session live-only pass called without the rows the loaded state held,
+        // so a stock revert or a backwards load judges a kept cheat by UT and deletes it
+        // (review of 9e5c19a4e7, blocker). The pure halves are in CheatReapplyOnTimelineTravelTests.
+        [Fact]
+        public void InSessionLiveOnlyPass_PassesTheRowsTheLoadedStateHeld()
+        {
+            string text = ReadParsekSourcePrepared("Controllers/ParsekScenario.cs");
+            var call = new Regex(
+                @"LiveOnlyIncome\.DropAfterTimeTravelLoad\(\s*refinedLoadKind\s*,\s*loadedWorldUT\s*,\s*"
+                + @"ResolveRowsHeldByLoadedState\(\s*refinedLoadKind\s*,\s*revertKind\s*,\s*node\s*\)\s*\)");
+            Assert.Single(call.Matches(text).Cast<Match>());
+            Assert.Equal(1, Occurrences(text, "LiveOnlyIncome.DropAfterTimeTravelLoad(refinedLoadKind"));
+        }
 
         // ---- the quickload-resume trim ----
 

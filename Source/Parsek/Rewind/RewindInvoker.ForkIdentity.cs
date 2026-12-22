@@ -44,7 +44,7 @@ namespace Parsek
             // is the same launch lineage. Inherit the launch guid (live capture overwrites it if the
             // fork later recaptures from a vessel that somehow differs).
             provisional.RecordedVesselGuid = inheritFrom.RecordedVesselGuid;
-            provisional.VesselName = inheritFrom.VesselName;
+            provisional.CopyVesselNamesFrom(inheritFrom);
             provisional.IsDebris = inheritFrom.IsDebris;
             // PR 3b: critical Re-Fly safety hook: propagate the debris
             // parent-anchor contract so a re-fly of a flight with debris children

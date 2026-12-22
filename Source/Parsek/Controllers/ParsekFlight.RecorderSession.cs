@@ -68,6 +68,9 @@ namespace Parsek
 
             LiftStampedExplicitEndToTrajectoryEnd(treeRec, "FlushRecorderToTreeRecording");
 
+            PropagateRecorderDestructionToTreeRecording(
+                rec.VesselDestroyedDuringRecording, treeRec, "FlushRecorderToTreeRecording");
+
             // Mark dirty so the next OnSave persists the flushed data to disk.
             // Without this, the in-memory points are lost on scene reload.
             treeRec.MarkFilesDirty();
@@ -118,6 +121,51 @@ namespace Parsek
             ParsekLog.Info("Flight", $"Flushed recorder to tree recording '{recId}': " +
                 $"{rec.Recording.Count} points, {rec.OrbitSegments.Count} orbit segments, " +
                 $"{rec.PartEvents.Count} part events");
+        }
+
+        /// <summary>
+        /// Carries the recorder's "vessel destroyed while recorded" knowledge onto the tree
+        /// recording it flushes into. Every flush path needs it, not only the commit: a crash where
+        /// KSP hands control to a surviving piece flushes the recorder through the background
+        /// transition (<see cref="HandleTreeBackgroundFlush"/>) and drops the recorder, so the
+        /// commit's active-recorder destruction override never sees it. The commit then reads
+        /// <see cref="Recording.VesselDestroyed"/> (<see cref="FinalizeTreeRecordingsAfterFlush"/>),
+        /// and the background commit keeps the end at the crash. The terminal stamp itself is left
+        /// to finalization, as for the active recorder. Returns true when the flag was set.
+        /// </summary>
+        internal static bool PropagateRecorderDestructionToTreeRecording(
+            bool recorderVesselDestroyed, Recording treeRec, string context)
+        {
+            if (!recorderVesselDestroyed || treeRec == null || treeRec.VesselDestroyed)
+                return false;
+            treeRec.VesselDestroyed = true;
+            ParsekLog.Info("Flight",
+                $"{context}: recorder saw the vessel destroyed; marked tree recording " +
+                $"'{treeRec.RecordingId ?? "(null)"}' destroyed " +
+                $"(terminal={treeRec.TerminalStateValue?.ToString() ?? "null"}, finalization stamps it)");
+            return true;
+        }
+
+        /// <summary>
+        /// The mirror of <see cref="PropagateRecorderDestructionToTreeRecording"/> for a recording
+        /// a live recorder takes up again (promotion from the background, a resumed committed
+        /// recording): the vessel is being flown, so a destruction flag a flush left with no
+        /// terminal yet is stale. A recording already sealed Destroyed is left alone (its seal is
+        /// the identity-loss or destroy verdict, not a flush artifact); the quickload resume clears
+        /// both through <c>IncompleteBallisticSceneExitFinalizer.ClearStaleDestroyedTerminalForResume</c>.
+        /// Returns true when the flag was cleared.
+        /// </summary>
+        internal static bool ClearFlushedDestructionFlagForResume(Recording rec, string context)
+        {
+            if (rec == null || !rec.VesselDestroyed
+                || rec.TerminalStateValue == TerminalState.Destroyed)
+                return false;
+            rec.VesselDestroyed = false;
+            rec.MarkFilesDirty();
+            ParsekLog.Info("Flight",
+                $"{context}: cleared recorder destruction flag for resume rec={rec.RecordingId ?? "(null)"} " +
+                $"terminal={rec.TerminalStateValue?.ToString() ?? "null"}");
+            return true;
         }
 
         /// <summary>
@@ -180,6 +228,146 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: should the ACTIVE recording end now because it is debris whose time limit ran
+        /// out (owner ruling Q13, 2026-11-18: a debris piece the player switched to stays debris
+        /// and ends 60 s after it separated)? The limit is read from the tree
+        /// (<see cref="BackgroundRecorder.TryResolveDebrisExpiryUT"/>), so it survives the promotion that cancelled the
+        /// background recorder's own deadline. <paramref name="reason"/> is <c>expired</c> when
+        /// true; otherwise why not (<c>no-active-recording</c>, <c>recorder-not-live</c>,
+        /// <c>hand-off-in-progress</c>, <c>running</c>, or the lifetime resolver's reason).
+        /// </summary>
+        internal static bool EvaluateActiveDebrisLifetimeEnd(
+            RecordingTree tree,
+            bool recorderLive,
+            bool handOffInProgress,
+            double currentUT,
+            out double expiryUT,
+            out string reason)
+        {
+            expiryUT = double.NaN;
+            Recording activeRec = null;
+            if (tree == null
+                || string.IsNullOrEmpty(tree.ActiveRecordingId)
+                || tree.Recordings == null
+                || !tree.Recordings.TryGetValue(tree.ActiveRecordingId, out activeRec)
+                || activeRec == null)
+            {
+                reason = "no-active-recording";
+                return false;
+            }
+            if (!activeRec.IsDebris)
+            {
+                reason = "not-debris";
+                return false;
+            }
+            if (!recorderLive)
+            {
+                reason = "recorder-not-live";
+                return false;
+            }
+            string separationBpId;
+            if (!BackgroundRecorder.TryResolveDebrisExpiryUT(activeRec, tree, out expiryUT, out separationBpId, out reason))
+                return false;
+            if (currentUT < expiryUT)
+            {
+                reason = "running";
+                return false;
+            }
+            if (handOffInProgress)
+            {
+                reason = "hand-off-in-progress";
+                return false;
+            }
+            reason = "expired";
+            return true;
+        }
+
+        /// <summary>
+        /// Ends the active recording when it is debris past its time limit. The piece is handed
+        /// back to the background recorder (the same flush the vessel-switch path does) and
+        /// closed there exactly like a background time-limit end; the player keeps flying /
+        /// watching the vessel, which is simply no longer recorded.
+        /// </summary>
+        private void CheckActiveDebrisLifetime(double currentUT)
+        {
+            if (activeTree == null || recorder == null) return;
+
+            bool recorderLive = recorder.IsRecording && !recorder.IsBackgrounded;
+            // A split the deferred check has not processed yet must branch under this recording
+            // first: FlushPendingSplits (in the hand-off below) only feeds the captures no
+            // deferred check will take, so wait for the check instead of dropping its split.
+            bool handOffInProgress = pendingSplitInProgress
+                || pendingSplitRecorder != null
+                || pendingDeferredSplitCheckTrigger != DeferredSplitCheckTrigger.None
+                || recorder.HasPendingJointBreakCheck
+                || pendingTreeDockMerge
+                || restoringActiveTree
+                || recorder.ChainToVesselPending
+                || recorder.TransitionToBackgroundPending;
+            double expiryUT;
+            string reason;
+            if (!EvaluateActiveDebrisLifetimeEnd(
+                    activeTree, recorderLive, handOffInProgress, currentUT, out expiryUT, out reason))
+            {
+                if (reason == "hand-off-in-progress")
+                {
+                    ParsekLog.VerboseRateLimited("Flight", "active-debris-lifetime-deferred",
+                        $"Active debris lifetime over but a hand-off is in progress; ending it later: " +
+                        $"rec={activeTree.ActiveRecordingId} expiry={BackgroundRecorder.FormatDebrisUT(expiryUT)} " +
+                        $"currentUT={BackgroundRecorder.FormatDebrisUT(currentUT)}", 5.0);
+                }
+                return;
+            }
+
+            string recId = activeTree.ActiveRecordingId;
+            Recording rec = activeTree.Recordings[recId];
+            uint pid = recorder.RecordingVesselId != 0 ? recorder.RecordingVesselId : rec.VesselPersistentId;
+            if (pid == 0)
+            {
+                ParsekLog.WarnRateLimited("Flight", "active-debris-lifetime-no-pid",
+                    $"Active debris lifetime over but the recording has no vessel pid: rec={recId}");
+                return;
+            }
+
+            ParsekLog.Info("Flight",
+                $"Debris lifetime over on the active recording, handing it back to end it: " +
+                $"rec={recId} pid={pid} expiry={BackgroundRecorder.FormatDebrisUT(expiryUT)} " +
+                $"currentUT={BackgroundRecorder.FormatDebrisUT(currentUT)} (the vessel stays focused, unrecorded)");
+
+            SplitBrancher.EmitPendingSplitBeforeFocusLeaves("ActiveDebrisLifetime");
+            recorder.TransitionToBackground();
+            FlushRecorderToTreeRecording(recorder, activeTree);
+            activeTree.BackgroundMap[pid] = recId;
+            activeTree.ActiveRecordingId = null;
+            recorder.IsRecording = false;
+            RecordingFinalizationCache cache = recorder.GetFinalizationCacheForRecording(rec);
+            recorder = null;
+
+            EnsureBackgroundRecorderAttached("ActiveDebrisLifetime");
+            backgroundRecorder.OnVesselBackgrounded(pid, inheritedFinalizationCache: cache);
+            backgroundRecorder.EndDebrisRecordingForLifetime(pid, expiryUT, currentUT, "active-recorder");
+            DisarmPostSwitchWatchForEndedDebris(new List<uint> { pid });
+        }
+
+        /// <summary>
+        /// A debris piece whose recording just ended must not start a fresh recording from the
+        /// post-switch watcher (armed when the player switched to it while it was still a
+        /// tracked background member): it stays ended (owner ruling Q13).
+        /// </summary>
+        private void DisarmPostSwitchWatchForEndedDebris(List<uint> endedPids)
+        {
+            if (endedPids == null || endedPids.Count == 0 || postSwitchAutoRecord == null)
+                return;
+            for (int i = 0; i < endedPids.Count; i++)
+            {
+                if (!IsPostSwitchAutoRecordArmedForPid(endedPids[i]))
+                    continue;
+                PostSwitchAutoRecorder.DisarmPostSwitchAutoRecord("debris-recording-ended");
+                return;
+            }
+        }
+
+        /// <summary>
         /// Creates a new FlightRecorder for the promoted vessel, starts recording with
         /// isPromotion=true, updates activeTree state.
         /// </summary>
@@ -191,6 +379,10 @@ namespace Parsek
 
             RecorderStateLog.RecState("PromoteFromBackground:entry", CaptureRecorderState());
 
+            // Never drop one (owner ruling 2026-11-18): branch what is pending before the
+            // active recording changes and the recorder start resets the window.
+            SplitBrancher.FlushPendingSplits("PromoteRecordingFromBackground", newVessel.persistentId);
+
             // Callers pass the target recording id explicitly; BackgroundMap membership is
             // not a hard precondition here. The committed-tree restore path may already have
             // removed stale entries for this recording before the live promotion runs.
@@ -198,6 +390,15 @@ namespace Parsek
 
             // Set as the active recording
             activeTree.ActiveRecordingId = backgroundRecordingId;
+            Recording promotedRec;
+            if (activeTree.Recordings.TryGetValue(backgroundRecordingId, out promotedRec))
+            {
+                ClearFlushedDestructionFlagForResume(promotedRec, "PromoteRecordingFromBackground");
+                // Owner ruling Q1b: the player flies the vessel again, so a predicted ending
+                // its recording kept is dropped before the recorder appends the real flight.
+                DropPredictedEndingForLiveTakeover(
+                    promotedRec, newVessel, SafeCurrentUtForResumeAnchor(), "PromoteRecordingFromBackground");
+            }
 
             // Create a new recorder and start recording with isPromotion
             recorder = new FlightRecorder();
@@ -282,12 +483,37 @@ namespace Parsek
             // UpdateOnRails tick could advance its end UT past the save.
             HashSet<uint> livePids = TryBuildLiveVesselPidSet();
             if (livePids != null && activeTree.BackgroundMap.Count > 0)
+            {
                 backgroundRecorder.CloseMissingBackgroundMembersAtLoad(livePids.Contains, reason);
+                // A member already on rails gets no go-on-rails event to open its orbit
+                // segment, so open it here, from its own last recorded UT.
+                backgroundRecorder.OpenOrbitSegmentsForRestoredOnRailsMembers(
+                    FlightRecorder.FindVesselByPid, SafeCurrentUtForResumeAnchor(), reason);
+                // A member already loaded and in physics (the ship just left by an in-bubble
+                // switch) gets no go-off-rails event to start its loaded state, so start it
+                // here, or every physics frame would skip it.
+                backgroundRecorder.InitializeLoadedStatesForRestoredPhysicsMembers(
+                    FlightRecorder.FindVesselByPid, reason);
+                // The finalization caches are in-memory only, so a restored tree's members
+                // start with none: rebuild each live member's from its vessel now, before any
+                // of them can end (an on-rails member gets no periodic refresh until it opens
+                // an orbit segment).
+                backgroundRecorder.RebuildFinalizationCachesAfterRestore(
+                    FlightRecorder.FindVesselByPid, reason);
+            }
         }
 
         void OnVesselSituationChange(GameEvents.HostedFromToAction<Vessel, Vessel.Situations> data)
         {
-            if (data.host != null && GhostMapPresence.IsGhostMapVessel(data.host.persistentId)) return;
+            // The drone first, so its skip is logged; the ghost-or-drone skip below then
+            // covers only ghosts and a drone matched by pid alone.
+            if (data.host != null && CameraDrone.Is(data.host))
+            {
+                ParsekLog.VerboseRateLimited("FarWatch", "drone-situation-skip",
+                    "OnVesselSituationChange: skipped for the far-watch camera drone", 5.0);
+                return;
+            }
+            if (data.host != null && GhostMapPresence.IsGhostOrDroneVessel(data.host.persistentId)) return;
             double currentUT = Planetarium.GetUniversalTime();
             bool suppressLaunchAutoRecordForTimeJump =
                 TimeJumpManager.IsTimeJumpLaunchAutoRecordSuppressed(
@@ -310,7 +536,14 @@ namespace Parsek
                 lastLandedUt: lastLandedUT,
                 currentUt: currentUT,
                 landedSettleThreshold: LandedSettleThreshold,
-                suppressForTimeJumpTransient: suppressLaunchAutoRecordForTimeJump);
+                suppressForTimeJumpTransient: suppressLaunchAutoRecordForTimeJump,
+                postSwitchWatchOwnsActiveVessel: ParsekFlightPostSwitchAutoRecord.PostSwitchWatchOwnsLaunchStart(
+                    watchArmed: postSwitchAutoRecord != null,
+                    watchVesselPid: postSwitchAutoRecord?.VesselPid ?? 0u,
+                    watchTrackedInActiveTree: postSwitchAutoRecord?.TrackedInActiveTree ?? false,
+                    activeVesselPid: data.host?.persistentId ?? 0u,
+                    hasActiveTree: activeTree != null,
+                    activeTreeActiveRecordingId: activeTree?.ActiveRecordingId));
 
             switch (launchDecision)
             {
@@ -341,6 +574,14 @@ namespace Parsek
                     ParsekLog.Verbose("Flight", "OnVesselSituationChange: auto-record disabled in settings");
                     return;
 
+                case AutoRecordLaunchDecision.SkipPostSwitchWatchOwns:
+                    ParsekLog.Verbose("Flight",
+                        $"OnVesselSituationChange: launch auto-record left to the post-switch watch " +
+                        $"({data.from} -> {data.to}) for '{data.host?.vesselName ?? "null"}' " +
+                        $"pid={data.host?.persistentId ?? 0u}: the tree has no active recording, " +
+                        "the watch promotes this member's own recording");
+                    return;
+
                 case AutoRecordLaunchDecision.SkipTimeJumpTransient:
                     ParsekLog.Info("Flight",
                         $"OnVesselSituationChange: suppressing time-jump transient ({data.from} → {data.to}) " +
@@ -351,6 +592,12 @@ namespace Parsek
 
             StartRecording(suppressStartScreenMessage: true,
                 fromPrelaunchTransition: launchDecision == AutoRecordLaunchDecision.StartFromPrelaunch);
+            if (!IsRecording)
+            {
+                ParsekLog.Verbose("Flight",
+                    $"Auto-record not started ({data.from} -> {data.to}): StartRecording declined");
+                return;
+            }
             Log($"Auto-record started ({data.from} → {data.to})");
             ScreenMessage("Recording STARTED (auto)", 2f);
         }
@@ -365,7 +612,19 @@ namespace Parsek
         void OnStageActivate(int stage)
         {
             Vessel av = FlightGlobals.ActiveVessel;
-            if (av != null && GhostMapPresence.IsGhostMapVessel(av.persistentId)) return;
+            // The drone first, so its skip is logged (as in OnVesselSituationChange).
+            if (av != null && CameraDrone.Is(av))
+            {
+                ParsekLog.Info("FarWatch", "OnStageActivate: skipped stage=" + stage +
+                    " while the far-watch camera drone is active");
+                return;
+            }
+            if (av != null && GhostMapPresence.IsGhostOrDroneVessel(av.persistentId)) return;
+
+            // Staging changes what the vessel can still do; the recorder reads the settled
+            // delta-v after stock recalculates. A split that follows writes its own snapshots.
+            if (IsRecording && recorder != null)
+                recorder.RequestDeltaVSnapshot(DeltaVTrigger.Staging, "onStageActivate stage=" + stage);
 
             bool suppressLaunchAutoRecordForTimeJump =
                 TimeJumpManager.IsTimeJumpLaunchAutoRecordSuppressed(
@@ -415,7 +674,7 @@ namespace Parsek
 
         void OnVesselWasModified(Vessel v)
         {
-            if (v == null || GhostMapPresence.IsGhostMapVessel(v.persistentId))
+            if (v == null || GhostMapPresence.IsGhostOrDroneVessel(v.persistentId))
                 return;
 
             // M5: the recorder's engine/RCS/robotic caches are built once at StartRecording and
@@ -437,7 +696,7 @@ namespace Parsek
 
         void OnVesselGoOnRails(Vessel v)
         {
-            if (v != null && GhostMapPresence.IsGhostMapVessel(v.persistentId)) return;
+            if (v != null && GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) return;
             // Track pre-pack vessel state for phantom terrain crash detection
             if (v != null)
                 packStates[v.persistentId] = (Planetarium.GetUniversalTime(), v.situation);
@@ -447,7 +706,7 @@ namespace Parsek
 
         void OnVesselGoOffRails(Vessel v)
         {
-            if (v != null && GhostMapPresence.IsGhostMapVessel(v.persistentId)) return;
+            if (v != null && GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) return;
             if (v != null) packStates.Remove(v.persistentId);
             recorder?.OnVesselGoOffRails(v);
             backgroundRecorder?.OnBackgroundVesselGoOffRails(v);
@@ -456,7 +715,7 @@ namespace Parsek
         void OnVesselLoaded(Vessel v)
         {
             if (v == null) return;
-            if (GhostMapPresence.IsGhostMapVessel(v.persistentId)) return;
+            if (GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) return;
 
             uint pid = v.persistentId;
             loadedAnchorVessels.Add(pid);
@@ -535,7 +794,7 @@ namespace Parsek
                 return;
             List<uint> pids = ReadLoadedVesselPids();
             int added = SeedLoadedAnchorVessels(
-                loadedAnchorVessels, pids, GhostMapPresence.IsGhostMapVessel, out int ghostSkipped);
+                loadedAnchorVessels, pids, GhostMapPresence.IsGhostOrDroneVessel, out int ghostSkipped);
             ParsekLog.Verbose("Loop",
                 $"Loaded-anchor set seeded: reason={reason} loaded={pids.Count} added={added} " +
                 $"ghostSkipped={ghostSkipped} total={loadedAnchorVessels.Count}");
@@ -561,7 +820,7 @@ namespace Parsek
         void OnVesselUnloaded(Vessel v)
         {
             if (v == null) return;
-            if (GhostMapPresence.IsGhostMapVessel(v.persistentId)) return;
+            if (GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) return;
             uint pid = v.persistentId;
             loadedAnchorVessels.Remove(pid);
 
@@ -584,7 +843,16 @@ namespace Parsek
 
         void OnVesselSOIChanged(GameEvents.HostedFromToAction<Vessel, CelestialBody> data)
         {
-            if (data.host != null && GhostMapPresence.IsGhostMapVessel(data.host.persistentId)) return;
+            if (data.host != null && CameraDrone.Is(data.host))
+            {
+                // The mover writes the drone at getMainBody of the ghost, so stock never moves
+                // it across an SOI on rails (design-far-watch.md 6.3 step 2); FW-5 forbids this line.
+                ParsekLog.WarnRateLimited("CameraDrone", "drone-soi-changed",
+                    "onVesselSOIChanged fired for the drone from=" + (data.from != null ? data.from.bodyName : "(none)")
+                    + " to=" + (data.to != null ? data.to.bodyName : "(none)") + "; ignored", 5.0);
+                return;
+            }
+            if (data.host != null && GhostMapPresence.IsGhostOrDroneVessel(data.host.persistentId)) return;
 
             recorder?.OnVesselSOIChanged(data);
             backgroundRecorder?.OnBackgroundVesselSOIChanged(data.host, data.from);
@@ -598,7 +866,7 @@ namespace Parsek
         /// </summary>
         internal bool HandleCheatTeleport(Vessel v, CelestialBody oldBody)
         {
-            if (v != null && GhostMapPresence.IsGhostMapVessel(v.persistentId)) return true;
+            if (v != null && GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) return true;
             if (recorder == null)
                 return false;
             recorder.OnCheatTeleport(v, oldBody);
@@ -620,7 +888,7 @@ namespace Parsek
             if (!wasWarpActive && isWarpNow)
             {
                 warpStartUT = Planetarium.GetUniversalTime();
-                if (LedgerOrchestrator.IsInitialized && !Ledger.IsHeldFromNewerVersion)
+                if (LedgerOrchestrator.IsInitialized && !Ledger.IsHeldUnreadable)
                 {
                     // Same suppression PatchAll wraps it in: the patch's SetLevel /
                     // Demolish / Repair fire the stock facility and building events, which
@@ -632,10 +900,10 @@ namespace Parsek
                         + warpStartUT.ToString("R", CultureInfo.InvariantCulture)
                         + " — patched facility visuals");
                 }
-                else if (Ledger.IsHeldFromNewerVersion)
+                else if (Ledger.IsHeldUnreadable)
                 {
                     ParsekLog.Verbose("WarpFacilities",
-                        "Warp start: facility patch skipped (ledger held from a newer Parsek version)");
+                        "Warp start: facility patch skipped (ledger held unreadable)");
                 }
             }
 
@@ -680,7 +948,7 @@ namespace Parsek
             {
                 ParsekLog.VerboseRateLimited("Checkpoint",
                     $"warp-rate-duplicate-{warpRateKey}",
-                    $"Duplicate time warp checkpoint ignored at {warpRateKey}x UT={ut:F2}");
+                    $"Repeated time warp event at an unchanged rate ignored: {warpRateKey}x UT={ut:F2} lastCheckpointUT={lastWarpCheckpointUT:F2}");
                 return;
             }
 
@@ -712,6 +980,172 @@ namespace Parsek
                 "Active vessel orbit segments handled by on-rails events");
         }
 
+        /// <summary>
+        /// The flight ledger clock cursor's recalculation: the Space Center / Tracking Station
+        /// clock-advance walk at the crossing clock, so committed rows the flight clock reaches
+        /// take effect at their UT instead of at the next warp exit, commit or spend. One Info
+        /// line per crossing (the cursor runs once per crossed row, never per frame); a failure
+        /// is logged and never breaks the flight Update.
+        /// </summary>
+        internal static void RecalculateLedgerAtFlightClockCrossing(double currentUT, string reason)
+        {
+            try
+            {
+                ParsekLog.Info("LedgerOrchestrator",
+                    "Flight clock reached a committed ledger row: reason=" + (reason ?? "flight-clock")
+                    + " ut=" + currentUT.ToString("R", CultureInfo.InvariantCulture)
+                    + " - recalculating");
+                RunFlightClockLedgerWalk(reason ?? "flight-clock",
+                    () => LedgerOrchestrator.RecalculateAndPatchForClockAdvance(currentUT, reason));
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("LedgerOrchestrator",
+                    "Flight clock ledger recalculation failed: ut="
+                    + currentUT.ToString("R", CultureInfo.InvariantCulture)
+                    + " error=" + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Ends a crew hold whose time the flight clock has reached, as the Space Center and
+        /// Tracking Station clocks do: no ledger row lies at that instant, and the cursor passes
+        /// crew rows without a recalculation. Two comparisons per frame; true when it
+        /// recalculated. A failure is logged and never breaks the flight Update.
+        /// </summary>
+        internal static bool ReleaseKerbalHoldsAtFlightClock(double currentUT)
+        {
+            // Per frame: the allocation-free quiet pair and a cached start delegate, and only
+            // in a rewatch visit; the start line is written only when the release walks.
+            bool quiet = IsInRewatchVisitForLedgerWalks();
+            long start = quiet ? System.Diagnostics.Stopwatch.GetTimestamp() : 0L;
+            bool walked = false;
+            if (quiet)
+                ParsekLog.EnterVerboseQuiet();
+            try
+            {
+                walked = LedgerOrchestrator.RecalculateIfKerbalReservationReleaseDue(
+                    currentUT, FlightReservationReleaseReason,
+                    quiet ? LogQuietReleaseWalkStart : null);
+                return walked;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("LedgerOrchestrator",
+                    "Flight clock crew hold release failed: ut="
+                    + currentUT.ToString("R", CultureInfo.InvariantCulture)
+                    + " error=" + ex.GetType().Name + ": " + ex.Message);
+                return false;
+            }
+            finally
+            {
+                if (quiet)
+                {
+                    ParsekLog.ExitVerboseQuiet();
+                    if (walked)
+                        LogQuietRewatchLedgerWalkEnd(FlightReservationReleaseReason, start);
+                }
+            }
+        }
+
+        /// <summary>Test seam for <see cref="IsInRewatchVisitForLedgerWalks"/>; null reads
+        /// <see cref="RewatchSession.IsInVisitFlight"/>.</summary>
+        internal static Func<bool> RewatchVisitForLedgerWalksOverrideForTesting;
+
+        internal static bool IsInRewatchVisitForLedgerWalks()
+        {
+            Func<bool> overrideForTesting = RewatchVisitForLedgerWalksOverrideForTesting;
+            return overrideForTesting != null ? overrideForTesting() : RewatchSession.IsInVisitFlight;
+        }
+
+        private const string FlightReservationReleaseReason = "flight-reservation-release";
+
+        private static readonly Action LogQuietReleaseWalkStart =
+            () => LogQuietRewatchLedgerWalkStart(FlightReservationReleaseReason);
+
+        /// <summary>
+        /// Runs one of the flight clock's ledger walks (a crossed row, a warp exit). Inside a
+        /// Mission Rewatch visit the walk is the same walk with the same result, but its
+        /// per-row Verbose lines (about 3000 a walk on a long career) are off: the visit's
+        /// career is thrown away by the return's restore and cold load, so no reader needs
+        /// them (todo REWATCH-ATMO-ENTRY-RECALC). In the 2026-12-19 play log a calm walk took
+        /// 26 to 30 ms with about 1300 such lines and 50 to 56 ms with about 3100, about 11 to
+        /// 17 us per extra line. Info, Warn and Error lines still write, and an Info line
+        /// before and after the walk bounds it for the offline ledger audit
+        /// (<c>ledgeraudit.split_patch_walks</c>), which otherwise reads the walk's Verbose
+        /// input summary and drawdown-guard lines as its boundaries.
+        /// </summary>
+        internal static void RunFlightClockLedgerWalk(string reason, Action walk)
+        {
+            if (walk == null)
+                return;
+            if (!IsInRewatchVisitForLedgerWalks())
+            {
+                walk();
+                return;
+            }
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            LogQuietRewatchLedgerWalkStart(reason);
+            try
+            {
+                using (ParsekLog.VerboseQuietScope())
+                    walk();
+            }
+            finally
+            {
+                LogQuietRewatchLedgerWalkEnd(reason, start);
+            }
+        }
+
+        internal const string QuietRewatchWalkStartPrefix = "Mission Rewatch visit: ledger walk starts reason=";
+        internal const string QuietRewatchWalkEndPrefix = "Mission Rewatch visit: ledger walk ended reason=";
+
+        private static void LogQuietRewatchLedgerWalkStart(string reason)
+        {
+            ParsekLog.Info("LedgerOrchestrator",
+                QuietRewatchWalkStartPrefix + (reason ?? "(none)")
+                + " with its per-row Verbose lines off");
+        }
+
+        private static void LogQuietRewatchLedgerWalkEnd(string reason, long startTimestamp)
+        {
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - startTimestamp) * 1000.0
+                / System.Diagnostics.Stopwatch.Frequency;
+            ParsekLog.Info("LedgerOrchestrator",
+                QuietRewatchWalkEndPrefix + (reason ?? "(none)") + " in "
+                + ms.ToString("F1", CultureInfo.InvariantCulture)
+                + " ms (its per-row Verbose lines were off; same walk and result)");
+        }
+
+        /// <summary>
+        /// The flight ledger clock cursor's after-recalculate hook: the crossed building rows
+        /// while a flight tree defers the ordinary patch
+        /// (<see cref="FacilityStatePatcher.PatchCrossedBuildingRowsWhileTreeLives"/>).
+        /// </summary>
+        internal static void ApplyCrossedBuildingRowsAtFlightClockCrossing(
+            double windowAfterUT, double currentUT, string reason)
+        {
+            try
+            {
+                // The active Re-Fly's suppressed subtree: rows of the flight being re-flown
+                // must not knock the pad down under the attempt that replaces it.
+                var scenario = ParsekScenario.Instance;
+                ReFlySessionMarker marker = ReferenceEquals(null, scenario) ? null : scenario.ActiveReFlySessionMarker;
+                IReadOnlyCollection<string> excluded = marker != null
+                    ? EffectiveState.ComputeSessionSuppressedSubtree(marker)
+                    : null;
+                FacilityStatePatcher.PatchCrossedBuildingRowsWhileTreeLives(
+                    windowAfterUT, currentUT, reason, excluded);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("LedgerOrchestrator",
+                    "Flight clock building patch failed: ut="
+                    + currentUT.ToString("R", CultureInfo.InvariantCulture)
+                    + " error=" + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
         internal static void RecalculateLedgerAfterWarpExit(double warpEndUT)
         {
             RecalculateLedgerAfterWarpExit(
@@ -731,7 +1165,7 @@ namespace Parsek
                 ParsekLog.Info("LedgerOrchestrator",
                     "Warp exit ledger recalculation started: cutoffUT="
                     + warpEndUT.ToString("R", CultureInfo.InvariantCulture));
-                recalculateAndPatchForTimeJump(warpEndUT);
+                RunFlightClockLedgerWalk("time-jump", () => recalculateAndPatchForTimeJump(warpEndUT));
                 ParsekLog.Info("LedgerOrchestrator",
                     "Warp exit ledger recalculation complete: cutoffUT="
                     + warpEndUT.ToString("R", CultureInfo.InvariantCulture));
@@ -764,10 +1198,15 @@ namespace Parsek
                 double.IsNaN(lastUT) || double.IsInfinity(lastUT))
                 return false;
 
+            // Stock repeats the event at an unchanged rate (every frame for a while after a
+            // warp exit). Only a rate change needs a checkpoint: an on-rails orbit does not
+            // change between two events at one rate, and a background vessel that goes on or
+            // off rails meanwhile opens its own segment. A clock that went backwards is not a
+            // repeat.
             const double RateEpsilon = 0.0001;
             const double UTEpsilon = 0.000001;
             return Math.Abs((double)currentWarpRate - lastWarpRate) <= RateEpsilon
-                && Math.Abs(currentUT - lastUT) <= UTEpsilon;
+                && currentUT >= lastUT - UTEpsilon;
         }
 
         // Captures the scene-entry vessel pid for the fresh-launch restore guard.
@@ -934,6 +1373,10 @@ namespace Parsek
         public void StartRecording(bool suppressStartScreenMessage = false,
             bool fromPrelaunchTransition = false)
         {
+            // Never drop one (owner ruling 2026-11-18): branch what is pending before the
+            // recorder start resets the window.
+            SplitBrancher.FlushPendingSplits("StartRecording");
+
             // Commit orphaned CaptureAtStop from a previous recorder that was stopped
             // by vessel switch but never committed (e.g., auto-record started on new
             // vessel before scene change). Without this, the old recording data is lost.
@@ -947,6 +1390,12 @@ namespace Parsek
             }
 
             uint activePid = FlightGlobals.ActiveVessel?.persistentId ?? 0u;
+            if (CameraDroneIdentity.IsDrone(activePid))
+            {
+                // H3 (design-far-watch.md 7.4): nothing records the far-watch camera drone.
+                ParsekLog.Info("Flight", "StartRecording refused: the active vessel is the far-watch camera drone");
+                return;
+            }
             string invalidHeadReason;
             if (!CanStartRecorderWithActiveTreeHead(activeTree, activePid, out invalidHeadReason))
             {
@@ -994,6 +1443,7 @@ namespace Parsek
                     TreeId = treeId,
                     VesselPersistentId = vesselPid,
                     VesselName = activeTree.TreeName,
+                    RecordedVesselName = activeTree.TreeName,
                     RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion,
                     // Pin start-of-recording controller identity directly on the
                     // always-tree root. Without this, a switch-away that backgrounds
@@ -1083,12 +1533,29 @@ namespace Parsek
             }
             liveResumeSessionStartUT = double.NaN;
 
-            // Reset crash coalescer on every recorder start so a fresh recorder cannot
-            // inherit a stale coalescing window from the previous segment or scene.
+            // A fresh recorder starts with an empty coalescing window. Every caller flushes
+            // the window before it changes the active recording (owner ruling 2026-11-18,
+            // never drop one; pinned by PendingSplitFlushWiringTests); a window still open
+            // here is emitted before the reset rather than dropped with it.
             if (crashCoalescer != null)
             {
+                if (crashCoalescer.HasPendingBreakup)
+                {
+                    ParsekLog.Warn("Coalescer",
+                        $"Coalescer window still open at recorder start (reason={reason}, " +
+                        $"activeRec={activeTree?.ActiveRecordingId ?? "(none)"}) - emitting it before the reset");
+                    SplitBrancher.EmitPendingSplitNow("PrepareSessionStateForRecorderStart:" + reason, null);
+                }
                 crashCoalescer.Reset();
                 ParsekLog.Verbose("Coalescer", "Coalescer reset on recording start");
+            }
+            int unfedDecoupleCaptures = decoupleControllerStatus?.Count ?? 0;
+            if (unfedDecoupleCaptures > 0 && !deferredJointBreakCheckInFlight)
+            {
+                ParsekLog.Verbose("Coalescer",
+                    $"PrepareSessionStateForRecorderStart: clearing {unfedDecoupleCaptures} decouple capture(s) " +
+                    $"the caller's flush did not feed (recorded vessel, background member or the split's own " +
+                    $"vessels; reason={reason})");
             }
 
             // A newly-started recorder owns split detection from a clean slate.

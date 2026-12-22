@@ -47,6 +47,53 @@ namespace Parsek.Tests
                 Assert.Equal(want, index);
         }
 
+        [Theory]
+        [InlineData(null, true, -1f)]
+        [InlineData("", true, -1f)]
+        [InlineData("15", true, 15f)]
+        [InlineData("12.5", true, 12.5f)]
+        [InlineData("1", true, 1f)]
+        [InlineData("100000", true, 100000f)]
+        [InlineData("0.5", false, -1f)]
+        [InlineData("0", false, -1f)]
+        [InlineData("-10", false, -1f)]
+        [InlineData("100001", false, -1f)]
+        [InlineData("12,5", false, -1f)]
+        [InlineData("NaN", false, -1f)]
+        [InlineData("Infinity", false, -1f)]
+        [InlineData("near", false, -1f)]
+        public void Distance_arg_is_optional_and_a_finite_metre_count_in_range(
+            string raw, bool ok, float want)
+        {
+            bool parsed = TestCommandEnterWatchMode.TryParseDistanceArg(raw, out float distance);
+            Assert.Equal(ok, parsed);
+            Assert.Equal(want, distance);
+        }
+
+        [Theory]
+        [InlineData(null, null, null, null, -1f, float.NaN, float.NaN, false)]
+        [InlineData("20", "-15", "90", null, 20f, -15f, 90f, true)]
+        [InlineData(null, "89", null, null, -1f, 89f, float.NaN, true)]
+        [InlineData(null, null, "-360", null, -1f, float.NaN, -360f, true)]
+        [InlineData("0", null, null, "distance-arg-invalid", 0f, 0f, 0f, false)]
+        [InlineData(null, "90", null, "pitch-arg-invalid", 0f, 0f, 0f, false)]
+        [InlineData(null, "low", null, "pitch-arg-invalid", 0f, 0f, 0f, false)]
+        [InlineData(null, null, "361", "heading-arg-invalid", 0f, 0f, 0f, false)]
+        public void Camera_framing_args_parse_each_key_and_name_the_bad_one(
+            string distance, string pitch, string heading, string wantReject,
+            float wantDistance, float wantPitch, float wantHeading, bool wantAny)
+        {
+            string reject = TestCommandEnterWatchMode.TryParseCameraFraming(
+                distance, pitch, heading, out TestCommandEnterWatchMode.CameraFraming framing);
+            Assert.Equal(wantReject, reject);
+            if (wantReject != null)
+                return;
+            Assert.Equal(wantDistance, framing.Distance);
+            Assert.Equal(wantPitch, framing.PitchDegrees);
+            Assert.Equal(wantHeading, framing.HeadingDegrees);
+            Assert.Equal(wantAny, framing.Any);
+        }
+
         [Fact]
         public void Auto_select_takes_the_first_fully_watchable_candidate()
         {

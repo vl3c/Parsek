@@ -878,6 +878,15 @@ namespace Parsek.Tests
 
         // A clean Duna segment whose periapsis is ~58 km, above BOTH the surface
         // and the atmosphere top: orbit-owned, never excluded.
+        // A clean Duna segment on a distinct orbit (a raised semi-major axis), so neighbouring
+        // segments read as different orbits rather than one continuing orbit.
+        private static OrbitSegment RaisedDunaSegment(double startUT, double endUT, double smaRaise)
+        {
+            OrbitSegment seg = CleanDunaSegment(startUT, endUT);
+            seg.semiMajorAxis += smaRaise;
+            return seg;
+        }
+
         private static OrbitSegment CleanDunaSegment(double startUT, double endUT)
         {
             return new OrbitSegment
@@ -1122,6 +1131,40 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void BuildLegs_ShortCheckpointBridge_StaysOneLegAcrossIt()
+        {
+            // todo MAP-LINE-SHORT-CHECKPOINT-STOCKCONIC-FLASH: the recorder goes on rails for
+            // 0.66 s between two Absolute sections (lane V3L, Eve). Its conic is no phase of its
+            // own (ShortCheckpointBridge), so the cover leaves it out and the samples on both
+            // sides stay one leg; before the fix the cover split the leg at it and the stock
+            // line drew the sub-second conic.
+            var rec = new Recording { RecordingId = "rec-short-checkpoint" };
+            AddAbsoluteDunaSection(rec, 70963373.37, 70963381.03, 20);
+            AddOrbitalCheckpointSection(rec, 70963381.40, 70963382.06);
+            AddAbsoluteDunaSection(rec, 70963382.06, 70963391.15, 20);
+            rec.OrbitSegments.Add(CleanDunaSegment(70963381.40, 70963382.06));
+
+            var legs = GhostTrajectoryPolylineRenderer.BuildLegsForRecording(rec, DunaSurface());
+            Assert.Single(legs);
+            Assert.True(legs[0].startUT <= 70963373.4 && legs[0].endUT >= 70963391.1,
+                "leg [" + legs[0].startUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
+                + ", " + legs[0].endUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "]");
+            Assert.Empty(GhostTrajectoryPolylineRenderer.ComputeOrbitalCoverIntervals(
+                rec.OrbitSegments, DunaSurface(), rec.TrackSections));
+
+            // A checkpoint longer than the bridge is a conic phase: the cover keeps it and the
+            // leg splits at it, as before.
+            var longRec = new Recording { RecordingId = "rec-long-checkpoint" };
+            AddAbsoluteDunaSection(longRec, 70963373.37, 70963381.03, 20);
+            AddOrbitalCheckpointSection(longRec, 70963381.40, 70963384.06);
+            AddAbsoluteDunaSection(longRec, 70963384.06, 70963391.15, 20);
+            longRec.OrbitSegments.Add(CleanDunaSegment(70963381.40, 70963384.06));
+            Assert.Equal(2, GhostTrajectoryPolylineRenderer.BuildLegsForRecording(longRec, DunaSurface()).Count);
+            Assert.Single(GhostTrajectoryPolylineRenderer.ComputeOrbitalCoverIntervals(
+                longRec.OrbitSegments, DunaSurface(), longRec.TrackSections));
+        }
+
+        [Fact]
         public void BuildLegs_NoDegenerateSegments_ProviderIsByteIdenticalNoOp()
         {
             // REGRESSION GUARD: a recording with no below-surface segments must
@@ -1181,7 +1224,7 @@ namespace Parsek.Tests
             // The common case (every non-launch-hold member / aligned loop): primary in-window, no
             // secondary -> walk, draw the primary legs only. Byte-identical to the pre-fix gate.
             GhostTrajectoryPolylineRenderer.DecidePolylineWalkInclusion(
-                primaryRenders: true, hasSecondary: false,
+                ghostVisible: true, primaryRenders: true, hasSecondary: false,
                 out bool skip, out bool drawPrimary, out bool drawSecondary);
 
             Assert.False(skip);
@@ -1195,7 +1238,7 @@ namespace Parsek.Tests
             // The old renderHidden skip, unchanged: primary hidden (downstream orbital phase, no
             // in-window leg) and no live secondary -> skip the whole recording.
             GhostTrajectoryPolylineRenderer.DecidePolylineWalkInclusion(
-                primaryRenders: false, hasSecondary: false,
+                ghostVisible: true, primaryRenders: false, hasSecondary: false,
                 out bool skip, out bool drawPrimary, out bool drawSecondary);
 
             Assert.True(skip);
@@ -1213,7 +1256,7 @@ namespace Parsek.Tests
             // so the launch ascent polyline + escape conic ahead of the icon never drew. The new gate
             // WALKS the recording with the primary legs gated off and the secondary drawing.
             GhostTrajectoryPolylineRenderer.DecidePolylineWalkInclusion(
-                primaryRenders: false, hasSecondary: true,
+                ghostVisible: true, primaryRenders: false, hasSecondary: true,
                 out bool skip, out bool drawPrimary, out bool drawSecondary);
 
             Assert.False(skip);
@@ -1230,7 +1273,7 @@ namespace Parsek.Tests
             // so BOTH passes run for the same recording in one frame. That is exactly why the forward-arc
             // cache had to be namespaced per (recording, primary/secondary) - see ForwardArcDictKey_*.
             GhostTrajectoryPolylineRenderer.DecidePolylineWalkInclusion(
-                primaryRenders: true, hasSecondary: true,
+                ghostVisible: true, primaryRenders: true, hasSecondary: true,
                 out bool skip, out bool drawPrimary, out bool drawSecondary);
 
             Assert.False(skip);
@@ -1824,6 +1867,253 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 1 }, picked.ToArray());
         }
 
+        // When no stock line draws the coast the head sits on (no map vessel can come, or its line
+        // is held off this frame) the selector must include the current arc (predicted-tail render, R2).
+        [Fact]
+        public void SelectForwardArcSegmentIndices_IncludeCurrentArc_SelectsHeadSegment()
+        {
+            var segs = new List<OrbitSegment>
+            {
+                CleanDunaSegment(0.0, 100.0),    // current: head brackets this
+                CleanDunaSegment(100.0, 200.0),  // future arc
+            };
+            var picked = GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                segs, forwardWindowStartUT: 0.0, forwardStopUT: 200.0, headUT: 50.0,
+                surface: DunaSurface(), includeCurrentArc: true);
+            Assert.Equal(new[] { 0, 1 }, picked.ToArray());
+        }
+
+        // Map icons step 9 (MAP-ICON-GROUND-ENDINGS) flipped the Destroyed / Landed / Splashed rows:
+        // those endings now get a map vessel, so a pid of 0 is a vessel not made YET and its stock
+        // line will draw the coast; only an ending the presence gate still refuses (a recovery)
+        // leaves the current arc to this pass.
+        [Theory]
+        [InlineData(0u, TerminalState.Destroyed, false)]
+        [InlineData(0u, TerminalState.Landed, false)]
+        [InlineData(0u, TerminalState.Splashed, false)]
+        [InlineData(0u, TerminalState.Recovered, true)]
+        [InlineData(0u, TerminalState.Orbiting, false)]
+        [InlineData(0u, TerminalState.SubOrbital, false)]
+        [InlineData(4242u, TerminalState.Destroyed, false)]
+        public void ShouldForwardDrawCurrentArc_OnlyWhenNoStockLineCanExist(
+            uint ghostPid, TerminalState terminal, bool expected)
+        {
+            Assert.Equal(expected,
+                GhostTrajectoryPolylineRenderer.ShouldForwardDrawCurrentArc(ghostPid, terminal));
+        }
+
+        [Fact]
+        public void ShouldForwardDrawCurrentArc_NoTerminal_LeavesItToStock()
+        {
+            // An unfinished recording is map-presence eligible: a proto may still appear.
+            Assert.False(GhostTrajectoryPolylineRenderer.ShouldForwardDrawCurrentArc(0u, null));
+        }
+
+        /// <summary>
+        /// Map icons step 7: the current-arc key reads "the stock line is not shown this frame".
+        /// No map vessel: shown never, but drawn only when no vessel can come (the ending gate).
+        /// A map vessel: drawn exactly on a frame its stock line is not shown, whatever the ending.
+        /// </summary>
+        [Theory]
+        [InlineData(0u, TerminalState.Destroyed, true, false)]   // step 9: a crash flight's vessel will come
+        [InlineData(0u, TerminalState.Destroyed, false, false)]
+        [InlineData(0u, TerminalState.Recovered, false, true)]   // no vessel can come
+        [InlineData(0u, TerminalState.Orbiting, false, false)]
+        [InlineData(0u, TerminalState.SubOrbital, true, false)]
+        [InlineData(4242u, TerminalState.SubOrbital, true, false)]
+        [InlineData(4242u, TerminalState.SubOrbital, false, true)]
+        [InlineData(4242u, TerminalState.Orbiting, false, true)]
+        [InlineData(4242u, TerminalState.Destroyed, true, false)]
+        public void ShouldForwardDrawCurrentArc_ExactlyWhenTheStockLineIsNotShown(
+            uint ghostPid, TerminalState terminal, bool stockLineShown, bool expected)
+        {
+            Assert.Equal(expected,
+                GhostTrajectoryPolylineRenderer.ShouldForwardDrawCurrentArc(ghostPid, terminal, stockLineShown));
+        }
+
+        /// <summary>
+        /// The draw pass reads the key from this frame's placement record: a ghost held off its
+        /// conic (the stock line rule's underground hold, or any frame off the conic) draws its
+        /// current arc; a Conic frame, or a ghost the pass did not see this frame, leaves it to stock.
+        /// </summary>
+        [Fact]
+        public void ShouldForwardDrawCurrentArc_ReadsThisFramesPlacementRecord()
+        {
+            const uint pid = 91_007u;
+            GhostIconPlacement.ResetForTesting();
+            try
+            {
+                Assert.False(DrawKeyFromRecord(pid, 12));
+                GhostIconPlacement.Record(new GhostIconPlacement
+                {
+                    Pid = pid, Frame = 12, Mode = GhostIconMode.Placed,
+                    LineRule = GhostStockLineRule.HeldUnderground,
+                });
+                Assert.True(DrawKeyFromRecord(pid, 12));
+                // A record of another frame is not this frame's.
+                Assert.False(DrawKeyFromRecord(pid, 13));
+                GhostIconPlacement.Record(new GhostIconPlacement
+                {
+                    Pid = pid, Frame = 13, Mode = GhostIconMode.Conic, LineRule = GhostStockLineRule.Clipped,
+                });
+                Assert.False(DrawKeyFromRecord(pid, 13));
+            }
+            finally
+            {
+                GhostIconPlacement.ResetForTesting();
+            }
+        }
+
+        private static bool DrawKeyFromRecord(uint pid, int frame)
+        {
+            bool has = GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement p);
+            return GhostTrajectoryPolylineRenderer.ShouldForwardDrawCurrentArc(pid, null,
+                GhostIconPlacement.IsStockLineShownByPlacement(has, p.Mode));
+        }
+
+        [Theory]
+        [InlineData(100.0, 200.0, 100.0, true)]
+        [InlineData(100.0, 200.0, 150.0, true)]
+        [InlineData(100.0, 200.0, 200.0, false)]
+        [InlineData(100.0, 200.0, 99.9, false)]
+        public void IsHeadOnArc_IsTheSelectionsHalfOpenCurrentTest(
+            double start, double end, double head, bool expected)
+        {
+            Assert.Equal(expected, GhostTrajectoryPolylineRenderer.IsHeadOnArc(start, end, head));
+            // The selection excludes exactly that arc when the current arc is not included.
+            var segs = new List<OrbitSegment> { CleanDunaSegment(start, end) };
+            var picked = GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                segs, forwardWindowStartUT: 0.0, forwardStopUT: 400.0, headUT: head,
+                surface: DunaSurface(), includeCurrentArc: false);
+            Assert.Equal(!expected, picked.Count == 1);
+        }
+
+        /// <summary>
+        /// The run-arc site selects a map vessel's current arc and tags it for the draw pass, which
+        /// reads this frame's placement record through the same key; the stay test's no-vessel read
+        /// is unchanged.
+        /// </summary>
+        [Fact]
+        public void RunArcs_TagTheCurrentArcForTheDrawPass()
+        {
+            string src = File.ReadAllText(Path.Combine(RepoRootForGates(), "Source", "Parsek", "Display",
+                "GhostTrajectoryPolylineRenderer.cs"));
+            Assert.Contains("uint currentArcPid = includeCurrentArc ? 0u : memberPid;", src);
+            Assert.Contains("includeCurrentArc || currentArcPid != 0u,", src);
+            Assert.Contains("uint pendingPid = DecidePendingCurrentArcPid(", src);
+            Assert.Contains("currentArcPid = pendingPid,", src);
+            Assert.Contains("if (!ShouldForwardDrawCurrentArc(fp.currentArcPid, null,", src);
+            Assert.Contains("GhostIconPlacement.IsStockLineShownByPlacement(hasPlacement, placement.Mode)", src);
+        }
+
+        /// <summary>
+        /// catches (todo MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7): the head's own arc of a
+        /// map vessel counted in the run line's <c>runArcs+=</c> or clip-logged at selection, before
+        /// the draw pass knows whether the stock line shows. The decide pass must skip both for it
+        /// (after the pending add, before the clip log and the count) and the draw pass must log
+        /// its clip only once it draws it.
+        /// </summary>
+        [Fact]
+        public void RunArcs_TheHeadsOwnArcIsCountedAndClipLoggedOnlyWhenDrawn()
+        {
+            string src = File.ReadAllText(Path.Combine(RepoRootForGates(), "Source", "Parsek", "Display",
+                "GhostTrajectoryPolylineRenderer.cs"));
+            int pendingAdd = src.IndexOf("currentArcPid = pendingPid,", StringComparison.Ordinal);
+            int skip = src.IndexOf("if (!decidedNow) continue;", StringComparison.Ordinal);
+            int clip = src.IndexOf("LogForwardArcClipped(member.rec.RecordingId, cacheKey, a, fset.arcs[a], drawStart);",
+                StringComparison.Ordinal);
+            int count = src.IndexOf("frameForwardArcs++;", StringComparison.Ordinal);
+            Assert.True(pendingAdd > 0 && skip > pendingAdd && clip > skip && count > clip,
+                "pendingAdd=" + pendingAdd + " skip=" + skip + " clip=" + clip + " count=" + count);
+            Assert.Contains("bool decidedNow = IsRunArcDecidedAtSelection(pendingPid);", src);
+            // The draw pass logs the clip of the head's arc it draws on a held line.
+            int drawDecide = src.IndexOf("if (!ShouldForwardDrawCurrentArc(fp.currentArcPid, null,", StringComparison.Ordinal);
+            int drawClip = src.IndexOf("LogForwardArcClipped(fp.memberRecordingId, fp.arcCacheKey, fp.arcIndex, arc,",
+                StringComparison.Ordinal);
+            Assert.True(drawDecide > 0 && drawClip > drawDecide, "drawDecide=" + drawDecide + " drawClip=" + drawClip);
+        }
+
+        /// <summary>
+        /// The mirror of todo MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7, step 7's purpose
+        /// kept: the head's arc of a map vessel still waits in the draw pass, and a conic whose low
+        /// point is under the ground with no clip this frame (line rule held-underground, the frame
+        /// off the conic) gets it drawn by the forward pass; a conic above the surface or clipped
+        /// leaves it to the stock line.
+        /// </summary>
+        [Fact]
+        public void HeadArcOfAMapVessel_DrawnOnlyWhenTheLineRuleHoldsTheStockLine()
+        {
+            const uint pid = 91_011u;
+            uint pending = GhostTrajectoryPolylineRenderer.DecidePendingCurrentArcPid(pid, 100.0, 200.0, 150.0);
+            Assert.Equal(pid, pending);
+            Assert.False(GhostTrajectoryPolylineRenderer.IsRunArcDecidedAtSelection(pending));
+
+            GhostStockLineRule under = GhostIconPlacement.ResolveLineRule(
+                conicBranch: true, lowPointAboveSurface: false, clipThisFrame: false);
+            Assert.Equal(GhostStockLineRule.HeldUnderground, under);
+            Assert.False(GhostIconPlacement.IsConicAfterLineRule(true, under));
+            GhostStockLineRule above = GhostIconPlacement.ResolveLineRule(true, true, false);
+            GhostStockLineRule clipped = GhostIconPlacement.ResolveLineRule(true, false, true);
+            Assert.True(GhostIconPlacement.IsConicAfterLineRule(true, above));
+            Assert.True(GhostIconPlacement.IsConicAfterLineRule(true, clipped));
+
+            GhostIconPlacement.ResetForTesting();
+            try
+            {
+                GhostIconPlacement.Record(new GhostIconPlacement
+                {
+                    Pid = pid, Frame = 30, Mode = GhostIconMode.Placed, LineRule = under,
+                });
+                Assert.True(DrawKeyFromRecord(pending, 30));
+                GhostIconPlacement.Record(new GhostIconPlacement
+                {
+                    Pid = pid, Frame = 31, Mode = GhostIconMode.Conic, LineRule = above,
+                });
+                Assert.False(DrawKeyFromRecord(pending, 31));
+                GhostIconPlacement.Record(new GhostIconPlacement
+                {
+                    Pid = pid, Frame = 32, Mode = GhostIconMode.Conic, LineRule = clipped,
+                });
+                Assert.False(DrawKeyFromRecord(pending, 32));
+            }
+            finally
+            {
+                GhostIconPlacement.ResetForTesting();
+            }
+        }
+
+        /// <summary>
+        /// catches (todo MAP-TRANSFER-COAST-FORWARD-ARC-AFTER-ICONS-STEP7): the pending pid and the
+        /// decide-time count. Only the head's arc of a member with a map vessel waits on the draw
+        /// pass; an arc ahead, and the head's arc of a member with no map vessel (pid 0 at
+        /// selection), are run arcs decided at selection.
+        /// </summary>
+        [Theory]
+        [InlineData(42u, 100.0, 200.0, 150.0, 42u, false)]
+        [InlineData(42u, 100.0, 200.0, 100.0, 42u, false)]
+        [InlineData(42u, 200.0, 300.0, 150.0, 0u, true)]
+        [InlineData(42u, 100.0, 200.0, 200.0, 0u, true)]
+        [InlineData(0u, 100.0, 200.0, 150.0, 0u, true)]
+        public void DecidePendingCurrentArcPid_OnlyTheHeadsArcOfAMapVesselWaits(
+            uint currentArcPid, double start, double end, double head, uint expectedPid, bool decidedAtSelection)
+        {
+            uint pending = GhostTrajectoryPolylineRenderer.DecidePendingCurrentArcPid(currentArcPid, start, end, head);
+            Assert.Equal(expectedPid, pending);
+            Assert.Equal(decidedAtSelection, GhostTrajectoryPolylineRenderer.IsRunArcDecidedAtSelection(pending));
+        }
+
+        private static string RepoRootForGates()
+        {
+            string dir = AppContext.BaseDirectory;
+            for (int i = 0; i < 10 && !string.IsNullOrEmpty(dir); i++)
+            {
+                if (Directory.Exists(Path.Combine(dir, "scripts")) && Directory.Exists(Path.Combine(dir, "Source")))
+                    return dir;
+                dir = Path.GetDirectoryName(dir);
+            }
+            throw new InvalidOperationException("repo root not found from " + AppContext.BaseDirectory);
+        }
+
         // A below-surface descent segment is NOT selected as a forward ARC (it draws as a forward LEG B').
         [Fact]
         public void SelectForwardArcSegmentIndices_BelowSurfaceSegment_ExcludedFromArcs()
@@ -2330,139 +2620,159 @@ namespace Parsek.Tests
             return pts;
         }
 
+        // Circle tangent at sample i of MakeArcPoints (prograde about +Z), unit length.
+        private static Vector3d ArcTangent(Vector3d[] arc, int i)
+        {
+            int lo = System.Math.Max(i - 1, 0), hi = System.Math.Min(i + 1, arc.Length - 1);
+            Vector3d d = arc[hi] - arc[lo];
+            return d / d.magnitude;
+        }
+
         [Fact]
         public void SeamBridge_EndpointsExact()
         {
-            // endA = B's first sample rotated by 10 deg about Z and 2% closer to the body: the bridge
-            // must START exactly on endA and END exactly on B's merge sample.
+            // endA = B's first sample rotated back by 10 deg about Z and 2% closer to the body: the
+            // curve must START exactly on endA and END exactly on B's join sample.
             var arc = MakeArcPoints(80, 700000.0);
             const double seamAngle = 10.0 * System.Math.PI / 180.0;
-            Vector3d endA = RotZ(arc[0], seamAngle) * 0.98;
-            const int merge = 60;
-            var outPts = new Vector3d[merge + 1];
+            Vector3d endA = RotZ(arc[0], -seamAngle) * 0.98;
+            const int join = 40;
+            const int segs = 60;
+            var outPts = new Vector3d[segs + 1];
 
-            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                endA, arc, arcScale: 1.0, mergeCount: merge,
-                maxAngleRad: GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians,
-                outPoints: outPts, seamAngleRad: out double measured);
+            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                endA, RotZ(ArcTangent(arc, 0), -seamAngle), arc[join], ArcTangent(arc, join),
+                floorRadius: 600000.0, segments: segs, outPoints: outPts, tangentScale: out double scale);
 
             Assert.True(ok);
-            Assert.Equal(seamAngle, measured, 6);
-            Assert.True((outPts[0] - endA).magnitude < 1.0,
+            Assert.True(scale > 0.0);
+            Assert.True((outPts[0] - endA).magnitude < 1e-6,
                 "bridge start must land on the leg end (off by " + (outPts[0] - endA).magnitude + " m)");
-            Assert.True((outPts[merge] - arc[merge]).magnitude < 1.0,
-                "bridge end must land on B's merge sample (off by " + (outPts[merge] - arc[merge]).magnitude + " m)");
+            Assert.True((outPts[segs] - arc[join]).magnitude < 1e-6,
+                "bridge end must land on B's join sample (off by " + (outPts[segs] - arc[join]).magnitude + " m)");
         }
 
-        // === Small-gap CHORD bridge (launch->escape seam render) ===
-        // The sub-5-deg launch-aligned ascent->escape gap is filled by a STRAIGHT chord, not the merge
-        // slice (whose ~200-370km bulge dwarfs the gap). These pin the pure chord builder + the four-band
-        // angle classifier that routes a seam to skip / chord / merge-slice.
+        // === Small-gap bridge (launch->escape seam render) ===
+        // The sub-5-deg launch-aligned ascent->escape gap used to be a straight chord because the
+        // fixed merge slice bulged 200-370 km. The smooth curve's length now scales with the gap,
+        // so a small gap draws a short curve that stays close to its chord.
 
         [Fact]
-        public void SeamBridgeChord_EndpointsExactAndStraight()
+        public void SeamBridgeCurve_SmallGap_ShortAndNoBulge()
         {
-            Vector3d endA = new Vector3d(700000.0, 0.0, 0.0);
-            Vector3d conicNear = new Vector3d(690000.0, 60000.0, 0.0); // ~5 deg away, slightly nearer
-            const int merge = 60;
-            var outPts = new Vector3d[merge + 1];
-
-            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeChordLocalPoints(
-                endA, conicNear, arcScale: 1.0, mergeCount: merge, outPoints: outPts);
-
-            Assert.True(ok);
-            Assert.True((outPts[0] - endA).magnitude < 1e-6, "chord must start exactly on the leg end");
-            Assert.True((outPts[merge] - conicNear).magnitude < 1e-6, "chord must end exactly on the conic near point");
-            // A straight chord has zero perpendicular deviation from its endpoint-to-endpoint line.
-            Assert.True(GhostTrajectoryPolylineRenderer.MaxChordDeviation(outPts, merge + 1) < 1e-6,
-                "the chord must be perfectly straight (no bulge)");
-            Assert.True((outPts[merge / 2] - (endA + conicNear) * 0.5).magnitude < 1e-6,
-                "the midpoint must be the average of the two endpoints");
+            const double r = 700000.0;
+            var arc = MakeArcPoints(80, r);
+            // 2 deg behind the conic seam (a ~24 km gap): the join length scales with the gap.
+            Vector3d endA = RotZ(arc[0], -2.0 * System.Math.PI / 180.0);
+            double gap = (arc[0] - endA).magnitude;
+            double joinLen = GhostTrajectoryPolylineRenderer.ComputeBridgeJoinLength(gap, r, 0.0, double.NaN);
+            Assert.Equal(GhostTrajectoryPolylineRenderer.BridgeJoinGapFactor * gap, joinLen, 6);
+            int join = GhostTrajectoryPolylineRenderer.ResolveBridgeJoinIndex(arc, 60, joinLen);
+            Assert.InRange(join, 1, 60);
+            var outPts = new Vector3d[61];
+            Assert.True(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                endA, ArcTangent(arc, 0), arc[join], ArcTangent(arc, join), 600000.0, 60, outPts, out _));
+            double chord = (outPts[60] - outPts[0]).magnitude;
+            Assert.True(chord < 6.0 * gap, "a small gap must draw a short bridge (chord " + chord + " m)");
+            // Following the conic's own curvature: the curve's sag off its chord stays a small
+            // fraction of the chord (a circular arc over the same span sags chord^2 / 8r).
+            double dev = GhostTrajectoryPolylineRenderer.MaxChordDeviation(outPts, 61);
+            Assert.True(dev < chord * 0.05, "no bulge: deviation " + dev + " m over a " + chord + " m chord");
         }
 
         [Fact]
-        public void SeamBridgeChord_AppliesArcScale()
+        public void SeamBridgeCurve_IsScaleInvariant()
         {
-            // The conic near point arrives in body-LOCAL metres; arcScale converts it to the leg's space.
-            Vector3d endA = new Vector3d(70.0, 0.0, 0.0);
-            Vector3d conicNearLocal = new Vector3d(690000.0, 60000.0, 0.0);
-            const int merge = 60;
-            var outPts = new Vector3d[merge + 1];
-            Assert.True(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeChordLocalPoints(
-                endA, conicNearLocal, arcScale: 1e-4, mergeCount: merge, outPoints: outPts));
-            Assert.True((outPts[merge] - conicNearLocal * 1e-4).magnitude < 1e-9,
-                "the chord end must apply arcScale to the conic near point");
+            // The draw builds in scaled space; the same curve in metres scaled down must match.
+            var arc = MakeArcPoints(80, 700000.0);
+            Vector3d endA = RotZ(arc[0], -0.1) * 0.99;
+            var metres = new Vector3d[61];
+            var scaled = new Vector3d[61];
+            Assert.True(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                endA, ArcTangent(arc, 0), arc[30], ArcTangent(arc, 30), 600000.0, 60, metres, out _));
+            const double k = 1.0 / 6000.0;
+            Assert.True(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                endA * k, ArcTangent(arc, 0), arc[30] * k, ArcTangent(arc, 30), 600000.0 * k, 60, scaled, out _));
+            for (int i = 0; i <= 60; i++)
+                Assert.True((scaled[i] - metres[i] * k).magnitude < 1e-6, "point " + i + " not scale-invariant");
         }
 
         [Fact]
-        public void SeamBridgeChord_DegenerateInputs_ReturnFalse()
+        public void SeamBridgeCurve_DegenerateInputs_ReturnFalse()
         {
             Vector3d a = new Vector3d(700000.0, 0, 0), b = new Vector3d(690000, 60000, 0);
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeChordLocalPoints(a, b, 1.0, 60, null));
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeChordLocalPoints(a, b, 1.0, 0, new Vector3d[61]));
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeChordLocalPoints(a, b, 1.0, 60, new Vector3d[10]));
+            Vector3d ty = new Vector3d(0, 1, 0);
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(a, ty, b, ty, 0, 60, null, out _));
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(a, ty, b, ty, 0, 0, new Vector3d[61], out _));
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(a, ty, b, ty, 0, 60, new Vector3d[10], out _));
         }
 
         [Fact]
-        public void ClassifySeamBridgeByAngle_FourBands()
+        public void ClassifySeamBridge_ThreeBands()
         {
             double deg = System.Math.PI / 180.0;
             // > 45 deg or infinite -> honest gap, no bridge.
             Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipAngleTooLarge,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(double.PositiveInfinity));
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(double.PositiveInfinity, 0.5));
             Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipAngleTooLarge,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(60.0 * deg));
-            // (5, 45] -> the conic merge slice (existing moderate-misalignment smoother).
-            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.MergeSlice,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(20.0 * deg));
-            // (0.5, 5] -> the new straight chord (the launch->escape gap lives here, ~0.5-4.6 deg).
-            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.Chord,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(4.6 * deg));
-            // <= 0.5 deg -> the leg already meets the conic; no (degenerate) bridge.
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(60.0 * deg, 1.0));
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipAngleTooLarge,
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(1.0 * deg, double.NaN));
+            // Anything between the meet floor and 45 deg is one smooth curve (no chord band).
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve,
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(20.0 * deg, 20.0 * deg));
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve,
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(4.6 * deg, 4.6 * deg));
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve,
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(0.3 * deg, 0.3 * deg));
+            // At or below the 0.1 deg meet floor -> the leg already meets the conic.
             Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipMeetsConic,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(0.2 * deg));
-            // Boundaries: 5 deg -> chord (inclusive), 45 deg -> merge slice (inclusive), 0.5 deg -> meets.
-            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.Chord,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(GhostTrajectoryPolylineRenderer.BridgeMinAngleRadians));
-            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.MergeSlice,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians));
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(0.05 * deg, 0.05 * deg));
+            // A purely radial gap (angle 0) still bridges when the gap ratio is above the floor.
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve,
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(0.0, 0.01));
+            // Boundaries: 45 deg -> curve (inclusive), the meet floor -> meets (inclusive).
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve,
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(
+                    GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians, 0.5));
             Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipMeetsConic,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(GhostTrajectoryPolylineRenderer.BridgeChordMinAngleRadians));
+                GhostTrajectoryPolylineRenderer.ClassifySeamBridge(
+                    0.0, GhostTrajectoryPolylineRenderer.BridgeMeetFloorRadians));
         }
 
         [Fact]
         public void SeamBridge_ZeroAngle_DegeneratesToArcLeadIn()
         {
-            // Seam closed (endA == B[0]): the bridge IS B's lead-in, point for point.
+            // Seam closed (endA == B[0], same direction): the curve follows B's lead-in, so as the
+            // gap closes the bridge degenerates continuously into the conic (no pop at the handoff).
             var arc = MakeArcPoints(80, 700000.0);
-            const int merge = 60;
-            var outPts = new Vector3d[merge + 1];
+            const int join = 30;
+            var outPts = new Vector3d[61];
 
-            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                arc[0], arc, 1.0, merge,
-                GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians, outPts, out double measured);
+            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                arc[0], ArcTangent(arc, 0), arc[join], ArcTangent(arc, join), 600000.0, 60, outPts, out _);
 
             Assert.True(ok);
-            Assert.True(measured < 1e-6);
-            for (int i = 0; i <= merge; i += 15)
-                Assert.True((outPts[i] - arc[i]).magnitude < 1.0,
-                    "zero-angle bridge point " + i + " must equal B's sample");
+            for (int i = 0; i <= 60; i += 10)
+            {
+                double best = double.PositiveInfinity;
+                for (int k = 0; k <= join; k++)
+                    best = System.Math.Min(best, (outPts[i] - arc[k]).magnitude);
+                Assert.True(best < 1500.0, "zero-gap bridge point " + i + " must ride B's lead-in (off " + best + " m)");
+            }
         }
 
         [Fact]
         public void SeamBridge_AngleTooLarge_NoBridge()
         {
-            // 90 deg seam > the 45 deg gate: no bridge (honest gap instead of a wild spiral).
+            // 90 deg seam > the 45 deg gate: no bridge (honest gap instead of a long fabricated curve).
             var arc = MakeArcPoints(80, 700000.0);
-            Vector3d endA = RotZ(arc[0], 90.0 * System.Math.PI / 180.0);
-            var outPts = new Vector3d[61];
+            Vector3d endA = RotZ(arc[0], -90.0 * System.Math.PI / 180.0);
 
-            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                endA, arc, 1.0, 60,
-                GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians, outPts, out double measured);
+            var measure = GhostTrajectoryPolylineRenderer.MeasureDrawnSeam(endA, arc[0], arc[1] - arc[0]);
 
-            Assert.False(ok);
-            Assert.Equal(System.Math.PI / 2.0, measured, 6);
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipAngleTooLarge, measure.Kind);
+            Assert.Equal(System.Math.PI / 2.0, measure.AngleRad, 6);
         }
 
         [Fact]
@@ -2470,20 +2780,27 @@ namespace Parsek.Tests
         {
             var arc = MakeArcPoints(80, 700000.0);
             var outPts = new Vector3d[61];
+            Vector3d t = ArcTangent(arc, 0);
             // Zero-length A end.
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                Vector3d.zero, arc, 1.0, 60, 10.0, outPts, out _));
-            // Antiparallel rays (no unique axis) - even with a permissive gate.
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                -arc[0], arc, 1.0, 60, 10.0, outPts, out _));
-            // Null / too-short buffers.
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                arc[0], null, 1.0, 60, 10.0, outPts, out _));
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                arc[0], arc, 1.0, 60, 10.0, new Vector3d[10], out _));
-            // mergeCount beyond the arc sample count.
-            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                arc[0], MakeArcPoints(30, 700000.0), 1.0, 60, 10.0, outPts, out _));
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                Vector3d.zero, t, arc[30], t, 0.0, 60, outPts, out _));
+            // Coincident ends (no chord).
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                arc[30], t, arc[30], t, 0.0, 60, outPts, out _));
+            // Zero tangent.
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                arc[0], Vector3d.zero, arc[30], t, 0.0, 60, outPts, out _));
+            // Non-finite input.
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                new Vector3d(double.NaN, 0, 0), t, arc[30], t, 0.0, 60, outPts, out _));
+            // A tangent pointing back across the gap (the curve would loop).
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                arc[0], -t, arc[30], t, 0.0, 60, outPts, out _));
+            Assert.False(GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                arc[0], t, arc[30], -t, 0.0, 60, outPts, out _));
+            // A degenerate seam measures as an infinite angle -> no bridge.
+            Assert.Equal(GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipAngleTooLarge,
+                GhostTrajectoryPolylineRenderer.MeasureDrawnSeam(Vector3d.zero, arc[0], t).Kind);
         }
 
         [Fact]
@@ -2497,64 +2814,52 @@ namespace Parsek.Tests
                 GhostTrajectoryPolylineRenderer.SeamBridgeAngleRad(Vector3d.zero, x)));
         }
 
-        // The FOUR-BAND seam-bridge routing (re-aim launch-aligned-ascent render polish), asserted
-        // through the production classifier rather than re-implemented inline. The cell used to
-        // compare each measured angle against BridgeMinAngleRadians itself and call the 4.59 deg
-        // near-meet a SKIP - which is not what production does: (0.5 deg, 5 deg] routes to
-        // SeamBridgeKind.Chord, and only <= 0.5 deg skips as meets-conic. Re-pointing
-        // DecideSeamBridges at a different band therefore left the old cell green. Renamed to the
-        // routing it now drives; the two thresholds stay pinned because the bands are named by them.
+        // The seam-bridge band routing (re-aim launch-aligned-ascent render polish), asserted
+        // through the production measurement MeasureDrawnSeam rather than re-implemented inline.
+        // The near-meet population the design doc reports (0.31-4.59 deg) used to route to a
+        // straight chord; with the gap-scaled smooth curve it is an ordinary short curve, and only
+        // a seam at or below the 0.1 deg meet floor skips as already meeting the conic.
         [Fact]
-        public void SeamBridge_AngleBandRouting_MeetsConicChordAndMergeSlice()
+        public void SeamBridge_AngleBandRouting_MeetsConicCurveAndTooLarge()
         {
-            // Threshold pinned at 5 deg...
-            Assert.Equal(5.0 * System.Math.PI / 180.0,
-                GhostTrajectoryPolylineRenderer.BridgeMinAngleRadians, 9);
-            // ...and comfortably below the 45 deg max (the merge-slice band is non-empty).
-            Assert.True(GhostTrajectoryPolylineRenderer.BridgeMinAngleRadians
-                < GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians);
-            // ...and the chord floor at 0.5 deg (the meets-conic band).
-            Assert.Equal(0.5 * System.Math.PI / 180.0,
-                GhostTrajectoryPolylineRenderer.BridgeChordMinAngleRadians, 9);
+            // Thresholds pinned: the 0.1 deg meet floor, comfortably below the 45 deg max.
+            Assert.Equal(0.1 * System.Math.PI / 180.0,
+                GhostTrajectoryPolylineRenderer.BridgeMeetFloorRadians, 9);
+            Assert.Equal(45.0 * System.Math.PI / 180.0,
+                GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians, 9);
 
             // Leg endpoint near Kerbin's surface (radius ~670 km from centre).
             const double r = 670000.0;
             Vector3d legRel = new Vector3d(r, 0.0, 0.0);
 
-            // 0.31 deg: the aligned-seam population the design doc reports. Below the 0.5 deg chord
-            // floor - the leg already meets the conic, so nothing is drawn.
-            AssertSeamBand(legRel, 0.31, GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipMeetsConic);
-
-            // 4.59 deg: the largest redundant launch bridge from the aa48920e playtest (a ~54 km
-            // chord). Above the chord floor, at/below the 5 deg merge floor -> a zero-bulge straight
-            // CHORD, not a skip and not the ~74 deg merge slice that used to bulge 200-370 km here.
-            AssertSeamBand(legRel, 4.59, GhostTrajectoryPolylineRenderer.SeamBridgeKind.Chord);
-
-            // 10 deg and 26.77 deg (the 8538d9e1 case, a ~310 km chord): genuine moderate
-            // misalignments inside the designed 5-45 deg range -> the merge slice still draws.
-            AssertSeamBand(legRel, 10.0, GhostTrajectoryPolylineRenderer.SeamBridgeKind.MergeSlice);
-            AssertSeamBand(legRel, 26.77, GhostTrajectoryPolylineRenderer.SeamBridgeKind.MergeSlice);
-
-            // Past the 45 deg max the bridge is an honest gap, not a wild spiral.
+            // 0.05 deg (~0.6 km): the leg meets the conic, nothing is drawn.
+            AssertSeamBand(legRel, 0.05, GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipMeetsConic);
+            // 0.31 deg and 4.59 deg (the aa48920e launch near-meets): a short smooth curve.
+            AssertSeamBand(legRel, 0.31, GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve);
+            AssertSeamBand(legRel, 4.59, GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve);
+            // 10 deg and 26.77 deg: genuine moderate misalignments draw.
+            AssertSeamBand(legRel, 10.0, GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve);
+            AssertSeamBand(legRel, 26.77, GhostTrajectoryPolylineRenderer.SeamBridgeKind.Curve);
+            // Past the 45 deg max the bridge is an honest gap.
             AssertSeamBand(legRel, 60.0, GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipAngleTooLarge);
 
             // A degenerate (zero-length) endpoint yields an infinite angle -> same honest gap.
             Assert.Equal(
                 GhostTrajectoryPolylineRenderer.SeamBridgeKind.SkipAngleTooLarge,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(
-                    GhostTrajectoryPolylineRenderer.SeamBridgeAngleRad(Vector3d.zero, legRel)));
+                GhostTrajectoryPolylineRenderer.MeasureDrawnSeam(
+                    Vector3d.zero, legRel, new Vector3d(0, 1, 0)).Kind);
         }
 
-        // Rotates the leg endpoint by `degrees` about Z, measures the seam angle with the SAME pure
-        // helper DecideSeamBridges calls, and asserts the production classifier's band for it.
+        // Rotates the seam ahead of the leg endpoint by `degrees` about Z, measures it with the
+        // SAME pure helper the bridge draw calls, and asserts the production band for it.
         private static void AssertSeamBand(
             Vector3d legRel, double degrees, GhostTrajectoryPolylineRenderer.SeamBridgeKind expected)
         {
             Vector3d seam = RotZ(legRel, degrees * System.Math.PI / 180.0);
-            double angleRad = GhostTrajectoryPolylineRenderer.SeamBridgeAngleRad(legRel, seam);
-            Assert.Equal(
-                expected,
-                GhostTrajectoryPolylineRenderer.ClassifySeamBridgeByAngle(angleRad));
+            Vector3d onward = RotZ(new Vector3d(0, 1, 0), degrees * System.Math.PI / 180.0);
+            var measure = GhostTrajectoryPolylineRenderer.MeasureDrawnSeam(legRel, seam, onward);
+            Assert.Equal(expected, measure.Kind);
+            Assert.True(measure.GapAhead, "the seam lies ahead of the leg end");
         }
 
         // The adjacency rule, both sides (playtest 7): a conic neighbours a leg seam when it shares
@@ -2737,22 +3042,234 @@ namespace Parsek.Tests
                 prevEnd, prevEnd, travelDir));
         }
 
-        // The past/future visibility rule (playtest 7): only PAST body-fixed legs hide; future
-        // body-fixed legs (the Duna landing descent) and all anchorable legs draw.
+        // Only conics the run draws are bridgeable (owner ruling 2026-12-01): a passed conic and a
+        // future orbit at or past the draw stop are not drawn, the conic the ghost is on is.
         [Fact]
-        public void ShouldHideBodyFixedRunLeg_OnlyPastNonAnchorable()
+        public void IsBridgeConicOutsideDrawWindow_PassedAndBeyondTheStop()
         {
-            // Past + body-fixed: hidden (would rotate-sweep behind the icon).
-            Assert.True(GhostTrajectoryPolylineRenderer.ShouldHideBodyFixedRunLeg(
-                anchorCandidate: false, legEndUT: 100.0, headUT: 200.0));
-            // FUTURE body-fixed (the landing descent): draws.
-            Assert.False(GhostTrajectoryPolylineRenderer.ShouldHideBodyFixedRunLeg(
-                anchorCandidate: false, legEndUT: 300.0, headUT: 200.0));
-            // Anchorable legs never hide, past or future.
-            Assert.False(GhostTrajectoryPolylineRenderer.ShouldHideBodyFixedRunLeg(
-                anchorCandidate: true, legEndUT: 100.0, headUT: 200.0));
-            Assert.False(GhostTrajectoryPolylineRenderer.ShouldHideBodyFixedRunLeg(
-                anchorCandidate: true, legEndUT: 300.0, headUT: 200.0));
+            // Passed: ends at or behind the head.
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(0.0, 100.0, 200.0, 500.0));
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(0.0, 200.0, 200.0, 500.0));
+            // The conic the ghost is on.
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(150.0, 250.0, 200.0, 500.0));
+            // A future orbit starting at the draw stop is not drawn.
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(500.0, 900.0, 200.0, 500.0));
+            // Unbounded stop / no head: only the other rule applies.
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(
+                500.0, 900.0, 200.0, double.PositiveInfinity));
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(
+                0.0, 100.0, double.NaN, double.NaN));
+        }
+
+        // The draw stop (owner ruling 2026-12-01, option B): the start of the next orbit arc after
+        // the head; a below-surface descent conic (drawn as a leg) does not stop the line.
+        [Fact]
+        public void ResolveDrawStopUT_NextOrbitAfterTheHead()
+        {
+            var segs = new List<OrbitSegment>
+            {
+                CleanDunaSegment(100.0, 400.0),
+                RaisedDunaSegment(500.0, 900.0, 20000.0),
+                DegenerateDunaSegment(950.0, 1000.0),
+            };
+            // Head on the first orbit: stop where the next orbit starts.
+            Assert.Equal(500.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 200.0, double.PositiveInfinity, DunaSurface()));
+            // Head in the gap before the second orbit: that orbit stops the line.
+            Assert.Equal(500.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 450.0, double.PositiveInfinity, DunaSurface()));
+            // Head on the last orbit: only a below-surface conic follows, so the run stop stands.
+            Assert.Equal(double.PositiveInfinity, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 600.0, double.PositiveInfinity, DunaSurface()));
+            // An earlier run stop wins.
+            Assert.Equal(300.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 200.0, 300.0, DunaSurface()));
+            // No head or no list: the run stop.
+            Assert.Equal(700.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, double.NaN, 700.0, DunaSurface()));
+            Assert.Equal(700.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                null, 200.0, 700.0, DunaSurface()));
+        }
+
+        // Review finding B1: a PREDICTED suborbital coast (orbit-owned for drawing, periapsis below
+        // the surface) is the way to the ground, not a new orbit: from the ascent the line runs on
+        // through it and the descent, like the recorded shape.
+        [Fact]
+        public void ResolveDrawStopUT_PredictedSuborbitalCoast_DoesNotStopTheLine()
+        {
+            var coast = DegenerateDunaSegment(500.0, 900.0);
+            coast.isPredicted = true;
+            var segs = new List<OrbitSegment> { coast };
+            Assert.Equal(double.PositiveInfinity, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 300.0, double.PositiveInfinity, DunaSurface()));
+        }
+
+        // Review finding B2: a predicted continuation of the orbit the ghost is on (same elements,
+        // kept apart from the recorded fragment) is the same line, not a later orbit; a different
+        // orbit after it still stops the line.
+        [Fact]
+        public void ResolveDrawStopUT_PredictedContinuationOfTheCurrentOrbit_DoesNotStopTheLine()
+        {
+            var recorded = CleanDunaSegment(100.0, 500.0);
+            var predicted = CleanDunaSegment(500.0, 800.0);
+            predicted.isPredicted = true;
+            var other = CleanDunaSegment(900.0, 1200.0);
+            other.semiMajorAxis += 50000.0;
+            var segs = new List<OrbitSegment> { recorded, predicted, other };
+            Assert.Equal(900.0, GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, 300.0, double.PositiveInfinity, DunaSurface()));
+        }
+
+        // Playtest 2026-12-01 (Minmus III - SPL): a ghost that left its parking orbit for an escape
+        // still drew the parking arcs it had passed, because the run reached back to -inf (no full
+        // revolution bounded it). The draw window now starts at the head and stops at the next
+        // orbit: the passed parking arcs and the ascent leg drop out, the arc the ghost is on stays
+        // with stock, the future arc does not draw until the ghost is on it, and a leg between the
+        // current arc and the next orbit (a burn) still draws.
+        [Fact]
+        public void RunDrawWindow_GhostOnEscape_DropsPassedParkingArcsKeepsFuture()
+        {
+            var segs = new List<OrbitSegment>
+            {
+                CleanDunaSegment(1000.0, 1700.0), // parking arc 1 (partial, not a full loop)
+                RaisedDunaSegment(1720.0, 1740.0, 10000.0), // parking arc 2
+                RaisedDunaSegment(1800.0, 3000.0, 30000.0), // the escape coast the icon is on
+                RaisedDunaSegment(3000.0, 4000.0, 40000.0), // the next arc ahead
+            };
+            double headUT = 2000.0;
+            Func<string, double> mu = body => double.NaN; // no full loop can be proven
+            var window = ForwardRenderWindow.ComputeForwardWindow(segs, headUT, mu);
+            Assert.True(window.HasForwardRange);
+            Assert.Equal(double.NegativeInfinity, window.RunStartUT); // nothing bounds the run behind
+
+            double drawFrom = ForwardRenderWindow.ResolveDrawFromUT(window.RunStartUT, headUT);
+            Assert.Equal(headUT, drawFrom);
+            double drawStop = GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, headUT, window.StopUT, DunaSurface());
+            Assert.Equal(3000.0, drawStop);
+
+            List<int> arcs = GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                segs, drawFrom, drawStop, headUT, DunaSurface());
+            Assert.Empty(arcs);
+
+            // Before the fix the same selection from the run start painted both parking arcs.
+            List<int> oldArcs = GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                segs, window.RunStartUT, window.StopUT, headUT, DunaSurface());
+            Assert.Equal(new List<int> { 0, 1, 3 }, oldArcs);
+
+            // The ascent leg before the parking orbit is passed too, and a leg past the next orbit
+            // waits; with the ghost on parking arc 1 the burn leg before arc 2 draws.
+            Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
+                500.0, 1000.0, drawFrom, drawStop, headUT));
+            Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
+                4000.0, 4200.0, drawFrom, drawStop, headUT));
+            double parkingHead = 1500.0;
+            double parkingStop = GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                segs, parkingHead, double.PositiveInfinity, DunaSurface());
+            Assert.Equal(1720.0, parkingStop);
+            Assert.True(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
+                1700.0, 1720.0, parkingHead, parkingStop, parkingHead));
+        }
+
+        // A Duna parking orbit left by a transfer burn (900 to 1000), the transfer conic (1000 to
+        // 3000) and the Ike conic after the SOI change at 3000, with the Profile groups of that
+        // line (docs/dev/design-map-lines-by-section.md 3.1, R3): the Profile's Transfer phase
+        // opens at the burn's start, and the SOI change closes its group.
+        private static List<OrbitSegment> DunaTransferSegments()
+        {
+            OrbitSegment ike = CleanDunaSegment(3000.0, 4000.0);
+            ike.bodyName = "Ike";
+            return new List<OrbitSegment>
+            {
+                CleanDunaSegment(100.0, 900.0),
+                RaisedDunaSegment(1000.0, 3000.0, 200000.0),
+                ike,
+            };
+        }
+
+        private static MapLineGroup DunaTransferGroupAt(double ut)
+        {
+            MapLineGroup[] g = MapLineFixtures.Groups(MapLineFixtures.Line(
+                MapLineFixtures.Sec(ProfilePhaseKind.Orbit, 100, 900, body: "Duna",
+                    first: MapLineFixtures.InOrbit("Duna")),
+                MapLineFixtures.Sec(ProfilePhaseKind.Transfer, 900, 4000, body: "Duna",
+                    maneuvers: new[] { MapLineFixtures.Man(ProfileBurnKind.Transfer, 900, 1000, body: "Duna") },
+                    soi: new[] { new RecordingSoiChange(3000, "Duna", "Ike") })));
+            int i = MapLineGroups.Find(g, ut);
+            Assert.True(i >= 0, MapLineFixtures.Shape(g));
+            return g[i];
+        }
+
+        private static GhostTrajectoryPolylineRenderer.ForwardRunWindow DunaTransferWindow(
+            MapLineGroup group, double headUT, out ForwardRenderWindow.ForwardWindow window)
+        {
+            List<OrbitSegment> segs = DunaTransferSegments();
+            Func<string, double> mu = body => double.NaN;
+            window = ForwardRenderWindow.ComputeForwardWindow(segs, headUT, mu, 4000.0, 100.0);
+            return GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(
+                window, group, segs, headUT, 4000.0, DunaSurface());
+        }
+
+        // catches (3.1, R3): a ghost on its transfer burn seeing no transfer arc ahead, because
+        // today's line stops where that arc starts; the transfer group runs to the SOI change.
+        [Fact]
+        public void RunDrawWindow_GroupedTransfer_DrawsTheTransferArcFromTheBurnStart()
+        {
+            double head = 950.0;
+            MapLineGroup group = DunaTransferGroupAt(head);
+            Assert.Equal(900.0, group.StartUT);
+            Assert.Equal(3000.0, group.EndUT);
+            List<OrbitSegment> segs = DunaTransferSegments();
+
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow today = DunaTransferWindow(null, head, out _);
+            Assert.True(today.Draw);
+            Assert.Equal(1000.0, today.Stop);
+            Assert.Empty(GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                segs, today.From, today.Stop, head, DunaSurface()));
+
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow grouped = DunaTransferWindow(group, head, out _);
+            Assert.True(grouped.Draw);
+            Assert.True(grouped.FromProfile);
+            Assert.Equal(head, grouped.From);
+            Assert.Equal(3000.0, grouped.Stop);
+            Assert.Equal(new List<int> { 1 }, GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                segs, grouped.From, grouped.Stop, head, DunaSurface()));
+        }
+
+        // catches (3.1, G3): the transfer group drawing past its SOI change into the next body.
+        [Fact]
+        public void RunDrawWindow_GroupedTransfer_DrawsNothingInTheNextBody()
+        {
+            double head = 2000.0;
+            MapLineGroup group = DunaTransferGroupAt(head);
+            List<OrbitSegment> segs = DunaTransferSegments();
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow grouped = DunaTransferWindow(group, head, out _);
+            Assert.True(grouped.Draw);
+            Assert.Equal(3000.0, grouped.Stop);
+            Assert.DoesNotContain(2, GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                segs, grouped.From, grouped.Stop, head, DunaSurface()));
+            Assert.False(GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
+                3000.0, 3100.0, grouped.From, grouped.Stop, head));
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(
+                3000.0, 4000.0, head, grouped.Stop));
+        }
+
+        // catches (3.6): the seam bridges still reading today's stop, so the burn leg's bridge
+        // into the transfer arc the group draws is never armed.
+        [Fact]
+        public void IsBridgeConicOutsideDrawWindow_GroupEnd_ArmsTheBurnToArcBridge()
+        {
+            double head = 950.0;
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow today = DunaTransferWindow(null, head, out _);
+            GhostTrajectoryPolylineRenderer.ForwardRunWindow grouped =
+                DunaTransferWindow(DunaTransferGroupAt(head), head, out _);
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(
+                1000.0, 3000.0, head, today.Stop));
+            Assert.False(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(
+                1000.0, 3000.0, head, grouped.Stop));
+            // The passed parking conic stays outside either way.
+            Assert.True(GhostTrajectoryPolylineRenderer.IsBridgeConicOutsideDrawWindow(
+                100.0, 900.0, head, grouped.Stop));
         }
 
         // The on-demand bridge sample span (playtest-8 star fix): duration/3 for short conics, but
@@ -2776,35 +3293,6 @@ namespace Parsek.Tests
                 100.0, 100.0, 5000.0));
             Assert.Equal(1.0, GhostTrajectoryPolylineRenderer.ComputeBridgeSampleSpanSeconds(
                 100.0, 101.5, 5000.0));
-        }
-
-        // Terminal-leg exception input (playtest 11): the past-hide rule applies only when an
-        // ABOVE-SURFACE conic follows the leg within the run - the Duna landing trail (nothing after
-        // it) stays visible; below-surface conics never count (they are not drawn).
-        [Fact]
-        public void AnyAboveSurfaceConicStartsAtOrAfter_TerminalVsFollowed()
-        {
-            var followed = new List<OrbitSegment>
-            {
-                CleanDunaSegment(100.0, 400.0),
-                CleanDunaSegment(500.0, 900.0),
-            };
-            // Leg ending at 480: the conic at 500 follows within the window -> hide applies.
-            Assert.True(GhostTrajectoryPolylineRenderer.AnyAboveSurfaceConicStartsAtOrAfter(
-                followed, ut: 480.0, windowStopUT: 1000.0, surface: DunaSurface()));
-            // Window stops before the follower -> nothing follows IN THE RUN.
-            Assert.False(GhostTrajectoryPolylineRenderer.AnyAboveSurfaceConicStartsAtOrAfter(
-                followed, 480.0, windowStopUT: 500.0, surface: DunaSurface()));
-            // Terminal landing trail: every conic starts before the leg end -> keep visible.
-            Assert.False(GhostTrajectoryPolylineRenderer.AnyAboveSurfaceConicStartsAtOrAfter(
-                followed, ut: 950.0, windowStopUT: double.PositiveInfinity, surface: DunaSurface()));
-            // A BELOW-SURFACE follower does not count (never drawn).
-            var belowOnly = new List<OrbitSegment> { DegenerateDunaSegment(500.0, 900.0) };
-            Assert.False(GhostTrajectoryPolylineRenderer.AnyAboveSurfaceConicStartsAtOrAfter(
-                belowOnly, 480.0, double.PositiveInfinity, DunaSurface()));
-            // Null list tolerated.
-            Assert.False(GhostTrajectoryPolylineRenderer.AnyAboveSurfaceConicStartsAtOrAfter(
-                null, 480.0, double.PositiveInfinity, DunaSurface()));
         }
 
         // Chord-deviation diagnostic (playtest-11 straightness instrumentation): a circular arc
@@ -2858,21 +3346,27 @@ namespace Parsek.Tests
                 ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(rec, 0, 250.0, null));
         }
 
-        // A recording that ends in a crash never gets a proto icon (map-presence terminal gate),
-        // so the covering-conic veto must not fire for it: before, the Tracking Station showed no
-        // icon at all for the recorded coast of a flight ending Destroyed.
+        // A recording whose ending the presence gate refuses (a recovery) never gets a proto icon,
+        // so the covering-conic veto must not fire for it. Map icons step 9 flipped the crash
+        // case: a flight ending Destroyed now keeps its map vessel, whose icon the veto protects.
         [Fact]
-        public void ClassifyAtmosphericMarkerSkip_OrbitSegmentVeto_NeverFiresForACrashRecording()
+        public void ClassifyAtmosphericMarkerSkip_OrbitSegmentVeto_NeverFiresForARecoveredRecording()
         {
             var rec = new Recording { RecordingId = "rec-veto-crash" };
             rec.Points.Add(MakePoint(100.0, 0.0, 0.0, 60000.0, "Duna"));
             rec.Points.Add(MakePoint(400.0, 0.0, 1.0, 50000.0, "Duna"));
             rec.OrbitSegments.Add(DegenerateDunaSegment(150.0, 350.0)); // covers currentUT below
-            rec.TerminalStateValue = TerminalState.Destroyed;
+            rec.TerminalStateValue = TerminalState.Recovered;
 
             GhostTrajectoryPolylineRenderer.SetOwnershipPublishForTesting("rec-veto-crash", false);
             Assert.Equal(
                 ParsekTrackingStation.AtmosphericMarkerSkipReason.None,
+                ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(rec, 0, 250.0, null));
+
+            // Step 9: a crash ending keeps the veto now (its proto icon draws).
+            rec.TerminalStateValue = TerminalState.Destroyed;
+            Assert.Equal(
+                ParsekTrackingStation.AtmosphericMarkerSkipReason.OrbitSegmentActive,
                 ParsekTrackingStation.ClassifyAtmosphericMarkerSkip(rec, 0, 250.0, null));
 
             // Mirror: the same recording ending in orbit keeps the veto (its proto icon draws).
@@ -3011,9 +3505,9 @@ namespace Parsek.Tests
             Assert.True(GhostTrajectoryPolylineRenderer.HasFrameRotationDrift(359.9, 0.1));
         }
 
-        // A START-side bridge feeds the conic's TAIL REVERSED through the same pure helper: slice[0]
-        // (the conic's end, full seam rotation) must land exactly on the leg start, slice[M] (the tail
-        // merge sample) exactly on the conic.
+        // A START-side bridge feeds the conic's TAIL REVERSED: slice[0] (the conic's end) is the
+        // seam, and the curve must start exactly on the leg start, end exactly on the tail's join
+        // sample, and arrive along the reversed slice (back along the conic, away from the seam).
         [Fact]
         public void SeamBridge_ReversedTailSlice_EndpointsExact()
         {
@@ -3023,21 +3517,29 @@ namespace Parsek.Tests
             var slice = new Vector3d[merge + 1];
             int lastIdx = arc.Length - 1;
             for (int i = 0; i <= merge; i++) slice[i] = arc[lastIdx - i];
-            // Leg start = the conic end rotated 8 deg about Z (the landing leg under live rotation).
+            // Leg start = the conic end rotated 8 deg further along (the landing leg starts past
+            // the drawn conic end under live rotation), leaving back toward the conic.
             const double seamAngle = 8.0 * System.Math.PI / 180.0;
             Vector3d legStart = RotZ(arc[lastIdx], seamAngle);
+            Vector3d legOutward = -RotZ(ArcTangent(arc, lastIdx), seamAngle);
+            var measure = GhostTrajectoryPolylineRenderer.MeasureDrawnSeam(
+                legStart, slice[0],
+                GhostTrajectoryPolylineRenderer.ResolveSliceOnwardTangent(slice, merge, 0));
+            Assert.Equal(seamAngle, measure.AngleRad, 6);
+            Assert.True(measure.GapAhead, "the leg start lies past the conic end: a real gap");
+            int join = 25;
             var outPts = new Vector3d[merge + 1];
 
-            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeLocalPoints(
-                legStart, slice, 1.0, merge,
-                GhostTrajectoryPolylineRenderer.BridgeMaxAngleRadians, outPts, out double measured);
+            bool ok = GhostTrajectoryPolylineRenderer.TryBuildSeamBridgeCurve(
+                legStart, legOutward, slice[join],
+                GhostTrajectoryPolylineRenderer.ResolveSliceOnwardTangent(slice, merge, join),
+                300000.0, merge, outPts, out _);
 
             Assert.True(ok);
-            Assert.Equal(seamAngle, measured, 6);
-            Assert.True((outPts[0] - legStart).magnitude < 1.0,
+            Assert.True((outPts[0] - legStart).magnitude < 1e-6,
                 "reversed-tail bridge must start exactly on the leg start");
-            Assert.True((outPts[merge] - arc[lastIdx - merge]).magnitude < 1.0,
-                "reversed-tail bridge must end exactly on the conic's tail merge sample");
+            Assert.True((outPts[merge] - arc[lastIdx - join]).magnitude < 1e-6,
+                "reversed-tail bridge must end exactly on the conic's tail join sample");
         }
 
         // ---- DiffDrawnSets (polyline render-EVENT appear/disappear set diff) ----
@@ -3524,6 +4026,102 @@ namespace Parsek.Tests
             Assert.Equal(0, inserted);
             Assert.Equal(0, tailSegs);
         }
+
+        // ---- FAR-WATCH-PREDICTED-COAST-MAP-LINE (FW-23 flight 2026-11-30_1802) ----
+        // The forward pass does not read rec.OrbitSegments: it reads each chain member's list
+        // through TrajectoryMath.CoalesceSameOrbitFragments. The finalizer's coast and descent are
+        // the SAME conic split at atmosphere entry, so a coalesce that merged them handed the
+        // selector one conic whose span reaches the ground: excluded from orbit ownership, no arc,
+        // no line along the coast for the whole flight. The cells below go through the coalesce.
+
+        /// <summary>The FW-23 recorded checkpoint conic before the tail (sma 791370, ecc 0.4412,
+        /// periapsis radius 442 km, so it is a recorded below-surface conic FIX #27 excludes).</summary>
+        private static OrbitSegment Fw23RecordedCheckpointConic()
+        {
+            return new OrbitSegment
+            {
+                startUT = 216.70000000003705,
+                endUT = 1041.7928338768686,
+                bodyName = "Kerbin",
+                semiMajorAxis = 791370.05283977953,
+                eccentricity = 0.44124279173795367,
+                inclination = 0.51005677923359127,
+                longitudeOfAscendingNode = 188.36293255144545,
+                argumentOfPeriapsis = 108.42656232834156,
+                meanAnomalyAtEpoch = 0.87060522290754561,
+                epoch = 216.70000000003705,
+                isPredicted = false
+            };
+        }
+
+        [Fact]
+        public void PredictedTail_CoalesceKeepsTheAtmosphereEntrySplit()
+        {
+            var rec = MakePredictedTailRecording();
+            Assert.True(TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(
+                rec.OrbitSegments[0], rec.OrbitSegments[1]),
+                "the coast and the descent must be the same conic, or this cell tests nothing");
+
+            var coalesced = TrajectoryMath.CoalesceSameOrbitFragments(rec.OrbitSegments);
+
+            Assert.Same(rec.OrbitSegments, coalesced);
+            Assert.Equal(2, coalesced.Count);
+            Assert.Equal(TailAtmosphereEntryUT, coalesced[0].endUT, 3);
+        }
+
+        [Fact]
+        public void PredictedTail_ForwardPassOverCoalescedSegments_DrawsTheCoastUnderTheHead()
+        {
+            // The FW-23 member list as the forward pass builds it: the recorded checkpoint conic,
+            // then the predicted coast and descent, coalesced; the head on the coast at UT 1500;
+            // a Destroyed ending. Since map icons step 9 the crash flight has a map vessel, so the
+            // current arc is the pass's to draw on a frame its stock line is held off.
+            var segs = new List<OrbitSegment>
+            {
+                Fw23RecordedCheckpointConic(),
+                TailSegment(TailCoastStartUT, TailAtmosphereEntryUT, predicted: true),
+                TailSegment(TailAtmosphereEntryUT, TailImpactUT, predicted: true),
+            };
+            var memberCoalesced = TrajectoryMath.CoalesceSameOrbitFragments(segs);
+            const double headUT = 1500.0;
+
+            var window = ForwardRenderWindow.ComputeForwardWindow(
+                memberCoalesced, headUT, body => KerbinGravParameter, TailImpactUT, 32.9);
+            Assert.True(window.HasForwardRange);
+            Assert.Equal(TailCoastStartUT, memberCoalesced[window.CurrentIndex].startUT, 3);
+
+            bool includeCurrentArc = GhostTrajectoryPolylineRenderer.ShouldForwardDrawCurrentArc(
+                4242u, TerminalState.Destroyed, stockLineShownThisFrame: false);
+            Assert.True(includeCurrentArc);
+
+            var picked = GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                memberCoalesced, window.RunStartUT, window.StopUT, headUT, KerbinSurface,
+                includeCurrentArc);
+
+            Assert.Single(picked);
+            var arc = memberCoalesced[picked[0]];
+            Assert.True(arc.isPredicted);
+            Assert.Equal(TailCoastStartUT, arc.startUT, 3);
+            Assert.Equal(TailAtmosphereEntryUT, arc.endUT, 3);
+        }
+
+        [Fact]
+        public void PredictedTail_CoalescedCoverAgreesWithTheRawCover()
+        {
+            // The Director's ChainAssembler builds its cover from the COALESCED list and the
+            // polyline builder from the raw one; both must give the coast to the orbit line, or the
+            // Director calls the coast a traced span no leg covers.
+            var rec = MakePredictedTailRecording();
+            var raw = GhostTrajectoryPolylineRenderer.ComputeOrbitalCoverIntervals(
+                rec.OrbitSegments, KerbinSurface);
+            var coalesced = GhostTrajectoryPolylineRenderer.ComputeOrbitalCoverIntervals(
+                TrajectoryMath.CoalesceSameOrbitFragments(rec.OrbitSegments), KerbinSurface);
+
+            Assert.Equal(raw, coalesced);
+            Assert.Single(coalesced);
+            Assert.Equal(TailAtmosphereEntryUT, coalesced[0].endUT, 3);
+        }
+
 
         [Fact]
         public void PredictedTail_WithoutGravParameter_StillDrawsAsOneLeg()

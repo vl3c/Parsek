@@ -21,18 +21,38 @@ namespace Parsek.Tests
     {
         private static readonly string[] Expected =
         {
+            // The map icon placement pass (map icons step 6) subscribes to no GameEvents and
+            // does its work in LateUpdate under [DefaultExecutionOrder(-45)], which orders it
+            // against every other script whatever the creation order, so its first place
+            // cannot matter.
+            "Instantly once Parsek.GhostIconPlacementPass",
             "Instantly once Parsek.NoSaveSceneExitAddon",
             "Flight Parsek.ParsekFlight",
             "Instantly once Parsek.ParsekHarmony",
             "SpaceCentre Parsek.ParsekKSC",
             "TrackingStation Parsek.ParsekTrackingStation",
+            // The predicted-crash reconciler host subscribes to no GameEvents and acts only
+            // seconds after FlightGlobals is ready, so its place after the scene controllers
+            // cannot matter (it reads ParsekFlight.Instance in Update, after its Awake). FLIGHT
+            // only: FlightGlobals.ready (and stock's CheckKill) needs an active vessel.
+            "Flight Parsek.PredictedCrashReconcilerFlight",
+            // Mission Rewatch's recovery (design-mission-rewatch.md 6.4): it does all its work
+            // in Awake, so its place against the other MainMenu addon cannot matter.
+            "MainMenu Parsek.RewatchRecoveryAddon",
             "Instantly once Parsek.SaveFileLoadIntentAddon",
             "Instantly once Parsek.WarpToTimeConsumer",
+            // The render probe (design-render-probe.md) only reads state and logs it; it
+            // subscribes to onFloatingOriginShift in Start, not Awake, and its handler only
+            // sums the shift, so its place after ParsekFlight in FLIGHT cannot matter.
+            "Flight Parsek.RenderProbeAddon",
             "EveryScene Parsek.GuiTreeRecorderPump",
             "Instantly once Parsek.MapRenderProbe",
             "Instantly once Parsek.PostFlightDialogLogHost",
             "PSystemSpawn once Parsek.StockWarpAltitudeLimitsCapture",
             "EveryScene Parsek.CurrencyReservationOverlay",
+            // The main menu version line only reads and appends to stock's readout text from
+            // a later frame and subscribes to nothing, so its place cannot matter.
+            "MainMenu Parsek.MainMenuVersionAddon",
             "Instantly once Parsek.ParsekToolbarRegistration",
             "SpaceCentre Parsek.StockUiOverlayController",
             "Instantly once Parsek.TestCommands.ParsekTestCommandAddon",

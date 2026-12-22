@@ -179,6 +179,14 @@ namespace Parsek.Tests
                 Build = () => { var r = SegmentRecording("landed"); r.TerminalStateValue = TerminalState.Landed; return r; },
                 CurrentUT = 500
             };
+            // Map icons step 9: a landing passes the presence gate (the case above now resolves its
+            // segment); the gate's refusal exit is reached by an ending it still refuses.
+            yield return new Case
+            {
+                Name = "terminal-recovered",
+                Build = () => { var r = SegmentRecording("recovered"); r.TerminalStateValue = TerminalState.Recovered; return r; },
+                CurrentUT = 500
+            };
             yield return new Case
             {
                 Name = "transfer-descent-continuation",
@@ -479,6 +487,14 @@ namespace Parsek.Tests
             return Path.Combine(root, "Source", "Parsek.Tests", "Fixtures", "Characterization", GoldenName);
         }
 
+        // The whole actual transcript, so a host that cannot run this test (the Windows .NET
+        // test host refuses its Unity entry) can still re-capture the golden from a CI log.
+        private static string ActualTranscriptForMessage(string actual)
+        {
+            return "\n----- actual transcript begin -----\n" + actual
+                + "\n----- actual transcript end -----";
+        }
+
         [UnityEntryFact]
         public void EveryDecisionExit_MatchesTheGoldenCapture()
         {
@@ -507,10 +523,12 @@ namespace Parsek.Tests
             {
                 if (!string.Equals(e[i], a[i], StringComparison.Ordinal))
                     Assert.True(false, string.Format(Ic,
-                        "line {0} differs\nexpected: {1}\nactual:   {2}", i + 1, e[i], a[i]));
+                        "line {0} differs\nexpected: {1}\nactual:   {2}", i + 1, e[i], a[i])
+                        + ActualTranscriptForMessage(actual));
             }
             Assert.True(false, string.Format(Ic,
-                "line counts differ: expected {0}, actual {1}", e.Length, a.Length));
+                "line counts differ: expected {0}, actual {1}", e.Length, a.Length)
+                + ActualTranscriptForMessage(actual));
         }
 
         [UnityEntryFact]
@@ -531,7 +549,7 @@ namespace Parsek.Tests
             {
                 "null trajectory", "isDebris=True", "playbackEnabled=False", "isSuppressed=True",
                 "live-anchor double suppressed", "already spawned", "drawing map ghost alongside",
-                "terminal=Landed", "descent-trigger transfer member handed off",
+                "terminal=Recovered", "descent-trigger transfer member handed off",
                 "source=Segment", "stateVectorSource=OrbitalCheckpoint",
                 "endpointTailOverride=stale-visible-segment", "source=StateVectorSoiGap",
                 "source=StateVector ", "terminalFallback=False",

@@ -199,19 +199,37 @@ namespace Parsek.Tests
                 GhostMapPresence.TrackingStationGhostSource.EndpointTail));
         }
 
-        // ---------- IsTerminalStateEligibleForMapPresence -----------------------
+        // ---------- IsTerminalStateEligibleForGhostProtoPresence ----------------
 
         [Fact]
-        public void IsTerminalStateEligibleForMapPresence_NullAndFlightTerminalsOnly()
+        public void IsTerminalStateEligibleForGhostProtoPresence_FlightAndGroundEndings()
         {
-            Assert.True(GhostMapPresence.IsTerminalStateEligibleForMapPresence(null));
-            Assert.True(GhostMapPresence.IsTerminalStateEligibleForMapPresence(TerminalState.Orbiting));
-            Assert.True(GhostMapPresence.IsTerminalStateEligibleForMapPresence(TerminalState.Docked));
-            Assert.True(GhostMapPresence.IsTerminalStateEligibleForMapPresence(TerminalState.SubOrbital));
-            Assert.False(GhostMapPresence.IsTerminalStateEligibleForMapPresence(TerminalState.Landed));
-            Assert.False(GhostMapPresence.IsTerminalStateEligibleForMapPresence(TerminalState.Splashed));
-            Assert.False(GhostMapPresence.IsTerminalStateEligibleForMapPresence(TerminalState.Destroyed));
-            Assert.False(GhostMapPresence.IsTerminalStateEligibleForMapPresence(TerminalState.Recovered));
+            // Map icons step 9 (MAP-ICON-GROUND-ENDINGS): the presence gate admits a crash, a
+            // landing and a splashdown (their map vessel lives for the ghost's life, the stock
+            // icon rides to the ground); an ending that leaves the map (recovered, boarded,
+            // disassembled) or one this build does not know stays refused.
+            Assert.True(GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(null));
+            Assert.True(GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(TerminalState.Orbiting));
+            Assert.True(GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(TerminalState.Docked));
+            Assert.True(GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(TerminalState.SubOrbital));
+            Assert.True(GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(TerminalState.Landed));
+            Assert.True(GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(TerminalState.Splashed));
+            Assert.True(GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(TerminalState.Destroyed));
+            Assert.False(GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(TerminalState.Recovered));
+            Assert.False(GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(TerminalState.Boarded));
+            Assert.False(GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence((TerminalState)977));
+        }
+
+        [Fact]
+        public void IsTerminalStateEligibleForTerminalOrbitMapPresence_OrbitCarryingEndingsOnly()
+        {
+            // The terminal-orbit fallback and the chain-tip vessel need an orbit to carry the ship:
+            // a ground ending has none, so step 9 leaves this gate unchanged.
+            Assert.True(GhostMapPresence.IsTerminalStateEligibleForTerminalOrbitMapPresence(null));
+            Assert.True(GhostMapPresence.IsTerminalStateEligibleForTerminalOrbitMapPresence(TerminalState.Orbiting));
+            Assert.True(GhostMapPresence.IsTerminalStateEligibleForTerminalOrbitMapPresence(TerminalState.Docked));
+            Assert.False(GhostMapPresence.IsTerminalStateEligibleForTerminalOrbitMapPresence(TerminalState.Landed));
+            Assert.False(GhostMapPresence.IsTerminalStateEligibleForTerminalOrbitMapPresence(TerminalState.Destroyed));
         }
 
         // ---------- IsTrackingStationRecordingMaterialized ----------------------

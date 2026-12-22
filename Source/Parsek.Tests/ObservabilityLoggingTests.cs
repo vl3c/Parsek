@@ -92,7 +92,7 @@ namespace Parsek.Tests
         public void RecordingBudgetWarning_AboveThreshold_EmitsWarn()
         {
             // 5ms > 4ms threshold
-            DiagnosticsComputation.CheckRecordingBudgetThreshold(5000, "TestRocket");
+            DiagnosticsComputation.CheckRecordingBudgetThreshold(5000, "TestRocket", 0);
 
             Assert.Contains(logLines, l =>
                 l.Contains("[WARN]") &&
@@ -103,7 +103,7 @@ namespace Parsek.Tests
         [Fact]
         public void RecordingBudgetWarning_AboveThreshold_IncludesVesselName()
         {
-            DiagnosticsComputation.CheckRecordingBudgetThreshold(6000, "Mun Lander");
+            DiagnosticsComputation.CheckRecordingBudgetThreshold(6000, "Mun Lander", 0);
 
             var warnLine = logLines.FirstOrDefault(l =>
                 l.Contains("[WARN]") && l.Contains("Recording frame exceeded budget"));
@@ -116,7 +116,7 @@ namespace Parsek.Tests
         public void RecordingBudgetWarning_BelowThreshold_NoWarn()
         {
             // 2ms < 4ms threshold
-            DiagnosticsComputation.CheckRecordingBudgetThreshold(2000, "TestRocket");
+            DiagnosticsComputation.CheckRecordingBudgetThreshold(2000, "TestRocket", 0);
 
             Assert.DoesNotContain(logLines, l =>
                 l.Contains("[WARN]") && l.Contains("Recording frame exceeded budget"));
@@ -125,7 +125,7 @@ namespace Parsek.Tests
         [Fact]
         public void RecordingBudgetWarning_NullVesselName_NoException()
         {
-            DiagnosticsComputation.CheckRecordingBudgetThreshold(5000, null);
+            DiagnosticsComputation.CheckRecordingBudgetThreshold(5000, null, 0);
 
             Assert.Contains(logLines, l =>
                 l.Contains("[WARN]") && l.Contains("Recording frame exceeded budget"));

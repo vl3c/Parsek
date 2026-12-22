@@ -112,8 +112,10 @@ namespace Parsek
                 // VesselRecovered: the recovery ended the owner recording's vessel. A re-fly
                 // that supersedes the owner deletes that flight, so its recovery evidence
                 // must go with it; the default would PRESERVE it and keep refusing the
-                // spawn of a flight that no longer exists.
+                // spawn of a flight that no longer exists. VesselTerminated is the same
+                // evidence for a terminated vessel.
                 case GameActionType.VesselRecovered:
+                case GameActionType.VesselTerminated:
                 // VesselEnded: a race fact that the owner recording's vessel ended outside a
                 // recording. A re-fly that supersedes the owner deletes that flight, so the
                 // end goes with it, like the recovery above; the default would PRESERVE it
@@ -124,6 +126,14 @@ namespace Parsek
                 // makes it; the default would PRESERVE the row and the patcher would
                 // re-apply a scan from a flight the merge deleted.
                 case GameActionType.ResourceScanUnlocked:
+                // MilestoneKindAchieved: a crew kind a superseded flight gave a progress
+                // node. The default would PRESERVE it and the replay would mark the node
+                // crewed (or uncrewed) by a flight the merge deleted (REPLAY-MANNED-UPGRADE-LOST).
+                case GameActionType.MilestoneKindAchieved:
+                // MilestoneRecordReached: an unpaid world record a superseded flight reached.
+                // The default would PRESERVE it and the replay would restore a record the
+                // merge deleted (REPLAY-RECORD-UNPAID-REACH-LOST).
+                case GameActionType.MilestoneRecordReached:
                 // ScienceLabEarning: lab science a superseded flight transmitted or
                 // recovered. Like a ScienceEarning, it goes with the flight; the default
                 // would PRESERVE it and keep crediting science the merge deleted.

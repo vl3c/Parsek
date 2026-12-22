@@ -26,6 +26,9 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(LedgerHeldWindow))]
     [SaveRoundTripCovers(typeof(PlaybackScopeTracker))]
     [SaveRoundTripCovers(typeof(RemovedReplayFlags))]
+    [SaveRoundTripCovers(typeof(RescueAcceptDeferrals))]
+    [SaveRoundTripCovers(typeof(UnrecordedDepartures))]
+    [SaveRoundTripCovers(typeof(RestoredWorldCarry))]
     [SaveRoundTripCovers(typeof(StockShadowTakeBack))]
     [SaveRoundTripCovers(typeof(CareerSettingsLock))]
     [SaveRoundTripCovers(typeof(StockPoolReference))]
@@ -56,6 +59,9 @@ namespace Parsek.Tests.SaveRoundTrip
             LedgerHeldWindow.ResetForTesting();
             PlaybackScopeTracker.ResetForTesting();
             RemovedReplayFlags.ResetForTesting();
+            RescueAcceptDeferrals.ResetForTesting();
+            UnrecordedDepartures.ResetForTesting();
+            RestoredWorldCarry.ResetForTesting();
             StockShadowTakeBack.ResetForTesting();
             CareerSettingsLock.ResetForTesting();
             StockPoolReference.ResetForTesting();
@@ -98,6 +104,20 @@ namespace Parsek.Tests.SaveRoundTrip
                 Save = MissionStore.Save, Reset = MissionStore.ResetForTesting, Load = MissionStore.Load,
                 Spec = () => new FieldSpec(typeof(MissionStore))
                     .Derived("test-only logging switch", "SuppressLogging"),
+                NestedSpecs = () => new[]
+                {
+                    new FieldSpec(typeof(Mission))
+                        .NotPersisted("supply route render mask, set only on a route-owned Mission that is never stored",
+                            "RouteHiddenPartPidsByRecordingId")
+                        .NotPersisted("supply route origin station, set only on a route-owned Mission that is never stored",
+                            "RouteOriginStationPid", "RouteOriginStationGuid", "RouteOriginUndockUT")
+                        .NotPersisted("supply route destination station, set only on a route-owned Mission that is never stored",
+                            "RouteDestinationStationPid", "RouteDestinationStationGuid", "RouteDestinationDockUT")
+                        .NotPersisted("supply route mining-start floor, set only on a route-owned Mission that is never stored",
+                            "SpanStartFloorUT")
+                        .NotPersisted("supply route station ladder base, copied from the route by BuildMission on a route-owned Mission that is never stored",
+                            "RouteLadderBase", "RouteLadderNext", "RouteLadderNextSet", "RouteLadderBaseDeferred"),
+                },
             },
             new StoreCase
             {
@@ -111,12 +131,23 @@ namespace Parsek.Tests.SaveRoundTrip
                     .NotPersisted("one-shot request for the next apply pass; a load re-applies anyway", "linkApplyDue")
                     .NotPersisted("revert-undo state is memory only by design (design-vessel-and-mission-names.md)",
                         "undoEntries", "lastPostInitState", "reFlyEpochSessionId", "FlightEpoch")
+                    .NotPersisted("display type cache (covered leg -> chosen type); rebuilt from the decisions when Version moves",
+                        "displayTypeByLeg", "displayTypeCacheVersion")
                     .Fill("links", () => KeyedLinks())
                     .Fill("dockAbsorbs", () => KeyedDockAbsorbs()),
                 NestedSpecs = () => new[]
                 {
                     new FieldSpec(typeof(VesselNameDecision))
-                        .NotPersisted("revert-undo epoch of the session that decided it; memory only", "FlightEpoch"),
+                        .NotPersisted("revert-undo epoch of the session that decided it; memory only", "FlightEpoch")
+                        .NotPersisted("revert-undo row origin; memory only, a load sets it to the decision's own seq",
+                            "NameRowSeq"),
+                    // A chosen type and a prior type are never a refused kind (ruling 11): the
+                    // codec drops one on load, so the fill picks ship kinds.
+                    new FieldSpec(typeof(VesselTypeRow))
+                        .NotPersisted("revert-undo row origin; memory only, a load sets it to the decision's own seq",
+                            "OriginSeq")
+                        .Fill("Type", () => VesselType.Relay)
+                        .Fill("PriorTypes", () => new List<VesselType> { VesselType.Probe, VesselType.Ship }),
                 },
             },
             new StoreCase
@@ -124,9 +155,15 @@ namespace Parsek.Tests.SaveRoundTrip
                 Name = "GroupHierarchyStore", Store = typeof(GroupHierarchyStore),
                 // WriteInto: SaveInto first prunes groups no committed recording names, which with an
                 // empty recording store is every filled group.
-                Save = GroupHierarchyStore.WriteInto, Reset = GroupHierarchyStore.ResetForTesting,
+                Save = n => GroupHierarchyStore.WriteInto(n), Reset = GroupHierarchyStore.ResetForTesting,
                 Load = n => { GroupHierarchyStore.LoadGroupHierarchy(n); GroupHierarchyStore.LoadHiddenGroups(n); },
-                Spec = () => new FieldSpec(typeof(GroupHierarchyStore)),
+                Spec = () => new FieldSpec(typeof(GroupHierarchyStore))
+                    .Derived("the folder id registry: ids are minted for every folder the save writes and "
+                             + "re-read from FOLDERS; FolderMembershipTests pins the ids across a round trip",
+                        "folderIdsByName")
+                    .Derived("FOLDERS rec ids no loaded recording carries, re-read from FOLDERS on load and "
+                             + "narrowed by the cold tree load (FolderMembershipTests.UnknownRecordingIds_*)",
+                        "retainedFolderMembership"),
             },
             new StoreCase
             {
@@ -140,7 +177,12 @@ namespace Parsek.Tests.SaveRoundTrip
             {
                 Name = "RewindVesselHold", Store = typeof(RewindVesselHold),
                 Save = n => RewindVesselHold.SaveInto(n), Reset = RewindVesselHold.ResetForTesting,
-                Load = n => RewindVesselHold.Replace(RewindVesselHold.LoadFrom(n), "round-trip test"),
+                Load = n =>
+                {
+                    RewindVesselHold.Replace(RewindVesselHold.LoadFrom(n), "round-trip test");
+                    RewindVesselHold.ReplaceRevertLaunches(
+                        RewindVesselHold.LoadRevertLaunchesFrom(n), "round-trip test");
+                },
                 Spec = () => new FieldSpec(typeof(RewindVesselHold)),
                 NestedSpecs = () => new[]
                 {
@@ -169,6 +211,61 @@ namespace Parsek.Tests.SaveRoundTrip
                 Spec = () => new FieldSpec(typeof(RemovedReplayFlags))
                     .NotPersisted("re-entry guard held only for the length of a Die() call", "parsekRemovalDepth"),
                 NestedSpecs = () => new[] { new FieldSpec(typeof(RemovedReplayFlags.Tombstone)) },
+            },
+            new StoreCase
+            {
+                Name = "RescueAcceptDeferrals", Store = typeof(RescueAcceptDeferrals),
+                Save = n => RescueAcceptDeferrals.SaveInto(n), Reset = RescueAcceptDeferrals.ResetForTesting,
+                Load = n => RescueAcceptDeferrals.Replace(RescueAcceptDeferrals.LoadFrom(n), "round-trip test"),
+                // The codec keeps only contract guids, in their canonical form.
+                Spec = () => new FieldSpec(typeof(RescueAcceptDeferrals))
+                    .Fill("pending", () => new List<string>
+                    {
+                        "e8ba5ea6-570c-4b7f-99b4-44c9dee51030", "0c1d2e3f-4a5b-4c6d-8e7f-901234567890",
+                    }),
+            },
+            new StoreCase
+            {
+                Name = "UnrecordedDepartures", Store = typeof(UnrecordedDepartures),
+                Save = n => UnrecordedDepartures.SaveInto(n), Reset = UnrecordedDepartures.ResetForTesting,
+                Load = n => UnrecordedDepartures.Replace(UnrecordedDepartures.LoadFrom(n),
+                    UnrecordedDepartures.LoadAbsorptionsFrom(n), "round-trip test"),
+                Spec = () => new FieldSpec(typeof(UnrecordedDepartures))
+                    .NotPersisted("a stock revert's targets: the departures at the flight entry and at the fresh launch, "
+                        + "memory only like the ledger's flight entry rows", "flightEntrySnapshot", "prelaunchSnapshot"),
+                // The codec keeps only launch guids, in their normalized "N" form.
+                NestedSpecs = () => new[]
+                {
+                    new FieldSpec(typeof(UnrecordedDepartures.Entry))
+                        .Fill("Guid", () => "e8ba5ea6570c4b7f99b444c9dee51030"),
+                    new FieldSpec(typeof(UnrecordedDepartures.Absorption))
+                        .Fill("Guid", () => "0c1d2e3f4a5b4c6d8e7f901234567890"),
+                },
+            },
+            new StoreCase
+            {
+                Name = "RestoredWorldCarry", Store = typeof(RestoredWorldCarry),
+                Save = n => RestoredWorldCarry.SaveInto(n), Reset = RestoredWorldCarry.ResetForTesting,
+                Load = n =>
+                {
+                    RestoredWorldCarry.LoadFrom(n, out var k, out var c, out int skipped);
+                    RestoredWorldCarry.Replace(k, c, "round-trip test");
+                },
+                // The codec writes each node under its fixed child name (KERBAL / SCIENCECLUSTER).
+                Spec = () => new FieldSpec(typeof(RestoredWorldCarry))
+                    .Fill("kerbals", () => new Dictionary<string, ConfigNode>(StringComparer.Ordinal)
+                    {
+                        { "Valentina Kerman", CarryNode(RestoredWorldCarry.KerbalNodeName, "Valentina Kerman") },
+                        { "Bill Kerman", CarryNode(RestoredWorldCarry.KerbalNodeName, "Bill Kerman") },
+                    })
+                    .Fill("clusters", () => new Dictionary<ClusterStationKey, ConfigNode>
+                    {
+                        { new ClusterStationKey(2708531065u, new Guid("6f1c2d3e4a5b4c6d8e7f901234567890")),
+                            CarryNode(GroundScienceClusterCopy.ClusterNodeName, "2708531065") },
+                        { new ClusterStationKey(2708531065u, new Guid("0a1b2c3d4e5f40718293a4b5c6d7e8f9")),
+                            CarryNode(GroundScienceClusterCopy.ClusterNodeName, "2708531065b") },
+                        { new ClusterStationKey(41u, Guid.Empty), CarryNode(GroundScienceClusterCopy.ClusterNodeName, "41") },
+                    }),
             },
             new StoreCase
             {
@@ -213,6 +310,7 @@ namespace Parsek.Tests.SaveRoundTrip
                 Spec = () => new FieldSpec(typeof(GameStateStore))
                     .Derived("once-per-folder load guard; the load itself sets it", "initialLoadDone", "lastSaveFolder")
                     .Derived("test-only logging switch", "SuppressLogging")
+                    .NotPersisted("what this process last wrote to each mirror file; a write-skip cache, cleared by a Cold load", "lastMirrorWrites")
                     .Fill("unreadableEventNodes", () => new List<ConfigNode> { UnreadableEventNode("a"), UnreadableEventNode("b") })
                     .Compare("baselines", CompareBaselines),
                 NestedSpecs = ScenarioRecordSaveRoundTripTests.Specs,
@@ -284,6 +382,15 @@ namespace Parsek.Tests.SaveRoundTrip
 
         // Process-wide; SaveWriterDriver resets it so two builds of its state are byte-equal.
         internal static int heldVesselCounter;
+
+        /// <summary>A carried kerbal or cluster node, named as the codec writes it.</summary>
+        private static ConfigNode CarryNode(string nodeName, string id)
+        {
+            var n = new ConfigNode(nodeName);
+            n.AddValue("name", id);
+            n.AddValue("totalScienceGenerated", "12.5");
+            return n;
+        }
 
         /// <summary>A held vessel's snapshot is saved as a VESSEL child and read back by that name.</summary>
         private static ConfigNode VesselNode()

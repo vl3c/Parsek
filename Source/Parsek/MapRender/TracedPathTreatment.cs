@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using Parsek.Display;
 using UnityEngine;
@@ -62,21 +63,67 @@ namespace Parsek.MapRender
         /// </summary>
         internal static bool TryDrawOwnedLeg(
             ref GhostTrajectoryPolylineRenderer.LegPolyline leg, Recording rec, CelestialBody body,
-            int targetLayer, int drawFrame, string recordingId, int legIndex, uint pid)
+            int targetLayer, int drawFrame, string recordingId, int legIndex, uint pid,
+            double clipFromUT = double.NaN, double clipToUT = double.NaN,
+            double turnBackSeconds = 0.0,
+            LoopTurnBack turnBack = default(LoopTurnBack),
+            List<OrbitSegment> anchorSegments = null)
         {
+            // The leg clip (design-map-lines-by-section.md 3.2) and the conic anchor's segment list
+            // are the Driver's, passed through unchanged, so an owned leg draws the same partial
+            // range, anchored the same way, as a Driver-direct one.
             bool drawn = GhostTrajectoryPolylineRenderer.TryDrawLeg(
-                ref leg, rec, body, targetLayer, drawFrame, recordingId, legIndex);
+                ref leg, rec, body, targetLayer, drawFrame, recordingId, legIndex,
+                clipFromUT: clipFromUT, clipToUT: clipToUT, turnBackSeconds: turnBackSeconds,
+                turnBack: turnBack, anchorSegments: anchorSegments);
 
             // §13 traced-drive line (design §13): the treatment owns this leg this frame. Rate-limited
             // per pid so a steady non-orbital phase does not spam. Reuses the recorded leg span as the
-            // drive window (the treatment reads the recorded points by UT window).
-            ParsekLog.VerboseRateLimited("MapRender", "tracedpath-own-" + pid.ToString(CultureInfo.InvariantCulture),
-                string.Format(CultureInfo.InvariantCulture,
-                    "TracedPath OWNS leg pid={0} rec={1} leg{2}=[{3:F1},{4:F1}] body={5} drawn={6} frame={7}",
-                    pid, recordingId ?? "?", legIndex, leg.startUT, leg.endUT, body != null ? body.name : "?",
-                    drawn, drawFrame),
-                2.0);
+            // drive window (the treatment reads the recorded points by UT window). Runs once per owned
+            // leg per frame, so the key is cached per pid and the line (with the body name) is built
+            // only when the limiter writes it.
+            if (ParsekLog.IsVerboseEnabled)
+            {
+                ParsekLog.VerboseRateLimitedComposed("MapRender", OwnLegKeys.Get(pid),
+                    new OwnLegLine
+                    {
+                        Pid = pid, RecordingId = recordingId, LegIndex = legIndex, StartUT = leg.startUT,
+                        EndUT = leg.endUT, Body = body, Drawn = drawn, Frame = drawFrame,
+                    },
+                    OwnLegFormatter, 2.0);
+            }
             return drawn;
         }
+
+        private struct OwnLegLine
+        {
+            public uint Pid;
+            public string RecordingId;
+            public int LegIndex;
+            public double StartUT, EndUT;
+            public CelestialBody Body;
+            public bool Drawn;
+            public int Frame;
+        }
+
+        private static readonly LogKeyCache<uint> OwnLegKeys = new LogKeyCache<uint>(
+            "MapRender", pid => "tracedpath-own-" + pid.ToString(CultureInfo.InvariantCulture));
+
+        private static readonly System.Func<OwnLegLine, string> OwnLegFormatter = FormatOwnLegLine;
+
+        // The body name is a Unity read, so it stays here, behind the limiter.
+        private static string FormatOwnLegLine(OwnLegLine l)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "TracedPath OWNS leg pid={0} rec={1} leg{2}=[{3:F1},{4:F1}] body={5} drawn={6} frame={7}",
+                l.Pid, l.RecordingId ?? "?", l.LegIndex, l.StartUT, l.EndUT, l.Body != null ? l.Body.name : "?",
+                l.Drawn, l.Frame);
+        }
+
+        /// <summary>Drops one ghost's cached log key (the Director's stale-pid prune).</summary>
+        internal static void ForgetLogKey(uint pid) => OwnLegKeys.Forget(pid);
+
+        /// <summary>Drops every cached log key (the Director's reset).</summary>
+        internal static void ClearLogKeys() => OwnLegKeys.Clear();
     }
 }

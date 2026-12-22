@@ -13,7 +13,8 @@ namespace Parsek
             double targetUT, bool allowActivation, out InterpolationResult interpResult,
             string recordingId = null, int sectionIndex = -1,
             string pointFrameSource = "input",
-            List<TrackSection> flatPointSections = null)
+            List<TrackSection> flatPointSections = null,
+            CoastArcScope coastScope = default(CoastArcScope))
         {
             TrajectoryPoint before, after;
             float t;
@@ -26,11 +27,16 @@ namespace Parsek
             // Without a segment only `before` is meaningful (`after` is default).
             if (!hasSegment)
                 after = before;
+            // The anchor of the Relative section whose body-fixed shadow replaced an endpoint
+            // (null for an endpoint left as is): such a point follows its anchor in a loop.
+            string beforeShadowAnchor = null;
+            string afterShadowAnchor = null;
             if (flatPointSections != null
                 && points != null
                 && points.Count > 0
                 && !TryDispatchFlatPointEndpoints(
-                    flatPointSections, ref before, ref after, targetUT, recordingId, pointFrameSource))
+                    flatPointSections, ref before, ref after, targetUT, recordingId, pointFrameSource,
+                    out beforeShadowAnchor, out afterShadowAnchor))
             {
                 interpResult = InterpolationResult.Zero;
                 ghost.SetActive(false);
@@ -46,7 +52,7 @@ namespace Parsek
                     ghost.SetActive(false);
                     return;
                 }
-                PositionGhostAt(ghost, before, recordingId);
+                PositionGhostAtFlatEndpoint(ghost, before, recordingId, beforeShadowAnchor);
                 interpResult = new InterpolationResult(before.velocity, before.bodyName, before.altitude);
                 return;
             }
@@ -54,7 +60,7 @@ namespace Parsek
             // Degenerate segment (t == 0 from zero-duration segment)
             if (t == 0f && before.ut == after.ut)
             {
-                PositionGhostAt(ghost, before, recordingId);
+                PositionGhostAtFlatEndpoint(ghost, before, recordingId, beforeShadowAnchor);
                 interpResult = new InterpolationResult(before.velocity, before.bodyName, before.altitude);
                 return;
             }
@@ -97,17 +103,45 @@ namespace Parsek
             // M4b body-fixed derotation (identity when activeBodyFixedShiftSeconds == 0, every
             // non-knob path): resolve at the shifted longitude so a vacuum point replayed off the
             // rotation-aligned grid lands at its recorded INERTIAL position instead of riding the
-            // planet's extra rotation.
+            // planet's extra rotation. In a loop, a point on an orbit-only body is turned back by
+            // the whole replay offset instead (ResolveBodyFixedShiftSeconds), so it joins its
+            // conic. The shifted longitudes and rotation are what the LateUpdate re-apply reads.
+            // An endpoint the flat-point dispatch filled from a Relative section's body-fixed
+            // shadow follows that section's anchor: turned iff the anchor is drawn turned.
+            double shiftBefore = beforeShadowAnchor != null
+                ? ResolveAnchoredBodyFixedShiftSeconds(bodyBefore, beforeShadowAnchor)
+                : ResolveBodyFixedShiftSeconds(bodyBefore);
+            double shiftAfter = afterShadowAnchor != null
+                ? ResolveAnchoredBodyFixedShiftSeconds(bodyAfter, afterShadowAnchor)
+                : ReferenceEquals(bodyAfter, bodyBefore) && beforeShadowAnchor == null
+                    ? shiftBefore
+                    : ResolveBodyFixedShiftSeconds(bodyAfter);
+            double lonBeforeShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
+                before.longitude, shiftBefore, bodyBefore);
+            double lonAfterShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
+                after.longitude, shiftAfter, bodyAfter);
             Vector3d posBefore = bodyBefore.GetWorldSurfacePosition(
-                before.latitude,
-                TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                    before.longitude, activeBodyFixedShiftSeconds, bodyBefore),
-                effectiveAltBefore);
+                before.latitude, lonBeforeShifted, effectiveAltBefore);
             Vector3d posAfter = bodyAfter.GetWorldSurfacePosition(
-                after.latitude,
-                TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                    after.longitude, activeBodyFixedShiftSeconds, bodyAfter),
-                effectiveAltAfter);
+                after.latitude, lonAfterShifted, effectiveAltAfter);
+
+            // What LateUpdate redraws this pair from. The arc below is marked on it and drawn from
+            // it, so the two passes cannot be told different things.
+            var entry = new ParsekFlight.GhostPosEntry
+            {
+                ghost = ghost,
+                mode = ParsekFlight.GhostPosMode.PointInterp,
+                recordingId = recordingId,
+                bodyBefore = bodyBefore,
+                bodyAfter = bodyAfter,
+                latBefore = before.latitude, lonBefore = lonBeforeShifted, altBefore = effectiveAltBefore,
+                latAfter = after.latitude, lonAfter = lonAfterShifted, altAfter = effectiveAltAfter,
+                t = t,
+                pointUT = targetUT,
+                pointDeltaTimeSeconds = after.ut - before.ut,
+                velocityBefore = before.velocity,
+                velocityAfter = after.velocity,
+            };
 
             Vector3d rawLerpPos = Vector3d.Lerp(posBefore, posAfter, t);
             Vector3d interpolatedPos = rawLerpPos;
@@ -204,6 +238,12 @@ namespace Parsek
                 }
             }
 
+            // A coasting ghost follows its orbit's curve between recorded positions. A pair whose
+            // ends turn back by different amounts in a loop has no single curve.
+            if (coastScope.IsCoast && !splineApplied && !hermiteApplied && shiftBefore == shiftAfter
+                && TryPlaceOnCoastArc(ref entry, coastScope, cachedIndex, before, after, out Vector3d arcPos))
+                interpolatedPos = arcPos;
+
             // Phase 2 + Phase 3 anchor correction (design doc §6.3 Stage 3,
             // §6.4 multi-anchor lerp, §7.1, §8, §18 Phase 2-3 / HR-15).
             // Additive world-space ε translation pinned once at session entry;
@@ -220,10 +260,11 @@ namespace Parsek
             if (hasAnchorEps)
                 interpolatedPos += anchorEps;
 
+            interpolatedRot = TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
+                interpolatedRot, shiftBefore, bodyBefore);
             ghost.transform.position = interpolatedPos;
-            ghost.transform.rotation = bodyBefore.bodyTransform.rotation
-                * TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
-                    interpolatedRot, activeBodyFixedShiftSeconds, bodyBefore);
+            NoteGhostPositioned(ghost);
+            ghost.transform.rotation = bodyBefore.bodyTransform.rotation * interpolatedRot;
 
             double traceCurrentUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : targetUT;
             if (GhostRenderTrace.ShouldEmitPhase(recordingId, traceCurrentUT))
@@ -248,7 +289,7 @@ namespace Parsek
                     + " hermiteReason=" + (hermiteReason ?? "<none>")
                     + " hermiteDeviationMeters=" + hermiteDeviationMeters.ToString("F2", CultureInfo.InvariantCulture)
                     + " hermiteMaxDeviationMeters=" + hermiteMaxDeviationMeters.ToString("F2", CultureInfo.InvariantCulture)
-                    + " interpMode=" + (splineApplied ? "Spline" : hermiteApplied ? "Hermite" : "Lerp")
+                    + " interpMode=" + (splineApplied ? "Spline" : hermiteApplied ? "Hermite" : entry.coastArc ? "CoastArc" : "Lerp")
                     + " splineHit=" + (splineApplied ? "true" : "false")
                     + " splineReason=" + (splineReason ?? "<none>")
                     + " anchorCorrectionHit=" + (hasAnchorEps ? "true" : "false")
@@ -268,24 +309,15 @@ namespace Parsek
             // always-stored when (recordingId, sectionIndex) is valid; the gates
             // (settings flag, store presence) are re-checked at LateUpdate.
             bool hasLookupKey = !string.IsNullOrEmpty(recordingId) && sectionIndex >= 0;
-            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
-            {
-                ghost = ghost,
-                mode = ParsekFlight.GhostPosMode.PointInterp,
-                recordingId = recordingId,
-                bodyBefore = bodyBefore,
-                bodyAfter = bodyAfter,
-                latBefore = before.latitude, lonBefore = before.longitude, altBefore = effectiveAltBefore,
-                latAfter = after.latitude, lonAfter = after.longitude, altAfter = effectiveAltAfter,
-                t = t,
-                pointUT = targetUT,
-                pointDeltaTimeSeconds = after.ut - before.ut,
-                interpolatedRot = interpolatedRot,
-                velocityBefore = before.velocity,
-                velocityAfter = after.velocity,
-                anchorRecordingId = hasLookupKey ? recordingId : null,
-                anchorSectionIndex = hasLookupKey ? sectionIndex : -1,
-            });
+            bool hasInterpClearance = ParsekFlight.TryInterpolateRecordedGroundClearance(
+                before.recordedGroundClearance, after.recordedGroundClearance, t,
+                out double interpClearance);
+            entry.interpolatedRot = interpolatedRot;
+            entry.anchorRecordingId = hasLookupKey ? recordingId : null;
+            entry.anchorSectionIndex = hasLookupKey ? sectionIndex : -1;
+            entry.hasRecordedGroundClearance = hasInterpClearance;
+            entry.recordedGroundClearance = interpClearance;
+            host.AddOrReplaceGhostPosEntry(entry);
 
             interpResult = new InterpolationResult(
                 Vector3.Lerp(before.velocity, after.velocity, t),
@@ -300,7 +332,75 @@ namespace Parsek
             {
                 interpResult = interpResult.WithSurfaceVelocity(
                     surfaceVelocity, GhostSurfaceVelocitySource.Positions);
+                // The speed stock's vessel.speed would read here (the reentry scalar reads it), not
+                // the bracket's mean.
+                double stockFraction = GhostSurfaceVelocity.StockSpeedFraction(
+                    t, after.ut - before.ut, TimeWarp.fixedDeltaTime);
+                if (GhostSurfaceVelocity.TryRecordedSurfaceSpeed(surfaceVelocity.magnitude,
+                        before.velocity.magnitude, after.velocity.magnitude, stockFraction, out float stockSpeed))
+                    interpResult = interpResult.WithStockSurfaceSpeed(stockSpeed);
             }
+        }
+
+        // The body the pair test below resolves its samples on, and the one delegate that reads it:
+        // a per-frame caller must not allocate.
+        private CelestialBody coastArcPointBody;
+        private System.Func<TrajectoryPoint, Vector3d> coastArcPointWorldPosition;
+
+        private Vector3d ResolveCoastArcPointWorldPosition(TrajectoryPoint point)
+        {
+            return coastArcPointBody.GetWorldSurfacePosition(point.latitude, point.longitude, point.altitude);
+        }
+
+        /// <summary>
+        /// Whether two samples of <paramref name="scope"/> are drawn on their coast arc
+        /// (<see cref="CoastArc.IsCoastPair"/>), judged on the recorded positions: a loop turns a
+        /// whole pair by one angle, which changes neither the dip nor the neighbours' answer.
+        /// </summary>
+        private bool IsCoastArcPair(CoastArcScope scope, int cachedIndex, TrajectoryPoint before,
+            TrajectoryPoint after, CelestialBody body)
+        {
+            if (coastArcPointWorldPosition == null)
+                coastArcPointWorldPosition = ResolveCoastArcPointWorldPosition;
+            coastArcPointBody = body;
+            return CoastArc.IsCoastPair(scope, cachedIndex, before, after,
+                ResolveCoastArcPointWorldPosition(before), ResolveCoastArcPointWorldPosition(after),
+                ParsekFlight.ReadCoastArcBody(body), coastArcPointWorldPosition, out _);
+        }
+
+        /// <summary>
+        /// Draws the pair in <paramref name="entry"/> on its coast arc when it is a coast: marks the
+        /// entry, so LateUpdate draws the same, and returns the position LateUpdate's own method
+        /// gives for it. False leaves the entry on the straight line.
+        /// </summary>
+        internal bool TryPlaceOnCoastArc(ref ParsekFlight.GhostPosEntry entry, CoastArcScope scope,
+            int cachedIndex, TrajectoryPoint before, TrajectoryPoint after, out Vector3d position)
+        {
+            position = Vector3d.zero;
+            if (!ReferenceEquals(entry.bodyBefore, entry.bodyAfter)
+                || !IsCoastArcPair(scope, cachedIndex, before, after, entry.bodyBefore))
+                return false;
+            entry.coastArc = true;
+            position = ResolvePointPairPosition(entry);
+            return true;
+        }
+
+        /// <summary>
+        /// Where the pair in <paramref name="entry"/> is drawn now: its two ends read on the body as
+        /// it stands, joined by the coast arc or the straight line. Update (for the arc) and
+        /// LateUpdate both call it.
+        /// </summary>
+        internal static Vector3d ResolvePointPairPosition(in ParsekFlight.GhostPosEntry entry)
+        {
+            Vector3d posBefore = entry.bodyBefore.GetWorldSurfacePosition(
+                entry.latBefore, entry.lonBefore, entry.altBefore);
+            Vector3d posAfter = entry.bodyAfter.GetWorldSurfacePosition(
+                entry.latAfter, entry.lonAfter, entry.altAfter);
+            return entry.coastArc
+                && CoastArc.TryEvaluate(posBefore, posAfter, entry.pointDeltaTimeSeconds, entry.t,
+                    ParsekFlight.ReadCoastArcBody(entry.bodyBefore), out Vector3d arcPosition)
+                ? arcPosition
+                : Vector3d.Lerp(posBefore, posAfter, entry.t);
         }
 
         internal static double ComputePointHermiteMaxDeviationMeters(Vector3d posBefore, Vector3d posAfter)
@@ -467,19 +567,20 @@ namespace Parsek
                     point.recordedGroundClearance, ReferenceFrame.Absolute,
                     point.ut, recordingId, catalog);
 
-            // M4b body-fixed derotation (identity at shift 0): see InterpolateAndPosition.
+            // M4b body-fixed derotation and the loop turn-back (identity at shift 0): see
+            // InterpolateAndPosition.
+            double shift = ResolveBodyFixedShiftSeconds(body);
+            double lonShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
+                point.longitude, shift, body);
             Vector3d worldPos = body.GetWorldSurfacePosition(
-                point.latitude,
-                TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                    point.longitude, activeBodyFixedShiftSeconds, body),
-                effectiveAltitude);
+                point.latitude, lonShifted, effectiveAltitude);
 
-            Quaternion sanitized = TrajectoryMath.SanitizeQuaternion(point.rotation);
+            Quaternion sanitized = TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
+                TrajectoryMath.SanitizeQuaternion(point.rotation), shift, body);
 
             ghost.transform.position = worldPos;
-            ghost.transform.rotation = body.bodyTransform.rotation
-                * TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
-                    sanitized, activeBodyFixedShiftSeconds, body);
+            NoteGhostPositioned(ghost);
+            ghost.transform.rotation = body.bodyTransform.rotation * sanitized;
             double traceCurrentUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : point.ut;
             if (GhostRenderTrace.ShouldEmitPhase(recordingId, traceCurrentUT))
             {
@@ -506,9 +607,12 @@ namespace Parsek
                 mode = ParsekFlight.GhostPosMode.SinglePoint,
                 recordingId = recordingId,
                 bodyBefore = body,
-                latBefore = point.latitude, lonBefore = point.longitude, altBefore = effectiveAltitude,
+                latBefore = point.latitude, lonBefore = lonShifted, altBefore = effectiveAltitude,
                 pointUT = point.ut,
                 interpolatedRot = sanitized,
+                hasRecordedGroundClearance = ParsekFlight.IsFiniteRecordedGroundClearance(
+                    point.recordedGroundClearance),
+                recordedGroundClearance = point.recordedGroundClearance,
             });
         }
 
@@ -517,7 +621,8 @@ namespace Parsek
         /// Used for background vessels that are landed/splashed.
         /// </summary>
         internal void PositionGhostAtSurface(GameObject ghost, SurfacePosition surfPos, bool allowActivation,
-            string recordingId = null, double pointUT = double.NaN)
+            string recordingId = null, double pointUT = double.NaN,
+            double recordedGroundClearance = double.NaN)
         {
             CelestialBody body = FindBodyByName(FlightGlobals.Bodies, surfPos.body);
             if (body == null)
@@ -527,6 +632,7 @@ namespace Parsek
                 return;
             }
             ghost.transform.position = body.GetWorldSurfacePosition(surfPos.latitude, surfPos.longitude, surfPos.altitude);
+            NoteGhostPositioned(ghost);
             ghost.transform.rotation = body.bodyTransform.rotation * surfPos.rotation;
             double tracePlaybackUT = double.IsNaN(pointUT) && Planetarium.fetch != null
                 ? Planetarium.GetUniversalTime()
@@ -559,6 +665,9 @@ namespace Parsek
                 bodyBefore = body,
                 latBefore = surfPos.latitude, lonBefore = surfPos.longitude, altBefore = surfPos.altitude,
                 surfaceRot = surfPos.rotation,
+                hasRecordedGroundClearance = ParsekFlight.IsFiniteRecordedGroundClearance(
+                    recordedGroundClearance),
+                recordedGroundClearance = recordedGroundClearance,
             });
 
             ParsekLog.VerboseRateLimited("Flight", "surface-ghost-positioned",
@@ -579,6 +688,28 @@ namespace Parsek
         /// body-fixed shadow for a Relative-offset endpoint, or returns false when an
         /// endpoint has no body-fixed reading. Both outcomes are logged rate-limited.
         /// </summary>
+        // A single flat endpoint: one the dispatch took from a Relative section's body-fixed
+        // shadow (shadowAnchor non-null) follows that section's anchor in a loop.
+        private void PositionGhostAtFlatEndpoint(
+            GameObject ghost, TrajectoryPoint point, string recordingId, string shadowAnchor)
+        {
+            if (shadowAnchor == null)
+            {
+                PositionGhostAt(ghost, point, recordingId);
+                return;
+            }
+            string saved = activeRelativeAnchorRecordingId;
+            activeRelativeAnchorRecordingId = shadowAnchor;
+            try
+            {
+                PositionGhostAt(ghost, point, recordingId);
+            }
+            finally
+            {
+                activeRelativeAnchorRecordingId = saved;
+            }
+        }
+
         private static bool TryDispatchFlatPointEndpoints(
             List<TrackSection> sections,
             ref TrajectoryPoint before,
@@ -587,9 +718,32 @@ namespace Parsek
             string recordingId,
             string pointFrameSource)
         {
+            return TryDispatchFlatPointEndpoints(
+                sections, ref before, ref after, targetUT, recordingId, pointFrameSource, out _, out _);
+        }
+
+        private static bool TryDispatchFlatPointEndpoints(
+            List<TrackSection> sections,
+            ref TrajectoryPoint before,
+            ref TrajectoryPoint after,
+            double targetUT,
+            string recordingId,
+            string pointFrameSource,
+            out string beforeShadowAnchor,
+            out string afterShadowAnchor)
+        {
+            beforeShadowAnchor = null;
+            afterShadowAnchor = null;
             if (FlatPointFrameDispatch.TryDispatchEndpoints(
-                    sections, ref before, ref after, out int substituted))
+                    sections, ref before, ref after, out int substituted,
+                    out int beforeShadowSection, out int afterShadowSection))
             {
+                if (beforeShadowSection >= 0)
+                    beforeShadowAnchor = GhostPlaybackLogic.NormalizeTurnBackAnchorId(
+                        sections[beforeShadowSection].anchorRecordingId);
+                if (afterShadowSection >= 0)
+                    afterShadowAnchor = GhostPlaybackLogic.NormalizeTurnBackAnchorId(
+                        sections[afterShadowSection].anchorRecordingId);
                 if (substituted > 0)
                 {
                     ParsekLog.VerboseRateLimited("Playback",

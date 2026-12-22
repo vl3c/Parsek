@@ -44,9 +44,9 @@ namespace Parsek
     /// (word wrap would push the tail onto a vertically-clipped extra line, where no
     /// horizontal shift could ever reveal it) and shifts it left over time via that
     /// style's <c>contentOffset</c>. The label keeps the same control count and the
-    /// same reserved rect in marquee mode: explicit height as always, and the width
-    /// pinned to the previously measured strip width so the unwrapped text's huge
-    /// minimum width can never widen the window. Whether a text overflows is decided
+    /// same reserved rect in marquee mode: explicit height as always, stretched to the
+    /// strip's width like the wrapped label, with its minimum width forced to zero so the
+    /// unwrapped text's huge minimum width can never widen the window. Whether a text overflows is decided
     /// by the pure <see cref="TooltipMarquee.NeedsMarquee"/> from the WRAPPED height
     /// (a text that wraps fully inside a two-line strip is visible and must not
     /// scroll); the decision and both measurements are cached and recomputed only when
@@ -272,14 +272,19 @@ namespace Parsek
             {
                 // Marquee mode: render as ONE unwrapped line (the wrapped render would
                 // hide the tail on a vertically-clipped extra line) inside the exact
-                // rect the strip always occupies. Width is PINNED to the measured strip
-                // width - never ExpandWidth - because the unwrapped text's minimum
-                // width would otherwise widen the whole window during Layout.
+                // rect the strip always occupies. MinWidth(0) keeps the unwrapped text's
+                // minimum width out of the window's layout, and ExpandWidth gives the
+                // label the same rect the wrapped label gets. Never pin GUILayout.Width
+                // to the measured strip width: a vertical group counts a fixed-width
+                // child's margins on top of its own padding, so a pinned width asks for
+                // the box margins (8 px in the stock skin) more than the window had and
+                // the window grew by that much on every hover of an overflowing text.
                 GUILayout.Label(
                     text,
                     nowrapScrollStyle,
                     GUILayout.Height(fixedStripHeight),
-                    GUILayout.Width(cachedStripWidth));
+                    GUILayout.ExpandWidth(true),
+                    GUILayout.MinWidth(0f));
             }
             else
             {

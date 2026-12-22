@@ -1,0 +1,117 @@
+schema = 1
+id = "MCI-3-reinstall-gap-takeover"
+# TIER = operator. AUTHORED 2026-12-18; first flight PARSEK-FAIL 2026-12-18 (todo
+# GAP-TAKEOVER-FACILITIES-NEVER-CAPTURED: facilities never captured, basicRocketry filed
+# as gap tech), fixed in C#, re-flight owed. Two boots, no flight, no warp that
+# runs: one cold load per boot, the Timeline opened, one refused warp press per boot.
+tier = "operator"
+#
+# WHAT THIS SPEC IS FOR (todo MID-CAREER-REINSTALL-GAP, docs/dev/design-uninstall-gap-
+# takeover.md). A Parsek career the player kept playing for a while with Parsek removed,
+# then reinstalled. The save's ParsekScenario node still carries the `savedAtUT` stamp
+# Parsek's last OnSave wrote, and the clock is past it. The cold load must read the gap,
+# arm one takeover (written into the ledger as GAP_TAKEOVER), take over what stock did in
+# the gap as rows dated at the reinstall (the tech node researched, the building
+# upgraded), fold them into one "Parsek resumed" Timeline row, and refuse going back to a
+# date before the reinstall (owner ruling 7). The second boot proves the takeover was
+# saved: no new gap is read, and the warp to before the reinstall is still refused.
+#
+# THE FIXTURE `mci-reinstall-gap` is `cs-career-mc1` (CS-3's career after its KSC half,
+# one committed Flea hop) with the gap added by tools/build_preparsek_midcareer.py:
+# `savedAtUT = 351.63999999997014` (the donor's own UT, at or after every ledger row, so
+# no committed row lies after the stamp and owner ruling 8 has nothing to dedupe), the
+# clock moved 600 s on to UT 951.64, `engineering101` researched in stock (5 science off
+# the pool) and the Tracking Station upgraded one level. The donor has no vessel, so
+# moving the clock moves no orbit.
+#
+# THE WARP PRESS. `UiAction op=warp window=timeline` enters Y1 D1 0:00 (UT 0) and presses
+# "Warp to time" through the window's own resolver. The button is greyed with the
+# reinstall reason, so the seam answers REJECTED `warp-button-disabled` and nothing warps
+# (`confirm = "cancel"` is never reached). The refusal is the subject: a pass on
+# expect="REJECTED" plus the reason line in the log.
+description = "Reload a Parsek career played on without Parsek: the cold load reads the uninstall gap, takes over the tech and building stock gained as one 'Parsek resumed' row, refuses a warp to before the reinstall, and a second boot keeps all of it."
+instanceProfile = "stock-minimal"
+tags = ["career", "mid-career-install", "uninstall-gap", "MCI", "MCI-3", "pending-operator"]
+
+[fixture]
+saveTemplate = "fixtures/saves/mci-reinstall-gap"
+# The fixture carries its own Parsek folder (the committed Flea hop and the ledger);
+# nothing else is injected.
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",   args = { name = "autoRecordOnLaunch", value = "false" },                    expect = "OK" },
+  { cmd = "UiAction",     args = { op = "open", window = "main" },                                     expect = "OK" },
+  { cmd = "UiAction",     args = { op = "open", window = "timeline" },                                 expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "timeline" }, label = "timeline-takeover",                  expect = "OK" },
+  { cmd = "UiAction",     args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "0", confirm = "cancel" }, expect = "REJECTED" },
+  { cmd = "FlushAndQuit",                                                                             expect = "OK", relaunchAfter = "exit" },
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "UiAction",     args = { op = "open", window = "main" },                                     expect = "OK" },
+  { cmd = "UiAction",     args = { op = "open", window = "timeline" },                                 expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "timeline" }, label = "timeline-round-trip",                expect = "OK" },
+  { cmd = "UiAction",     args = { op = "warp", window = "timeline", year = "1", day = "1", hour = "0", minute = "0", confirm = "cancel" }, expect = "REJECTED" },
+  { cmd = "FlushAndQuit",                                                                             expect = "OK" },
+]
+
+[dimensionsCovered]
+D16 = ["uninstall-gap"]
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's one committed Flea hop, loaded and saved back.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+# Boot 1: the gap read off the fixture's exact numbers, the takeover armed in Career with
+# every category open, the tech node and the building filed (Tracking Station at ledger
+# level 2), the takeover finished, the Timeline folding it into one row, and the warp
+# refused with the reinstall reason. Boot 2: the stamp Parsek wrote at the quit reads no
+# gap, the Timeline still folds the saved takeover, the warp is still refused.
+required = [
+  "\\[UninstallGap\\] Gap detected: saveUT=951\\.64 lastParsekSaveUT=351\\.63999999997014 gap=600\\.0s id=gap_[0-9a-f]{12}",
+  "\\[UninstallGap\\] Takeover gap_[0-9a-f]{12} armed \\(mode=CAREER, categoriesNotInMode=0\\): id=gap_[0-9a-f]{12} resumeUT=951\\.64 lastParsekSaveUT=351\\.63999999997014 captured=False open=\\[",
+  "\\[UninstallGap\\] took over tech for gap_[0-9a-f]{12} at ut=951\\.64: observed=[0-9]+ filed=1 duplicates=0 skipped=[0-9]+ ids=\\[engineering101\\]",
+  "\\[UninstallGap\\] took over facilities for gap_[0-9a-f]{12} at ut=951\\.64: observed=[0-9]+ filed=1 duplicates=0 skipped=[0-9]+ ids=\\[SpaceCenter/TrackingStation->2\\]",
+  "\\[UninstallGap\\] takeover complete id=gap_[0-9a-f]{12} rows=[1-9][0-9]* resumeUT=951\\.64",
+  "(?s)\\[Timeline\\] Folded [1-9][0-9]* uninstall gap takeover row\\(s\\) of 1 takeover\\(s\\) into 1 'Parsek resumed' row\\(s\\).*?\\[harness\\] ---- relaunch: boot 2 ",
+  "(?s)\\[WarpTime\\] Warp to time not pressed: button disabled \\(targetUT=0\\.0 reason=Parsek was removed and reinstalled after this point, so you can't go back to before the reinstall\\).*?\\[harness\\] ---- relaunch: boot 2 ",
+  "(?s)\\[harness\\] ---- relaunch: boot 2 .*?\\[UninstallGap\\] No gap: reason=saveUT-not-after-stamp ",
+  "(?s)\\[harness\\] ---- relaunch: boot 2 .*?\\[Timeline\\] Folded [1-9][0-9]* uninstall gap takeover row\\(s\\) of 1 takeover\\(s\\) into 1 'Parsek resumed' row\\(s\\)",
+  "(?s)\\[harness\\] ---- relaunch: boot 2 .*?\\[WarpTime\\] Warp to time not pressed: button disabled \\(targetUT=0\\.0 reason=Parsek was removed and reinstalled after this point, so you can't go back to before the reinstall\\)",
+  "\\[TestCommands\\] uiaction rejected reason=warp-button-disabled window=timeline date=Y1 D1 0:00 targetUT=0\\.0 plan=unreachable disabledReason=Parsek was removed and reinstalled after this point",
+]
+forbidden = [
+  # One gap, one takeover, ever: the second boot reads Parsek's own stamp.
+  "(?s)Gap detected: .*Gap detected: ",
+  "(?s)Takeover gap_[0-9a-f]{12} armed .*Takeover gap_[0-9a-f]{12} armed ",
+  # Not an install: no fresh start, and every Active contract is the ledger's already.
+  "Cold load starts Parsek fresh: ",
+  "Contract adoption: took over [^\\n]* adopted=[1-9]",
+  # The tech stock researched in the gap is never relocked, the building never written down.
+  "PatchTechTree: available=[0-9]+, madeAvailable=[0-9]+, madeUnavailable=[1-9]",
+  "PatchFacilities: '[^']+' level [0-9]+ -> ",
+  "PatchContracts: removedStale=[1-9]",
+  # The takeover never stays open: the load's walk captures every category (the facilities
+  # from the save's facility node while the Space Center's buildings are not registered).
+  "\\[UninstallGap\\] takeover gap_[0-9a-f]{12} still open after ",
+  # The press never warped.
+  "uiaction warp pressed window=timeline",
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

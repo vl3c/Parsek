@@ -1,0 +1,116 @@
+## organized version-4 fixtures
+# harness/fixtures/saves/bdock-redock-transfer-recorded edges=7 on-row=6
+line 78573ea3346d4deea0750c6db983ed67/1902b5ead92b41f38d67f75aae94e4ee rows=6 span=[471.6,3900.1]
+  edge 634.0 Orbit > Docked row
+  edge 640.4 Docked > Orbit row
+  edge 958.6 Orbit > Docked row
+  edge 964.4 Docked > Orbit row
+line 78573ea3346d4deea0750c6db983ed67/7377d37224ef4c5c8e2ccf53568d9649 rows=1 span=[640.4,958.6]
+  edge 958.6 Orbit > Docked miss
+line 78573ea3346d4deea0750c6db983ed67/d59d4037926c4cabb4a0be1f21ba0140 rows=1 span=[964.4,3900.2]
+line 78573ea3346d4deea0750c6db983ed67/f97f1ee3bb2e4d80ab7482e42203379a rows=3 span=[357.1,481.6]
+  edge 465.1 Orbit > Docked row
+  edge 471.6 Docked > Orbit row
+# harness/fixtures/saves/bdock-relative-recorded edges=9 on-row=5
+line 55111233ca554938af70def7a82db7a5/0f8785cf88b243c19926960b837600e3 rows=5 span=[390.1,8855.6]
+  edge 391.0 Prelaunch > Ascent miss
+  edge 567.2 Ascent > Circularization row
+  edge 690.8 Circularization > Orbit row
+  edge 7708.7 Orbit > Rendezvous miss
+  edge 8851.5 Rendezvous > Docked row
+  edge 8854.7 Docked > Orbit row
+line 55111233ca554938af70def7a82db7a5/58843aab1d2840c8be688ad14fa88e58 rows=1 span=[691.3,8855.6]
+line 55111233ca554938af70def7a82db7a5/de0a6f3aae1f4aefbb14d60fa6be0c1b rows=1 span=[8854.7,8855.6]
+line f8090c31dc494aea98986fbf195f9078/824f7497dd4e4f20b65de63c211f1fd7 rows=2 span=[27.3,386.6]
+  edge 28.2 Prelaunch > Ascent miss
+  edge 196.1 Ascent > Circularization row
+  edge 380.3 Circularization > Orbit miss
+line f8090c31dc494aea98986fbf195f9078/bad23dd253c74990965188498a2bd633 rows=1 span=[381.2,386.0]
+# harness/fixtures/saves/duna3-landing-stock edges=8 on-row=5
+line 3b58b100326e4084bae00c66f682a19e/b6c01573d8874b4eb8e123a6693a9542 rows=6 span=[43734811.1,66372604.7]
+  edge 43734813.4 Prelaunch > Ascent miss
+  edge 43735223.6 Ascent > Circularization row
+  edge 43735553.7 Circularization > Orbit row
+  edge 43735844.9 Orbit > Transfer miss
+  edge 50770825.6 Transfer > Orbit miss
+  edge 66349769.7 Orbit > Deorbit row
+  edge 66368868.3 Deorbit > Reentry row
+  edge 66369159.8 Reentry > SurfaceStay row
+# harness/fixtures/saves/eve3-landing-stock edges=6 on-row=4
+line 2361705ae77d4a9a9bdc45d6578b97b5/4a6e08ca5e2e4bdb94f52761f97d3ab7 rows=5 span=[39872049.7,44440881.1]
+  edge 39872052.0 Prelaunch > Ascent miss
+  edge 39872352.7 Ascent > Circularization row
+  edge 39873169.8 Circularization > Orbit row
+  edge 41304343.2 Orbit > Transfer miss
+  edge 44439791.4 Transfer > Reentry row
+  edge 44440787.1 Reentry > SurfaceStay row
+# harness/fixtures/saves/fw24-switch-link-105 edges=0 on-row=0
+line 8770c3dd980446fb9a8774a1ecde58cd/0e4b065b576947f0925ddeb79f447bd7 rows=3 span=[423.8,1219.8]
+  off-edge 469.9
+  off-edge 1190.2
+# harness/fixtures/saves/mun-landing-recorded-v4 edges=6 on-row=5
+line 397664441cc14229b3f324f41fe060fc/5d4a191c20714100af9f6885c424c288 rows=8 span=[36.0,23292.4]
+  edge 36.8 Prelaunch > Ascent miss
+  edge 213.1 Ascent > Circularization row
+  edge 299.7 Circularization > Orbit row
+  edge 1871.8 Orbit > Transfer row
+  edge 21555.4 Transfer > Descent row
+  edge 23009.3 Descent > SurfaceStay row
+  off-edge 4897.3
+  off-edge 22843.0
+# harness/fixtures/saves/station-phasing-recorded edges=4 on-row=4
+line d06a8384dbe646b18d9210de151a459f/4c24a4fd985a44aeb2f4094dd05d0981 rows=3 span=[2836.2,2962.5]
+  edge 2945.9 Orbit > Docked row
+  edge 2952.6 Docked > Orbit row
+line d06a8384dbe646b18d9210de151a459f/ba1a7766fdc94c03a7079440cf2caa2f rows=1 span=[8400.4,13100.0]
+line d06a8384dbe646b18d9210de151a459f/bb1348c6f8c54dc48471d47b4fe550af rows=3 span=[2952.6,13100.0]
+  edge 8394.9 Orbit > Docked row
+  edge 8400.4 Docked > Orbit row
+# Source/Parsek.Tests/Fixtures/FormatGolden/v2 edges=2 on-row=1
+line a10e0000000000000000000000000001/a10e0000000000000000000000000011 rows=3 span=[100.0,420.0]
+  edge 140.0 Ascent > Circularization row
+  edge 176.5 Circularization > Orbit miss
+  off-edge 160.0
+line b20f0000000000000000000000000002/b20f0000000000000000000000000021 rows=1 span=[500.0,560.0]
+# Source/Parsek.Tests/Fixtures/FormatGolden/v3 edges=2 on-row=1
+line a10e0000000000000000000000000001/a10e0000000000000000000000000011 rows=3 span=[100.0,420.0]
+  edge 140.0 Ascent > Circularization row
+  edge 176.5 Circularization > Orbit miss
+  off-edge 160.0
+line b20f0000000000000000000000000002/b20f0000000000000000000000000021 rows=1 span=[500.0,560.0]
+line c50d0000000000000000000000000001/c50d0000000000000000000000000051 rows=2 span=[700.0,736.0]
+  off-edge 724.0
+# Source/Parsek.Tests/Fixtures/SwitchLink105/fw24 edges=0 on-row=0
+line 8770c3dd980446fb9a8774a1ecde58cd/0e4b065b576947f0925ddeb79f447bd7 rows=3 span=[423.8,1219.8]
+  off-edge 469.9
+  off-edge 1190.2
+## lane hosts forced to version 4
+# harness/fixtures/saves/bdock-recorded edges=9 on-row=5
+line 788554a928324f148dd313dd26322638/a32f62f52dc84d6a94daf93460ec6548 rows=2 span=[26.0,387.0]
+  edge 28.0 Prelaunch > Ascent miss
+  edge 196.3 Ascent > Circularization row
+  edge 381.3 Circularization > Orbit miss
+line 788554a928324f148dd313dd26322638/b07cfd6cc27d47e7a6fb497d9836e665 rows=1 span=[382.2,387.0]
+line 8c677bba0ec04e558c6ebec4ad8c3c9f/500c0ba9c18b4e2f96d64dd4d3b40b63 rows=1 span=[692.8,8951.5]
+line 8c677bba0ec04e558c6ebec4ad8c3c9f/5157d6555bd3499592c46d8508dbedf4 rows=5 span=[391.1,8951.5]
+  edge 392.0 Prelaunch > Ascent miss
+  edge 568.2 Ascent > Circularization row
+  edge 691.8 Circularization > Orbit row
+  edge 7743.6 Orbit > Rendezvous miss
+  edge 8949.3 Rendezvous > Docked row
+  edge 8950.6 Docked > Orbit row
+# harness/fixtures/saves/minmus-mun-recorded edges=2 on-row=0
+line fa7c9d0c50f74187b31d99b9080eb99e/cbb8e08733f746afa9e367af18a5c2cf rows=1 span=[277206.5,745638.1]
+  edge 280384.9 Orbit > Transfer miss
+  edge 745576.8 Transfer > Orbit miss
+# harness/fixtures/saves/mun-landing-recorded edges=7 on-row=6
+line 0da22482a8a648c6835b7bcd6b0f200d/61f3775361fe4130a66a69b1425b7209 rows=9 span=[34.5,23157.9]
+  edge 39.4 Prelaunch > Ascent miss
+  edge 212.2 Ascent > Circularization row
+  edge 298.9 Circularization > Orbit row
+  edge 1870.9 Orbit > Transfer row
+  edge 21591.9 Transfer > Orbit row
+  edge 21773.2 Orbit > Descent row
+  edge 23143.0 Descent > SurfaceStay row
+  off-edge 4896.5
+  off-edge 22971.7

@@ -11,7 +11,8 @@ namespace Parsek.InGameTests
     /// live game mode) and checks it against the ELS it was built from: every ELS action
     /// is either represented by exactly one GameAction row or accounted for by one of the
     /// design's named exclusions, no row exists without a ledger action behind it, the
-    /// list is UT-sorted, and ineffective actions never render at tier T1.
+    /// list is UT-sorted, and ineffective actions never render at tier T1. A Cheat row
+    /// (design 4.4) stands for every cheat currency action it groups.
     ///
     /// <para>The exclusion set is written out here from the design rather than read from
     /// the builder, so a builder that silently widens its filter (drops a row the design
@@ -63,9 +64,13 @@ namespace Parsek.InGameTests
                     vesselNameById[ers[i].RecordingId] = ers[i].VesselName;
             }
             HashSet<string> evaBranchKeys = TimelineBuilder.BuildEvaBranchKeys(ers);
+            Dictionary<string, string> stayById = BuildCrewStayById(ers);
+            Dictionary<string, double> firstCrewUT = FirstListableCrewUT(els, vesselNameById, evaBranchKeys, stayById);
+            var keptCrewStays = new HashSet<string>(StringComparer.Ordinal);
 
             var expected = new List<GameAction>();
             int excludedRoute = 0, excludedModeSeed = 0, excludedZeroSpend = 0, excludedEvaCrew = 0;
+            int excludedRepeatCrew = 0;
             for (int i = 0; i < els.Count; i++)
             {
                 GameAction a = els[i];
@@ -77,6 +82,19 @@ namespace Parsek.InGameTests
                 {
                     excludedEvaCrew++;
                     continue;
+                }
+                if (a.Type == GameActionType.KerbalAssignment)
+                {
+                    // One row per kerbal per vessel per mission: the first listable one.
+                    string stay = CrewStay(a, stayById);
+                    double firstUT;
+                    if (stay != null
+                        && ((firstCrewUT.TryGetValue(stay, out firstUT) && a.UT > firstUT)
+                            || !keptCrewStays.Add(stay)))
+                    {
+                        excludedRepeatCrew++;
+                        continue;
+                    }
                 }
                 expected.Add(a);
             }
@@ -91,6 +109,39 @@ namespace Parsek.InGameTests
                 TimelineEntry entry = timeline[e];
                 if (entry == null || entry.Source != TimelineSource.GameAction) continue;
                 actionRows++;
+                if (entry.Type == TimelineEntryType.Cheat)
+                {
+                    // A run of cheat currency rows folds into one Cheat row (design 4.4): the
+                    // row stands for each ledger action in its CheatActions, each a cheat
+                    // currency row of the expected set.
+                    int members = 0, found = 0;
+                    if (entry.CheatActions != null)
+                    {
+                        foreach (GameAction member in entry.CheatActions)
+                        {
+                            members++;
+                            if (!TimelineEntryDisplay.IsCheatCurrencyChangeRow(member)) continue;
+                            for (int x = 0; x < expected.Count; x++)
+                            {
+                                if (matched[x] || !ReferenceEquals(expected[x], member)) continue;
+                                matched[x] = true;
+                                found++;
+                                break;
+                            }
+                        }
+                    }
+                    if (members == 0 || found != members)
+                    {
+                        if (unmatchedRows.Count < 8)
+                            unmatchedRows.Add(string.Format(IC, "{0}@{1:F2} '{2}' members={3} matched={4}",
+                                entry.Type, entry.UT, entry.DisplayText, members, found));
+                    }
+                    else
+                    {
+                        matchedTo[entry] = entry.CheatActions[0];
+                    }
+                    continue;
+                }
                 int hit = -1;
                 for (int x = 0; x < expected.Count; x++)
                 {
@@ -184,11 +235,11 @@ namespace Parsek.InGameTests
                 string.Format(IC,
                     "timeline projection: els={0} expected={1} entries={2} actionRows={3} matched={4} " +
                     "foldedFacility={5} foldedMilestone={6} excludedRoute={7} excludedModeSeed={8} " +
-                    "excludedZeroSpend={9} excludedEvaCrew={10} missing={11} unmatchedRows={12} " +
-                    "orderBreaks={13} demotionBreaks={14} unhumanizedRows={15} mode={16}",
+                    "excludedZeroSpend={9} excludedEvaCrew={10} excludedRepeatCrew={11} missing={12} " +
+                    "unmatchedRows={13} orderBreaks={14} demotionBreaks={15} unhumanizedRows={16} mode={17}",
                     els.Count, expected.Count, timeline.Count, actionRows, matchedTo.Count,
                     foldedFacility, foldedMilestone, excludedRoute, excludedModeSeed,
-                    excludedZeroSpend, excludedEvaCrew, missing.Count, unmatchedRows.Count,
+                    excludedZeroSpend, excludedEvaCrew, excludedRepeatCrew, missing.Count, unmatchedRows.Count,
                     orderBreaks, demotionBreaks, unhumanizedRows, mode.HasValue ? mode.Value.ToString() : "none"));
 
             InGameAssert.AreEqual(0, orderBreaks, "timeline entries must be sorted by UT");
@@ -217,6 +268,50 @@ namespace Parsek.InGameTests
         {
             return LedgerLoadMigration.IsReservedRouteActionType(type)
                 || TimelineBuilder.IsSpawnEvidenceOnlyActionType(type);
+        }
+
+        // The crew stay of a recording (timeline design 3.4): its mission (tree, else
+        // chain, else itself) and its vessel (launch guid, else persistent id, else
+        // itself). Written out here, not read from the builder.
+        private static Dictionary<string, string> BuildCrewStayById(IReadOnlyList<Recording> ers)
+        {
+            var map = new Dictionary<string, string>(StringComparer.Ordinal);
+            for (int i = 0; i < ers.Count; i++)
+            {
+                Recording r = ers[i];
+                if (r == null || string.IsNullOrEmpty(r.RecordingId)) continue;
+                string mission = !string.IsNullOrEmpty(r.TreeId) ? "t:" + r.TreeId
+                    : !string.IsNullOrEmpty(r.ChainId) ? "c:" + r.ChainId : "r:" + r.RecordingId;
+                string vessel = !string.IsNullOrEmpty(r.RecordedVesselGuid) ? "g:" + r.RecordedVesselGuid
+                    : r.VesselPersistentId != 0 ? "p:" + r.VesselPersistentId.ToString(IC) : "r:" + r.RecordingId;
+                map[r.RecordingId] = mission + "|" + vessel;
+            }
+            return map;
+        }
+
+        private static string CrewStay(GameAction a, Dictionary<string, string> stayById)
+        {
+            if (string.IsNullOrEmpty(a.KerbalName) || string.IsNullOrEmpty(a.RecordingId)) return null;
+            string stay;
+            return stayById.TryGetValue(a.RecordingId, out stay) ? stay + "|" + a.KerbalName : null;
+        }
+
+        private static Dictionary<string, double> FirstListableCrewUT(IReadOnlyList<GameAction> els,
+            Dictionary<string, string> vesselNameById, HashSet<string> evaBranchKeys,
+            Dictionary<string, string> stayById)
+        {
+            var first = new Dictionary<string, double>(StringComparer.Ordinal);
+            for (int i = 0; i < els.Count; i++)
+            {
+                GameAction a = els[i];
+                if (a == null || a.Type != GameActionType.KerbalAssignment) continue;
+                if (IsEvaCrewNoise(a, vesselNameById, evaBranchKeys)) continue;
+                string stay = CrewStay(a, stayById);
+                if (stay == null) continue;
+                double ut;
+                if (!first.TryGetValue(stay, out ut) || a.UT < ut) first[stay] = a.UT;
+            }
+            return first;
         }
 
         private static bool IsEvaCrewNoise(

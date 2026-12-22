@@ -39,6 +39,43 @@ namespace Parsek.Tests.Logistics
                     $"{t} at UT 3000 > cutoff 2500 should retire");
         }
 
+        // catches: the Route History row of an Add docked modules press removed by a load back
+        // in time while the in-memory route keeps the adoption it describes, or that row read
+        // as a window row the loaded save does not hold.
+        [Fact]
+        public void PlayerSettingRow_NeverRetired_NorSelectedAsAnUnheldWindowRow()
+        {
+            RouteEvent depot = Route(RouteEventType.RouteDepotConfigurationUpdated, 3000.0);
+            Assert.True(RouteEventRetire.IsPlayerSettingRow(depot));
+            Assert.False(RouteEventRetire.ShouldRetireAtRewind(depot, 2500.0));
+            foreach (var t in RouteTypes)
+                Assert.False(RouteEventRetire.IsPlayerSettingRow(Route(t, 3000.0)), $"{t} is a timeline row");
+
+            var source = new List<RouteEvent> { Route(RouteEventType.RouteDispatched, 3000.0), depot };
+            List<RouteEvent> kept = RouteEventRetire.RetireFutureEvents(source, 2500.0, out int retired);
+            Assert.Equal(1, retired);
+            Assert.Equal(new[] { depot }, kept);
+
+            List<RouteEvent> unheld = RouteEventRetire.SelectUnheldWindowRows(
+                source, saveUT: 2000.0, floorUT: 3500.0, savedEvents: new List<RouteEvent>());
+            Assert.Equal(new[] { source[0] }, unheld);
+        }
+
+        // catches: the Route History row of a trim removed by a load back in time while the
+        // in-memory route keeps the trimmed definition it describes.
+        [Fact]
+        public void TrimmedRow_IsAPlayerSettingRow_NeverRetired()
+        {
+            RouteEvent trimmed = Route(RouteEventType.RouteTrimmed, 3000.0);
+            Assert.True(RouteEventRetire.IsPlayerSettingRow(trimmed));
+            Assert.False(RouteEventRetire.ShouldRetireAtRewind(trimmed, 2500.0));
+
+            var source = new List<RouteEvent> { Route(RouteEventType.RouteDispatched, 3000.0), trimmed };
+            List<RouteEvent> kept = RouteEventRetire.RetireFutureEvents(source, 2500.0, out int retired);
+            Assert.Equal(1, retired);
+            Assert.Equal(new[] { trimmed }, kept);
+        }
+
         [Fact]
         public void ShouldRetire_AtCutoff_Kept_StrictGreaterThan()
         {

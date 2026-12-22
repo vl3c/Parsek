@@ -46,7 +46,13 @@ namespace Parsek.Tests.SaveRoundTrip
                 new FieldSpec(typeof(Route))
                     .NotPersisted(RuntimeCache,
                         "AutoExcludedNewIntervalKeys", "AutoExcludeTopologySignature",
-                        "CachedLoopUnit", "LoopUnitBuilderSignature", "LoopUnitTopologySignature")
+                        "IntermediateStopRenderCache", "IntermediateStopRenderSignature",
+                        "CachedLoopUnit", "LoopUnitBuilderSignature", "LoopUnitTopologySignature",
+                        "LoopUnitStationReadingsEpoch")
+                    // The codec keeps a station ladder point only with a known rung (1, 2, 4;
+                    // 0 for a virtual base), so the filler writes known rungs.
+                    .Fill("LadderBaseRung", () => (byte)2)
+                    .Fill("LadderNextRung", () => (byte)4)
                     .Then(o => SortInventory(((Route)o).InventoryCostManifest)),
                 new FieldSpec(typeof(RouteStop))
                     .Then(o =>

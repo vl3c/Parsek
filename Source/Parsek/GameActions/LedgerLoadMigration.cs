@@ -95,12 +95,17 @@ namespace Parsek
                 case GameActionType.KerbalDismissal:
                 // KerbalRecovered bounds a crew reservation; no pool moves.
                 case GameActionType.KerbalRecovered:
-                // VesselRecovered is spawn evidence only; no pool moves.
+                // VesselRecovered / VesselTerminated are spawn evidence only; no pool moves.
                 case GameActionType.VesselRecovered:
+                case GameActionType.VesselTerminated:
                 // VesselEnded records a vessel's end outside a recording; no pool moves.
                 case GameActionType.VesselEnded:
                 // ResourceScanUnlocked flips stock scan state; no pool moves.
                 case GameActionType.ResourceScanUnlocked:
+                // MilestoneKindAchieved records a progress node's crew kind; no pool moves.
+                case GameActionType.MilestoneKindAchieved:
+                // MilestoneRecordReached records an unpaid world record; no pool moves.
+                case GameActionType.MilestoneRecordReached:
                 case GameActionType.FacilityDestruction:
                 case GameActionType.StrategyDeactivate:
                 case GameActionType.FundsInitial:

@@ -27,11 +27,17 @@ namespace Parsek
         /// ground part, a vessel of an earlier committed tree already standing there when it was
         /// recorded (<see cref="CoexistingTreeSiblingSpawn"/>). Only same-body surface
         /// vessels are returned — orbital/flying vessels do not constrain a ground footprint.
+        ///
+        /// <paramref name="includeLoadedVessels"/> false leaves out vessels loaded into
+        /// physics: the end-of-recording spawn keeps those with its bounding-box check and
+        /// trajectory walkback, and de-overlaps only against the unloaded rest (the Tracking
+        /// Station, and flight spawns far from the player).
         /// </summary>
         internal static List<(double lat, double lon)> GatherExistingLandedVesselPositions(
             CelestialBody body, uint excludePid, Recording spawningRecording = null,
             double spawnLat = double.NaN, double spawnLon = double.NaN,
-            double exemptionRangeMeters = double.NaN)
+            double exemptionRangeMeters = double.NaN,
+            bool includeLoadedVessels = true)
         {
             var result = new List<(double lat, double lon)>();
             if (body == null)
@@ -42,6 +48,7 @@ namespace Parsek
             int siblingCount = 0;
             int otherTreeCount = 0;
             int unresolvedFarCount = 0;
+            int skippedLoadedCount = 0;
             try
             {
                 var vessels = FlightGlobals.Vessels;
@@ -52,9 +59,10 @@ namespace Parsek
                         Vessel v = vessels[i];
                         if (v == null) continue;
                         if (v.persistentId == excludePid) continue;
+                        if (!includeLoadedVessels && v.loaded) { skippedLoadedCount++; continue; }
                         if (v.mainBody != body) continue;
                         if (!(v.Landed || v.Splashed)) continue;
-                        if (GhostMapPresence.IsGhostMapVessel(v.persistentId)) continue;
+                        if (GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) continue;
                         if (SpawnCollisionDetector.ShouldSkipVesselType(v.vesselType)) continue;
                         if (spawningRecording != null
                             && WithinExemptionRange(spawnLat, spawnLon, v.latitude, v.longitude,
@@ -81,7 +89,7 @@ namespace Parsek
                         if (pv.persistentId == excludePid) continue;
                         // Skip protos already represented by a loaded Vessel (counted above).
                         if (pv.vesselRef != null && pv.vesselRef.loaded) continue;
-                        if (GhostMapPresence.IsGhostMapVessel(pv.persistentId)) continue;
+                        if (GhostMapPresence.IsGhostOrDroneVessel(pv.persistentId)) continue;
                         if (SpawnCollisionDetector.ShouldSkipVesselType(pv.vesselType)) continue;
                         if (!ProtoVesselIsOnSameBodySurface(pv, body)) continue;
                         if (spawningRecording != null
@@ -110,7 +118,9 @@ namespace Parsek
             ParsekLog.Verbose("Spawner",
                 $"GatherExistingLandedVesselPositions: body={body.name} excludePid={excludePid} " +
                 $"loaded={loadedCount} proto={protoCount} coexistingTreeSiblings={siblingCount} otherTreeStanding={otherTreeCount} " +
-                $"beyondExemptionRange={unresolvedFarCount} total={result.Count}");
+                $"beyondExemptionRange={unresolvedFarCount} " +
+                (includeLoadedVessels ? "" : $"skippedLoaded={skippedLoadedCount} ") +
+                $"total={result.Count}");
             return result;
         }
 
@@ -229,6 +239,19 @@ namespace Parsek
             return 0;
         }
 
+        internal const double TerminalCannotSpawnSafelyLogIntervalSeconds = 60.0;
+
+        /// <summary>
+        /// Rate key for the standing "terminal orbit cannot spawn safely" refusal: per
+        /// recording and reason, so a changed reason or another recording logs at once.
+        /// </summary>
+        internal static string TerminalCannotSpawnSafelyRateKey(Recording rec)
+        {
+            return "terminal-cannot-spawn-safely|"
+                + (rec?.RecordingId ?? "(none)") + "|"
+                + (rec?.TerminalSpawnSafetyReasonCode ?? "(none)");
+        }
+
         public static void SpawnOrRecoverIfTooClose(Recording rec, int index)
         {
             SpawnOrRecoverIfTooClose(rec, index, preserveIdentity: false);
@@ -273,7 +296,11 @@ namespace Parsek
 
             if (rec.TerminalSpawnCannotSpawnSafely)
             {
-                ParsekLog.Warn("Spawner", string.Format(CultureInfo.InvariantCulture,
+                // A standing refusal: the spawn path re-checks it every few frames until
+                // the flag clears, so one line per recording and reason per minute.
+                ParsekLog.WarnRateLimited("Spawner",
+                    TerminalCannotSpawnSafelyRateKey(rec),
+                    string.Format(CultureInfo.InvariantCulture,
                     "Spawn skipped for #{0} ({1}): terminal orbit cannot spawn safely " +
                     "reason={2} currentUT={3:R} propagatedAlt={4:R} safeAlt={5:R} periapsis={6:R}",
                     index,
@@ -282,7 +309,8 @@ namespace Parsek
                     rec.TerminalSpawnSafetyDecisionUT,
                     rec.TerminalSpawnSafetyAltitude,
                     rec.TerminalSpawnSafetySafeAltitude,
-                    rec.TerminalSpawnSafetyPeriapsisAltitude));
+                    rec.TerminalSpawnSafetyPeriapsisAltitude),
+                    TerminalCannotSpawnSafelyLogIntervalSeconds);
                 return;
             }
 
@@ -290,6 +318,8 @@ namespace Parsek
 
             if (rec.Points.Count == 0 || FlightGlobals.Vessels == null)
             {
+                if (TryAbandonEndOfRecordingSpawnForDeadCrew(rec, index))
+                    return;
                 LogSpawnContext(rec, double.MaxValue);
                 rec.SpawnedVesselPersistentId = RespawnValidatedRecording(
                     rec,
@@ -324,6 +354,8 @@ namespace Parsek
                     : $"bodyName='{spawnBodyName}' not found";
                 ParsekLog.Warn("Spawner", $"Spawn #{index} ({rec.VesselName}): {reason} — " +
                     $"falling back to validated snapshot respawn");
+                if (TryAbandonEndOfRecordingSpawnForDeadCrew(rec, index))
+                    return;
                 LogSpawnContext(rec, double.MaxValue);
                 rec.SpawnedVesselPersistentId = RespawnValidatedRecording(
                     rec,
@@ -342,6 +374,9 @@ namespace Parsek
             Orbit orbitalSpawnOrbit = null;
             if (useRecordedTerminalOrbit)
             {
+                // An escape trajectory may have left the endpoint body's sphere of influence
+                // by the spawn UT: it spawns in the body it is in then.
+                body = ResolveEscapeSpawnBody(rec, body, spawnUT);
                 if (TryResolveRecordedTerminalOrbitSpawnState(
                     rec, body, spawnUT, out double orbitLat, out double orbitLon,
                     out double orbitAlt, out orbitalSpawnVelocity, out orbitalSpawnOrbit))
@@ -380,14 +415,23 @@ namespace Parsek
                 }
             }
 
+            // Landed de-overlap against UNLOADED same-body landed vessels (todo
+            // SPAWN-TS-STACK-NO-DE-OVERLAP): the bounding-box check below sees loaded vessels
+            // only, so in the Tracking Station and far from the player in flight two
+            // deliveries ending on one spot were placed inside each other. The Space Center
+            // spawn's de-overlap, with loaded vessels left to the check and walkback below.
+            if (ShouldDeOverlapEndOfRecordingSpawn(isEva, useRecordedTerminalOrbit, rec.TerminalStateValue))
+                ApplyEndOfRecordingLandedDeOverlap(rec, index, body, ref spawnLat, ref spawnLon, ref spawnAlt);
+
             Vector3d spawnPos = body.GetWorldSurfacePosition(spawnLat, spawnLon, spawnAlt);
 
             // T57: resolve parent vessel PID for EVA collision exemption.
             // EVA trajectories overlap the parent vessel for their entire length;
             // without exemption, walkback exhausts all points and abandons the spawn.
             uint exemptPid = ResolveEndOfRecordingCollisionExemptPid(rec);
-            var collision = CheckSpawnCollisions(rec, index, isEva, body,
-                spawnLat, spawnLon, spawnAlt, spawnPos, exemptPid);
+            var collision = ResolveEndOfRecordingSpawnCollision(rec, index, isEva, body, spawnUT,
+                spawnLat, spawnLon, spawnAlt, spawnPos, exemptPid,
+                ref orbitalSpawnOrbit, ref orbitalSpawnVelocity);
             if (collision.blocked) return;
             // Walkback may have rewritten the spawn coordinates (#264)
             spawnLat = collision.lat;
@@ -412,21 +456,8 @@ namespace Parsek
                 // Spawning a crewless command pod is worse than not spawning at all. (#170)
                 // Individual dead crew are already removed by RespawnVessel.RemoveDeadCrewFromSnapshot;
                 // this catches the case where the entire crew complement is dead.
-                if (!isEva && rec.VesselSnapshot != null)
-                {
-                    if (ShouldBlockSpawnForDeadCrewInSnapshot(rec.VesselSnapshot, out List<string> snapshotCrew))
-                    {
-                        rec.VesselSpawned = true;
-                        rec.SpawnAbandoned = true;
-                        SpawnWarpOutcomeWatch.NoteAbandonReason(
-                            rec, SpawnWarpOutcomeWatch.ReasonNoLivingCrew);
-                        var classified = ClassifySnapshotCrew(snapshotCrew);
-                        ParsekLog.Warn("Spawner",
-                            $"Spawn ABANDONED for #{index} ({rec.VesselName}): no spawnable crew — " +
-                            FormatSpawnableClassificationSummary(classified));
-                        return;
-                    }
-                }
+                if (TryAbandonEndOfRecordingSpawnForDeadCrew(rec, index))
+                    return;
 
                 // Find nearest vessel for spawn context logging
                 double closestDist = FindNearestVesselDistance(spawnPos, body);
@@ -541,7 +572,7 @@ namespace Parsek
                                 spawnAlt));
                         }
                         TerminalOrbitSpawnSafety.Clear(rec);
-                        ParsekLog.ScreenMessage($"Vessel '{rec.VesselName}' has appeared!", 4f);
+                        AnnounceEndOfRecordingSpawn(rec, index);
                         return;
                     }
 
@@ -588,7 +619,7 @@ namespace Parsek
                             alt));
                     }
                     TerminalOrbitSpawnSafety.Clear(rec);
-                    ParsekLog.ScreenMessage($"Vessel '{rec.VesselName}' has appeared!", 4f);
+                    AnnounceEndOfRecordingSpawn(rec, index);
                 }
                 else if (rec.SpawnAbandoned)
                 {
@@ -613,6 +644,152 @@ namespace Parsek
                 // transient spawn copies are stripped separately before ProtoVessel load.
                 StripDeliberatePositionOverrideStampFromRecording(rec, logContext);
             }
+        }
+
+        /// <summary>
+        /// The screen message for a vessel that just appeared at the end of its recording, or
+        /// null when the spawn appears silently: a debris recording
+        /// (<see cref="Recording.IsDebris"/>) never posts one (V, 2026-12-04), because spent
+        /// stages and loose parts landing in the world are not news to the player. Pure.
+        /// </summary>
+        internal static string FormatEndOfRecordingSpawnMessage(Recording rec)
+        {
+            if (rec == null || rec.IsDebris)
+                return null;
+            return $"Vessel '{rec.VesselName}' has appeared!";
+        }
+
+        /// <summary>
+        /// Posts <see cref="FormatEndOfRecordingSpawnMessage"/> for a successful end spawn, or
+        /// logs that a debris spawn stayed silent. The spawn's own Info line is written by
+        /// the caller either way.
+        /// </summary>
+        internal static void AnnounceEndOfRecordingSpawn(Recording rec, int index)
+        {
+            string message = FormatEndOfRecordingSpawnMessage(rec);
+            if (message == null)
+            {
+                ParsekLog.Verbose("Spawner", string.Format(CultureInfo.InvariantCulture,
+                    "End spawn screen message skipped for debris #{0} ({1}) pid={2}",
+                    index,
+                    rec != null ? rec.VesselName ?? "(null)" : "(null)",
+                    rec != null ? rec.SpawnedVesselPersistentId : 0u));
+                return;
+            }
+            ParsekLog.ScreenMessage(message, 4f);
+        }
+
+        /// <summary>
+        /// Whether an end-of-recording spawn runs the landed de-overlap: a non-EVA spawn that
+        /// ends Landed or Splashed at its recorded endpoint. EVA kerbals stand beside their
+        /// vessel by design, and a recorded-terminal-orbit spawn is not a ground footprint.
+        /// The same rule as the Space Center end spawn.
+        /// </summary>
+        internal static bool ShouldDeOverlapEndOfRecordingSpawn(
+            bool isEva, bool useRecordedTerminalOrbit, TerminalState? terminalState)
+        {
+            return !isEva && !useRecordedTerminalOrbit && IsSurfaceTerminal(terminalState);
+        }
+
+        /// <summary>
+        /// Nudges a landed or splashed end-of-recording spawn clear of every unloaded
+        /// same-body landed vessel (<see cref="SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn"/>,
+        /// <see cref="SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters"/>), the Space
+        /// Center's de-overlap with loaded vessels left out (they stay with
+        /// <see cref="CheckSpawnCollisions"/>). Exemptions are the gather's: the recording's own
+        /// tree siblings that stood beside it, and the earlier-tree vessel an EVA kerbal or
+        /// placed part was recorded next to. A nudged spawn re-runs its floor at the new spot
+        /// (<see cref="ReFloorNudgedSurfaceSpawnAltitude"/>) so a slope or a shallower sea floor
+        /// cannot bury it.
+        /// </summary>
+        private static void ApplyEndOfRecordingLandedDeOverlap(
+            Recording rec, int index, CelestialBody body,
+            ref double spawnLat, ref double spawnLon, ref double spawnAlt)
+        {
+            // excludePid 0: the craft-baked VesselPersistentId is shared by every delivery of
+            // the same craft, so excluding it would drop the very vessels to de-overlap from.
+            var existingLanded = GatherExistingLandedVesselPositions(
+                body, 0u, rec, spawnLat, spawnLon,
+                SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters,
+                includeLoadedVessels: false);
+            var deOverlap = SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(
+                spawnLat,
+                spawnLon,
+                existingLanded,
+                SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters,
+                body.Radius);
+            // Rate-limited per recording: a spawn the bounding-box check holds re-runs this
+            // every frame until it clears or gives up.
+            string rateKey = "eor-de-overlap|" + index.ToString(CultureInfo.InvariantCulture)
+                + "|" + (rec.RecordingId ?? rec.VesselName);
+            if (!deOverlap.Nudged)
+            {
+                ParsekLog.VerboseRateLimited("Spawner", rateKey,
+                    FormatEndOfRecordingDeOverlapLine(index, rec.VesselName, deOverlap,
+                        existingLanded.Count, spawnLat, spawnLon, spawnAlt, spawnAlt));
+                return;
+            }
+
+            double nudgedAlt = ReFloorNudgedSurfaceSpawnAltitude(rec, index, body,
+                deOverlap.Latitude, deOverlap.Longitude, spawnAlt, "end-of-recording-de-overlap");
+            ParsekLog.InfoRateLimited("Spawner", rateKey,
+                FormatEndOfRecordingDeOverlapLine(index, rec.VesselName, deOverlap,
+                    existingLanded.Count, spawnLat, spawnLon, spawnAlt, nudgedAlt));
+            spawnLat = deOverlap.Latitude;
+            spawnLon = deOverlap.Longitude;
+            spawnAlt = nudgedAlt;
+        }
+
+        /// <summary>
+        /// The altitude of a landed or splashed spawn after a de-overlap nudge moved it: a Landed
+        /// one keeps its altitude unless the new spot's PQS terrain is above it
+        /// (<see cref="ClampAltitudeForLanded"/>), a Splashed one keeps its recorded depth
+        /// unless the new spot's sea floor is above it (<see cref="ResolveSplashedSpawnAltitude"/>).
+        /// Shared by the end-of-recording and the Space Center de-overlap.
+        /// </summary>
+        internal static double ReFloorNudgedSurfaceSpawnAltitude(
+            Recording rec, int index, CelestialBody body, double lat, double lon, double alt,
+            string site)
+        {
+            if (rec == null || body == null)
+                return alt;
+            if (rec.TerminalStateValue == TerminalState.Landed)
+            {
+                if (IsAnchoredGroundPartSnapshot(rec.VesselSnapshot))
+                    return SeatPlacedGroundPartSpawnAltitude(rec, body, lat, lon, alt, index, site);
+                return ClampAltitudeForLanded(alt, body.TerrainAltitude(lat, lon), index, rec.VesselName);
+            }
+            if (rec.TerminalStateValue == TerminalState.Splashed)
+                return ResolveSplashedSpawnAltitude(alt, body.TerrainAltitude(lat, lon, true),
+                    index, rec.VesselName, site);
+            return alt;
+        }
+
+        /// <summary>
+        /// The end-of-recording de-overlap line, worded like the Space Center's
+        /// (<c>De-overlap for #N "name": nudged ...</c>) so the lanes that forbid a nudge of a
+        /// cluster member cover both spawn sites.
+        /// </summary>
+        internal static string FormatEndOfRecordingDeOverlapLine(
+            int index, string vesselName, SpawnCollisionDetector.DeOverlapResult deOverlap,
+            int existingCount, double fromLat, double fromLon, double fromAlt, double toAlt)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            string min = SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters.ToString("F0", ic);
+            if (!deOverlap.Nudged)
+            {
+                return $"De-overlap for #{index} \"{vesselName}\": clear " +
+                    $"(site=end-of-recording, existing unloaded landed={existingCount}, " +
+                    $"nearest={deOverlap.NearestBlockerMeters.ToString("F1", ic)}m >= min={min}m)";
+            }
+            return $"De-overlap for #{index} \"{vesselName}\": " +
+                $"nudged {deOverlap.NudgeMeters.ToString("F1", ic)}m " +
+                $"(site=end-of-recording, existing unloaded landed={existingCount}, " +
+                $"nearest now={deOverlap.NearestBlockerMeters.ToString("F1", ic)}m, min={min}m" +
+                (deOverlap.Exhausted ? ", spiral-exhausted" : "") + ") " +
+                $"lat {fromLat.ToString("F6", ic)}->{deOverlap.Latitude.ToString("F6", ic)} " +
+                $"lon {fromLon.ToString("F6", ic)}->{deOverlap.Longitude.ToString("F6", ic)} " +
+                $"alt {fromAlt.ToString("F1", ic)}->{toAlt.ToString("F1", ic)}";
         }
 
         private static void ApplyResolvedSpawnStateOverrides(
@@ -735,7 +912,8 @@ namespace Parsek
         private static (bool blocked, double lat, double lon, double alt, Vector3d pos) CheckSpawnCollisions(
             Recording rec, int index, bool isEva, CelestialBody body,
             double spawnLat, double spawnLon, double spawnAlt, Vector3d spawnPos,
-            uint exemptVesselPid = 0)
+            uint exemptVesselPid = 0,
+            OrbitRouteSpawn orbitRoute = null)
         {
             // The KSC exclusion zone (#170) is no longer a block here: a flight that ends
             // parked in it is retired before any spawn route runs (TryRetireEndedFlightAtKsc,
@@ -776,7 +954,7 @@ namespace Parsek
                         blockerVessel != null && blockerVessel.loaded,
                         blockerVessel != null ? blockerVessel.persistentId : 0u,
                         blockerVessel != null ? AnchorDetector.TryReadLiveVesselGuid(blockerVessel) : null,
-                        blockerVessel != null && blockerVessel == FlightGlobals.ActiveVessel))
+                        blockerVessel != null && blockerVessel == FarWatchPlayerVessel.Resolve()))
                 {
                     ParsekLog.Warn("Spawner",
                         $"Duplicate blocker detected for #{index} ({rec.VesselName}): " +
@@ -809,14 +987,27 @@ namespace Parsek
                     // Fall through to the walkback branch
                 }
 
-                // Walkback: if the recording has enough trajectory points, step backward with
-                // 1.5 m linear sub-steps until we find a clear position. (#264)
-                if (rec.Points != null && rec.Points.Count > 1)
+                // An orbit-route spawn is placed by its orbit, not by a recorded point, so it
+                // moves along its own orbit instead of walking back (owner ruling 2026-11-21).
+                if (orbitRoute != null)
+                    return ResolveOrbitRouteOverlap(rec, index, body, spawnBounds, exemptVesselPid,
+                        blockerName, overlapDist, spawnLat, spawnLon, spawnAlt, spawnPos, orbitRoute);
+
+                // Walkback: if the recording has enough trajectory points that place on the
+                // spawn body, step backward with 1.5 m linear sub-steps until we find a clear
+                // position (#264). Relative-section anchor offsets and other-body points are
+                // never read as lat/lon here.
+                List<TrajectoryPoint> walkPoints = rec.Points != null && rec.Points.Count > 1
+                    ? SpawnCollisionDetector.ResolveWalkbackPointsOnBody(
+                        rec.Points, rec.TrackSections, body.name,
+                        $"end-of-recording #{index} ({rec.VesselName})")
+                    : null;
+                if (walkPoints != null && walkPoints.Count > 1)
                 {
                     double walkLat, walkLon, walkAlt;
                     bool walked = TryWalkbackForEndOfRecordingSpawn(
                         rec, index, spawnBounds, body, out walkLat, out walkLon, out walkAlt,
-                        exemptVesselPid);
+                        exemptVesselPid, walkPoints);
                     if (walked)
                     {
                         Vector3d walkPos = body.GetWorldSurfacePosition(walkLat, walkLon, walkAlt);
@@ -831,7 +1022,8 @@ namespace Parsek
                     return (true, spawnLat, spawnLon, spawnAlt, spawnPos);
                 }
 
-                // Fallback for 1-point / empty trajectories (synthetic recordings):
+                // Fallback for 1-point / empty trajectories (synthetic recordings), or a
+                // trajectory whose walkable run on the spawn body is a single point:
                 // use the existing CollisionBlockCount / MaxCollisionBlocks retry path.
                 rec.CollisionBlockCount++;
                 if (ShouldAbandonCollisionBlockedSpawn(rec.CollisionBlockCount, MaxCollisionBlocks))
@@ -859,6 +1051,149 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The orbit-route state an end-of-recording spawn carries through its collision check:
+        /// the recorded terminal orbit propagated to <see cref="UT"/>, and what the clearance
+        /// did with it (<see cref="OrbitSpawnClearanceOutcome.Clear"/> until something moves it).
+        /// </summary>
+        private sealed class OrbitRouteSpawn
+        {
+            internal Orbit Orbit;
+            internal double UT;
+            internal OrbitSpawnClearanceResult Clearance;
+        }
+
+        /// <summary>
+        /// Collision handling of an end-of-recording spawn. A spawn with no orbit override
+        /// (landed, splashed, EVA, breakup or point-placed) runs <see cref="CheckSpawnCollisions"/>
+        /// and its walkback unchanged. A recorded-terminal-orbit spawn (Orbiting or an escape
+        /// path, todo SPAWN-ORBITAL-WALKBACK-NOT-WHERE-IT-SPAWNS) is placed by its orbit: an
+        /// asteroid or comet at the spawn point pushes it out and gives it the rock's velocity
+        /// (todo SPAWN-RESTING-ON-ROCK); another loaded vessel moves it along its own orbit; no
+        /// clear spot takes the blocked retry path. A moved orbit replaces
+        /// <paramref name="orbit"/> / <paramref name="velocity"/> and re-runs the terminal-orbit
+        /// spawn safety check on it.
+        /// </summary>
+        private static (bool blocked, double lat, double lon, double alt, Vector3d pos) ResolveEndOfRecordingSpawnCollision(
+            Recording rec, int index, bool isEva, CelestialBody body, double spawnUT,
+            double spawnLat, double spawnLon, double spawnAlt, Vector3d spawnPos, uint exemptVesselPid,
+            ref Orbit orbit, ref Vector3d velocity)
+        {
+            if (orbit == null)
+                return CheckSpawnCollisions(rec, index, isEva, body,
+                    spawnLat, spawnLon, spawnAlt, spawnPos, exemptVesselPid);
+
+            var route = new OrbitRouteSpawn
+            {
+                Orbit = orbit,
+                UT = spawnUT,
+                Clearance = new OrbitSpawnClearanceResult { Outcome = OrbitSpawnClearanceOutcome.Clear },
+            };
+            (bool blocked, double lat, double lon, double alt, Vector3d pos) collision;
+            Bounds spawnBounds = SpawnCollisionDetector.ComputeVesselBounds(rec.VesselSnapshot);
+            if (SpawnCollisionDetector.TryResolveRockAtOrbitSpawn(
+                    orbit, body, spawnUT, spawnBounds, OrbitRouteCollisionPadding, exemptVesselPid, rec,
+                    "end-of-recording", OrbitRouteLogContext(rec, index), out route.Clearance))
+            {
+                collision = route.Clearance.CanSpawn
+                    ? AcceptOrbitRouteClearance(rec, body, route.Clearance)
+                    : BlockOrbitRouteSpawn(rec, index, route.Clearance.BlockerName,
+                        spawnLat, spawnLon, spawnAlt, spawnPos);
+            }
+            else
+            {
+                collision = CheckSpawnCollisions(rec, index, isEva, body,
+                    spawnLat, spawnLon, spawnAlt, spawnPos, exemptVesselPid, route);
+            }
+            if (collision.blocked || !route.Clearance.StateChanged)
+                return collision;
+
+            orbit = route.Clearance.Orbit;
+            velocity = route.Clearance.VelocityZup;
+            if (!TryPassTerminalOrbitSpawnSafety(rec, index, body, orbit, spawnUT, collision.alt, out _))
+            {
+                ParsekLog.Info("Spawner", string.Format(CultureInfo.InvariantCulture,
+                    "Spawn #{0} ({1}): the {2} orbit did not pass the terminal orbit spawn safety check - not spawned now",
+                    index, rec.VesselName, route.Clearance.Outcome));
+                return (true, collision.lat, collision.lon, collision.alt, collision.pos);
+            }
+            return collision;
+        }
+
+        /// <summary>Padding the orbit-route clearance adds around the spawn bounds (the end-spawn check's).</summary>
+        private const float OrbitRouteCollisionPadding = 5f;
+
+        private static string OrbitRouteLogContext(Recording rec, int index)
+        {
+            return string.Format(CultureInfo.InvariantCulture, "#{0} ({1})", index, rec?.VesselName ?? "(unknown)");
+        }
+
+        /// <summary>
+        /// The overlap branch of <see cref="CheckSpawnCollisions"/> for an orbit-route spawn: the
+        /// phase search along its own orbit, then the spawn at the clear phase, or the blocked
+        /// retry path when none is clear within the bound.
+        /// </summary>
+        private static (bool blocked, double lat, double lon, double alt, Vector3d pos) ResolveOrbitRouteOverlap(
+            Recording rec, int index, CelestialBody body, Bounds spawnBounds, uint exemptVesselPid,
+            string blockerName, float overlapDist,
+            double spawnLat, double spawnLon, double spawnAlt, Vector3d spawnPos, OrbitRouteSpawn route)
+        {
+            route.Clearance = SpawnCollisionDetector.SearchClearOrbitPhase(
+                route.Orbit, body, route.UT, spawnBounds, OrbitRouteCollisionPadding, exemptVesselPid, rec,
+                "end-of-recording", OrbitRouteLogContext(rec, index), blockerName);
+            if (!route.Clearance.CanSpawn)
+                return BlockOrbitRouteSpawn(rec, index, route.Clearance.BlockerName ?? blockerName,
+                    spawnLat, spawnLon, spawnAlt, spawnPos);
+
+            ParsekLog.Info("Spawner", string.Format(CultureInfo.InvariantCulture,
+                "CheckSpawnCollisions: orbit phase shift moved the spawn of #{0} ({1}) {2:F1}m ({3:F3}s) " +
+                "along its own orbit - original overlap with '{4}' at {5:F0}m cleared",
+                index, rec.VesselName, route.Clearance.ShiftMeters, route.Clearance.ShiftSeconds,
+                blockerName ?? "(unknown)", overlapDist));
+            return AcceptOrbitRouteClearance(rec, body, route.Clearance);
+        }
+
+        /// <summary>A clear orbit-route result as spawn coordinates; resets the block counter.</summary>
+        private static (bool blocked, double lat, double lon, double alt, Vector3d pos) AcceptOrbitRouteClearance(
+            Recording rec, CelestialBody body, OrbitSpawnClearanceResult clearance)
+        {
+            rec.CollisionBlockCount = 0;
+            Vector3d pos = clearance.WorldPos;
+            return (false, body.GetLatitude(pos), body.GetLongitude(pos), body.GetAltitude(pos), pos);
+        }
+
+        /// <summary>
+        /// An orbit-route spawn with no clear spot: today's blocked outcome for a spawn that
+        /// cannot walk back. It retries next frame (the playback policy holds the ghost) and is
+        /// abandoned after <see cref="MaxCollisionBlocks"/> consecutive blocked frames. Never
+        /// spawned overlapping.
+        /// </summary>
+        internal static (bool blocked, double lat, double lon, double alt, Vector3d pos) BlockOrbitRouteSpawn(
+            Recording rec, int index, string blockerName,
+            double spawnLat, double spawnLon, double spawnAlt, Vector3d spawnPos)
+        {
+            rec.CollisionBlockCount++;
+            if (ShouldAbandonCollisionBlockedSpawn(rec.CollisionBlockCount, MaxCollisionBlocks))
+            {
+                rec.VesselSpawned = true;
+                rec.SpawnAbandoned = true;
+                ParsekLog.Warn("Spawner", string.Format(CultureInfo.InvariantCulture,
+                    "Spawn ABANDONED for #{0} ({1}): orbit spawn collision-blocked for {2} consecutive frames by '{3}' " +
+                    "(no clear spot within {4:F0}m along its orbit) - giving up (max={5})",
+                    index, rec.VesselName, rec.CollisionBlockCount, blockerName ?? "(unknown)",
+                    OrbitSpawnClearance.PhaseShiftMaxMeters, MaxCollisionBlocks));
+            }
+            else
+            {
+                ParsekLog.VerboseRateLimited("Spawner", "collision-block-" + index, string.Format(CultureInfo.InvariantCulture,
+                    "Spawn blocked for #{0} ({1}): overlaps '{2}' (orbit spawn, no clear spot within {3:F0}m along its orbit) " +
+                    "- will retry next frame (block={4}/{5})",
+                    index, rec.VesselName, blockerName ?? "(unknown)", OrbitSpawnClearance.PhaseShiftMaxMeters,
+                    rec.CollisionBlockCount, MaxCollisionBlocks));
+            }
+            return (true, spawnLat, spawnLon, spawnAlt, spawnPos);
+        }
+
+        /// <summary>
         /// Walk backward along the recording's trajectory with 1.5 m linear sub-steps,
         /// looking for the first position whose bounding box does NOT overlap any loaded
         /// vessel. On success, writes the walkback position into the out parameters and
@@ -873,7 +1208,8 @@ namespace Parsek
         internal static bool TryWalkbackForEndOfRecordingSpawn(
             Recording rec, int index, Bounds spawnBounds, CelestialBody body,
             out double walkLat, out double walkLon, out double walkAlt,
-            uint exemptVesselPid = 0)
+            uint exemptVesselPid = 0,
+            List<TrajectoryPoint> walkPoints = null)
         {
             walkLat = 0;
             walkLon = 0;
@@ -886,10 +1222,15 @@ namespace Parsek
                 return false;
             }
 
+            if (walkPoints == null)
+                walkPoints = SpawnCollisionDetector.ResolveWalkbackPointsOnBody(
+                    rec.Points, rec.TrackSections, body.name,
+                    $"end-of-recording #{index} ({rec.VesselName})");
+
             // Every candidate is checked against the active vessel too (todo
             // GC9-SPAWN-IGNORES-ACTIVE-VESSEL), the same rule as the endpoint check.
             var walkResult = SpawnCollisionDetector.WalkbackAlongTrajectorySubdivided(
-                rec.Points,
+                walkPoints,
                 body.Radius,
                 SpawnCollisionDetector.DefaultWalkbackStepMeters,
                 (lat, lon, alt) => body.GetWorldSurfacePosition(lat, lon, alt),
@@ -920,7 +1261,13 @@ namespace Parsek
                 // (default + terrain + buildings), so it hits both PQS terrain AND placed
                 // colliders correctly. Falls back to the PQS safety floor if the raycast
                 // misses (e.g., target area not loaded).
-                if (rec.TerminalStateValue == TerminalState.Landed)
+                if (rec.TerminalStateValue == TerminalState.Landed
+                    && IsAnchoredGroundPartSnapshot(rec.VesselSnapshot))
+                {
+                    walkAlt = SeatPlacedGroundPartSpawnAltitude(rec, body, walkLat, walkLon, walkAlt,
+                        index, "walkback");
+                }
+                else if (rec.TerminalStateValue == TerminalState.Landed)
                 {
                     double raycastSurface = TryFindSurfaceAltitudeViaRaycast(body, walkLat, walkLon, walkAlt);
                     if (!double.IsNaN(raycastSurface))
@@ -953,9 +1300,10 @@ namespace Parsek
                         walkAlt = ClampAltitudeForLanded(walkAlt, pqsTerrain, index, rec.VesselName);
                     }
                 }
-                else if (rec.TerminalStateValue == TerminalState.Splashed && walkAlt > 0)
+                else if (rec.TerminalStateValue == TerminalState.Splashed)
                 {
-                    walkAlt = 0;
+                    walkAlt = ResolveSplashedSpawnAltitude(walkAlt,
+                        body.TerrainAltitude(walkLat, walkLon, true), index, rec.VesselName, "walkback");
                 }
 
                 ParsekLog.Info("Spawner",
@@ -1006,7 +1354,8 @@ namespace Parsek
             }
 
             // Safety net: clamp altitude for surface terminal states.
-            // SPLASHED: clamp to sea level.
+            // SPLASHED: the recorded depth, never above sea level and never into the sea floor
+            // (owner ruling 2026-11-17, ResolveSplashedSpawnAltitude).
             // LANDED: trust the recorded altitude (it's where the vessel came to rest — the
             // terminal state proves it had settled). Only push UP if the recorded altitude is
             // below the current PQS terrain (indicates the surface has shifted UP since
@@ -1018,12 +1367,8 @@ namespace Parsek
             // colliders (including buildings), handling any residual clipping properly.
             if (rec.TerminalStateValue == TerminalState.Splashed)
             {
-                if (alt != 0.0)
-                {
-                    ParsekLog.Verbose("Spawner",
-                        $"Clamped altitude for SPLASHED spawn #{index} ({rec.VesselName}): {alt:F1} -> 0");
-                    alt = 0;
-                }
+                double seaFloor = TryReadSeaFloorAltitude(endpointBodyName, lat, lon);
+                alt = ResolveSplashedSpawnAltitude(alt, seaFloor, index, rec.VesselName, "endpoint");
             }
             else if (rec.TerminalStateValue == TerminalState.Landed)
             {
@@ -1031,10 +1376,138 @@ namespace Parsek
                 CelestialBody body = FlightGlobals.Bodies?.Find(b => b.name == bodyName);
                 if (body != null)
                 {
-                    double pqsTerrain = body.TerrainAltitude(lat, lon);
-                    alt = ClampAltitudeForLanded(alt, pqsTerrain, index, rec.VesselName);
+                    if (IsAnchoredGroundPartSnapshot(rec.VesselSnapshot))
+                    {
+                        alt = SeatPlacedGroundPartSpawnAltitude(rec, body, lat, lon, alt, index,
+                            "resolve-spawn-position");
+                    }
+                    else
+                    {
+                        double pqsTerrain = body.TerrainAltitude(lat, lon);
+                        alt = ClampAltitudeForLanded(alt, pqsTerrain, index, rec.VesselName);
+                    }
                 }
             }
+        }
+
+        /// <summary>
+        /// The end-of-recording dead-crew guard (#170): when every kerbal in the recording's
+        /// snapshot is dead, the spawn is settled as abandoned (VesselSpawned + SpawnAbandoned,
+        /// abandon reason no-living-crew) instead of creating an empty crewed pod. An EVA
+        /// recording is exempt unless its kerbal died in an uninstall gap (owner ruling 8),
+        /// and any snapshot kerbal who did refuses the whole spawn. Runs on the resolved-position path and on both snapshot
+        /// respawn fallbacks (no trajectory, unresolved endpoint body). Returns true when the
+        /// spawn was abandoned.
+        /// </summary>
+        internal static bool TryAbandonEndOfRecordingSpawnForDeadCrew(Recording rec, int index)
+        {
+            if (rec == null || rec.VesselSnapshot == null)
+                return false;
+            if (!string.IsNullOrEmpty(rec.EvaCrewName))
+                return TryAbandonEvaSpawnForGapDeadKerbal(rec, "eva #" + index);
+            if (!ShouldBlockSpawnForDeadCrewInSnapshot(rec.VesselSnapshot, out List<string> snapshotCrew))
+                return false;
+            rec.VesselSpawned = true;
+            rec.SpawnAbandoned = true;
+            SpawnWarpOutcomeWatch.NoteAbandonReason(
+                rec, SpawnWarpOutcomeWatch.ReasonNoLivingCrew);
+            var classified = ClassifySnapshotCrew(snapshotCrew);
+            ParsekLog.Warn("Spawner",
+                $"Spawn ABANDONED for #{index} ({rec.VesselName}): no spawnable crew — " +
+                FormatSpawnableClassificationSummary(classified));
+            return true;
+        }
+
+        /// <summary>
+        /// The sea floor (or terrain) under (lat, lon) on the named body,
+        /// <c>TerrainAltitude(lat, lon, true)</c>; NaN when the body is unknown or KSP is not
+        /// running (headless tests), so the Splashed rule then applies no floor.
+        /// </summary>
+        internal static double TryReadSeaFloorAltitude(string bodyName, double lat, double lon)
+        {
+            if (string.IsNullOrEmpty(bodyName))
+                return double.NaN;
+            try
+            {
+                return ReadSeaFloorAltitudeCore(bodyName, lat, lon);
+            }
+            catch (Exception ex)
+            {
+                if (!IsHeadlessKspAccessFailure(ex))
+                    throw;
+                return double.NaN;
+            }
+        }
+
+        // FlightGlobals stays in its own non-inlined method: its static initializer throws
+        // outside KSP, and the caller must be able to catch that.
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static double ReadSeaFloorAltitudeCore(string bodyName, double lat, double lon)
+        {
+            CelestialBody body = FlightGlobals.Bodies?.Find(b => b.name == bodyName);
+            return body != null ? body.TerrainAltitude(lat, lon, true) : double.NaN;
+        }
+
+        /// <summary>
+        /// The SPLASHED spawn altitude rule (owner ruling 2026-11-17, replacing #313's
+        /// sea-level floor): a Splashed end spawns at its RECORDED depth, as its ghost replays
+        /// it, so a submarine that ended 50 m down appears 50 m down and ghost and vessel agree.
+        /// Two bounds: a positive altitude (a hull recorded above the waterline) goes to sea
+        /// level 0, and a depth into the sea floor (<paramref name="seaFloorAltitude"/>,
+        /// <c>TerrainAltitude(lat, lon, true)</c> at the spawn spot; NaN when unknown, no floor)
+        /// is raised to the floor plus <see cref="UndergroundSafetyFloorMeters"/>, never above
+        /// 0. #313 floored every Splashed spawn to 0 so an EVA kerbal recorded at -0.2 m did not
+        /// appear under water; a kerbal there now swims up from where he was recorded, which is
+        /// what the ghost showed, and the floor keeps the case that can hurt (a spot shallower
+        /// than the recorded depth after a walkback, a de-overlap nudge or a terrain change).
+        /// Shared by the endpoint, the collision walkback, the de-overlap and the chain tip.
+        /// </summary>
+        internal static double ResolveSplashedSpawnAltitude(
+            double alt, double seaFloorAltitude, int index, string vesselName, string site)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            if (double.IsNaN(alt) || double.IsInfinity(alt))
+            {
+                ParsekLog.Verbose("Spawner", string.Format(ic,
+                    "Clamped altitude for SPLASHED spawn #{0} ({1}): {2} -> 0 (non-finite, site={3})",
+                    index, vesselName, alt, site ?? "(none)"));
+                return 0.0;
+            }
+            if (alt > 0.0)
+            {
+                ParsekLog.Verbose("Spawner", string.Format(ic,
+                    "Clamped altitude for SPLASHED spawn #{0} ({1}): {2:F1} -> 0 (above-sea-level, site={3})",
+                    index, vesselName, alt, site ?? "(none)"));
+                return 0.0;
+            }
+            bool floorKnown = !double.IsNaN(seaFloorAltitude) && !double.IsInfinity(seaFloorAltitude);
+            if (floorKnown)
+            {
+                double floor = seaFloorAltitude + UndergroundSafetyFloorMeters;
+                if (alt < floor)
+                {
+                    double raised = Math.Min(floor, 0.0);
+                    ParsekLog.Verbose("Spawner", string.Format(ic,
+                        "Clamped altitude for SPLASHED spawn #{0} ({1}): {2:F1} -> {3:F1} " +
+                        "(below-sea-floor, seaFloor={4:F1}, site={5})",
+                        index, vesselName, alt, raised, seaFloorAltitude, site ?? "(none)"));
+                    return raised;
+                }
+            }
+            if (alt < 0.0)
+            {
+                // Walkback calls this once per sub-step: one line per spawn and site.
+                ParsekLog.VerboseRateLimited("Spawner",
+                    "splashed-depth|" + (site ?? "(none)") + "|" + index.ToString(ic),
+                    string.Format(ic,
+                        "Splashed spawn #{0} ({1}) keeps its recorded depth alt={2:F1} " +
+                        "(seaFloor={3}, site={4})",
+                        index, vesselName, alt,
+                        floorKnown ? seaFloorAltitude.ToString("F1", ic) : "unknown",
+                        site ?? "(none)"));
+            }
+            return alt;
         }
 
         /// <summary>Which source <see cref="SelectSpawnCoordinates"/> took the spawn position from.</summary>
@@ -1241,6 +1714,234 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The clearance above the PQS height a placed ground part is put at when the seating
+        /// ray found no collider and its recording gives no clearance or one that cannot be
+        /// right: such parts were recorded 0.06 to 0.16 m above the PQS height (measured on
+        /// the Mun, 2026-12-13). Only the no-hit fallback reads it.
+        /// </summary>
+        internal const double PlacedGroundPartDefaultClearanceMeters = 0.15;
+
+        /// <summary>
+        /// The largest recorded clearance above the PQS height a placed ground part keeps on
+        /// the no-hit fallback. A larger one, like a negative one, means the stored terrain
+        /// height was not the ground the part stood on, so the default is used.
+        /// </summary>
+        internal const double PlacedGroundPartMaxClearanceMeters = 0.5;
+
+        /// <summary>
+        /// The height above the collider hit a placed ground part's root is put at when its
+        /// recorded resting altitude does not agree with the ground found now. Stock rests such
+        /// a part with its lowest point on the raycast ground on every unpack, with no dead band
+        /// for a <c>ModuleGroundPart</c> root (KSP 1.12.5 <c>Vessel.CheckGroundCollision</c>,
+        /// decompiled), and a stock deployed part's root sits at its base: measured 0.005 to
+        /// 0.034 m below the hit (Duna, 2026-12-19). The PQS-based recorded clearance is never
+        /// added on top of the collider: the collider and the PQS height differ by up to a
+        /// metre, so that sum hung the part up to 0.5 m in the air.
+        /// </summary>
+        internal const double PlacedGroundPartOnColliderClearanceMeters = 0.0;
+
+        /// <summary>How far below the collider found now the recorded resting altitude may lie
+        /// and still be kept (stock's own rest on the same ground).</summary>
+        internal const double PlacedGroundPartRestBelowColliderMeters = 0.05;
+
+        /// <summary>How far above the collider found now the recorded resting altitude may lie
+        /// and still be kept (a part whose root is a little above its base).</summary>
+        internal const double PlacedGroundPartRestAboveColliderMeters = 0.10;
+
+        /// <summary>How far above the candidate altitude the seating ray starts. Small on
+        /// purpose: a roof, an arch or a building edge over the spot must not be taken for the
+        /// ground. Ground that rose more than this puts the start inside it, the ray misses and
+        /// the PQS fallback raises the part.</summary>
+        internal const double PlacedGroundPartRayStartAboveMeters = 3.0;
+
+        /// <summary>How far the seating ray reaches down from its start: ground up to about
+        /// 20 m below the candidate (a dip at a nudged spot) is found; past that the ray misses
+        /// and the PQS fallback keeps the altitude.</summary>
+        private const float PlacedGroundPartRayMaxDistanceMeters = 23f;
+
+        /// <summary>Layers 15 and 19 of stock's Vessel.GetHeightFromSurface mask, without the
+        /// default layer: the seating ray must not stop on a vessel or a kerbal over the spot.</summary>
+        private const int PlacedGroundPartSurfaceLayerMask = 0x8000 | 0x80000;
+
+        /// <summary>
+        /// Pure: the clearance a placed ground part is seated at, from its recorded resting
+        /// altitude and the terrain height its recording stored at the end. A missing,
+        /// non-finite, negative or larger than <see cref="PlacedGroundPartMaxClearanceMeters"/>
+        /// difference gives <see cref="PlacedGroundPartDefaultClearanceMeters"/>.
+        /// </summary>
+        internal static double ResolvePlacedGroundPartClearance(double recordedAlt, double recordedTerrainHeight)
+        {
+            if (double.IsNaN(recordedAlt) || double.IsInfinity(recordedAlt)
+                || double.IsNaN(recordedTerrainHeight) || double.IsInfinity(recordedTerrainHeight))
+                return PlacedGroundPartDefaultClearanceMeters;
+            double clearance = recordedAlt - recordedTerrainHeight;
+            if (clearance < 0.0 || clearance > PlacedGroundPartMaxClearanceMeters)
+                return PlacedGroundPartDefaultClearanceMeters;
+            return clearance;
+        }
+
+        /// <summary>The seated line's <c>source=</c> when the recorded rest is kept.</summary>
+        internal const string PlacedGroundPartSourceRecordedRest = "recorded-rest";
+
+        /// <summary>The seated line's <c>source=</c> when the part is put on the hit.</summary>
+        internal const string PlacedGroundPartSourceOnCollider = "on-collider";
+
+        /// <summary>
+        /// Pure: a placed ground part's root height above the ground collider found now. The
+        /// recorded resting altitude is where stock itself rested the part on the ground of the
+        /// recorded flight; when it lies within <see cref="PlacedGroundPartRestBelowColliderMeters"/>
+        /// below to <see cref="PlacedGroundPartRestAboveColliderMeters"/> above the collider
+        /// found now, it is the same rest on the same ground and its offset is kept. Otherwise
+        /// (the ground differs on this load, no finite recorded rest, a nudged spot) the root
+        /// goes on the hit (<see cref="PlacedGroundPartOnColliderClearanceMeters"/>).
+        /// </summary>
+        internal static double ResolvePlacedGroundPartColliderOffset(double recordedRestAlt,
+            double colliderSurfaceAlt, out string source)
+        {
+            if (!double.IsNaN(recordedRestAlt) && !double.IsInfinity(recordedRestAlt)
+                && !double.IsNaN(colliderSurfaceAlt) && !double.IsInfinity(colliderSurfaceAlt))
+            {
+                double offset = recordedRestAlt - colliderSurfaceAlt;
+                if (offset >= -PlacedGroundPartRestBelowColliderMeters
+                    && offset <= PlacedGroundPartRestAboveColliderMeters)
+                {
+                    source = PlacedGroundPartSourceRecordedRest;
+                    return offset;
+                }
+            }
+            source = PlacedGroundPartSourceOnCollider;
+            return PlacedGroundPartOnColliderClearanceMeters;
+        }
+
+        /// <summary>
+        /// Pure: the spawn altitude of a ground part a kerbal placed (deployed science, a
+        /// deployed ground part). Stock never drops such a part once it loads, so it must spawn
+        /// on the ground: not 2 m up (the landed safety floor of
+        /// <see cref="ClampAltitudeForLanded"/>, which counts on a vessel falling onto its
+        /// legs), and not inside it. The ground is the real collider under the spot when the
+        /// seating ray hit one (<paramref name="colliderSurfaceAlt"/>): the surface detail
+        /// differs from the PQS height and is not the same on every load, so the part is put
+        /// where stock rests it on the hit (<see cref="ResolvePlacedGroundPartColliderOffset"/>,
+        /// from <paramref name="recordedRestAlt"/>). The PQS-based <paramref name="clearance"/>
+        /// is not used on a hit. With no hit (the ground under the spot not loaded, or out of
+        /// the ray's short reach) the PQS height is the fallback: the candidate altitude is kept
+        /// when at or above it, and one below it is put at the clearance above it.
+        /// </summary>
+        internal static double ResolvePlacedGroundPartAltitude(double candidateAlt, double clearance,
+            double colliderSurfaceAlt, double pqsTerrainAlt, int index, string vesselName, string site,
+            string colliderInfo = null, double recordedRestAlt = double.NaN)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            string rateKey = "ground-part-seat|" + index.ToString(ic) + "|" + (vesselName ?? "")
+                + "|" + (site ?? "");
+            if (!double.IsNaN(colliderSurfaceAlt) && !double.IsInfinity(colliderSurfaceAlt))
+            {
+                string source;
+                double offset = ResolvePlacedGroundPartColliderOffset(recordedRestAlt, colliderSurfaceAlt,
+                    out source);
+                double seated = colliderSurfaceAlt + offset;
+                ParsekLog.VerboseRateLimited("Spawner", rateKey,
+                    $"Placed ground part spawn #{index} ({vesselName}) seated on the ground collider: " +
+                    $"recorded={candidateAlt.ToString("F2", ic)} collider={colliderSurfaceAlt.ToString("F2", ic)} " +
+                    $"clearance={offset.ToString("F2", ic)} source={source} -> {seated.ToString("F2", ic)} " +
+                    $"pqsTerrain={pqsTerrainAlt.ToString("F2", ic)} " +
+                    $"recordedRest={recordedRestAlt.ToString("F3", ic)} site={site}" +
+                    (string.IsNullOrEmpty(colliderInfo) ? "" : " " + colliderInfo));
+                return seated;
+            }
+            if (double.IsNaN(pqsTerrainAlt) || double.IsInfinity(pqsTerrainAlt) || candidateAlt >= pqsTerrainAlt)
+            {
+                ParsekLog.VerboseRateLimited("Spawner", rateKey,
+                    $"Placed ground part spawn #{index} ({vesselName}) keeps its recorded altitude " +
+                    $"alt={candidateAlt.ToString("F2", ic)} pqsTerrain={pqsTerrainAlt.ToString("F2", ic)} " +
+                    $"(no ground collider under it; stock does not drop a placed part) site={site}");
+                return candidateAlt;
+            }
+            double raised = pqsTerrainAlt + clearance;
+            ParsekLog.VerboseRateLimited("Spawner", rateKey,
+                $"Placed ground part spawn #{index} ({vesselName}) raised above the terrain: " +
+                $"{candidateAlt.ToString("F2", ic)} -> {raised.ToString("F2", ic)} " +
+                $"(below-pqs-terrain, no ground collider under it, pqsTerrain={pqsTerrainAlt.ToString("F2", ic)}) site={site}");
+            return raised;
+        }
+
+        /// <summary>
+        /// Pure: the altitude a placed ground part's clearance is measured from: the
+        /// recording's own resting position when it has a finite one (so a second seating,
+        /// after a de-overlap nudge or on the chain-tip path, measures the same clearance as
+        /// the first), else the candidate altitude.
+        /// </summary>
+        internal static double PlacedGroundPartClearanceSourceAltitude(Recording rec, double candidateAlt)
+        {
+            if (rec != null && rec.TerminalPosition.HasValue)
+            {
+                double a = rec.TerminalPosition.Value.altitude;
+                if (!double.IsNaN(a) && !double.IsInfinity(a))
+                    return a;
+            }
+            return candidateAlt;
+        }
+
+        /// <summary>
+        /// Seats a placed ground part's spawn on the ground at (<paramref name="lat"/>,
+        /// <paramref name="lon"/>): casts a short ray down onto the terrain colliders, reads
+        /// the PQS height as the fallback, and resolves through
+        /// <see cref="ResolvePlacedGroundPartAltitude"/> with the recording's resting altitude
+        /// (for the hit) and its clearance above the PQS height (for the no-hit fallback).
+        /// Seating the same spot twice gives the same altitude.
+        /// </summary>
+        internal static double SeatPlacedGroundPartSpawnAltitude(Recording rec, CelestialBody body,
+            double lat, double lon, double candidateAlt, int index, string site)
+        {
+            if (rec == null || body == null)
+                return candidateAlt;
+            double pqsTerrain = body.TerrainAltitude(lat, lon);
+            double recordedRest = PlacedGroundPartClearanceSourceAltitude(rec, candidateAlt);
+            double clearance = ResolvePlacedGroundPartClearance(recordedRest, rec.TerrainHeightAtEnd);
+            string colliderInfo;
+            double collider = TryFindPlacedGroundPartColliderAltitude(body, lat, lon, candidateAlt,
+                out colliderInfo);
+            return ResolvePlacedGroundPartAltitude(candidateAlt, clearance, collider, pqsTerrain,
+                index, rec.VesselName, site, colliderInfo, recordedRest);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static double TryFindPlacedGroundPartColliderAltitude(CelestialBody body,
+            double lat, double lon, double candidateAlt, out string colliderInfo)
+        {
+            colliderInfo = null;
+            if (double.IsNaN(candidateAlt) || double.IsInfinity(candidateAlt))
+                return double.NaN;
+            Vector3d origin = body.GetWorldSurfacePosition(lat, lon,
+                candidateAlt + PlacedGroundPartRayStartAboveMeters);
+            Vector3d up = body.GetSurfaceNVector(lat, lon);
+            RaycastHit hit;
+            if (!Physics.Raycast((Vector3)origin, -(Vector3)up, out hit,
+                    PlacedGroundPartRayMaxDistanceMeters, PlacedGroundPartSurfaceLayerMask,
+                    QueryTriggerInteraction.Ignore))
+                return double.NaN;
+            colliderInfo = "hit=" + (hit.collider != null ? hit.collider.name : "?")
+                + " dist=" + hit.distance.ToString("F2", CultureInfo.InvariantCulture);
+            return FlightGlobals.getAltitudeAtPos((Vector3d)hit.point, body);
+        }
+
+        /// <summary>
+        /// True when the snapshot's vessel type is one stock places and anchors on the ground:
+        /// deployed science (controller or part) or a deployed ground part. A dropped part
+        /// falls like any vessel and is not one. Pure.
+        /// </summary>
+        internal static bool IsAnchoredGroundPartSnapshot(ConfigNode vesselSnapshot)
+        {
+            string type = vesselSnapshot != null ? vesselSnapshot.GetValue("type") : null;
+            if (string.IsNullOrEmpty(type))
+                return false;
+            type = type.Trim();
+            return string.Equals(type, "DeployedScienceController", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(type, "DeployedSciencePart", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(type, "DeployedGroundPart", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// Find the distance to the nearest loaded vessel on the same body.
         /// Used for spawn context logging.
         /// </summary>
@@ -1250,7 +1951,7 @@ namespace Parsek
             for (int v = 0; v < FlightGlobals.Vessels.Count; v++)
             {
                 Vessel other = FlightGlobals.Vessels[v];
-                if (GhostMapPresence.IsGhostMapVessel(other.persistentId)) continue;
+                if (GhostMapPresence.IsGhostOrDroneVessel(other.persistentId)) continue;
                 if (other.mainBody != body) continue;
                 double dist = Vector3d.Distance(spawnPos, other.GetWorldPos3D());
                 if (dist < closestDist)

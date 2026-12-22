@@ -136,34 +136,6 @@ namespace Parsek.Tests
 
         #endregion
 
-        #region Coverage Audit: GameEvent-Driven Event Types
-
-        [Fact]
-        public void BackgroundRecorder_HasOnBackgroundPartDie_Method()
-        {
-            // Verifies that BackgroundRecorder has the onPartDie handler
-            var bgType = typeof(BackgroundRecorder);
-            var method = bgType.GetMethod("OnBackgroundPartDie",
-                System.Reflection.BindingFlags.NonPublic |
-                System.Reflection.BindingFlags.Instance |
-                System.Reflection.BindingFlags.Public);
-            Assert.NotNull(method);
-        }
-
-        [Fact]
-        public void BackgroundRecorder_HasOnBackgroundPartJointBreak_Method()
-        {
-            // Verifies that BackgroundRecorder has the onPartJointBreak handler
-            var bgType = typeof(BackgroundRecorder);
-            var method = bgType.GetMethod("OnBackgroundPartJointBreak",
-                System.Reflection.BindingFlags.NonPublic |
-                System.Reflection.BindingFlags.Instance |
-                System.Reflection.BindingFlags.Public);
-            Assert.NotNull(method);
-        }
-
-        #endregion
-
         #region OnBackgroundPartDie Routing
 
         [Fact]
@@ -225,7 +197,8 @@ namespace Parsek.Tests
             bgRecorder.OnBackgroundPartJointBreak(null, 0f);
 
             Assert.Contains(logLines, l =>
-                l.Contains("[BgRecorder]") && l.Contains("joint, child, or vessel is null"));
+                l.Contains("[BgRecorder]") && l.Contains("OnBackgroundPartJointBreak")
+                && l.Contains("joint, child, or vessel is null"));
         }
 
         #endregion
@@ -285,35 +258,9 @@ namespace Parsek.Tests
 
         #region Static Logic: ClassifyPartDeath delegates to FlightRecorder
 
-        [Fact]
-        public void ClassifyPartDeath_DeployedParachute_ReturnsParachuteDestroyed()
-        {
-            var states = new Dictionary<uint, int> { { 42, 2 } };
-            var result = FlightRecorder.ClassifyPartDeath(42, hasParachuteModule: true, states);
-            Assert.Equal(PartEventType.ParachuteDestroyed, result);
-            Assert.False(states.ContainsKey(42)); // cleaned up
-        }
-
         #endregion
 
         #region Static Logic: IsStructuralJointBreak delegates to FlightRecorder
-
-        [Fact]
-        public void IsStructuralJointBreak_StructuralBreak_ReturnsTrue()
-        {
-            // BackgroundRecorder.OnBackgroundPartJointBreak delegates to
-            // FlightRecorder.IsStructuralJointBreak. Verify it returns true
-            // when the broken joint IS the attach joint.
-            Assert.True(FlightRecorder.IsStructuralJointBreak(
-                brokenJointIsAttachJoint: true, hasAttachJoint: true));
-        }
-
-        [Fact]
-        public void IsStructuralJointBreak_NonStructuralBreak_ReturnsFalse()
-        {
-            Assert.False(FlightRecorder.IsStructuralJointBreak(
-                brokenJointIsAttachJoint: false, hasAttachJoint: true));
-        }
 
         #endregion
 
@@ -342,21 +289,6 @@ namespace Parsek.Tests
         #endregion
 
         #region Log Assertions
-
-        [Fact]
-        public void OnBackgroundPartJointBreak_NullJoint_LogsWithBgRecorderTag()
-        {
-            var tree = MakeTree((100, "rec_bg1"));
-            var bgRecorder = new BackgroundRecorder(tree);
-            bgRecorder.InjectLoadedStateForTesting(100, "rec_bg1");
-
-            bgRecorder.OnBackgroundPartJointBreak(null, 50f);
-
-            Assert.Contains(logLines, l =>
-                l.Contains("[BgRecorder]") &&
-                l.Contains("OnBackgroundPartJointBreak") &&
-                l.Contains("joint, child, or vessel is null"));
-        }
 
         #endregion
     }

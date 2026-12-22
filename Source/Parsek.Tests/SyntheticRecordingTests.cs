@@ -7221,6 +7221,18 @@ namespace Parsek.Tests
         internal const double SinglePointHoldMnaLead = 1.0e-4;
 
         /// <summary>
+        /// Outrigger distance (metres, on each axis) of the <c>single-point-hold</c> preset's two
+        /// extra parts (SPW-11's host): a box about 155 m half-extent.
+        /// </summary>
+        internal const string SinglePointHoldOutriggerMeters = "150";
+
+        /// <summary>
+        /// Outrigger distance of the <c>single-point-hold-wide</c> preset (EX-2's host): past the
+        /// orbit-route phase search's 1000 m bound plus the 70 m lead and the drift.
+        /// </summary>
+        internal const string SinglePointHoldWideOutriggerMeters = "1300";
+
+        /// <summary>
         /// A ONE-POINT recording whose Orbiting end sits on the loaded, non-active
         /// <c>Kerbal X Probe</c>: the shape that holds a ghost past EndUT on the non-chain
         /// path (design <c>docs/parsek-flight-recorder-design.md</c> 13.5; todo
@@ -7241,12 +7253,41 @@ namespace Parsek.Tests
         /// An ORBITING terminal carrying the recorded terminal orbit, so the spawn propagates
         /// the probe's own orbit to the current UT (<c>ShouldUseRecordedTerminalOrbitSpawnState</c>)
         /// and the collision box lands on the probe whenever EndUT is crossed.
-        /// The probe, not the focused ship, is the blocker: a non-EVA spawn skips the active
-        /// vessel in <c>CheckOverlapAgainstLoadedVessels</c>. The names differ, so the #112
-        /// duplicate-blocker recovery leaves the probe alone.
+        /// The names differ, so the #112 duplicate-blocker recovery leaves the probe alone (the
+        /// focused Kerbal X blocks too, GC9-SPAWN-IGNORES-ACTIVE-VESSEL).
+        /// </para>
+        /// <para>
+        /// Since the orbit-route spawn clearance (owner ruling 2026-11-21, todo
+        /// SPAWN-ORBITAL-WALKBACK-NOT-WHERE-IT-SPAWNS) a blocked orbit spawn moves along its own
+        /// orbit by up to <see cref="OrbitSpawnClearance.PhaseShiftMaxMeters"/> before it is
+        /// held. With this preset's 155 m box it clears and spawns (the <c>single-point-hold</c>
+        /// host of SPW-11, whose pins read a spawn). EX-2's hold is the
+        /// <see cref="SinglePointOrbitalHoldWide"/> twin (<c>single-point-hold-wide</c>), reached
+        /// through the orbit route's no-clear-spot branch (<c>VesselSpawner.BlockOrbitRouteSpawn</c>,
+        /// VesselSpawned false like the single-point branch): its outrigger box is wider than every
+        /// phase candidate, so the probe stays inside it at every shift. A non-orbit spawn in LKO cannot host the
+        /// single-point branch itself (its body-fixed spawn point and the 2.2 km/s probe part in
+        /// a fraction of a second), so that branch is read by the in-game
+        /// <c>OrbitSpawnClearance</c> cell <c>SinglePointSpawnWithNoTerminalOrbit_KeepsTheSinglePointRetry</c>.
         /// </para>
         /// </summary>
         internal static RecordingBuilder SinglePointOrbitalHold(double baseUT)
+        {
+            return SinglePointOrbitalHoldWithOutriggers(baseUT, SinglePointHoldOutriggerMeters);
+        }
+
+        /// <summary>
+        /// <see cref="SinglePointOrbitalHold"/> with the outriggers at
+        /// <see cref="SinglePointHoldWideOutriggerMeters"/> (about 1306 m half-extent), so no orbit
+        /// phase candidate clears the probe and the end spawn is held: the
+        /// <c>single-point-hold-wide</c> preset behind <c>EX-2-single-point-held-ghost</c>.
+        /// </summary>
+        internal static RecordingBuilder SinglePointOrbitalHoldWide(double baseUT)
+        {
+            return SinglePointOrbitalHoldWithOutriggers(baseUT, SinglePointHoldWideOutriggerMeters);
+        }
+
+        private static RecordingBuilder SinglePointOrbitalHoldWithOutriggers(double baseUT, string outriggerMeters)
         {
             double t = baseUT;
             var b = new RecordingBuilder(SinglePointHoldVesselName)
@@ -7262,16 +7303,18 @@ namespace Parsek.Tests
             b.WithTerminalOrbit("Kerbin", SinglePointHoldProbeSma, SinglePointHoldProbeEcc,
                 SinglePointHoldProbeInc, SinglePointHoldProbeLan, SinglePointHoldProbeLpe,
                 mna, SinglePointHoldSaveUT);
-            // Two outrigger parts widen the spawn collision box to about 155 m half-extent
-            // (padding included), so it covers the probe 70 m behind the propagated
-            // terminal orbit plus the drift between that orbit and the probe's physics
-            // orbit (0.6 m/s on reading 2026-09-23_2054, where a one-part box grazed the
-            // probe at 13.4 m and cleared on the 1 s retry). Nothing else is within
-            // kilometres, and a non-EVA spawn skips the focused Kerbal X.
+            // Two outrigger parts widen the spawn collision box (padding included) to about
+            // 155 m half-extent, covering the probe 70 m behind the propagated terminal orbit
+            // and the drift between that orbit and the probe's physics orbit (0.6 m/s on
+            // reading 2026-09-23_2054, where a one-part box grazed the probe at 13.4 m and
+            // cleared on the 1 s retry); or, wide, to about 1306 m, covering every candidate
+            // of the orbit-route phase search too (up to 1000 m along the orbit).
             b.WithVesselSnapshot(
                 VesselSnapshotBuilder.ProbeShip(SinglePointHoldVesselName, pid: 71000001)
-                    .AddPart("probeCoreSphere", position: "-150,-150,-150")
-                    .AddPart("probeCoreSphere", position: "150,150,150")
+                    .AddPart("probeCoreSphere", position: "-" + outriggerMeters + ",-" +
+                        outriggerMeters + ",-" + outriggerMeters)
+                    .AddPart("probeCoreSphere", position: outriggerMeters + "," +
+                        outriggerMeters + "," + outriggerMeters)
                     .AsOrbiting(SinglePointHoldProbeSma, SinglePointHoldProbeEcc,
                         SinglePointHoldProbeInc, lan: SinglePointHoldProbeLan,
                         argPe: SinglePointHoldProbeLpe, mna: mna,
@@ -7312,9 +7355,43 @@ namespace Parsek.Tests
             Assert.Equal(TerminalState.Orbiting, rec.TerminalStateValue);
             Assert.True(VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(rec));
             Assert.NotNull(rec.VesselSnapshot);
-            Assert.True(SpawnCollisionDetector.ComputeVesselBounds(rec.VesselSnapshot).extents.x >= 150f);
+            // SPW-11's host keeps the 155 m box it was live-proven with: it covers the probe at
+            // the propagated point, and the orbit phase search can step past it.
+            Bounds holdBounds = SpawnCollisionDetector.ComputeVesselBounds(rec.VesselSnapshot);
+            foreach (float extent in new[] { holdBounds.extents.x, holdBounds.extents.y, holdBounds.extents.z })
+            {
+                Assert.True(extent >= 150f, "the box must cover the probe 70 m behind, extent=" + extent);
+                Assert.True(extent < OrbitSpawnClearance.PhaseShiftMaxMeters,
+                    "the narrow box stays inside the orbit phase search, extent=" + extent);
+            }
             Assert.Equal(SinglePointHoldProbeMna + SinglePointHoldMnaLead,
                 reloaded.TerminalOrbitMeanAnomalyAtEpoch);
+        }
+
+        [Fact]
+        public void SinglePointOrbitalHoldWide_IsTheSameShapeWithABoxPastThePhaseSearch()
+        {
+            RecordingBuilder narrowBuilder = SinglePointOrbitalHold(SinglePointHoldSaveUT);
+            RecordingBuilder wideBuilder = SinglePointOrbitalHoldWide(SinglePointHoldSaveUT);
+            Recording narrow = ScenarioWriter.MaterializeTree(new[] { narrowBuilder })
+                .Recordings[SinglePointHoldRecordingId];
+            Recording wide = ScenarioWriter.MaterializeTree(new[] { wideBuilder })
+                .Recordings[SinglePointHoldRecordingId];
+            TrajectoryTextSidecarCodec.DeserializeTrajectoryFrom(wideBuilder.BuildTrajectoryNode(), wide);
+
+            Assert.Equal(SinglePointHoldVesselName, wide.VesselName);
+            Assert.Single(wide.Points);
+            Assert.Single(wide.OrbitSegments);
+            Assert.Equal(TerminalState.Orbiting, wide.TerminalStateValue);
+            Assert.True(VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(wide));
+            Assert.Equal(narrow.TerminalOrbitSemiMajorAxis, wide.TerminalOrbitSemiMajorAxis);
+            Assert.Equal(narrow.TerminalOrbitMeanAnomalyAtEpoch, wide.TerminalOrbitMeanAnomalyAtEpoch);
+            // EX-2's hold: every phase candidate (up to 1000 m along the orbit) still covers the
+            // probe 70 m behind, so the orbit-route clearance finds no clear spot.
+            Bounds wideBounds = SpawnCollisionDetector.ComputeVesselBounds(wide.VesselSnapshot);
+            foreach (float extent in new[] { wideBounds.extents.x, wideBounds.extents.y, wideBounds.extents.z })
+                Assert.True(extent > OrbitSpawnClearance.PhaseShiftMaxMeters + 200.0,
+                    "the wide box must outreach the orbit phase search, extent=" + extent);
         }
 
         [Fact]
@@ -7358,7 +7435,8 @@ namespace Parsek.Tests
 
         /// <summary>
         /// Injects ONLY <see cref="SinglePointOrbitalHold"/> (the <c>single-point-hold</c>
-        /// preset behind <c>EX-2-single-point-held-ghost</c>): one committed
+        /// preset behind <c>SPW-11-rsc-warp-orbital-held-target</c>; EX-2 takes the
+        /// <c>single-point-hold-wide</c> twin since 2026-11-21): one committed
         /// single-recording tree, no RewindPoint sidecar. Same env contract and guarded
         /// purge as every sibling injector. The recording is authored against
         /// <c>eva2-lko-crewed</c>'s probe, so a target save at any other UT is refused
@@ -7368,8 +7446,26 @@ namespace Parsek.Tests
         [InjectTargetFact("single-point-hold-fixture")]
         public void InjectSinglePointHold()
         {
+            InjectSinglePointHoldPreset("single-point-hold-fixture", "single-point-hold", SinglePointOrbitalHold);
+        }
+
+        /// <summary>
+        /// Injects ONLY <see cref="SinglePointOrbitalHoldWide"/> (the <c>single-point-hold-wide</c>
+        /// preset behind <c>EX-2-single-point-held-ghost</c>): the <c>single-point-hold</c> shape
+        /// with a spawn box past the orbit phase search, same contract and host check.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("single-point-hold-wide-fixture")]
+        public void InjectSinglePointHoldWide()
+        {
+            InjectSinglePointHoldPreset("single-point-hold-wide-fixture", "single-point-hold-wide", SinglePointOrbitalHoldWide);
+        }
+
+        private void InjectSinglePointHoldPreset(
+            string defaultSaveName, string presetName, Func<double, RecordingBuilder> build)
+        {
             string saveName = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME")
-                ?? "single-point-hold-fixture";
+                ?? defaultSaveName;
             string targetSave = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_TARGET_SAVE")
                 ?? "1.sfs";
             string kspRoot = ResolveKspRoot();
@@ -7385,7 +7481,7 @@ namespace Parsek.Tests
 
             double baseUT = ReadUTFromSave(targetPath);
             Assert.True(Math.Abs(baseUT - SinglePointHoldSaveUT) < 1e-3,
-                "single-point-hold is authored against eva2-lko-crewed (UT="
+                presetName + " is authored against eva2-lko-crewed (UT="
                 + SinglePointHoldSaveUT.ToString("R", CultureInfo.InvariantCulture)
                 + "); target save UT is "
                 + baseUT.ToString("R", CultureInfo.InvariantCulture));
@@ -7408,7 +7504,7 @@ namespace Parsek.Tests
             }
 
             var writer = new ScenarioWriter().WithV3Format();
-            writer.AddRecordingAsTree(SinglePointOrbitalHold(baseUT));
+            writer.AddRecordingAsTree(build(baseUT));
 
             foreach (string file in targets)
             {
@@ -7949,10 +8045,10 @@ namespace Parsek.Tests
             Assert.Equal(TerminalOrbitPointAlt, TerminalOrbitAltitudeAt(SinglePointHoldSaveUT), 0);
 
             // A state real play produces: commit classification calls a 71 km periapsis over
-            // Kerbin's 70 km atmosphere top Orbiting (the shared OrbitClearance floor).
+            // Kerbin's deletion altitude Orbiting (the shared OrbitClearance floor).
             Assert.Equal(TerminalState.Orbiting, RecordingTree.DetermineTerminalStateFromOrbitEvidence(
                 32, TerminalOrbitEcc, TerminalOrbitSma * (1.0 - TerminalOrbitEcc),
-                SpawnSafetyKerbinRadius, true, 70000.0));
+                SpawnSafetyKerbinRadius, OrbitClearanceTestValues.KerbinDeletionAltitude));
 
             // Both EndUTs fall well inside the first warp, with the orbit already under
             // 75 km at the Orbiting EndUT, so a spawn attempt anywhere between that EndUT
@@ -7967,7 +8063,7 @@ namespace Parsek.Tests
                  ut <= SpawnSafetyFirstWarpUT + 60.0; ut += 5.0)
             {
                 var d = VesselSpawner.EvaluateTerminalOrbitSpawnSafetyGeometry(
-                    true, 70000.0, TerminalOrbitAltitudeAt(ut), pe, ap);
+                    true, 70000.0, TerminalOrbitAltitudeAt(ut), pe, ap, 0.0, OrbitClearanceTestValues.KerbinDeletionAltitude);
                 Assert.Equal(TerminalOrbitSpawnSafetyAction.DeferUntilSafe, d.Action);
                 Assert.Equal(TerminalOrbitSpawnSafety.ReasonCurrentAltitudeBelowSafeAltitude, d.ReasonCode);
             }
@@ -7995,7 +8091,7 @@ namespace Parsek.Tests
             foreach (double ut in new[] { 1002.7, secondFlushUT })
             {
                 var spawn = VesselSpawner.EvaluateTerminalOrbitSpawnSafetyGeometry(
-                    true, 70000.0, TerminalOrbitAltitudeAt(ut), pe, ap);
+                    true, 70000.0, TerminalOrbitAltitudeAt(ut), pe, ap, 0.0, OrbitClearanceTestValues.KerbinDeletionAltitude);
                 Assert.Equal(TerminalOrbitSpawnSafetyAction.SpawnNow, spawn.Action);
                 Assert.Equal(TerminalOrbitSpawnSafety.ReasonAboveSafeAltitude, spawn.ReasonCode);
             }
@@ -8294,6 +8390,1247 @@ namespace Parsek.Tests
                 {
                     Assert.Contains("vesselName = " + SpawnControlTargetVesselName, content);
                     Assert.Contains(SpawnControlTargetRecordingId, content);
+                });
+        }
+
+        // ----- spawn-stack: two landed deliveries that end on the same spot -----
+        //
+        // The subject of TSS-3-two-deliveries-same-spot-ts. Two committed single-recording
+        // trees, "Stack Probe A" and "Stack Probe B", each a ProbeShip that settles onto the
+        // SAME rest point on the KSC grass and ends Landed there, B 20 s after A. Both carry a
+        // TerminalPosition (what a live Landed commit writes), so the LeafVesselPlacement cell
+        // compares both spawns. Three points each and no TrackSections, so the load-time
+        // TrimBoringTail pass skips them and the windows keep their authored ends. Both start
+        // after the host save's clock (the first load latches them into replay scope) and end
+        // far enough past it that a Tracking Station warp from the save's clock is at a high
+        // rate when it crosses them, so one handoff pass sees both ends.
+
+        internal const string SpawnStackVesselNameA = "Stack Probe A";
+        internal const string SpawnStackVesselNameB = "Stack Probe B";
+        internal const string SpawnStackRecordingIdA = "spawn-stack-a";
+        internal const string SpawnStackRecordingIdB = "spawn-stack-b";
+        /// <summary>The shared rest point: SS-1's KSC grass spot, outside both 50 m KSC circles.</summary>
+        internal const double SpawnStackLat = -0.1000;
+        internal const double SpawnStackLon = -74.8300;
+        internal const double SpawnStackAlt = 66.0;
+        /// <summary>Both recordings open this long after the save's clock.</summary>
+        internal const double SpawnStackStartOffsetSeconds = 60.0;
+        /// <summary>A's window; B's is <see cref="SpawnStackEndStaggerSeconds"/> longer.</summary>
+        internal const double SpawnStackWindowSeconds = 30000.0;
+        internal const double SpawnStackEndStaggerSeconds = 20.0;
+
+        internal static RecordingBuilder SpawnStackRecording(double baseUT, bool second)
+        {
+            string id = second ? SpawnStackRecordingIdB : SpawnStackRecordingIdA;
+            string name = second ? SpawnStackVesselNameB : SpawnStackVesselNameA;
+            double t0 = baseUT + SpawnStackStartOffsetSeconds;
+            double tEnd = t0 + SpawnStackWindowSeconds + (second ? SpawnStackEndStaggerSeconds : 0.0);
+            var b = new RecordingBuilder(name)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithRecordingGroup("Synthetic");
+            // A short settling hop onto the grass, ending at rest on the shared point.
+            b.AddPoint(t0, SpawnStackLat, SpawnStackLon, SpawnStackAlt + 20.0);
+            b.AddPoint(t0 + (tEnd - t0) * 0.5, SpawnStackLat, SpawnStackLon, SpawnStackAlt + 2.0);
+            b.AddPoint(tEnd, SpawnStackLat, SpawnStackLon, SpawnStackAlt);
+            b.WithTerminalState((int)TerminalState.Landed);
+            b.WithTerminalPosition("Kerbin", SpawnStackLat, SpawnStackLon, SpawnStackAlt);
+            b.WithTerrainHeightAtEnd(SpawnStackAlt - 2.0);
+            // Production-shaped identity, as on the spawn-safety siblings.
+            b.WithGhostVisualSnapshot(
+                VesselSnapshotBuilder.ProbeShip(name, pid: ScenarioWriter.DeriveVesselPersistentId(id))
+                    .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                    .AsLanded(SpawnStackLat, SpawnStackLon, SpawnStackAlt));
+            b.WithVesselSnapshot(
+                VesselSnapshotBuilder.ProbeShip(name, pid: ScenarioWriter.DeriveVesselPersistentId(id))
+                    .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                    .AsLanded(SpawnStackLat, SpawnStackLon, SpawnStackAlt));
+            return b;
+        }
+
+        [Fact]
+        public void SpawnStack_BothEndOnOneSpotOutsideTheKscCircles()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            try
+            {
+                Assert.False(SpawnCollisionDetector.IsWithinKscExclusionZone(
+                    SpawnStackLat, SpawnStackLon, 600000.0,
+                    SpawnCollisionDetector.DefaultKscExclusionRadiusMeters));
+                const double saveUT = 21.16;
+                Recording a = MaterializeSpawnSafetyRecording(
+                    SpawnStackRecording(saveUT, second: false), SpawnStackRecordingIdA);
+                Recording b = MaterializeSpawnSafetyRecording(
+                    SpawnStackRecording(saveUT, second: true), SpawnStackRecordingIdB);
+                foreach (Recording rec in new[] { a, b })
+                {
+                    Assert.Equal(TerminalState.Landed, rec.TerminalStateValue);
+                    Assert.True(rec.TerminalPosition.HasValue);
+                    Assert.Equal("Kerbin", rec.TerminalPosition.Value.body);
+                    Assert.Equal(SpawnStackLat, rec.TerminalPosition.Value.latitude);
+                    Assert.Equal(SpawnStackLon, rec.TerminalPosition.Value.longitude);
+                    Assert.Equal(SpawnStackLat, rec.Points[rec.Points.Count - 1].latitude);
+                    Assert.Equal(SpawnStackLon, rec.Points[rec.Points.Count - 1].longitude);
+                    Assert.Empty(rec.TrackSections);
+                    Assert.True(rec.StartUT > saveUT, "the load must see the playhead before the start");
+                }
+                Assert.Equal(SpawnStackEndStaggerSeconds, b.EndUT - a.EndUT, 6);
+                Assert.True(a.EndUT - saveUT > 10000.0, "the end must be crossed at a high warp rate");
+                Assert.NotEqual(a.VesselPersistentId, b.VesselPersistentId);
+                Assert.NotEqual(a.RecordedVesselGuid, b.RecordedVesselGuid);
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        [Fact]
+        public void SpawnStack_TreeRecordRoundTripKeepsTheTerminalPosition()
+        {
+            Recording a = MaterializeSpawnSafetyRecording(
+                SpawnStackRecording(21.16, second: false), SpawnStackRecordingIdA);
+            Recording reloaded = RoundTripTreeRecord(a);
+            Assert.True(reloaded.TerminalPosition.HasValue);
+            Assert.Equal(SpawnStackLat, reloaded.TerminalPosition.Value.latitude);
+            Assert.Equal(SpawnStackLon, reloaded.TerminalPosition.Value.longitude);
+            Assert.Equal(SpawnStackAlt, reloaded.TerminalPosition.Value.altitude);
+            Assert.Equal(SurfaceSituation.Landed, reloaded.TerminalPosition.Value.situation);
+            Assert.Equal(ScenarioWriter.DeriveVesselLaunchGuid(SpawnStackRecordingIdA),
+                reloaded.RecordedVesselGuid);
+        }
+
+        [Fact]
+        public void SpawnStack_SidecarRoundTripKeepsBothRecordings()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            string dir = Path.Combine(Path.GetTempPath(), "parsek-spawn-stack-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var writer = new ScenarioWriter().WithV3Format();
+                writer.AddRecordingAsTree(SpawnStackRecording(21.16, second: false));
+                writer.AddRecordingAsTree(SpawnStackRecording(21.16, second: true));
+                try
+                {
+                    writer.WriteSidecarFiles(dir);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    throw new InvalidOperationException(
+                        ex.Message + "\n" + string.Join("\n", logLines), ex);
+                }
+
+                string recDir = Path.Combine(dir, "Parsek", "Recordings");
+                foreach (string id in new[] { SpawnStackRecordingIdA, SpawnStackRecordingIdB })
+                {
+                    var loaded = new Recording { RecordingId = id };
+                    Assert.True(RecordingSidecarStore.LoadRecordingFilesFromPathsForTesting(
+                        loaded,
+                        Path.Combine(recDir, id + ".prec"),
+                        Path.Combine(recDir, id + "_vessel.craft"),
+                        Path.Combine(recDir, id + "_ghost.craft")));
+                    Assert.Equal(3, loaded.Points.Count);
+                    Assert.NotNull(loaded.VesselSnapshot);
+                }
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+                if (Directory.Exists(dir))
+                    Directory.Delete(dir, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Injects the <c>spawn-stack</c> preset behind <c>TSS-3-two-deliveries-same-spot-ts</c>:
+        /// <see cref="SpawnStackRecording"/> A and B as two committed single-recording trees,
+        /// no RewindPoint sidecar. Same env contract and guarded purge as every sibling
+        /// injector. The clock is read off the target save, so it fits any host whose KSC
+        /// grass at the shared point is clear (<c>gloops-airshow</c>).
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("spawn-stack-fixture")]
+        public void InjectSpawnStack()
+        {
+            InjectSingleSubjectPreset("spawn-stack-fixture",
+                (writer, baseUT) =>
+                {
+                    writer.AddRecordingAsTree(SpawnStackRecording(baseUT, second: false));
+                    writer.AddRecordingAsTree(SpawnStackRecording(baseUT, second: true));
+                },
+                content =>
+                {
+                    Assert.Contains("vesselName = " + SpawnStackVesselNameA, content);
+                    Assert.Contains("vesselName = " + SpawnStackVesselNameB, content);
+                    Assert.Contains(SpawnStackRecordingIdA, content);
+                    Assert.Contains(SpawnStackRecordingIdB, content);
+                    Assert.Contains("TERMINAL_POSITION", content);
+                });
+        }
+
+        // ----- future-recording-map: one recording that starts well after the save's clock -----
+        //
+        // The subject of FRM-1-future-recording-draws-nothing-early (todo
+        // MAP-FUTURE-RECORDING-PATH-DRAWN-EARLY). ONE committed, NON-looped single-recording
+        // tree that opens FutureRecordingMapStartOffsetSeconds after the host save's clock: an
+        // Orbit-1-shaped ascent from the KSC (eleven flat points, no TrackSections, so the
+        // polyline builder makes one ascent leg) and one Kerbin orbit segment after it. Load
+        // gives that segment an OrbitalCheckpoint section (boring), so the load-time
+        // TrimBoringTail pass would cut the whole recording back to its second point; one
+        // ControllerChange SegmentEvent at the orbit's end (no ghost rebuild) is the last
+        // interesting UT, so the trim skips it (`buffer-not-met`) and the orbit stays. While the clock is before its start the
+        // recording has no ghost, so the map / Tracking Station must draw none of its path;
+        // before the fix the forward render run painted the ascent leg from load on.
+
+        internal const string FutureRecordingMapVesselName = "FRM Future Orbiter";
+        internal const string FutureRecordingMapRecordingId = "frm-future-orbiter";
+        /// <summary>The recording opens this long after the save's clock.</summary>
+        internal const double FutureRecordingMapStartOffsetSeconds = 600.0;
+        /// <summary>The ascent (the one non-orbital leg) lasts this long; the orbit follows.</summary>
+        internal const double FutureRecordingMapAscentSeconds = 500.0;
+        internal const double FutureRecordingMapOrbitSeconds = 2500.0;
+
+        internal static RecordingBuilder FutureRecordingMapRecording(double baseUT)
+        {
+            string id = FutureRecordingMapRecordingId;
+            string name = FutureRecordingMapVesselName;
+            double t = baseUT + FutureRecordingMapStartOffsetSeconds;
+            var b = new RecordingBuilder(name)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithRecordingGroup("Synthetic");
+            double lat = -0.0972;
+            double lon = -74.5575;
+            b.AddPoint(t,       lat,         lon,        77,    rotZ: 0f,     rotW: 1f);
+            b.AddPoint(t + 50,  lat,         lon + 0.005, 5000, rotZ: 0.131f, rotW: 0.991f);
+            b.AddPoint(t + 100, lat + 0.005, lon + 0.02, 15000, rotZ: 0.259f, rotW: 0.966f);
+            b.AddPoint(t + 150, lat + 0.01,  lon + 0.05, 30000, rotZ: 0.383f, rotW: 0.924f);
+            b.AddPoint(t + 200, lat + 0.015, lon + 0.1,  45000, rotZ: 0.500f, rotW: 0.866f);
+            b.AddPoint(t + 250, lat + 0.02,  lon + 0.16, 58000, rotZ: 0.588f, rotW: 0.809f);
+            b.AddPoint(t + 300, lat + 0.025, lon + 0.24, 68000, rotZ: 0.643f, rotW: 0.766f);
+            b.AddPoint(t + 350, lat + 0.03,  lon + 0.34, 75000, rotZ: 0.683f, rotW: 0.731f);
+            b.AddPoint(t + 400, lat + 0.035, lon + 0.46, 79000, rotZ: 0.700f, rotW: 0.714f);
+            b.AddPoint(t + 450, lat + 0.04,  lon + 0.55, 80000, rotZ: 0.707f, rotW: 0.707f);
+            b.AddPoint(t + FutureRecordingMapAscentSeconds,
+                lat + 0.045, lon + 0.60, 80000, rotZ: 0.707f, rotW: 0.707f);
+
+            double segStart = t + FutureRecordingMapAscentSeconds;
+            double segEnd = segStart + FutureRecordingMapOrbitSeconds;
+            b.AddOrbitSegment(segStart, segEnd,
+                inc: 28.5, ecc: 0.001, sma: 700000,
+                lan: 90, argPe: 45, mna: 0, epoch: segStart,
+                body: "Kerbin",
+                ofrY: 1f);
+            b.AddSegmentEvent(SegmentEventType.ControllerChange, segEnd, "frm-keep-orbit-tail");
+            b.WithTerminalState((int)TerminalState.Orbiting);
+            b.WithTerminalOrbit("Kerbin", 700000, 0.001, 28.5, 90, 45, 0, segStart);
+
+            uint pid = ScenarioWriter.DeriveVesselPersistentId(id);
+            string guid = ScenarioWriter.DeriveVesselLaunchGuid(id);
+            b.WithGhostVisualSnapshot(
+                VesselSnapshotBuilder.ProbeShip(name, pid: pid)
+                    .WithLaunchGuid(guid)
+                    .AsOrbiting(sma: 700000, ecc: 0.001, inc: 28.5,
+                        lan: 90, argPe: 45, mna: 0, epoch: segStart));
+            b.WithVesselSnapshot(
+                VesselSnapshotBuilder.ProbeShip(name, pid: pid)
+                    .WithLaunchGuid(guid)
+                    .AsOrbiting(sma: 700000, ecc: 0.001, inc: 28.5,
+                        lan: 90, argPe: 45, mna: 0, epoch: segStart));
+            return b;
+        }
+
+        // The preset's shape is the one the guard is about: an ascent leg the polyline builder
+        // draws, an orbit segment that gives the forward window an element, a run refused while
+        // the clock is before the start and granted once the ghost is on the ascent leg.
+        [Fact]
+        public void FutureRecordingMap_DrawsNoRunBeforeItsStartAndOneAfter()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            try
+            {
+                const double saveUT = 21.16;
+                Recording rec = MaterializeSpawnSafetyRecording(
+                    FutureRecordingMapRecording(saveUT), FutureRecordingMapRecordingId);
+                Assert.Equal(saveUT + FutureRecordingMapStartOffsetSeconds, rec.StartUT, 6);
+                Assert.False(rec.LoopPlayback);
+                Assert.Single(rec.OrbitSegments);
+
+                // What a load does to it: the orbit segment gains its checkpoint section, and
+                // the load-time tail trim must leave the recording whole.
+                OrbitSegmentCheckpointBridge.EnsureCheckpointSectionsForTopLevelOrbitSegments(
+                    rec, markDirty: false);
+                Assert.NotEmpty(rec.TrackSections);
+                double endBefore = rec.EndUT;
+                Assert.False(RecordingOptimizer.TrimBoringTail(rec, new List<Recording> { rec }));
+                Assert.Equal(endBefore, rec.EndUT, 6);
+                Assert.Single(rec.OrbitSegments);
+
+                var legs = Parsek.Display.GhostTrajectoryPolylineRenderer.BuildLegsForRecording(rec);
+                Assert.Single(legs);
+                Assert.Equal(rec.StartUT, legs[0].startUT, 6);
+
+                // The lane's first window: the clock just after load, 580 s before the start.
+                var before = Parsek.ForwardRenderWindow.ComputeForwardWindow(
+                    rec.OrbitSegments, saveUT + 20.0, muByBody: _ => 3.5316e12,
+                    dataEndUT: rec.EndUT, dataStartUT: rec.StartUT);
+                Assert.Equal(Parsek.ForwardRenderWindow.ForwardStopReason.BeforeDataStart,
+                    before.Reason);
+                Assert.False(before.HasForwardRange);
+
+                // The lane's second window: the ghost on its ascent leg.
+                var after = Parsek.ForwardRenderWindow.ComputeForwardWindow(
+                    rec.OrbitSegments, rec.StartUT + 80.0, muByBody: _ => 3.5316e12,
+                    dataEndUT: rec.EndUT, dataStartUT: rec.StartUT);
+                Assert.True(after.HasForwardRange);
+                Assert.Equal(double.NegativeInfinity, after.RunStartUT);
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        /// <summary>
+        /// Injects the <c>future-recording-map</c> preset behind
+        /// <c>FRM-1-future-recording-draws-nothing-early</c>: <see cref="FutureRecordingMapRecording"/>
+        /// as one committed single-recording tree, no RewindPoint sidecar. The clock is read off
+        /// the target save (<c>gloops-airshow</c>, UT 21.16).
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("future-recording-map-fixture")]
+        public void InjectFutureRecordingMap()
+        {
+            InjectSingleSubjectPreset("future-recording-map-fixture",
+                (writer, baseUT) => writer.AddRecordingAsTree(FutureRecordingMapRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + FutureRecordingMapVesselName, content);
+                    Assert.Contains(FutureRecordingMapRecordingId, content);
+                });
+        }
+
+        // ----- passed-segments-map: a ghost that leaves its parking orbit for a high orbit -----
+        //
+        // The subject of FRM-2-map-draws-no-passed-segments (todo MAP-PASSED-SEGMENTS-DRAWN, the
+        // owner's Steam playtest 2026-12-01: "Minmus III - SPL" on its transfer still drew the
+        // parking-orbit arcs it had left). ONE committed, NON-looped single-recording tree opening
+        // PassedSegmentsMapStartOffsetSeconds after the host save's clock: a short KSC ascent
+        // (one polyline leg), two PARTIAL parking-orbit arcs, the long transfer arc and one more
+        // partial arc after it, all Kerbin, contiguous and none a full revolution, so nothing
+        // bounds the render run behind the icon. With the ghost on the transfer arc the map must
+        // draw that arc (stock) and the one ahead of it, never the two parking arcs behind it.
+        // One ControllerChange SegmentEvent at the end keeps the load-time tail trim off.
+
+        internal const string PassedSegmentsMapVesselName = "FRM Passed Orbits";
+        internal const string PassedSegmentsMapRecordingId = "frm-passed-orbits";
+        internal const double PassedSegmentsMapStartOffsetSeconds = 60.0;
+        internal const double PassedSegmentsMapAscentSeconds = 200.0;
+        /// <summary>Each parking arc lasts this long (well under the ~1960 s LKO period).</summary>
+        internal const double PassedSegmentsMapParkingArcSeconds = 300.0;
+        /// <summary>The transfer arc and the arc after it last this long each.</summary>
+        internal const double PassedSegmentsMapHighArcSeconds = 900.0;
+
+        internal static RecordingBuilder PassedSegmentsMapRecording(double baseUT)
+        {
+            string id = PassedSegmentsMapRecordingId;
+            string name = PassedSegmentsMapVesselName;
+            double t = baseUT + PassedSegmentsMapStartOffsetSeconds;
+            var b = new RecordingBuilder(name)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithRecordingGroup("Synthetic");
+            double lat = -0.0972;
+            double lon = -74.5575;
+            b.AddPoint(t,       lat,         lon,         77,    rotZ: 0f,     rotW: 1f);
+            b.AddPoint(t + 40,  lat,         lon + 0.005, 8000,  rotZ: 0.131f, rotW: 0.991f);
+            b.AddPoint(t + 80,  lat + 0.005, lon + 0.03,  25000, rotZ: 0.259f, rotW: 0.966f);
+            b.AddPoint(t + 120, lat + 0.01,  lon + 0.08,  45000, rotZ: 0.500f, rotW: 0.866f);
+            b.AddPoint(t + 160, lat + 0.02,  lon + 0.20,  65000, rotZ: 0.643f, rotW: 0.766f);
+            b.AddPoint(t + PassedSegmentsMapAscentSeconds,
+                lat + 0.03, lon + 0.35, 80000, rotZ: 0.707f, rotW: 0.707f);
+
+            double a0 = t + PassedSegmentsMapAscentSeconds;
+            double a1 = a0 + PassedSegmentsMapParkingArcSeconds;
+            double a2 = a1 + PassedSegmentsMapParkingArcSeconds;
+            double a3 = a2 + PassedSegmentsMapHighArcSeconds;
+            double a4 = a3 + PassedSegmentsMapHighArcSeconds;
+            b.AddOrbitSegment(a0, a1, inc: 28.5, ecc: 0.001, sma: 700000,
+                lan: 90, argPe: 45, mna: 0, epoch: a0, body: "Kerbin", ofrY: 1f);
+            b.AddOrbitSegment(a1, a2, inc: 28.5, ecc: 0.02, sma: 720000,
+                lan: 90, argPe: 60, mna: 1.0, epoch: a1, body: "Kerbin", ofrY: 1f);
+            b.AddOrbitSegment(a2, a3, inc: 28.5, ecc: 0.9, sma: 8000000,
+                lan: 90, argPe: 80, mna: 0, epoch: a2, body: "Kerbin", ofrY: 1f);
+            b.AddOrbitSegment(a3, a4, inc: 28.5, ecc: 0.88, sma: 8200000,
+                lan: 90, argPe: 80, mna: 0.4, epoch: a3, body: "Kerbin", ofrY: 1f);
+            b.AddSegmentEvent(SegmentEventType.ControllerChange, a4, "frm2-keep-orbit-tail");
+            b.WithTerminalState((int)TerminalState.Orbiting);
+            b.WithTerminalOrbit("Kerbin", 8200000, 0.88, 28.5, 90, 80, 0.4, a3);
+
+            uint pid = ScenarioWriter.DeriveVesselPersistentId(id);
+            string guid = ScenarioWriter.DeriveVesselLaunchGuid(id);
+            b.WithGhostVisualSnapshot(
+                VesselSnapshotBuilder.ProbeShip(name, pid: pid)
+                    .WithLaunchGuid(guid)
+                    .AsOrbiting(sma: 8200000, ecc: 0.88, inc: 28.5,
+                        lan: 90, argPe: 80, mna: 0.4, epoch: a3));
+            b.WithVesselSnapshot(
+                VesselSnapshotBuilder.ProbeShip(name, pid: pid)
+                    .WithLaunchGuid(guid)
+                    .AsOrbiting(sma: 8200000, ecc: 0.88, inc: 28.5,
+                        lan: 90, argPe: 80, mna: 0.4, epoch: a3));
+            return b;
+        }
+
+        // The preset's shape is what the lane reads: after a load, four conics and one ascent leg
+        // survive, no conic is a full revolution (so the run reaches back to -inf), and with the
+        // head on the transfer arc the draw window selects no arc: the parking arcs are behind it
+        // and the arc after it is a future orbit, drawn once the ghost is on it.
+        [Fact]
+        public void PassedSegmentsMap_HeadOnTransfer_DrawsNoOtherArc()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            try
+            {
+                const double saveUT = 21.16;
+                Recording rec = MaterializeSpawnSafetyRecording(
+                    PassedSegmentsMapRecording(saveUT), PassedSegmentsMapRecordingId);
+                Assert.False(rec.LoopPlayback);
+                Assert.Equal(4, rec.OrbitSegments.Count);
+
+                OrbitSegmentCheckpointBridge.EnsureCheckpointSectionsForTopLevelOrbitSegments(
+                    rec, markDirty: false);
+                double endBefore = rec.EndUT;
+                Assert.False(RecordingOptimizer.TrimBoringTail(rec, new List<Recording> { rec }));
+                Assert.Equal(endBefore, rec.EndUT, 6);
+                Assert.Equal(4, rec.OrbitSegments.Count);
+
+                var legs = Parsek.Display.GhostTrajectoryPolylineRenderer.BuildLegsForRecording(rec);
+                Assert.Single(legs);
+
+                List<OrbitSegment> segs = TrajectoryMath.CoalesceSameOrbitFragments(rec.OrbitSegments);
+                Assert.Equal(4, segs.Count);
+                double headUT = segs[2].startUT + 300.0; // on the transfer arc
+                var window = Parsek.ForwardRenderWindow.ComputeForwardWindow(
+                    segs, headUT, muByBody: _ => 3.5316e12,
+                    dataEndUT: rec.EndUT, dataStartUT: rec.StartUT);
+                Assert.True(window.HasForwardRange);
+                Assert.Equal(2, window.CurrentIndex);
+                Assert.Equal(double.NegativeInfinity, window.RunStartUT);
+                Assert.Equal(double.PositiveInfinity, window.StopUT);
+
+                double drawFrom = Parsek.ForwardRenderWindow.ResolveDrawFromUT(window.RunStartUT, headUT);
+                double drawStop = Parsek.Display.GhostTrajectoryPolylineRenderer.ResolveDrawStopUT(
+                    segs, headUT, window.StopUT, surface: null);
+                Assert.Equal(segs[3].startUT, drawStop, 6);
+                List<int> arcs = Parsek.Display.GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                    segs, drawFrom, drawStop, headUT, surface: null);
+                Assert.Empty(arcs);
+                Assert.False(Parsek.Display.GhostTrajectoryPolylineRenderer.ShouldDrawForwardLeg(
+                    legs[0].startUT, legs[0].endUT, drawFrom, drawStop, headUT));
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        /// <summary>
+        /// Injects the <c>passed-segments-map</c> preset behind
+        /// <c>FRM-2-map-draws-no-passed-segments</c>: <see cref="PassedSegmentsMapRecording"/> as
+        /// one committed single-recording tree, no RewindPoint sidecar. The clock is read off the
+        /// target save (<c>gloops-airshow</c>, UT 21.16).
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("passed-segments-map-fixture")]
+        public void InjectPassedSegmentsMap()
+        {
+            InjectSingleSubjectPreset("passed-segments-map-fixture",
+                (writer, baseUT) => writer.AddRecordingAsTree(PassedSegmentsMapRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + PassedSegmentsMapVesselName, content);
+                    Assert.Contains(PassedSegmentsMapRecordingId, content);
+                });
+        }
+
+        // ----- profile-sections-map: a Mun flight whose map line has one group per section -----
+        //
+        // The subject of FRM-3-map-lines-by-section (design-map-lines-by-section.md 7.3). ONE
+        // committed, NON-looped single-recording tree opening ProfileSectionsMapStartOffsetSeconds
+        // after the host save's clock (FRM-2's host, gloops-airshow, UT 21.16): an ascent (flat
+        // points and two sections), a circularization burn, a Kerbin parking orbit stored over more
+        // than one period, a plane-change burn, a SHORT second parking orbit stored over 1,200 s
+        // (under its 1,958 s period), a transfer burn, the Kerbin transfer conic to the Mun's sphere
+        // of influence, the Mun hyperbola, a capture burn at its periapsis and a Mun orbit stored
+        // over more than one period, ending Orbiting. Every burn is an ExoPropulsive section sampled
+        // every 5 s from the conic before into the conic after, with an engine ignition and shutdown event on
+        // the snapshot's Spark (pid 101111), so the Profile reads each burn.
+        //
+        // The conics are placed, not arbitrary: the transfer's argument of periapsis (341.6 deg)
+        // puts it at the stock Mun's sphere of influence (sma 12,000 km, mean anomaly 1.7 at
+        // epoch 0) at ProfileSectionsMapSoiEntrySeconds, and the hyperbola is that crossing's
+        // Mun-relative state (periapsis 346 km at ProfileSectionsMapMunPeriapsisSeconds), so
+        // the icon meets the Mun where the map draws it. The parking orbits are phased to the
+        // transfer burn and the plane change sits on the first orbit's node. The ascent is not
+        // phased to the Space Center: its last point is the first parking conic's ground track
+        // at 80 km. The cell ProfileSectionsMap_ProfileReadsTheIntendedSections reads the groups
+        // the lane's marks assume; ProfileSectionsMap_ConicsMeetAtTheSoiChange the placement.
+
+        internal const string ProfileSectionsMapVesselName = "FRM Profile Sections";
+        internal const string ProfileSectionsMapRecordingId = "frm-profile-sections";
+        internal const double ProfileSectionsMapStartOffsetSeconds = 60.0;
+        // Section boundaries, seconds after the recording's start.
+        internal const double ProfileSectionsMapAscentEnd = 180.0;
+        internal const double ProfileSectionsMapCircEnd = 210.0;
+        internal const double ProfileSectionsMapPlaneStart = 2500.0;
+        internal const double ProfileSectionsMapPlaneEnd = 2530.0;
+        internal const double ProfileSectionsMapTransferStart = 3730.0;
+        internal const double ProfileSectionsMapTransferEnd = 3870.0;
+        internal const double ProfileSectionsMapSoiEntrySeconds = 16697.1;
+        internal const double ProfileSectionsMapMunPeriapsisSeconds = 21705.4;
+        internal const double ProfileSectionsMapCaptureStart = 21690.4;
+        internal const double ProfileSectionsMapCaptureEnd = 21720.4;
+        internal const double ProfileSectionsMapEnd = 27720.4;
+        internal const double ProfileSectionsMapParkingSma = 700000.0;
+        internal const double ProfileSectionsMapTransferSma = 6600000.0;
+        internal const double ProfileSectionsMapTransferArgPe = 341.6;
+        internal const double ProfileSectionsMapHyperbolaSma = -465221.8;
+        internal const double ProfileSectionsMapHyperbolaEcc = 1.744547;
+        internal const double ProfileSectionsMapHyperbolaArgPe = 44.3837;
+        internal const double ProfileSectionsMapMunOrbitSma = 349878.2;
+        internal const uint ProfileSectionsMapEnginePid = 101111;
+
+        internal static readonly TrajectoryMath.BoundaryFrame.BodyRotation ProfileSectionsMapKerbin =
+            new TrajectoryMath.BoundaryFrame.BodyRotation
+            {
+                BodyName = "Kerbin", Radius = 600000.0, GravParameter = 3.5316e12,
+                RotationPeriod = 21549.425, InitialRotationDeg = 90.0, Rotates = true,
+            };
+        internal static readonly TrajectoryMath.BoundaryFrame.BodyRotation ProfileSectionsMapMun =
+            new TrajectoryMath.BoundaryFrame.BodyRotation
+            {
+                BodyName = "Mun", Radius = 200000.0, GravParameter = 6.5138398e10,
+                RotationPeriod = 138984.38, InitialRotationDeg = 230.0, Rotates = true,
+            };
+
+        /// <summary>The preset's conics in order (absolute UTs from <paramref name="t0"/>, the
+        /// recording's start): parking 1, parking 2, transfer, hyperbola, Mun orbit.</summary>
+        internal static OrbitSegment[] ProfileSectionsMapConics(double t0)
+        {
+            double tEcc = 1.0 - ProfileSectionsMapParkingSma / ProfileSectionsMapTransferSma;
+            return new[]
+            {
+                Conic(t0 + ProfileSectionsMapCircEnd, t0 + ProfileSectionsMapPlaneStart, "Kerbin",
+                    ProfileSectionsMapParkingSma, 0.001, inc: 6.0, lan: 92.4846, argPe: 0.0,
+                    mna: 5.170154, epoch: t0 + ProfileSectionsMapCircEnd),
+                Conic(t0 + ProfileSectionsMapPlaneEnd, t0 + ProfileSectionsMapTransferStart, "Kerbin",
+                    ProfileSectionsMapParkingSma, 0.001, inc: 0.0, lan: 0.0, argPe: 0.0,
+                    mna: 1.662292, epoch: t0 + ProfileSectionsMapPlaneEnd),
+                Conic(t0 + ProfileSectionsMapTransferEnd, t0 + ProfileSectionsMapSoiEntrySeconds, "Kerbin",
+                    ProfileSectionsMapTransferSma, tEcc, inc: 0.0, lan: 0.0,
+                    argPe: ProfileSectionsMapTransferArgPe, mna: 0.0, epoch: t0 + ProfileSectionsMapTransferEnd),
+                Conic(t0 + ProfileSectionsMapSoiEntrySeconds, t0 + ProfileSectionsMapCaptureStart, "Mun",
+                    ProfileSectionsMapHyperbolaSma, ProfileSectionsMapHyperbolaEcc, inc: 0.0, lan: 0.0,
+                    argPe: ProfileSectionsMapHyperbolaArgPe, mna: 0.0,
+                    epoch: t0 + ProfileSectionsMapMunPeriapsisSeconds),
+                Conic(t0 + ProfileSectionsMapCaptureEnd, t0 + ProfileSectionsMapEnd, "Mun",
+                    ProfileSectionsMapMunOrbitSma, 0.01, inc: 0.0, lan: 0.0,
+                    argPe: ProfileSectionsMapHyperbolaArgPe, mna: 0.0,
+                    epoch: t0 + ProfileSectionsMapMunPeriapsisSeconds),
+            };
+        }
+
+        private static OrbitSegment Conic(double startUT, double endUT, string body, double sma, double ecc,
+            double inc, double lan, double argPe, double mna, double epoch)
+        {
+            return new OrbitSegment
+            {
+                startUT = startUT, endUT = endUT, bodyName = body, semiMajorAxis = sma, eccentricity = ecc,
+                inclination = inc, longitudeOfAscendingNode = lan, argumentOfPeriapsis = argPe,
+                meanAnomalyAtEpoch = mna, epoch = epoch,
+            };
+        }
+
+        /// <summary>The conic's body-fixed point at <paramref name="ut"/> (stored element frame,
+        /// lowered with the body's stock rotation; <c>TrajectoryMath.BoundaryFrame</c>).</summary>
+        internal static TrajectoryPoint ProfileSectionsMapConicPoint(OrbitSegment seg, double ut)
+        {
+            TrajectoryMath.BoundaryFrame.BodyRotation body =
+                seg.bodyName == "Mun" ? ProfileSectionsMapMun : ProfileSectionsMapKerbin;
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                seg, body.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
+            orbit.GetStateAtUT(ut, out Vector3d pos, out Vector3d vel);
+            Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
+                pos, body, ut, out double lat, out double lon, out double alt));
+            return new TrajectoryPoint
+            {
+                ut = ut, latitude = lat, longitude = lon, altitude = alt, bodyName = seg.bodyName,
+                rotation = Quaternion.identity, velocity = ProfileSectionsMapRecordedVelocity(vel),
+            };
+        }
+
+        /// <summary>The velocity a recorder writes for a stored-frame (z polar) inertial
+        /// velocity: Y-up world axes (<c>v.obt_velocity = orbit.vel.xzy</c>). The world yaw and
+        /// the frame (inertial or surface-relative) are not stored; the reseed fits both from
+        /// the point pair (<c>RecordedTailVelocityResolver</c>).</summary>
+        internal static Vector3 ProfileSectionsMapRecordedVelocity(Vector3d storedFrameVelocity)
+            => new Vector3((float)storedFrameVelocity.x, (float)storedFrameVelocity.z, (float)storedFrameVelocity.y);
+
+        /// <summary>The stored-frame (inertial, z polar) position of a body-fixed point at
+        /// <paramref name="ut"/>: the inverse of <c>TryStoredFrameToBodyFixed</c>.</summary>
+        internal static Vector3d ProfileSectionsMapInertialPosition(double lat, double lon, double alt,
+            TrajectoryMath.BoundaryFrame.BodyRotation body, double ut)
+            => TrajectoryMath.BoundaryFrame.BodyFixedCartesian(lat,
+                lon + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(body, ut), alt, body.Radius);
+
+        internal static RecordingBuilder ProfileSectionsMapRecording(double baseUT)
+        {
+            string id = ProfileSectionsMapRecordingId;
+            string name = ProfileSectionsMapVesselName;
+            double t0 = baseUT + ProfileSectionsMapStartOffsetSeconds;
+            OrbitSegment[] c = ProfileSectionsMapConics(t0);
+            var b = new RecordingBuilder(name)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithRecordingGroup("Synthetic")
+                .WithLaunchIdentity("LaunchPad");
+
+            // Ascent: from the pad to the first parking conic's ground track at 80 km.
+            TrajectoryPoint top = ProfileSectionsMapConicPoint(c[0], t0 + ProfileSectionsMapAscentEnd);
+            double lat0 = -0.0972, lon0 = -74.5575;
+            // Ascent nodes (rel s, altitude m); the path between them is a smooth (Catmull-Rom)
+            // altitude with lat / lon linear in time, sampled every 5 s as a recorder samples.
+            double[] ts = { 0, 40, 80, 120, 150, ProfileSectionsMapAscentEnd };
+            double[] alts = { 77, 8000, 25000, 45000, 70000, 80000 };
+            double dLon = TrajectoryMath.BoundaryFrame.WrapLongitudeDeg(top.longitude - lon0);
+            Func<double, double> altAt = t =>
+            {
+                double tc = System.Math.Max(0.0, System.Math.Min(ProfileSectionsMapAscentEnd, t));
+                int k = 0;
+                while (k < ts.Length - 2 && tc > ts[k + 1]) k++;
+                double h = ts[k + 1] - ts[k], u = (tc - ts[k]) / h;
+                double m0 = k == 0 ? (alts[1] - alts[0]) / (ts[1] - ts[0])
+                    : (alts[k + 1] - alts[k - 1]) / (ts[k + 1] - ts[k - 1]);
+                double m1 = k + 2 >= ts.Length ? (alts[k + 1] - alts[k]) / h
+                    : (alts[k + 2] - alts[k]) / (ts[k + 2] - ts[k]);
+                double u2 = u * u, u3 = u2 * u;
+                return (2 * u3 - 3 * u2 + 1) * alts[k] + (u3 - 2 * u2 + u) * h * m0
+                    + (-2 * u3 + 3 * u2) * alts[k + 1] + (u3 - u2) * h * m1;
+            };
+            Func<double, Vector3d> ascentAt = t =>
+            {
+                double tc = System.Math.Max(0.0, System.Math.Min(ProfileSectionsMapAscentEnd, t));
+                double ff = tc / ProfileSectionsMapAscentEnd;
+                return ProfileSectionsMapInertialPosition(lat0 + (top.latitude - lat0) * ff, lon0 + dLon * ff,
+                    altAt(tc), ProfileSectionsMapKerbin, t0 + t);
+            };
+            var sections = new List<TrackSection>();
+            var atmo = new List<TrajectoryPoint>();
+            var exo = new List<TrajectoryPoint>();
+            for (double rel = 0; rel <= ProfileSectionsMapAscentEnd + 1e-6; rel += 5.0)
+            {
+                double f = rel / ProfileSectionsMapAscentEnd;
+                double lo = System.Math.Max(0.0, rel - 0.5), hi = System.Math.Min(ProfileSectionsMapAscentEnd, rel + 0.5);
+                Vector3d pLo = ascentAt(lo), pHi = ascentAt(hi);
+                var p = new TrajectoryPoint
+                {
+                    ut = t0 + rel, latitude = lat0 + (top.latitude - lat0) * f,
+                    longitude = lon0 + dLon * f,
+                    altitude = altAt(rel), bodyName = "Kerbin", rotation = Quaternion.identity,
+                    velocity = ProfileSectionsMapRecordedVelocity(new Vector3d(
+                        (pHi.x - pLo.x) / (hi - lo), (pHi.y - pLo.y) / (hi - lo), (pHi.z - pLo.z) / (hi - lo))),
+                };
+                if (rel <= 150) atmo.Add(p);
+                if (rel >= 150) exo.Add(p);
+            }
+            b.AddPartEvent(t0 + 1, ProfileSectionsMapEnginePid, (int)PartEventType.EngineIgnited,
+                "liquidEngineMini.v2", 1f);
+            b.AddPartEvent(t0 + 150, ProfileSectionsMapEnginePid, (int)PartEventType.EngineShutdown,
+                "liquidEngineMini.v2", 0f);
+            sections.Add(ProfileSectionsMapSection(SegmentEnvironment.Atmospheric, atmo));
+            // Every split-rule version (1, 2 and 3 alike) cuts this ascent at the atmosphere exit
+            // (persisted phase change at 150 s) into a second row with a fresh id, so no stamped
+            // version keeps it one recording. The seam flag (read by the optimizer only, not by
+            // the Profile or the map) keeps the lane's tree one recording, as 7.3 asks, so its
+            // rec= pins name one id.
+            TrackSection coast = ProfileSectionsMapSection(SegmentEnvironment.ExoBallistic, exo);
+            coast.isBoundarySeam = true;
+            sections.Add(coast);
+
+            // Burns: points every 5 s blended from the conic before into the conic after, so the
+            // ends lie on the conics (the map draws a burn's interior samples as its leg).
+            AddProfileSectionsMapBurn(b, sections, c[0], c[0], t0 + ProfileSectionsMapAscentEnd, t0 + ProfileSectionsMapCircEnd);
+            AddProfileSectionsMapBurn(b, sections, c[0], c[1], t0 + ProfileSectionsMapPlaneStart, t0 + ProfileSectionsMapPlaneEnd);
+            AddProfileSectionsMapBurn(b, sections, c[1], c[2], t0 + ProfileSectionsMapTransferStart, t0 + ProfileSectionsMapTransferEnd);
+            AddProfileSectionsMapBurn(b, sections, c[3], c[4], t0 + ProfileSectionsMapCaptureStart, t0 + ProfileSectionsMapCaptureEnd);
+
+            // The conics as on-rails checkpoint sections; the flat points and orbit segments are
+            // rebuilt from the sections at load, as from a recorder's.
+            foreach (OrbitSegment s in c)
+            {
+                sections.Add(new TrackSection
+                {
+                    environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                    source = TrackSectionSource.Checkpoint, startUT = s.startUT, endUT = s.endUT,
+                    frames = new List<TrajectoryPoint>(), checkpoints = new List<OrbitSegment> { s },
+                    minAltitude = float.NaN, maxAltitude = float.NaN, sampleRateHz = 0.1f,
+                });
+            }
+            sections.Sort((x, y) => x.startUT.CompareTo(y.startUT));
+            foreach (TrackSection sec in sections)
+                b.AddTrackSection(sec);
+
+            OrbitSegment last = c[c.Length - 1];
+            b.AddSegmentEvent(SegmentEventType.ControllerChange, last.endUT, "frm3-keep-orbit-tail");
+            b.WithTerminalState((int)TerminalState.Orbiting);
+            b.WithTerminalOrbit("Mun", last.semiMajorAxis, last.eccentricity, last.inclination,
+                last.longitudeOfAscendingNode, last.argumentOfPeriapsis, last.meanAnomalyAtEpoch, last.epoch);
+
+            uint pid = ScenarioWriter.DeriveVesselPersistentId(id);
+            string guid = ScenarioWriter.DeriveVesselLaunchGuid(id);
+            for (int k = 0; k < 2; k++)
+            {
+                VesselSnapshotBuilder snap = VesselSnapshotBuilder.FlatProbeLander(name, pid: pid)
+                    .WithLaunchGuid(guid)
+                    .AsOrbiting(sma: last.semiMajorAxis, ecc: last.eccentricity, inc: last.inclination,
+                        lan: last.longitudeOfAscendingNode, argPe: last.argumentOfPeriapsis,
+                        mna: last.meanAnomalyAtEpoch, epoch: last.epoch, refBody: 2);
+                if (k == 0) b.WithGhostVisualSnapshot(snap);
+                else b.WithVesselSnapshot(snap);
+            }
+            return b;
+        }
+
+        private static TrackSection ProfileSectionsMapSection(SegmentEnvironment env, List<TrajectoryPoint> frames)
+        {
+            double lo = double.MaxValue, hi = double.MinValue;
+            foreach (TrajectoryPoint p in frames)
+            {
+                lo = System.Math.Min(lo, p.altitude);
+                hi = System.Math.Max(hi, p.altitude);
+            }
+            return new TrackSection
+            {
+                environment = env, referenceFrame = ReferenceFrame.Absolute, source = TrackSectionSource.Active,
+                startUT = frames[0].ut, endUT = frames[frames.Count - 1].ut, frames = frames,
+                checkpoints = new List<OrbitSegment>(), minAltitude = (float)lo, maxAltitude = (float)hi,
+                sampleRateHz = 1f,
+            };
+        }
+
+        private static void AddProfileSectionsMapBurn(RecordingBuilder b, List<TrackSection> sections,
+            OrbitSegment before, OrbitSegment after, double startUT, double endUT)
+        {
+            var frames = new List<TrajectoryPoint>();
+            for (double ut = startUT; ut <= endUT + 1e-6; ut += 5.0)
+            {
+                double f = (ut - startUT) / (endUT - startUT);
+                frames.Add(ProfileSectionsMapBlendPoint(before, after, System.Math.Min(ut, endUT), f, endUT - startUT));
+            }
+            sections.Add(ProfileSectionsMapSection(SegmentEnvironment.ExoPropulsive, frames));
+            b.AddPartEvent(startUT, ProfileSectionsMapEnginePid, (int)PartEventType.EngineIgnited,
+                "liquidEngineMini.v2", 1f);
+            b.AddPartEvent(endUT, ProfileSectionsMapEnginePid, (int)PartEventType.EngineShutdown,
+                "liquidEngineMini.v2", 0f);
+        }
+
+        /// <summary>The point <paramref name="f"/> of the way from <paramref name="before"/>'s
+        /// position to <paramref name="after"/>'s at <paramref name="ut"/> (stored frame, both on
+        /// one body), lowered to the body-fixed frame.</summary>
+        private static TrajectoryPoint ProfileSectionsMapBlendPoint(OrbitSegment before, OrbitSegment after, double ut, double f,
+            double duration)
+        {
+            TrajectoryMath.BoundaryFrame.BodyRotation body =
+                before.bodyName == "Mun" ? ProfileSectionsMapMun : ProfileSectionsMapKerbin;
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                before, body.GravParameter, out BallisticExtrapolator.TwoBodyOrbit a));
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                after, body.GravParameter, out BallisticExtrapolator.TwoBodyOrbit z));
+            a.GetStateAtUT(ut, out Vector3d pa, out Vector3d va);
+            z.GetStateAtUT(ut, out Vector3d pz, out Vector3d vz);
+            var rel = new Vector3d(pa.x + (pz.x - pa.x) * f, pa.y + (pz.y - pa.y) * f, pa.z + (pz.z - pa.z) * f);
+            // d/dt of the blend: the blended velocities plus the blend's own sweep from one
+            // conic's position to the other's.
+            double df = 1.0 / duration;
+            var vel = new Vector3d(
+                va.x + (vz.x - va.x) * f + (pz.x - pa.x) * df,
+                va.y + (vz.y - va.y) * f + (pz.y - pa.y) * df,
+                va.z + (vz.z - va.z) * f + (pz.z - pa.z) * df);
+            Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
+                rel, body, ut, out double lat, out double lon, out double alt));
+            return new TrajectoryPoint
+            {
+                ut = ut, latitude = lat, longitude = lon, altitude = alt, bodyName = before.bodyName,
+                rotation = Quaternion.identity, velocity = ProfileSectionsMapRecordedVelocity(vel),
+            };
+        }
+
+        // The Profile reads the preset into the groups FRM-3's marks assume (7.3): the real
+        // analyzer and the map's group build over the loaded recording (checkpoint sections
+        // bridged as at load), not over a hand-built line, and the version-1 split rules leave it
+        // one recording (no candidate), so the lane's injected tree is the line the cell reads.
+        [Fact]
+        public void ProfileSectionsMap_ProfileReadsTheIntendedSections()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            try
+            {
+                Recording rec = LoadedProfileSectionsMap(out double t0);
+                Assert.Empty(RecordingOptimizer.FindSplitCandidatesForOptimizer(new List<Recording> { rec }));
+
+                PhasePlan plan = MissionPhaseAnalyzerTests.Analyze(rec);
+                RecordingSectionLine line = RecordingSections.LineOfPlan(rec.RecordingId, plan, "Kerbin", new[] { rec });
+                MapLineGroup[] g = MapLineGroups.Build(line, RecordingOptimizer.StockBodyFacts, out string why);
+                Assert.True(why == null, why + " " + MissionPhaseAnalyzerTests.Trace(plan));
+                var got = new List<string>();
+                foreach (MapLineGroup x in g)
+                    got.Add(string.Format(CultureInfo.InvariantCulture, "{0} {1} {2:F1} {3:F1}",
+                        x.Rule, x.Body, x.StartUT - t0, x.EndUT - t0));
+                string all = string.Join(" | ", got) + " :: " + MissionPhaseAnalyzerTests.Trace(plan);
+                Assert.True(got.Count == 6, all);
+                Assert.Equal("Launch Kerbin 0.0 " + ProfileSectionsMapCircEnd.ToString("F1", CultureInfo.InvariantCulture), got[0]);
+                Assert.True(got[1] == "Orbit Kerbin 210.0 2530.0", all);
+                Assert.True(got[2] == "Orbit Kerbin 2530.0 3730.0", all);
+                Assert.True(got[3] == "Transfer Kerbin 3730.0 16697.1", all);
+                Assert.True(got[4] == "Transfer Mun 16697.1 21720.4", all);
+                Assert.True(got[5] == "Orbit Mun 21720.4 27720.4", all);
+                Assert.True(g[1].HasStayElements && g[2].HasStayElements && g[5].HasStayElements, all);
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        // The placement (above): the transfer conic ends inside the Mun's sphere of influence at
+        // the stock Mun's position, and the hyperbola starts there, so the icon does not jump at
+        // the SOI change; every burn's points lie on the conics either side.
+        [Fact]
+        public void ProfileSectionsMap_ConicsMeetAtTheSoiChange()
+        {
+            double t0 = 21.16 + ProfileSectionsMapStartOffsetSeconds;
+            OrbitSegment[] c = ProfileSectionsMapConics(t0);
+            double ut = t0 + ProfileSectionsMapSoiEntrySeconds;
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                c[2], ProfileSectionsMapKerbin.GravParameter, out BallisticExtrapolator.TwoBodyOrbit transfer));
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                c[3], ProfileSectionsMapMun.GravParameter, out BallisticExtrapolator.TwoBodyOrbit hyperbola));
+            var mun = new OrbitSegment
+            {
+                bodyName = "Kerbin", semiMajorAxis = 12000000.0, eccentricity = 0.0, meanAnomalyAtEpoch = 1.7,
+                epoch = 0.0, startUT = 0.0, endUT = 1e9,
+            };
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                mun, ProfileSectionsMapKerbin.GravParameter, out BallisticExtrapolator.TwoBodyOrbit munOrbit));
+            Vector3d ship = transfer.GetPositionAtUT(ut);
+            Vector3d munAt = munOrbit.GetPositionAtUT(ut);
+            Vector3d rel = hyperbola.GetPositionAtUT(ut);
+            Vector3d fromMun = new Vector3d(ship.x - munAt.x, ship.y - munAt.y, ship.z - munAt.z);
+            double soi = System.Math.Sqrt(fromMun.x * fromMun.x + fromMun.y * fromMun.y + fromMun.z * fromMun.z);
+            Assert.InRange(soi, 2429559.1 - 5000.0, 2429559.1 + 5000.0);
+            double gap = System.Math.Sqrt((fromMun.x - rel.x) * (fromMun.x - rel.x)
+                + (fromMun.y - rel.y) * (fromMun.y - rel.y) + (fromMun.z - rel.z) * (fromMun.z - rel.z));
+            Assert.True(gap < 20000.0, "gap=" + gap.ToString("F0", CultureInfo.InvariantCulture));
+            // The hyperbola's periapsis is above the Mun's surface and the capture sits on it.
+            Assert.InRange(c[3].semiMajorAxis * (1.0 - c[3].eccentricity), 300000.0, 400000.0);
+            Assert.Equal(ProfileSectionsMapMunPeriapsisSeconds,
+                (ProfileSectionsMapCaptureStart + ProfileSectionsMapCaptureEnd) / 2.0, 6);
+        }
+
+        // catches (FRM-3 run 2026-12-05_0215): a preset point with no velocity. The map vessel's
+        // reseed reads the recorded velocity of the points the ghost is between; a zero one gave
+        // stock a NaN orbit, stock removed the OrbitDriver, and the ghost lost its map line for
+        // the session. Every point carries a velocity the reseed's own pair fit
+        // (RecordedTailVelocityResolver, the frame and yaw a recorder does not store) accepts.
+        [Fact]
+        public void ProfileSectionsMap_EveryPointCarriesARecordedVelocity()
+        {
+            Recording rec = LoadedProfileSectionsMap(out _);
+            int pairs = 0;
+            Assert.True(rec.Points.Count > 20);
+            for (int i = 0; i < rec.Points.Count; i++)
+            {
+                TrajectoryPoint p = rec.Points[i];
+                Vector3 v = p.velocity;
+                Assert.True(!float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z)
+                    && !float.IsInfinity(v.x) && !float.IsInfinity(v.y) && !float.IsInfinity(v.z),
+                    "non-finite velocity at ut=" + p.ut.ToString("R", CultureInfo.InvariantCulture));
+                double speed = System.Math.Sqrt((double)v.x * v.x + (double)v.y * v.y + (double)v.z * v.z);
+                Assert.True(speed > 1.0, "no velocity at ut=" + p.ut.ToString("R", CultureInfo.InvariantCulture));
+                if (i == 0) continue;
+                TrajectoryPoint q = rec.Points[i - 1];
+                // A section boundary repeats its sample (no gap); a pair across a gap the
+                // reseed does not pair is not read either.
+                if (q.bodyName != p.bodyName || p.ut - q.ut < RecordedTailVelocityResolver.MinPairGapSeconds
+                    || p.ut - q.ut > RecordedTailVelocityResolver.MaxPairGapSeconds) continue;
+                TrajectoryMath.BoundaryFrame.BodyRotation body =
+                    p.bodyName == "Mun" ? ProfileSectionsMapMun : ProfileSectionsMapKerbin;
+                Assert.True(RecordedTailVelocityResolver.TryResolve(
+                    YUp(TrajectoryMath.BoundaryFrame.BodyFixedCartesian(q.latitude, q.longitude, q.altitude, body.Radius)),
+                    q.ut, new Vector3d(q.velocity.x, q.velocity.y, q.velocity.z),
+                    YUp(TrajectoryMath.BoundaryFrame.BodyFixedCartesian(p.latitude, p.longitude, p.altitude, body.Radius)),
+                    p.ut, new Vector3d(p.velocity.x, p.velocity.y, p.velocity.z),
+                    body.RotationPeriod, false, out RecordedTailVelocityResolution res),
+                    "pair at ut=" + p.ut.ToString("R", CultureInfo.InvariantCulture) + " declined: " + res.DeclineReason
+                    + " residual=" + res.Residual.ToString("R", CultureInfo.InvariantCulture));
+                Assert.False(res.SampleWasRotatingFrame);
+                pairs++;
+            }
+            Assert.True(pairs >= 20, "pairs=" + pairs);
+        }
+
+        private static Vector3d YUp(Vector3d zUp) => new Vector3d(zUp.x, zUp.z, zUp.y);
+
+        internal static Recording LoadedProfileSectionsMapForTests(out double t0) => LoadedProfileSectionsMap(out t0);
+
+        private static Recording LoadedProfileSectionsMap(out double t0)
+        {
+            const double saveUT = 21.16;
+            t0 = saveUT + ProfileSectionsMapStartOffsetSeconds;
+            Recording rec = MaterializeSpawnSafetyRecording(
+                ProfileSectionsMapRecording(saveUT), ProfileSectionsMapRecordingId);
+            Assert.False(rec.LoopPlayback);
+            OrbitSegmentCheckpointBridge.EnsureCheckpointSectionsForTopLevelOrbitSegments(rec, markDirty: false);
+            double endBefore = rec.EndUT;
+            Assert.False(RecordingOptimizer.TrimBoringTail(rec, new List<Recording> { rec }));
+            Assert.Equal(endBefore, rec.EndUT, 6);
+            Assert.Equal(5, rec.OrbitSegments.Count);
+            return rec;
+        }
+
+        /// <summary>
+        /// Injects the <c>profile-sections-map</c> preset behind
+        /// <c>FRM-3-map-lines-by-section</c>: <see cref="ProfileSectionsMapRecording"/> as one
+        /// committed single-recording tree, no RewindPoint sidecar. The clock is read off the
+        /// target save (<c>gloops-airshow</c>, UT 21.16).
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("profile-sections-map-fixture")]
+        public void InjectProfileSectionsMap()
+        {
+            InjectSingleSubjectPreset("profile-sections-map-fixture",
+                (writer, baseUT) => writer.AddRecordingAsTree(ProfileSectionsMapRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + ProfileSectionsMapVesselName, content);
+                    Assert.Contains(ProfileSectionsMapRecordingId, content);
+                });
+        }
+
+        // ----- measured-stay-map: a Kerbin parking orbit flown as physics points only -----
+        //
+        // The subject of FRM-4-measured-stay-ellipse (design-map-lines-by-section.md 3.5, todo
+        // MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT). ONE committed, NON-looped single-recording tree
+        // opening MeasuredStayMapStartOffsetSeconds after the host save's clock (FRM-3's host,
+        // gloops-airshow, UT 21.16): FRM-3's ascent shape (flat points and two sections, the last
+        // point on the parking orbit), a circularization burn, then the Kerbin parking orbit
+        // (100 x 120 km, inclined 25 deg) flown for 1,500 s as an ExoBallistic Absolute PHYSICS
+        // section only, a point every 5 s at the exact Kepler position (body-fixed at the point's
+        // own instant, the recorder's Absolute frame) with the velocity the recorder writes, and
+        // NO orbit segment or on-rails checkpoint over it; a periapsis burn raising the apoapsis
+        // to 400 km; and the raised orbit as an on-rails checkpoint to the end, Orbiting. The
+        // Profile has no stored elements for the stay, so it measures them (the two-position
+        // solve, MeasuredOrbit) and the stay's map group starts on a measured-only orbit: the
+        // case the map's measured stay ellipse (MeasuredOrbitStoredFrame) draws and no other
+        // lane has. Every burn is an ExoPropulsive section sampled every 5 s with an engine
+        // ignition and shutdown on the snapshot's Spark (pid 101111).
+        //
+        // The raise burn is centred on the parking orbit's periapsis and the raised orbit shares
+        // that periapsis passage, so the burn's points move smoothly from one conic to the other.
+        // The cell MeasuredStayMap_ProfileReadsAMeasuredOnlyStay reads the groups the lane
+        // assumes; MissionProfileSectionsMapTests.MeasuredStay_Frm4Preset_MarkReadings the lane's
+        // stay ellipse.
+
+        internal const string MeasuredStayMapVesselName = "FRM Measured Stay";
+        internal const string MeasuredStayMapRecordingId = "frm-measured-stay";
+        internal const double MeasuredStayMapStartOffsetSeconds = 60.0;
+        // Section boundaries, seconds after the recording's start.
+        internal const double MeasuredStayMapAscentEnd = 180.0;
+        internal const double MeasuredStayMapCircEnd = 210.0;
+        internal const double MeasuredStayMapRaiseStart = 1710.0;
+        internal const double MeasuredStayMapRaiseEnd = 1740.0;
+        internal const double MeasuredStayMapEnd = 4740.0;
+        internal const double MeasuredStayMapParkingPeriapsis = 700000.0;
+        internal const double MeasuredStayMapParkingApoapsis = 720000.0;
+        internal const double MeasuredStayMapRaisedApoapsis = 1000000.0;
+        internal const double MeasuredStayMapInclination = 25.0;
+        internal const double MeasuredStayMapLan = 40.0;
+        internal const double MeasuredStayMapArgPe = 30.0;
+        internal const double MeasuredStayMapPointSpacingSeconds = 5.0;
+
+        /// <summary>The preset's two conics (absolute UTs from <paramref name="t0"/>, the
+        /// recording's start): [0] the parking orbit (the TRUTH the stay's points are sampled
+        /// from, never stored in the recording), [1] the raised orbit (stored, on rails). Both
+        /// pass periapsis at the raise burn's middle.</summary>
+        internal static OrbitSegment[] MeasuredStayMapConics(double t0)
+        {
+            double mu = ProfileSectionsMapKerbin.GravParameter;
+            double periapsisUT = t0 + 0.5 * (MeasuredStayMapRaiseStart + MeasuredStayMapRaiseEnd);
+            double a0 = 0.5 * (MeasuredStayMapParkingPeriapsis + MeasuredStayMapParkingApoapsis);
+            double e0 = (MeasuredStayMapParkingApoapsis - MeasuredStayMapParkingPeriapsis)
+                / (MeasuredStayMapParkingApoapsis + MeasuredStayMapParkingPeriapsis);
+            double a1 = 0.5 * (MeasuredStayMapParkingPeriapsis + MeasuredStayMapRaisedApoapsis);
+            double e1 = (MeasuredStayMapRaisedApoapsis - MeasuredStayMapParkingPeriapsis)
+                / (MeasuredStayMapRaisedApoapsis + MeasuredStayMapParkingPeriapsis);
+            double n0 = Math.Sqrt(mu / (a0 * a0 * a0));
+            double epoch0 = t0 + MeasuredStayMapCircEnd;
+            double mna0 = (-n0 * (periapsisUT - epoch0)) % (2.0 * Math.PI);
+            if (mna0 < 0) mna0 += 2.0 * Math.PI;
+            return new[]
+            {
+                Conic(epoch0, t0 + MeasuredStayMapRaiseStart, "Kerbin", a0, e0,
+                    inc: MeasuredStayMapInclination, lan: MeasuredStayMapLan, argPe: MeasuredStayMapArgPe,
+                    mna: mna0, epoch: epoch0),
+                Conic(t0 + MeasuredStayMapRaiseEnd, t0 + MeasuredStayMapEnd, "Kerbin", a1, e1,
+                    inc: MeasuredStayMapInclination, lan: MeasuredStayMapLan, argPe: MeasuredStayMapArgPe,
+                    mna: 0.0, epoch: periapsisUT),
+            };
+        }
+
+        internal static RecordingBuilder MeasuredStayMapRecording(double baseUT)
+        {
+            string id = MeasuredStayMapRecordingId;
+            string name = MeasuredStayMapVesselName;
+            double t0 = baseUT + MeasuredStayMapStartOffsetSeconds;
+            OrbitSegment[] c = MeasuredStayMapConics(t0);
+            var b = new RecordingBuilder(name)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithRecordingGroup("Synthetic")
+                .WithLaunchIdentity("LaunchPad");
+            var sections = new List<TrackSection>();
+
+            // Ascent (FRM-3's shape): from the pad to the parking orbit's position at its end,
+            // altitude a smooth (Hermite) curve through the nodes, lat / lon linear in time,
+            // sampled every 5 s; the velocity is the motion's own (a central difference).
+            TrajectoryPoint top = ProfileSectionsMapConicPoint(c[0], t0 + MeasuredStayMapAscentEnd);
+            double lat0 = -0.0972, lon0 = -74.5575;
+            double[] ts = { 0, 40, 80, 120, 150, MeasuredStayMapAscentEnd };
+            double[] alts = { 77, 8000, 25000, 45000, 70000, top.altitude };
+            double dLon = TrajectoryMath.BoundaryFrame.WrapLongitudeDeg(top.longitude - lon0);
+            Func<double, double> altAt = t =>
+            {
+                double tc = Math.Max(0.0, Math.Min(MeasuredStayMapAscentEnd, t));
+                int k = 0;
+                while (k < ts.Length - 2 && tc > ts[k + 1]) k++;
+                double h = ts[k + 1] - ts[k], u = (tc - ts[k]) / h;
+                double m0 = k == 0 ? (alts[1] - alts[0]) / (ts[1] - ts[0])
+                    : (alts[k + 1] - alts[k - 1]) / (ts[k + 1] - ts[k - 1]);
+                double m1 = k + 2 >= ts.Length ? (alts[k + 1] - alts[k]) / h
+                    : (alts[k + 2] - alts[k]) / (ts[k + 2] - ts[k]);
+                double u2 = u * u, u3 = u2 * u;
+                return (2 * u3 - 3 * u2 + 1) * alts[k] + (u3 - 2 * u2 + u) * h * m0
+                    + (-2 * u3 + 3 * u2) * alts[k + 1] + (u3 - u2) * h * m1;
+            };
+            Func<double, Vector3d> ascentAt = t =>
+            {
+                double tc = Math.Max(0.0, Math.Min(MeasuredStayMapAscentEnd, t));
+                double ff = tc / MeasuredStayMapAscentEnd;
+                return ProfileSectionsMapInertialPosition(lat0 + (top.latitude - lat0) * ff, lon0 + dLon * ff,
+                    altAt(tc), ProfileSectionsMapKerbin, t0 + t);
+            };
+            var atmo = new List<TrajectoryPoint>();
+            var exo = new List<TrajectoryPoint>();
+            for (double rel = 0; rel <= MeasuredStayMapAscentEnd + 1e-6; rel += 5.0)
+            {
+                double f = rel / MeasuredStayMapAscentEnd;
+                double lo = Math.Max(0.0, rel - 0.5), hi = Math.Min(MeasuredStayMapAscentEnd, rel + 0.5);
+                Vector3d pLo = ascentAt(lo), pHi = ascentAt(hi);
+                var p = new TrajectoryPoint
+                {
+                    ut = t0 + rel, latitude = lat0 + (top.latitude - lat0) * f,
+                    longitude = lon0 + dLon * f,
+                    altitude = altAt(rel), bodyName = "Kerbin", rotation = Quaternion.identity,
+                    velocity = ProfileSectionsMapRecordedVelocity(new Vector3d(
+                        (pHi.x - pLo.x) / (hi - lo), (pHi.y - pLo.y) / (hi - lo), (pHi.z - pLo.z) / (hi - lo))),
+                };
+                if (rel <= 150) atmo.Add(p);
+                if (rel >= 150) exo.Add(p);
+            }
+            b.AddPartEvent(t0 + 1, ProfileSectionsMapEnginePid, (int)PartEventType.EngineIgnited,
+                "liquidEngineMini.v2", 1f);
+            b.AddPartEvent(t0 + 150, ProfileSectionsMapEnginePid, (int)PartEventType.EngineShutdown,
+                "liquidEngineMini.v2", 0f);
+            sections.Add(ProfileSectionsMapSection(SegmentEnvironment.Atmospheric, atmo));
+            // The seam flag keeps the atmosphere exit from splitting the ascent into a second
+            // row (as in FRM-3's preset), so the lane's rec= pins name one id.
+            TrackSection coast = ProfileSectionsMapSection(SegmentEnvironment.ExoBallistic, exo);
+            coast.isBoundarySeam = true;
+            sections.Add(coast);
+
+            // Circularization: points on the parking orbit, the engine lit.
+            AddProfileSectionsMapBurn(b, sections, c[0], c[0], t0 + MeasuredStayMapAscentEnd, t0 + MeasuredStayMapCircEnd);
+
+            // THE STAY: physics points only, every 5 s on the parking orbit, no checkpoint.
+            var stay = new List<TrajectoryPoint>();
+            for (double ut = t0 + MeasuredStayMapCircEnd; ut <= t0 + MeasuredStayMapRaiseStart + 1e-6;
+                 ut += MeasuredStayMapPointSpacingSeconds)
+                stay.Add(ProfileSectionsMapConicPoint(c[0], Math.Min(ut, t0 + MeasuredStayMapRaiseStart)));
+            TrackSection staySection = ProfileSectionsMapSection(SegmentEnvironment.ExoBallistic, stay);
+            staySection.sampleRateHz = (float)(1.0 / MeasuredStayMapPointSpacingSeconds);
+            sections.Add(staySection);
+
+            // The raise burn at the periapsis, from the parking orbit onto the raised one.
+            AddProfileSectionsMapBurn(b, sections, c[0], c[1], t0 + MeasuredStayMapRaiseStart, t0 + MeasuredStayMapRaiseEnd);
+
+            // The raised orbit as an on-rails checkpoint section (stored elements).
+            OrbitSegment raised = c[1];
+            sections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                source = TrackSectionSource.Checkpoint, startUT = raised.startUT, endUT = raised.endUT,
+                frames = new List<TrajectoryPoint>(), checkpoints = new List<OrbitSegment> { raised },
+                minAltitude = float.NaN, maxAltitude = float.NaN, sampleRateHz = 0.1f,
+            });
+            sections.Sort((x, y) => x.startUT.CompareTo(y.startUT));
+            foreach (TrackSection sec in sections)
+                b.AddTrackSection(sec);
+
+            b.AddSegmentEvent(SegmentEventType.ControllerChange, raised.endUT, "frm4-keep-orbit-tail");
+            b.WithTerminalState((int)TerminalState.Orbiting);
+            b.WithTerminalOrbit("Kerbin", raised.semiMajorAxis, raised.eccentricity, raised.inclination,
+                raised.longitudeOfAscendingNode, raised.argumentOfPeriapsis, raised.meanAnomalyAtEpoch, raised.epoch);
+
+            uint pid = ScenarioWriter.DeriveVesselPersistentId(id);
+            string guid = ScenarioWriter.DeriveVesselLaunchGuid(id);
+            for (int k = 0; k < 2; k++)
+            {
+                VesselSnapshotBuilder snap = VesselSnapshotBuilder.FlatProbeLander(name, pid: pid)
+                    .WithLaunchGuid(guid)
+                    .AsOrbiting(sma: raised.semiMajorAxis, ecc: raised.eccentricity, inc: raised.inclination,
+                        lan: raised.longitudeOfAscendingNode, argPe: raised.argumentOfPeriapsis,
+                        mna: raised.meanAnomalyAtEpoch, epoch: raised.epoch, refBody: 1);
+                if (k == 0) b.WithGhostVisualSnapshot(snap);
+                else b.WithVesselSnapshot(snap);
+            }
+            return b;
+        }
+
+        // The Profile reads the preset as FRM-4 assumes (3.5): a Launch group, the parking stay as
+        // an Orbit group whose start orbit is MEASURED ONLY (no stored element anywhere in it,
+        // so the stay ellipse's third tier is the only one), closed by the raise, and the raised
+        // orbit; the version-1 split rules leave it one recording. The measured orbit is the
+        // truth conic's shape.
+        [Fact]
+        public void MeasuredStayMap_ProfileReadsAMeasuredOnlyStay()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            try
+            {
+                Recording rec = LoadedMeasuredStayMap(out double t0);
+                Assert.Empty(RecordingOptimizer.FindSplitCandidatesForOptimizer(new List<Recording> { rec }));
+
+                PhasePlan plan = MissionPhaseAnalyzerTests.Analyze(rec);
+                RecordingSectionLine line = RecordingSections.LineOfPlan(rec.RecordingId, plan, "Kerbin", new[] { rec });
+                MapLineGroup[] g = MapLineGroups.Build(line, RecordingOptimizer.StockBodyFacts, out string why);
+                Assert.True(why == null, why + " " + MissionPhaseAnalyzerTests.Trace(plan));
+                var got = new List<string>();
+                foreach (MapLineGroup x in g)
+                    got.Add(string.Format(CultureInfo.InvariantCulture, "{0} {1} {2:F1} {3:F1}",
+                        x.Rule, x.Body, x.StartUT - t0, x.EndUT - t0));
+                string all = string.Join(" | ", got) + " :: " + MissionPhaseAnalyzerTests.Trace(plan);
+                Assert.True(got.Count == 3, all);
+                Assert.True(got[0] == "Launch Kerbin 0.0 210.0", all);
+                Assert.True(got[1] == "Orbit Kerbin 210.0 1740.0", all);
+                Assert.True(got[2] == "Orbit Kerbin 1740.0 4740.0", all);
+
+                ProfileOrbit start = g[1].StartOrbit;
+                Assert.True(start.IsMeasuredOnly, all);
+                Assert.False(start.HasElements, all);
+                Assert.Equal(ProfileEvidenceTier.Measured, start.Tier);
+                Assert.Equal(ProfileOrbitKind.InOrbit, start.Kind);
+                Assert.True(start.Measured.HasState, all);
+                OrbitSegment truth = MeasuredStayMapConics(t0)[0];
+                Assert.True(Math.Abs(start.Measured.SemiMajorAxis - truth.semiMajorAxis) <= 1e-4 * truth.semiMajorAxis,
+                    "sma " + start.Measured.SemiMajorAxis.ToString("R", CultureInfo.InvariantCulture));
+                Assert.True(Math.Abs(start.Measured.Eccentricity - truth.eccentricity) <= 1e-4,
+                    "ecc " + start.Measured.Eccentricity.ToString("R", CultureInfo.InvariantCulture));
+                Assert.True(Math.Abs(start.Measured.InclinationDeg - truth.inclination) <= 1e-3,
+                    "inc " + start.Measured.InclinationDeg.ToString("R", CultureInfo.InvariantCulture));
+                // The raised orbit is the only stored element of the recording.
+                Assert.Single(rec.OrbitSegments);
+                Assert.True(rec.OrbitSegments[0].startUT >= t0 + MeasuredStayMapRaiseEnd - 1e-6);
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        // The map presence seeds a ghost map orbit from the recorded velocity of the points the
+        // ghost is between (todo GHOST-MAP-RESEED-FROM-ZERO-VELOCITY): every point of this
+        // preset carries one the reseed's own pair fit accepts, the stay's included.
+        [Fact]
+        public void MeasuredStayMap_EveryPointCarriesARecordedVelocity()
+        {
+            Recording rec = LoadedMeasuredStayMap(out double t0);
+            int pairs = 0, stayPairs = 0;
+            Assert.True(rec.Points.Count > 300);
+            for (int i = 0; i < rec.Points.Count; i++)
+            {
+                TrajectoryPoint p = rec.Points[i];
+                Vector3 v = p.velocity;
+                double speed = Math.Sqrt((double)v.x * v.x + (double)v.y * v.y + (double)v.z * v.z);
+                Assert.True(!double.IsNaN(speed) && !double.IsInfinity(speed) && speed > 1.0,
+                    "no velocity at ut=" + p.ut.ToString("R", CultureInfo.InvariantCulture));
+                if (i == 0) continue;
+                TrajectoryPoint q = rec.Points[i - 1];
+                if (p.ut - q.ut < RecordedTailVelocityResolver.MinPairGapSeconds
+                    || p.ut - q.ut > RecordedTailVelocityResolver.MaxPairGapSeconds) continue;
+                TrajectoryMath.BoundaryFrame.BodyRotation body = ProfileSectionsMapKerbin;
+                Assert.True(RecordedTailVelocityResolver.TryResolve(
+                    YUp(TrajectoryMath.BoundaryFrame.BodyFixedCartesian(q.latitude, q.longitude, q.altitude, body.Radius)),
+                    q.ut, new Vector3d(q.velocity.x, q.velocity.y, q.velocity.z),
+                    YUp(TrajectoryMath.BoundaryFrame.BodyFixedCartesian(p.latitude, p.longitude, p.altitude, body.Radius)),
+                    p.ut, new Vector3d(p.velocity.x, p.velocity.y, p.velocity.z),
+                    body.RotationPeriod, false, out RecordedTailVelocityResolution res),
+                    "pair at ut=" + p.ut.ToString("R", CultureInfo.InvariantCulture) + " declined: " + res.DeclineReason);
+                Assert.False(res.SampleWasRotatingFrame);
+                pairs++;
+                if (q.ut > t0 + MeasuredStayMapCircEnd && p.ut < t0 + MeasuredStayMapRaiseStart) stayPairs++;
+            }
+            Assert.True(stayPairs >= 250, "stay pairs=" + stayPairs + " pairs=" + pairs);
+        }
+
+        internal static Recording LoadedMeasuredStayMapForTests(out double t0) => LoadedMeasuredStayMap(out t0);
+
+        private static Recording LoadedMeasuredStayMap(out double t0)
+        {
+            const double saveUT = 21.16;
+            t0 = saveUT + MeasuredStayMapStartOffsetSeconds;
+            Recording rec = MaterializeSpawnSafetyRecording(
+                MeasuredStayMapRecording(saveUT), MeasuredStayMapRecordingId);
+            Assert.False(rec.LoopPlayback);
+            OrbitSegmentCheckpointBridge.EnsureCheckpointSectionsForTopLevelOrbitSegments(rec, markDirty: false);
+            double endBefore = rec.EndUT;
+            Assert.False(RecordingOptimizer.TrimBoringTail(rec, new List<Recording> { rec }));
+            Assert.Equal(endBefore, rec.EndUT, 6);
+            return rec;
+        }
+
+        /// <summary>
+        /// Injects the <c>measured-stay-map</c> preset behind
+        /// <c>FRM-4-measured-stay-ellipse</c>: <see cref="MeasuredStayMapRecording"/> as one
+        /// committed single-recording tree, no RewindPoint sidecar. The clock is read off the
+        /// target save (<c>gloops-airshow</c>, UT 21.16).
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("measured-stay-map-fixture")]
+        public void InjectMeasuredStayMap()
+        {
+            InjectSingleSubjectPreset("measured-stay-map-fixture",
+                (writer, baseUT) => writer.AddRecordingAsTree(MeasuredStayMapRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + MeasuredStayMapVesselName, content);
+                    Assert.Contains(MeasuredStayMapRecordingId, content);
                 });
         }
 
@@ -9229,6 +10566,259 @@ namespace Parsek.Tests
                     Assert.Contains("vesselName = " + GhostCommNetTimelineDeployName, content);
                     Assert.Contains("vesselName = " + GhostCommNetTimelineDoomedName, content);
                     Assert.Contains("vesselName = " + GhostCommNetTimelineHeldName, content);
+                });
+        }
+
+        // ----- placed-part-hold (PLH-1): a placed part's ghost stands from its placement -----
+        //
+        // The subject of lane PLH-1 (todo PLACED-PART-GHOST-LATE-START), on gloops-airshow (pad
+        // vessel, sandbox, save UT 21.16). ONE committed tree in the shape the 2026-12-11 Minmus 9
+        // members have: an EVA kerbal (Bob, Available in the host's roster) whose recording places
+        // a DeployedSeismicSensor, joined by a GroundPartPlaced branch point at the placement. The
+        // member's recording STARTS at the placement (ExplicitStartUT) but its first sample comes
+        // 120 s later, in a SurfaceStationary Absolute section, so its ghost activation start is
+        // that first sample. Both rows are stamped split rule version 4 (organized, as every
+        // current commit leaves them), so the load pass neither merges, cuts nor trims them, and
+        // both end Landed an hour out, past the lane. The part stands about 117 m north of the
+        // pad, outside the 50 m launch-site circle, so the launch-site ghost rule never hides it.
+        //   plh1-kerbal  "Bob Kerman"          EVA, save + 30 s walking to the site, places the
+        //                                       part at save + 60 s, stands beside it to the end;
+        //   plh1-part    "PLH Seismic Sensor"  ExplicitStartUT = save + 60 s (the placement, with
+        //                                       its InventoryPartPlaced event), first sample at
+        //                                       save + 180 s, standing to save + 3600 s.
+
+        internal const double PlacedPartHoldSaveUT = 21.159999999999638;
+        internal const string PlacedPartHoldKerbalRecordingId = "plh1-kerbal";
+        internal const string PlacedPartHoldPartRecordingId = "plh1-part";
+        internal const string PlacedPartHoldBranchPointId = "plh1-placed";
+        internal const string PlacedPartHoldKerbalName = "Bob Kerman";
+        internal const string PlacedPartHoldPartVesselName = "PLH Seismic Sensor";
+        internal const string PlacedPartHoldPartName = "DeployedSeismicSensor";
+        internal const uint PlacedPartHoldKerbalPid = 71000901u;
+        internal const uint PlacedPartHoldPartVesselPid = 71000902u;
+        /// <summary>The placed part is part index 0 of its snapshot (100000 + 0 * 1111).</summary>
+        internal const uint PlacedPartHoldPartPid = 100000u;
+        internal const double PlacedPartHoldKerbalStartOffsetSeconds = 30.0;
+        internal const double PlacedPartHoldPlacementOffsetSeconds = 60.0;
+        internal const double PlacedPartHoldFirstSampleOffsetSeconds = 180.0;
+        internal const double PlacedPartHoldEndOffsetSeconds = 3600.0;
+        internal const double PlacedPartHoldSiteLat = -0.0860;
+        internal const double PlacedPartHoldSiteLon = -74.557683401431589;
+        internal const double PlacedPartHoldSiteAlt = 70.0;
+        /// <summary>The kerbal's walk starts about 30 m south of the site, toward the pad.</summary>
+        internal const double PlacedPartHoldKerbalWalkStartLat = -0.0889;
+        /// <summary>PLH-1's in-gap WarpToUT target (the spec literal): past the placement, before the first sample.</summary>
+        internal const double PlacedPartHoldGapWarpTargetUT = 140.0;
+        /// <summary>PLH-1's second WarpToUT target (the spec literal): past the first sample.</summary>
+        internal const double PlacedPartHoldAfterWarpTargetUT = 240.0;
+
+        /// <summary>The kerbal, the placed part and their GroundPartPlaced branch point.</summary>
+        internal static (RecordingBuilder[] builders, BranchPoint[] branchPoints) PlacedPartHoldPreset(double baseUT)
+        {
+            double kerbalStart = baseUT + PlacedPartHoldKerbalStartOffsetSeconds;
+            double placed = baseUT + PlacedPartHoldPlacementOffsetSeconds;
+            double firstSample = baseUT + PlacedPartHoldFirstSampleOffsetSeconds;
+            double end = baseUT + PlacedPartHoldEndOffsetSeconds;
+            const double besideSiteLat = PlacedPartHoldSiteLat - 0.0002;
+
+            var kerbal = new RecordingBuilder(PlacedPartHoldKerbalName)
+                .WithRecordingId(PlacedPartHoldKerbalRecordingId)
+                .WithVesselPersistentId(PlacedPartHoldKerbalPid)
+                .WithEvaCrewName(PlacedPartHoldKerbalName)
+                .WithSplitRuleVersion(SplitRuleV4.Version)
+                .WithDefaultRotation(KscRotX, KscRotY, KscRotZ, KscRotW);
+            kerbal.AddPoint(kerbalStart, PlacedPartHoldKerbalWalkStartLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt);
+            kerbal.AddPoint(kerbalStart + 15.0, 0.5 * (PlacedPartHoldKerbalWalkStartLat + besideSiteLat),
+                PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt);
+            kerbal.AddPoint(placed, besideSiteLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt);
+            kerbal.AddPoint(end, besideSiteLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt);
+            kerbal.WithTerminalState((int)TerminalState.Landed);
+            kerbal.WithGhostVisualSnapshot(VesselSnapshotBuilder.EvaKerbal(PlacedPartHoldKerbalName, PlacedPartHoldKerbalPid)
+                .AsLanded(PlacedPartHoldKerbalWalkStartLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt));
+            kerbal.WithVesselSnapshot(VesselSnapshotBuilder.EvaKerbal(PlacedPartHoldKerbalName, PlacedPartHoldKerbalPid)
+                .AsLanded(besideSiteLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt));
+
+            var part = new RecordingBuilder(PlacedPartHoldPartVesselName)
+                .WithRecordingId(PlacedPartHoldPartRecordingId)
+                .WithVesselPersistentId(PlacedPartHoldPartVesselPid)
+                .WithSplitRuleVersion(SplitRuleV4.Version)
+                .WithExplicitStartUT(placed)
+                .WithDefaultRotation(KscRotX, KscRotY, KscRotZ, KscRotW)
+                .AsPlacedGroundPart(PlacedPartHoldPartPid, PlacedPartHoldPartName, placed);
+            part.AddPoint(firstSample, PlacedPartHoldSiteLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt);
+            part.AddPoint(end, PlacedPartHoldSiteLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt);
+            part.AddTrackSection(
+                SegmentEnvironment.SurfaceStationary, ReferenceFrame.Absolute,
+                TrackSectionSource.Background, firstSample, end, sampleRateHz: 1.0f);
+            part.WithTerminalState((int)TerminalState.Landed);
+            part.WithTerrainHeightAtEnd(PlacedPartHoldSiteAlt - 0.5);
+            VesselSnapshotBuilder PartSnapshot() => new VesselSnapshotBuilder()
+                .WithName(PlacedPartHoldPartVesselName)
+                .WithPersistentId(PlacedPartHoldPartVesselPid)
+                .AddPart(PlacedPartHoldPartName)
+                .AsLanded(PlacedPartHoldSiteLat, PlacedPartHoldSiteLon, PlacedPartHoldSiteAlt);
+            part.WithGhostVisualSnapshot(PartSnapshot());
+            part.WithVesselSnapshot(PartSnapshot());
+
+            BranchPoint bp = ScenarioWriter.GroundPartPlacedBranch(
+                PlacedPartHoldBranchPointId, PlacedPartHoldKerbalRecordingId,
+                PlacedPartHoldPartRecordingId, placed);
+            return (new[] { kerbal, part }, new[] { bp });
+        }
+
+        /// <summary>
+        /// Injects ONLY <see cref="PlacedPartHoldPreset"/> (the <c>placed-part-hold</c> preset
+        /// behind <c>PLH-1-placed-part-hold-from-placement</c>): one committed two-recording tree,
+        /// no RewindPoint sidecar. The lane's warp targets are literals against gloops-airshow's
+        /// clock, so any other clock is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("placed-part-hold-fixture")]
+        public void InjectPlacedPartHold()
+        {
+            InjectSingleSubjectPreset("placed-part-hold-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - PlacedPartHoldSaveUT) < 1e-3,
+                        "placed-part-hold is clocked against gloops-airshow at UT "
+                        + PlacedPartHoldSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                        + "; the target save reads UT=" + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    var preset = PlacedPartHoldPreset(baseUT);
+                    writer.AddRecordingsAsTree(preset.builders, branchPoints: preset.branchPoints);
+                },
+                content =>
+                {
+                    Assert.Contains("vesselName = " + PlacedPartHoldPartVesselName, content);
+                    Assert.Contains("vesselName = " + PlacedPartHoldKerbalName, content);
+                    Assert.Contains("type = " + ((int)BranchPointType.GroundPartPlaced).ToString(CultureInfo.InvariantCulture), content);
+                });
+        }
+
+        // ----- placed-part-spawn (PLH-2): a placed part spawns on the ground, not 2 m up -----
+        //
+        // The subject of lane PLH-2 (todo PLACED-PART-SPAWN-FLOATS), on gloops-airshow (pad
+        // vessel, sandbox, save UT 21.16), PLH-1's site. ONE committed tree: an EVA kerbal (Bob)
+        // places a deployed science part (snapshot vessel type DeployedSciencePart) at save +
+        // 15 s, joined by a GroundPartPlaced branch point; the part's recording starts and has
+        // its first sample at the placement and ENDS Landed at save + 75 s, so the lane's warp
+        // crosses its end and the end spawn makes it a real vessel in flight. Its recorded
+        // altitude stands 0.15 m above the PQS terrain PLH-1's flight measured at the site
+        // (`TailLift ... curTerrain=63.3`): inside the old 2 m landed safety floor, which lifted
+        // it to terrain + 2 m (`Clamped altitude for LANDED spawn ... below-pqs-floor`); the fix
+        // seats it on the ground collider at that 0.15 m clearance (the stored
+        // TerrainHeightAtEnd is the same PQS value). The kerbal ends an hour out, so he
+        // never spawns during the lane; both rows are split rule version 4 (organized).
+        //   plh2-kerbal  "Bob Kerman"        EVA, save + 5 s walking to the site, places the part
+        //                                     at save + 15 s, stands beside it to save + 3600 s;
+        //   plh2-part    "PLH Spawn Sensor"  DeployedSeismicSensor, placement to save + 75 s.
+
+        internal const double PlacedPartSpawnSaveUT = PlacedPartHoldSaveUT;
+        internal const string PlacedPartSpawnKerbalRecordingId = "plh2-kerbal";
+        internal const string PlacedPartSpawnPartRecordingId = "plh2-part";
+        internal const string PlacedPartSpawnBranchPointId = "plh2-placed";
+        internal const string PlacedPartSpawnKerbalName = "Bob Kerman";
+        internal const string PlacedPartSpawnPartVesselName = "PLH Spawn Sensor";
+        internal const string PlacedPartSpawnPartName = "DeployedSeismicSensor";
+        internal const string PlacedPartSpawnVesselType = "DeployedSciencePart";
+        internal const uint PlacedPartSpawnKerbalPid = 71000911u;
+        internal const uint PlacedPartSpawnPartVesselPid = 71000912u;
+        /// <summary>The placed part is part index 0 of its snapshot (100000 + 0 * 1111).</summary>
+        internal const uint PlacedPartSpawnPartPid = 100000u;
+        internal const double PlacedPartSpawnKerbalStartOffsetSeconds = 5.0;
+        internal const double PlacedPartSpawnPlacementOffsetSeconds = 15.0;
+        internal const double PlacedPartSpawnPartEndOffsetSeconds = 75.0;
+        internal const double PlacedPartSpawnKerbalEndOffsetSeconds = 3600.0;
+        internal const double PlacedPartSpawnSiteLat = PlacedPartHoldSiteLat;
+        internal const double PlacedPartSpawnSiteLon = PlacedPartHoldSiteLon;
+        /// <summary>The site's PQS terrain altitude, as PLH-1's flight measured it (F1).</summary>
+        internal const double PlacedPartSpawnSitePqsTerrain = 63.3;
+        /// <summary>The part's recorded altitude: 0.15 m above the PQS terrain.</summary>
+        internal const double PlacedPartSpawnSiteAlt = 63.45;
+        /// <summary>The kerbal's walk starts about 30 m south of the site, toward the pad.</summary>
+        internal const double PlacedPartSpawnKerbalWalkStartLat = PlacedPartHoldKerbalWalkStartLat;
+        /// <summary>PLH-2's WarpToUT target (the spec literal): past the part's end.</summary>
+        internal const double PlacedPartSpawnWarpTargetUT = 130.0;
+
+        /// <summary>The kerbal, the placed part and their GroundPartPlaced branch point.</summary>
+        internal static (RecordingBuilder[] builders, BranchPoint[] branchPoints) PlacedPartSpawnPreset(double baseUT)
+        {
+            double kerbalStart = baseUT + PlacedPartSpawnKerbalStartOffsetSeconds;
+            double placed = baseUT + PlacedPartSpawnPlacementOffsetSeconds;
+            double partEnd = baseUT + PlacedPartSpawnPartEndOffsetSeconds;
+            double kerbalEnd = baseUT + PlacedPartSpawnKerbalEndOffsetSeconds;
+            const double besideSiteLat = PlacedPartSpawnSiteLat - 0.0002;
+            const double kerbalAlt = PlacedPartSpawnSiteAlt;
+
+            var kerbal = new RecordingBuilder(PlacedPartSpawnKerbalName)
+                .WithRecordingId(PlacedPartSpawnKerbalRecordingId)
+                .WithVesselPersistentId(PlacedPartSpawnKerbalPid)
+                .WithEvaCrewName(PlacedPartSpawnKerbalName)
+                .WithSplitRuleVersion(SplitRuleV4.Version)
+                .WithDefaultRotation(KscRotX, KscRotY, KscRotZ, KscRotW);
+            kerbal.AddPoint(kerbalStart, PlacedPartSpawnKerbalWalkStartLat, PlacedPartSpawnSiteLon, kerbalAlt);
+            kerbal.AddPoint(placed, besideSiteLat, PlacedPartSpawnSiteLon, kerbalAlt);
+            kerbal.AddPoint(kerbalEnd, besideSiteLat, PlacedPartSpawnSiteLon, kerbalAlt);
+            kerbal.WithTerminalState((int)TerminalState.Landed);
+            kerbal.WithTerrainHeightAtEnd(PlacedPartSpawnSitePqsTerrain);
+            kerbal.WithGhostVisualSnapshot(VesselSnapshotBuilder.EvaKerbal(PlacedPartSpawnKerbalName, PlacedPartSpawnKerbalPid)
+                .AsLanded(PlacedPartSpawnKerbalWalkStartLat, PlacedPartSpawnSiteLon, kerbalAlt));
+            kerbal.WithVesselSnapshot(VesselSnapshotBuilder.EvaKerbal(PlacedPartSpawnKerbalName, PlacedPartSpawnKerbalPid)
+                .AsLanded(besideSiteLat, PlacedPartSpawnSiteLon, kerbalAlt));
+
+            var part = new RecordingBuilder(PlacedPartSpawnPartVesselName)
+                .WithRecordingId(PlacedPartSpawnPartRecordingId)
+                .WithVesselPersistentId(PlacedPartSpawnPartVesselPid)
+                .WithSplitRuleVersion(SplitRuleV4.Version)
+                .WithExplicitStartUT(placed)
+                .WithDefaultRotation(KscRotX, KscRotY, KscRotZ, KscRotW)
+                .AsPlacedGroundPart(PlacedPartSpawnPartPid, PlacedPartSpawnPartName, placed);
+            part.AddPoint(placed, PlacedPartSpawnSiteLat, PlacedPartSpawnSiteLon, PlacedPartSpawnSiteAlt);
+            part.AddPoint(partEnd, PlacedPartSpawnSiteLat, PlacedPartSpawnSiteLon, PlacedPartSpawnSiteAlt);
+            part.AddTrackSection(
+                SegmentEnvironment.SurfaceStationary, ReferenceFrame.Absolute,
+                TrackSectionSource.Background, placed, partEnd, sampleRateHz: 1.0f);
+            part.WithTerminalState((int)TerminalState.Landed);
+            part.WithTerrainHeightAtEnd(PlacedPartSpawnSitePqsTerrain);
+            VesselSnapshotBuilder PartSnapshot() => new VesselSnapshotBuilder()
+                .WithName(PlacedPartSpawnPartVesselName)
+                .WithPersistentId(PlacedPartSpawnPartVesselPid)
+                .WithType(PlacedPartSpawnVesselType)
+                .AddPart(PlacedPartSpawnPartName)
+                .AsLanded(PlacedPartSpawnSiteLat, PlacedPartSpawnSiteLon, PlacedPartSpawnSiteAlt);
+            part.WithGhostVisualSnapshot(PartSnapshot());
+            part.WithVesselSnapshot(PartSnapshot());
+
+            BranchPoint bp = ScenarioWriter.GroundPartPlacedBranch(
+                PlacedPartSpawnBranchPointId, PlacedPartSpawnKerbalRecordingId,
+                PlacedPartSpawnPartRecordingId, placed);
+            return (new[] { kerbal, part }, new[] { bp });
+        }
+
+        /// <summary>
+        /// Injects ONLY <see cref="PlacedPartSpawnPreset"/> (the <c>placed-part-spawn</c> preset
+        /// behind <c>PLH-2-placed-part-spawns-on-ground</c>): one committed two-recording tree,
+        /// no RewindPoint sidecar. The lane's warp target is a literal against gloops-airshow's
+        /// clock, so any other clock is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("placed-part-spawn-fixture")]
+        public void InjectPlacedPartSpawn()
+        {
+            InjectSingleSubjectPreset("placed-part-spawn-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - PlacedPartSpawnSaveUT) < 1e-3,
+                        "placed-part-spawn is clocked against gloops-airshow at UT "
+                        + PlacedPartSpawnSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                        + "; the target save reads UT=" + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    var preset = PlacedPartSpawnPreset(baseUT);
+                    writer.AddRecordingsAsTree(preset.builders, branchPoints: preset.branchPoints);
+                },
+                content =>
+                {
+                    Assert.Contains("vesselName = " + PlacedPartSpawnPartVesselName, content);
+                    Assert.Contains("vesselName = " + PlacedPartSpawnKerbalName, content);
+                    Assert.Contains("type = " + ((int)BranchPointType.GroundPartPlaced).ToString(CultureInfo.InvariantCulture), content);
                 });
         }
 
@@ -10245,7 +11835,10 @@ namespace Parsek.Tests
                 RescanSubstituteLat, RescanSubstituteLon,
                 RescanSubstituteRoverCLat, RescanSubstituteRoverCLon, kerbinRadius);
             Assert.InRange(toA, 30.0, 60.0);
-            Assert.True(toA < Parsek.Logistics.RouteOrchestrator.SurfaceProximityRadiusMeters - 400.0);
+            // The 100 m radius (owner ruling 2026-12-13) still reaches the substitute at about
+            // 44 m, with at least 40 m to spare.
+            Assert.True(toA < Parsek.Logistics.RouteOrchestrator.SurfaceProximityRadiusMeters - 40.0,
+                "toA=" + toA.ToString("F1", CultureInfo.InvariantCulture));
             // C (the route's transport, excluded by the resolver anyway) stays far behind.
             Assert.True(toC > toA + 200.0, "toC=" + toC.ToString("F1", CultureInfo.InvariantCulture));
             // Clear of the KSC pad / runway retirement circles.
@@ -10266,7 +11859,7 @@ namespace Parsek.Tests
 
             Recording rec = MaterializeSpawnSafetyRecording(
                 RescanSubstituteRecording(), RescanSubstituteRecordingId);
-            Assert.True(ParsekKSC.IsKscStructurallyEligible(rec));
+            Assert.True(ParsekKSC.IsKscDrawEligible(rec));
             Assert.Equal(RescanSubstituteStartUT, rec.StartUT, 6);
             Assert.Equal(RescanSubstituteEndUT, rec.EndUT, 6);
             // The boot UT sits before the start (the replay-scope latch), and the window
@@ -10682,6 +12275,109 @@ namespace Parsek.Tests
                         + ChainTipDockKerbalXPid.ToString(CultureInfo.InvariantCulture), content);
                     Assert.Contains("vesselName = " + ChainTipDockCarrierName, content);
                     Assert.Contains(ChainTipDockTipRecordingId, content);
+                });
+        }
+
+        // ---------------------------------------------------------------------------------
+        // chain-born-later preset (CSB-1-chain-stand-in-waits-for-birth, todo
+        // CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN): chain-tip-dock's shape on the same host, with
+        // the claimed vessel BORN AFTER the save's clock, as a lander undocked mid-mission is
+        // after a rewind to the launch. ONE committed two-recording tree: a Destroyed root
+        // ended before the save (it plays nothing and claims nothing) and a PARENTLESS
+        // background recording of a vessel absent from the save (its own derived pid and
+        // launch guid) that starts 30 s after the save UT, fires an engine ignite / shutdown
+        // (the trigger) and coasts 120 s on the focused Kerbal X's orbit about 700 m ahead to
+        // an Orbiting end. So the walker claims it via BACKGROUND_EVENT with GhostStartUT =
+        // save + 30 and SpawnUT = save + 150, and the flight load is before the vessel exists.
+        // ---------------------------------------------------------------------------------
+
+        internal const string ChainBornLaterCarrierName = "CSB Carrier";
+        internal const string ChainBornLaterLanderName = "CSB Lander";
+        internal const string ChainBornLaterRootRecordingId = "csb-carrier-rec";
+        internal const string ChainBornLaterTipRecordingId = "csb-lander-rec";
+
+        /// <summary>Seconds after the save UT at which the claimed vessel comes into being.</summary>
+        internal const double ChainBornLaterBirthOffsetSeconds = 30.0;
+
+        /// <summary>Seconds of orbit tail after the birth; the chain's spawn UT is its end.</summary>
+        internal const double ChainBornLaterWindowSeconds = 120.0;
+
+        /// <summary>Mean-anomaly lead (radians) over the Kerbal X: about 700 m along track.</summary>
+        internal const double ChainBornLaterMnaLead = 1.0e-3;
+
+        internal static uint ChainBornLaterLanderPid =>
+            ScenarioWriter.DeriveVesselPersistentId(ChainBornLaterTipRecordingId);
+        internal static string ChainBornLaterLanderGuid =>
+            ScenarioWriter.DeriveVesselLaunchGuid(ChainBornLaterTipRecordingId);
+
+        internal static RecordingBuilder[] ChainBornLaterTree(double saveUT)
+        {
+            var carrier = new RecordingBuilder(ChainBornLaterCarrierName)
+                .WithRecordingId(ChainBornLaterRootRecordingId);
+            carrier.AddPoint(saveUT - 40.0, ChainTipDockKerbalXLat, ChainTipDockKerbalXLon, ChainTipDockKerbalXAlt);
+            carrier.AddPoint(saveUT - 20.0, ChainTipDockKerbalXLat, ChainTipDockKerbalXLon, ChainTipDockKerbalXAlt);
+            carrier.WithTerminalState((int)TerminalState.Destroyed);
+            carrier.WithVesselSnapshot(VesselSnapshotBuilder.ProbeShip(ChainBornLaterCarrierName, pid: 71000501));
+
+            double birthUT = saveUT + ChainBornLaterBirthOffsetSeconds;
+            double mna = ChainTipDockKerbalXMna + ChainBornLaterMnaLead;
+            var lander = new RecordingBuilder(ChainBornLaterLanderName)
+                .WithRecordingId(ChainBornLaterTipRecordingId)
+                .WithVesselPersistentId(ChainBornLaterLanderPid)
+                .WithRecordedVesselGuid(ChainBornLaterLanderGuid);
+            lander.AddPoint(birthUT, ChainTipDockKerbalXLat, ChainTipDockKerbalXLon, ChainTipDockKerbalXAlt);
+            lander.AddPartEvent(birthUT + 2.0, ChainTipDockEnginePartPid, (int)PartEventType.EngineIgnited,
+                "liquidEngineMini.v2", value: 1f);
+            lander.AddPartEvent(birthUT + 4.0, ChainTipDockEnginePartPid, (int)PartEventType.EngineShutdown,
+                "liquidEngineMini.v2");
+            lander.AddOrbitSegment(birthUT, birthUT + ChainBornLaterWindowSeconds,
+                inc: ChainTipDockKerbalXInc, ecc: ChainTipDockKerbalXEcc,
+                sma: ChainTipDockKerbalXSma, lan: ChainTipDockKerbalXLan,
+                argPe: ChainTipDockKerbalXLpe, mna: mna,
+                epoch: SinglePointHoldSaveUT);
+            lander.WithTerminalState((int)TerminalState.Orbiting);
+            lander.WithTerminalOrbit("Kerbin", ChainTipDockKerbalXSma, ChainTipDockKerbalXEcc,
+                ChainTipDockKerbalXInc, ChainTipDockKerbalXLan, ChainTipDockKerbalXLpe,
+                mna, SinglePointHoldSaveUT);
+            ConfigNode snapshot = VesselSnapshotBuilder.ProbeShip(ChainBornLaterLanderName, pid: ChainBornLaterLanderPid)
+                .WithLaunchGuid(ChainBornLaterLanderGuid)
+                .AddPart("liquidEngineMini.v2", position: "0,-0.6,0")
+                .AsOrbiting(ChainTipDockKerbalXSma, ChainTipDockKerbalXEcc,
+                    ChainTipDockKerbalXInc, lan: ChainTipDockKerbalXLan,
+                    argPe: ChainTipDockKerbalXLpe, mna: mna,
+                    epoch: SinglePointHoldSaveUT)
+                .Build();
+            lander.WithGhostVisualSnapshot(snapshot);
+            lander.WithVesselSnapshot(snapshot.CreateCopy());
+            return new[] { carrier, lander };
+        }
+
+        /// <summary>
+        /// Injects ONLY <see cref="ChainBornLaterTree"/> (the <c>chain-born-later</c> preset
+        /// behind <c>CSB-1-chain-stand-in-waits-for-birth</c>): one committed two-recording
+        /// tree, no RewindPoint sidecar. Authored against <c>eva2-lko-crewed</c>'s focused
+        /// Kerbal X, so a target save at any other UT is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("chain-born-later-fixture")]
+        public void InjectChainBornLater()
+        {
+            InjectSingleSubjectPreset("chain-born-later-fixture",
+                (writer, baseUT) =>
+                {
+                    Assert.True(Math.Abs(baseUT - SinglePointHoldSaveUT) < 1e-3,
+                        "chain-born-later is authored against eva2-lko-crewed (UT="
+                        + SinglePointHoldSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                        + "); target save UT is "
+                        + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    writer.AddRecordingsAsTree(ChainBornLaterTree(baseUT));
+                },
+                content =>
+                {
+                    Assert.Contains("persistentId = "
+                        + ChainTipDockKerbalXPid.ToString(CultureInfo.InvariantCulture), content);
+                    Assert.Contains("vesselName = " + ChainBornLaterCarrierName, content);
+                    Assert.Contains(ChainBornLaterTipRecordingId, content);
                 });
         }
 

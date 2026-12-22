@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -12,8 +13,33 @@ namespace Parsek
             GhostPlaybackState state, double ut)
         {
             if (state?.ghost == null || traj?.OrbitSegments == null) return;
+            // The conic itself is never turned; the turn-back ambient serves the body-fixed reads
+            // inside (the tail slide's last point, a checkpoint section's frames, the pre-turn
+            // attitude target).
+            BeginLoopTurnBack(state, ut, traj.RecordingId);
+            try
+            {
+                PositionFromOrbitCore(index, traj, state, ut);
+            }
+            finally
+            {
+                EndLoopTurnBack();
+            }
+        }
+
+        private void PositionFromOrbitCore(int index, IPlaybackTrajectory traj,
+            GhostPlaybackState state, double ut)
+        {
             bool foundSegment = GhostPlaybackEngine.TryFindOrbitTailPlaybackSegment(
                 traj, ut, out OrbitSegment seg, out int segmentIndex);
+            if (!foundSegment
+                && GhostPlaybackEngine.TryFindPredictedOrbitTailSlide(
+                    traj, ut, out OrbitSegment slideSegment, out int slideIndex, out double slideLastPointUT))
+            {
+                PositionGhostOnPredictedTailSlide(
+                    index, traj, state, slideSegment, slideIndex, slideLastPointUT, ut);
+                return;
+            }
             if (!foundSegment)
             {
                 for (int i = 0; i < traj.OrbitSegments.Count; i++)
@@ -32,25 +58,37 @@ namespace Parsek
                 }
             }
 
+            if (!foundSegment)
+            {
+                // No segment covers the UT. A landing-turned re-aim window names the member's own
+                // recorded sections there; anything else leaves the model where it is.
+                TryPositionLandingTurnSection(index, traj, state, ut);
+                return;
+            }
+
             if (foundSegment)
             {
                 if (!TrajectoryMath.HasUsableOrbitSegmentElements(seg))
                     return;
 
-                if (PlaybackOrbitDiagnostics.TryBuildPlaybackPredictedTailLog(
-                    index, traj, seg, ut, out string logKey, out string logMessage))
-                {
-                    ParsekLog.VerboseRateLimited("Playback", logKey, logMessage, 1.0);
-                }
+                PlaybackOrbitDiagnostics.NotePlaybackPredictedTail(index, traj, seg, ut);
 
                 long orbitTailCacheKey = index * 10000 + Math.Max(0, segmentIndex);
+                // A loop cycle replays a ground-ending predicted tail turned with the planet
+                // (owner ruling R4b), so each repeat reaches the recorded crash site.
+                double planetTurnSeconds = ResolveLoopTailPlanetTurnSeconds(traj, seg, state, ut);
+                // A loop cycle replays the tail under a different body rotation every cycle,
+                // so its continuity offset (last body-fixed point vs the inertial conic) is
+                // recomputed rather than reused from an earlier cycle.
                 PositionGhostFromOrbit(
                     state.ghost,
                     seg,
                     ut,
                     orbitTailCacheKey,
                     traj.RecordingId,
-                    traj);
+                    traj,
+                    cacheContinuityOffset: state.loopCycleIndex < 0,
+                    planetTurnSeconds: planetTurnSeconds);
                 SetOrbitTailInterpolated(state, seg, ut, orbitTailCacheKey);
 
                 // Re-aim seam/arrival diagnostic: trace the orbit-only re-aim ghost vs the live bodies so a
@@ -79,6 +117,73 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A landing-turned re-aim window's ghost where none of its assembled segments covers the UT
+        /// (todo REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS): the window's
+        /// <see cref="Parsek.Reaim.ReaimedTrajectory"/> presents no points or sections, so the engine
+        /// places it from orbit only, and between the arrival's conics (over the recorded Absolute
+        /// sections after the SOI arrival) nothing moved the model. This places it on the covering
+        /// recorded section the window names
+        /// (<see cref="Parsek.Reaim.ReaimedTrajectory.TryFindLandingTurnSection"/>) through the
+        /// section-frames path a plain recording takes, with the state's body-fixed shift
+        /// (<see cref="GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds"/>: the knob shift under
+        /// the loop turn-back opened by the caller). No extra turn: after the held clock the recorded
+        /// samples at today's rotation are the turned path. The point write stamps the positioned
+        /// frame through the caller's <c>positioningState</c>. False, placing nothing, for every other
+        /// trajectory and UT.
+        /// </summary>
+        private bool TryPositionLandingTurnSection(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut)
+        {
+            var reaimed = traj as Parsek.Reaim.ReaimedTrajectory;
+            if (reaimed == null || state?.ghost == null
+                || !reaimed.TryFindLandingTurnSection(ut, out int sectionIdx))
+                return false;
+            List<TrackSection> sections = reaimed.Inner.TrackSections;
+            if (!ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback(
+                    sections, sectionIdx, out List<TrajectoryPoint> frames, out string frameSource))
+                return false;
+
+            int playbackIdx = state.playbackIndex;
+            InterpolationResult interpResult;
+            double priorBodyFixedShiftSeconds = activeBodyFixedShiftSeconds;
+            activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
+            try
+            {
+                InterpolateAndPosition(
+                    state.ghost,
+                    frames,
+                    null,
+                    ref playbackIdx,
+                    ut,
+                    index * 10000,
+                    out interpResult,
+                    allowActivation: ParsekFlight.ShouldAutoActivateGhost(state),
+                    skipOrbitSegments: true,
+                    recordingId: traj.RecordingId,
+                    sectionIndex: sectionIdx,
+                    pointFrameSource: frameSource,
+                    coastScope: CoastArcScope.ForSection(sections[sectionIdx]));
+            }
+            finally
+            {
+                activeBodyFixedShiftSeconds = priorBodyFixedShiftSeconds;
+            }
+            state.SetInterpolated(interpResult);
+            state.playbackIndex = playbackIdx;
+
+            TrackSection section = sections[sectionIdx];
+            // Per frame while the window is between its conics: the key and the message are built
+            // only when the line emits.
+            ParsekLog.VerboseRateLimited("Playback", $"landing-turn-section|{traj.RecordingId}",
+                CultureInfo.InvariantCulture,
+                $"Landing-turned re-aim ghost placed on its recorded section: rec={ShortRecordingId(traj.RecordingId)} " +
+                $"ut={ut:F2} section={sectionIdx} [{section.startUT:F2},{section.endUT:F2}] " +
+                $"body={reaimed.LandingTurnBody} frames={frames.Count} source={frameSource}",
+                5.0);
+            return true;
+        }
+
+        /// <summary>
         /// Orbit-tail playback positions the ghost from an orbit segment and writes no
         /// interpolation result of its own, so without this the wheel, reentry FX and watch
         /// readers would keep the last point frame's velocities. Mirrors the orbit-segment
@@ -96,12 +201,136 @@ namespace Parsek
                 return;
             Vector3d zupVelocity = orbit.getOrbitalVelocityAtUT(ut);
             Vector3d ghostWorldPos = state.ghost.transform.position;
+            // A planet-turned placement: the surface velocity is the unturned one turned with
+            // it (a rigid turn about the spin axis commutes with the rotating-frame term).
+            GhostPlaybackLogic.TailPlanetTurn turn = lastOrbitPlacementTurn;
+            Vector3d rFrmPos = turn.Unapply(body.position, ghostWorldPos);
             var interp = new InterpolationResult(
                 (Vector3)zupVelocity, seg.bodyName, body.GetAltitude(ghostWorldPos))
                 .WithSurfaceVelocity(
-                    GhostSurfaceVelocity.FromOrbitVelocity(zupVelocity, body.getRFrmVel(ghostWorldPos)),
+                    turn.ApplyVector(GhostSurfaceVelocity.FromOrbitVelocity(zupVelocity, body.getRFrmVel(rFrmPos))),
                     GhostSurfaceVelocitySource.Orbit);
             state.SetInterpolated(interp);
+        }
+
+        /// <summary>
+        /// The planet turn (seconds of longitude shift) for a loop cycle's ground-ending
+        /// predicted tail (owner ruling R4b): the replay offset, playback UT minus now; 0 for
+        /// a non-loop ghost or a tail that does not end on the ground.
+        /// </summary>
+        private static double ResolveLoopTailPlanetTurnSeconds(
+            IPlaybackTrajectory traj, OrbitSegment seg, GhostPlaybackState state, double ut)
+        {
+            bool isLoopCycle = state != null && state.loopCycleIndex >= 0;
+            if (!isLoopCycle || Planetarium.fetch == null)
+                return 0.0;
+            return GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
+                traj, seg, isReplay: true, playbackUT: ut, currentUT: Planetarium.GetUniversalTime(),
+                bodyFixedShiftSeconds: state.bodyFixedShiftSeconds);
+        }
+
+        /// <summary>
+        /// Owner ruling L5: across a gap the bridge cap does not cover, slide the ghost from the
+        /// last recorded point to the start of the predicted path
+        /// (<see cref="GhostPlaybackLogic.TryComputeTailSlideWorldPosition"/>). The predicted
+        /// orbit is placed only at its own start (never run backwards into the gap); the
+        /// attitude eases from the last recorded one to the tail's start attitude; and the
+        /// interpolation result carries no velocity, so no FX runs on a stale velocity.
+        /// </summary>
+        private void PositionGhostOnPredictedTailSlide(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state,
+            OrbitSegment seg, int segmentIndex, double lastPointUT, double ut)
+        {
+            if (!TrajectoryMath.HasUsableOrbitSegmentElements(seg))
+                return;
+            if (!GhostPlaybackLogic.TryGetTailSlideAnchorPoints(traj, seg,
+                    out TrajectoryPoint last, out TrajectoryPoint prev, out bool hasPrev))
+                return;
+
+            long cacheKey = index * 10000 + Math.Max(0, segmentIndex);
+            // Place the ghost on the tail's start: this resolves the conic, its start pose and
+            // the surface clamp exactly as the first tail frame after the gap will (turned
+            // with the planet for a looped ground-ending tail, owner ruling R4b).
+            PositionGhostFromOrbit(
+                state.ghost,
+                seg,
+                seg.startUT,
+                cacheKey,
+                traj.RecordingId,
+                traj,
+                cacheContinuityOffset: false,
+                planetTurnSeconds: ResolveLoopTailPlanetTurnSeconds(traj, seg, state, ut));
+            GhostPlaybackLogic.TailPlanetTurn startTurn = lastOrbitPlacementTurn;
+            GhostCoastPlacement startCoast = lastOrbitPlacementCoast;
+            if (host.orbitCache == null
+                || !host.orbitCache.TryGetValue(cacheKey, out Orbit orbit) || orbit == null)
+                return;
+            CelestialBody body = orbit.referenceBody;
+            if (body == null)
+                return;
+
+            Vector3d bodyPos = body.position;
+            Vector3d endWorld = state.ghost.transform.position;
+            Quaternion endRot = state.ghost.transform.rotation;
+            Vector3d endVelocity = (Vector3d)startTurn.ApplyVector((Vector3)TrajectoryMath.SwizzleZupBodyRelativeToWorld(
+                orbit.getOrbitalVelocityAtUT(seg.startUT)));
+
+            double shift = GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, body.bodyName);
+            Vector3d lastWorld = body.GetWorldSurfacePosition(
+                last.latitude,
+                TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(last.longitude, shift, body),
+                last.altitude);
+            Vector3d prevWorld = hasPrev
+                ? body.GetWorldSurfacePosition(
+                    prev.latitude,
+                    TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(prev.longitude, shift, body),
+                    prev.altitude)
+                : Vector3d.zero;
+            if (!GhostPlaybackLogic.TryComputeTailSlideWorldPosition(
+                    bodyPos, lastWorld, prevWorld, hasPrev, last.ut - prev.ut,
+                    endWorld - bodyPos, endVelocity,
+                    lastPointUT, seg.startUT, ut,
+                    out Vector3d worldPos, out double fraction))
+            {
+                ParsekLog.VerboseRateLimited("Playback", "tail-slide-failed|" + (traj.RecordingId ?? "<no-rec>"),
+                    "Predicted tail slide unresolved: rec=" + ShortRecordingId(traj.RecordingId)
+                    + " ut=" + ut.ToString("F2", CultureInfo.InvariantCulture)
+                    + "; ghost held at the predicted path's start", 5.0);
+                return;
+            }
+
+            Quaternion startRot = body.bodyTransform != null
+                ? body.bodyTransform.rotation * TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
+                    TrajectoryMath.SanitizeQuaternion(last.rotation), shift, body)
+                : endRot;
+            state.ghost.transform.position = worldPos;
+            NoteGhostPositioned(state.ghost);
+            state.ghost.transform.rotation = Quaternion.Slerp(
+                startRot, endRot, (float)GhostPlaybackLogic.SmoothStep01(fraction));
+            // Replace the tail-start Orbit entry: the LateUpdate re-apply must hold the slide
+            // pose, not snap the ghost back to the tail start. The slide eases its own attitude
+            // toward the tail's (aligned for a controllable ghost), so it is marked with the
+            // tail's source: the seam ease then sees no jump at either end of the slide.
+            RegisterBodyFixedPoseEntry(state.ghost, body, worldPos, traj.RecordingId, ut,
+                host.PlaybackHost.AttitudeSeams.TryGetAlignedFrameRotation(state.ghost, out _), startCoast);
+
+            // Body and altitude for the FX readers, and no velocity: the slide is not a flight
+            // path, so re-entry flames fade instead of burning on the last point's velocity.
+            state.SetInterpolated(new InterpolationResult(
+                Vector3.zero, seg.bodyName, body.GetAltitude(worldPos)));
+
+            ParsekLog.VerboseRateLimited("Playback", "tail-slide|" + (traj.RecordingId ?? "<no-rec>"),
+                string.Format(CultureInfo.InvariantCulture,
+                    "Predicted tail slide: rec={0} vessel=\"{1}\" ut={2:F2} lastPointUT={3:F2} tailStartUT={4:F2} gap={5:F1}s fraction={6:F3} startVelocity={7}",
+                    ShortRecordingId(traj.RecordingId),
+                    traj.VesselName ?? "?",
+                    ut,
+                    lastPointUT,
+                    seg.startUT,
+                    seg.startUT - lastPointUT,
+                    fraction,
+                    hasPrev ? "points" : "none"),
+                5.0);
         }
 
         internal void InterpolateAndPosition(GameObject ghost, List<TrajectoryPoint> points,
@@ -109,7 +338,9 @@ namespace Parsek
             out InterpolationResult interpResult, bool allowActivation = true, bool skipOrbitSegments = false,
             string recordingId = null, int sectionIndex = -1,
             string pointFrameSource = "input",
-            List<TrackSection> flatPointSections = null)
+            List<TrackSection> flatPointSections = null,
+            IPlaybackTrajectory coastTrajectory = null,
+            CoastArcScope coastScope = default(CoastArcScope))
         {
             // Check orbit segments first (unless suppressed for surface vehicles)
             if (!skipOrbitSegments && segments != null && segments.Count > 0)
@@ -135,7 +366,8 @@ namespace Parsek
                         if (host.loggedOrbitSegments.Add(cacheKey))
                             host.Log($"Orbit segment activated: cache={cacheKey}, body={seg.bodyName}, " +
                                 $"sma={seg.semiMajorAxis:F0}, UT {seg.startUT:F0}-{seg.endUT:F0}");
-                        PositionGhostFromOrbit(ghost, seg, targetUT, cacheKey, recordingId);
+                        PositionGhostFromOrbit(ghost, seg, targetUT, cacheKey, recordingId,
+                            attitudeTraj: coastTrajectory);
                         Vector3 vel = Vector3.zero;
                         Orbit orbit;
                         bool hasOrbit = host.orbitCache.TryGetValue(cacheKey, out orbit);
@@ -147,9 +379,17 @@ namespace Parsek
                         interpResult = new InterpolationResult(vel, seg.bodyName, segAlt);
                         if (hasOrbit && segBody != null)
                         {
+                            // A planet-turned placement (a turned landing rider, review C7): the
+                            // surface velocity is the unturned one turned with it, as
+                            // SetOrbitTailInterpolated does; identity when nothing turned.
+                            GhostPlaybackLogic.TailPlanetTurn segTurn = lastOrbitPlacementTurn;
                             interpResult = interpResult.WithSurfaceVelocity(
-                                GhostSurfaceVelocity.FromOrbitVelocity(
-                                    zupVelocity, segBody.getRFrmVel(ghostWorldPos)),
+                                segTurn.Active
+                                    ? segTurn.ApplyVector(GhostSurfaceVelocity.FromOrbitVelocity(
+                                        zupVelocity,
+                                        segBody.getRFrmVel(segTurn.Unapply(segBody.position, ghostWorldPos))))
+                                    : GhostSurfaceVelocity.FromOrbitVelocity(
+                                        zupVelocity, segBody.getRFrmVel(ghostWorldPos)),
                                 GhostSurfaceVelocitySource.Orbit);
                         }
                         return;
@@ -159,18 +399,22 @@ namespace Parsek
 
             // Fall through to point-based interpolation
             InterpolateAndPosition(ghost, points, ref cachedIndex, targetUT, allowActivation, out interpResult,
-                recordingId, sectionIndex, pointFrameSource, flatPointSections);
+                recordingId, sectionIndex, pointFrameSource, flatPointSections, coastScope);
         }
 
         internal void ClearOrbitPlaybackCaches()
         {
             host.orbitCache?.Clear();
+            host.orbitCacheSources?.Clear();
             predictedOrbitTailContinuityCache?.Clear();
         }
 
         void PositionGhostFromOrbit(GameObject ghost, OrbitSegment segment, double ut, long cacheKey,
-            string recordingId = null, IPlaybackTrajectory traj = null)
+            string recordingId = null, IPlaybackTrajectory traj = null, bool cacheContinuityOffset = true,
+            double planetTurnSeconds = 0.0, IPlaybackTrajectory attitudeTraj = null)
         {
+            lastOrbitPlacementTurn = default(GhostPlaybackLogic.TailPlanetTurn);
+            lastOrbitPlacementCoast = default(GhostCoastPlacement);
             if (!TrajectoryMath.HasUsableOrbitSegmentElements(segment))
             {
                 host.Log($"Orbit segment rejected: unusable elements, sma={segment.semiMajorAxis:F0}, " +
@@ -185,28 +429,11 @@ namespace Parsek
                 return;
             }
 
-            Orbit orbit;
-            if (!host.orbitCache.TryGetValue(cacheKey, out orbit))
+            if (!TryGetOrBuildCachedOrbit(segment, body, cacheKey, out Orbit orbit, out Exception buildError))
             {
-                try
-                {
-                    orbit = new Orbit(
-                        segment.inclination,
-                        segment.eccentricity,
-                        segment.semiMajorAxis,
-                        segment.longitudeOfAscendingNode,
-                        segment.argumentOfPeriapsis,
-                        segment.meanAnomalyAtEpoch,
-                        segment.epoch,
-                        body);
-                }
-                catch (Exception ex)
-                {
-                    host.Log($"Orbit segment construction failed: body={segment.bodyName}, " +
-                        $"sma={segment.semiMajorAxis:F0}, error={ex.GetType().Name}");
-                    return;
-                }
-                host.orbitCache[cacheKey] = orbit;
+                host.Log($"Orbit segment construction failed: body={segment.bodyName}, " +
+                    $"sma={segment.semiMajorAxis:F0}, error={buildError?.GetType().Name ?? "<none>"}");
+                return;
             }
 
             Vector3d rawOrbitWorldPos;
@@ -227,7 +454,31 @@ namespace Parsek
                 return;
             }
 
-            Vector3d worldPos = rawOrbitWorldPos;
+            // Owner ruling R4b: a looped ground-ending predicted tail is turned with the planet
+            // (read from the body's surface frame this frame), so it meets the recorded ground.
+            // A turned landing rider (todo REAIM-LANDING-DROPPED-STAGE-TURN) takes the same turn
+            // on every orbit piece on the target: the R4b value, never added to it (both are the
+            // replay offset at the drawn UT). Every orbit placement of a ghost comes here, the
+            // continuation coast and the orbit-only placement included, so none can miss it.
+            bool riderTurn = false;
+            if (planetTurnSeconds == 0.0)
+            {
+                planetTurnSeconds = ActiveLandingRiderTurnSeconds(segment.bodyName);
+                riderTurn = planetTurnSeconds != 0.0;
+            }
+            GhostPlaybackLogic.TailPlanetTurn planetTurn = default(GhostPlaybackLogic.TailPlanetTurn);
+            if (planetTurnSeconds != 0.0
+                && GhostPlaybackLogic.TryResolveTailPlanetTurn(body, planetTurnSeconds, out planetTurn))
+            {
+                ParsekLog.VerboseRateLimited("Playback", "orbit-tail-planet-turn|" + (recordingId ?? "<no-rec>"),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Loop orbit tail turned with the planet: rec={0} ut={1:F2} shiftSeconds={2:F2} turnDeg={3:F4} body={4}{5}",
+                        ShortRecordingId(recordingId), ut, planetTurnSeconds,
+                        planetTurn.AngleRad * (180.0 / Math.PI), segment.bodyName ?? "<none>",
+                        riderTurn ? " rider=landing-turn" : ""),
+                    5.0);
+            }
+            Vector3d worldPos = planetTurn.Apply(body.position, rawOrbitWorldPos);
             Vector3d orbitContinuityOffset = Vector3d.zero;
             Vector3d rawOrbitContinuityOffset = Vector3d.zero;
             bool hasOrbitContinuityOffset = TryResolvePredictedOrbitTailContinuityOffset(
@@ -240,7 +491,9 @@ namespace Parsek
                 out double orbitContinuityWeight,
                 out double orbitContinuityAnchorUT,
                 out double orbitContinuityBlendSeconds,
-                out string orbitContinuityAnchorSource);
+                out string orbitContinuityAnchorSource,
+                cacheContinuityOffset && !planetTurn.Active,
+                planetTurn);
             if (hasOrbitContinuityOffset)
                 worldPos += orbitContinuityOffset;
             if (!ParsekFlight.IsFiniteVector3d(worldPos))
@@ -288,6 +541,7 @@ namespace Parsek
             }
 
             ghost.transform.position = worldPos;
+            NoteGhostPositioned(ghost);
 
             Vector3d velocity;
             try
@@ -301,15 +555,23 @@ namespace Parsek
             if (!ParsekFlight.IsFiniteVector3d(velocity))
                 velocity = Vector3d.zero;
 
-            // Orbital rotation: 3-way branch
+            // Orbital rotation: 3-way branch. A controllable ghost decodes the aligned display
+            // copy instead (nose along velocity, no spin); the conic itself is the recorded one.
             bool hasOfr = TrajectoryMath.HasOrbitalFrameRotation(segment);
             bool spinning = TrajectoryMath.IsSpinning(segment);
+            bool attitudeAligned = TryApplyAlignedAttitude(
+                ghost, segment, attitudeTraj ?? traj, ut, ref hasOfr, ref spinning,
+                out OrbitSegment attitudeSegment, out GhostCoastPlacement coast);
 
+            // The attitude is decoded in the conic's own (unturned) frame, then turned with it.
             var (ghostRot, boundaryWorldRot) = ParsekFlight.ComputeOrbitalRotation(
-                segment, orbit, ut, velocity, worldPos, body.position,
-                ghost.transform.rotation, cacheKey, hasOfr, spinning);
+                attitudeSegment, orbit, ut, velocity, planetTurn.Unapply(body.position, worldPos), body.position,
+                planetTurn.Active
+                    ? TrajectoryMath.PureMultiply(TrajectoryMath.PureInverse(planetTurn.Rotation), ghost.transform.rotation)
+                    : ghost.transform.rotation,
+                cacheKey, hasOfr, spinning);
 
-            ghost.transform.rotation = ghostRot;
+            ghost.transform.rotation = planetTurn.ApplyRotation(ghostRot);
             double traceCurrentUT = Planetarium.fetch != null ? Planetarium.GetUniversalTime() : ut;
             if (GhostRenderTrace.ShouldEmitPhase(recordingId, traceCurrentUT))
             {
@@ -335,19 +597,31 @@ namespace Parsek
                     + " orbitAlt=" + orbitAlt.ToString("F2", CultureInfo.InvariantCulture)
                     + " final=" + GhostRenderTrace.FormatVector3d(ghost.transform.position)
                     + " rot=" + GhostRenderTrace.FormatQuaternion(ghost.transform.rotation)
-                    + " rotationMode=" + (spinning ? "spin-forward" : hasOfr ? "orbital-frame" : "prograde"));
+                    + " rotationMode=" + (attitudeAligned ? "aligned" : spinning ? "spin-forward" : hasOfr ? "orbital-frame" : "prograde"));
             }
 
             // First-activation logging (once per segment)
             if (!host.loggedOrbitRotationSegments.Contains(cacheKey))
             {
                 host.loggedOrbitRotationSegments.Add(cacheKey);
-                if (spinning)
+                if (attitudeAligned)
+                    ParsekLog.Verbose("Playback", $"Orbit segment {cacheKey}: aligned attitude (controllable ghost, nose along velocity)");
+                else if (spinning)
                     ParsekLog.Verbose("Playback", $"Orbit segment {cacheKey}: spin-forward (|angVel|={segment.angularVelocity.magnitude:F4})");
                 else if (hasOfr)
                     ParsekLog.Verbose("Playback", $"Orbit segment {cacheKey}: orbital-frame rotation");
                 else
                     ParsekLog.Verbose("Playback", $"Orbit segment {cacheKey}: velocity-derived prograde (no ofr data)");
+            }
+
+            lastOrbitPlacementTurn = planetTurn;
+            lastOrbitPlacementCoast = coast;
+            if (planetTurn.Active)
+            {
+                // The Orbit re-apply re-evaluates the unturned conic; hold the turned pose in the
+                // body-fixed frame instead (same frame, so a floating-origin shift is exact).
+                RegisterBodyFixedPoseEntry(ghost, body, worldPos, recordingId, ut, attitudeAligned, coast);
+                return;
             }
 
             // Register for LateUpdate re-positioning after FloatingOrigin shift
@@ -358,18 +632,184 @@ namespace Parsek
                 recordingId = recordingId,
                 orbitCacheKey = cacheKey,
                 orbitUT = ut,
-                orbitFrameRot = segment.orbitalFrameRotation,
+                orbitFrameRot = attitudeSegment.orbitalFrameRotation,
                 hasOrbitFrameRot = hasOfr,
                 orbitBody = body,
-                orbitAngularVelocity = segment.angularVelocity,
+                orbitAngularVelocity = attitudeSegment.angularVelocity,
                 isSpinning = spinning,
                 orbitSegmentStartUT = segment.startUT,
                 boundaryWorldRot = boundaryWorldRot,
+                attitudeAligned = attitudeAligned,
+                coast = coast,
                 orbitContinuityOffset = rawOrbitContinuityOffset,
                 hasOrbitContinuityOffset = hasOrbitContinuityOffset,
                 orbitContinuityAnchorUT = orbitContinuityAnchorUT,
                 orbitContinuityBlendSeconds = orbitContinuityBlendSeconds,
             });
+        }
+
+        // The planet turn the last PositionGhostFromOrbit call applied (inactive when none), for
+        // the interpolation result and the slide that follow it on the same frame.
+        private GhostPlaybackLogic.TailPlanetTurn lastOrbitPlacementTurn;
+        // The coast facts of the last PositionGhostFromOrbit call, for the predicted-tail slide
+        // that registers its own pose entry right after placing the tail start.
+        private GhostCoastPlacement lastOrbitPlacementCoast;
+
+        /// <summary>
+        /// Registers the ghost's current pose for the LateUpdate / pre-cull re-apply in the
+        /// body-fixed frame (a SinglePoint entry), for poses the Orbit re-apply cannot rebuild:
+        /// the predicted-tail slide and a planet-turned tail.
+        /// </summary>
+        private void RegisterBodyFixedPoseEntry(
+            GameObject ghost, CelestialBody body, Vector3d worldPos, string recordingId, double pointUT,
+            bool attitudeAligned, GhostCoastPlacement coast)
+        {
+            if (ghost == null || body == null || body.bodyTransform == null)
+                return;
+            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            {
+                ghost = ghost,
+                mode = ParsekFlight.GhostPosMode.SinglePoint,
+                recordingId = recordingId,
+                bodyBefore = body,
+                latBefore = body.GetLatitude(worldPos),
+                lonBefore = body.GetLongitude(worldPos),
+                altBefore = body.GetAltitude(worldPos),
+                pointUT = pointUT,
+                interpolatedRot = Quaternion.Inverse(body.bodyTransform.rotation) * ghost.transform.rotation,
+                attitudeAligned = attitudeAligned,
+                coast = coast,
+            });
+        }
+
+        /// <summary>
+        /// The aligned attitude rule (design-ghost-attitude-seams.md): for a controllable ghost,
+        /// <paramref name="attitudeSegment"/> is a display copy of <paramref name="segment"/>
+        /// carrying the ghost's aligned orbital-frame rotation, signed by its coast run's lead
+        /// (section 5: the end of the ship the recording led with) and rolled about the
+        /// velocity by the run's recorded roll, and the two flags are set
+        /// to match; <paramref name="coast"/> carries the run, the segment and the pre-turn
+        /// target for the final writer. A spinning segment keeps its recorded spin-forward
+        /// replay; otherwise it is the segment itself and the flags are untouched. Display
+        /// only: anchor poses (<c>TryComputeOrbitalCheckpointAnchorPose</c>) never come here.
+        /// </summary>
+        internal bool TryApplyAlignedAttitude(
+            GameObject ghost, OrbitSegment segment, IPlaybackTrajectory traj, double ut,
+            ref bool hasOfr, ref bool spinning,
+            out OrbitSegment attitudeSegment, out GhostCoastPlacement coast)
+        {
+            attitudeSegment = segment;
+            coast = default(GhostCoastPlacement);
+            // A spinning segment keeps its recorded spin (real motion, e.g. PersistentRotation).
+            if (TrajectoryMath.IsSpinning(segment))
+                return false;
+            GhostAttitudeSeams seams = host.PlaybackHost.AttitudeSeams;
+            if (!seams.TryGetAlignedAxes(ghost, out Quaternion forwardOfr, out Quaternion reversedOfr,
+                    out Vector3 noseLocal))
+                return false;
+            coast = ResolveCoastPlacement(seams, traj, noseLocal, ut, segment);
+            Quaternion alignedOfr = GhostAttitudeAxes.ComposeRolledAlignedFrameRotation(
+                coast.Run.Lead < 0 ? reversedOfr : forwardOfr, coast.Run.RollDeg);
+            attitudeSegment = GhostAttitudeAxes.ApplyAlignedSubstitute(segment, alignedOfr, out hasOfr, out spinning);
+            return true;
+        }
+
+        /// <summary>
+        /// The coast facts of one aligned placement: its run (lead and pre-turn source) and the
+        /// pre-turn target turned into the placement body's frame the Recorded placement uses
+        /// at the seam (a loop cycle's longitude shift applied).
+        /// </summary>
+        private GhostCoastPlacement ResolveCoastPlacement(GhostAttitudeSeams seams, IPlaybackTrajectory traj,
+            Vector3 noseLocal, double ut, OrbitSegment segment)
+        {
+            var coast = new GhostCoastPlacement
+            {
+                Run = seams.ResolveCoastRun(traj, noseLocal, ut, segment, BodyRadiusLookup, BodyRotationPeriodLookup),
+                SegmentStartUT = segment.startUT,
+            };
+            if (coast.Run.HasPreTurn)
+                coast.PreTurnTargetBodyFixed = ResolvePreTurnTargetBodyFixed(coast.Run);
+            return coast;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private Quaternion ResolvePreTurnTargetBodyFixed(GhostCoastRun run)
+        {
+            Quaternion srfRel = TrajectoryMath.SanitizeQuaternion(run.PreTurnSurfaceRelative);
+            if (activeBodyFixedShiftSeconds == 0.0 && !activeLoopTurnBack.IsActive)
+                return srfRel;
+            CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, run.PreTurnBodyName);
+            return body != null
+                ? TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
+                    srfRel, ResolveBodyFixedShiftSeconds(body), body)
+                : srfRel;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ResolveBodyRadius(string bodyName)
+        {
+            CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
+            return body != null ? body.Radius : double.NaN;
+        }
+
+        /// <summary>
+        /// A body's sidereal rotation period for rule 2a: positive infinity for a body that does
+        /// not rotate (stock <c>CBUpdate</c> advances no rotation then), NaN when there is no
+        /// such body.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ResolveBodyRotationPeriod(string bodyName)
+        {
+            CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
+            if (body == null)
+                return double.NaN;
+            return body.rotates ? body.rotationPeriod : double.PositiveInfinity;
+        }
+
+        /// <summary>
+        /// LateUpdate start of the attitude seam ease: hands the watched ghost (the watched
+        /// recording's primary copy) to <see cref="GhostAttitudeSeams"/>.
+        /// </summary>
+        internal void BeginAttitudeFrame()
+        {
+            GameObject watched = null;
+            WatchModeController watch = host.WatchMode;
+            if (watch != null && watch.IsWatchingGhost && host.Engine != null
+                && host.Engine.TryGetGhostState(watch.WatchedRecordingIndex, out GhostPlaybackState ws)
+                && ws != null)
+            {
+                watched = ws.ghost;
+            }
+            host.PlaybackHost.AttitudeSeams.BeginLiveFrame(watched);
+        }
+
+        /// <summary>
+        /// The final writer's attitude for one re-apply entry (design-ghost-attitude-seams.md):
+        /// the target, eased across a Recorded / Aligned seam or an aligned run / lead /
+        /// segment change, and turned toward the run's end attitude before it ends, for a
+        /// controllable ghost.
+        /// </summary>
+        internal Quaternion ResolveFinalAttitude(
+            ParsekFlight.GhostPosEntry entry, Vector3d targetPosition, Quaternion targetRotation)
+        {
+            CelestialBody body = entry.mode == ParsekFlight.GhostPosMode.Orbit
+                ? entry.orbitBody
+                : entry.mode == ParsekFlight.GhostPosMode.CheckpointPoint
+                    ? (entry.orbitBody ?? entry.bodyBefore)
+                    : entry.bodyBefore;
+            bool hasBody = body != null && body.bodyTransform != null;
+            var frame = new GhostAttitudeFrame
+            {
+                RecordingId = ParsekFlightPlaybackHost.ResolveGhostPosEntryRecordingId(entry),
+                Aligned = entry.attitudeAligned,
+                Target = targetRotation,
+                BodyRotation = hasBody ? body.bodyTransform.rotation : Quaternion.identity,
+                BodyName = hasBody ? body.bodyName : null,
+                BodyRelativePosition = hasBody ? targetPosition - body.position : targetPosition,
+                PlaybackUT = entry.mode == ParsekFlight.GhostPosMode.Orbit ? entry.orbitUT : entry.pointUT,
+                Coast = entry.attitudeAligned ? entry.coast : default(GhostCoastPlacement),
+            };
+            return host.PlaybackHost.AttitudeSeams.ResolveLive(entry.ghost, frame);
         }
 
         internal static Vector3d ResolveOrbitContinuityOffset(ParsekFlight.GhostPosEntry entry, double playbackUT)
@@ -422,6 +862,59 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Draws a ghost past its recording end on the orbit it ended on, for the continuation
+        /// coast (<see cref="ParsekPlaybackPolicy.UpdateContinuationCoasts"/>): the same orbit
+        /// placement and attitude decode as orbit playback, with no predicted-tail continuity
+        /// offset. With <paramref name="encodeEndAttitude"/> a segment without attitude data
+        /// first takes the ghost's current pose as its orbital-frame rotation (encoded against
+        /// world velocity and world radial, the recorder's contract), so the coast keeps the
+        /// attitude the ghost ended with. False when nothing was placed.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal bool TryPositionContinuationCoast(GameObject ghost, ref OrbitSegment segment,
+            bool encodeEndAttitude, double ut, long cacheKey, string recordingId,
+            GhostPlaybackState state = null, IPlaybackTrajectory attitudeTraj = null)
+        {
+            if (ghost == null || !TrajectoryMath.HasUsableOrbitSegmentElements(segment))
+                return false;
+            if (encodeEndAttitude && !TrajectoryMath.HasOrbitalFrameRotation(segment))
+            {
+                if (!TryGetOrbitForSegment(segment, cacheKey, out Orbit orbit, out CelestialBody body))
+                    return false;
+                Vector3d pos;
+                Vector3d worldVel;
+                try
+                {
+                    pos = orbit.getPositionAtUT(ut);
+                    worldVel = TrajectoryMath.SwizzleZupBodyRelativeToWorld(orbit.getOrbitalVelocityAtUT(ut));
+                }
+                catch (Exception ex)
+                {
+                    host.Log($"Continuation coast attitude encode failed: body={segment.bodyName}, error={ex.GetType().Name}");
+                    return false;
+                }
+                if (!ParsekFlight.IsFiniteVector3d(pos) || !ParsekFlight.IsFiniteVector3d(worldVel))
+                    return false;
+                segment.orbitalFrameRotation = TrajectoryMath.ComputeOrbitalFrameRotation(
+                    ghost.transform.rotation, worldVel, (pos - body.position).normalized);
+            }
+            PositionGhostFromOrbit(ghost, segment, ut, cacheKey, recordingId, traj: null,
+                cacheContinuityOffset: false, attitudeTraj: attitudeTraj);
+            // The ghost's altitude and velocity from its orbit, for the watch camera's horizon
+            // basis and the FX readers: a coasting or held ghost past its end is not interpolated,
+            // so without this they kept the last point's frame (the Mun watch's horizon read
+            // alt=21143m playbackVel=0 for the whole gap).
+            if (state != null && ReferenceEquals(state.ghost, ghost))
+            {
+                SetOrbitTailInterpolated(state, segment, ut, cacheKey);
+                // The coast runs outside a placement call (no positioningState), so the write
+                // above stamps nothing; the map marker reads this model as fresh only with it.
+                StampPositionedThisFrame(state);
+            }
+            return true;
+        }
+
+        /// <summary>
         /// Positions a ghost using only orbit segments (no trajectory points).
         /// Used for background-only recordings (vessels that stayed on rails).
         /// </summary>
@@ -450,6 +943,17 @@ namespace Parsek
             ghost.SetActive(false);
         }
 
+        /// <summary>World place on <paramref name="segment"/>'s orbit at <paramref name="ut"/>, through
+        /// the cached orbit <see cref="TryPositionContinuationCoast"/> draws with. Places nothing.</summary>
+        internal bool TryResolveOrbitPlace(OrbitSegment segment, long cacheKey, double ut, out Vector3d place)
+        {
+            place = Vector3d.zero;
+            if (!TryGetOrbitForSegment(segment, cacheKey, out Orbit orbit, out _))
+                return false;
+            place = orbit.getPositionAtUT(ut);
+            return ParsekFlight.IsFiniteVector3d(place);
+        }
+
         private bool TryGetOrbitForSegment(
             OrbitSegment segment,
             long cacheKey,
@@ -465,28 +969,50 @@ namespace Parsek
             if (body == null)
                 return false;
 
-            if (!host.orbitCache.TryGetValue(cacheKey, out orbit))
-            {
-                try
-                {
-                    orbit = new Orbit(
-                        segment.inclination,
-                        segment.eccentricity,
-                        segment.semiMajorAxis,
-                        segment.longitudeOfAscendingNode,
-                        segment.argumentOfPeriapsis,
-                        segment.meanAnomalyAtEpoch,
-                        segment.epoch,
-                        body);
-                }
-                catch
-                {
-                    orbit = null;
-                    return false;
-                }
-                host.orbitCache[cacheKey] = orbit;
-            }
+            return TryGetOrBuildCachedOrbit(segment, body, cacheKey, out orbit, out _);
+        }
 
+        /// <summary>
+        /// The cached orbit for <paramref name="cacheKey"/> when it was built from
+        /// <paramref name="segment"/>'s elements, else a new one built and cached. The key alone
+        /// is not enough: a re-aimed loop member's segment under one key changes every window.
+        /// </summary>
+        private bool TryGetOrBuildCachedOrbit(
+            OrbitSegment segment, CelestialBody body, long cacheKey,
+            out Orbit orbit, out Exception buildError)
+        {
+            buildError = null;
+            if (host.orbitCache.TryGetValue(cacheKey, out orbit) && orbit != null
+                && OrbitCacheElements.IsCurrent(host.orbitCacheSources, cacheKey, segment))
+                return true;
+            bool replaced = orbit != null;
+            try
+            {
+                orbit = new Orbit(
+                    segment.inclination,
+                    segment.eccentricity,
+                    segment.semiMajorAxis,
+                    segment.longitudeOfAscendingNode,
+                    segment.argumentOfPeriapsis,
+                    segment.meanAnomalyAtEpoch,
+                    segment.epoch,
+                    body);
+            }
+            catch (Exception ex)
+            {
+                orbit = null;
+                buildError = ex;
+                return false;
+            }
+            host.orbitCache[cacheKey] = orbit;
+            if (host.orbitCacheSources != null)
+                host.orbitCacheSources[cacheKey] = OrbitCacheElements.From(segment);
+            if (replaced)
+                ParsekLog.VerboseRateLimited("Playback", "orbit-cache-rebuilt-" + cacheKey.ToString(CultureInfo.InvariantCulture),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Orbit cache entry rebuilt: cache={0} body={1} sma={2:F0} epoch={3:F0} (segment changed under the key)",
+                        cacheKey, segment.bodyName ?? "<none>", segment.semiMajorAxis, segment.epoch),
+                    5.0);
             return true;
         }
 
@@ -494,20 +1020,31 @@ namespace Parsek
             IPlaybackTrajectory traj,
             double targetUT,
             int orbitCacheBase,
-            out Vector3d worldPos)
+            out Vector3d worldPos,
+            GhostPlaybackState riderState = null)
         {
             worldPos = Vector3d.zero;
             if (!GhostPlaybackEngine.TryFindOrbitTailPlaybackSegment(
                     traj, targetUT, out OrbitSegment segment, out int segmentIndex))
             {
-                return false;
+                if (!GhostPlaybackEngine.TryFindPredictedOrbitTailSlide(
+                        traj, targetUT, out OrbitSegment slideSegment, out _, out double slideLastPointUT))
+                    return false;
+                CelestialBody slideBody = FindBodyByNameOrNull(FlightGlobals.Bodies, slideSegment.bodyName);
+                // A turned landing rider's slide ends on the turned tail start, as it is drawn
+                // (review C2); every other ghost keeps the literal no-turn slide.
+                return GhostPlaybackLogic.TryGetTailSlideWorldPosition(
+                    traj, slideSegment, slideBody, slideLastPointUT, targetUT, 0.0, out worldPos,
+                    ResolveQueryLandingRiderTurn(riderState, slideBody, slideSegment.bodyName, targetUT));
             }
 
             long cacheKey = orbitCacheBase + Math.Max(0, segmentIndex);
             if (!TryGetOrbitForSegment(segment, cacheKey, out Orbit orbit, out CelestialBody body))
                 return false;
 
-            worldPos = orbit.getPositionAtUT(targetUT);
+            GhostPlaybackLogic.TailPlanetTurn riderTurn =
+                ResolveQueryLandingRiderTurn(riderState, body, segment.bodyName, targetUT);
+            worldPos = riderTurn.Apply(body.position, orbit.getPositionAtUT(targetUT));
             if (TryResolvePredictedOrbitTailContinuityOffset(
                     traj,
                     segment,
@@ -518,7 +1055,9 @@ namespace Parsek
                     out _,
                     out _,
                     out _,
-                    out _))
+                    out _,
+                    useCache: !riderTurn.Active,
+                    planetTurn: riderTurn))
             {
                 worldPos += continuityOffset;
             }
@@ -537,8 +1076,42 @@ namespace Parsek
             return ParsekFlight.IsFiniteVector3d(worldPos);
         }
 
+        /// <summary>
+        /// The landing-rider planet turn a no-placement position query of
+        /// <paramref name="riderState"/> at <paramref name="drawnUT"/> applies on
+        /// <paramref name="bodyName"/> (review C2: the distance and zone decisions read the place
+        /// the ghost is drawn): the same value the placement takes
+        /// (GhostPlaybackLogic.ResolveLandingRiderTurnSeconds over the engine's stamp); inactive for
+        /// a null state (the far-watch and host callers, which never ask for a dropped stage), an
+        /// unstamped ghost and every other body.
+        /// </summary>
+        private static GhostPlaybackLogic.TailPlanetTurn ResolveQueryLandingRiderTurn(
+            GhostPlaybackState riderState, CelestialBody body, string bodyName, double drawnUT)
+        {
+            GhostPlaybackLogic.TailPlanetTurn turn = default(GhostPlaybackLogic.TailPlanetTurn);
+            if (body == null)
+                return turn;
+            double seconds = ResolveQueryLandingRiderTurnSeconds(riderState, bodyName, drawnUT);
+            if (seconds != 0.0)
+                GhostPlaybackLogic.TryResolveTailPlanetTurn(body, seconds, out turn);
+            return turn;
+        }
+
+        /// <summary>The seconds of <see cref="ResolveQueryLandingRiderTurn"/>: 0 for a null
+        /// state, an unstamped ghost and every other body.</summary>
+        private static double ResolveQueryLandingRiderTurnSeconds(
+            GhostPlaybackState riderState, string bodyName, double drawnUT)
+        {
+            if (riderState == null || riderState.landingTurnRiderBody == null)
+                return 0.0;
+            return GhostPlaybackLogic.ResolveLandingRiderTurnSeconds(
+                riderState.landingTurnRiderBody, bodyName, drawnUT,
+                riderState.landingTurnRiderLiveUT, riderState.bodyFixedShiftSeconds);
+        }
+
         bool TryResolveOrbitWorldPosition(
-            List<OrbitSegment> segments, double targetUT, int orbitCacheBase, out Vector3d worldPos)
+            List<OrbitSegment> segments, double targetUT, int orbitCacheBase, out Vector3d worldPos,
+            GhostPlaybackState riderState = null)
         {
             worldPos = Vector3d.zero;
             if (segments == null || segments.Count == 0)
@@ -557,32 +1130,14 @@ namespace Parsek
                 if (!TrajectoryMath.HasUsableOrbitSegmentElements(seg))
                     return false;
 
-                Orbit orbit;
                 int cacheKey = orbitCacheBase + i;
-                if (!host.orbitCache.TryGetValue(cacheKey, out orbit))
-                {
-                    try
-                    {
-                        orbit = new Orbit(
-                            seg.inclination,
-                            seg.eccentricity,
-                            seg.semiMajorAxis,
-                            seg.longitudeOfAscendingNode,
-                            seg.argumentOfPeriapsis,
-                            seg.meanAnomalyAtEpoch,
-                            seg.epoch,
-                            body);
-                    }
-                    catch
-                    {
-                        return false;
-                    }
-                    host.orbitCache[cacheKey] = orbit;
-                }
+                if (!TryGetOrBuildCachedOrbit(seg, body, cacheKey, out Orbit orbit, out _))
+                    return false;
 
                 try
                 {
-                    worldPos = orbit.getPositionAtUT(targetUT);
+                    worldPos = ResolveQueryLandingRiderTurn(riderState, body, seg.bodyName, targetUT)
+                        .Apply(body.position, orbit.getPositionAtUT(targetUT));
                     if (!ParsekFlight.IsFiniteVector3d(worldPos))
                         return false;
 

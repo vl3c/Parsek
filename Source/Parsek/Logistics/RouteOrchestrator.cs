@@ -26,9 +26,10 @@ namespace Parsek.Logistics
         internal const double WaitRetryIntervalSec = 30.0;
 
         /// <summary>
-        /// Cap on the number of catch-up cycles processed in a single tick when
-        /// the route is behind schedule (long unfocused warp). Prevents pathological
-        /// per-tick work explosions on resume.
+        /// Cap on the evaluator passes of the NON-LOOP legacy path in a single tick. Loop
+        /// routes no longer use it: the tick's run queue bounds their catch-up with
+        /// <see cref="CatchUpMaxWindowsPerTick"/> and a time budget, and carries the rest over
+        /// (plan-route-warp-catch-up.md 4.4).
         /// </summary>
         internal const int MaxCatchUpCyclesPerTick = 32;
 
@@ -36,14 +37,16 @@ namespace Parsek.Logistics
         /// Surface proximity radius (metres) for endpoint resolution fallback. When
         /// the saved <see cref="RouteEndpoint.VesselPersistentId"/> no longer
         /// resolves but the endpoint is surface-typed, the resolver searches for
-        /// the closest matching surface vessel within this radius. 500 m is tight
-        /// enough that a depot the player intentionally drove away from its dock
-        /// spot loses the route (correct behaviour), while still tolerating the
-        /// small drift from terrain settling, autostrut adjustments, and
-        /// floating-origin shifts after warp / scene-load. Tuned down from 2000 m
-        /// after the v0 playtests on the user's feedback.
+        /// the closest matching surface vessel within this radius: a missing depot is
+        /// replaced only by a vessel within 100 m of where it was (owner ruling
+        /// 2026-12-13). That still covers a depot Parsek respawned at its recorded
+        /// spot (measured at 1-3 m) and the drift from terrain settling, autostrut
+        /// adjustments and floating-origin shifts, while a craft parked on the
+        /// runway beside a depot (measured at 429 m and 482 m in the owner's game,
+        /// where 500 m let it take both ends of a route) is out of reach. Was 2000 m
+        /// in v0, then 500 m after the v0 playtests.
         /// </summary>
-        internal const double SurfaceProximityRadiusMeters = 500.0;
+        internal const double SurfaceProximityRadiusMeters = 100.0;
 
         /// <summary>
         /// (M4a A3) Per-window <see cref="RouteEvent.Sequence"/> stride. Under
@@ -101,7 +104,10 @@ namespace Parsek.Logistics
         /// in <c>docs/dev/todo-and-known-bugs.md</c>.</para>
         ///
         /// <para>If the route is currently Paused, "Send Once" un-pauses it
-        /// to Active first so the one-shot cycle can dispatch.</para>
+        /// to Active first so the one-shot cycle can dispatch. A Paused loop route
+        /// with no run under way (<see cref="IsRunUnderWay"/>) also restarts its loop
+        /// clock at the press, like Activate, so the run (and its ghost) starts at
+        /// the Send instead of mid-drive on the old anchor.</para>
         ///
         /// <para>Returns true when the one-shot was armed. Returns false (with
         /// an Info log) when the route is null or in a status that blocks
@@ -141,6 +147,30 @@ namespace Parsek.Logistics
             // the timeline together with the auto-pause row that follows delivery.
             route.SendOnceArmed = true;
 
+            // A loop route Paused with no run under way restarts its loop clock at the
+            // press, the way Activate does: the paused clock kept running on the old
+            // anchor, so without the restart the delivery ghost would already be
+            // partway along (or past) its drive and the run would fire at the next
+            // un-delivered dock crossing instead of starting now. A route paused
+            // mid-run (a multi-stop cycle with stops still to fire, a self-timer run
+            // in transit) keeps its cursors so the next tick finishes that run.
+            bool restartedLoop = false;
+            long prevObserved = route.LastObservedLoopCycleIndex;
+            double prevAnchor = route.LoopAnchorUT;
+            if (previousStatus == RouteStatus.Paused && route.IsLoopRoute && !IsRunUnderWay(route))
+            {
+                RestartLoopObservation(route, currentUT);
+                restartedLoop = true;
+            }
+            else if (previousStatus == RouteStatus.Paused && route.IsLoopRoute)
+            {
+                // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): a run under way
+                // keeps the anchor and its cursors, which stood still while the route was
+                // paused; the paused time owes nothing (R3), so they ask for a seed. The seed
+                // must still let the run under way finish (T1.2b).
+                MarkCursorSeedPending(route, "send-once-run-under-way");
+            }
+
             // Un-pause so the dispatch evaluator can fire on the next tick.
             if (route.Status == RouteStatus.Paused)
                 route.TransitionTo(RouteStatus.Active, "send-once-arm");
@@ -157,8 +187,46 @@ namespace Parsek.Logistics
                 $"TrySendOneCycleNow: route={ShortIdForLog(route)} " +
                 $"prevStatus={previousStatus} prevNextDispatchUT={previousNext.ToString("R", IC)} " +
                 $"newNextDispatchUT={route.NextDispatchUT.ToString("R", IC)} " +
+                $"loopRestarted={(restartedLoop ? "1" : "0")} " +
+                $"lastObservedLoopCycleIndex {prevObserved.ToString(IC)}->{route.LastObservedLoopCycleIndex.ToString(IC)} " +
+                $"loopAnchorUT {prevAnchor.ToString("R", IC)}->{route.LoopAnchorUT.ToString("R", IC)} " +
                 $"PauseAfterCurrentCycle=true (route will dispatch one cycle when conditions allow, then transition to Paused)");
             return true;
+        }
+
+        /// <summary>
+        /// True while a run of <paramref name="route"/> is under way, i.e. its cargo was
+        /// gated (and the origin debited) against the part sets the route held at dispatch
+        /// and some of it is still to be written: a self-timer run in transit or with its
+        /// arrival pending delivery, or a multi-stop loop cycle that has fired some of its
+        /// stops but not all (each stop keeps the cycle it last fired; they agree between
+        /// cycles). The self-timer's cycle-start stamp is not read: a delivery never clears
+        /// it. A single-stop loop run fires in one tick and is never under way here. A paused
+        /// route keeps its stop cursors and stays under way: Send un-pauses it without
+        /// resetting them, so the next tick finishes that cycle on its pre-pause dispatch,
+        /// and Activate resets them. Pure.
+        /// </summary>
+        internal static bool IsRunUnderWay(Route route)
+        {
+            if (route == null)
+                return false;
+            if (route.Status == RouteStatus.InTransit || route.PendingDeliveryUT.HasValue)
+                return true;
+            if (route.Stops == null || route.Stops.Count < 2)
+                return false;
+            bool any = false;
+            long lowest = long.MaxValue;
+            long highest = long.MinValue;
+            for (int i = 0; i < route.Stops.Count; i++)
+            {
+                RouteStop stop = route.Stops[i];
+                if (stop == null)
+                    continue;
+                any = true;
+                if (stop.LastFiredCycleIndex < lowest) lowest = stop.LastFiredCycleIndex;
+                if (stop.LastFiredCycleIndex > highest) highest = stop.LastFiredCycleIndex;
+            }
+            return any && highest > lowest;
         }
 
         /// <summary>
@@ -246,6 +314,10 @@ namespace Parsek.Logistics
                 return;
             route.LastObservedLoopCycleIndex = -1;
             route.LoopAnchorUT = currentUT;
+            // The reset cursors count no clock yet (W1 landings PR M): the first tick stamps
+            // the unit's.
+            route.ClearBackingClock();
+            route.ClearLadderBase();
             // M4a A3 (OQ3): the per-stop fire sub-gates must reset alongside the
             // route-level cycle cursor, else a multi-stop route restarted after a
             // stop would see stale LastFiredCycleIndex values and stall (raised) or
@@ -257,6 +329,11 @@ namespace Parsek.Logistics
             // cursor rebases - the first crossing after the restart on a windowed route
             // re-anchors and delivers (anchor adoption).
             route.WindowAnchorCycleIndex = -1;
+            // Warp catch-up (plan-route-warp-catch-up.md 4.2): this reset MOVES the anchor
+            // to the press, so cycle 0 of the new anchor starts here and every cycle from it
+            // is really owed. A seed request left by an earlier anchor-keeping reset must not
+            // survive it, or the seed would skip the runs between the press and the next tick.
+            route.CursorSeedPending = false;
             // Deliberately NOT reset: ReaimWindowBasisEngaged. It is the D6
             // flip-detector's MEMORY, not cycle state - keeping it across a stop
             // lets the first tick after the restart still detect a basis flip that
@@ -281,7 +358,7 @@ namespace Parsek.Logistics
             if (route.Stops != null && route.Stops.Count > 1)
                 return;
             string cycleId = "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC);
-            var events = RouteEventLog.Events;
+            var events = RouteEventLog.RowsForCycle(route.Id, cycleId);
             for (int i = 0; i < events.Count; i++)
             {
                 var e = events[i];
@@ -526,6 +603,10 @@ namespace Parsek.Logistics
             Tick(currentUT, new LiveRouteRuntimeEnvironment());
         }
 
+        // The tick's own rate-limit keys, composed once (ParsekLog.ComposeKey).
+        private static readonly string TickOrderLogKey = ParsekLog.ComposeKey(Tag, "route-tick-order");
+        private static readonly string TickSummaryLogKey = ParsekLog.ComposeKey(Tag, "route-tick");
+
         /// <summary>
         /// Env-injected tick used by unit tests. Production calls the no-env
         /// overload which constructs a <see cref="LiveRouteRuntimeEnvironment"/>;
@@ -548,7 +629,12 @@ namespace Parsek.Logistics
 
             var routes = RouteStore.CommittedRoutes;
             if (routes == null || routes.Count == 0)
+            {
+                // No route owes a window: a backlog or a time jump's raised budget left
+                // open by routes since deleted ends here.
+                CloseCatchUpBacklogWithNoRoutes(currentUT);
                 return;
+            }
 
             // Snapshot the route list to avoid mid-iteration mutation if AddRoute
             // fires (Apply* methods do not call AddRoute today, but the Logistics window's
@@ -565,7 +651,7 @@ namespace Parsek.Logistics
             Array.Sort(snapshot, CompareRoutesForTick);
             if (initialCount > 1)
             {
-                ParsekLog.VerboseRateLimited(Tag, "route-tick-order",
+                ParsekLog.VerboseRateLimitedComposed(Tag, TickOrderLogKey,
                     () => $"Tick order: [{DescribeTickOrder(snapshot)}]");
             }
 
@@ -581,6 +667,12 @@ namespace Parsek.Logistics
             int skipped = 0;
             int errored = 0;
 
+            // Warp catch-up (plan-route-warp-catch-up.md 4.3): every loop route is prepared
+            // once (status gate, unit, basis, seed) in tick order, then ONE queue flies the
+            // windows they owe across all of them in time order, so a run reads the state
+            // every earlier run of every route left. The non-loop legacy path keeps its own
+            // per-route catch-up.
+            int loopRuns = 0;
             for (int i = 0; i < snapshot.Length; i++)
             {
                 Route route = snapshot[i];
@@ -589,8 +681,19 @@ namespace Parsek.Logistics
 
                 try
                 {
-                    ProcessOneRoute(route, currentUT, env,
-                        ref dispatched, ref transitioned, ref skipped);
+                    if (route.IsLoopRoute)
+                    {
+                        LoopRouteRun run = RentLoopRouteRun(loopRuns);
+                        if (PrepareLoopRoute(route, currentUT, i, run, ref skipped))
+                            loopRuns++;
+                        else
+                            run.Clear();
+                    }
+                    else
+                    {
+                        ProcessOneRoute(route, currentUT, env,
+                            ref dispatched, ref transitioned, ref skipped);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -600,8 +703,11 @@ namespace Parsek.Logistics
                 }
             }
 
-            ParsekLog.VerboseRateLimited(Tag, "route-tick",
-                $"Tick: ut={currentUT.ToString("R", IC)} " +
+            RunLoopRouteQueue(loopRuns, currentUT, env,
+                ref dispatched, ref transitioned, ref skipped, ref errored);
+
+            ParsekLog.VerboseRateLimitedComposed(Tag, TickSummaryLogKey,
+                () => $"Tick: ut={currentUT.ToString("R", IC)} " +
                 $"routes={tickedRoutes.ToString(IC)} " +
                 $"dispatched={dispatched.ToString(IC)} " +
                 $"transitioned={transitioned.ToString(IC)} " +
@@ -710,19 +816,16 @@ namespace Parsek.Logistics
             Route route, double currentUT, IRouteRuntimeEnvironment env,
             ref int dispatched, ref int transitioned, ref int skipped)
         {
-            // ============================================================
-            // Loop-route branch (plan Phase 4). Every v0 route is a loop-route
-            // (IsLoopRoute true whenever a backing-mission tree is set). The
-            // loop-clock crossing detector owns the dispatch phase, so a
-            // loop-route NEVER reaches the legacy Dispatch / InTransit /
-            // InTransitComplete state machine or the PendingDeliveryUT fire gate
-            // below. A confirmed crossing emits the FULL per-cycle transaction
-            // (origin debit + delivery) under one cycleId via EmitLoopCycle.
-            // ============================================================
+            // Every v0 route is a loop route (IsLoopRoute true whenever a backing-mission
+            // tree is set). Loop routes run through the tick's run queue (PrepareLoopRoute
+            // and RunLoopRouteQueue) and NEVER reach the legacy Dispatch / InTransit /
+            // InTransitComplete state machine or the PendingDeliveryUT fire gate below.
             if (route.IsLoopRoute)
             {
-                ProcessLoopRoute(route, currentUT, env,
-                    ref dispatched, ref transitioned, ref skipped);
+                ParsekLog.Warn(Tag,
+                    $"ProcessOneRoute: loop route {ShortIdForLog(route)} reached the legacy path - " +
+                    "skipped (loop routes run through the tick's run queue)");
+                skipped++;
                 return;
             }
 
@@ -811,7 +914,7 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Test seam for the route's backing-mission <see cref="GhostPlaybackLogic.LoopUnit"/>.
-        /// Production leaves this null and <see cref="ProcessLoopRoute"/> builds
+        /// Production leaves this null and <see cref="PrepareLoopRoute"/> builds
         /// the unit from live KSP state (<see cref="RecordingStore"/> + the LOCKED
         /// <c>MissionLoopUnitBuilder.TryBuildLoopUnitForSelection</c> entry point,
         /// behind the M-MIS-11 signature-gated per-route cache); xUnit assigns a
@@ -825,6 +928,14 @@ namespace Parsek.Logistics
         /// skips it.
         /// </summary>
         internal static System.Func<Route, double, GhostPlaybackLogic.LoopUnit?> LoopUnitResolverForTesting;
+
+        /// <summary>
+        /// Test-only seam: when non-null, the live (cached) <c>ResolveLoopUnit</c> path builds
+        /// with this body source in place of <c>FlightGlobalsBodyInfo.Instance</c>, so a test can
+        /// drive the cache and the station reading its build leaves (a body source that is also
+        /// an <c>IStationGeometrySource</c>) without live KSP. Production never sets it.
+        /// </summary>
+        internal static IBodyInfo LoopUnitBodyInfoForTesting;
 
         // ==================================================================
         // M5 - window-basis transitions (D6)

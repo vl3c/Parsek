@@ -636,7 +636,7 @@ id = "V20T-jool-kerbin-ts-arrival"
 # PRECISELY WHY NOTHING MAY BE WRITTEN UP ABOUT IT YET.** `ParsekKSC.Playback` hard-gates
 # every point and every segment on `bodyName != "Kerbin"` with skip reason `non-kerbin`
 # (`ParsekKSC.Playback.cs:288-297` and `:362-372`), and one level above that
-# `ParsekKSC.IsKscStructurallyEligible` (`ParsekKSC.cs:1488`) rejects a recording OUTRIGHT
+# `ParsekKSC.IsKscDrawEligible` (`ParsekKSC.cs:1488`) rejects a recording OUTRIGHT
 # on `rec.Points[0].bodyName != "Kerbin"` - **the FIRST point, not the arrival body**.
 # MEASURED on the committed sidecar: this recording's first POINT reads `body = Jool`
 # (the Jool park it departs from), so the outright-rejection gate LOOKS like it fires
@@ -1013,7 +1013,9 @@ required  = [
   # measurement, and this lane's own run REFUTED that removal.
   "phase=GhostCreated surface=ProtoIcon pid=\\d+ .*body=Kerbin scene=TRACKSTATION",
   "OrbitReseed\\] TryFromHistoricalLatLonAltAndRecordedVelocityWithEpoch: body=Kerbin",
-  "ShouldPopulateTerminalOrbitFromLastSegment: .*explicit endpoint body=Kerbin",
+  # Either keep branch reads the same premise: c68d32c45 (2026-11-30) moved this flight's
+  # keep from the explicit-endpoint branch to the endpoint-aligned-segment branch.
+  "ShouldPopulateTerminalOrbitFromLastSegment: preserved cached terminal orbit .*(?:explicit endpoint|endpoint-aligned segment) body=Kerbin",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",
 ]

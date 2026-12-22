@@ -1738,8 +1738,13 @@ namespace Parsek.Tests
             var tree = new RecordingTree { Id = "tree" };
             var context = (RelativeAnchorResolverContext)method.Invoke(
                 null,
-                new object[] { tree, "focus-rec", null, RecordingPlaybackCatalog.Own });
+                new object[] { tree, "focus-rec", null, RecordingPlaybackCatalog.Own, true });
+            var recorderContext = (RelativeAnchorResolverContext)method.Invoke(
+                null,
+                new object[] { tree, "focus-rec", null, RecordingPlaybackCatalog.Own, false });
 
+            Assert.NotNull(context.CoastArcBodies);
+            Assert.Null(recorderContext.CoastArcBodies);
             Assert.NotNull(context.TryResolveLiveAnchorTransform);
             Assert.Same(
                 ParsekFlight.TryGetLiveAnchorTransformDelegate(),

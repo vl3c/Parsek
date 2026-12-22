@@ -28,7 +28,8 @@ namespace Parsek.Tests
     /// counts and the logged line count; the SHA-256 of a canonical field-level dump of the
     /// decoded state (every field of every element of the six lists, plus the recording
     /// facts the read stamps or side-effects); the SHA-256 of the bytes
-    /// <c>TrajectorySidecarBinary.Write</c> produces from that recording; and the SHA-256 of
+    /// <c>TrajectorySidecarBinary.Write</c> produces from that recording (a format-2 file with
+    /// its body inflated, see <see cref="RuntimeIndependentBytes"/>); and the SHA-256 of
     /// every Parsek line the probe and the read logged.
     /// </para>
     ///
@@ -417,7 +418,7 @@ namespace Parsek.Tests
                         // Write mutates the recording (checkpoint sections), so it runs after the dump.
                         string writePath = System.IO.Path.Combine(tempDir, "write.prec");
                         TrajectorySidecarBinary.Write(writePath, rec, probe.SidecarEpoch);
-                        row.WriteSha256 = Sha256Hex(File.ReadAllBytes(writePath));
+                        row.WriteSha256 = Sha256Hex(RuntimeIndependentBytes(File.ReadAllBytes(writePath)));
                         File.Delete(writePath);
                     }
                 }
@@ -433,6 +434,26 @@ namespace Parsek.Tests
                 logLines.Clear();
             }
             return row;
+        }
+
+        // A format-2 file ends in a Deflate stream whose bytes depend on the zlib the runtime
+        // links (two mono builds differ), so what is pinned is everything the writer decides:
+        // the header without the compressed length, then the inflated, checksum-verified body.
+        private static byte[] RuntimeIndependentBytes(byte[] file)
+        {
+            const int formatVersionOffset = 4;
+            if (BitConverter.ToInt32(file, formatVersionOffset) != TrajectorySidecarV2.FormatVersion)
+                return file;
+
+            TrajectorySidecarV2.V2Header header =
+                TrajectorySidecarV2.ParseHeader(file, TrajectorySidecarV2.MaxBodyBytes);
+            byte[] body = TrajectorySidecarV2.InflateAndVerify(file, header);
+            const int compressedLengthAndCrcBytes = 8;
+            int kept = header.BodyOffset - compressedLengthAndCrcBytes;
+            var result = new byte[kept + body.Length];
+            Buffer.BlockCopy(file, 0, result, 0, kept);
+            Buffer.BlockCopy(body, 0, result, kept, body.Length);
+            return result;
         }
 
         private static string NormalizeLogLine(string line, string abs, string rel)

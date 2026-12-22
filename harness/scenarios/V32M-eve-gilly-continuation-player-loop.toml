@@ -89,10 +89,10 @@ D14 = ["eve", "gilly", "scene-flight", "scene-ksc", "sandbox"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# Pinned at harvest: `eve-gilly-recorded` ships N = 10 `.prec` sidecars (B16's eight with
-# the root now the pad head, plus Kerbin->Eve and the Eve->Gilly hop), so {N, N + 1} (a
-# load-time optimizer split adds at most one here).
-count = { min = 10, max = 11 }
+# Pinned at harvest: `eve-gilly-recorded` ships N = 9 `.prec` sidecars since the
+# 2026-12-01 re-harvest (B16's eight with the root now the pad head, plus the tail
+# Kerbin->Eve->Gilly), so {N, N + 1} (a load-time optimizer split adds at most one here).
+count = { min = 9, max = 10 }
 
 [expectations.logContracts]
 # CANDIDATE, not required (see the header): "MOON HOLD keeps the destination loiter whole: dest=Eve moons=1 ",

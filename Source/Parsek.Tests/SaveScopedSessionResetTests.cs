@@ -41,6 +41,8 @@ namespace Parsek.Tests
             typeof(RecordingGroupStore),
             // RecordingStore services (ARCH-RECORDINGSTORE-GOD-OBJECT): statics moved off the store.
             typeof(RecordingSidecarStore),
+            // SAVE-CLEAN-RECORDINGS-RECHECKED: the save gate's verified stamps.
+            typeof(SidecarVerifiedStamps),
             typeof(RecordingFileJanitor),
             typeof(SceneEntryVesselScope),
             typeof(CommittedTreeRestoreAttempt),
@@ -51,6 +53,8 @@ namespace Parsek.Tests
             // WARP-REQUEST-SURVIVES-A-FAILED-REWIND: a Warp to time request belongs to the game
             // it was armed in; no Warp to time path crosses a Cold load between arm and consume.
             typeof(WarpToTimeRequest),
+            // CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY: the claimed-vessel leave's queued message.
+            typeof(ClaimedPlayerVesselLeave),
         };
 
         private readonly List<string> logLines = new List<string>();
@@ -90,6 +94,7 @@ namespace Parsek.Tests
             FacilityStatePatcher.ResetForTesting();
             RecordingGroupStore.ResetForTesting();
             WarpToTimeRequest.ResetForTesting();
+            ClaimedPlayerVesselLeave.ResetForTesting();
             ResetColdLoaderStores();
         }
 
@@ -475,6 +480,25 @@ namespace Parsek.Tests
 
         private static readonly Dictionary<Type, Action> ColdLoaderCells = new Dictionary<Type, Action>
         {
+            // ParsekScenario.OnLoad (every load, Cold included): the far-watch drone ids are
+            // dropped by CameraDroneIdentity.ClearOnLoad before anything reads them.
+            [typeof(CameraDroneIdentity)] = () => CameraDroneIdentity.ClearOnLoad("load Cold"),
+            // ParsekScenario.OnLoad (every load, Cold included): a load that is not the
+            // restored-world load the capture was armed for drops the pre-rewind world capture.
+            [typeof(PreRewindWorldCapture)] = () => PreRewindWorldCapture.OnScenarioLoad(false, "load Cold"),
+            // ParsekScenario.OnLoad (every load, after the classification): a Cold load that is
+            // not the visit's own return clears the Mission Rewatch session.
+            [typeof(RewatchSession)] = () => RewatchSession.OnScenarioLoad(GameScenes.SPACECENTER,
+                LoadReconcilePolicy.ColdReasonMainMenu),
+            // ParsekScenario.OnLoad (every load, Cold included): the OnLoadContext constructor
+            // takes the command seam's one-shot load fault (LoadGame loadFault=<phase>).
+            [typeof(PreParsekBackup)] = () => PreParsekBackup.TakeAutomationLoadFault(),
+            // ParsekScenario.OnLoad (every load, Cold included): the looped station dock's loop
+            // cancel transition memory is dropped, so the first reading after the load seeds it.
+            [typeof(StationLoopCancel)] = () => StationLoopCancel.ResetForLoad(),
+            // ParsekScenario.OnLoad (every load, Cold included): the looped station dock's launch
+            // commitment is dropped, so the first build after the load derives its schedule afresh.
+            [typeof(StationLaunchCommitment)] = () => StationLaunchCommitment.ResetForLoad(),
             // ParsekScenario.OnLoad cold branch: VesselNameStore.Load(node).
             [typeof(VesselNameStore)] = () => VesselNameStore.Load(EmptyScenarioNode()),
             // ParsekScenario.OnLoad cold branch: MissionStore.Load(node).
@@ -483,6 +507,8 @@ namespace Parsek.Tests
             [typeof(Parsek.Logistics.RouteStore)] = () => Parsek.Logistics.RouteStore.LoadRoutesFrom(EmptyScenarioNode()),
             // RouteStore.LoadRoutesFrom calls RouteEventLog.LoadFrom(node).
             [typeof(Parsek.Logistics.RouteEventLog)] = () => Parsek.Logistics.RouteStore.LoadRoutesFrom(EmptyScenarioNode()),
+            // RouteStore.LoadRoutesFrom calls RouteOrchestrator.ResetCatchUpSessionState("load").
+            [typeof(Parsek.Logistics.RouteOrchestrator)] = () => Parsek.Logistics.RouteStore.LoadRoutesFrom(EmptyScenarioNode()),
             // LoadCrewAndGroupState: the group hierarchy and the hidden groups.
             [typeof(GroupHierarchyStore)] = () =>
             {
@@ -500,12 +526,35 @@ namespace Parsek.Tests
             // LoadLedgerHeldWindow's Save cell: InstallAfterLoad(the loaded clock, the saved floor).
             [typeof(LedgerHeldWindow)] = () => LedgerHeldWindow.InstallAfterLoad(
                 0.0, LedgerHeldWindow.ReadSaved(EmptyScenarioNode()), "Load (Cold)"),
-            // The rewind vessel holds' Save cell: Replace(LoadFrom(node)).
-            [typeof(RewindVesselHold)] = () => RewindVesselHold.Replace(
-                RewindVesselHold.LoadFrom(EmptyScenarioNode()), "load Cold"),
+            // The rewind vessel holds' Save cell: Replace(LoadFrom(node)), then the stock revert
+            // launch vessels saved beside them: ReplaceRevertLaunches(LoadRevertLaunchesFrom(node)).
+            [typeof(RewindVesselHold)] = () =>
+            {
+                RewindVesselHold.Replace(RewindVesselHold.LoadFrom(EmptyScenarioNode()), "load Cold");
+                RewindVesselHold.ReplaceRevertLaunches(
+                    RewindVesselHold.LoadRevertLaunchesFrom(EmptyScenarioNode()), "load Cold");
+            },
             // The removed replay flags' Save cell: Replace(LoadFrom(node)).
             [typeof(RemovedReplayFlags)] = () => RemovedReplayFlags.Replace(
                 RemovedReplayFlags.LoadFrom(EmptyScenarioNode()), "load Cold"),
+            // The rescue accept deferrals' Save cell: Replace(LoadFrom(node)).
+            [typeof(RescueAcceptDeferrals)] = () => RescueAcceptDeferrals.Replace(
+                RescueAcceptDeferrals.LoadFrom(EmptyScenarioNode()), "load Cold"),
+            // The unrecorded departures' Save cell, in the Cold flow: Replace(LoadFrom(node)).
+            [typeof(UnrecordedDepartures)] = () => UnrecordedDepartures.Replace(
+                UnrecordedDepartures.LoadFrom(EmptyScenarioNode()),
+                UnrecordedDepartures.LoadAbsorptionsFrom(EmptyScenarioNode()), "load Cold"),
+            // The restored-world carry's Save cell, in the Cold flow: Replace(LoadFrom(node)).
+            [typeof(RestoredWorldCarry)] = () =>
+            {
+                RestoredWorldCarry.LoadFrom(EmptyScenarioNode(), out Dictionary<string, ConfigNode> kerbals,
+                    out Dictionary<ClusterStationKey, ConfigNode> clusters, out int _);
+                RestoredWorldCarry.Replace(kerbals, clusters, "load Cold");
+            },
+            // ParsekScenario.OnLoad (every load): a cold load drops a pending occupancy audit.
+            [typeof(KerbalOccupancyAudit)] = () => KerbalOccupancyAudit.OnScenarioLoad(null, true),
+            // ParsekScenario.OnLoad (every load): a cold load drops the ground-science spawn links.
+            [typeof(GroundScienceClusterRestore)] = () => GroundScienceClusterRestore.OnScenarioLoad(true, false),
             // The helper captures the dropped flight; the cold branch reaps it once the lists are final.
             [typeof(NoSaveSceneExit)] = () => NoSaveSceneExit.ReapDroppedFlightSidecars(false, false, false),
             // Every OnLoad consumes the intent while it classifies, before the helper runs.
@@ -515,6 +564,22 @@ namespace Parsek.Tests
             [typeof(DiscardReFlyLoadIntent)] = () => { },
             // Handoff step A takes the captured handoff on every load and drops it on a Cold one.
             [typeof(InSessionStagedStateHandoff)] = () => InSessionStagedStateHandoff.Take(),
+            // ParsekScenario.OnLoad (every load, ahead of the game-mode gate): the off-timeline
+            // step consumes the teleport entry intent, whatever the load is.
+            // The consume reads the realtime clock (the intent's age), so the seam stands in for it.
+            [typeof(CheatTeleportTestMode)] = () =>
+            {
+                CheatTeleportTestMode.RealtimeForTesting = () => 0f;
+                try
+                {
+                    CheatTeleportTestMode.TryConsumeEntryIntent(
+                        "test-cold", GameScenes.SPACECENTER, out CapturedTeleport _, out double _, out string _);
+                }
+                finally
+                {
+                    CheatTeleportTestMode.RealtimeForTesting = null;
+                }
+            },
             // OnLoad clears a leftover recovery request before it classifies.
             [typeof(InFlightRecoveryRequest)] = () => InFlightRecoveryRequest.Clear("OnLoad"),
             // The helper drops a stale revert (RevertDetector.DropForColdLoad); only the
@@ -544,6 +609,11 @@ namespace Parsek.Tests
             LedgerHeldWindow.ResetForTesting();
             RewindVesselHold.ResetForTesting();
             RemovedReplayFlags.ResetForTesting();
+            RescueAcceptDeferrals.ResetForTesting();
+            UnrecordedDepartures.ResetForTesting();
+            RestoredWorldCarry.ResetForTesting();
+            KerbalOccupancyAudit.ResetForLoad();
+            GroundScienceClusterRestore.ResetForTesting();
             Ledger.ResetForTesting();
             NoSaveSceneExit.ResetForTesting();
             SaveFileLoadIntent.ResetForTesting();
@@ -551,6 +621,7 @@ namespace Parsek.Tests
             InSessionStagedStateHandoff.ResetForTesting();
             InFlightRecoveryRequest.ResetForTesting();
             RevertDetector.ResetForTesting();
+            CheatTeleportTestMode.ResetForTesting();
         }
 
         // A minimal reader of scripts/arch/lifetimes.toml, enough for its [[type]] and
@@ -787,6 +858,62 @@ namespace Parsek.Tests
                 && l.Contains("Deferred flight warp dropped: Y3 D12 6:30 reason=cold-load:save-file"));
         }
 
+        // catches: REAIM-S4-DELIVERY-OFFSET-COLD-CACHE review. The process-shared re-aim resolver's
+        // cached windows, failed builds and held-back log lines of the previous save surviving a Cold
+        // load (they describe that save's missions; the held lines would print in the next save's log).
+        [Fact]
+        public void ReaimResolverState_IsDroppedByTheColdReset()
+        {
+            var resolver = Parsek.Reaim.ReaimPlaybackResolver.Shared;
+            var plan = new Parsek.Reaim.ReaimMissionPlan
+            {
+                Supported = true, CommonAncestor = "Sun", RecordedDepartureUT = 100.0, RecordedArrivalUT = 1100.0,
+            };
+            var schedule = new Parsek.Reaim.ReaimWindowPlanner.ReaimWindowSchedule
+            {
+                Valid = true, FirstDepartureUT = 100.0, SynodicPeriodSeconds = 4000.0, TofSeconds = 1000.0,
+                CadenceSeconds = 4000.0, Prograde = true,
+            };
+            var segments = new List<OrbitSegment>
+            {
+                new OrbitSegment { startUT = 100.0, endUT = 1100.0, bodyName = "Sun", semiMajorAxis = 1.5e10 },
+            };
+            try
+            {
+                resolver.ResetForTesting();
+                resolver.BuilderOverrideForTesting =
+                    (string id, IReadOnlyList<OrbitSegment> s, Parsek.Reaim.ReaimMissionPlan p,
+                     Parsek.Reaim.ReaimWindowPlanner.ReaimWindowSchedule sc, long w, out double shift) =>
+                    {
+                        shift = 0.0;
+                        ParsekLog.Verbose("ReaimPlayback", "held-line-from-the-old-save");
+                        if (w == 1)
+                            throw new InvalidOperationException("bodies not ready");
+                        return new List<OrbitSegment>();
+                    };
+                var member = Parsek.Reaim.ReaimMemberKey.Compute("xfer-reset-gate", segments, plan, schedule);
+                using (ParsekLog.SuppressScope())
+                {
+                    resolver.TryGetWindowDecision(member, segments, plan, schedule, 0, out _);
+                    resolver.TryGetWindowDecision(member, segments, plan, schedule, 1, out _);
+                }
+                Assert.Equal(1, resolver.CachedWindowCount);
+                Assert.Equal(1, resolver.FailedBuildCount);
+                Assert.True(resolver.PendingLogLineCount > 0);
+
+                ParsekScenario.ResetSaveScopedSessionState("save-file");
+
+                Assert.Equal(0, resolver.CachedWindowCount);
+                Assert.Equal(0, resolver.FailedBuildCount);
+                Assert.Equal(0, resolver.PendingLogLineCount);
+            }
+            finally
+            {
+                resolver.BuilderOverrideForTesting = null;
+                resolver.ResetForTesting();
+            }
+        }
+
         // ---- COLD-RESET-LEFTOVERS ----
 
         // catches: a stock revert armed in one save (its LoadScene swallowed, or its own load
@@ -881,7 +1008,7 @@ namespace Parsek.Tests
             ParsekScenario.ResetSaveScopedSessionState("main-menu");
 
             Assert.Contains(logLines, l => l.Contains("[Scenario]")
-                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=15"));
+                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=17"));
             Assert.Equal(1, ParsekScenario.ColdLoadsThisProcessForTesting);
         }
 

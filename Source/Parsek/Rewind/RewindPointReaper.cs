@@ -313,6 +313,22 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// The stored quicksave of point <paramref name="rewindPointId"/>: the logical path of
+        /// <see cref="ResolveQuicksaveAbsolutePath"/> resolved to the file on disk,
+        /// <c>&lt;rpId&gt;.sfs.gz</c> first, then <c>&lt;rpId&gt;.sfs</c>; null when neither
+        /// exists or the path does not resolve (design-recorder-format-step.md 8.6.3).
+        /// </summary>
+        internal static string ResolveStoredQuicksavePath(string rewindPointId)
+        {
+            return RewindFileContainer.ResolveExisting(ResolveQuicksaveAbsolutePath(rewindPointId));
+        }
+
+        /// <summary>
+        /// The LOGICAL plain path <c>saves/&lt;save&gt;/Parsek/RewindPoints/&lt;rpId&gt;.sfs</c>
+        /// (whether or not a file stands there); existence checks use
+        /// <see cref="ResolveStoredQuicksavePath"/>.
+        /// </summary>
         internal static string ResolveQuicksaveAbsolutePath(string rewindPointId)
         {
             var hook = ResolveQuicksaveAbsolutePathForTesting;

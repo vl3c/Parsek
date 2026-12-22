@@ -472,10 +472,15 @@ namespace Parsek
                 // icon sits), relative to the ghost's frame body.
                 bool protoIconDrawn = vessel != null && rb != null && rb.enabled
                     && rb.drawIcons != OrbitRendererBase.DrawIcons.NONE;
+                bool hasPlacement = GhostIconPlacement.TryGetThisFrame(
+                    pid, frame, out GhostIconPlacement placement);
+                string iconMode = MapGeometryDecisions.IconModeToken(hasPlacement, placement.Mode);
+                MapGeometryDecisions.CountIconMode(summary, iconMode);
                 ghost.Icon = new MapGeometryIcon
                 {
                     Drawn = protoIconDrawn,
                     Source = protoIconDrawn ? "proto" : null,
+                    Mode = iconMode,
                     World = vessel != null ? Triple(vessel.GetWorldPos3D()) : null,
                 };
 
@@ -529,7 +534,7 @@ namespace Parsek
                 Treatment = MapGeometryDecisions.TreatmentToken(
                     hasPid: false, hasIntent: false, intentVisible: false, intentTreatment: null,
                     iconSuppressed: false),
-                Icon = new MapGeometryIcon { Drawn = false },
+                Icon = new MapGeometryIcon { Drawn = false, Mode = MapGeometryDecisions.IconModeNone },
             };
             if (recId != null
                 && GhostMapPresence.TryGetCommittedRecordingById(recId, out int idx, out Recording rec))
@@ -613,7 +618,9 @@ namespace Parsek
         // lines or the marker itself, after this runs).
         private static void SetMarkerIcon(MapGeometryGhost g, Vector3d world)
         {
-            g.Icon = new MapGeometryIcon { Drawn = true, Source = "marker", World = Triple(world) };
+            // The mode is the ghost's placement record, not the marker's: keep it across the swap.
+            string mode = g.Icon != null && g.Icon.Mode != null ? g.Icon.Mode : MapGeometryDecisions.IconModeNone;
+            g.Icon = new MapGeometryIcon { Drawn = true, Source = "marker", Mode = mode, World = Triple(world) };
         }
 
         // Every icon's `pos` relative to its ghost's body. An entry still without a body (a

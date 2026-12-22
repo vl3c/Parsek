@@ -68,8 +68,7 @@ namespace Parsek.InGameTests
                 if (rec == null) continue;
                 var candidate = FindRp(scenario, rec);
                 if (candidate == null) continue;
-                string abs = RewindInvoker.ResolveAbsoluteQuicksavePath(candidate);
-                if (string.IsNullOrEmpty(abs) || !File.Exists(abs)) continue;
+                if (string.IsNullOrEmpty(RewindInvoker.ResolveStoredQuicksavePath(candidate))) continue;
                 int slotIdx = ResolveSlotIndex(candidate, rec);
                 if (slotIdx < 0) continue;
                 // An RP that survived a Rewind-to-Launch into its past is not invokable

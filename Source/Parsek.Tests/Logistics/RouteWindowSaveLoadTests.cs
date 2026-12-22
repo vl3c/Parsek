@@ -32,6 +32,7 @@ namespace Parsek.Tests.Logistics
             ParsekScenario.ResetInstanceForTesting();
             RecordingStore.ResetForTesting();
             RouteStore.ResetForTesting();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
             Ledger.ResetForTesting();
             RewindContext.ResetForTesting();
             RouteOrchestrator.LoopUnitResolverForTesting = null;
@@ -293,7 +294,9 @@ namespace Parsek.Tests.Logistics
             Route created = BuildLoopRoute("route-new", createdUT: 1455.0);
             RouteStore.AddRoute(created);
             RouteOrchestrator.Tick(1456.0, env);
-            Assert.Single(DispatchUTs("route-new"));
+            // The fixture's one unit runs from anchor 1000, so the new route owes the runs of
+            // cycles 0 and 1 (docks 1150, 1450) and flies both (warp catch-up).
+            Assert.Equal(new[] { 1456.0, 1456.0 }, DispatchUTs("route-new"));
 
             RouteLoadReconcile.ReconcileAtInSessionLoad(LoadKind.QuickloadFlight, 1450.0, 1450.0, f5At1450);
 

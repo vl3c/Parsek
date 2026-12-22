@@ -364,6 +364,31 @@ namespace Parsek.Tests.Logistics
             Assert.Equal("Ore: 120.0 gained, 0.0 harvested", result.RejectDetail);
         }
 
+        // catches (CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE): a harvest made with
+        // Infinite propellant / electricity on covering the gain, so a route would
+        // repeat converter output whose inputs were never drained.
+        [Fact]
+        public void CheckTransportGains_FreeInputsCheatHarvest_RejectsAndSaysWhy()
+        {
+            RecordingTree tree = BuildKscTree(out Recording root, out Recording merge);
+            RouteHarvestWindow cheat = HarvestWindow(150.0, 400.0, Ore(0.0), Ore(120.0));
+            cheat.FreeInputsCheat = true;
+            root.RouteHarvestWindows = new List<RouteHarvestWindow> { cheat };
+
+            HarvestGainCheckResult result = RouteHarvestAnalysis.CheckTransportGains(
+                tree, merge, ColonyWindow(120.0, 20.0), RouteAnalysisLogMode.Diagnostic);
+
+            Assert.Equal(HarvestGainOutcome.UntrackedGain, result.Outcome);
+            Assert.Equal(1, result.FreeInputsCheatSkipped);
+            Assert.Equal("Ore", result.RejectResource);
+            Assert.Equal(0.0, result.RejectHarvested, 6);
+            Assert.Equal("Ore: 120.0 gained, 0.0 harvested" + RouteHarvestAnalysis.FreeInputsCheatDetailNote,
+                result.RejectDetail);
+            Assert.Null(result.FirstHarvestWindow);
+            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("not credited")
+                && l.Contains("Infinite propellant or Infinite electricity"));
+        }
+
         // catches: a chain-boundary catch-up burst (leg N end < leg N+1
         // start) not bridging even though a converter was witnessed active at
         // the boundary - the run would falsely reject.

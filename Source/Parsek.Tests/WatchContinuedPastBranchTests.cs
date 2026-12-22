@@ -198,6 +198,88 @@ namespace Parsek.Tests
             Assert.Equal(-1, result);
         }
 
+        // --- A boarding or a dock: the recording ended by merging (owner request 2026-12-12) ---
+
+        // The Steam rewatch of 2026-12-12: Valentina's EVA recording ends Boarded 2.6 s after the
+        // Board point (her climb into the hatch); the lander's continuation is the only child.
+        private const double BoardUT = 28009511.72;
+        private const double KerbalEndUT = 28009514.32;
+
+        private static List<Recording> MakeBoardRecs(TerminalState terminal)
+        {
+            var kerbal = MakeRec("kerbal-x", "Valentina Kerman", 111u, BoardUT - 60.0, KerbalEndUT, childBpId: "bp-probe");
+            kerbal.TerminalStateValue = terminal;
+            return new List<Recording>
+            {
+                kerbal,
+                MakeRec("probe", "Minmus 9 - CL Lander", 222u, KerbalEndUT, KerbalEndUT + 100.0),
+            };
+        }
+
+        [Fact]
+        public void FindNextWatchTarget_KerbalBoardedPastBoardPoint_FollowsTheBoardedVessel()
+        {
+            var recs = MakeBoardRecs(TerminalState.Boarded);
+            var trees = MakeTree(BranchPointType.Board, BoardUT);
+
+            int result = GhostPlaybackLogic.FindNextWatchTarget(recs[0], recs, trees, idx => idx == 1);
+
+            Assert.Equal(1, result);
+            Assert.DoesNotContain(logLines, l => l.Contains("not following a different-vessel child"));
+            Assert.Contains(logLines, l => l.Contains("[Watch]")
+                && l.Contains("FindNextWatchTarget: rec 'Valentina Kerman'")
+                && l.Contains("ended Boarded at branch bp-probe type=Board")
+                && l.Contains("following the vessel it merged into"));
+        }
+
+        [Fact]
+        public void TryGetPendingWatchActivationUT_KerbalBoardedPastBoardPoint_WaitsForTheBoardedVessel()
+        {
+            var recs = MakeBoardRecs(TerminalState.Boarded);
+            var trees = MakeTree(BranchPointType.Board, BoardUT);
+
+            bool found = GhostPlaybackLogic.TryGetPendingWatchActivationUT(
+                recs[0], recs, trees, idx => false, out double activationUT);
+
+            Assert.True(found);
+            Assert.Equal(KerbalEndUT, activationUT);
+        }
+
+        [Fact]
+        public void FindNextWatchTarget_ShipDockedPastDockPoint_FollowsTheDockedVessel()
+        {
+            var recs = MakeBoardRecs(TerminalState.Docked);
+            var trees = MakeTree(BranchPointType.Dock, BoardUT);
+
+            Assert.Equal(1, GhostPlaybackLogic.FindNextWatchTarget(recs[0], recs, trees, idx => idx == 1));
+        }
+
+        [Theory]
+        [InlineData(TerminalState.Boarded, BranchPointType.JointBreak)]
+        [InlineData(TerminalState.Docked, BranchPointType.Board)]
+        [InlineData(TerminalState.Landed, BranchPointType.Board)]
+        public void FindNextWatchTarget_MergeTerminalMustMatchTheBranchType(TerminalState terminal, BranchPointType type)
+        {
+            var recs = MakeBoardRecs(terminal);
+            var trees = MakeTree(type, BoardUT);
+
+            Assert.Equal(-1, GhostPlaybackLogic.FindNextWatchTarget(recs[0], recs, trees, idx => idx == 1));
+            Assert.Contains(logLines, l => l.Contains("not following a different-vessel child"));
+        }
+
+        [Fact]
+        public void EndedByMergeAtBranchPoint_NullsAndOpenEnds_AnswerFalse()
+        {
+            var rec = MakeRec("r", "Ship", 1u, LaunchUT, ParentEndUT);
+            var board = new BranchPoint { Id = "b", UT = SplitUT, Type = BranchPointType.Board };
+
+            Assert.False(GhostPlaybackLogic.EndedByMergeAtBranchPoint(null, board));
+            Assert.False(GhostPlaybackLogic.EndedByMergeAtBranchPoint(rec, null));
+            Assert.False(GhostPlaybackLogic.EndedByMergeAtBranchPoint(rec, board));
+            rec.TerminalStateValue = TerminalState.Boarded;
+            Assert.True(GhostPlaybackLogic.EndedByMergeAtBranchPoint(rec, board));
+        }
+
         // --- The predicate itself ---
 
         [Theory]

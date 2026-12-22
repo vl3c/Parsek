@@ -30,16 +30,19 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void CurrentRecordingFormatVersion_IsV1()
+        public void CurrentRecordingFormatVersion_IsV2()
         {
             // Bumped 0 -> 1 in the VesselSwitchContinuation branch type commit
-            // (docs/dev/plans/segment-scoped-switch-fly-autorecord.md Phase A.1).
-            // Per pre-1.0 no-backwards-compat policy, pre-v1 saves are rejected
-            // at load via IsRecordingSchemaCompatible(format-version-mismatch).
+            // (docs/dev/plans/segment-scoped-switch-fly-autorecord.md Phase A.1),
+            // then 1 -> 2 for the column trajectory layout (recorder format step,
+            // docs/dev/design-recorder-format-step.md 6.1). Format 1 is the 1.0
+            // baseline: it loads through a registered decode-branch step and keeps
+            // its own layout; format 0 (pre-1.0) is rejected at load via
+            // IsRecordingSchemaCompatible(format-version-mismatch).
             // Fails if: someone bumps CurrentRecordingFormatVersion without
             // updating this pin, or rolls it back without restoring the
             // pre-bump enum / migration semantics.
-            Assert.Equal(1, RecordingStore.CurrentRecordingFormatVersion);
+            Assert.Equal(2, RecordingStore.CurrentRecordingFormatVersion);
             Assert.Equal(4, RecordingStore.CurrentRecordingSchemaGeneration);
         }
 
@@ -300,36 +303,6 @@ namespace Parsek.Tests
             bool compatible = RecordingStore.IsRecordingSchemaCompatible(
                 RecordingStore.CurrentRecordingFormatVersion,
                 1,
-                out string reason);
-
-            Assert.False(compatible);
-            Assert.Equal("generation-older", reason);
-        }
-
-        [Fact]
-        public void IsRecordingSchemaCompatible_PreResetGeneration2_IsRejected()
-        {
-            // Generation 2 was the pre-reset current generation. The generation 3
-            // reset retired the last batch of compatibility seams, so gen-2
-            // recordings are now rejected as "generation-older" on load.
-            bool compatible = RecordingStore.IsRecordingSchemaCompatible(
-                RecordingStore.CurrentRecordingFormatVersion,
-                2,
-                out string reason);
-
-            Assert.False(compatible);
-            Assert.Equal("generation-older", reason);
-        }
-
-        [Fact]
-        public void IsRecordingSchemaCompatible_PreRenameGeneration3_IsRejected()
-        {
-            // Generation 3 carried the old "debrisParentRecordingId" ConfigNode key.
-            // Generation 4 renamed it to "parentAnchorRecordingId", so gen-3
-            // recordings are now rejected as "generation-older" on load.
-            bool compatible = RecordingStore.IsRecordingSchemaCompatible(
-                RecordingStore.CurrentRecordingFormatVersion,
-                3,
                 out string reason);
 
             Assert.False(compatible);

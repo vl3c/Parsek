@@ -81,6 +81,22 @@ namespace Parsek
                     includeRenderDistance: orbitTailPlayback);
                 bool cachedCutoffTripped =
                     WatchModeController.ShouldExitWatchForDistance(watchCutoffDistance);
+                if (farWatch != null && FarWatchDecisions.SuppressNearWatchCutoff(farWatch.State))
+                {
+                    // A far watch owns this ghost (design-far-watch.md 8.4): the distance read here
+                    // is the drone's or the parked ship's, not a near-watch distance.
+                    if (cachedCutoffTripped)
+                        ParsekLog.VerboseRateLimited("Zone", "watch-cutoff-far-watch",
+                            $"Ghost #{recIdx} cutoff suppressed: far watch state={farWatch.State}", 5.0);
+                    cachedCutoffTripped = false;
+                }
+                else if (farWatch != null
+                    && activeVesselDistance >= FarWatchDecisions.TakeoverDistanceMeters)
+                {
+                    farWatch.CheckTakeover(recIdx, rec.RecordingId, activeVesselDistance);
+                    if (FarWatchDecisions.SuppressNearWatchCutoff(farWatch.State))
+                        cachedCutoffTripped = false;
+                }
                 cutoffTriggered = watchMode.RegisterWatchCutoffSampleAndShouldExit(cachedCutoffTripped);
                 if (cachedCutoffTripped && !cutoffTriggered)
                 {
@@ -134,7 +150,8 @@ namespace Parsek
                         $"render={renderDistance.ToString("F0", CultureInfo.InvariantCulture)}m) " +
                         $"after {WatchModeController.WatchExitCutoffDebounceFrames}-frame debounce — exiting watch mode" +
                         (string.IsNullOrEmpty(cutoffContext) ? string.Empty : " | " + cutoffContext));
-                    ExitWatchModePreservingLineage();
+                    farWatch?.OnNearWatchSnapBack(rec.RecordingId);
+                    ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonDistanceCutoff);
                     // Don't return — let zone rendering continue (ghost will be hidden if Beyond)
                 }
                 else
@@ -189,6 +206,7 @@ namespace Parsek
                             isWatchProtectedRecording, orbitTailPlayback)))
             {
                 shouldHideMesh = false;
+                GhostPlaybackEngine.NoteWarpZoneExemption(state);
                 ParsekLog.VerboseRateLimited("Zone", $"warp-zone-exempt-{recIdx}",
                     $"Ghost #{recIdx} \"{rec.VesselName}\" beyond visual range " +
                     $"({renderDistance.ToString("F0", CultureInfo.InvariantCulture)}m render distance) " +
@@ -441,9 +459,26 @@ namespace Parsek
         /// <c>internal static</c> so in-game tests can exercise it without
         /// needing a full <c>IGhostPositioner</c> chain.</para>
         /// </summary>
+        /// <summary>
+        /// The recorded ground clearance a landed ghost's terminal pose carries: the
+        /// given recorded clearance when finite, else its altitude above the recorded
+        /// terminal terrain height, else NaN.
+        /// </summary>
+        internal static double ResolveLandedGhostRecordedClearance(
+            double altitude, double recordedGroundClearance, double recordedTerrainHeight)
+        {
+            if (!double.IsNaN(recordedGroundClearance)
+                && !double.IsInfinity(recordedGroundClearance))
+                return recordedGroundClearance;
+            if (double.IsNaN(recordedTerrainHeight) || double.IsInfinity(recordedTerrainHeight)
+                || double.IsNaN(altitude) || double.IsInfinity(altitude))
+                return double.NaN;
+            return altitude - recordedTerrainHeight;
+        }
+
         internal static TrajectoryPoint ApplyLandedGhostClearance(
             TrajectoryPoint p, int index, string vesselName, double recordedTerrainHeight,
-            double minClearanceMeters = 0.5)
+            double minClearanceMeters = 0.5, double recordedGroundClearance = double.NaN)
         {
             CelestialBody body = FlightGlobals.Bodies?.Find(b => b.name == p.bodyName);
             if (body == null)
@@ -462,10 +497,20 @@ namespace Parsek
 
             double floorClearance = System.Math.Max(0.5, minClearanceMeters);
 
+            // The caller's recorded ground clearance (a recorded point's own), else the one
+            // the terminal terrain height gives. A ghost recorded on the ground is never
+            // lifted above it inside the physics bubble (ResolveGroundedGhostClearance).
+            // Read from the explicit argument, never p.recordedGroundClearance: a synthetic
+            // TrajectoryPoint left at its struct default reads 0, not "unknown".
+            double recordedClearance = ResolveLandedGhostRecordedClearance(
+                p.altitude, recordedGroundClearance, recordedTerrainHeight);
+            double groundedFloorClearance = ResolveGroundedGhostClearance(
+                floorClearance, recordedClearance);
+
             // Legacy (NaN) path: no recorded surface height — keep the historical
             // 4 m fallback floor, but honor a larger caller-requested clearance so
             // long-range watched ghosts do not clip near the edge of visual range.
-            if (double.IsNaN(recordedTerrainHeight))
+            if (double.IsNaN(recordedClearance))
             {
                 double legacyClearance = ResolveNaNFallbackLandedGhostClearanceMeters(minClearanceMeters);
                 double legacyTarget = pqsTerrain + legacyClearance;
@@ -485,16 +530,26 @@ namespace Parsek
             // Primary path: trust the recorded altitude. Only push up if the
             // recorded altitude is below the current PQS terrain floor — which
             // only happens when PQS terrain has shifted UP since recording.
-            double safetyFloor = pqsTerrain + floorClearance;
+            double safetyFloor = pqsTerrain + groundedFloorClearance;
             if (p.altitude >= safetyFloor)
+            {
+                if (groundedFloorClearance < floorClearance && p.altitude < pqsTerrain + floorClearance)
+                {
+                    ParsekLog.VerboseRateLimited("TerrainCorrect", $"landed-ghost-grounded-{index}",
+                        $"Landed ghost clamp #{index} (\"{vesselName}\"): held at its recorded ground " +
+                        $"clearance alt={p.altitude.ToString("F2", ic)} pqsTerrain={pqsTerrain.ToString("F2", ic)} " +
+                        $"recordedClearance={recordedClearance.ToString("F2", ic)} " +
+                        $"(floor {floorClearance.ToString("F1", ic)}m not applied, body={body.name})");
+                }
                 return p;
+            }
 
             double upDelta = safetyFloor - p.altitude;
             ParsekLog.VerboseRateLimited("TerrainCorrect", $"landed-ghost-{index}",
                 $"Landed ghost clamp #{index} (\"{vesselName}\"): " +
                 $"alt={p.altitude.ToString("F1", ic)} pqsTerrain={pqsTerrain.ToString("F1", ic)} " +
                 $"-> {safetyFloor.ToString("F1", ic)} (delta=+{upDelta.ToString("F2", ic)}m, " +
-                $"body={body.name}, below-pqs-floor, clearance={floorClearance.ToString("F1", ic)}m, " +
+                $"body={body.name}, below-pqs-floor, clearance={groundedFloorClearance.ToString("F2", ic)}m, " +
                 $"recSurface={recordedTerrainHeight.ToString("F1", ic)})");
             p.altitude = safetyFloor;
             return p;

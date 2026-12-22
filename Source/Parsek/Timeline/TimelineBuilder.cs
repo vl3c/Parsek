@@ -33,6 +33,14 @@ namespace Parsek
         /// minus the ELS): they draw no row, but a legacy event that is their twin is hidden
         /// too, so a milestone a Re-Fly retired does not come back as a legacy text row
         /// through a milestone copy still tagged to a visible recording.
+        /// <paramref name="missionNameForRecording"/> answers a recording's mission display
+        /// name (<c>MissionStore.DisplayNameForTree</c> of its tree); a Launch row whose
+        /// mission name differs from its vessel name reads "Launch: Mission (Vessel)". Null
+        /// (the tests' default) names no mission.
+        /// <paramref name="branchPointTypeById"/> answers the type of a recording's parent
+        /// branch point (null when unknown): a plain Separation row is drawn only under a real
+        /// split (<see cref="IsSeparationBranchPointType"/>), never under a vessel switch
+        /// continuation or a dock. Null (the tests' default) treats every type as unknown.
         /// </remarks>
         internal static List<TimelineEntry> Build(
             IReadOnlyList<Recording> committedRecordings,
@@ -40,7 +48,9 @@ namespace Parsek
             IReadOnlyList<Milestone> milestones,
             Func<GameStateEvent, bool> isLegacyEventVisible,
             Game.Modes? currentMode = null,
-            IReadOnlyList<GameAction> retiredLedgerActions = null)
+            IReadOnlyList<GameAction> retiredLedgerActions = null,
+            Func<Recording, string> missionNameForRecording = null,
+            Func<string, BranchPointType?> branchPointTypeById = null)
         {
             // Build recording-id to vessel-name lookup once, shared by both collectors
             var vesselNameById = new Dictionary<string, string>();
@@ -54,6 +64,7 @@ namespace Parsek
             // Bug #228: build set of (parentRecordingId, startUT) pairs from EVA recordings
             // so we can filter out crew reassignment noise at EVA branch times.
             var evaBranchKeys = BuildEvaBranchKeys(committedRecordings);
+            var crewStayKeyById = BuildCrewStayKeys(committedRecordings);
             var legacyDuplicateKeys = BuildLegacyDuplicateKeys(ledgerActions);
             int retiredTwinKeys = AddRetiredLegacyDuplicateKeys(retiredLedgerActions, legacyDuplicateKeys);
             if (retiredTwinKeys > 0)
@@ -63,8 +74,9 @@ namespace Parsek
             var entries = new List<TimelineEntry>();
 
             int recordingCount = CollectRecordingEntries(
-                committedRecordings, vesselNameById, entries);
-            int actionCount = CollectGameActionEntries(ledgerActions, vesselNameById, evaBranchKeys, currentMode, entries);
+                committedRecordings, vesselNameById, entries, missionNameForRecording, branchPointTypeById);
+            int actionCount = CollectGameActionEntries(
+                ledgerActions, vesselNameById, evaBranchKeys, crewStayKeyById, currentMode, entries);
             int legacyCount = CollectLegacyEntries(
                 milestones,
                 isLegacyEventVisible ?? (_ => true),
@@ -73,6 +85,10 @@ namespace Parsek
 
             SortEntries(entries);
             int compactedMilestoneRows = CompactAdjacentMilestoneEntries(entries);
+            int compactedCheatRows = CompactCheatEntries(entries);
+            if (compactedCheatRows > 0)
+                ParsekLog.Verbose("Timeline",
+                    $"Grouped {compactedCheatRows.ToString(IC)} cheat row(s) into the cheat row before them");
 
             ParsekLog.Verbose("Timeline",
                 compactedMilestoneRows > 0
@@ -219,14 +235,70 @@ namespace Parsek
             return compactedRows;
         }
 
+        /// <summary>
+        /// Two cheat rows are one run when the later one comes at most this long after the
+        /// earlier one (game time): a player pressing the Alt+F12 buttons or typing console
+        /// commands one after the other, never cheats an hour apart.
+        /// </summary>
+        internal const double CheatGroupMaxGapSeconds = 60.0;
+
+        /// <summary>
+        /// Folds each run of cheat rows into its first row (owner request 2026-12-09): a
+        /// <see cref="TimelineEntryType.Cheat"/> row absorbs the cheat rows that come right
+        /// after it in the sorted list with no other row between, each at most
+        /// <see cref="CheatGroupMaxGapSeconds"/> after the run's previous row, and with the
+        /// same counted / not-counted state. The run's row keeps its first member's UT and
+        /// reads the net change of each currency (<see cref="TimelineEntryDisplay.GetCheatText"/>).
+        /// Returns how many rows were folded.
+        /// </summary>
+        internal static int CompactCheatEntries(List<TimelineEntry> entries)
+        {
+            if (entries == null || entries.Count < 2) return 0;
+            int folded = 0;
+            int i = 0;
+            while (i < entries.Count)
+            {
+                TimelineEntry anchor = entries[i];
+                if (anchor == null || anchor.Type != TimelineEntryType.Cheat)
+                {
+                    i++;
+                    continue;
+                }
+                double lastUT = anchor.UT;
+                int j = i + 1;
+                bool grew = false;
+                while (j < entries.Count)
+                {
+                    TimelineEntry next = entries[j];
+                    if (next == null || next.Type != TimelineEntryType.Cheat
+                        || next.IsEffective != anchor.IsEffective
+                        || !(next.UT - lastUT <= CheatGroupMaxGapSeconds))
+                        break;
+                    if (anchor.CheatActions == null) anchor.CheatActions = new List<GameAction>();
+                    if (next.CheatActions != null) anchor.CheatActions.AddRange(next.CheatActions);
+                    lastUT = next.UT;
+                    entries.RemoveAt(j);
+                    folded++;
+                    grew = true;
+                }
+                if (grew)
+                    anchor.DisplayText = TimelineEntryDisplay.GetCheatText(anchor.CheatActions);
+                i++;
+            }
+            return folded;
+        }
+
         // ---- Recording Collector ----
 
         private static int CollectRecordingEntries(
             IReadOnlyList<Recording> recordings,
             Dictionary<string, string> vesselNameById,
-            List<TimelineEntry> entries)
+            List<TimelineEntry> entries,
+            Func<Recording, string> missionNameForRecording,
+            Func<string, BranchPointType?> branchPointTypeById)
         {
             int count = 0;
+            int notSplitSeparationSkipped = 0;
             int hiddenSkipped = 0;
             int crewDeathCount = 0;
 
@@ -235,6 +307,10 @@ namespace Parsek
             int chainChildSkipped = 0;
             int destroyedSkipped = 0;
             int midChainSkipped = 0;
+            int flagRows = 0;
+            int flagTwins = 0;
+            int uncontrollableSpawns = 0;
+            var seenFlags = new HashSet<string>(StringComparer.Ordinal);
 
             for (int i = 0; i < recordings.Count; i++)
             {
@@ -284,7 +360,8 @@ namespace Parsek
                     isTreeChild,
                     parentVesselName,
                     recordings,
-                    entries))
+                    entries,
+                    missionNameForRecording))
                     count++;
 
                 // Separation / Unfinished Flight — split-point affordance.
@@ -317,7 +394,16 @@ namespace Parsek
                 // timeline — they make the list too long without telling
                 // the player anything they didn't already know from
                 // watching the rocket break apart.
-                if (TryAddSeparationEntry(rec, i, isTreeChild, entries))
+                //
+                // A plain Separation row marks a real split only: a recording whose parent
+                // branch point is a vessel switch continuation, a dock or a board continues
+                // or joins a vessel, no part came off anything (save 46: 26 such rows).
+                BranchPointType? parentType = isTreeChild && branchPointTypeById != null
+                    ? branchPointTypeById(rec.ParentBranchPointId)
+                    : null;
+                bool separatedHere = IsSeparationParent(isTreeChild, parentType);
+                if (isTreeChild && !separatedHere) notSplitSeparationSkipped++;
+                if (TryAddSeparationEntry(rec, i, separatedHere, entries))
                     count++;
 
                 // VesselSpawn at EndUT — vessel materializes after ghost playback.
@@ -342,7 +428,8 @@ namespace Parsek
                     isDestroyedTerminal,
                     suppressTreeSpawn,
                     suppressSupersededSpawn,
-                    entries))
+                    entries,
+                    ref uncontrollableSpawns))
                     count++;
 
                 // CrewDeath — one entry per dead kerbal (bug #229).
@@ -353,6 +440,11 @@ namespace Parsek
                 int addedCrewDeaths = AddCrewDeathEntries(rec, entries);
                 count += addedCrewDeaths;
                 crewDeathCount += addedCrewDeaths;
+
+                // FlagPlant - one Details row per flag the recording captured.
+                int addedFlags = AddFlagPlantEntries(rec, seenFlags, entries, ref flagTwins);
+                count += addedFlags;
+                flagRows += addedFlags;
             }
 
             ParsekLog.Verbose("Timeline",
@@ -360,7 +452,9 @@ namespace Parsek
                 $"(hidden={hiddenSkipped} debris={debrisSkipped} " +
                 $"treeChild={treeChildSkipped} chainChild={chainChildSkipped} " +
                 $"destroyed={destroyedSkipped} midChain={midChainSkipped} " +
-                $"crewDeath={crewDeathCount})");
+                $"notSplitSeparation={notSplitSeparationSkipped} " +
+                $"crewDeath={crewDeathCount} uncontrollableSpawnDetails={uncontrollableSpawns} " +
+                $"flags={flagRows} flagTwins={flagTwins})");
 
             return count;
         }
@@ -373,10 +467,17 @@ namespace Parsek
             bool isTreeChild,
             string parentVesselName,
             IReadOnlyList<Recording> recordings,
-            List<TimelineEntry> entries)
+            List<TimelineEntry> entries,
+            Func<Recording, string> missionNameForRecording)
         {
             if (isChainChild || isTreeChild)
                 return false;
+
+            // A Launch row names its mission when the mission name differs from the vessel
+            // name (owner ruling 2026-12-04); an EVA row never does.
+            string missionName = !isEva && missionNameForRecording != null
+                ? missionNameForRecording(rec)
+                : null;
 
             double duration = rec.EndUT - rec.StartUT;
             if (!string.IsNullOrEmpty(rec.ChainId))
@@ -390,14 +491,15 @@ namespace Parsek
                 parentVesselName,
                 rec.StartBodyName,
                 rec.StartBiome,
-                rec.LaunchSiteName);
+                rec.LaunchSiteName,
+                missionName);
             entries.Add(new TimelineEntry
             {
                 UT = rec.StartUT,
                 Type = startType,
                 DisplayText = displayText,
                 Source = TimelineSource.Recording,
-                Tier = TimelineEntryDisplay.GetTier(startType),
+                Tier = TimelineEntryDisplay.GetRecordingStartTier(isEva),
                 DisplayColor = Color.white,
                 RecordingId = rec.RecordingId,
                 VesselName = rec.VesselName
@@ -406,15 +508,67 @@ namespace Parsek
             ParsekLog.Verbose("Timeline",
                 $"  +Start #{recordingIndex} '{rec.VesselName}' UT={rec.StartUT:F1} " +
                 $"isEva={isEva} chainIdx={rec.ChainIndex} terminal={rec.TerminalStateValue} " +
-                $"text=\"{displayText}\"");
+                $"mission='{missionName ?? ""}' text=\"{displayText}\"");
 
             return true;
+        }
+
+        /// <summary>
+        /// The branch point types where a part of a vessel came off it as a new vessel: a
+        /// decouple or a broken joint, an undock, a breakup. An EVA is a split too, but its
+        /// recording draws an EVA row instead (the caller excludes it); a dock, a board, a
+        /// vessel switch continuation, a placed ground part, an inventory transfer, a launch
+        /// and a terminal are not separations.
+        /// </summary>
+        internal static bool IsSeparationBranchPointType(BranchPointType type)
+        {
+            return type == BranchPointType.JointBreak
+                || type == BranchPointType.Undock
+                || type == BranchPointType.Breakup;
+        }
+
+        /// <summary>
+        /// Whether a tree child recording starts at a separation: its parent branch point is a
+        /// split type, or that type is unknown (the tree is not at hand), which keeps the row.
+        /// </summary>
+        internal static bool IsSeparationParent(bool isTreeChild, BranchPointType? parentType)
+        {
+            if (!isTreeChild) return false;
+            return !parentType.HasValue || IsSeparationBranchPointType(parentType.Value);
+        }
+
+        /// <summary>
+        /// A branch point id -> type lookup over <paramref name="trees"/> (the committed
+        /// trees), built on its first call. Null for an id no tree lists.
+        /// </summary>
+        internal static Func<string, BranchPointType?> BuildBranchPointTypeResolver(
+            IReadOnlyList<RecordingTree> trees)
+        {
+            Dictionary<string, BranchPointType> byId = null;
+            return id =>
+            {
+                if (string.IsNullOrEmpty(id)) return null;
+                if (byId == null)
+                {
+                    byId = new Dictionary<string, BranchPointType>(StringComparer.Ordinal);
+                    if (trees != null)
+                        for (int t = 0; t < trees.Count; t++)
+                        {
+                            List<BranchPoint> bps = trees[t]?.BranchPoints;
+                            if (bps == null) continue;
+                            for (int b = 0; b < bps.Count; b++)
+                                if (bps[b] != null && !string.IsNullOrEmpty(bps[b].Id))
+                                    byId[bps[b].Id] = bps[b].Type;
+                        }
+                }
+                return byId.TryGetValue(id, out BranchPointType type) ? type : (BranchPointType?)null;
+            };
         }
 
         private static bool TryAddSeparationEntry(
             Recording rec,
             int recordingIndex,
-            bool isTreeChild,
+            bool separatedHere,
             List<TimelineEntry> entries)
         {
             if (rec.IsDebris)
@@ -422,7 +576,7 @@ namespace Parsek
 
             RewindPoint ufRewindPoint;
             bool isUf = EffectiveState.TryResolveUnfinishedFlight(rec, out ufRewindPoint, out _);
-            if (!isTreeChild && !isUf)
+            if (!separatedHere && !isUf)
                 return false;
 
             var sepType = isUf
@@ -471,10 +625,18 @@ namespace Parsek
             bool isDestroyedTerminal,
             bool suppressTreeSpawn,
             bool suppressSupersededSpawn,
-            List<TimelineEntry> entries)
+            List<TimelineEntry> entries,
+            ref int uncontrollableSpawns)
         {
             if (isMidChain || isDestroyedTerminal || suppressTreeSpawn || suppressSupersededSpawn)
                 return false;
+
+            // A vessel the player cannot control (deployed ground science, a placed or
+            // dropped part) keeps its Spawn row in Details only (owner request 2026-12-11).
+            string controlWhy = "eva-recording";
+            bool uncontrollable = !isEva
+                && VesselSnapshotOps.IsUncontrollableSnapshot(rec.VesselSnapshot, out controlWhy);
+            if (uncontrollable) uncontrollableSpawns++;
 
             var spawnType = TimelineEntryType.VesselSpawn;
             string displayText = TimelineEntryDisplay.GetVesselSpawnText(
@@ -492,7 +654,7 @@ namespace Parsek
                 Type = spawnType,
                 DisplayText = displayText,
                 Source = TimelineSource.Recording,
-                Tier = TimelineEntryDisplay.GetTier(spawnType),
+                Tier = TimelineEntryDisplay.GetVesselSpawnTier(isEva, rec.TerminalStateValue, uncontrollable),
                 DisplayColor = Color.white,
                 RecordingId = rec.RecordingId,
                 VesselName = rec.VesselName
@@ -501,9 +663,50 @@ namespace Parsek
             ParsekLog.Verbose("Timeline",
                 $"  +Spawn #{recordingIndex} '{rec.VesselName}' UT={rec.EndUT:F1} " +
                 $"terminal={rec.TerminalStateValue} sit=\"{rec.VesselSituation}\" " +
+                $"uncontrollable={uncontrollable} control={controlWhy} " +
                 $"text=\"{displayText}\"");
 
             return true;
+        }
+
+        /// <summary>
+        /// One <see cref="TimelineEntryType.FlagPlant"/> row (a Details row) per flag the
+        /// recording captured, at the plant's own UT. The same plant carried by two recordings
+        /// (same UT, name and body) is one row: <paramref name="seen"/> spans the whole build.
+        /// </summary>
+        internal static int AddFlagPlantEntries(Recording rec, HashSet<string> seen,
+            List<TimelineEntry> entries, ref int twins)
+        {
+            if (rec?.FlagEvents == null || rec.FlagEvents.Count == 0)
+                return 0;
+
+            int count = 0;
+            for (int i = 0; i < rec.FlagEvents.Count; i++)
+            {
+                FlagEvent flag = rec.FlagEvents[i];
+                string key = flag.ut.ToString("R", CultureInfo.InvariantCulture) + "|"
+                    + (flag.flagSiteName ?? "") + "|" + (flag.bodyName ?? "");
+                if (seen != null && !seen.Add(key))
+                {
+                    twins++;
+                    continue;
+                }
+                var type = TimelineEntryType.FlagPlant;
+                entries.Add(new TimelineEntry
+                {
+                    UT = flag.ut,
+                    Type = type,
+                    DisplayText = TimelineEntryDisplay.GetFlagPlantText(
+                        flag.flagSiteName, flag.placedBy, flag.bodyName),
+                    Source = TimelineSource.Recording,
+                    Tier = TimelineEntryDisplay.GetTier(type),
+                    DisplayColor = Color.white,
+                    RecordingId = rec.RecordingId,
+                    VesselName = rec.VesselName
+                });
+                count++;
+            }
+            return count;
         }
 
         private static int AddCrewDeathEntries(Recording rec, List<TimelineEntry> entries)
@@ -582,7 +785,8 @@ namespace Parsek
 
         /// <summary>
         /// Returns true if the recording has a ChildBranchPointId and another recording
-        /// in the list is a child of that branch point with the same VesselPersistentId.
+        /// in the list is a child of that branch point that flies the same vessel on
+        /// (<see cref="RecordingTree.ChildFliesVesselOn(Recording, Recording)"/>).
         /// This means the vessel continues in a tree child — the parent is a mid-tree
         /// segment and should not produce a spawn entry. (#227)
         /// Flat-list equivalent of <see cref="GhostPlaybackLogic.IsEffectiveLeafForVessel"/>
@@ -595,8 +799,7 @@ namespace Parsek
             for (int i = 0; i < recordings.Count; i++)
             {
                 var other = recordings[i];
-                if (other.ParentBranchPointId == rec.ChildBranchPointId
-                    && other.VesselPersistentId == rec.VesselPersistentId)
+                if (RecordingTree.ChildFliesVesselOn(rec, other))
                     return true;
             }
             return false;
@@ -614,8 +817,7 @@ namespace Parsek
             return rec != null
                 && !string.IsNullOrEmpty(rec.ChildBranchPointId)
                 && !rec.IsDebris
-                && rec.TerminalStateValue.HasValue
-                && GhostPlaybackLogic.IsSpawnableTerminal(rec.TerminalStateValue.Value);
+                && GhostPlaybackLogic.HasSpawnableTerminal(rec);
         }
 
         // ---- Game Action Collector ----
@@ -640,6 +842,90 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Recording id -> the key of the vessel stay its crew rows belong to: the mission
+        /// (tree, else chain, else the recording itself) and the vessel (launch guid, else
+        /// persistent id, else name). Every recording of one flight of one vessel shares it.
+        /// </summary>
+        internal static Dictionary<string, string> BuildCrewStayKeys(IReadOnlyList<Recording> recordings)
+        {
+            var keys = new Dictionary<string, string>();
+            for (int i = 0; i < recordings.Count; i++)
+            {
+                var rec = recordings[i];
+                if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) continue;
+                string mission = !string.IsNullOrEmpty(rec.TreeId) ? "t:" + rec.TreeId
+                    : !string.IsNullOrEmpty(rec.ChainId) ? "c:" + rec.ChainId
+                    : "r:" + rec.RecordingId;
+                string vessel = !string.IsNullOrEmpty(rec.RecordedVesselGuid) ? "g:" + rec.RecordedVesselGuid
+                    : rec.VesselPersistentId != 0 ? "p:" + rec.VesselPersistentId.ToString(IC)
+                    : "r:" + rec.RecordingId;
+                keys[rec.RecordingId] = mission + "|" + vessel;
+            }
+            return keys;
+        }
+
+        /// <summary>The stay key of one KerbalAssignment row (its kerbal on its vessel in its
+        /// mission), or null when the row names no kerbal or no known recording.</summary>
+        internal static string CrewStayKey(GameAction action, Dictionary<string, string> crewStayKeyById)
+        {
+            if (action == null || string.IsNullOrEmpty(action.KerbalName)
+                || string.IsNullOrEmpty(action.RecordingId) || crewStayKeyById == null)
+                return null;
+            string stay;
+            if (!crewStayKeyById.TryGetValue(action.RecordingId, out stay)) return null;
+            return stay + "|k:" + action.KerbalName;
+        }
+
+        /// <summary>
+        /// A KerbalAssignment row the timeline never lists: a kerbal assigned to its own EVA
+        /// vessel, or (bug #228) the crew reshuffle KSP makes when someone EVAs, at the EVA's
+        /// start on the parent recording (<paramref name="evaReshuffle"/>).
+        /// </summary>
+        internal static bool IsKerbalAssignmentNoise(GameAction action, string vesselName,
+            HashSet<string> evaBranchKeys, out bool evaReshuffle)
+        {
+            evaReshuffle = false;
+            if (!string.IsNullOrEmpty(action.KerbalName) &&
+                !string.IsNullOrEmpty(vesselName) &&
+                vesselName == action.KerbalName)
+                return true;
+            if (!string.IsNullOrEmpty(action.RecordingId) && evaBranchKeys != null &&
+                evaBranchKeys.Contains(EncodeEvaBranchKey(action.RecordingId, action.UT)))
+            {
+                evaReshuffle = true;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The earliest UT of a listable KerbalAssignment row per stay key, so the row kept
+        /// for a stay is its first one whatever order the rows arrive in.
+        /// </summary>
+        internal static Dictionary<string, double> BuildFirstCrewAssignmentUTs(
+            IReadOnlyList<GameAction> actions, Dictionary<string, string> vesselNameById,
+            HashSet<string> evaBranchKeys, Dictionary<string, string> crewStayKeyById)
+        {
+            var first = new Dictionary<string, double>();
+            for (int i = 0; i < actions.Count; i++)
+            {
+                var action = actions[i];
+                if (action == null || action.Type != GameActionType.KerbalAssignment) continue;
+                string vesselName = null;
+                if (!string.IsNullOrEmpty(action.RecordingId) && vesselNameById != null)
+                    vesselNameById.TryGetValue(action.RecordingId, out vesselName);
+                bool evaReshuffle;
+                if (IsKerbalAssignmentNoise(action, vesselName, evaBranchKeys, out evaReshuffle)) continue;
+                string key = CrewStayKey(action, crewStayKeyById);
+                if (key == null) continue;
+                double ut;
+                if (!first.TryGetValue(key, out ut) || action.UT < ut)
+                    first[key] = action.UT;
+            }
+            return first;
+        }
+
+        /// <summary>
         /// Encodes a (recordingId, ut) pair as a string key for HashSet lookup.
         /// Uses round-trip format for UT to avoid floating-point matching issues.
         /// </summary>
@@ -653,8 +939,13 @@ namespace Parsek
             var keys = new HashSet<string>();
             for (int i = 0; i < ledgerActions.Count; i++)
             {
-                // Only effective actions replace the legacy audit row in the Details UI.
-                if (!ledgerActions[i].Effective)
+                // Only effective actions replace the legacy audit row in the Details UI,
+                // except a tech unlock: its ledger row is always drawn (a not-counted one
+                // struck through in Details), so its legacy twin would be a second row for
+                // one unlock, drawn in Overview as if it had been charged (owner report
+                // 2026-12-11: a research the timeline already holds earlier).
+                if (!ledgerActions[i].Effective
+                    && ledgerActions[i].Type != GameActionType.ScienceSpending)
                     continue;
 
                 string duplicateKey = GetLegacyDuplicateKey(ledgerActions[i]);
@@ -837,6 +1128,8 @@ namespace Parsek
         {
             if (isLegacyEventVisible != null && !isLegacyEventVisible(e)) return false;
             if (GameStateStore.IsMilestoneFilteredEvent(e.eventType)) return false;
+            if (e.eventType == GameStateEventType.MilestoneKindAdded) return false;
+            if (e.eventType == GameStateEventType.MilestoneRecordReached) return false;
             return !IsFreePartUnlockEvent(e);
         }
 
@@ -867,11 +1160,13 @@ namespace Parsek
             IReadOnlyList<GameAction> ledgerActions,
             Dictionary<string, string> vesselNameById,
             HashSet<string> evaBranchKeys,
+            Dictionary<string, string> crewStayKeyById,
             Game.Modes? currentMode,
             List<TimelineEntry> entries)
         {
             int count = 0;
             int evaReassignSkipped = 0;
+            int repeatedAssignmentSkipped = 0;
             int spawnEvidenceSkipped = 0;
             int poolAdjustmentSkipped = 0;
             int vesselEndSkipped = 0;
@@ -882,6 +1177,13 @@ namespace Parsek
             int contractNamedFromAccept = 0;
             int contractNamedFromType = 0;
             int contractNamedFromId = 0;
+            int parsekStartRows = 0;
+            // A career Parsek joined mid-way shows its seed rows at the install moment, as
+            // "When Parsek started: ..." (display only: the rows keep ledger UT 0).
+            // The one install moment the contract adoption dates its accepts at.
+            double parsekStartUT;
+            bool midCareerStart = ParsekStartMoment.TryResolveInstallMoment(ledgerActions, out parsekStartUT)
+                && ParsekStartMoment.IsMidCareerStart(parsekStartUT);
             // One counter per TimelineCareerCategory value (None included), summarised once.
             var categoryCounts = new int[TimelineCareerCategories.Ordered.Length + 1];
             // Outcome rows converted before they carried their own title (and rows whose
@@ -892,13 +1194,31 @@ namespace Parsek
             // accept it closes; each re-accept carries its own deadline.
             var contractAcceptHistory = GameActionDisplay.BuildContractAcceptHistory(ledgerActions);
             int contractExpiredRows = 0;
+            int cheatRows = 0;
             var completesByContract = BuildContractCompleteIndex(ledgerActions);
             int facilityBuildingRowsCompacted;
             List<GameAction> compactedActions =
                 CompactFacilityBuildingActions(ledgerActions, out facilityBuildingRowsCompacted);
+            Dictionary<string, double> firstAssignmentUT = BuildFirstCrewAssignmentUTs(
+                compactedActions, vesselNameById, evaBranchKeys, crewStayKeyById);
+            var shownAssignmentKeys = new HashSet<string>();
+            // The rows an uninstall gap takeover filed fold into one "Parsek resumed" row at
+            // its reinstall moment (design-uninstall-gap-takeover.md section 3).
+            var gapRowsByTakeover = new Dictionary<string, List<GameAction>>(StringComparer.Ordinal);
+            int gapRowsFolded = 0;
             for (int i = 0; i < compactedActions.Count; i++)
             {
                 var action = compactedActions[i];
+
+                if (action != null && action.IsGapTakeoverRow)
+                {
+                    List<GameAction> gapRows;
+                    if (!gapRowsByTakeover.TryGetValue(action.TakeoverId, out gapRows))
+                        gapRowsByTakeover[action.TakeoverId] = gapRows = new List<GameAction>();
+                    gapRows.Add(action);
+                    gapRowsFolded++;
+                    continue;
+                }
 
                 // VesselRecovered is spawn evidence for RecoveredRecordingEvidence, not a
                 // player-facing event: on a career save the paired FundsEarning(Recovery)
@@ -926,6 +1246,16 @@ namespace Parsek
                     continue;
                 }
 
+                // A milestone's crew kind (REPLAY-MANNED-UPGRADE-LOST) and an unpaid world
+                // record reach (REPLAY-RECORD-UNPAID-REACH-LOST) are the replay's bookkeeping
+                // for stock state, not events of the career.
+                if (action.Type == GameActionType.MilestoneKindAchieved
+                    || action.Type == GameActionType.MilestoneRecordReached)
+                {
+                    poolAdjustmentSkipped++;
+                    continue;
+                }
+
                 if (!IsInitialResourceSeedVisibleInMode(action.Type, currentMode))
                 {
                     modeSeedSkipped++;
@@ -944,7 +1274,17 @@ namespace Parsek
                 }
 
                 var entryType = TimelineEntryDisplay.MapGameActionType(action.Type);
-                var tier = TimelineEntryDisplay.GetTier(entryType);
+                var tier = TimelineEntryDisplay.GetGameActionTier(action.Type, entryType);
+                bool isCheat = TimelineEntryDisplay.IsCheatRow(action);
+                // A cheat's funds / science / reputation change is a Cheat row, T1: it changes
+                // the career (owner request 2026-12-09). CompactCheatEntries groups a run.
+                bool isCheatCurrency = isCheat && TimelineEntryDisplay.IsCheatCurrencyChangeRow(action);
+                if (isCheatCurrency)
+                {
+                    entryType = TimelineEntryType.Cheat;
+                    tier = SignificanceTier.T1;
+                    cheatRows++;
+                }
 
                 // Demote T1 to T2 if not effective
                 if (!action.Effective && tier == SignificanceTier.T1)
@@ -955,25 +1295,44 @@ namespace Parsek
                 if (!string.IsNullOrEmpty(action.RecordingId))
                     vesselNameById.TryGetValue(action.RecordingId, out vesselName);
 
-                // Skip EVA self-assignment: kerbal assigned to their own EVA vessel
-                if (action.Type == GameActionType.KerbalAssignment &&
-                    !string.IsNullOrEmpty(action.KerbalName) &&
-                    !string.IsNullOrEmpty(vesselName) &&
-                    vesselName == action.KerbalName)
-                    continue;
-
-                // Bug #228: skip crew reassignment at EVA branch time — KSP auto-reshuffles
-                // remaining crew when someone EVAs, creating noise KerbalAssignment actions.
-                if (action.Type == GameActionType.KerbalAssignment &&
-                    !string.IsNullOrEmpty(action.RecordingId) &&
-                    evaBranchKeys.Contains(EncodeEvaBranchKey(action.RecordingId, action.UT)))
+                if (action.Type == GameActionType.KerbalAssignment)
                 {
-                    evaReassignSkipped++;
-                    continue;
+                    bool evaReshuffle;
+                    if (IsKerbalAssignmentNoise(action, vesselName, evaBranchKeys, out evaReshuffle))
+                    {
+                        if (evaReshuffle) evaReassignSkipped++;
+                        continue;
+                    }
+
+                    // One row per kerbal per vessel per mission: the assignment that flew.
+                    // Every recording of the flight (each optimizer section, chain segment
+                    // and switch continuation) books its crew again, which read as the same
+                    // "Assign:" rows repeated down the timeline.
+                    string stayKey = CrewStayKey(action, crewStayKeyById);
+                    if (stayKey != null)
+                    {
+                        double firstUT;
+                        if ((firstAssignmentUT.TryGetValue(stayKey, out firstUT) && action.UT > firstUT)
+                            || !shownAssignmentKeys.Add(stayKey))
+                        {
+                            repeatedAssignmentSkipped++;
+                            continue;
+                        }
+                    }
                 }
 
+                bool isParsekStartRow = midCareerStart && IsInitialResourceSeed(action.Type);
                 string displayText;
-                if (GameActionDisplay.IsContractActionType(action.Type))
+                if (isParsekStartRow)
+                {
+                    displayText = TimelineEntryDisplay.GetParsekStartText(action);
+                    parsekStartRows++;
+                }
+                else if (isCheatCurrency)
+                {
+                    displayText = TimelineEntryDisplay.GetCheatText(new[] { action });
+                }
+                else if (GameActionDisplay.IsContractActionType(action.Type))
                 {
                     GameActionDisplay.ContractNameSource nameSource;
                     string contractName = GameActionDisplay.ResolveContractDisplayName(
@@ -1006,12 +1365,12 @@ namespace Parsek
 
                 entries.Add(new TimelineEntry
                 {
-                    UT = action.UT,
+                    UT = isParsekStartRow ? parsekStartUT : action.UT,
                     Type = entryType,
                     DisplayText = displayText,
                     Source = TimelineSource.GameAction,
                     Tier = tier,
-                    DisplayColor = GameActionDisplay.GetColor(action.Type),
+                    DisplayColor = isCheat ? TimelineEntryDisplay.CheatColor : GameActionDisplay.GetColor(action.Type),
                     RecordingId = action.RecordingId,
                     VesselName = vesselName,
                     IsEffective = action.Effective,
@@ -1025,14 +1384,36 @@ namespace Parsek
                     Action = action,
                     PairedContractComplete = action.Type == GameActionType.ContractAccept
                         ? FindPairedContractComplete(completesByContract, action)
-                        : null
+                        : null,
+                    IsCheat = isCheat,
+                    CheatActions = isCheatCurrency ? new List<GameAction> { action } : null
                 });
                 count++;
             }
 
+            if (gapRowsByTakeover.Count > 0)
+            {
+                int gapEntries = AddGapTakeoverEntries(gapRowsByTakeover, Ledger.GapTakeovers, entries);
+                count += gapEntries;
+                ParsekLog.Verbose("Timeline",
+                    $"Folded {gapRowsFolded.ToString(IC)} uninstall gap takeover row(s) of " +
+                    $"{gapRowsByTakeover.Count.ToString(IC)} takeover(s) into {gapEntries.ToString(IC)} " +
+                    "'Parsek resumed' row(s)");
+            }
+
+            if (parsekStartRows > 0)
+                ParsekLog.Verbose("Timeline",
+                    $"Showed {parsekStartRows.ToString(IC)} seed row(s) at the Parsek start " +
+                    $"ut={parsekStartUT.ToString("R", IC)} (mid-career install)");
+
             if (evaReassignSkipped > 0)
                 ParsekLog.Verbose("Timeline",
                     $"Filtered {evaReassignSkipped} KerbalAssignment action(s) at EVA branch time(s)");
+
+            if (repeatedAssignmentSkipped > 0)
+                ParsekLog.Verbose("Timeline",
+                    $"Filtered {repeatedAssignmentSkipped} repeated KerbalAssignment action(s) " +
+                    "(same kerbal, vessel and mission as an earlier row)");
 
             if (spawnEvidenceSkipped > 0)
                 ParsekLog.Verbose("Timeline",
@@ -1053,6 +1434,10 @@ namespace Parsek
             if (hireCostSuffixSuppressed > 0)
                 ParsekLog.Verbose("Timeline",
                     $"Filtered {hireCostSuffixSuppressed} kerbal-hire funds suffix(es) in mode {FormatModeForLog(currentMode)}");
+
+            if (cheatRows > 0)
+                ParsekLog.Verbose("Timeline",
+                    $"Cheat currency rows: {cheatRows.ToString(IC)} (Alt+F12 menu / debug console changes, before grouping)");
 
             if (noopSpendSkipped > 0)
                 ParsekLog.Verbose("Timeline",
@@ -1079,6 +1464,52 @@ namespace Parsek
                     $"none={categoryCounts[(int)TimelineCareerCategory.None]}");
 
             return count;
+        }
+
+        /// <summary>
+        /// Pure: one "Parsek resumed" entry per uninstall gap takeover whose rows changed
+        /// something (<see cref="TimelineEntryDisplay.GetGapTakeoverText"/>), at the takeover's
+        /// reinstall moment (its record's ResumeUT; the earliest row's UT when the record is
+        /// gone). Returns the number of entries added.
+        /// </summary>
+        internal static int AddGapTakeoverEntries(
+            Dictionary<string, List<GameAction>> rowsByTakeover,
+            IReadOnlyList<GapTakeoverRecord> records,
+            List<TimelineEntry> entries)
+        {
+            if (rowsByTakeover == null || entries == null)
+                return 0;
+            var ids = new List<string>(rowsByTakeover.Keys);
+            ids.Sort(StringComparer.Ordinal);
+            int added = 0;
+            for (int i = 0; i < ids.Count; i++)
+            {
+                List<GameAction> rows = rowsByTakeover[ids[i]];
+                string text = TimelineEntryDisplay.GetGapTakeoverText(rows);
+                if (text == null)
+                    continue;
+                GapTakeoverRecord record = UninstallGapTakeover.FindById(records, ids[i]);
+                double ut = record != null ? record.ResumeUT : double.PositiveInfinity;
+                if (record == null)
+                    for (int j = 0; j < rows.Count; j++)
+                        if (rows[j] != null && rows[j].UT < ut)
+                            ut = rows[j].UT;
+                var entryType = TimelineEntryDisplay.MapGameActionType(GameActionType.FundsInitial);
+                entries.Add(new TimelineEntry
+                {
+                    UT = ut,
+                    Type = entryType,
+                    DisplayText = text,
+                    Source = TimelineSource.GameAction,
+                    Tier = TimelineEntryDisplay.GetGameActionTier(GameActionType.FundsInitial, entryType),
+                    DisplayColor = GameActionDisplay.GetColor(GameActionType.FundsInitial),
+                    IsEffective = true,
+                    IsPlayerAction = false,
+                    CareerCategory = TimelineCareerCategory.None,
+                });
+                added++;
+            }
+            return added;
         }
 
         /// <summary>
@@ -1225,11 +1656,12 @@ namespace Parsek
 
         /// <summary>
         /// Ledger rows that exist only as spawn evidence and get no timeline entry:
-        /// <see cref="GameActionType.VesselRecovered"/>.
+        /// <see cref="GameActionType.VesselRecovered"/> and <see cref="GameActionType.VesselTerminated"/>.
         /// </summary>
         internal static bool IsSpawnEvidenceOnlyActionType(GameActionType type)
         {
-            return type == GameActionType.VesselRecovered;
+            return type == GameActionType.VesselRecovered
+                || type == GameActionType.VesselTerminated;
         }
 
         private static bool IsInitialResourceSeed(GameActionType type)
@@ -1290,6 +1722,8 @@ namespace Parsek
             int count = 0;
             int duplicateSkipped = 0;
             int freePartSkipped = 0;
+            int rosterCleanupSkipped = 0;
+            int legacyTechRows = 0;
 
             for (int i = 0; i < milestones.Count; i++)
             {
@@ -1301,6 +1735,20 @@ namespace Parsek
                     var e = m.Events[j];
                     if (!isLegacyEventVisible(e)) continue;
                     if (GameStateStore.IsMilestoneFilteredEvent(e.eventType)) continue;
+                    // A milestone's crew kind is replay bookkeeping, not a career event.
+                    if (e.eventType == GameStateEventType.MilestoneKindAdded) continue;
+                    // So is an unpaid world record reach (REPLAY-RECORD-UNPAID-REACH-LOST).
+                    if (e.eventType == GameStateEventType.MilestoneRecordReached) continue;
+
+                    // CrewRemoved is stock's own roster cleanup (KerbalRoster.Remove: a
+                    // tourist leaving after its contract ends, an expired applicant, a dead
+                    // kerbal taken off the Lost list), never a player action; a dismissal is
+                    // CrewDismissed. It reads as churn, so the timeline does not list it.
+                    if (e.eventType == GameStateEventType.CrewRemoved)
+                    {
+                        rosterCleanupSkipped++;
+                        continue;
+                    }
 
                     if (IsFreePartUnlockEvent(e))
                     {
@@ -1315,21 +1763,29 @@ namespace Parsek
                         continue;
                     }
 
-                    string category = GameStateEventDisplay.GetDisplayCategory(e.eventType);
-                    string description = GameStateEventDisplay.GetDisplayDescription(e);
-                    string displayText = $"{category}: {description}";
-
-                    entries.Add(new TimelineEntry
+                    var entry = new TimelineEntry
                     {
                         UT = e.ut,
                         Type = TimelineEntryType.LegacyEvent,
-                        DisplayText = displayText,
+                        DisplayText = BuildLegacyDisplayText(e),
                         Source = TimelineSource.Legacy,
-                        Tier = SignificanceTier.T2,
+                        Tier = TimelineEntryDisplay.GetLegacyEventTier(e.eventType),
                         DisplayColor = Color.white,
                         LegacyEventType = e.eventType,
                         LegacyKey = legacyKey
-                    });
+                    };
+                    if (e.eventType == GameStateEventType.TechResearched)
+                    {
+                        // A tech unlock with no ledger twin looks and filters like the ledger
+                        // row it stands for: same text, a player action (blue, Actions toggle),
+                        // the Tech career category (owner request 2026-12-11).
+                        entry.DisplayColor = GameActionDisplay.GetColor(GameActionType.ScienceSpending);
+                        entry.IsPlayerAction = true;
+                        entry.CareerCategory = TimelineCareerCategory.Tech;
+                        entry.CareerSubjectId = e.key;
+                        legacyTechRows++;
+                    }
+                    entries.Add(entry);
                     count++;
                 }
             }
@@ -1342,7 +1798,41 @@ namespace Parsek
                 ParsekLog.Verbose("Timeline",
                     $"Filtered {freePartSkipped} free (zero-cost) legacy part-purchase event(s)");
 
+            if (rosterCleanupSkipped > 0)
+                ParsekLog.Verbose("Timeline",
+                    $"Filtered {rosterCleanupSkipped} automatic roster removal (CrewRemoved) event(s)");
+
+            if (legacyTechRows > 0)
+                ParsekLog.Verbose("Timeline",
+                    $"Legacy tech unlock row(s) with no ledger twin drawn in the ledger form: {legacyTechRows}");
+
             return count;
+        }
+
+        /// <summary>
+        /// The text of a legacy row: <c>Category: description</c>, except a
+        /// <c>TechResearched</c> event, which reads exactly like its ledger row
+        /// (<see cref="TimelineEntryDisplay.GetTechUnlockText"/>).
+        /// </summary>
+        internal static string BuildLegacyDisplayText(GameStateEvent e)
+        {
+            if (e.eventType == GameStateEventType.TechResearched)
+            {
+                bool free = GameStateEventDisplay.ExtractDetailField(
+                    e.detail ?? "", GameStateRecorder.FreeTechUnlockDetailKey) == "1";
+                float? cost = null;
+                float parsed;
+                string costStr = GameStateEventDisplay.ExtractDetailField(e.detail ?? "", "cost");
+                if (free)
+                    cost = 0f;
+                else if (costStr != null
+                    && float.TryParse(costStr, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
+                    cost = parsed;
+                return TimelineEntryDisplay.GetTechUnlockText(e.key, cost);
+            }
+            string category = GameStateEventDisplay.GetDisplayCategory(e.eventType);
+            string description = GameStateEventDisplay.GetDisplayDescription(e);
+            return $"{category}: {description}";
         }
     }
 }

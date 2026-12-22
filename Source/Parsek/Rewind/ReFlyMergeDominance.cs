@@ -46,6 +46,11 @@ namespace Parsek
         /// <summary>The Rule 1 re-check's first sealing row (<c>Type:ActionId</c>).</summary>
         internal string SealingRow;
 
+        /// <summary>On an interaction-seal refusal (pool <c>interactionSeal</c>, design
+        /// section 1.8 rule 3): the seal's reason code and its player words.</summary>
+        internal string SealReasonCode;
+        internal string SealPlayerReason;
+
         internal int AttemptRowCount;
         internal int RetireSetCount;
         /// <summary>Retire-set rows that are not loss rows but that the replay of <c>L</c>
@@ -732,7 +737,8 @@ namespace Parsek
             int closureCount = 0;
             try
             {
-                v = EvaluateLiveCore(tree, marker, context, attemptRows, out closureCount, treeAwaitsFinalize);
+                v = EvaluateSessionSlotSeal(tree, marker, scenario, context)
+                    ?? EvaluateLiveCore(tree, marker, context, attemptRows, out closureCount, treeAwaitsFinalize);
             }
             catch (Exception ex)
             {
@@ -753,6 +759,77 @@ namespace Parsek
 
             LogVerdict(v, context, closureCount);
             return v;
+        }
+
+        /// <summary>The pool name of a refusal because the session's own slot is sealed.</summary>
+        internal const string InteractionSealPool = "interactionSeal";
+
+        /// <summary>
+        /// Design section 1.8 rule 3: a Re-Fly session already running on a slot that a
+        /// later committed mission or a supply route has since sealed keeps its Discard, but
+        /// its Merge is refused. Reads the same derived seal as the start gate
+        /// (<see cref="SlotInteractionSeal.IsSessionSlotSealed"/>), with the attempt's own
+        /// recordings left out (before the merge they are not yet in the slot's own closure).
+        /// Null when the slot is open or cannot be resolved (the dominance check then runs).
+        /// The start gate already refuses a sealed slot, and vessel switching is blocked
+        /// during a Re-Fly, so the reachable case is a route created during the session.
+        /// </summary>
+        private static ReFlyMergeDominanceVerdict EvaluateSessionSlotSeal(
+            RecordingTree tree, ReFlySessionMarker marker, ParsekScenario scenario, string context)
+        {
+            RewindPoint rp = null;
+            ChildSlot slot = null;
+            for (int i = 0; scenario?.RewindPoints != null && i < scenario.RewindPoints.Count; i++)
+            {
+                RewindPoint candidate = scenario.RewindPoints[i];
+                if (candidate == null
+                    || !string.Equals(candidate.RewindPointId, marker.RewindPointId, StringComparison.Ordinal))
+                    continue;
+                rp = candidate;
+                for (int s = 0; candidate.ChildSlots != null && s < candidate.ChildSlots.Count; s++)
+                {
+                    ChildSlot c = candidate.ChildSlots[s];
+                    if (c != null && !string.IsNullOrEmpty(marker.OriginChildRecordingId)
+                        && string.Equals(c.OriginChildRecordingId, marker.OriginChildRecordingId, StringComparison.Ordinal))
+                    {
+                        slot = c;
+                        break;
+                    }
+                }
+                break;
+            }
+            if (rp == null || slot == null)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"Merge slot seal check skipped ({context ?? "<none>"}) sess={marker.SessionId ?? "<no-id>"}: " +
+                    $"rp={marker.RewindPointId ?? "<no-id>"} {(rp == null ? "not found" : "has no slot for")} " +
+                    $"origin={marker.OriginChildRecordingId ?? "<none>"}");
+                return null;
+            }
+
+            HashSet<string> attemptIds = CollectAttemptRecordingIds(tree, marker);
+            SlotInteractionSeal.SealingClaim claim;
+            if (!SlotInteractionSeal.IsSessionSlotSealed(rp, slot, attemptIds, out claim))
+                return null;
+
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.Info(Tag,
+                $"Merge refused: the Re-Fly session's slot is sealed sess={marker.SessionId ?? "<no-id>"} " +
+                $"rp={rp.RewindPointId ?? "<no-id>"} slot={slot.SlotIndex.ToString(ic)} " +
+                $"reason={claim.ReasonCode} tree={claim.TreeId ?? "<none>"} route={claim.RouteId ?? "<none>"} " +
+                $"kind={claim.Kind} bp={claim.BranchPointId ?? "<none>"} claimUT={claim.UT.ToString("F1", ic)} " +
+                $"claimant={claim.ClaimantRecordingId ?? "<none>"} pid={claim.Pid.ToString(ic)} " +
+                $"attemptRecordings={attemptIds.Count.ToString(ic)} context={context ?? "<none>"} - " +
+                "Discard stays offered (design section 1.8 rule 3)");
+            return new ReFlyMergeDominanceVerdict
+            {
+                Applicable = true,
+                Pass = false,
+                SessionId = marker.SessionId,
+                Pool = InteractionSealPool,
+                SealReasonCode = claim.ReasonCode,
+                SealPlayerReason = claim.PlayerReason,
+            };
         }
 
         /// <summary>The live inputs and the pure check, for <see cref="EvaluateForMerge"/>
@@ -879,12 +956,14 @@ namespace Parsek
                 fields = "reason=recordingAction:" + (v.SealingRow ?? "<none>") + " ut=" + F(v.UT);
             else if (!v.Pass && v.Pool == "error")
                 fields = "reason=error";
+            else if (!v.Pass && v.Pool == InteractionSealPool)
+                fields = "reason=" + (v.SealReasonCode ?? "<none>");
             else
                 fields = "pool=" + PoolLogName(v.Pool) + " ut=" + F(v.UT)
                     + " before=" + F(v.Before) + " after=" + F(v.After);
             if (v.SpendingRow != null) fields += " spend=" + v.SpendingRow;
 
-            if (v.Pool != "sealing" && v.Pool != "error")
+            if (v.Pool != "sealing" && v.Pool != "error" && v.Pool != InteractionSealPool)
             {
                 ParsekLog.Info(Tag,
                     $"Loss swap sess={sess} variant={v.Variant} " +
@@ -915,6 +994,8 @@ namespace Parsek
                     return "The flight this attempt replaces earned something that cannot be given back.";
                 case "error":
                     return "Parsek could not check what this merge would change in your career.";
+                case InteractionSealPool:
+                    return (v.SealPlayerReason ?? SlotInteractionSeal.PlayerReason) + ".";
             }
             if (v.SpendingRow != null)
                 return $"A purchase already on the timeline could no longer be paid for with {v.Pool}.";

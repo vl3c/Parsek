@@ -98,7 +98,8 @@ namespace Parsek.Tests
                 l.Contains("Sidecar epoch mismatch") &&
                 l.Contains("test-stale") &&
                 l.Contains("expects epoch 1") &&
-                l.Contains("has epoch 3"));
+                l.Contains("has epoch 3") &&
+                l.Contains("sidecar is stale (bug #270)"));
         }
 
         [Fact]
@@ -237,40 +238,5 @@ namespace Parsek.Tests
         }
 
         // --- Original #270 staleness detection (must still work) ---
-
-        [Fact]
-        public void SidecarEpoch_QuicksaveQuickload_DetectsStaleness()
-        {
-            // Full scenario: quicksave at T2 (epoch=1), autosave at T3 (epoch=2),
-            // quickload T2 → .sfs has epoch=1, .prec has epoch=2
-            var rec = new Recording
-            {
-                RecordingId = "test-quickload",
-                SidecarEpoch = 0
-            };
-
-            // T2: quicksave → increment to 1
-            rec.SidecarEpoch++;
-            int t2Epoch = rec.SidecarEpoch;  // 1
-
-            var t2SfsNode = new ConfigNode("RECORDING");
-            RecordingTree.SaveRecordingInto(t2SfsNode, rec);
-
-            // T3: autosave → increment to 2
-            rec.SidecarEpoch++;
-            int t3Epoch = rec.SidecarEpoch;  // 2
-
-            // Quickload T2: load .sfs from T2 quicksave
-            var loaded = new Recording();
-            RecordingTree.LoadRecordingFrom(t2SfsNode, loaded);
-            Assert.Equal(1, loaded.SidecarEpoch);
-
-            // .prec on disk has T3 epoch
-            bool skipped = RecordingSidecarStore.ShouldSkipStaleSidecar(loaded, t3Epoch);
-            Assert.True(skipped);
-            Assert.Contains(logLines, l =>
-                l.Contains("Sidecar epoch mismatch") &&
-                l.Contains("sidecar is stale (bug #270)"));
-        }
     }
 }

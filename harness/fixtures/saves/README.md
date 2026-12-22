@@ -13,7 +13,9 @@ install `test career` save (KSP 1.12.5), reset per the M-B3 operator checklist i
 `docs/dev/todo-and-known-bugs.md`.
 
 Each fixture is `persistent.sfs` + `persistent.loadmeta` + `AddOns/DistantObject/Settings.cfg`
-(the two derived-by-construction fixtures, `coalescer-pad` and `career-earned-ksc`, carry no
+(the derived-by-construction fixtures `coalescer-pad`, `career-earned-ksc`,
+`mun-escape-probe-stack`, `graze-high-probe-stack`, `graze-low-probe-stack` and
+`gs1-armed-chute-drop` carry no
 `AddOns/`; nothing in the harness reads it).
 No craft in flight, no active/offered contracts, no completed milestones, no unlocked
 tech beyond the mode default `start` node, all facilities at level 0, no Parsek footprint
@@ -717,6 +719,62 @@ stage lights the engine and both cells skip (H62's first census, 2026-09-06, rea
 (`--check`) and `harness/lib/test_coalescer_pad.py`; no `Ships/VAB` overlay because the
 lane launches nothing through kRPC. Host of `H62-coalescer-isolated`.
 
+## mun-escape-probe-stack (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid + pad debris, derived from gs2-orbital-stack)
+
+`gs2-orbital-stack`'s `persistent.sfs` and `persistent.loadmeta` byte for byte, except
+that the `Kerbal X` VESSEL (the crewed stack with its probe-cored core under
+`Decoupler.2` partPid 2923926328) reads `sit = ESCAPING`, `hgt = -1`, a recomputed
+`alt`, and an ORBIT on a Mun ESCAPE hyperbola (REF 2, ECC 1.2, SMA -2,500,000 m,
+periapsis radius 500 km, v_inf 161.4 m/s; INC / LPE / LAN are the LKO orbit's own) with
+`MNA` set so the Mun SOI exit falls 900 game s after the save UT 416.91. The Kerbin orbit
+after the exit is bound whatever the asymptote direction. It exists because a released
+CONTROLLED child is the only background vessel Parsek keeps recording across a rails warp
+(a debris recording ends when its parent packs), and no committed host carries one on a
+trajectory that leaves an SOI without a burn. Built and drift-gated by
+`harness/tools/build_mun_escape_probe_stack.py` (`--check`) and
+`harness/lib/test_mun_escape_probe_stack.py`, which also re-derives the exit time from the
+committed elements and checks SOI-3's WarpToUT target against it; no `AddOns/` and no
+`Ships/VAB` overlay (the lane launches nothing). Host of `SOI-3-bg-probe-mun-exit-on-rails`.
+
+## graze-high-probe-stack / graze-low-probe-stack (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid + pad debris, derived from gs2-orbital-stack)
+
+`gs2-orbital-stack`'s `persistent.sfs` and `persistent.loadmeta` byte for byte, except
+that the `Kerbal X` VESSEL (the crewed stack with its probe-cored core under
+`Decoupler.2` partPid 2923926328) reads `sit = SUB_ORBITAL`, the apoapsis altitude as
+`alt`, and an ORBIT whose `SMA` / `ECC` / `MNA` put it on a GRAZING Kerbin orbit: the
+apoapsis radius is the LKO orbit's own (~106 km), the periapsis altitude is 40 km
+(`graze-high`, above the ~22-25 km line where stock deletes an unloaded vessel at 1 kPa)
+or 15 km (`graze-low`, below it), and `MNA = pi` with the source's `EPH` (the save UT
+416.91) starts the stack AT apoapsis, minutes before the descent reaches the atmosphere.
+INC / LPE / LAN / REF are the source's. They exist because no mission can put a stage on
+such an orbit without a deorbit burn the harness has no verb for. Built and drift-gated by
+`harness/tools/build_graze_probe_stacks.py` (`--check`) and
+`harness/lib/test_graze_probe_stacks.py`, which also re-derives both periapses from the
+committed elements; no `AddOns/` and no `Ships/VAB` overlay (the lanes launch nothing).
+Hosts of `ASR-3-graze-above-1kpa-stays-orbiting` / `ASR-4-graze-below-1kpa-destroyed`.
+
+## gs1-armed-chute-drop (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid, derived from gs1-two-stage-pad)
+
+`gs1-two-stage-pad`'s `persistent.sfs` and `persistent.loadmeta` byte for byte, except
+that the `GS1 Auto-Chute Booster` VESSEL (root `mk1pod.v2` crewed by Valentina Kerman with
+a Mk16 `parachuteSingle`, `Decoupler.1` partPid 1500054019, then the `probeCoreOcto2.v2`
+booster with six Mk2-R `parachuteRadial`, all seven STOWED with `minAirPressureToOpen =
+0.04`) is lifted 62 km straight above the pad: `sit = FLYING`, `landed = False`,
+`landedAt` / `displaylandedAt` empty, `alt` the apex altitude (~62.07 km), `hgt = -1`, and
+an ORBIT whose `SMA` / `ECC` put the apoapsis 62 km above the pad vessel's own (its
+KSP-written PRELAUNCH orbit already sits at apoapsis at the save UT, so INC / LPE / LAN /
+MNA = pi / EPH / REF stay the source's) with Kerbin's co-rotation speed there: the craft
+starts at rest relative to the air at the top of a near-vertical drop. It exists because
+no committed host carries a chuted craft above the 0.04 atm opening line (~16-18 km), and
+the harness has no verb for an ascent there. Built and drift-gated by
+`harness/tools/build_gs1_armed_chute_drop.py` (`--check`) and
+`harness/lib/test_gs1_armed_chute_drop.py`; no `AddOns/` and no `Ships/VAB` overlay (the
+lane launches nothing). Host of `ASR-8-armed-chute-stage-falls-drag-free`.
+
+## kerbin-splashdown-pod-in-air / kerbin-splashdown-pod-suborbital (GAME Mode = SANDBOX, derived from kerbin-splashdown-recorded)
+
+`kerbin-splashdown-recorded` byte for byte (every recording sidecar, the ParsekScenario node with the looped Kerbal X tree, `AddOns/`), except the save clock and the B4 capsule (`#autoLOC_501232`, mk1-3pod with Jebediah, parachute CUT). The clock (FLIGHTSTATE `UT`, the loadmeta `UT`, the capsule's `lastUT` and ORBIT `EPH`) moves to UT 21560, 24 s before the looped mission's anchor 21583.965183089826, so a `MissionConfig loop=true` sent first keeps that anchor and the chain members play with no `StartLoopPlayback` jump. `-pod-in-air`: the capsule lifted to 25 km straight above its landing spot at rest relative to the air (`sit = FLYING`; LAN turned with Kerbin so the apoapsis stays over the spot). `-pod-suborbital`: the capsule on an equatorial prograde arc, periapsis 60 km, apoapsis 106.4 km, through 71 km (h_safe) at UT 22490, its periapsis on the far side of Kerbin from the coast ghost (`sit = SUB_ORBITAL`, `lat` / `lon` / `alt` its place at UT 21560). Built and drift-gated by `harness/tools/build_far_watch_pod_fixtures.py` (`--check`) and `harness/lib/test_far_watch_pod_fixtures.py`, which re-derives the timeline and the ghost separation from the committed elements and the recording's points. Hosts of `FW-3-far-watch-refused-in-air` and `FW-4-far-watch-forced-return`.
+
 ## pad-runway-pair (GAME Mode = SANDBOX, 2 VESSELS + 1 asteroid, derived from logi-cargo-pad)
 
 `logi-cargo-pad`'s save plus a clone of `rover-route-recorded`'s `rover fuel 0` (a real
@@ -766,6 +824,20 @@ the save. Every other file is copied verbatim. Built and drift-gated by
 (which also reds when either SEAT spec names another template or rover pid); re-run the builder
 after a re-forge of `eva-construct-pad`. Host of `SEAT-2-seat-occupant-survives-spawn` and
 `SEAT-3-foreign-seat-claim-rewind` (both authored 2026-10-24, never flown).
+
+## eva2-lko-contract-done (GAME Mode = SANDBOX, 2 VESSELS + 1 asteroid + pad debris, 0 recordings, derived from eva2-lko-crewed)
+
+`eva2-lko-crewed` with its `Title` restamped and ONE new sidecar,
+`Parsek/GameState/ledger.pgld`: contract `54865488-96c1-4414-b81b-3e421d4d4a93` accepted
+at UT 100 (`type = 5`, `deadlineAbsUT = 800`, advance 0, no penalty) and completed on time
+at UT 200 (`type = 6`, every reward 0), both below the save clock 421.19 (Reconcile prunes a
+contract row past it) and neither tagged with a recording. Built by
+`harness/tools/build_eva2_lko_contract_done.py`, byte-gated by
+`harness/lib/test_eva2_lko_contract_done.py`. Used by `L15-resolved-contract-deadline-passes`,
+which flies FW-22's record / commit / rewind prefix on it: the deadline 800 sits inside the
+crossing window FW-22 measured after its Rewind-to-Launch reload, `(408.91, 1147.52]`, so the
+flight clock passes the deadline of a contract the ledger resolved before the stretch
+(todo REWATCH-ATMO-ENTRY-RECALC). Sandbox: no pool and no stock contract moves.
 
 ## miner-rover-landed (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from fresh-sandbox)
 
@@ -1052,6 +1124,32 @@ approach holds SAS Target), Bob and Valentina freed. Whether KSP loads and saves
 Klaw normally is a first-flight observation. Drift-gated by `--check` and
 `harness/lib/test_ast_klaw_fixtures.py`.
 
+## station-pair-lko (GAME Mode = SANDBOX, 3 VESSELS ORBITING, derived from lab-lko-sandbox)
+
+The LSD-5 host (owner ruling R14's origin half: a supply route that starts docked at an
+orbital station pauses while that station is off its recorded orbit).
+`harness/tools/build_station_pair_lko.py` runs `build_ast_klaw_fixtures.py`'s writer over
+`lab-lko-sandbox` with every vessel replaced, all three on the LABX's own orbit (about 100 km,
+UT 355.83) with only MNA moved:
+
+- `LSD5 Tug` (active, type Probe, pid 2710511000) at 0 m: an OKTO, a Ready Jr port on top
+  facing Station A, a Z-200, four RV-105 blocks, two Stratus-V pairs (80 MonoPropellant), two
+  Z-400 packs and one EMPTY RadialOreTank (part pid 2710011007).
+- `Station A` (type Station, pid 2710512000) 40 m ahead: an OKTO, a Ready Jr port under it
+  facing the tug, a Z-200, three RadialOreTanks of 75 Ore each and one Sepratron (part pid
+  2710012006) whose SolidFuel is cut to 1 unit (about 8.9 m/s for the station). The tanks and
+  the Sepratron all sit at the OKTO's origin on the stack axis, so the centre of mass stays on
+  the motor whatever the tanks drain and the push spins nothing.
+- `Station B` (type Station, pid 2710513000) 40 m behind: an OKTO, a Ready Jr port on top
+  facing the tug, a Z-200 and three EMPTY RadialOreTanks (the first of part pid 2710013003).
+
+Part bodies are donor text byte for byte (`lab-lko-sandbox`, `bdock-recorded`,
+`miner-rover-full`, `b18-dres-pad`); every position, the overlapping Station A layout and the
+identities are invented. Save edits are the Klaw hosts' (CommNet off, full SAS in sandbox, Bob
+and Valentina freed). Whether KSP loads the overlapping parts and the Sepratron's push as
+derived is a first-flight observation. Drift-gated by `--check` and
+`harness/lib/test_station_pair_lko.py`.
+
 ## lab-pad-career (GAME Mode = CAREER, 1 VESSEL PRELAUNCH, derived from strategy-career + lab-pad-seeded)
 
 The LAB-12 host (a lab transmit under a science-taking strategy). `harness/tools/build_lab_pad_career.py`
@@ -1245,6 +1343,52 @@ Two further things a future re-harvest must not lose, both asserted by the build
   Do NOT "fix" it and do not baseline it away; a reading of `WARN=0` here means the
   defect shape is gone and the note above applies. The twin `refly-autopilot-recorded`
   reads `WARN=0`, which is the same pair stated in analyzer terms.
+
+### refly-a-recorded-replay-scope (GAME Mode = SANDBOX, derived from refly-a-recorded)
+
+`refly-a-recorded` byte for byte (every recording sidecar, `AddOns/`, the loadmeta and every
+other line of `persistent.sfs`) plus one child node appended to the ParsekScenario node,
+after `RECORDING_SUPERSEDES`: `PLAYBACK_REPLAY_SCOPE { inScope = 8da7c2c2a6d84505b4bc121fdb9f528f }`,
+the replay-scope latch a save written while the Kerbal X pod tip replays carries
+(`PlaybackScopeTracker.SaveInto`). A plain (not looped) committed recording draws a ghost only
+in replay scope (BUG-B); the source loads at UT 700, past the pod tip's start 191.04, with no
+latch, so its pod tip never draws there (FW-15's first flight `2026-11-28_1741`, INVALID
+`ghost-not-resolvable`). A Cold load installs the latch (`Replay scope installed from the save
+(load Cold): inScope=1`) and the pod tip plays from UT 700 with no loop; every other recording
+stays historical as in the source. Built and drift-gated by
+`harness/tools/build_refly_a_recorded_replay_scope.py` (`--check`) and
+`harness/lib/test_refly_a_recorded_replay_scope.py`. Host of `FW-15-far-watch-ghost-ends-no-loop`.
+
+### kerbin-splashdown-overlap-loop (GAME Mode = SANDBOX, derived from kerbin-splashdown-recorded)
+
+`kerbin-splashdown-recorded` byte for byte (every recording sidecar, `AddOns/`, the loadmeta and
+every other line of `persistent.sfs`) with two values of W1's Kerbal X RECORDING node
+(`28b6e543d67c4d1c9e4763b451c01df5`, UT [34.54, 1274.68], launched from the pad, about
+1,200 km downrange at its end) changed: `loopPlayback = False` -> `True` and
+`loopIntervalSeconds = 10` -> `600` (no `loopTimeUnit`, so seconds). The recording loops on
+its own every 600 s, shorter than its 1240.1 s, so it is a plain one-recording overlap loop:
+copy k launches at 34.54 + 600 k and up to three copies fly at once. It is loopable (it names
+a launch site), so the load sweep `SanitizeNonLoopableLoopPlayback` keeps the flag (a pure
+orbital coast loses it: the first FW-30 host, `refly-a-recorded` with the pod tip looped, was
+un-looped at load). No mission is looped (the save has no MISSION node). The ship is the pad
+debris (pid 1013365558), beside every copy's launch. Built and drift-gated by
+`harness/tools/build_kerbin_splashdown_overlap_loop.py` (`--check`) and
+`harness/lib/test_kerbin_splashdown_overlap_loop.py`. Host of
+`FW-30-far-watch-w-overlap-copies`.
+
+### refly-a-recorded-end-spawn (GAME Mode = SANDBOX, derived from refly-a-recorded)
+
+`refly-a-recorded` byte for byte (every recording sidecar, `AddOns/` and every other line)
+with the probe recording `rec_d4b696b61b544c1e8013073c611c8477` (the Re-Fly attempt, UT
+[190.40, 1060.71], terminal Orbiting, `_vessel.craft` ORBITING with no crew) put back to
+"not yet spawned": its `spawnedPid = 3049612057` line and the vessel that pid names (the last
+VESSEL of FLIGHTSTATE, after the active Flea, so `activeVessel = 1` is unchanged) are dropped,
+the ParsekScenario node gains `PLAYBACK_REPLAY_SCOPE { inScope = rec_d4b696b61b544c1e8013073c611c8477 }`
+after `RECORDING_SUPERSEDES` (the source loads at UT 700, past its start, with no latch), and
+`persistent.loadmeta` reads `vesselCount = 1`. A Cold load installs the latch, the probe's
+ghost plays from UT 700 and its end at 1060.71 spawns the vessel. Built and drift-gated by
+`harness/tools/build_refly_a_recorded_end_spawn.py` (`--check`) and
+`harness/lib/test_refly_a_recorded_end_spawn.py`. Host of `FW-16-far-watch-end-spawn-switch`.
 
 ### refly-autopilot-recorded (GAME Mode = SANDBOX, 2 real vessels + asteroids)
 
@@ -1666,51 +1810,76 @@ is LIVE-PROVEN as of 2026-07-28: its consumer `CL-1-pod-impact` flew green on it
 second flight and is re-tiered `nightly`. Flight 1 red and found a real defect in this
 fixture - the missing `ParsekScenario` node, edit 3 above.
 
-## duna-ike-recorded (GAME Mode = SANDBOX, 1 VESSEL, 4 recordings in 1 committed tree)
+## duna-ike-recorded (GAME Mode = SANDBOX, 1 VESSEL, 3 recordings in 1 committed tree)
 
-PROVENANCE: `B36-duna-ike-continuation`, run `2026-11-07_2214`, PASS attempt 1 (branch
-`claude/project-thread-ni23y9` head d25869f, automation DLL sha256 prefix deeb466b),
-harvested `--keep-parsek --expect-situation ORBITING` from the run's own `_save` snapshot.
-The DD1 probe of `duna-direct-recorded` (B17) flew B23's Duna->Ike hop with no kill pair,
-so the hop is recorded into B17's committed tree `ccb5e4afd7974dbe9118090468ac00ae`: one
-tree that crosses Duna's SOI and then Ike's, the subject of the lone-moon arrival hold
-loop lanes V31M / V31T. Recordings: `311d98e3` pad head, `cb6acf4e` Kerbin->Duna (Orbiting
-Duna), `9e2f5bfa` the Duna->Ike hop (Orbiting Ike), `3397c2e5` booster debris (Destroyed).
-The tree is also written a second time as the `isActive = True` in-flight copy (the
-committed-spawned restore resumed it after the commit). Craft come from the shared
-library (`../shared-ships.toml`). It also carries ONE retained `Parsek/Recordings/_versions` body: the older
-root `.prec` the committed copy names (the in-flight copy names the head); the
-harvest keeps exactly the versions the save names. Payload pinned in
-`harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
+PROVENANCE: `B36-duna-ike-continuation`, run `2026-12-01_1917`, PASS attempt 1 (main
+1dddb9ef2, a build carrying PR #2588, automation DLL sha256 prefix 04711f0d), harvested
+`--keep-parsek --expect-situation ORBITING` from the run's own `_save` snapshot. It
+replaces the 2026-11-07 harvest, whose root carried COMMITTED-RESTORE-APPENDS-TO-ROOT's
+stray Ike tail. The DD1 probe of `duna-direct-recorded` (B17) flew B23's Duna->Ike hop
+with no kill pair, so the hop is recorded into B17's committed tree
+`ccb5e4afd7974dbe9118090468ac00ae`: one tree that crosses Duna's SOI and then Ike's, the
+subject of the lone-moon arrival hold loop lanes V31M / V31T. Recordings: `311d98e3` the
+pad head (the load-time split cut the root; its sections are all Kerbin), `0efa81df` the
+load-split tail the restore resumed, Kerbin->Duna->Ike in one row (Orbiting Ike), and
+`3397c2e5` booster debris (Destroyed). The tree is also written a second time as the
+`isActive = True` in-flight copy (the committed-spawned restore resumed it after the
+commit). Craft come from the shared library (`../shared-ships.toml`). It also carries the
+retained `Parsek/Recordings/_versions` bodies of the tail `0efa81df` (`.prec` and
+`_vessel.craft`) that the save names; the harvest keeps exactly the versions the save
+names. Payload pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
 
-## eve-gilly-recorded (GAME Mode = SANDBOX, 1 VESSEL, 10 recordings in 1 committed tree)
+## eve-gilly-recorded (GAME Mode = SANDBOX, 1 VESSEL, 9 recordings in 1 committed tree)
 
-PROVENANCE: `B37-eve-gilly-continuation`, run `2026-11-07_2220`, PASS attempt 1 (branch
-`claude/project-thread-ni23y9` head 9bd50bf, automation DLL sha256 prefix deeb466b),
-harvested `--keep-parsek --expect-situation ORBITING` from the run's own `_save` snapshot.
-The crewed Kerbal X upper stage of `eve-orbit-recorded` (B16) flew B24's Eve->Gilly hop with
-no kill pair, so the hop is recorded into B16's committed tree
+PROVENANCE: `B37-eve-gilly-continuation`, run `2026-12-01_1923`, PASS attempt 1 (main
+1dddb9ef2, a build carrying PR #2588, automation DLL sha256 prefix 04711f0d), harvested
+`--keep-parsek --expect-situation ORBITING` from the run's own `_save` snapshot. It
+replaces the 2026-11-07 harvest, whose root carried a stray Gilly tail. The crewed
+Kerbal X upper stage of `eve-orbit-recorded` (B16) flew B24's Eve->Gilly hop with no
+kill pair, so the hop is recorded into B16's committed tree
 `16af6b5e546a4bef86fcd8cde1ddc924`: one tree that crosses Eve's SOI and then Gilly's, the
-subject of the lone-moon arrival hold loop lanes V32M / V32T. New recordings over
-`eve-orbit-recorded`: `e3b89e4d` Kerbin->Eve (Orbiting Eve) and `fcb6f503` the Eve->Gilly hop
-(Orbiting Gilly); `75a6ab25` is now the pad head only. The tree is also written a second
-time as the `isActive = True` in-flight copy. It also carries ONE retained `Parsek/Recordings/_versions` body: the older
-root `.prec` the committed copy names (the in-flight copy names the head); the
-harvest keeps exactly the versions the save names. Payload pinned in
-`harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
+subject of the lone-moon arrival hold loop lanes V32M / V32T. Over `eve-orbit-recorded`'s
+eight: `75a6ab25` is now the pad head only and `d10ac112`, the load-split tail the restore
+resumed, carries Kerbin->Eve->Gilly in one row (Orbiting Gilly). The tree is also written
+a second time as the `isActive = True` in-flight copy. It also carries the retained
+`Parsek/Recordings/_versions` bodies of the tail `d10ac112` (`.prec` and `_vessel.craft`)
+that the save names; the harvest keeps exactly the versions the save names. Payload
+pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
 
-## jool-laythe-recorded (GAME Mode = SANDBOX, 1 VESSEL, 7 recordings in 1 committed tree)
+## jool-laythe-recorded (GAME Mode = SANDBOX, 1 VESSEL, 6 recordings in 1 committed tree)
 
-PROVENANCE: `B38-jool-laythe-continuation`, run `2026-11-07_2230`, PASS attempt 1 (branch
-`claude/project-thread-ni23y9` head a45c46f, automation DLL sha256 prefix deeb466b),
-harvested `--keep-parsek --expect-situation ORBITING` from the run's own `_save` snapshot.
-The Duna Rocket of `jool-orbit-recorded` (B22) flew B25's Jool->Laythe hop with no kill
-pair, so the hop is recorded into B22's committed tree `6ec68e87b782476f970a71df8c8b4685`:
-one tree that crosses Jool's SOI and then Laythe's, the subject of the lone-moon arrival
-hold loop lane V33M. New recordings over `jool-orbit-recorded`: `6ec75480` Kerbin->Jool
-(Orbiting Jool) and `96d1d5b9` the Jool->Laythe hop (Orbiting Laythe); `ddcc6d00` is now
-the pad head only. The tree is also written a second time as the `isActive = True`
-in-flight copy. Craft come from the shared library (`../shared-ships.toml`). It also carries ONE retained `Parsek/Recordings/_versions` body: the older
-root `.prec` the committed copy names (the in-flight copy names the head); the
-harvest keeps exactly the versions the save names. Payload
+PROVENANCE: `B38-jool-laythe-continuation`, run `2026-12-01_1936`, PASS attempt 1 (main
+1dddb9ef2, a build carrying PR #2588, automation DLL sha256 prefix 04711f0d), harvested
+`--keep-parsek --expect-situation ORBITING` from the run's own `_save` snapshot. It
+replaces the 2026-11-07 harvest, whose root carried a stray Laythe tail. The Duna Rocket
+of `jool-orbit-recorded` (B22) flew B25's Jool->Laythe hop with no kill pair, so the hop
+is recorded into B22's committed tree `6ec68e87b782476f970a71df8c8b4685`: one tree that
+crosses Jool's SOI and then Laythe's, the subject of the lone-moon arrival hold loop lanes
+V33M / V33T. Over `jool-orbit-recorded`'s five: `ddcc6d00` is now the pad head only and
+`192d9252`, the load-split tail the restore resumed, carries Kerbin->Jool->Laythe in one
+row (Orbiting Laythe). The tree is also written a second time as the `isActive = True`
+in-flight copy. Craft come from the shared library (`../shared-ships.toml`). It also
+carries the retained `Parsek/Recordings/_versions` bodies of the tail `192d9252` (`.prec`
+and `_vessel.craft`) that the save names; the harvest keeps exactly the versions the save
+names. Payload pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
+
+## eve3-landing-stock / duna3-landing-stock (GAME Mode = SANDBOX, 0 VESSELS, 1 committed tree each)
+
+PROVENANCE: stock copies of the operator's own "Eve 3 - PL" (9 recordings, tree
+`2361705ae77d4a9a9bdc45d6578b97b5`) and "Duna 3 - PL" (10 recordings, tree
+`3b58b100326e4084bae00c66f682a19e`) landing missions, flown by hand in his modded career,
+for the W1 landings plan (step F1). Built by `harness/tools/build_stock_landing_copy.py`
+over the `fresh-sandbox` template from the local fixtures `eve3-pl` / `duna3-pl` (staged
+read-only with `stage_local_fixture.py --no-quicksaves` from a collected copy of that
+save, never from the install). Each holds only `persistent.sfs` (the template plus one
+ParsekScenario tree, its MISSION row and folders) and that tree's `Parsek/Recordings`
+sidecars with their `.prec.txt` readable mirrors; the template's `persistent.loadmeta` and `AddOns/DistantObject/Settings.cfg`
+come along unchanged. The builder dropped the other trees, the ledger, the rewind point and
+every non-stock part and vessel module. Two ReStock+ parts were mapped to stock with
+`--map-part`: `restock-fuel-tank-0625-3 = miniFuelTank` (a 0.625 m LF/O tank, 16.2 / 19.8
+units, to the Oscar-B) and `restock-reactionwheel-radial-1 = sasModule` (a small radial
+reaction wheel, 2.5 kN m, to the small inline wheel; stock has no radial one). No crew,
+value or string mapping was needed: the crew are template roster kerbals. Rebuild with
+`build_stock_landing_copy.py --from <leaf> --mission "<name>" --as <fixture>` with the same
+two `--map-part` entries; `--as <fixture> --check` re-verifies a committed copy. Payload
 pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.

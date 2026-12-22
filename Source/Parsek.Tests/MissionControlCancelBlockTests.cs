@@ -466,14 +466,102 @@ namespace Parsek.Tests
             var finalizer = typeof(ContractSystemRebuildContractsScopePatch).GetMethod("Finalizer", BindingFlags.Static | BindingFlags.NonPublic);
             var thrown = new InvalidOperationException("boom");
 
-            prefix.Invoke(null, null);
+            var prefixArgs = new object[] { null, false };
+            Assert.True((bool)prefix.Invoke(null, prefixArgs));
+            Assert.True((bool)prefixArgs[1]);
             Assert.True(ContractSystemRebuildContractsScopePatch.InRebuildContracts);
-            object rethrown = finalizer.Invoke(null, new object[] { thrown });
+            object rethrown = finalizer.Invoke(null, new object[] { thrown, true });
 
             Assert.Same(thrown, rethrown);
             Assert.False(ContractSystemRebuildContractsScopePatch.InRebuildContracts);
             ContractSystemRebuildContractsScopePatch.ExitScope();
             Assert.False(ContractSystemRebuildContractsScopePatch.InRebuildContracts);
+        }
+
+        // ---------------------------------------------------------------- Regenerate contracts
+
+        private static ContractSystemRebuildContractsScopePatch.ActiveContract Active(string id, string title = null) =>
+            new ContractSystemRebuildContractsScopePatch.ActiveContract(id, title ?? id);
+
+        [Fact]
+        public void RebuildBlockers_AreTheActiveContractsWithACommittedResolutionAfterNow()
+        {
+            var index = Index(Accept(10, "x1"), Complete(500, "x1", "rec"),
+                Accept(10, "x2"), Fail(50, "x2"),
+                Accept(10, "x3"), Cancel(300, "x3"),
+                Accept(10, "x4", deadlineUT: 400));
+            var active = new[] { Active("x1"), Active("x2"), Active("x3"), Active("x4"), Active("free"), Active("") };
+
+            var blockers = ContractSystemRebuildContractsScopePatch.FindRebuildBlockers(index, 100, active);
+
+            Assert.Equal(new[] { "x1", "x3" }, blockers.Select(b => b.Key.Key).ToArray());
+            Assert.Equal(CommittedFutureKind.ContractComplete, blockers[0].Value.Kind);
+            Assert.Equal(CommittedFutureKind.ContractCancel, blockers[1].Value.Kind);
+            Assert.Empty(ContractSystemRebuildContractsScopePatch.FindRebuildBlockers(null, 100, active));
+            Assert.Empty(ContractSystemRebuildContractsScopePatch.FindRebuildBlockers(index, 100, null));
+        }
+
+        [Fact]
+        public void Rebuild_IsRefused_WhileAnActiveContractHasACommittedCompletionLater()
+        {
+            Ledger.AddAction(Accept(10, "c1"));
+            Ledger.AddAction(Complete(500, "c1"));
+            Ledger.AddAction(Accept(10, "c2"));
+            Ledger.AddAction(Fail(600, "c2"));
+
+            bool allowed = ContractSystemRebuildContractsScopePatch.ShouldAllowRebuildContracts(
+                new[] { Active("free", "Free one"), Active("c1", "Orbit the Mun"), Active("c2", "Test a part") });
+
+            Assert.False(allowed);
+            Assert.Equal(1, dialogCount);
+            Assert.Equal("Cannot regenerate contracts", dialogAction);
+            Assert.StartsWith("\"Orbit the Mun\": ", dialogReason);
+            Assert.Contains("(and 1 more Active contract(s) the committed timeline resolves later)", dialogReason);
+            Assert.False(ContractSystemRebuildContractsScopePatch.InRebuildContracts);
+            Assert.Contains(logLines, l => l.Contains("[INFO][ContractCancelPatch]")
+                && l.Contains("blocking ContractSystem.RebuildContracts - 2 of 3 Active contract(s)")
+                && l.Contains("c1 'Orbit the Mun' committed ContractComplete ut=500")
+                && l.Contains("c2 'Test a part' committed ContractFail ut=600"));
+        }
+
+        [Fact]
+        public void Rebuild_IsAllowed_WhenNoActiveContractHasACommittedResolutionAfterNow()
+        {
+            Ledger.AddAction(Accept(10, "c1", deadlineUT: 400));
+            Ledger.AddAction(Complete(50, "past"));
+
+            bool allowed = ContractSystemRebuildContractsScopePatch.ShouldAllowRebuildContracts(
+                new[] { Active("c1"), Active("past") });
+
+            Assert.True(allowed);
+            Assert.Equal(0, dialogCount);
+            Assert.Contains(logLines, l => l.Contains("[INFO][ContractCancelPatch]")
+                && l.Contains("allowing ContractSystem.RebuildContracts - no Active contract has a committed resolution after now (active=2"));
+        }
+
+        [Fact]
+        public void Rebuild_BypassesWhileReplayingActions()
+        {
+            Ledger.AddAction(Complete(500, "c1"));
+            GameStateRecorder.IsReplayingActions = true;
+
+            Assert.True(ContractSystemRebuildContractsScopePatch.ShouldAllowRebuildContracts(new[] { Active("c1") }));
+            Assert.Equal(0, dialogCount);
+            Assert.Contains(logLines, l => l.Contains("[VERBOSE][ContractCancelPatch]")
+                && l.Contains("RebuildContracts bypass - replay in progress (active=1)"));
+        }
+
+        [Fact]
+        public void RebuildFinalizer_LeavesTheScopeAlone_WhenThePrefixDidNotEnterIt()
+        {
+            var finalizer = typeof(ContractSystemRebuildContractsScopePatch).GetMethod("Finalizer", BindingFlags.Static | BindingFlags.NonPublic);
+            ContractSystemRebuildContractsScopePatch.EnterScope();
+
+            object result = finalizer.Invoke(null, new object[] { null, false });
+
+            Assert.Null(result);
+            Assert.True(ContractSystemRebuildContractsScopePatch.InRebuildContracts);
+            ContractSystemRebuildContractsScopePatch.ExitScope();
         }
 
         [Fact]

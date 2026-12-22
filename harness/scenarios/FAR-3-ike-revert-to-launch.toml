@@ -16,9 +16,9 @@ id = "FAR-3-ike-revert-to-launch"
 # by design), so a revert that kept the future state, or re-placed DD1 from a cached
 # pre-warp orbit, reads as a phase or a duplicate.
 #
-# THE HOST. `duna-ike-recorded` (SANDBOX, UT 9,181,510.7): DD1 Duna Direct Probe ORBITING
-# Ike (pid 2200110044), the spawned leaf 9e2f5bfa of committed tree
-# ccb5e4afd7974dbe9118090468ac00ae (4 recordings). The pad and runway are clear.
+# THE HOST. `duna-ike-recorded` (SANDBOX, UT 9,181,510.0): DD1 Duna Direct Probe ORBITING
+# Ike (pid 2200110044), the spawned leaf 0efa81df of committed tree
+# ccb5e4afd7974dbe9118090468ac00ae (3 recordings since the 2026-12-01 re-harvest). The pad and runway are clear.
 #
 # THE FLIGHT, IR-2's road:
 #   boot   LoadGame (FLIGHT on DD1, the committed tip promoted), stop and discard that
@@ -30,7 +30,7 @@ id = "FAR-3-ike-revert-to-launch"
 #          orbit and phase at the clock, one copy), SaveGame, quit.
 #
 # PRE-REGISTERED READINGS:
-#   - recordings 5: F's tree survived the revert (it must not, the flight never happened);
+#   - recordings 4: F's tree survived the revert (it must not, the flight never happened);
 #     read the `Revert:` and `[SceneExit]` lines.
 #   - `bad=1 ... verdict=phase` on DD1: the revert re-placed DD1 from a state other than the
 #     launch state at the reverted clock.
@@ -39,7 +39,7 @@ id = "FAR-3-ike-revert-to-launch"
 #
 # FAST-LANE CHECKLIST: (1) reuse: IR-2's revert road and V31M's boot, no new flight;
 # (2) explicit-UT warp only; (3)-(5) no dwell, burn or coast; (6) retry `once`;
-# (7) recordings window 4..4 (the host's committed recordings); (8) operator, ~3 min
+# (7) recordings window 3..3 (the host's committed recordings); (8) operator, ~3 min
 # expected; (9) flight_efficiency.py after the first green flight.
 tier = "operator"
 description = "Far-body revert: on duna-ike-recorded the stock Kerbal X is launched from the VAB, recorded and warped ~6 min on the pad while the committed DD1 probe orbits Ike, then Revert to Launch; the StockRevert load must drop the reverted flight's tree and leave DD1 as one vessel on its recorded Ike orbit and phase at the reverted clock (LeafVesselPlacement in FLIGHT)."
@@ -94,7 +94,7 @@ D14 = ["ike", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 4, max = 4 }
+count = { min = 3, max = 3 }
 
 [expectations.recordings.structure]
 # Report-only (no `gating`).

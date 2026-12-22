@@ -29,6 +29,18 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// Pure: a Destroyed ending whose ghost ends without the explosion (owner ruling
+        /// 2026-11-21): a chuted craft stock deleted out of range comes down under its canopies
+        /// to the ground and just ends there.
+        /// </summary>
+        internal static bool IsQuietDestroyedEnd(IPlaybackTrajectory traj)
+        {
+            return traj != null
+                && traj.TerminalStateValue == TerminalState.Destroyed
+                && traj.QuietDestroyedEnd;
+        }
+
         internal static bool TryGetEarlyDestroyedDebrisExplosionUT(
             IPlaybackTrajectory traj, out double explosionUT)
         {
@@ -38,6 +50,12 @@ namespace Parsek
                 return false;
 
             if (traj.PartEvents == null || traj.PartEvents.Count == 0)
+                return false;
+
+            // A predicted tail after the last recorded point means the debris was still flying
+            // when Parsek lost it: a part it shed before that was not its end, so it follows the
+            // tail and explodes at the tail's own end (the ground), not at the first lost part.
+            if (HasPredictedTailPastLastPoint(traj))
                 return false;
 
             double latestEligibleUT = traj.EndUT - LoopTiming.MinEarlyDebrisExplosionLeadSeconds;
@@ -64,6 +82,26 @@ namespace Parsek
 
             explosionUT = earliestEligibleUT;
             return true;
+        }
+
+        /// <summary>
+        /// Pure: does the trajectory carry a predicted orbit segment that ends after its last
+        /// recorded point (the scene-exit tail the finalizer extrapolates)?
+        /// </summary>
+        internal static bool HasPredictedTailPastLastPoint(IPlaybackTrajectory traj)
+        {
+            if (traj?.OrbitSegments == null || traj.OrbitSegments.Count == 0)
+                return false;
+            double lastPointUT = traj.Points != null && traj.Points.Count > 0
+                ? traj.Points[traj.Points.Count - 1].ut
+                : double.NegativeInfinity;
+            for (int i = 0; i < traj.OrbitSegments.Count; i++)
+            {
+                OrbitSegment seg = traj.OrbitSegments[i];
+                if (seg.isPredicted && seg.endUT > lastPointUT + 1e-6)
+                    return true;
+            }
+            return false;
         }
 
         internal static bool ShouldTriggerExplosionAtPlaybackUT(
@@ -163,6 +201,7 @@ namespace Parsek
             // Playback iterators rewind to cycle start.
             state.playbackIndex = 0;
             state.partEventIndex = 0;
+            state.loopPartMaskCursor = -1;
             state.flagEventIndex = 0;
             state.appearanceCount = 0;
             state.hadVisibleRenderersLastFrame = false;
@@ -205,13 +244,18 @@ namespace Parsek
             if (state.rcsInfos != null)
             {
                 foreach (var info in state.rcsInfos.Values)
-                    if (info != null) info.currentPower = 0f;
+                {
+                    if (info == null) continue;
+                    info.currentPower = 0f;
+                    info.nozzleMask = -1;
+                }
             }
             if (state.audioInfos != null)
             {
                 foreach (var info in state.audioInfos.Values)
                     if (info != null) info.currentPower = 0f;
             }
+            state.roboticSegmentsArmed = false;
             if (state.roboticInfos != null)
             {
                 foreach (var info in state.roboticInfos.Values)
@@ -220,6 +264,7 @@ namespace Parsek
                     info.currentValue = 0f;
                     info.active = false;
                     info.lastUpdateUT = double.NaN;
+                    info.hasSegment = false;
                     // S3 wheel steering: the eased caliper angle is per-cycle state like
                     // currentValue. RestoreRoboticSpawnBaselines puts the TRANSFORM back.
                     info.steeringAngleDegrees = 0f;
@@ -261,10 +306,8 @@ namespace Parsek
                 }
             }
 
-            // S3 launch dust: the intensity bookkeeping resets here; the particle system itself is
-            // stopped by ReapplySpawnTimeModuleBaselinesForLoopCycle (a Unity call). The latched
-            // ground reference is NOT cleared — it is a property of the recording's launch site,
-            // not of the cycle, and re-latching would cost a section scan for no behaviour change.
+            // S3 launch dust: the intensity bookkeeping resets here; the particle systems
+            // themselves are stopped by ReapplySpawnTimeModuleBaselinesForLoopCycle (a Unity call).
             if (state.launchDustInfo != null)
                 state.launchDustInfo.lastIntensity = 0f;
 
@@ -277,6 +320,7 @@ namespace Parsek
             state.evaJetpackDeployed = false;
             state.evaJetpackThrusting = false;
             state.evaRagdoll = false;
+            state.evaJetpackPuffBurstWalkUT = double.NaN;
 
             if (state.colorChangerInfos != null)
             {
@@ -320,12 +364,15 @@ namespace Parsek
         ///     <see cref="HeatLevel.Cold"/> via <c>ApplyHeatState</c>, so a
         ///     cycle whose prior pass went hot does not carry that emission
         ///     into the new cycle's pre-reentry frames.
+        ///  1b. Nozzle glow: every engine / RCS glow back to its level at the
+        ///     recording start.
         ///  2. Deployable parts: reset every transform in
         ///     <c>DeployableGhostInfo</c> to its stowed pose, so a solar
         ///     panel that deployed mid-cycle is folded again before the new
         ///     cycle's events re-deploy it on schedule.
         ///  3. Jettison panels: reactivate jettisoned panels (SetActive true)
-        ///     so the new cycle's jettison events can re-fire.
+        ///     so the new cycle's jettison events can re-fire, then re-hide the ones
+        ///     the part spawned with hidden (<c>JettisonGhostInfo.spawnHiddenTransforms</c>).
         ///  3e. Robotic servos: put every servo transform back to its spawn
         ///     pose. <see cref="ResetForLoopCycle"/> zeroes the robotic
         ///     bookkeeping but cannot touch <c>servoTransform</c>, so the mesh
@@ -362,6 +409,10 @@ namespace Parsek
                 }
             }
 
+            // 1b. Nozzle glow: back to the recording start, written over the cold heat write.
+            RestartNozzleGlows(state);
+            UpdateNozzleGlows(state, state.nozzleGlowStartUT);
+
             // 2. Deployables: re-stow every panel. Events during the new
             //    cycle re-deploy on their original UT.
             //
@@ -392,19 +443,32 @@ namespace Parsek
                     ApplyWheelDamageState(state, kvp.Key, damaged: false);
             }
 
-            // 3. Jettison panels: re-attach every panel. Jettison events
-            //    during the new cycle hide them again on their original UT.
+            // 3. Jettison panels: re-attach every panel, then hide again the ones the part
+            //    started with hidden (a jettisoned snapshot, or stock's flight-start rule: an
+            //    empty bottom node, a hide override), so the cycle restarts from the spawn look.
+            //    Jettison events during the new cycle hide the rest on their original UT.
             if (state.jettisonInfos != null)
             {
+                int spawnHiddenRestored = 0;
                 foreach (var kvp in state.jettisonInfos)
                 {
                     var attachedEvt = new PartEvent { partPersistentId = kvp.Key };
                     ApplyJettisonPanelState(state, attachedEvt, jettisoned: false);
+                    // Guarded here so the Unity applier is only compiled and called for a part
+                    // that has something to hide (the loop reset also runs headless in xUnit).
+                    if (kvp.Value != null && kvp.Value.spawnHiddenTransforms != null
+                        && kvp.Value.spawnHiddenTransforms.Count > 0)
+                        spawnHiddenRestored += ApplyJettisonSpawnBaseline(kvp.Value);
                 }
+                if (spawnHiddenRestored > 0)
+                    ParsekLog.VerboseRateLimited("GhostVisual", "loop-jettison-spawn-hidden",
+                        $"Loop cycle: re-hid {spawnHiddenRestored} jettison transform(s) the parts " +
+                        $"started with hidden (vessel='{state.vesselName ?? "unknown"}')", 1.0);
             }
 
             // 3b. Parachutes: re-stow canopies to the spawn-time pose captured by
-            //     TryBuildParachuteInfo and re-activate caps, so packs that cut /
+            //     TryBuildParachuteInfo, deactivate them as stock does for a stowed
+            //     chute, and re-activate caps, so packs that cut /
             //     repacked / destroyed / deployed in the prior cycle are back to
             //     their pre-launch pose. Destroy any fake canopy left over from a
             //     prior ParachuteDeployed event so the new cycle's event can
@@ -420,20 +484,12 @@ namespace Parsek
             if (state.parachuteInfos != null)
             {
                 foreach (var kvp in state.parachuteInfos)
-                {
-                    ParachuteGhostInfo info = kvp.Value;
-                    if (info == null) continue;
-                    if (info.canopyTransform != null)
-                    {
-                        info.canopyTransform.localScale = info.stowedCanopyScale;
-                        info.canopyTransform.localPosition = info.stowedCanopyPos;
-                        info.canopyTransform.localRotation = info.stowedCanopyRot;
-                    }
-                    if (info.capTransform != null)
-                        info.capTransform.gameObject.SetActive(true);
-                }
+                    RestowParachuteCanopy(kvp.Value, "loop-cycle");
             }
             DestroyAllFakeCanopies(state);
+            // The snapshot baselines are re-applied below, so the next walk starts from the
+            // spawn look and needs no restore of its own.
+            state.parachuteEventsApplied = false;
 
             // 3c. Fairings: re-activate fairing mesh so a FairingJettisoned
             //     event from the prior cycle is undone. Events during the
@@ -479,8 +535,8 @@ namespace Parsek
             //     numbers claimed neutral — and for the sun pivot that is a panel frozen aimed at
             //     where the Sun was an orbit ago. Launch dust stops here for the same reason.
             RestoreSynthesizedMotionNeutralPoses(state);
-            if (state.launchDustInfo?.particles != null && state.launchDustInfo.particles.isPlaying)
-                state.launchDustInfo.particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            if (state.launchDustInfo != null)
+                GhostVisualBuilder.StopAndClearLaunchDust(state.launchDustInfo);
             // S4: the EVA plume's Unity half of the same reset. Clear as well as stop, so no
             // in-flight particles from the previous cycle survive into the new one.
             if (state.evaJetpackPlumeInfo?.particles != null

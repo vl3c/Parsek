@@ -924,6 +924,13 @@ namespace Parsek
         {
             // S9 game-mode gate: no Merge / Discard interception in a mission / scenario game.
             if (ParsekGameModeGate.CheckInert("HighLogic_LoadScene_Patch.Prefix")) return true;
+            // (0) Mission Rewatch (design-mission-rewatch.md 6.1): every scene change passes
+            //     here, from every scene. In the visit a load other than the rewatch's own would
+            //     load the rewound save with the session still running, so it is refused and the
+            //     visit leaves instead (the folder put back first); while the save could not be
+            //     put back nothing loads. Before the token step, so no foreign load can use it.
+            if (!RewatchHooks.CallAllowSceneLoad(scene.ToString()))
+                return false;
             // (1) one-shot self-bypass token: our own dialog callback
             //     re-invoked LoadScene. Includes a destination check so
             //     a stray foreign LoadScene between our callback's set

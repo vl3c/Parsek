@@ -8,6 +8,221 @@ namespace Parsek
     internal static partial class LedgerOrchestrator
     {
         /// <summary>
+        /// Pure: does replacing the committed copy <paramref name="existing"/> with
+        /// <paramref name="incoming"/> (a tree commit's same-id replace) take over a crash Parsek
+        /// only predicted? True when the committed copy ends in a predicted Destroyed
+        /// (<see cref="Recording.TerminalPredicted"/>) and the incoming copy ends differently
+        /// (another ending, a confirmed one, or another end UT): the player flew the stage again
+        /// (owner ruling Q1b) and the forecast that killed the crew (Q6c) was replaced by what
+        /// the vessel did. A predicted chute touchdown (Landed / Splashed, predicted) qualifies
+        /// the same way: its Aboard rows give way when stock deleted the craft (owner ruling Q4d,
+        /// the crew died with it) or contradicted the touchdown, and so does a predicted final
+        /// orbit (Orbiting / SubOrbital, owner ruling Q8) stock destroyed or the player flew on
+        /// from. A confirmed ending is history
+        /// and never qualifies, and an untouched copy (same ending, same end) does not either.
+        /// </summary>
+        internal static bool ShouldRefreshCrewRowsOnReplace(Recording existing, Recording incoming)
+        {
+            if (existing == null || incoming == null || ReferenceEquals(existing, incoming))
+                return false;
+            if (!existing.TerminalPredicted
+                || !Recording.IsPredictableTerminal(existing.TerminalStateValue))
+                return false;
+            if (incoming.TerminalStateValue != existing.TerminalStateValue
+                || incoming.TerminalPredicted != existing.TerminalPredicted)
+                return true;
+            double a = existing.EndUT, b = incoming.EndUT;
+            if (double.IsNaN(a) || double.IsNaN(b))
+                return double.IsNaN(a) != double.IsNaN(b);
+            return Math.Abs(a - b) > 1e-6;
+        }
+
+        /// <summary>
+        /// The ledger half of a predicted-crash takeover: when
+        /// <see cref="ShouldRefreshCrewRowsOnReplace"/> holds, removes the crew rows the
+        /// predicted ending filed for the recording (its KerbalAssignment rows and its
+        /// kerbal-death reputation penalty), so the tree commit that follows files the real
+        /// flight's crew answer instead of having it dropped by the dedup against the stale
+        /// rows (a KerbalAssignment row's dedup key is the recording and the kerbal alone).
+        /// Every other row of the recording stays. Returns the number of rows removed.
+        /// </summary>
+        internal static int RetireTakenOverPredictedCrashCrewRows(
+            Recording existing, Recording incoming, string context)
+        {
+            if (!ShouldRefreshCrewRowsOnReplace(existing, incoming))
+                return 0;
+            string recordingId = existing.RecordingId;
+            if (string.IsNullOrEmpty(recordingId))
+                return 0;
+            int assignments, penalties;
+            int removedCount = RemoveRecordingCrewRows(
+                recordingId, "predicted-crash-takeover", out assignments, out penalties);
+            ParsekLog.Info(Tag,
+                $"{context ?? "(none)"}: predicted crash taken over for recording='{recordingId}' " +
+                $"(committed ending {(existing.TerminalStateValue.HasValue ? existing.TerminalStateValue.Value.ToString() : "null")} " +
+                $"predicted endUT={existing.EndUT.ToString("R", CultureInfo.InvariantCulture)}, " +
+                $"incoming ending={(incoming.TerminalStateValue.HasValue ? incoming.TerminalStateValue.Value.ToString() : "null")} " +
+                $"predicted={incoming.TerminalPredicted} endUT={incoming.EndUT.ToString("R", CultureInfo.InvariantCulture)}) - " +
+                $"retired {assignments.ToString(CultureInfo.InvariantCulture)} crew assignment row(s) and " +
+                $"{penalties.ToString(CultureInfo.InvariantCulture)} death penalty row(s); the commit files the real flight's crew");
+            return removedCount;
+        }
+
+        /// <summary>
+        /// The ledger half of a kept row whose predicted ending a continuation took over at a
+        /// version 4 link (design 5.4, owner ruling Q1b): the row now ends where the continuation
+        /// starts and its kept terminal is commit evidence (<see cref="LinkedOldTip"/>), so the
+        /// KerbalAssignment rows that ending decided go, and the tree commit that follows files the
+        /// row's crew again (a chain middle's). The continuation files its own crew. The replace
+        /// path's <see cref="RetireTakenOverPredictedCrashCrewRows"/> never sees this row: the commit
+        /// keeps the committed object, so no replace runs for it.
+        /// <para>
+        /// Nothing real goes: the rows of the kerbals in <paramref name="recordedDeaths"/> (a death the
+        /// recording itself carries, <c>KerbalsModule.CollectRecordedCrewDeaths</c>) stay, and no
+        /// kerbal-death reputation penalty is ever retired here: such a row is filed only from a
+        /// reputation loss stock really applied under the recording's tag
+        /// (<see cref="KerbalDeathRepPenalty.Decide"/>), never for a predicted crash, whose ship was
+        /// still flying.
+        /// </para>
+        /// <para>
+        /// The chain append cuts the live copy at the commit end, and the split's ledger retag has
+        /// moved the death rows and their penalty onto the appended piece
+        /// (<paramref name="movedToRecordingId"/>, new in this commit, whose own crew rows are filed
+        /// only after the link): the predicted-ending rows go from there too, and a kept row (a
+        /// recorded death, a penalty) goes back to the old tip where its death happened. Returns
+        /// the KerbalAssignment rows retired; <paramref name="deadRetired"/> counts the Dead ones.
+        /// </para>
+        /// </summary>
+        internal static int RetireLinkedOldTipPredictedEndingCrewRows(
+            Recording oldTip, string movedToRecordingId, ICollection<string> recordedDeaths, string context,
+            out int deadRetired)
+        {
+            deadRetired = 0;
+            if (oldTip == null || string.IsNullOrEmpty(oldTip.RecordingId))
+                return 0;
+            string oldId = oldTip.RecordingId;
+            string pieceId = !string.IsNullOrEmpty(movedToRecordingId)
+                && !string.Equals(movedToRecordingId, oldId, StringComparison.Ordinal) ? movedToRecordingId : null;
+            int keptDeaths = 0, returned = 0, penaltiesKept = 0;
+            List<GameAction> removed = Ledger.RemoveWhere(a =>
+            {
+                if (a.Type != GameActionType.KerbalAssignment)
+                    return false;
+                bool onOld = string.Equals(a.RecordingId, oldId, StringComparison.Ordinal);
+                bool onPiece = pieceId != null && string.Equals(a.RecordingId, pieceId, StringComparison.Ordinal);
+                if (!onOld && !onPiece)
+                    return false;
+                return !IsRecordedDeathRow(a, recordedDeaths);
+            }, "linked-old-tip-predicted-ending");
+            for (int i = 0; i < removed.Count; i++)
+                if (removed[i].KerbalEndStateField == KerbalEndState.Dead) deadRetired++;
+            IReadOnlyList<GameAction> rows = Ledger.Actions;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                GameAction a = rows[i];
+                bool crewRow = a.Type == GameActionType.KerbalAssignment;
+                bool penalty = a.Type == GameActionType.ReputationPenalty
+                    && a.RepPenaltySource == ReputationPenaltySource.KerbalDeath;
+                if (!crewRow && !penalty)
+                    continue;
+                if (pieceId != null && string.Equals(a.RecordingId, pieceId, StringComparison.Ordinal))
+                {
+                    a.RecordingId = oldId;
+                    returned++;
+                }
+                else if (!string.Equals(a.RecordingId, oldId, StringComparison.Ordinal))
+                    continue;
+                if (crewRow) keptDeaths++;
+                else penaltiesKept++;
+            }
+            if (returned > 0)
+                Ledger.BumpStateVersion();
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.Info(Tag,
+                $"{context ?? "(none)"}: predicted ending of kept recording='{oldId}' taken over by its " +
+                $"continuation (kept ending {(oldTip.TerminalStateValue.HasValue ? oldTip.TerminalStateValue.Value.ToString() : "null")} " +
+                $"predicted={oldTip.TerminalPredicted}) - retired {removed.Count.ToString(ic)} crew assignment row(s) " +
+                $"({deadRetired.ToString(ic)} Dead); kept {keptDeaths.ToString(ic)} recorded death row(s) and " +
+                $"{penaltiesKept.ToString(ic)} death penalty row(s), {returned.ToString(ic)} of the kept rows returned from " +
+                $"the appended piece '{pieceId ?? "none"}'; the commit files its crew again");
+            return removed.Count;
+        }
+
+        /// <summary>
+        /// Whether a KerbalAssignment row is a kerbal's in <paramref name="recordedDeaths"/>, which names
+        /// slot owners (as the crew end states do). A row names the kerbal who sat there, a stand-in
+        /// who died in the seat included (<c>ResolveCrewRowName</c>), so the row's own name is mapped
+        /// back to its slot owner the way the crew read maps the snapshot.
+        /// </summary>
+        private static bool IsRecordedDeathRow(GameAction row, ICollection<string> recordedDeaths)
+        {
+            if (recordedDeaths == null || recordedDeaths.Count == 0 || string.IsNullOrEmpty(row?.KerbalName))
+                return false;
+            if (recordedDeaths.Contains(row.KerbalName))
+                return true;
+            var owner = new List<string> { row.KerbalName };
+            KerbalsModule.ReverseMapCrewNames(owner, CrewReservationManager.CrewReplacements, null);
+            return recordedDeaths.Contains(owner[0]);
+        }
+
+        private static int RemoveRecordingCrewRows(
+            string recordingId, string reason, out int assignments, out int penalties)
+        {
+            assignments = 0;
+            penalties = 0;
+            List<GameAction> removed = Ledger.RemoveWhere(a =>
+            {
+                if (!string.Equals(a.RecordingId, recordingId, StringComparison.Ordinal))
+                    return false;
+                if (a.Type == GameActionType.KerbalAssignment)
+                    return true;
+                return a.Type == GameActionType.ReputationPenalty
+                    && a.RepPenaltySource == ReputationPenaltySource.KerbalDeath;
+            }, reason);
+            for (int i = 0; i < removed.Count; i++)
+            {
+                if (removed[i].Type == GameActionType.KerbalAssignment) assignments++;
+                else penalties++;
+            }
+            return removed.Count;
+        }
+
+        /// <summary>
+        /// The ledger half of a merge-partner take-over (a dock, claw grab or boarding with a
+        /// committed vessel whose predicted ending was dropped,
+        /// <c>TreeCommitService.TakeOverPredictedEndingsOfMergePartners</c>): the partner's
+        /// KerbalAssignment rows are re-derived from its new ending (Docked / Boarded: the crew
+        /// aboard live on), and when the dropped ending was a predicted crash its kerbal-death
+        /// penalty goes with it. No tree commit files that recording's rows again, so they are
+        /// replaced here. Returns the number of crew rows now filed for it.
+        /// </summary>
+        internal static int RefreshTakenOverMergePartnerCrewRows(
+            Recording partner, TerminalState? previousTerminal, bool previousPredicted, string context)
+        {
+            if (partner == null || string.IsNullOrEmpty(partner.RecordingId))
+                return 0;
+            string recordingId = partner.RecordingId;
+            int penalties = 0;
+            if (previousTerminal == TerminalState.Destroyed && previousPredicted)
+            {
+                penalties = Ledger.RemoveWhere(a =>
+                    string.Equals(a.RecordingId, recordingId, StringComparison.Ordinal)
+                    && a.Type == GameActionType.ReputationPenalty
+                    && a.RepPenaltySource == ReputationPenaltySource.KerbalDeath,
+                    "merge-partner-takeover").Count;
+            }
+            List<GameAction> rows = CreateKerbalAssignmentActions(recordingId, partner.StartUT, partner.EndUT);
+            Ledger.ReplaceActionsForRecording(GameActionType.KerbalAssignment, recordingId, rows);
+            ParsekLog.Info(Tag,
+                $"{context ?? "(none)"}: merge partner '{recordingId}' flown again (previous ending " +
+                $"{(previousTerminal.HasValue ? previousTerminal.Value.ToString() : "null")} predicted={previousPredicted}, " +
+                $"now {(partner.TerminalStateValue.HasValue ? partner.TerminalStateValue.Value.ToString() : "null")}) - " +
+                $"re-derived {rows.Count.ToString(CultureInfo.InvariantCulture)} crew assignment row(s), " +
+                $"removed {penalties.ToString(CultureInfo.InvariantCulture)} death penalty row(s)");
+            return rows.Count;
+        }
+
+        /// <summary>
         /// Removes actions from the candidate list that already exist in the ledger.
         /// Matches on Type + occurrence UT (within epsilon) + key field (SubjectId, NodeId,
         /// FacilityId, MilestoneId, or ContractId depending on type). Science dedup compares
@@ -458,9 +673,10 @@ namespace Parsek
                 // delivered twice collapses to one.
                 case GameActionType.KerbalRecovered:
                     return (a.RecordingId ?? "") + "|" + (a.KerbalName ?? "");
-                // VesselRecovered: one row per owner recording; the same recovery
-                // delivered twice collapses to one, two owning trees keep both.
+                // VesselRecovered / VesselTerminated: one row per owner recording; the same
+                // event delivered twice collapses to one, two owning trees keep both.
                 case GameActionType.VesselRecovered:
+                case GameActionType.VesselTerminated:
                     return a.RecordingId ?? "";
                 // VesselEnded: one row per owner recording, like VesselRecovered; the same
                 // end delivered twice collapses to one, two owning trees keep both.
@@ -470,6 +686,14 @@ namespace Parsek
                 // two bodies or two biomes unlocked at the same UT into one row.
                 case GameActionType.ResourceScanUnlocked:
                     return (a.ScanBodyName ?? "") + "|" + (a.ScanBiomeName ?? "");
+                // MilestoneKindAchieved: per (milestone, kind). The first completion's kind and
+                // a crewed repeat on another node can share a UT.
+                case GameActionType.MilestoneKindAchieved:
+                    return (a.MilestoneId ?? "") + "|" + (a.MilestoneKind ?? "");
+                // MilestoneRecordReached: per (record, owner recording), the scope its event
+                // holds; two records reached in one instant keep both rows.
+                case GameActionType.MilestoneRecordReached:
+                    return (a.MilestoneId ?? "") + "|" + (a.RecordingId ?? "");
                 default: return "";
             }
         }
@@ -572,11 +796,11 @@ namespace Parsek
             // and buildCost above is ~0. Adopt that rollout action onto this recording so the
             // ledger associates the cost with the trip instead of leaving it null-tagged.
             //
-            // Claim gate: only recordings that STARTED from a launch-ready prelaunch state
-            // are allowed to adopt. Without this, a user who presses Record after liftoff
-            // (or later in ascent) would incorrectly steal the launch cost onto a mid-flight
-            // recording, and deleting that recording would wrongly remove the real vessel
-            // build cost from the ledger.
+            // Claim gate (LedgerRolloutAdoption.CanRecordingAdoptRolloutAction): a recording
+            // that STARTED from a launch-ready prelaunch state, or a launch-site start that
+            // proves the launch by an equal launch guid. Without it, a user who presses
+            // Record after liftoff (or later in ascent) would take the launch cost onto a
+            // mid-flight recording of another launch.
             // The caller found the row (FindRolloutAdoptionCandidate) and adopts it.
             if (buildCost > 0)
             {

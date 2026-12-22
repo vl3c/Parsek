@@ -165,6 +165,32 @@ namespace Parsek.Tests
                 l.Contains("removedBranchPoints=2"));
         }
 
+        // Fails if: the prune also removes a branch point that was already childless before
+        // it (a debris-only staging whose trivial pieces were never recorded). Only the
+        // branch points the prune empties go (todo QUICKLOAD-TRIM-DROPS-CHILDLESS-BRANCH-POINT).
+        [Fact]
+        public void MidChainRecordingRejected_KeepsAnAlreadyChildlessStagingPoint()
+        {
+            RecordingTree authored = BuildThreeRecordingChainTree();
+            authored.BranchPoints.Add(MakeBranchPoint(
+                "bp-root-staging", 1005.0, new[] { RootId }, new string[0]));
+            WriteSidecars(authored);
+            string treePath = WriteTreeToDisk(authored, "tree-staging.cfg", MidId, OlderSchemaGeneration);
+
+            logLines.Clear();
+            RecordingTree loaded = RecordingTree.Load(ConfigNode.Load(treePath));
+
+            Assert.False(loaded.Recordings.ContainsKey(MidId));
+            Assert.Single(loaded.BranchPoints);
+            Assert.Equal("bp-root-staging", loaded.BranchPoints[0].Id);
+            Assert.Single(loaded.BranchPoints[0].ParentRecordingIds);
+            Assert.Empty(loaded.BranchPoints[0].ChildRecordingIds);
+            Assert.Contains(logLines, l =>
+                l.Contains("[RecordingTree]") &&
+                l.Contains("pruned references to 1 metadata-rejected recording(s)") &&
+                l.Contains("removedBranchPoints=2"));
+        }
+
         // Fails if: dropping the rejected recording also degrades the survivors'
         // bulk data. The prune is a metadata operation; the surviving recordings'
         // sidecars must still hydrate with their trajectory payload intact.

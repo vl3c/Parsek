@@ -32,7 +32,7 @@ namespace Parsek.Tests.SaveRoundTrip
         private static readonly string[] Header =
         {
             "ActionId", "UT", "Type", "RecordingId", "Sequence", "CaptureSequence", "CapturedUT",
-            "ConversionCause", "IncomeReason", "InsideReputationSeed", "ParsekAuthored",
+            "ConversionCause", "IncomeReason", "InsideReputationSeed", "ParsekAuthored", "TakeoverId",
         };
 
         /// <summary>Recalculation-walk outputs and in-memory dedup flags; never written by design.</summary>
@@ -44,7 +44,7 @@ namespace Parsek.Tests.SaveRoundTrip
             "TakeBackFunds", "TakeBackRep", "TakeBackScience", "TakeBackWitness",
             "HasScienceCaptureIdentity", "HasEventCaptureIdentity",
             "EffectiveScience", "Affordable", "UnaffordableRunningScience", "EffectiveRep",
-            "TransformedFundsReward", "TransformedScienceReward", "TransformedRepReward",
+            "TransformedFundsReward", "TransformedScienceReward", "TransformedRepReward", "LiveOnlyAbsorbed",
         };
 
         private static readonly string[] ContractOutcome = { "ContractId", "ContractTitle" };
@@ -56,7 +56,7 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.ScienceEarning] = new[]
             {
                 "SubjectId", "ExperimentId", "Body", "Situation", "Biome", "ScienceAwarded", "Method",
-                "TransmitScalar", "SubjectMaxValue", "ScienceGainMultiplier", "StartUT", "EndUT",
+                "TransmitScalar", "SubjectMaxValue", "ScienceGainMultiplier", "StartUT", "EndUT", "ScienceCaptureDated",
                 "ProducerId", "SliceStartUT", "SliceEndUT",
             },
             [GameActionType.ScienceSpending] = new[] { "NodeId", "Cost" },
@@ -68,6 +68,8 @@ namespace Parsek.Tests.SaveRoundTrip
             {
                 "MilestoneId", "MilestoneFundsAwarded", "MilestoneRepAwarded", "MilestoneScienceAwarded",
                 "MilestoneRecordThresholds", "MilestoneRecordBand",
+                "MilestoneCompletedAs", "MilestoneVesselName", "MilestoneVesselFlag", "MilestoneCrew",
+                "MilestoneMannedUT", "MilestoneUnmannedUT",
             },
             [GameActionType.ContractAccept] = new[]
             {
@@ -84,13 +86,19 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.ReputationPenalty] = new[] { "NominalPenalty", "RepPenaltySource" },
             [GameActionType.KerbalAssignment] = Kerbal
                 .Concat(new[] { "StartUT", "EndUT", "KerbalEndStateField", "XpGained" }).ToArray(),
-            [GameActionType.KerbalHire] = Kerbal.Concat(new[] { "HireCost" }).ToArray(),
+            [GameActionType.KerbalHire] = Kerbal.Concat(new[]
+            {
+                "HireCost", "KerbalGender", "KerbalLevel", "Courage", "Stupidity", "KerbalVeteran", "KerbalBadass",
+            }).ToArray(),
             [GameActionType.KerbalDismissal] = Kerbal,
             [GameActionType.KerbalRescue] = Kerbal.Concat(new[] { "EndUT" }).ToArray(),
             [GameActionType.KerbalStandIn] = Kerbal.Concat(new[] { "ReplacesKerbal", "Courage", "Stupidity" }).ToArray(),
             [GameActionType.KerbalExperience] = Kerbal.Concat(new[] { "KerbalCareerEntries" }).ToArray(),
             [GameActionType.KerbalRecovered] = Kerbal,
             [GameActionType.VesselRecovered] = new[] { "RecoveredVesselName", "RecoveredVesselPid" },
+            [GameActionType.VesselTerminated] = new[] { "RecoveredVesselName", "RecoveredVesselPid" },
+            [GameActionType.MilestoneKindAchieved] = new[] { "MilestoneId", "MilestoneKind" },
+            [GameActionType.MilestoneRecordReached] = new[] { "MilestoneId", "MilestoneRecordReach" },
             [GameActionType.VesselEnded] = new[] { "EndedVesselName", "EndCause" },
             [GameActionType.ResourceScanUnlocked] = new[] { "ScanBodyName", "ScanBiomeName" },
             [GameActionType.ScienceLabEarning] = new[] { "ScienceAwarded", "Method", "ScanBodyName" },
@@ -104,9 +112,9 @@ namespace Parsek.Tests.SaveRoundTrip
                 "SetupCost", "SetupScienceCost", "SetupReputationCost",
             },
             [GameActionType.StrategyDeactivate] = new[] { "StrategyId" },
-            [GameActionType.FundsInitial] = new[] { "InitialFunds", "InitialFundsConfirmedZero" },
-            [GameActionType.ScienceInitial] = new[] { "InitialScience" },
-            [GameActionType.ReputationInitial] = new[] { "InitialReputation", "SeedPendingRecordingIds", "SeedCaptureUT" },
+            [GameActionType.FundsInitial] = new[] { "InitialFunds", "InitialFundsConfirmedZero", "ParsekStartUT" },
+            [GameActionType.ScienceInitial] = new[] { "InitialScience", "ParsekStartUT" },
+            [GameActionType.ReputationInitial] = new[] { "InitialReputation", "SeedPendingRecordingIds", "SeedCaptureUT", "ParsekStartUT" },
         };
 
         public static IEnumerable<object[]> RowTypes() =>

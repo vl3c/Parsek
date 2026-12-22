@@ -7,14 +7,16 @@ using UnityEngine;
 
 namespace Parsek
 {
-    // Reentry and launch-dust FX: per-frame drive, lazy reentry build and the zero-drive paths.
+    // Reentry FX: per-frame drive, lazy reentry build and the zero-drive paths.
     internal partial class GhostPlaybackEngine
     {
         #region Reentry FX
 
         /// <summary>
-        /// Update reentry visual effects for a ghost. Computes atmospheric density,
-        /// Mach number, and intensity, then drives glow/fire/shell layers.
+        /// Update reentry visual effects for a ghost. Computes atmospheric density, Mach number
+        /// and stock's <c>FxScalar</c> / thermal blend for the ghost's own conditions, then drives
+        /// the glow and char layers and offers the ghost's sheath to
+        /// <see cref="GhostAeroFxRenderer"/> (part parity P9 Y1).
         /// </summary>
         /// <remarks>
         /// Bug #450 B3: entry condition widened to allow ghosts whose reentry build
@@ -28,6 +30,8 @@ namespace Parsek
         internal void UpdateReentryFx(int recIdx, GhostPlaybackState state, string vesselName, float warpRate)
         {
             if (state == null || state.ghost == null) return;
+            // Every driven ghost, burning or not, is kept out of stock's own fire (G.7 masking).
+            GhostAeroFxRenderer.NoteGhost(state.ghost);
             if (state.reentryFxInfo == null && !state.reentryFxPendingBuild) return;
             if (ShouldSuppressLazyReentryUntilPlaybackSync(state))
             {
@@ -37,7 +41,7 @@ namespace Parsek
             }
 
             var info = state.reentryFxInfo;
-            if (info != null && GhostPlaybackLogic.ShouldSuppressVisualFx(warpRate))
+            if (info != null && GhostPlaybackLogic.ShouldSuppressSteadyFx(warpRate))
             {
                 DriveReentryToZero(info, recIdx, state.lastInterpolatedBodyName,
                     state.lastInterpolatedAltitude, vesselName);
@@ -84,12 +88,11 @@ namespace Parsek
             }
 
             // Resolve surface velocity BEFORE the lazy-build decision so the speed
-            // gate can fire. `ReentryPotentialSpeedFloor` (400 m/s ≈ Mach 1.2 at
-            // sea-level Kerbin) is shared with `HasReentryPotential` and gates out
-            // pad launches where the ghost starts at 0 m/s — without this gate,
-            // ghosts whose first playback point is already in-atmosphere (every
-            // KSC launch recording) would still pay the full 7 ms build on frame 1,
-            // just attributed to mainLoop instead of spawn.
+            // gate can fire. `ReentryPotentialSpeedFloor` (the lowest speed at which
+            // stock's FxScalar can rise above 0 in the densest stock surface air, Eve's,
+            // less a margin) is shared with `HasReentryPotential` and gates out pad
+            // launches where the ghost starts at 0 m/s: without it, every ghost whose
+            // first playback point is already in atmosphere would build on frame 1.
             //
             // The recorded velocity is surface-relative down here (below the body's
             // inverse-rotation threshold), so it must not have the body's rotating-frame
@@ -97,7 +100,12 @@ namespace Parsek
             // instead, and an unknown one reads as 0 m/s (no FX invented).
             Vector3 surfaceVel = GhostSurfaceVelocity.Usable(
                 state.lastInterpolatedSurfaceVelocity, state.lastInterpolatedSurfaceVelocitySource);
-            float speed = surfaceVel.magnitude;
+            // Stock reads vessel.speed (its last 10 physics frames' mean velocity); the chord is
+            // the bracket's mean, so the recorded speeds give stock's reading when they are
+            // surface speeds (the direction stays the chord's).
+            float speed = GhostSurfaceVelocity.SpeedForAeroFx(state.lastInterpolatedSurfaceVelocity,
+                state.lastInterpolatedSurfaceVelocitySource, state.lastInterpolatedStockSurfaceSpeed,
+                state.lastInterpolatedStockSpeedChord, out bool stockSpeed);
 
             // Bug #450 B3: lazy-build seam. Reuses the body + atmosphere + altitude
             // + speed checks above. If the build is throttled or the gate fails,
@@ -106,22 +114,19 @@ namespace Parsek
             // TryPerformLazyReentryBuild.
             //
             // Under warp-suppression the FX subsystem would drive-to-zero anyway
-            // (see GhostPlaybackLogic.ShouldSuppressVisualFx); doing a ~7 ms build
-            // of FX we immediately hide contradicts the suppression policy. Defer
-            // one more frame past the warp drop-out — the ghost hasn't moved
-            // meaningfully during warp anyway.
+            // (see GhostPlaybackLogic.ShouldSuppressSteadyFx); a ~7 ms build of FX
+            // that is immediately hidden is not paid then.
             if (state.reentryFxPendingBuild)
             {
-                if (GhostPlaybackLogic.ShouldSuppressVisualFx(warpRate))
+                if (GhostPlaybackLogic.ShouldSuppressSteadyFx(warpRate))
                     return;
                 if (!GhostPlaybackLogic.ShouldBuildLazyReentryFx(
                         state.reentryFxPendingBuild, bodyName, body.atmosphere,
                         altitude, body.atmosphereDepth,
                         speed, TrajectoryMath.ReentryPotentialSpeedFloor))
                 {
-                    // In-atmosphere but still too slow for FX to be imminent
-                    // (typical KSC launch below ~Mach 1.2). Return — info is null,
-                    // nothing to drive. Next frame will re-check.
+                    // In atmosphere but slower than stock's effect can start anywhere.
+                    // Return: info is null, nothing to drive. Next frame will re-check.
                     return;
                 }
                 TryPerformLazyReentryBuild(recIdx, state, vesselName, bodyName, altitude);
@@ -130,7 +135,11 @@ namespace Parsek
             }
 
             double pressure = body.GetPressure(altitude);
-            double temperature = body.GetTemperature(altitude);
+            // Stock's FlightIntegrator: GetFullTemperature(altitude, the sun and latitude offset
+            // GetAtmoThermalStats gives at the vessel), not the standard atmosphere's.
+            double temperatureOffset = GhostPlaybackLogic.ReadAtmosphereTemperatureOffset(
+                body, state.ghost, altitude, "ReentryFx");
+            double temperature = body.GetFullTemperature(altitude, temperatureOffset);
             if (double.IsNaN(pressure) || pressure < 0 || double.IsNaN(temperature) || temperature < 0)
             {
                 DriveReentryToZero(info, recIdx, bodyName, altitude, vesselName, state);
@@ -146,7 +155,22 @@ namespace Parsek
 
             double speedOfSound = body.GetSpeedOfSound(pressure, density);
             float machNumber = (speedOfSound > 0) ? (float)(speed / speedOfSound) : 0f;
-            float rawIntensity = GhostVisualBuilder.ComputeReentryIntensity(speed, (float)density, machNumber);
+            // Stock's scalar on the ghost's own density, speed and Mach (G.7 "Y1 design"); the
+            // density is stock's, from the pressure and the full temperature read above.
+            float rawIntensity = GhostVisualBuilder.ComputeReentryIntensity(
+                speed, (float)density, machNumber, GhostAeroFxRenderer.Constants, out float aeroState);
+            info.aeroState = aeroState;
+            info.lastInputs = new AeroFxInputs
+            {
+                Speed = speed,
+                ChordSpeed = surfaceVel.magnitude,
+                StockSpeed = stockSpeed,
+                Density = density,
+                Temperature = temperature,
+                TemperatureOffset = temperatureOffset,
+                Mach = machNumber,
+                RawFx = rawIntensity,
+            };
 
             float smoothedIntensity = Mathf.Lerp(info.lastIntensity, rawIntensity,
                 1f - Mathf.Exp(-GhostVisualBuilder.ReentrySmoothingRate * Time.deltaTime));
@@ -164,121 +188,6 @@ namespace Parsek
                 && state.reentryFxInfo == null
                 && state.deferVisibilityUntilPlaybackSync
                 && state.appearanceCount == 0;
-        }
-
-        /// <summary>
-        /// S3 launch dust, driven once per visible frame. Built lazily on the first frame the gate
-        /// chain opens, under the SAME per-frame build cap the lazy reentry build uses — a pad full
-        /// of simultaneously-launching looped ghosts must not all instantiate a particle system on
-        /// one frame, which is the exact hitch #450 exists to avoid.
-        ///
-        /// Gate order is cheapest-first: no engine power, nothing else runs. The ground reference
-        /// is latched once per ghost and NEVER invented — a recording whose points carry no
-        /// recordedGroundClearance (every non-surface recording) raises no dust, permanently.
-        /// </summary>
-        private void UpdateLaunchDust(
-            int recIdx, GhostPlaybackState state, IPlaybackTrajectory traj, float warpRate)
-        {
-            if (state == null || state.ghost == null) return;
-
-            if (GhostPlaybackLogic.ShouldSuppressVisualFx(warpRate))
-            {
-                DriveLaunchDustToZero(state);
-                return;
-            }
-
-            float enginePower = GhostPlaybackLogic.SumEnginePower(state);
-            if (enginePower <= 0f)
-            {
-                DriveLaunchDustToZero(state);
-                return;
-            }
-
-            if (double.IsNaN(state.launchDustGroundRefAltitude) && !state.launchDustPendingBuild
-                && state.launchDustInfo == null)
-            {
-                if (!GhostPlaybackLogic.TryLatchLaunchDustGroundReference(
-                        traj?.Points, out double groundRef))
-                {
-                    ParsekLog.VerboseRateLimited("GhostVisual", $"launch-dust-noground-{recIdx}",
-                        $"Launch dust disabled for ghost #{recIdx} \"{state.vesselName}\": no " +
-                        "trajectory point carries a finite recordedGroundClearance, so there is no " +
-                        "honest ground reference to measure AGL against", 60.0);
-                    state.launchDustGroundRefAltitude = double.NegativeInfinity;  // latched "never"
-                    return;
-                }
-                state.launchDustGroundRefAltitude = groundRef;
-                state.launchDustPendingBuild = true;
-            }
-
-            if (double.IsInfinity(state.launchDustGroundRefAltitude))
-                return;
-
-            if (!GhostPlaybackLogic.TryComputeLaunchDustIntensity(
-                    enginePower, state.lastInterpolatedAltitude,
-                    state.launchDustGroundRefAltitude, out float intensity))
-            {
-                DriveLaunchDustToZero(state);
-                return;
-            }
-
-            if (state.launchDustInfo == null)
-            {
-                if (!state.launchDustPendingBuild) return;
-                if (frameLazyReentryBuildCount >= GhostPlayback.MaxLazyReentryBuildsPerFrame)
-                {
-                    ParsekLog.VerboseRateLimited("GhostVisual", $"launch-dust-throttle-{recIdx}",
-                        $"Launch dust build throttled for ghost #{recIdx}; retrying next frame " +
-                        $"(used {frameLazyReentryBuildCount}/{GhostPlayback.MaxLazyReentryBuildsPerFrame})", 1.0);
-                    return;   // pending flag stays set — retry while the gate is still open
-                }
-                frameLazyReentryBuildCount++;
-                state.launchDustPendingBuild = false;
-                state.launchDustInfo = GhostVisualBuilder.TryBuildLaunchDust(
-                    state.ghost, state.vesselName);
-                if (state.launchDustInfo == null)
-                {
-                    state.launchDustGroundRefAltitude = double.NegativeInfinity;  // never re-try
-                    return;
-                }
-            }
-
-            ParticleSystem ps = state.launchDustInfo.particles;
-            if (ps == null) return;
-
-            var emission = ps.emission;
-            emission.rateOverTimeMultiplier = GhostPlaybackLogic.LaunchDustEmissionMax * intensity;
-            var main = ps.main;
-            main.startSizeMultiplier = Mathf.Lerp(
-                GhostPlaybackLogic.LaunchDustSizeMin, GhostPlaybackLogic.LaunchDustSizeMax, intensity);
-            if (!ps.isPlaying) ps.Play();
-            state.launchDustInfo.lastIntensity = intensity;
-
-            ParsekLog.VerboseRateLimited("GhostVisual", $"launch-dust-{recIdx}",
-                $"Launch dust ghost #{recIdx} \"{state.vesselName}\" " +
-                $"intensity={intensity.ToString("F3", CultureInfo.InvariantCulture)} " +
-                $"power={enginePower.ToString("F2", CultureInfo.InvariantCulture)} " +
-                $"alt={state.lastInterpolatedAltitude.ToString("F1", CultureInfo.InvariantCulture)} " +
-                $"groundRef={state.launchDustGroundRefAltitude.ToString("F1", CultureInfo.InvariantCulture)}",
-                5.0);
-        }
-
-        /// <summary>
-        /// Drives the dust to nothing. The early-out is on the SYSTEM STILL PLAYING rather than on
-        /// the cached lastIntensity: ResetForLoopCycle zeroes that memo without being able to touch
-        /// Unity, so a memo-only guard would then refuse to stop a system that is still emitting.
-        /// (In practice ReapplySpawnTimeModuleBaselinesForLoopCycle always follows and stops it,
-        /// but a truth-vs-memo disagreement should not need a second method to be safe.)
-        /// </summary>
-        private static void DriveLaunchDustToZero(GhostPlaybackState state)
-        {
-            LaunchDustInfo info = state?.launchDustInfo;
-            if (info?.particles == null) return;
-            info.lastIntensity = 0f;
-            if (!info.particles.isPlaying) return;
-            var emission = info.particles.emission;
-            emission.rateOverTimeMultiplier = 0f;
-            info.particles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         }
 
         /// <summary>
@@ -330,15 +239,17 @@ namespace Parsek
             frameLazyReentryBuildCount++;
             state.reentryFxPendingBuild = false;  // One-shot: clear even if build fails.
             var built = GhostVisualBuilder.TryBuildReentryFx(
-                state.ghost, state.heatInfos, recIdx, vesselName);
+                state.ghost, state.heatInfos, recIdx, vesselName,
+                GhostPlaybackLogic.CollectGhostOwnedMaterials(state));
             state.reentryFxInfo = built;
+            GhostPlaybackLogic.InvalidateLightLensAndFlareWrites(state);
             // Count actual builds only — the counter semantic is "FX objects produced",
             // used by the diagnostics `reentryFx built X` line. A failed TryBuildReentryFx
             // (returns null) is observable via `deferred - built > expected` and is NOT
             // a build.
             if (built != null)
             {
-                DiagnosticsState.health.reentryFxBuildsThisSession++;
+                diagnostics.CountReentryFxBuild();
                 ParsekLog.Verbose("ReentryFx",
                     $"Lazy reentry build fired for ghost #{recIdx} \"{vesselName}\" — " +
                     $"body={bodyName} alt={altitude:F0}m " +
@@ -355,8 +266,35 @@ namespace Parsek
         private void DriveReentryToZero(ReentryFxInfo info, int recIdx, string bodyName, double altitude,
             string vesselName, GhostPlaybackState state = null)
         {
+            info.aeroState = 0f;
             DriveReentryLayers(info, 0f, Vector3.zero, recIdx, bodyName, altitude, 0f, vesselName, state);
             info.lastIntensity = 0f;
+        }
+
+        // Per burning ghost per frame, under the ghost's cached key, with no capture: a
+        // suppressed line allocates nothing.
+        private struct ReentryIntensityLogState
+        {
+            public int recIdx;
+            public float intensity, aeroState;
+            public double altitude;
+            public AeroFxInputs inputs;
+        }
+
+        private static readonly Func<ReentryIntensityLogState, string> FormatReentryIntensity = st =>
+            $"ReentryFx: ghost #{st.recIdx} intensity={st.intensity:F2} state={st.aeroState:F2} alt={st.altitude:F0} "
+                + GhostAeroFx.FormatInputs(st.inputs);
+
+        private static void LogReentryIntensity(ReentryFxInfo info, int recIdx, float intensity,
+            double altitude)
+        {
+            string key = GhostAeroFxLogKeys.CachedLogKey(ref info.intensityLogKey,
+                ref info.intensityLogKeyIdx, recIdx, "Engine", "ghost-", "-intensity");
+            ParsekLog.VerboseRateLimitedComposed("Engine", key, new ReentryIntensityLogState
+            {
+                recIdx = recIdx, intensity = intensity, aeroState = info.aeroState,
+                altitude = altitude, inputs = info.lastInputs,
+            }, FormatReentryIntensity);
         }
 
         private void DriveReentryLayers(ReentryFxInfo info, float intensity, Vector3 surfaceVel,
@@ -370,7 +308,7 @@ namespace Parsek
             {
                 float speed = surfaceVel.magnitude;
                 ParsekLog.Verbose("Engine",
-                    $"ReentryFx: Activated for ghost #{recIdx} \"{vesselName}\" — intensity={intensity:F2}, Mach={machNumber:F2}, speed={speed:F0} m/s, alt={altitude:F0} m, body={bodyName}");
+                    $"ReentryFx: Activated for ghost #{recIdx} \"{vesselName}\" - intensity={intensity:F2}, state={info.aeroState:F2}, Mach={machNumber:F2}, speed={speed:F0} m/s, alt={altitude:F0} m, body={bodyName}");
             }
             else if (!isActive && wasActive)
             {
@@ -381,11 +319,50 @@ namespace Parsek
 
             if (isActive)
             {
-                ParsekLog.VerboseRateLimited("Engine", $"ghost-{recIdx}-intensity",
-                    $"ReentryFx: ghost #{recIdx} intensity={intensity:F2} speed={surfaceVel.magnitude:F0} alt={altitude:F0}");
+                if (ParsekLog.IsVerboseEnabled)
+                    LogReentryIntensity(info, recIdx, intensity, altitude);
             }
+            // Which of stock's looks the sheath wears (white condensation below Mach 2.5, the
+            // flames from Mach 3.75, a blend between), logged per ghost on a change.
+            GhostAeroFx.NoteRegime(info, recIdx, intensity);
 
-            // Layer A: Heat glow (material emission)
+            // Test-only isolation frame; None (and nothing hidden) unless a test armed it.
+            ReentryIsolation isolation = ConsumeReentryIsolation(info, recIdx);
+            bool isolateFire = ReentryIsolationHidesFireAndShell(isolation);
+            if (isolateFire != info.fireHiddenForIsolation)
+                SetReentryFireShownForIsolation(info, !isolateFire, recIdx);
+            // The glow and char read the heat share of stock's effect: dark under the
+            // condensation of a fast pass in dense air, as stock's hull stays.
+            float heat = GhostAeroFx.ThermalShare(intensity, info.aeroState);
+            float glowIntensity = ReentryIsolationGlowIntensity(heat, isolation);
+
+            // Layer A: Heat glow (material emission). The material writes are Unity calls, so they
+            // sit in a helper the JIT cannot inline back into this body, called only when there is
+            // a material to write (the JIT compiles the helper, and whatever it inlines, on its
+            // first call).
+            if (info.glowMaterials != null && info.glowMaterials.Count > 0)
+                ApplyReentryGlowLayer(info, glowIntensity);
+
+            // Apply ablation char to heat shield parts
+            if (state != null)
+                GhostPlaybackLogic.ApplyColorChangerCharState(state, heat);
+
+            // The sheath: stock's FX shaders on this ghost's meshes, drawn by the renderer this
+            // frame unless stock's own effect is on, the ghost is out of its reach or an
+            // isolation frame leaves it out.
+            GhostAeroFxRenderer.OfferSheath(info, state?.ghost, intensity, info.aeroState,
+                surfaceVel, recIdx, isolateFire);
+        }
+
+        /// <summary>
+        /// Layer A: drives each glow material from cold to hot by <paramref name="glowIntensity"/>.
+        /// Not inlined: <c>Material.SetColor</c> and the material null checks reach Unity
+        /// internalcalls, and a Release JIT that inlined them into <c>DriveReentryLayers</c> would
+        /// make that method fail to compile on the Windows .NET test host (SecurityException).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ApplyReentryGlowLayer(ReentryFxInfo info, float glowIntensity)
+        {
             if (info.glowMaterials != null)
             {
                 for (int i = 0; i < info.glowMaterials.Count; i++)
@@ -393,7 +370,7 @@ namespace Parsek
                     HeatMaterialState ms = info.glowMaterials[i];
                     if (ms.material == null) continue;
 
-                    if (intensity <= GhostVisualBuilder.ReentryLayerAThreshold)
+                    if (glowIntensity <= GhostVisualBuilder.ReentryLayerAThreshold)
                     {
                         if (!string.IsNullOrEmpty(ms.emissiveProperty))
                             ms.material.SetColor(ms.emissiveProperty, ms.coldEmission);
@@ -402,7 +379,7 @@ namespace Parsek
                     }
                     else
                     {
-                        float glowFraction = Mathf.InverseLerp(GhostVisualBuilder.ReentryLayerAThreshold, 1f, intensity);
+                        float glowFraction = Mathf.InverseLerp(GhostVisualBuilder.ReentryLayerAThreshold, 1f, glowIntensity);
                         Color targetEmission = Color.Lerp(GhostVisualBuilder.ReentryHotEmissionLow,
                             GhostVisualBuilder.ReentryHotEmissionHigh, glowFraction);
                         if (!string.IsNullOrEmpty(ms.emissiveProperty))
@@ -414,66 +391,62 @@ namespace Parsek
                     }
                 }
             }
+        }
 
-            // Apply ablation char to heat shield parts
-            if (state != null)
-                GhostPlaybackLogic.ApplyColorChangerCharState(state, intensity);
-
-            // Fire envelope particles. Visible density is controlled primarily by the
-            // emission-rate range; maxParticles only supplies headroom for the denser stream.
-            if (info.fireParticles != null)
+        /// <summary>
+        /// Test-only: the next reentry drive of this ghost (one frame) offers no sheath (so no
+        /// sheath and no ghost light that frame), or with
+        /// <see cref="ReentryIsolation.FireShellAndGlow"/> also drives Layer A cold; the drive
+        /// after it offers them again. This is the ghost half of the FXC isolation frames
+        /// (design-part-ghost-parity.md G.2.3). Returns false (nothing armed) for a ghost with no
+        /// reentry FX built yet.
+        /// </summary>
+        internal static bool ArmReentryIsolationForOneFrame(GhostPlaybackState state, ReentryIsolation mode)
+        {
+            ReentryFxInfo info = state?.reentryFxInfo;
+            if (info == null)
             {
-                if (intensity > GhostVisualBuilder.ReentryFireThreshold)
-                {
-                    float fireFraction = Mathf.InverseLerp(GhostVisualBuilder.ReentryFireThreshold, 1f, intensity);
-
-                    var emissionMod = info.fireParticles.emission;
-                    emissionMod.rateOverTimeMultiplier = Mathf.Lerp(
-                        GhostVisualBuilder.ReentryFireEmissionMin,
-                        GhostVisualBuilder.ReentryFireEmissionMax, fireFraction);
-
-                    var mainMod = info.fireParticles.main;
-                    mainMod.startSizeMultiplier = Mathf.Lerp(0.8f, 2.0f, fireFraction);
-
-                    if (!info.fireParticles.isPlaying)
-                        info.fireParticles.Play();
-                }
-                else
-                {
-                    if (info.fireParticles.isPlaying)
-                        info.fireParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-                }
+                ParsekLog.Verbose("ReentryFx",
+                    $"Reentry isolation not armed for \"{state?.vesselName ?? "?"}\": no reentry FX built");
+                return false;
             }
+            info.isolationArmed = mode;
+            ParsekLog.Verbose("ReentryFx",
+                $"Reentry isolation armed for one frame: \"{state.vesselName}\" mode={mode}");
+            return true;
+        }
 
-            // Fire shell overlay
-            if (info.fireShellMeshes != null && info.fireShellMaterial != null
-                && intensity > GhostVisualBuilder.ReentryFireThreshold)
-            {
-                Vector3 velDir = surfaceVel.normalized;
-                float maxOffset = info.vesselLength * GhostVisualBuilder.ReentryFireShellMaxOffset * intensity;
-                float baseTint = Mathf.Lerp(0.026f, 0.156f, intensity);
+        /// <summary>The armed isolation mode, cleared so it applies to one drive only.</summary>
+        internal static ReentryIsolation ConsumeReentryIsolation(ReentryFxInfo info, int recIdx)
+        {
+            if (info == null) return ReentryIsolation.None;
+            ReentryIsolation mode = info.isolationArmed;
+            if (mode == ReentryIsolation.None) return mode;
+            info.isolationArmed = ReentryIsolation.None;
+            // The rig arms this on its shot frames: the ghost's scalar inputs ride along, to read
+            // beside stock's values at the same mark.
+            ParsekLog.Verbose("ReentryFx",
+                $"Reentry isolation frame applied to ghost #{recIdx}: mode={mode} fx={info.lastIntensity.ToString("F3", CultureInfo.InvariantCulture)} "
+                + $"state={info.aeroState.ToString("F3", CultureInfo.InvariantCulture)} " + GhostAeroFx.FormatInputs(info.lastInputs));
+            return mode;
+        }
 
-                for (int pass = 0; pass < GhostVisualBuilder.ReentryFireShellPasses; pass++)
-                {
-                    float t = (pass + 1f) / GhostVisualBuilder.ReentryFireShellPasses;
-                    Vector3 offset = -velDir * (maxOffset * t);
-                    float alpha = baseTint * (1f - t * 0.7f);
-                    Color tint = GhostVisualBuilder.ReentryFireShellColor * alpha;
+        internal static bool ReentryIsolationHidesFireAndShell(ReentryIsolation mode)
+        {
+            return mode == ReentryIsolation.FireAndShell || mode == ReentryIsolation.FireShellAndGlow;
+        }
 
-                    var mpb = state?.reentryMpb ?? new MaterialPropertyBlock();
-                    mpb.SetColor("_TintColor", tint);
+        /// <summary>The intensity Layer A reads: 0 (cold) under a glow isolation frame, else the drive's.</summary>
+        internal static float ReentryIsolationGlowIntensity(float intensity, ReentryIsolation mode)
+        {
+            return mode == ReentryIsolation.FireShellAndGlow ? 0f : intensity;
+        }
 
-                    for (int m = 0; m < info.fireShellMeshes.Count; m++)
-                    {
-                        FireShellMesh fsm = info.fireShellMeshes[m];
-                        if (fsm.mesh == null || fsm.transform == null) continue;
-                        if (!fsm.transform.gameObject.activeInHierarchy) continue;
-
-                        Matrix4x4 matrix = Matrix4x4.Translate(offset) * fsm.transform.localToWorldMatrix;
-                        Graphics.DrawMesh(fsm.mesh, matrix, info.fireShellMaterial, 0, null, 0, mpb);
-                    }
-                }
-            }
+        private static void SetReentryFireShownForIsolation(ReentryFxInfo info, bool shown, int recIdx)
+        {
+            info.fireHiddenForIsolation = !shown;
+            ParsekLog.Verbose("ReentryFx",
+                $"Reentry sheath {(shown ? "restored" : "hidden")} for isolation on ghost #{recIdx}");
         }
 
         #endregion

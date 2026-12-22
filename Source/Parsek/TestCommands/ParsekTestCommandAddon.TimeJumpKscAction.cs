@@ -135,12 +135,15 @@ namespace Parsek.TestCommands
             string part = ArgOrNull(cmd, "part");
             string upgrade = ArgOrNull(cmd, "upgrade");
             string cost = ArgOrNull(cmd, "cost");
+            string pool = ArgOrNull(cmd, "pool");
+            string amount = ArgOrNull(cmd, "amount");
 
             TestCommandKscAction.KscActionExecOutcome outcome;
             try
             {
                 outcome = TestCommandKscAction.Execute(
-                    action, node, facility, kerbal, building, strategy, factor, contract, part, upgrade, cost);
+                    action, node, facility, kerbal, building, strategy, factor, contract, part, upgrade, cost,
+                    pool, amount);
             }
             finally
             {

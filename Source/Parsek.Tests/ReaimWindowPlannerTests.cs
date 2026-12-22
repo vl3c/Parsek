@@ -94,6 +94,10 @@ namespace Parsek.Tests
             Assert.Equal(System.Math.Round(multiple), multiple, 6); // an integer number of synodic periods
             Assert.Equal(2.0, System.Math.Round(multiple), 0);      // 2*synodic for this shape
 
+            // Window 0: D0 == R0 == FirstDepartureUT.
+            Assert.Equal(s.FirstDepartureUT, s.DepartureUTForWindow(0), 3);
+            Assert.Equal(s.FirstDepartureUT, s.RelaunchUTForWindow(0), 3);
+
             // The two clocks COINCIDE at EVERY window now (both step by cadence) - the load-bearing new
             // invariant: DepartureUTForWindow(k) == RelaunchUTForWindow(k) for all k.
             for (long k = 0; k <= 4; k++)
@@ -137,32 +141,6 @@ namespace Parsek.Tests
                 double expected = (360.0 / KerbinPeriod) * (parkReplayUT - bigDeparture);
                 Assert.Equal(expected, cadenceAngle, 6);
             }
-        }
-
-        [Fact]
-        public void DepartureAndRelaunchClocksCoincide_AtEveryWindow_SpanExceedsSynodic()
-        {
-            // The synodic-multiple-cadence fix makes the departure clock (DepartureUTForWindow, what the
-            // transfer geometry is solved for) and the relaunch clock (RelaunchUTForWindow, what the
-            // body-relative escape leg / park re-phase track) COINCIDE at EVERY window - both step by the
-            // same cadence. This is the load-bearing new invariant: with the clocks coincident the F2 park-end
-            // override fires every window, so the transfer reaches the destination's LIVE position at every
-            // relaunch, not only window 0. Use the span>synodic case (Kerbal X #2 shape) where the OLD code
-            // diverged by k*(cadence - synodic) and only window 0 was correct.
-            const double bigSpanStart = 0.0, bigSpanEnd = 25_000_000.0;
-            const double bigDeparture = 2_000_000.0, bigTof = 3_000_000.0;
-            var s = ReaimWindowPlanner.Plan(
-                KerbinPeriod, DunaPeriod, bigDeparture, bigTof, bigSpanStart, bigSpanEnd, referenceUT: 0.0);
-            Assert.True(s.Valid, s.Reason);
-            Assert.True(s.CadenceSeconds > s.SynodicPeriodSeconds); // span > synodic => cadence == 2*synodic
-
-            // Window 0: D0 == R0 == FirstDepartureUT.
-            Assert.Equal(s.FirstDepartureUT, s.DepartureUTForWindow(0), 3);
-            Assert.Equal(s.FirstDepartureUT, s.RelaunchUTForWindow(0), 3);
-
-            // EVERY window now coincides (diff 0) - no more k*(cadence - synodic) drift.
-            for (long k = 0; k <= 4; k++)
-                Assert.Equal(s.DepartureUTForWindow(k), s.RelaunchUTForWindow(k), 3);
         }
 
         [Fact]

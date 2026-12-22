@@ -553,5 +553,83 @@ namespace Parsek.Tests.Rendering
                 && l.Contains("recordingId=rec-summary")
                 && l.Contains("rejectedCount=0"));
         }
+
+        // ----- bubble radius: the body's rotation (todo STEAM-JOOL2-LOW-SUSPECTS item b) -----
+
+        private static CelestialBody MakeRotatingSun()
+        {
+            CelestialBody sun = TestBodyRegistry.CreateBody("Sun", radius: 261600000.0, gravParameter: 1.1723328e18);
+            typeof(CelestialBody).GetField("rotates")?.SetValue(sun, true);
+            typeof(CelestialBody).GetField("rotationPeriod")?.SetValue(sun, 432000.0);
+            return sun;
+        }
+
+        [Fact]
+        public void OutlierClassifier_BubbleRadius_FarCoastInRotatingBodyFrame_NotRejected()
+        {
+            // Save 46, c5afbc35 section 2 (14 samples, 3 s apart): a probe coasting in the
+            // Sun's SOI 67 million km out. Its Sun-fixed longitude drifts by the Sun's own
+            // rotation (-0.002494 deg per tick), which the radius-scaled delta reads as
+            // 11.4 km per tick against a 9.8 km speed envelope: 12 of 14 samples were rejected.
+            Vector3 vel = new Vector3(-2374.426f, 29.1619415f, -528.3206f);
+            var frames = new List<TrajectoryPoint>();
+            for (int i = 0; i < 14; i++)
+                frames.Add(MakePoint(221902616.85927179 + 3.0 * i, 1.0699650925793207,
+                    -131.295019225753 - 0.002494 * i, 66966963669.961365 - 551.4 * i, vel, "Sun"));
+            var sec = MakeSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.Absolute, frames);
+            var rec = MakeRecording("rec-sun-coast", sec);
+            CelestialBody sun = MakeRotatingSun();
+
+            OutlierFlags flags = OutlierClassifier.Classify(rec, 0, OutlierThresholds.Default,
+                name => name == "Sun" ? sun : null);
+
+            Assert.Equal(0, flags.RejectedCount);
+            Assert.Equal(0, flags.ClassifierMask);
+        }
+
+        [Fact]
+        public void OutlierClassifier_BubbleRadius_TeleportOnRotatingBody_StillRejected()
+        {
+            // The rotation allowance is one tick of surface drift, not a blanket pass: a
+            // 1 degree latitude jump on the same Sun is 4.6 million km.
+            Vector3 vel = new Vector3(-2374.426f, 29.1619415f, -528.3206f);
+            var frames = new List<TrajectoryPoint>();
+            for (int i = 0; i < 6; i++)
+                frames.Add(MakePoint(1000.0 + 3.0 * i, i == 3 ? 2.07 : 1.07,
+                    -131.0 - 0.002494 * i, 66966963669.0, vel, "Sun"));
+            var sec = MakeSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.Absolute, frames);
+            var rec = MakeRecording("rec-sun-teleport", sec);
+            CelestialBody sun = MakeRotatingSun();
+
+            OutlierFlags flags = OutlierClassifier.Classify(rec, 0, OutlierThresholds.Default,
+                name => name == "Sun" ? sun : null);
+
+            Assert.True(flags.IsRejected(3));
+            Assert.True((flags.ClassifierMask & (byte)OutlierClassifier.ClassifierBit.BubbleRadius) != 0);
+        }
+
+        [Fact]
+        public void BodyRotationAllowance_IsSurfaceSpeedTimesDt()
+        {
+            double a = OutlierClassifier.ComputeBodyRotationAllowance(
+                261600000.0, true, 432000.0, 0.0, 0.0, 3.0);
+            Assert.Equal(261600000.0 * 2.0 * Math.PI / 432000.0 * 3.0, a, 6);
+
+            double atLat60 = OutlierClassifier.ComputeBodyRotationAllowance(
+                261600000.0, true, 432000.0, 60.0, 60.0, 3.0);
+            Assert.Equal(a * 0.5, atLat60, 6);
+        }
+
+        [Theory]
+        [InlineData(false, 432000.0, 3.0)]
+        [InlineData(true, 0.0, 3.0)]
+        [InlineData(true, double.NaN, 3.0)]
+        [InlineData(true, 432000.0, 0.0)]
+        [InlineData(true, 432000.0, -1.0)]
+        public void BodyRotationAllowance_NoRotationOrBadInput_IsZero(bool rotates, double period, double dt)
+        {
+            Assert.Equal(0.0, OutlierClassifier.ComputeBodyRotationAllowance(
+                261600000.0, rotates, period, 0.0, 0.0, dt));
+        }
     }
 }

@@ -20,7 +20,7 @@ namespace Parsek
     /// Static utility methods (InferCrewEndState, PopulateCrewEndStates, FindTraitForKerbal)
     /// are pure functions with no module state dependency.
     /// </summary>
-    internal partial class KerbalsModule : IResourceModule
+    internal partial class KerbalsModule : IResourceModule, IProjectionCloneableModule
     {
         private const string Tag = "KerbalsModule";
 
@@ -110,10 +110,28 @@ namespace Parsek
             return !string.IsNullOrEmpty(kerbalName) && touristPassengers.Contains(kerbalName);
         }
 
+        /// <summary>
+        /// Per kerbal name whose latest roster-creating row (walk order) is a
+        /// <see cref="GameActionType.KerbalRescue"/>: that row's recording id (empty for an
+        /// ownerless rescue). Rebuilt every walk (cleared in <see cref="Reset"/>); read by
+        /// <see cref="PostWalk"/> so the hold of the flight that rescued him demands no
+        /// stand-in.
+        /// </summary>
+        private readonly Dictionary<string, string> rescueRecordingByKerbal =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+
         // ── Derived state (recomputed on every recalculation walk) ──
         private Dictionary<string, KerbalReservation> reservations
             = new Dictionary<string, KerbalReservation>();
         private HashSet<string> retiredKerbals = new HashSet<string>();
+
+        /// <summary>
+        /// How many rows of this walk merged into each kerbal's existing reservation; read and
+        /// emptied by <see cref="PostWalk"/>, which logs one line per such kerbal instead of
+        /// one per row (a long career has hundreds of such rows per walk).
+        /// </summary>
+        private readonly Dictionary<string, int> extendedRowCounts =
+            new Dictionary<string, int>(StringComparer.Ordinal);
 
         /// <summary>
         /// Set of all crew names appearing in any active committed recording.
@@ -162,13 +180,18 @@ namespace Parsek
         /// row, or (<see cref="IsKscRetirement"/>) the synthetic in-memory closure a flight
         /// retired in the KSC exclusion zone adds at its EndUT (operator ruling 2026-09-23;
         /// <see cref="VesselSpawner.IsKscRetiredFinalFlight"/>), as if recovered, without a
-        /// ledger row.
+        /// ledger row, or (<see cref="IsTermination"/>) the closure a
+        /// <see cref="GameActionType.VesselTerminated"/> row adds for the crew aboard its owner
+        /// recording. A termination ends the hold only: it is never a recovery (no
+        /// <see cref="TryFindRecordedRecoveryInScope"/> match, no reward), and stock's own
+        /// Missing -> respawn handling takes the kerbal from there.
         /// </summary>
         internal struct RecoveryClosure
         {
             public string OwnerRecordingId;
             public double RecoveryUT;
             public bool IsKscRetirement;
+            public bool IsTermination;
         }
 
         /// <summary>
@@ -220,7 +243,19 @@ namespace Parsek
         {
             public string ChildRecordingId;
             public double ChildStartUT;
+            /// <summary>The branch point is a Dock / Board merge: every parent of a merge
+            /// ends at it by construction, so the end-vs-child-start check does not apply
+            /// (<see cref="ResolveSplitHandoffUT"/>).</summary>
+            public bool AtMerge;
         }
+
+        /// <summary>
+        /// <c>treeId \n branchPointId</c> of every Dock / Board branch point in the committed
+        /// trees (<see cref="MergeBranchPointKey"/>), read by <see cref="CollectSplitHandoffs"/>.
+        /// Built in <see cref="PrePass"/>, cleared in <see cref="Reset"/>.
+        /// </summary>
+        private readonly HashSet<string> mergeBranchPointKeys =
+            new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>
         /// A Dock / Board branch point (any tree) whose target is a recorded vessel, or an
@@ -255,6 +290,40 @@ namespace Parsek
         /// is one instant in game terms can differ by a frame either way.
         /// </summary>
         internal const double RecoveryClosureEndToleranceSeconds = 1.0;
+
+        /// <summary>
+        /// Pure: the end UT that decides whether a recovery ended <paramref name="rec"/>'s
+        /// flight, for the recovery owner pick (<c>CrewRecoveryReservationClose</c>) and for
+        /// the crew hold the recovery closes (<see cref="RecoveryClosesHold"/>), so the row
+        /// writer and the walk read one rule. A predicted chute touchdown (Landed / Splashed,
+        /// <see cref="Recording.TerminalPredicted"/>) ends at its touchdown, after its last
+        /// real sample: stock held the vessel from the start of the predicted descent on, so a
+        /// recovery before the touchdown recovers this recording's vessel and is measured
+        /// against the descent start. Every other recording (a real ending included) uses its
+        /// end. NaN for a null recording.
+        /// </summary>
+        internal static double RecoveryHoldEndUT(Recording rec)
+        {
+            if (rec == null)
+                return double.NaN;
+            double end = rec.EndUT;
+            if (!rec.TerminalPredicted
+                || (rec.TerminalStateValue != TerminalState.Landed
+                    && rec.TerminalStateValue != TerminalState.Splashed)
+                || rec.TrackSections == null)
+                return end;
+            double start = double.NaN;
+            for (int i = 0; i < rec.TrackSections.Count; i++)
+            {
+                TrackSection section = rec.TrackSections[i];
+                if (section.source != TrackSectionSource.Predicted
+                    || double.IsNaN(section.startUT) || double.IsInfinity(section.startUT))
+                    continue;
+                if (double.IsNaN(start) || section.startUT < start)
+                    start = section.startUT;
+            }
+            return double.IsNaN(start) || start > end ? end : start;
+        }
 
         // ── Walk clock (captured once per walk in PrePass) ──
 
@@ -315,6 +384,94 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The crew names of each recording's snapshot (by instance; Recording has no Equals of
+        /// its own), shared by the walks of the recalculation in progress
+        /// (<see cref="ShareCrewNames"/>), or null outside one: the walk then asks
+        /// <see cref="crewNameCache"/> itself. Must never outlive the recalculation: crew swaps
+        /// and stand-in reverse maps rewrite snapshot nodes in place, and no version number
+        /// moves, so the next recalculation asks the checked cache again.
+        /// </summary>
+        private Dictionary<Recording, List<string>> sharedCrewNames;
+
+        /// <summary>
+        /// The crew names kept from one recalculation to the next, each answer checked against
+        /// the snapshot it came from (<see cref="RecordingCrewNameCache"/>). Shared with the
+        /// projection clones.
+        /// </summary>
+        private RecordingCrewNameCache crewNameCache = new RecordingCrewNameCache();
+
+        /// <summary>
+        /// False reads every recording's crew from its snapshot on every walk, the way the
+        /// cache's answers are proven equal to (tests compare whole careers both ways).
+        /// </summary>
+        internal bool CrewNameCacheEnabled = true;
+
+        /// <summary>
+        /// Runs <paramref name="walks"/> (the projection, live and crew-recompute walks of one
+        /// recalculation, all in one call stack) over one reading of the recordings' crew:
+        /// reading it visits every part of every snapshot, the largest single cost of a
+        /// recalculation on a long career. Nothing in those walks writes a snapshot or an EVA
+        /// crew name, and the reading is dropped when they end, however they end.
+        /// </summary>
+        internal void ShareCrewNames(System.Action walks)
+        {
+            Dictionary<Recording, List<string>> outer = sharedCrewNames;
+            sharedCrewNames = new Dictionary<Recording, List<string>>();
+            try
+            {
+                walks();
+            }
+            finally
+            {
+                sharedCrewNames = outer;
+            }
+        }
+
+        /// <summary>
+        /// The projection walk's module: a new one that carries no slot and no known hold of
+        /// this one, and shares its reading of the recordings' crew.
+        /// </summary>
+        public IResourceModule CreateProjectionClone()
+        {
+            return new KerbalsModule
+            {
+                sharedCrewNames = sharedCrewNames,
+                crewNameCache = crewNameCache,
+                CrewNameCacheEnabled = CrewNameCacheEnabled
+            };
+        }
+
+        /// <summary>The crew names of <paramref name="rec"/>, shared while a recalculation
+        /// runs: callers must not change the list.</summary>
+        private List<string> CrewNamesOf(Recording rec)
+        {
+            if (sharedCrewNames == null)
+                return ReadCrewNames(rec);
+            List<string> names;
+            if (!sharedCrewNames.TryGetValue(rec, out names))
+            {
+                names = ReadCrewNames(rec);
+                sharedCrewNames[rec] = names;
+            }
+            return names;
+        }
+
+        private List<string> ReadCrewNames(Recording rec)
+        {
+            return CrewNameCacheEnabled ? crewNameCache.Get(rec) : ExtractRawCrewFromRecording(rec);
+        }
+
+        /// <summary>How many recordings' crew the checked cache answered and how many it read
+        /// from the snapshot since the last call (the PrePass summary line).</summary>
+        private string TakeCrewNameCacheCounts()
+        {
+            int reused, read;
+            crewNameCache.TakeCounts(out reused, out read);
+            return " crewNamesReused=" + reused.ToString(CultureInfo.InvariantCulture)
+                + " crewNamesRead=" + read.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
         /// Test seam for the live game clock the walk reads when it has no cutoff. Null in
         /// production (reads <c>Planetarium.GetUniversalTime</c>).
         /// </summary>
@@ -342,6 +499,9 @@ namespace Parsek
             public string TreeId;
             public double StartUT;
             public double EndUT;
+            // The end a recovery is measured against (RecoveryHoldEndUT): EndUT except for a
+            // predicted chute touchdown, which reads its predicted descent start.
+            public double RecoveryEndUT;
             public string ParentBranchPointId;
             public string ChildBranchPointId;
             public uint VesselPid;
@@ -370,6 +530,14 @@ namespace Parsek
             /// </summary>
             public double DeathRespawnUT = double.NaN;
             /// <summary>
+            /// Derived by <see cref="PostWalk"/>: the end of the flight that rescued this
+            /// kerbal (<see cref="IsStrandedByRescueFlight"/>), or NaN when he is not a
+            /// committed rescue or the end is unknown. The stranded -> ordinary flip there
+            /// (a later flight's hold gets its slot and stand-in) is a transition the clock
+            /// must trigger, so <see cref="ComputeNextReleaseUT"/> counts it.
+            /// </summary>
+            public double RescueFlightEndUT = double.NaN;
+            /// <summary>
             /// The earliest start UT among this kerbal's OPEN-ENDED non-death rows (an
             /// un-closed Aboard / Unknown row), or NaN
             /// when none. <see cref="ResolveOpenEndedRespawnDeaths"/> compares it with
@@ -392,6 +560,14 @@ namespace Parsek
             /// <see cref="PostWalk"/> creates no slot and demands no stand-in for him.
             /// </summary>
             public bool IsTouristPassenger;
+            /// <summary>
+            /// The tree ids of the recordings whose rows are behind this hold (a recording
+            /// with no tree adds nothing), each with the latest EndUT of those recordings.
+            /// <see cref="PostWalk"/> reads it for the end of the flight that rescued the
+            /// kerbal (<see cref="IsStrandedByRescueFlight"/>).
+            /// </summary>
+            public Dictionary<string, double> RowTreeEndUT =
+                new Dictionary<string, double>(StringComparer.Ordinal);
             /// <summary>
             /// The latest recording StartUT among the rows behind this hold, or NaN when
             /// none is known. The #615 rescue guard compares it with the rescue's UT: a
@@ -526,13 +702,17 @@ namespace Parsek
             recordingMeta.Clear();
             loopingChainIds.Clear();
             careerEntriesByKerbal.Clear();
+            untaggedRecoveryFundsUTs.Clear();
             recoveryClosures.Clear();
             splitHandoffs.Clear();
             splitBranchPointsByParent.Clear();
+            mergeBranchPointKeys.Clear();
             splitChainStartByRecording.Clear();
             dockClaims.Clear();
             rowKerbalsByRecording.Clear();
             touristPassengers.Clear();
+            rescueRecordingByKerbal.Clear();
+            extendedRowCounts.Clear();
         }
 
         /// <summary>
@@ -743,7 +923,9 @@ namespace Parsek
             recordingMeta.Clear();
             loopingChainIds.Clear();
             careerEntriesByKerbal.Clear();
+            untaggedRecoveryFundsUTs.Clear();
             touristPassengers.Clear();
+            rescueRecordingByKerbal.Clear();
             ReFlySessionActiveOverrideForTesting = null;
             walkClockUT = double.NaN;
             nextReservationReleaseUT = double.PositiveInfinity;

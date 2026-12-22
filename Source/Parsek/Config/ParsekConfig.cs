@@ -51,6 +51,8 @@ namespace Parsek
         {
             internal const double DockingRangeMeters = RelativeFrame.DockingApproachMeters;
             internal const double MidRangeMeters = 1000.0;
+            // Outer edge of the proximity bands. A vessel stock still simulates past it is
+            // sampled at the outermost rate (ProximityRateSelector).
             internal const double MaxDistanceMeters = PhysicsBubbleMeters;
         }
 
@@ -71,6 +73,19 @@ namespace Parsek
             internal const double FullFidelityRangeMeters = 10000.0;
 
             internal const double LoopFullFidelityMeters = FullFidelityRangeMeters;
+
+            /// <summary>
+            /// How far out a ghost counts as "around us" (owner words 2026-12-16; G.7 "Near
+            /// ghosts keep their fire" in docs/dev/design-part-ghost-parity.md): the reach of the
+            /// full reentry fire from the flight camera, and the range inside which a few ghosts
+            /// stay drawn between <see cref="WarpThresholds.GhostHide"/> and
+            /// <see cref="WarpThresholds.NearGhostHide"/>. The physics bubble, proposed and not
+            /// yet measured: lane GFR-1 times the fire with trial reaches from 350 m to this one
+            /// (<see cref="GhostAeroFxRenderer.FullFireReachOverrideForTesting"/>), and the
+            /// largest affordable one goes here. Nothing else states the number.
+            /// </summary>
+            internal const double NearGhostRangeMeters = PhysicsBubbleMeters;
+
             internal const double LoopSimplifiedMeters = 50000.0;
 
             /// <summary>
@@ -85,7 +100,6 @@ namespace Parsek
             // Keep the watch camera available through typical ascent/coast ghosts
             // without letting it stay latched to whole-orbit distant playback.
             internal const float DefaultWatchCameraCutoffKm = 300f;
-            internal const double AirlessWatchHorizonLockAltitudeMeters = 50000.0;
 
             internal static float GetWatchCameraCutoffKm()
                 => DefaultWatchCameraCutoffKm;
@@ -93,25 +107,99 @@ namespace Parsek
             internal static double GetWatchCameraCutoffMeters()
                 => GetWatchCameraCutoffKm() * 1000.0;
 
-            internal static bool ShouldAutoHorizonLock(
-                bool hasAtmosphere, double atmosphereDepth, double altitudeMeters)
-            {
-                double threshold = hasAtmosphere
-                    ? atmosphereDepth
-                    : AirlessWatchHorizonLockAltitudeMeters;
-                return altitudeMeters < threshold;
-            }
+            /// <summary>
+            /// The ghost terrain floor inside the physics bubble: a ghost origin is kept at
+            /// least this far above the PQS terrain height.
+            /// </summary>
+            internal const double InBubbleTerrainClearanceMeters = 0.5;
 
             internal static double ComputeTerrainClearance(double distanceToVesselMeters)
             {
                 if (distanceToVesselMeters <= PhysicsBubbleMeters)
-                    return 0.5;
+                    return InBubbleTerrainClearanceMeters;
 
                 double t = (distanceToVesselMeters - PhysicsBubbleMeters)
                     / (GhostVisualRangeMeters - PhysicsBubbleMeters);
                 if (t > 1.0) t = 1.0;
                 return 2.0 + t * 3.0;
             }
+
+            /// <summary>
+            /// The terrain floor for a ghost placed from a sample recorded on the ground
+            /// (a finite recorded ground clearance: the origin's height above the PQS
+            /// terrain when it was recorded). Something that stood on the ground is drawn
+            /// where it stood: inside the physics bubble the floor never lifts the ghost
+            /// above its own recorded clearance (an EVA kerbal's origin is about 0.25 m
+            /// above its feet, a deployed ground experiment's about 0; below the smooth PQS
+            /// height on convex ground, see <see cref="GroundedGhostMinClearanceMeters"/>). A NaN clearance (a flight sample, an orbit) and the larger
+            /// far floor (low-LOD terrain overshoot past the bubble) are returned as given.
+            /// </summary>
+            internal static double ResolveGroundedGhostClearance(
+                double floorClearanceMeters, double recordedGroundClearanceMeters)
+            {
+                if (double.IsNaN(recordedGroundClearanceMeters)
+                    || double.IsInfinity(recordedGroundClearanceMeters))
+                    return floorClearanceMeters;
+                if (floorClearanceMeters > InBubbleTerrainClearanceMeters
+                    || recordedGroundClearanceMeters < GroundedGhostMinClearanceMeters)
+                    return floorClearanceMeters;
+                return System.Math.Min(floorClearanceMeters, recordedGroundClearanceMeters);
+            }
+
+            /// <summary>
+            /// The lowest recorded clearance still read as standing on the ground. The PQS
+            /// height is the smooth surface; the terrain mesh a vessel stands on (and the
+            /// one drawn) is its triangles, which lie below the smooth surface on convex
+            /// ground and above it on concave ground by up to about a metre, so a part on
+            /// the ground can record a negative clearance and is drawn there. Below this
+            /// the sample is not trusted and the ordinary floor applies.
+            /// </summary>
+            internal const double GroundedGhostMinClearanceMeters = -1.0;
+
+            /// <summary>
+            /// The highest recorded clearance a grounded ghost is snapped at. A standing EVA
+            /// kerbal's origin records 0.7 to 0.9 m above the PQS height where the ground
+            /// collider stands above it (Duna, 2026-12-19: the collider 0.4 to 0.66 m above
+            /// PQS plus the origin about 0.25 m above the feet), a part on the ground up to
+            /// about 0.65 m, a rover a metre or two. A boat (its clearance is the depth of
+            /// the sea floor under it) or anything higher keeps the render-time correction.
+            /// </summary>
+            internal const double GroundedGhostMaxSnapClearanceMeters = 3.0;
+
+            /// <summary>
+            /// The altitude a grounded ghost (one placed from samples recorded on the ground)
+            /// is drawn at inside the physics bubble: the live PQS terrain under it plus its
+            /// recorded clearance. The render-time terrain
+            /// correction reads a terrain cache keyed by 0.001 degree buckets (about 10 m on
+            /// Kerbin, 5.6 m on Duna) that keeps the first height read in a bucket, so on a
+            /// slope a ghost standing a few metres from that first read is drawn off the
+            /// ground by the slope times the offset; the floor pass reads the terrain at the
+            /// ghost itself (a read it makes anyway) and sets the height both ways. For
+            /// clearances from <see cref="GroundedGhostMinClearanceMeters"/> to
+            /// <see cref="GroundedGhostMaxSnapClearanceMeters"/>: a standing kerbal, a part
+            /// on the ground, a rover. NaN when the ghost is not grounded (a NaN or infinite
+            /// clearance), stands outside that band, or is past the bubble, where the floor
+            /// only lifts.
+            /// </summary>
+            internal static double ResolveGroundedGhostSnapAltitude(
+                double terrainHeightMeters, double floorClearanceMeters,
+                double recordedGroundClearanceMeters)
+            {
+                if (double.IsNaN(recordedGroundClearanceMeters)
+                    || double.IsInfinity(recordedGroundClearanceMeters)
+                    || double.IsNaN(terrainHeightMeters)
+                    || double.IsInfinity(terrainHeightMeters))
+                    return double.NaN;
+                if (floorClearanceMeters > InBubbleTerrainClearanceMeters
+                    || recordedGroundClearanceMeters > GroundedGhostMaxSnapClearanceMeters
+                    || recordedGroundClearanceMeters < GroundedGhostMinClearanceMeters)
+                    return double.NaN;
+                return terrainHeightMeters + recordedGroundClearanceMeters;
+            }
+
+            /// <summary>A grounded ghost within this height of its snap altitude is left
+            /// where the playback put it (no transform write for sub-centimetre noise).</summary>
+            internal const double GroundedGhostSnapToleranceMeters = 0.005;
         }
 
         internal static class GhostAudio
@@ -187,6 +275,20 @@ namespace Parsek
         internal const int MaxLazyReentryBuildsPerFrame = 2;
 
         /// <summary>
+        /// P9 Y6 ghost water splash: at most this many <c>FXMonger.Splash</c> calls across all
+        /// ghosts in one frame (design-part-ghost-parity.md G.10.1 rule 5); a candidate over the
+        /// cap is that crossing's answer and stays wet.
+        /// </summary>
+        internal const int MaxGhostSplashesPerFrame = 8;
+
+        /// <summary>
+        /// P9 Y6 ghost water splash continuity rule (G.10.1 rule 3): a playback step longer than
+        /// this (seconds of playback UT) reseeds every part's wet flag and fires nothing, so a
+        /// time jump, a skipped stretch or a seek never splashes. 4x physics warp at 20 fps is 0.2 s.
+        /// </summary>
+        internal const double SplashMaxStepSeconds = 0.5;
+
+        /// <summary>
         /// Bug #450 B2: maximum timeline-build work one ghost is allowed to
         /// consume in a single BuildGhostVisualsWithMetrics call. Explicit
         /// watch-mode loads bypass this cap and complete immediately.
@@ -211,6 +313,16 @@ namespace Parsek
         /// part event should trigger a hidden-ghost prewarm.
         /// </summary>
         internal const double HiddenGhostEventPrewarmLookaheadSeconds = 2.0;
+
+        /// <summary>
+        /// Real seconds a ghost whose model the warp exemption kept loaded past the visual
+        /// range (<see cref="GhostPlaybackLogic.ShouldExemptFromZoneHide"/>) stays loaded,
+        /// hidden, once the exemption stops applying (warp back at 1x), instead of being
+        /// unloaded at once and rebuilt at the next warp. The held model is no more than
+        /// the warp itself kept loaded, so it raises no peak; a stretch at 1x longer than
+        /// this unloads it as before.
+        /// </summary>
+        internal const double WarpExemptGhostKeepLoadedSeconds = 300.0;
 
         /// <summary>
         /// Initial post-activation window during which ghost visible frames
@@ -321,16 +433,37 @@ namespace Parsek
     internal static class WarpThresholds
     {
         /// <summary>
-        /// Warp level above which explosions / puffs / reentry / RCS are
-        /// suppressed (10× is the last level where they look reasonable).
+        /// Warp level above which a ghost's one-off effects stop: staging puffs, part
+        /// explosions (an in-view crash still plays, owner ruling L2), launch dust. The
+        /// steady effects follow <see cref="SteadyFxSuppress"/>.
         /// </summary>
         internal const float FxSuppress = 10f;
+
+        /// <summary>
+        /// Warp level above which a ghost's steady effects stop: engine flames and smoke, RCS
+        /// jets, the reentry fire and glow, engine sound. Infinite: they show at every warp
+        /// the ghost is drawn at (owner ruling 2026-12-02). An effect costs the same per real
+        /// frame at any warp, and above <see cref="GhostHide"/> only a watched ghost, a parked
+        /// one and, up to <see cref="NearGhostHide"/>, a few near ones are drawn at all.
+        /// </summary>
+        internal const float SteadyFxSuppress = float.PositiveInfinity;
 
         /// <summary>
         /// Warp level above which ghost meshes are hidden entirely (50× is the
         /// last level where ghost meshes update often enough to be useful).
         /// </summary>
         internal const float GhostHide = 50f;
+
+        /// <summary>
+        /// Warp level up to which the moving ghosts within
+        /// <see cref="DistanceThresholds.GhostFlight.NearGhostRangeMeters"/> stay drawn past
+        /// <see cref="GhostHide"/> when they are at most <see cref="NearGhostKeepLimit"/>
+        /// (owner words 2026-12-16: "up to 100x if there are up to 3").
+        /// </summary>
+        internal const float NearGhostHide = 100f;
+
+        /// <summary>The most near ghosts that stay drawn above <see cref="GhostHide"/>.</summary>
+        internal const int NearGhostKeepLimit = 3;
     }
 
     /// <summary>

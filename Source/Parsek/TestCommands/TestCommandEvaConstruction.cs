@@ -92,6 +92,11 @@ namespace Parsek.TestCommands
 
         /// <summary>Required parameter count of a matched method; -1 for any (fields).</summary>
         public int ParameterCount;
+
+        /// <summary>Optional: the full name of a matched method's first parameter type, for a
+        /// member whose overloads share a parameter count (<c>Input.GetKeyUp(KeyCode)</c> and
+        /// <c>Input.GetKeyUp(string)</c>); null matches any.</summary>
+        public string FirstParameterType;
     }
 
     /// <summary>What the detach does with the part it now holds.</summary>
@@ -263,6 +268,11 @@ namespace Parsek.TestCommands
             {
                 MethodBase method = member as MethodBase;
                 if (method == null || method.GetParameters().Length != site.ParameterCount) return false;
+                if (site.FirstParameterType != null)
+                {
+                    ParameterInfo[] ps = method.GetParameters();
+                    if (ps.Length == 0 || ps[0].ParameterType.FullName != site.FirstParameterType) return false;
+                }
             }
             return true;
         }

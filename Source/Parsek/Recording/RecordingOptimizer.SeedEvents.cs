@@ -150,6 +150,8 @@ namespace Parsek
 
             var engineStates = new Dictionary<ulong, TransientPartState>();
             var rcsStates = new Dictionary<ulong, TransientPartState>();
+            // The lit-nozzle mask an RCS module last recorded in its current firing span.
+            var rcsMasks = new Dictionary<ulong, int>();
             var deployableStates = new Dictionary<ulong, TransientPartState>();
             var gearStates = new Dictionary<ulong, TransientPartState>();
             var cargoBayStates = new Dictionary<ulong, TransientPartState>();
@@ -186,10 +188,15 @@ namespace Parsek
                         break;
                     case PartEventType.RCSStopped:
                         rcsStates[key] = BuildTransientState(evt, active: false, value: 0f);
+                        rcsMasks.Remove(key);
+                        break;
+                    case PartEventType.RCSNozzles:
+                        if (evt.value > 0f) rcsMasks[key] = (int)evt.value;
                         break;
                     case PartEventType.DeployableExtended:
+                        // value: a control surface's recorded signed deflection (0 for every other part).
                         deployableStates[key] = BuildTransientState(
-                            evt, active: true, value: 0f, seedEventType: PartEventType.DeployableExtended);
+                            evt, active: true, value: evt.value, seedEventType: PartEventType.DeployableExtended);
                         break;
                     case PartEventType.DeployableRetracted:
                         deployableStates[key] = BuildTransientState(
@@ -272,6 +279,10 @@ namespace Parsek
                     case PartEventType.ParachuteRepacked:
                         parachuteStates[key] = BuildTransientState(
                             evt, active: false, value: 0f, seedEventType: evt.eventType);
+                        // A destroyed part takes every canopy with it: a RealChute part's other
+                        // canopies (keyed by their own index) must not seed an open canopy later.
+                        if (evt.eventType == PartEventType.ParachuteDestroyed)
+                            DropOtherCanopyStates(parachuteStates, evt.partPersistentId, key);
                         break;
                     case PartEventType.EvaJetpackDeployed:
                         evaJetpackStates[key] = BuildTransientState(
@@ -330,6 +341,7 @@ namespace Parsek
             int engineIdleSeeds = 0;
             int engineShutdownSeeds = 0;
             int rcsSeeds = 0;
+            int rcsMaskSeeds = 0;
             var engineKeys = new List<ulong>(engineStates.Keys);
             engineKeys.Sort();
             for (int i = 0; i < engineKeys.Count; i++)
@@ -383,6 +395,20 @@ namespace Parsek
                 var state = rcsStates[rcsKeys[i]];
                 if (!state.Active) continue;
 
+                // The nozzle mask goes first, so the tail's activation draws the right nozzles.
+                if (rcsMasks.TryGetValue(rcsKeys[i], out int mask) && mask > 0)
+                {
+                    seeds.Add(new PartEvent
+                    {
+                        ut = splitUT,
+                        partPersistentId = state.PartPersistentId,
+                        eventType = PartEventType.RCSNozzles,
+                        partName = state.PartName,
+                        value = mask,
+                        moduleIndex = state.ModuleIndex
+                    });
+                    rcsMaskSeeds++;
+                }
                 seeds.Add(new PartEvent
                 {
                     ut = splitUT,
@@ -431,7 +457,7 @@ namespace Parsek
                 ParsekLog.Info("Optimizer",
                     $"Built {seeds.Count} transient state seed event(s) at UT={splitUT:F1} " +
                     $"(enginesOn={engineIgnitedSeeds} engineIdle={engineIdleSeeds} " +
-                    $"engineSentinels={engineShutdownSeeds} rcsOn={rcsSeeds} " +
+                    $"engineSentinels={engineShutdownSeeds} rcsOn={rcsSeeds} rcsNozzles={rcsMaskSeeds} " +
                     $"visualStates={visualStateSeeds} visualStatesOff={visualStateOffSeeds} " +
                     $"robotics={roboticSeeds})");
 
@@ -506,6 +532,9 @@ namespace Parsek
                 case PartEventType.RCSStopped:
                     return boundaryEvent.eventType == PartEventType.RCSStopped
                         || (boundaryEvent.eventType == PartEventType.RCSThrottle && boundaryEvent.value <= 0f);
+                case PartEventType.RCSNozzles:
+                    // Only a boundary mask carries a mask; a boundary activation does not.
+                    return boundaryEvent.eventType == PartEventType.RCSNozzles;
                 case PartEventType.LightBlinkEnabled:
                     return boundaryEvent.eventType == PartEventType.LightBlinkEnabled;
                 case PartEventType.RoboticMotionStopped:
@@ -537,7 +566,8 @@ namespace Parsek
         {
             return type == PartEventType.RCSActivated
                 || type == PartEventType.RCSStopped
-                || type == PartEventType.RCSThrottle;
+                || type == PartEventType.RCSThrottle
+                || type == PartEventType.RCSNozzles;
         }
 
         private static bool IsReversibleVisualStateEvent(PartEventType type)
@@ -679,14 +709,36 @@ namespace Parsek
             }
         }
 
+        /// <summary>Removes every parachute state of <paramref name="pid"/> except <paramref name="keep"/>.</summary>
+        private static void DropOtherCanopyStates(
+            Dictionary<ulong, TransientPartState> states, uint pid, ulong keep)
+        {
+            if (states == null || states.Count == 0) return;
+            List<ulong> drop = null;
+            foreach (var kvp in states)
+            {
+                if (kvp.Key == keep) continue;
+                FlightRecorder.DecodeEngineKey(kvp.Key, out uint keyPid, out _);
+                if (keyPid != pid) continue;
+                if (drop == null) drop = new List<ulong>();
+                drop.Add(kvp.Key);
+            }
+            if (drop == null) return;
+            for (int i = 0; i < drop.Count; i++)
+                states.Remove(drop[i]);
+        }
+
         private static ulong TransientVisualStateKey(PartEvent evt)
         {
             // Robotics are module-scoped like engines/RCS (one part can carry several
             // servos, each with its own robotic ordinal), not pid-collapsed like the
-            // deployable / light / parachute families.
+            // deployable / light families. Parachutes are canopy-scoped: a RealChute part
+            // carries several canopies, each event naming its canopy in moduleIndex (a stock
+            // chute's is always 0, so its key orders exactly as the bare pid did).
             if (IsEngineVisualStateEvent(evt.eventType)
                 || IsRcsVisualStateEvent(evt.eventType)
-                || IsRoboticVisualStateEvent(evt.eventType))
+                || IsRoboticVisualStateEvent(evt.eventType)
+                || GhostPlaybackLogic.IsParachutePartEvent(evt.eventType))
                 return FlightRecorder.EncodeEngineKey(evt.partPersistentId, evt.moduleIndex);
 
             return evt.partPersistentId;

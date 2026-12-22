@@ -34,6 +34,9 @@ namespace Parsek
         void StashActiveTreeForVesselSwitch(double commitUT);
         void StashActiveTreeAsPendingLimbo(double commitUT);
         void ClearSceneChangeTransientState();
+        // Branches every separation the host has seen but not yet written into the tree
+        // (owner ruling 2026-11-18, never drop one).
+        void FlushPendingSplits(string reason);
 
         // Host state and services.
         int lastPlaybackIndex { get; set; }
@@ -99,6 +102,9 @@ namespace Parsek
         /// </summary>
         internal void FinalizeTreeOnSceneChangeForCallback(GameScenes scene)
         {
+            // Before the transient reset clears a parked split recorder.
+            if (!ParsekFlight.restoringActiveTree && host.activeTree != null)
+                host.FlushPendingSplits("FinalizeTreeOnSceneChangeForCallback:" + scene);
             host.ClearSceneChangeTransientState();
             FinalizeTreeOnSceneChangeCore(
                 scene,
@@ -426,8 +432,9 @@ namespace Parsek
             // PhysicsFramePatch_ActiveRecorder_NullWhenNotRecording).
             if (host.recorder != null)
             {
+                // The tree is dropped, so no final sample is taken.
                 if (host.recorder.IsRecording)
-                    host.recorder.ForceStop();
+                    host.recorder.ForceStop(sampleFinalPoint: false);
                 Patches.PhysicsFramePatch.ActiveRecorder = null;
                 host.recorder = null;
             }
@@ -529,6 +536,11 @@ namespace Parsek
 
             if (logRecorderState)
                 RecorderStateLog.RecState("FinalizeTreeOnSceneChange:entry", host.CaptureRecorderState());
+
+            // Never drop one (owner ruling 2026-11-18): a separation still in the coalescing
+            // window branches into the tree before it is committed or stashed, and its new
+            // background children are checkpointed below with the rest.
+            host.FlushPendingSplits("FinalizeTreeOnSceneChange:" + scene);
 
             // Checkpoint all background vessels before finalization.
             // This captures clean orbital reference points at the scene-change boundary.
@@ -667,6 +679,28 @@ namespace Parsek
             host.activeTree = null;
         }
 
+        /// <summary>
+        /// Drops the background recorder after an in-flight commit. Its recordings were
+        /// finalized and flushed before the commit (<c>FinalizeAllForCommit</c>) and now belong
+        /// to the committed tree, so nothing more may be written into them: the recorder is
+        /// torn down without a flush (<c>DiscardWithoutPersist</c>), which also unsubscribes its
+        /// part-event handlers. Nulling it alone left those handlers on GameEvents, holding the
+        /// committed tree, so a committed recording could still gain part events, and one
+        /// recorder leaked per commit.
+        /// </summary>
+        internal void ReleaseBackgroundRecorderAfterInFlightCommit(string treeNameForLog)
+        {
+            if (host.backgroundRecorder == null)
+                return;
+            host.backgroundRecorder.DiscardWithoutPersist(
+                "in-flight commit of tree '" + (treeNameForLog ?? "(null)") + "'");
+            Patches.PhysicsFramePatch.BackgroundRecorderInstance = null;
+            host.backgroundRecorder = null;
+            ParsekLog.Info("Flight",
+                $"CommitTreeFlight: background recorder released after commit " +
+                $"(tree='{treeNameForLog ?? "(null)"}', part events unsubscribed)");
+        }
+
         internal void DiscardActiveTreeForSuppressedSceneExit(
             GameScenes scene,
             double commitUT,
@@ -686,8 +720,9 @@ namespace Parsek
 
             if (host.recorder != null)
             {
+                // The tree is dropped, so no final sample is taken.
                 if (host.recorder.IsRecording)
-                    host.recorder.ForceStop();
+                    host.recorder.ForceStop(sampleFinalPoint: false);
                 Patches.PhysicsFramePatch.ActiveRecorder = null;
                 host.recorder = null;
             }
@@ -810,7 +845,15 @@ namespace Parsek
         /// on the post-split chain tips, and moves the live active vessel's stamp onto its tip
         /// (<see cref="InFlightCommitOptimization"/>).</para>
         /// </summary>
-        public void CommitTreeFlight()
+        /// <param name="abandonActiveVessel">True when the commit leaves the active vessel
+        /// unflown (the pre-switch dialog's Merge, which switches away right after): the active
+        /// leaf then gets the lifetime finalizer like every other live leaf. False for a commit
+        /// after which the player keeps flying it.</param>
+        /// <param name="leavesFlightScene">True when the player leaves the flight scene right
+        /// after the commit (the pre-switch Merge of a far Switch-To, which reloads FLIGHT): a
+        /// chuted craft still in the air then ends as stock's lost mission (owner ruling Q14),
+        /// as at a scene exit.</param>
+        public void CommitTreeFlight(bool abandonActiveVessel = false, bool leavesFlightScene = false)
         {
             if (host.activeTree == null)
             {
@@ -821,9 +864,14 @@ namespace Parsek
             double commitUT = host.CurrentUniversalTime();
             ParsekLog.Info("Flight", "CommitTreeFlight: starting tree commit at UT=" +
                 commitUT.ToString("F1", CultureInfo.InvariantCulture));
+            if (abandonActiveVessel)
+                ParsekLog.Info("Flight",
+                    "CommitTreeFlight: the commit abandons the active vessel (pre-switch Merge) - " +
+                    "its leaf gets the lifetime finalizer like every other live leaf");
 
             // Finalize all recordings (active + background)
-            FinalizeTreeRecordings(host.activeTree, commitUT, isSceneExit: false);
+            FinalizeTreeRecordings(
+                host.activeTree, commitUT, isSceneExit: false, abandonActiveVessel, leavesFlightScene);
 
             // Name the finalized terminal verdict for every recording the commit is
             // about to consume. "starting tree commit at UT=" above only proves the
@@ -867,13 +915,19 @@ namespace Parsek
             // Same position as MergeDialog.MergeCommit: after the commit + MarkTreeAsApplied,
             // before the ledger notify. Without it a tree committed in flight kept its idle
             // tails (and unsplit / unmerged segments) until the next cold load.
-            string activeTipId = RunInFlightCommitOptimizationPass(activeRec, activeRecId);
+            bool keepsFlying = !abandonActiveVessel && !leavesFlightScene;
+            string activeTipId = RunInFlightCommitOptimizationPass(activeRec, activeRecId, keepsFlying);
+
+            // A RULE 3 union folds the live copy into the committed tree object, and the pass
+            // adds its split tails only there: the ledger notify and the leaf spawn read it.
+            RecordingTree committedTree =
+                TreeCommitService.ResolveCommittedTreeAfterCommit(host.activeTree, "in-flight-commit");
 
             // Recalculate crew reservations
-            LedgerOrchestrator.NotifyLedgerTreeCommitted(host.activeTree);
+            LedgerOrchestrator.NotifyLedgerTreeCommitted(committedTree);
 
             // Spawn all non-active leaf vessels
-            host.SpawnTreeLeaves(host.activeTree, activeTipId);
+            host.SpawnTreeLeaves(committedTree, activeTipId);
 
             // Crew swap on active vessel
             int swapped = CrewReservationManager.SwapReservedCrewInFlight();
@@ -882,16 +936,14 @@ namespace Parsek
 
             int spawnCount = InFlightCommitOptimization.CountSpawnedLeafTips(
                 spawnableLeaves, RecordingStore.CommittedRecordings, activeTipId);
+            // The screen message counts vessels only: debris is left out (DEBRIS-APPEAR-NO-TOAST).
+            int shownSpawnCount = InFlightCommitOptimization.CountSpawnedLeafTips(
+                spawnableLeaves, RecordingStore.CommittedRecordings, activeTipId, excludeDebris: true);
 
             // Clear state
             var treeName = host.activeTree.TreeName;
-            var committedTreeForPrompt = host.activeTree;
             host.activeTree = null;
-            if (host.backgroundRecorder != null)
-            {
-                Patches.PhysicsFramePatch.BackgroundRecorderInstance = null;
-                host.backgroundRecorder = null;
-            }
+            ReleaseBackgroundRecorderAfterInFlightCommit(treeName);
             host.recorder = null;
             host.lastPlaybackIndex = 0;
 
@@ -899,9 +951,9 @@ namespace Parsek
                 ParsekScenario.GetCurrentTimelineUTForLedgerRecalc(),
                 "flight-tree-commit");
 
-            host.Log($"CommitTreeFlight: committed tree \"{treeName}\" — {spawnCount} vessel(s) spawned");
-            if (spawnCount > 0)
-                ParsekLog.ScreenMessage($"Tree merged to timeline! {spawnCount} vessel(s) spawned.", 3f);
+            host.Log($"CommitTreeFlight: committed tree \"{treeName}\" — {spawnCount} vessel(s) spawned, {shownSpawnCount} shown (debris left out)");
+            if (shownSpawnCount > 0)
+                ParsekLog.ScreenMessage($"Tree merged to timeline! {shownSpawnCount} vessel(s) spawned.", 3f);
             else
                 ParsekLog.ScreenMessage("Tree merged to timeline!", 3f);
 
@@ -911,7 +963,7 @@ namespace Parsek
             // (both route through CommitTreeFlight); the merge-dialog path
             // hooks in MergeDialog.MergeCommit. Internally gated (test batch,
             // restore window, prompted-once, dismissed) and never throws.
-            Logistics.RouteRunPrompt.NotifyTreeCommitted(committedTreeForPrompt);
+            Logistics.RouteRunPrompt.NotifyTreeCommitted(committedTree);
         }
 
         /// <summary>
@@ -920,9 +972,11 @@ namespace Parsek
         /// spawn stamp onto its post-pass chain tip. Returns the id the rest of the commit
         /// must treat as the active vessel's recording. Skipped (the next cold load optimizes
         /// instead) while a Re-Fly session or a merge journal is live; see
-        /// <see cref="InFlightCommitOptimization.DecideSkipReason"/>.
+        /// <see cref="InFlightCommitOptimization.DecideSkipReason"/>. When the player keeps
+        /// flying the active vessel (<paramref name="keepsFlying"/>), its recording keeps its tail:
+        /// the restore resumes it in place, and a trimmed tail would read as an unrecorded gap.
         /// </summary>
-        private string RunInFlightCommitOptimizationPass(Recording activeRec, string activeRecId)
+        private string RunInFlightCommitOptimizationPass(Recording activeRec, string activeRecId, bool keepsFlying)
         {
             var scenario = ParsekScenario.Instance;
             bool reFly = !object.ReferenceEquals(null, scenario)
@@ -943,7 +997,7 @@ namespace Parsek
             // Guarded: a throw is logged as an Error and the commit continues to the ledger
             // notify and leaf spawn with whatever the committed list holds.
             string activeTipId = InFlightCommitOptimization.RunPassAndResolveActiveTip(
-                CommittedListOptimizer.RunOptimizationPass,
+                () => CommittedListOptimizer.RunOptimizationPass(keepsFlying ? activeRecId : null),
                 () =>
                 {
                     Recording activeTip = InFlightCommitOptimization.ResolveChainTip(
@@ -1021,15 +1075,17 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True for the stable terminals (Landed / Splashed / Orbiting) whose vessel snapshot
-        /// the auto-merge scene-exit commit keeps for spawn-at-end.
+        /// True for the stable terminals (Landed / Splashed / Orbiting) and the escape
+        /// trajectories (owner ruling Q10) whose vessel snapshot the auto-merge scene-exit
+        /// commit keeps for spawn-at-end.
         /// </summary>
         internal static bool ShouldKeepVesselSnapshotForSpawnAtEnd(Recording rec)
         {
             return rec.TerminalStateValue.HasValue
                 && (rec.TerminalStateValue.Value == TerminalState.Landed
                     || rec.TerminalStateValue.Value == TerminalState.Splashed
-                    || rec.TerminalStateValue.Value == TerminalState.Orbiting);
+                    || rec.TerminalStateValue.Value == TerminalState.Orbiting
+                    || Recording.IsEscapeTrajectoryTerminal(rec));
         }
 
         /// <summary>
@@ -1080,7 +1136,12 @@ namespace Parsek
         /// Finalizes all recordings in the tree: stops active recorder, flushes data,
         /// captures terminal state/orbit/position for all recordings.
         /// </summary>
-        internal void FinalizeTreeRecordings(RecordingTree tree, double commitUT, bool isSceneExit)
+        internal void FinalizeTreeRecordings(
+            RecordingTree tree,
+            double commitUT,
+            bool isSceneExit,
+            bool abandonActiveVessel = false,
+            bool leavesFlightScene = false)
         {
             string activeRecordingId = tree?.ActiveRecordingId;
             bool activeRecorderDestroyedDuringRecording =
@@ -1115,7 +1176,9 @@ namespace Parsek
                 resolveDestroyedDuringRecording: rec =>
                     activeRecorderDestroyedDuringRecording
                     && !string.IsNullOrEmpty(activeRecordingId)
-                    && string.Equals(rec?.RecordingId, activeRecordingId, StringComparison.Ordinal));
+                    && string.Equals(rec?.RecordingId, activeRecordingId, StringComparison.Ordinal),
+                abandonActiveVessel: abandonActiveVessel,
+                leavesFlightScene: leavesFlightScene);
         }
 
         internal static bool IsActiveRecorderCacheCandidate(
@@ -1780,7 +1843,10 @@ namespace Parsek
             if (rec?.Points == null || rec.Points.Count == 0)
                 return;
 
-            var lastPt = rec.Points[rec.Points.Count - 1];
+            // A RELATIVE-section point is a metre offset, not a latitude / longitude.
+            if (!ParsekFlight.TryResolveLastPointBodyFixed(
+                    rec, "TryCaptureTerrainHeightFromLastTrajectoryPoint", out TrajectoryPoint lastPt))
+                return;
             try
             {
                 CelestialBody body = FlightGlobals.GetBodyByName(lastPt.bodyName);

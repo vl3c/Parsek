@@ -926,6 +926,12 @@ ACTION_AP_POINT_PROGRADE = "ap_point_prograde"             # value = None
 # cap. COMMANDED only: nothing gates on this action having been emitted; the
 # OBSERVED channels are altitude / apoapsis / available_thrust exactly as in GS-1.
 ACTION_AP_SET_PITCH_HEADING = "ap_set_pitch_heading"       # pitch_heading = (deg, deg)
+# AIR-1 aircraft steering: the same native AutoPilot in the SURFACE frame with a
+# ROLL target as well (``Action.value`` = roll degrees, ``Action.pitch_heading`` as
+# above). The runner also widens ``AutoPilot.roll_threshold`` to 180 deg, because
+# kRPC applies the roll target only while the pointing error is under that
+# threshold (default 5 deg), and a banked turn is exactly the case where it is not.
+ACTION_AP_SET_PITCH_HEADING_ROLL = "ap_set_pitch_heading_roll"  # value = roll deg
 ACTION_WARP_TO = "warp_to"                                 # value = target UT (s)
 # B5 transfer-planning actions (KRPC.MechJeb ManeuverPlanner + NodeExecutor;
 # surfaces verified against the darchambault KRPC.MechJeb 0.8.1 source at the
@@ -1099,7 +1105,9 @@ ACTION_MJ_SET_NODE_AUTOWARP = "mj_set_node_autowarp"       # value = 1.0 / 0.0
 # control.sas_mode = stability_assist (separate try/except). SET_RCS: control.rcs
 # = (value != 0). Emitted after each SEPARATE (separation torque with no SAS = the
 # tumble the operator watched) and at DOCK entry (hand the AP a stabilized ship).
-ACTION_SET_SAS = "set_sas"                                 # value = None
+# SET_SAS with value 0.0 turns SAS OFF instead (station_pair_dock's phasing burns: stock
+# SAS fights the kRPC AutoPilot); every other emitter passes no value.
+ACTION_SET_SAS = "set_sas"                                 # value = None (on) / 0.0 (off)
 ACTION_SET_RCS = "set_rcs"                                 # value = 1.0 on / 0.0 off
 # Start a kRPC ResourceTransfer between the captured transport / station tanks
 # (text = resource name, value = amount, limit = direction code
@@ -1270,6 +1278,21 @@ ACTION_SET_GEAR = "set_gear"                               # value = 1.0 down / 
 # brakes drive no Parsek part-event family of their own, so a sweep that only
 # wants event families does not need it.
 ACTION_SET_BRAKES = "set_brakes"                           # value = 1.0 on / 0.0 off
+# control.wheel_steering = value, clamped to [-1, 1] (AIR-1's ground roll). The
+# pinned kRPC 0.5.4 client documents the sign: "A value of 1 steers to the left,
+# and a value of -1 steers to the right". kRPC holds the value until it is set
+# again, so the machine sends 0.0 when it stops steering.
+ACTION_SET_WHEEL_STEERING = "set_wheel_steering"           # value = -1.0 .. 1.0
+# control.pitch = value, clamped to [-1, 1] (AIR-1's rotation, flown on the elevator with
+# the AutoPilot off). kRPC holds the value until it is set again, so the machine sends
+# 0.0 before it hands pitch to the AutoPilot. Sign: the machine's ``rotatePitchSign``
+# (+1 = a positive value raises the nose), unverified offline and self-checked in flight.
+ACTION_SET_PITCH_INPUT = "set_pitch_input"                 # value = -1.0 .. 1.0
+# control.roll = value, clamped to [-1, 1] (AIR-1's in-flight bank control, flown on the
+# ailerons with no AutoPilot). kRPC holds the value until it is set again. Sign: the
+# machine's ``rollInputSign`` (+1 = a positive value rolls toward a larger roll reading,
+# i.e. right wing down), unverified offline and self-checked in flight.
+ACTION_SET_ROLL_INPUT = "set_roll_input"                   # value = -1.0 .. 1.0
 # control.toggle_action_group(int(value)). THE GENERAL ESCAPE HATCH: any part
 # action a craft's designer bound to custom group 1-10. Used when a family has no
 # dedicated kRPC class (or when one craft wires several families to one key).
@@ -3756,6 +3779,12 @@ class TelemetrySnapshot:
     # truncated ~60 chars; "" = unread. What the AP thinks it is doing -- the
     # missing signal the operator called out. Diagnosability only.
     docking_ap_status: str = ""
+    # The TARGET vessel's |angular velocity| (rad/s) in its own orbital frame: the
+    # targeted vessel, or a targeted docking port's vessel. Read only with read_docking
+    # while a target is set; NaN = unread. A turning target swings its port around
+    # (RDK-0's third dock chased one for 600 s), so the DOCK line carries it.
+    # Diagnosability only; no gate reads it.
+    target_angular_velocity: float = float("nan")
     # kRPC Vessel.CrewCount: kerbals aboard the ACTIVE vessel. -1 = UNREAD (the
     # fail-closed sentinel, same discipline as ap_error / vessel_count): a runner
     # that does not opt into the crew read, or whose read faults, can never
@@ -4002,6 +4031,41 @@ class TelemetrySnapshot:
         float("nan"), float("nan"), float("nan"))
     klaw_target_rel_velocity: Tuple[float, float, float] = (
         float("nan"), float("nan"), float("nan"))
+    # AIRCRAFT channel (read only by the AIR missions, the ``read_aircraft`` opt-in;
+    # NaN when unread, and every aircraft gate fails CLOSED on a NaN): the compass
+    # heading and the roll in the vessel's SURFACE frame (kRPC Flight.Heading /
+    # Flight.Roll, degrees), the position (Flight.Latitude / Flight.Longitude,
+    # degrees) and the SURFACE speed (Flight.Speed in the body's rotating frame,
+    # m/s). The aircraft channel also fills ``surface_pitch``. NOT in snapshot_dict /
+    # MACHINE_STATE_FIELDS, on the science-channel precedent.
+    heading: float = float("nan")
+    roll: float = float("nan")
+    latitude: float = float("nan")
+    longitude: float = float("nan")
+    surface_speed: float = float("nan")
+    # AIR TARGET channel (read only by AIR-3, the ``read_air_target`` opt-in, on the
+    # vessel ACTION_SET_SIBLING_WATCH names): the watched vessel's centre of mass
+    # relative to the active vessel's, in the active vessel's SURFACE frame as
+    # (up, north, east) metres (kRPC's surface reference frame: x up, y north, z
+    # east), and the part counts of the watched vessel and of the active vessel.
+    # NaN triple / -1 when unread, and every AIR-3 gate fails CLOSED on them. On
+    # the vessel-lost path the watched vessel's part count (and its sibling
+    # situation / presence) is still read: the target outlives the chaser.
+    air_target_rel_position: Tuple[float, float, float] = (
+        float("nan"), float("nan"), float("nan"))
+    air_target_part_count: int = -1
+    own_part_count: int = -1
+    # DEPTH channel (read only by psub_dive, the ``read_depth`` opt-in): the altitude
+    # above SEA LEVEL (kRPC Flight.MeanAltitude; ``altitude`` above is the height over
+    # the terrain, which under water is the height over the sea FLOOR), the terrain
+    # elevation under the vessel (Flight.Elevation: negative over the sea, the sea
+    # floor) and the current stage number (Control.CurrentStage). NaN / -1 when
+    # unread, and every psub gate fails CLOSED on them. The same opt-in also fills
+    # ``part_count`` when read_docking did not. NOT in snapshot_dict /
+    # MACHINE_STATE_FIELDS, on the science-channel precedent.
+    mean_altitude: float = float("nan")
+    sea_floor: float = float("nan")
+    current_stage: int = -1
 
 
 # ---------------------------------------------------------------------------
@@ -4899,6 +4963,22 @@ class B4Params:
     autostage_limit: Optional[int] = None
     skip_circularization: Optional[bool] = None
     ascent_type: Optional[int] = None
+    # --- ORBIT-START OPT-IN (LAY-1, a live atmospheric landing off Kerbin). Off, the
+    # walk is the committed one action for action. On, PRELAUNCH launches nothing: it
+    # waits for the handed-over vessel to read ORBITING around ``start_body`` with a
+    # periapsis at or above ``start_min_periapsis`` on ``start_debounce_frames``
+    # consecutive frames, then enters the ORBIT waypoint (deorbit next frame). A
+    # handoff that never passes within ``start_gate_max_frames`` frames is a
+    # MISSION-ASSERT-FAIL naming what it read (the fixture is deterministic, so a
+    # retry would read the same thing). ``start_body`` "" accepts any body.
+    start_in_orbit: bool = False
+    start_body: str = ""
+    start_min_periapsis: float = 0.0
+    start_debounce_frames: int = 3
+    start_gate_max_frames: int = 40
+    # When set, the evaluator adds ``landedOnBody``: the final frame's body must be
+    # this one (a landing ON ANOTHER BODY is a checked claim, not an inference).
+    landing_body: str = ""
 
 
 def b1_params_from_dict(params: Dict) -> B1Params:
@@ -5040,7 +5120,17 @@ def b4_params_from_dict(params: Dict) -> B4Params:
                               if params.get("skipCircularization") is not None else None),
         ascent_type=(int(params["ascentType"])
                      if params.get("ascentType") is not None else None),
+        start_in_orbit=bool(params.get("startInOrbit", False)),
+        start_body=str(params.get("startInOrbitBodyName", "") or ""),
+        start_min_periapsis=float(params.get("startInOrbitMinPeriapsisMeters", 0.0)),
+        start_debounce_frames=int(params.get("startInOrbitDebounceFrames", 3)),
+        start_gate_max_frames=int(params.get("startInOrbitGateMaxFrames", 40)),
+        landing_body=str(params.get("landingBodyName", "") or ""),
     )
+    if p.start_in_orbit and (p.mj_engage_confirm_frames > 0
+                             or p.circularize_mode != "mechjeb"):
+        raise ValueError("startInOrbit skips the ascent; mjEngageConfirmFrames and "
+                         "circularizeMode configure an ascent it never flies")
     setters = [name for name, value in (("autostageLimit", p.autostage_limit),
                                         ("skipCircularization", p.skip_circularization),
                                         ("ascentType", p.ascent_type))
@@ -12143,6 +12233,32 @@ class B4State:
     native_last_pitch: float = float("nan")
     circ_start_altitude: float = float("nan")
     circ_cut_periapsis: float = float("nan")
+    # ORBIT-START evidence (start_in_orbit): the gate's consecutive-pass streak, the
+    # frames it has judged, and the handoff it accepted (stamped on the accepting
+    # frame; empty / NaN when it never accepted, so the startedInOrbit row fails
+    # closed).
+    start_streak: int = 0
+    start_gate_frames: int = 0
+    start_entry_body: str = ""
+    start_entry_situation: str = ""
+    start_entry_periapsis: float = float("nan")
+    start_entry_apoapsis: float = float("nan")
+
+
+def b4_start_gate_refusal(params: B4Params, snapshot: TelemetrySnapshot) -> str:
+    """Why this frame is NOT the orbit-start handoff (start_in_orbit), or "" when it
+    is: ORBITING, around ``start_body`` when one is named, with a finite periapsis at
+    or above ``start_min_periapsis``. Pure, so each refusal is unit-covered by name."""
+    if snapshot.situation != "ORBITING":
+        return "situation=%s, not ORBITING" % (snapshot.situation or "<unread>")
+    if params.start_body and snapshot.body != params.start_body:
+        return "body=%s, not %s" % (snapshot.body or "<unread>", params.start_body)
+    if not _is_finite(snapshot.periapsis):
+        return "periapsis unread"
+    if snapshot.periapsis < params.start_min_periapsis:
+        return "periapsis %.0f m below %.0f m" % (snapshot.periapsis,
+                                                  params.start_min_periapsis)
+    return ""
 
 
 def b4_initial_state(params: B4Params) -> B4State:
@@ -12283,6 +12399,32 @@ def b4_decide(state: B4State, snapshot: TelemetrySnapshot) -> Tuple[B4State, Lis
                     state, "vessel-lost (telemetry frozen %d consecutive samples "
                            "while airborne; vessel presumed destroyed)" % limit)), []
         state = replace(state, frozen_sig=new_sig, frozen_count=new_count)
+
+    if state.phase == B4_PRELAUNCH and state.params.start_in_orbit:
+        # ORBIT-START (LAY-1): nothing is launched. Accept the handed-over vessel once
+        # it reads the declared park on K consecutive frames, cut the throttle, and
+        # enter the ORBIT waypoint; the next frame points retrograde exactly as the
+        # ascent walk does.
+        params = state.params
+        frames = state.start_gate_frames + 1
+        refusal = b4_start_gate_refusal(params, snapshot)
+        streak = 0 if refusal else state.start_streak + 1
+        st = replace(state, peak_apoapsis=peak, start_gate_frames=frames,
+                     start_streak=streak)
+        if not refusal and streak >= max(1, params.start_debounce_frames):
+            st = replace(st, start_entry_body=snapshot.body,
+                         start_entry_situation=snapshot.situation,
+                         start_entry_periapsis=snapshot.periapsis,
+                         start_entry_apoapsis=snapshot.apoapsis)
+            return (_b4_enter(st, B4_ORBIT, snapshot.ut, peak),
+                    [Action(ACTION_CUT_THROTTLE, 0.0)])
+        if frames >= max(1, params.start_gate_max_frames):
+            return replace(
+                st, done=True, verdict=MISSION_ASSERT_FAIL,
+                loss_reason=("orbit-start handoff refused on %d frames: %s"
+                             % (frames, refusal or "in-gate streak never reached %d"
+                                % params.start_debounce_frames))), []
+        return st, []
 
     if state.phase == B4_PRELAUNCH:
         confirm = state.params.mj_engage_confirm_frames
@@ -20258,6 +20400,11 @@ def evaluate_sdock_assertions(frames, params: SDockParams, phases_reached=(),
 #                  machine just left
 #
 # RD-UNDOCK is never entered: the separation is the spec's, not the mission's.
+#
+# START ON THE DOCKING HALF (`startOnDockingHalf = true` with startSeparated, SWL-1;
+# default off): the spec's own Tracking Station Fly already put the player on the half
+# that carries the RCS, so RD-START goes straight to RD-BACKOFF with the port control
+# action and RD-SWITCH is never entered.
 # ---------------------------------------------------------------------------
 
 RDOCK_START = "RD-START"
@@ -20300,6 +20447,8 @@ class RDockParams:
     start_separated: bool = False
     # RD-SWITCH give-up: the switch to the other half must show within this window.
     switch_timeout: float = 60.0
+    # Separated start only: the active vessel already is the half that docks.
+    start_on_docking_half: bool = False
 
 
 def rdock_params_from_dict(params: Dict) -> RDockParams:
@@ -20315,6 +20464,7 @@ def rdock_params_from_dict(params: Dict) -> RDockParams:
         settle_seconds=float(params.get("settleSeconds", 10)),
         start_separated=bool(params.get("startSeparated", False)),
         switch_timeout=float(params.get("switchTimeoutSeconds", 60)),
+        start_on_docking_half=bool(params.get("startOnDockingHalf", False)),
     )
 
 
@@ -20380,6 +20530,9 @@ def rdock_decide(state: RDockState,
         separated = (bool(snapshot.docking_state)
                      and snapshot.docking_state not in RDOCK_NOT_SEPARATED_STATES)
         settled = _rdock_elapsed(state, snapshot) >= p.start_settle_seconds
+        if separated and snapshot.part_count > 0 and settled and p.start_on_docking_half:
+            return (_rdock_enter(state, RDOCK_BACKOFF, snapshot.ut, started_separated=True),
+                    [Action(ACTION_CONTROL_FROM_DOCKING_PORT)])
         if separated and snapshot.part_count > 0 and settled:
             return (_rdock_enter(state, RDOCK_SWITCH, snapshot.ut,
                                  started_separated=True,
@@ -20496,7 +20649,8 @@ def evaluate_rdock_assertions(frames, params: RDockParams, phases_reached=(),
 
     A separated start (``params.start_separated``) replaces the first two with
     ``startedSeparated`` (the booted vessel read a separated port) and
-    ``switched`` (the switch to the other half was observed).
+    ``switched`` (the switch to the other half was observed); a start on the docking
+    half (``params.start_on_docking_half``) makes no switch, so it drops ``switched``.
     """
     del frames
     phases = tuple(phases_reached or ())
@@ -20504,6 +20658,13 @@ def evaluate_rdock_assertions(frames, params: RDockParams, phases_reached=(),
         started = bool(getattr(state, "started_separated", False))
         switched = bool(getattr(state, "switch_confirmed", False))
         redocked = bool(getattr(state, "redock_confirmed", False))
+        if params.start_on_docking_half:
+            return [
+                AssertionOutcome("startedSeparated", started, started,
+                                 {"required": RDOCK_BACKOFF}),
+                AssertionOutcome("redocked", (RDOCK_SETTLE in phases) and redocked, redocked,
+                                 {"required": RDOCK_SETTLE}),
+            ]
         return [
             AssertionOutcome("startedSeparated", started, started,
                              {"required": RDOCK_SWITCH}),
@@ -21232,6 +21393,1136 @@ def evaluate_tdock_assertions(frames, params: TDockParams, phases_reached=(),
         AssertionOutcome("docked", (TDOCK_SETTLE in phases) and docked, docked,
                          {"required": TDOCK_SETTLE}),
     ]
+
+
+# ---------------------------------------------------------------------------
+# STATION-PAIR DOCK phase state machine (mission station_pair_dock: LSD-5, a tug
+# docks with one parked station, takes cargo, undocks and docks with a second
+# parked station). Pure. The fixture parks the tug and both stations on one orbit
+# a few tens of metres apart (harness/tools/build_station_pair_lko.py), so every
+# dock starts from rest relative to its target:
+#
+#   SP-START    -> dwell start_settle_seconds (the recorder the spec started
+#                  settles); SAS, RCS, control from the tug's docking port, target
+#                  the nearest vessel named first_target_name
+#   SP-TARGET1  -> a finite target distance hands the pair to B-DOCK's DOCK phase
+#                  (MechJeb's docking autopilot), exactly as REDOCK / KG-DOCK-TGT do
+#   DOCK        -> B-DOCK's DOCK, delegated verbatim (leg 1)
+#   SP-SETTLE1  -> dwell settle_seconds on the docked pair
+#   SP-SEAM     -> (transfer_part) a mid-mission seam PartAction transfer filling
+#                  the tug's tank from the station, then a seam PartAction undock,
+#                  each gated on its own tagged OK reply
+#   SP-SWITCH   -> a station that is DOMINANT after the dock keeps the stock active
+#                  vessel at the undock (LAB-13b, AST-3), so switch to the nearest
+#                  vessel named craft_name unless the active vessel already is one;
+#                  the active vessel's name reading craft_name for
+#                  SPAIR_SWITCH_DEBOUNCE frames is the switch
+#   SP-BACKOFF  -> control from the docking port, translate backward (away from the
+#                  station the port faced) for backoff_seconds
+#   SP-COAST    -> zero translation, dwell coast_seconds; then target the nearest
+#                  vessel named second_target_name
+#   SP-TARGET2  -> DOCK (leg 2, a fresh B-DOCK state) -> SP-SETTLE2 -> SP-TERMINAL
+#
+# THE RE-DOCK (redock_second, OFF by default; lanes RDK-0 / RDK-2, todo
+# ROUTES-FINISH-1-0-6 item A7): SP-SETTLE2 does not end the mission. It runs leg 2's
+# seam instead (second_transfer_part: "" = no transfer, the bounce; else a PartAction
+# transfer filling that part, then the undock, under the leg-2 tags), switches back to
+# the tug, backs off and coasts as on leg 1, then targets second_target_name AGAIN:
+#
+#   SP-SEAM (leg 2) -> SP-SWITCH -> SP-BACKOFF -> SP-COAST
+#   SP-TARGET3  -> DOCK (leg 3, a fresh B-DOCK state) -> SP-SETTLE3 -> SP-TERMINAL
+#
+# so the mission ends docked to the second station for the second time; the spec's own
+# seam steps do the last transfer and the undock. With redock_second off every phase,
+# action and assertion is what it was.
+#
+# STEADYING AFTER AN UNDOCK (stabilize, OFF by default; the re-dock lanes turn it on).
+# RDK-0's first two flights (2026-12-18_1858 / _1914) both lost the third dock the same
+# way, and the logs show why. The tug's ONE radial ore tank puts its centre of mass off
+# the RCS ring's axis, and SP-BACKOFF translated with SAS OFF, so the back-off was a
+# constant torque: the tug's angular velocity ramped linearly through the 10 s back-off
+# (0.07 -> 5.35 rad/s with 75 Ore aboard, 0.30 -> 1.75 rad/s empty) and stayed there
+# through SP-COAST. MechJeb cut the tumble at the next DOCK but flew the whole second
+# approach still turning at 0.3 to 0.5 rad/s, so the docked tug + Station B stack read
+# 0.255 rad/s (0.15 on the second attempt) with nothing holding it, and the undock left
+# Station B with that spin (both halves of a split keep the stack's angular velocity;
+# nothing read B alone then). The third approach chased a moving port: 600 s in
+# "Moving toward the starting point", circling at 3.3 to 3.7 m. With stabilize on:
+#
+#   undock OK -> SP-HOLD    the undocked station (the dominant half stays active) gets
+#                           SAS and must read under steady_max_angv for
+#                           SPAIR_STEADY_FRAMES frames before the switch to the tug; the
+#                           tug being active instead skips the hold (no extra switch, so
+#                           the recording shape does not move)
+#   SP-SWITCH -> SP-STEADY  the tug gets SAS + RCS and must read calm the same way
+#                           before SP-BACKOFF, which keeps SAS on while it translates
+#   SP-COAST  -> SP-STEADY  calm again before the target (SP-TARGET2 / SP-TARGET3)
+#
+# Each hold gives up after steady_timeout with the angular velocity it read (fail fast:
+# a spin SAS cannot kill is a FLAKE, never a 600 s dock against a turning port). Two
+# gate lines per hold carry the measured spin: holdStartAngV (the read on the frame SAS
+# was asked) and holdCalmAngV (the read that passed).
+#
+# THE PHASING TRANSFER (phasing, OFF by default; lane PHC-0, plan T5.0f): the second
+# station is NOT parked beside the first. The spec has already put it on the first
+# station's orbit with a lead (two seam SetVesselOrbit shifts before the recording),
+# and leg 1's coast does not hand over to SP-TARGET2. The tug instead flies an RCS
+# Hohmann-style transfer DOWN to a lower orbit with whole laps on rails in between, and
+# the seam lowers the second station onto the tug's orbit when the tug passes under it:
+#
+#   SP-XF-SEP    target the first station; wait until it reads xfer_min_separation away
+#                (so the retrograde burn cannot run the tug back into it)
+#   SP-XF-ALIGN  SAS off, RCS on, kRPC AutoPilot prograde (the port axis); ap_error
+#                under xfer_align_error for SPAIR_STEADY_FRAMES frames. Burn 2's align
+#                also waits for the scheduled burn start, and gives up past it
+#   SP-XF-BURN   translate backward (retrograde) until the orbit's semi-major axis reads
+#                the leg's target (xfer_phasing_sma, then xfer_arrival_sma): coarse, then
+#                fine inside xfer_fine_band, paused while ap_error is over
+#                xfer_burn_max_ap_error. Burn 1 also gives up if the first station closes
+#                inside xfer_guard_distance
+#   SP-XF-COAST  (after burn 1) AutoPilot off, SAS on, target the second station; once the
+#                orbit settles, schedule burn 2 half a lap past xfer_laps whole laps of the
+#                measured transfer orbit after burn 1's midpoint (so it burns opposite
+#                burn 1 and the arrival orbit keeps the start orbit's shape), and rails-warp
+#                to xfer_align_lead before it
+#   SP-XF-ALIGN / SP-XF-BURN again (burn 2)
+#   SP-XF-MEET   AutoPilot off, SAS on; fit the last target distances (squared distance is
+#                quadratic in time for straight relative motion) and, at the predicted
+#                closest approach less meet_fire_lead, ask the seam to shift the second
+#                station's semi-major axis so its radius lands meet_radial_offset above
+#                the tug's (spair_shift_dsma). The approach must fall inside
+#                [meet_min_separation, meet_max_separation]
+#   SP-XF-SHIFT  the shift's tagged OK, then dwell xfer_settle_seconds; then SP-TARGET2 as
+#                before (leg 2's dock)
+#
+# The shift keeps the station's eccentricity, LAN, argument of periapsis and mean anomaly
+# at the shift UT (a pure radial move), so the station keeps the start orbit's shape and
+# meets the tug a few hundred metres away at well under 1 m/s. With phasing off every
+# phase, action and assertion is what it was.
+#
+# The machine never reads what Parsek recorded; the spec's log contract and save
+# facets do. Every wait has its own give-up (fail fast: a missed dock is a FLAKE the
+# retry policy flies again, never a long hang).
+# ---------------------------------------------------------------------------
+
+SPAIR_START = "SP-START"
+SPAIR_TARGET1 = "SP-TARGET1"
+SPAIR_SETTLE1 = "SP-SETTLE1"
+SPAIR_SEAM = "SP-SEAM"
+SPAIR_SWITCH = "SP-SWITCH"
+SPAIR_BACKOFF = "SP-BACKOFF"
+SPAIR_COAST = "SP-COAST"
+SPAIR_TARGET2 = "SP-TARGET2"
+SPAIR_SETTLE2 = "SP-SETTLE2"
+SPAIR_TARGET3 = "SP-TARGET3"
+SPAIR_SETTLE3 = "SP-SETTLE3"
+SPAIR_HOLD = "SP-HOLD"
+SPAIR_STEADY = "SP-STEADY"
+SPAIR_TERMINAL = "SP-TERMINAL"
+SPAIR_XF_SEP = "SP-XF-SEP"
+SPAIR_XF_ALIGN = "SP-XF-ALIGN"
+SPAIR_XF_BURN = "SP-XF-BURN"
+SPAIR_XF_COAST = "SP-XF-COAST"
+SPAIR_XF_MEET = "SP-XF-MEET"
+SPAIR_XF_SHIFT = "SP-XF-SHIFT"
+SPAIR_XF_SETTLE = "SP-XF-SETTLE"
+# Both legs run B-DOCK's own DOCK phase under its own name, so its flake reasons
+# read the same; ``SPairState.leg`` says which.
+SPAIR_PHASES: Tuple[str, ...] = (
+    SPAIR_START, SPAIR_TARGET1, BDOCK_DOCK, SPAIR_SETTLE1, SPAIR_SEAM, SPAIR_HOLD,
+    SPAIR_SWITCH, SPAIR_STEADY, SPAIR_BACKOFF, SPAIR_COAST, SPAIR_TARGET2, SPAIR_SETTLE2,
+    SPAIR_TARGET3, SPAIR_SETTLE3, SPAIR_XF_SEP, SPAIR_XF_ALIGN, SPAIR_XF_BURN,
+    SPAIR_XF_COAST, SPAIR_XF_MEET, SPAIR_XF_SHIFT, SPAIR_XF_SETTLE, SPAIR_TERMINAL)
+# SPairState.steady_next: what SP-STEADY hands over to once the tug reads calm.
+SPAIR_STEADY_THEN_BACKOFF = "backoff"
+SPAIR_STEADY_THEN_TARGET = "target"
+# Consecutive frames (about 0.5 s apart) a held vessel must read under steady_max_angv.
+SPAIR_STEADY_FRAMES = 4
+# The SP-SEAM tags, one wire id per command (the seam skips a repeated id).
+SPAIR_TAG_TRANSFER = "sp-transfer"
+SPAIR_TAG_UNDOCK = "sp-undock"
+# Leg 2's seam (redock_second only): its own wire ids, so the seam runs them.
+SPAIR_TAG_TRANSFER_2 = "sp-transfer-2"
+SPAIR_TAG_UNDOCK_2 = "sp-undock-2"
+# Consecutive frames the active vessel's name must read craft_name in SP-SWITCH: one
+# frame after the undock can still read the docked stack's name, and a kRPC switch
+# lands over a frame or two.
+SPAIR_SWITCH_DEBOUNCE = 3
+# The phasing transfer's seam shift (phasing only): its own wire id.
+SPAIR_TAG_SHIFT = "sp-shift"
+# SP-XF-COAST's rails warp: re-issue a warp that never started at most this many times,
+# this many game seconds apart (the B-DOCK-2 launch hold's shape).
+SPAIR_XF_WARP_MAX_ISSUES = 3
+SPAIR_XF_WARP_REISSUE_SECONDS = 30.0
+# SP-XF-COAST hands over to burn 2's align within this many game seconds of its target.
+SPAIR_XF_WARP_ARRIVE_TOLERANCE = 1.0
+# SP-XF-MEET keeps this many (ut, distance) samples and fits the first, middle and last
+# once they span at least SPAIR_XF_FIT_MIN_SPAN game seconds.
+SPAIR_XF_FIT_SAMPLES = 5
+SPAIR_XF_FIT_MIN_SPAN = 1.0
+
+
+@dataclass(frozen=True)
+class SPairParams:
+    """STATION-PAIR DOCK tuning (spec [driver.missionParams] for station_pair_dock).
+    Budgets are GAME seconds at 1x (the mission never warps). The DOCK keys are
+    B-DOCK's own (``bdock_params_from_dict``)."""
+    bdock: BDockParams = field(default_factory=BDockParams)
+    craft_name: str = "LSD5 Tug"
+    first_target_name: str = "Station A"
+    second_target_name: str = "Station B"
+    start_settle_seconds: float = 5.0
+    target_timeout: float = 60.0
+    settle_seconds: float = 5.0
+    # SP-SEAM: "" = no transfer, only the undock. Else a PartAction transfer filling
+    # the part named transfer_part (part persistentId transfer_part_pid, "" = by name
+    # alone) with transfer_resource from every other part of the docked vessel.
+    transfer_part: str = ""
+    transfer_part_pid: str = ""
+    transfer_resource: str = ""
+    seam_timeout: float = 60.0
+    switch_timeout: float = 60.0
+    backoff_seconds: float = 10.0
+    backoff_translation: float = 0.3
+    coast_seconds: float = 10.0
+    # The re-dock: after the second dock, leg 2's seam (an optional transfer filling
+    # second_transfer_part, "" = none, then the undock), the switch, back-off and coast,
+    # and a third dock with second_target_name. Off: the mission ends at SP-SETTLE2.
+    redock_second: bool = False
+    second_transfer_part: str = ""
+    second_transfer_part_pid: str = ""
+    second_transfer_resource: str = ""
+    # Steadying after an undock (SP-HOLD / SP-STEADY, see the section comment). Off:
+    # every phase and action is what it was (LSD-5 flies it off).
+    stabilize: bool = False
+    steady_max_angv: float = 0.03
+    steady_timeout: float = 30.0
+    # The phasing transfer (SP-XF-*, see the section comment). Off: leg 1's coast hands
+    # over to SP-TARGET2 as before. Lengths in metres, times in game seconds.
+    phasing: bool = False
+    xfer_phasing_sma: float = float("nan")
+    xfer_arrival_sma: float = float("nan")
+    xfer_laps: float = 2.0
+    xfer_min_separation: float = 50.0
+    xfer_separation_timeout: float = 300.0
+    xfer_guard_distance: float = 20.0
+    xfer_align_error: float = 3.0
+    xfer_align_timeout: float = 120.0
+    xfer_align_lead: float = 120.0
+    xfer_burn_translation: float = 0.3
+    xfer_fine_translation: float = 0.1
+    xfer_fine_band: float = 600.0
+    xfer_burn_max_ap_error: float = 10.0
+    xfer_burn_timeout: float = 180.0
+    xfer_burn2_late: float = 30.0
+    xfer_settle_seconds: float = 2.0
+    station_pid: str = ""
+    station_sma: float = float("nan")
+    meet_radial_offset: float = 150.0
+    meet_fire_lead: float = 0.3
+    meet_late_seconds: float = 5.0
+    meet_min_separation: float = 5000.0
+    meet_max_separation: float = 30000.0
+    meet_timeout: float = 900.0
+    body_radius: float = 600000.0
+    body_mu: float = 3.5316e12
+
+
+def spair_params_from_dict(params: Dict) -> SPairParams:
+    params = params or {}
+    return SPairParams(
+        bdock=bdock_params_from_dict(params),
+        craft_name=str(params.get("tugName", "LSD5 Tug")),
+        first_target_name=str(params.get("firstTargetName", "Station A")),
+        second_target_name=str(params.get("secondTargetName", "Station B")),
+        start_settle_seconds=float(params.get("startSettleSeconds", 5)),
+        target_timeout=float(params.get("targetTimeoutSeconds", 60)),
+        settle_seconds=float(params.get("settleSeconds", 5)),
+        transfer_part=str(params.get("transferPart", "")),
+        transfer_part_pid=str(params.get("transferPartPid", "")),
+        transfer_resource=str(params.get("transferResource", "")),
+        seam_timeout=float(params.get("seamTimeoutSeconds", 60)),
+        switch_timeout=float(params.get("switchTimeoutSeconds", 60)),
+        backoff_seconds=float(params.get("backoffSeconds", 10)),
+        backoff_translation=float(params.get("backoffTranslation", 0.3)),
+        coast_seconds=float(params.get("coastSeconds", 10)),
+        redock_second=_spair_bool(params.get("redockSecondTarget", False)),
+        second_transfer_part=str(params.get("secondTransferPart", "")),
+        second_transfer_part_pid=str(params.get("secondTransferPartPid", "")),
+        second_transfer_resource=str(params.get("secondTransferResource", "")),
+        stabilize=_spair_bool(params.get("stabilizeAfterUndock", False)),
+        steady_max_angv=float(params.get("stabilizeMaxAngularVelocity", 0.03)),
+        steady_timeout=float(params.get("stabilizeTimeoutSeconds", 30)),
+        phasing=_spair_bool(params.get("phasingTransfer", False)),
+        xfer_phasing_sma=float(params.get("phasingSmaMeters", float("nan"))),
+        xfer_arrival_sma=float(params.get("arrivalSmaMeters", float("nan"))),
+        xfer_laps=float(params.get("phasingCoastLaps", 2)),
+        xfer_min_separation=float(params.get("phasingMinSeparationMeters", 50)),
+        xfer_separation_timeout=float(params.get("phasingSeparationTimeoutSeconds", 300)),
+        xfer_guard_distance=float(params.get("phasingGuardDistanceMeters", 20)),
+        xfer_align_error=float(params.get("phasingAlignErrorDegrees", 3)),
+        xfer_align_timeout=float(params.get("phasingAlignTimeoutSeconds", 120)),
+        xfer_align_lead=float(params.get("phasingAlignLeadSeconds", 120)),
+        xfer_burn_translation=float(params.get("phasingBurnTranslation", 0.3)),
+        xfer_fine_translation=float(params.get("phasingFineTranslation", 0.1)),
+        xfer_fine_band=float(params.get("phasingFineBandMeters", 600)),
+        xfer_burn_max_ap_error=float(params.get("phasingBurnMaxApErrorDegrees", 10)),
+        xfer_burn_timeout=float(params.get("phasingBurnTimeoutSeconds", 180)),
+        xfer_burn2_late=float(params.get("phasingBurn2LateSeconds", 30)),
+        xfer_settle_seconds=float(params.get("phasingSettleSeconds", 2)),
+        station_pid=str(params.get("secondStationPid", "")),
+        station_sma=float(params.get("secondStationSmaMeters", float("nan"))),
+        meet_radial_offset=float(params.get("meetRadialOffsetMeters", 150)),
+        meet_fire_lead=float(params.get("meetFireLeadSeconds", 0.3)),
+        meet_late_seconds=float(params.get("meetLateSeconds", 5)),
+        meet_min_separation=float(params.get("meetMinSeparationMeters", 5000)),
+        meet_max_separation=float(params.get("meetMaxSeparationMeters", 30000)),
+        meet_timeout=float(params.get("meetTimeoutSeconds", 900)),
+        body_radius=float(params.get("bodyRadiusMeters", 600000)),
+        body_mu=float(params.get("bodyGravParameter", 3.5316e12)),
+    )
+
+
+def _spair_bool(raw) -> bool:
+    """A TOML bool, or the strings true / false (any case); anything else is False."""
+    if isinstance(raw, bool):
+        return raw
+    return str(raw).strip().lower() == "true"
+
+
+def spair_game_time_bound(start_ut: float, p: "SPairParams") -> float:
+    """The latest game UT a MISSION-OK run can end at: the mission never warps, so it ends
+    no later than its start plus every phase's give-up budget. Two docks, two seam
+    commands, one switch, one back-off and coast; the re-dock adds a third dock, two more
+    seam commands, a second switch and a second back-off and coast. Steadying adds
+    three holds per turn (the station after the undock, the tug before the back-off and
+    again before the target), each bounded by steady_timeout."""
+    docks = 3 if p.redock_second else 2
+    seams = 4 if p.redock_second else 2
+    turns = 2 if p.redock_second else 1
+    holds = 3 * turns if p.stabilize else 0
+    bound = (start_ut + p.start_settle_seconds
+             + docks * (p.target_timeout + p.bdock.dock_timeout + p.settle_seconds)
+             + seams * p.seam_timeout
+             + turns * (p.switch_timeout + p.backoff_seconds + p.coast_seconds)
+             + holds * p.steady_timeout)
+    if p.phasing:
+        bound += spair_transfer_time_bound(p)
+    return bound
+
+
+def spair_transfer_time_bound(p: "SPairParams") -> float:
+    """The phasing transfer's own give-up budgets (game seconds): the separation wait,
+    burn 1's align and burn, the coast (xfer_laps + 0.5 laps of the phasing orbit, plus
+    one burn length of slack), burn 2's late limit and burn, the meet, the shift's seam
+    command and its settle. A non-finite phasing SMA reads as NaN (an unusable bound)."""
+    lap = spair_orbit_period(p.xfer_phasing_sma, p.body_mu)
+    return (p.xfer_separation_timeout + p.xfer_align_timeout + 2.0 * p.xfer_burn_timeout
+            + p.xfer_settle_seconds + (p.xfer_laps + 0.5) * lap + p.xfer_burn_timeout
+            + p.xfer_burn2_late + p.meet_timeout + p.seam_timeout + p.xfer_settle_seconds)
+
+
+@dataclass(frozen=True)
+class SPairState:
+    """STATION-PAIR DOCK machine state. ``inner`` is the delegated B-DOCK state, live
+    only in DOCK; ``leg`` is 1 for the first station, 2 for the second."""
+    params: SPairParams
+    inner: BDockState
+    phase: str = SPAIR_START
+    phase_entry_ut: float = float("nan")
+    phases_reached: Tuple[str, ...] = (SPAIR_START,)
+    verdict: Optional[str] = None
+    flake_phase: Optional[str] = None
+    flake_reason: Optional[str] = None
+    loss_reason: Optional[str] = None
+    done: bool = False
+    leg: int = 1
+    # SP-SEAM: the tag of the command in flight ("" = none).
+    seam_tag: str = ""
+    switch_streak: int = 0
+    # Evidence for the assertions.
+    first_docked: bool = False
+    transferred: bool = False
+    undocked: bool = False
+    switched: bool = False
+    second_docked: bool = False
+    # The re-dock's evidence (redock_second only).
+    second_transferred: bool = False
+    second_undocked: bool = False
+    redocked: bool = False
+    # Steadying (stabilize only). hold_name: the vessel SP-HOLD / SP-STEADY holds;
+    # hold_sas_sent: SAS was asked of it; steady_streak: consecutive calm frames;
+    # steady_next: SP-STEADY's hand-over. hold_start_angv / hold_calm_angv: the spin
+    # read on the frame SAS was asked and the read that passed (gate lines, MACHINE_DIFF_FIELDS);
+    # holds_skipped: SP-HOLDs skipped because the tug, not the station, was active.
+    hold_name: str = ""
+    hold_sas_sent: bool = False
+    steady_streak: int = 0
+    steady_next: str = ""
+    hold_start_angv: float = float("nan")
+    hold_calm_angv: float = float("nan")
+    holds_skipped: int = 0
+    # The phasing transfer (phasing only). xfer_burn: the burn SP-XF-ALIGN / SP-XF-BURN
+    # fly (1 or 2, 0 = none yet); xfer_streak: consecutive aligned frames. Per burn: the
+    # UT and semi-major axis it started at, the UT it crossed half its change, the UT it
+    # cut. Burn 1's midpoint and length, the settled phasing-orbit SMA, burn 2's
+    # scheduled start and the warp target are gate lines (MACHINE_DIFF_FIELDS).
+    xfer_burn: int = 0
+    xfer_streak: int = 0
+    xfer_burn_start_ut: float = float("nan")
+    xfer_burn_start_sma: float = float("nan")
+    xfer_burn_mid_ut: float = float("nan")
+    xfer_burn1_mid_ut: float = float("nan")
+    xfer_burn1_seconds: float = float("nan")
+    xfer_coast_sma: float = float("nan")
+    xfer_burn2_start_ut: float = float("nan")
+    xfer_warp_target_ut: float = float("nan")
+    xfer_warp_issues: int = 0
+    xfer_warp_last_issue_ut: float = float("nan")
+    xfer_warp_cancelled: bool = False
+    # SP-XF-MEET: the (ut, distance) samples, and what the fire read: the predicted
+    # closest-approach UT and distance, the tug's radius and the SMA shift asked.
+    xfer_samples: Tuple[Tuple[float, float], ...] = ()
+    xfer_meet_ut: float = float("nan")
+    xfer_meet_dmin: float = float("nan")
+    xfer_tug_radius: float = float("nan")
+    xfer_shift_dsma: float = float("nan")
+    # Evidence: both burns reached their SMA; the seam shifted the second station.
+    xfer_burned: bool = False
+    station_shifted: bool = False
+
+
+def spair_initial_state(params: SPairParams) -> SPairState:
+    return SPairState(params=params, inner=bdock_initial_state(params.bdock))
+
+
+def _spair_enter(state: SPairState, new_phase: str, ut: float, **fields_) -> SPairState:
+    entry = ut if _is_finite(ut) else state.phase_entry_ut
+    return replace(state, phase=new_phase, phase_entry_ut=entry,
+                   phases_reached=state.phases_reached + (new_phase,),
+                   done=(new_phase == SPAIR_TERMINAL), **fields_)
+
+
+def _spair_elapsed(state: SPairState, snapshot: TelemetrySnapshot) -> float:
+    if not _is_finite(snapshot.ut) or not _is_finite(state.phase_entry_ut):
+        return 0.0
+    return snapshot.ut - state.phase_entry_ut
+
+
+def _spair_flake(state: SPairState, reason: str) -> SPairState:
+    return replace(state, verdict=MISSION_FLAKE, flake_phase=state.phase,
+                   flake_reason="phase %s (leg %d): %s" % (state.phase, state.leg, reason),
+                   done=True)
+
+
+def spair_transfer_action(params: SPairParams) -> Action:
+    """The SP-SEAM transfer: PartAction button=transfer into the tug's tank."""
+    args = [("button", "transfer"), ("part", params.transfer_part)]
+    if params.transfer_part_pid:
+        args.append(("partPid", params.transfer_part_pid))
+    args.append(("resource", params.transfer_resource))
+    return Action(ACTION_PARSEK_SEAM_COMMAND, seam_verb="PartAction",
+                  seam_args=tuple(args), seam_tag=SPAIR_TAG_TRANSFER)
+
+
+def spair_undock_action(tag: str = SPAIR_TAG_UNDOCK) -> Action:
+    """The SP-SEAM undock: PartAction button=undock on the active (docked) vessel's one
+    docked port pair."""
+    return Action(ACTION_PARSEK_SEAM_COMMAND, seam_verb="PartAction",
+                  seam_args=(("button", "undock"),), seam_tag=tag)
+
+
+def spair_second_transfer_action(params: SPairParams) -> Action:
+    """Leg 2's SP-SEAM transfer (redock_second): PartAction button=transfer filling
+    second_transfer_part at the second station's first dock."""
+    args = [("button", "transfer"), ("part", params.second_transfer_part)]
+    if params.second_transfer_part_pid:
+        args.append(("partPid", params.second_transfer_part_pid))
+    args.append(("resource", params.second_transfer_resource))
+    return Action(ACTION_PARSEK_SEAM_COMMAND, seam_verb="PartAction",
+                  seam_args=tuple(args), seam_tag=SPAIR_TAG_TRANSFER_2)
+
+
+def _spair_target(name: str) -> List[Action]:
+    return [Action(ACTION_SET_SAS), Action(ACTION_SET_RCS, value=1.0),
+            Action(ACTION_CONTROL_FROM_DOCKING_PORT),
+            Action(ACTION_TARGET_NEAREST_NAMED_VESSEL, text=name)]
+
+
+def _spair_dock_handoff(state: SPairState, snapshot: TelemetrySnapshot,
+                        name: str) -> Tuple[SPairState, List[Action]]:
+    """SP-TARGET1 / SP-TARGET2: REDOCK's hand-off verbatim (port target now, the AP
+    enable deferred a poll), from a FRESH B-DOCK state so leg 2 carries nothing of
+    leg 1's DOCK."""
+    p = state.params
+    if snapshot.target_set and _is_finite(snapshot.target_distance):
+        inner = _bdock_enter(
+            replace(bdock_initial_state(p.bdock), dock_enable_pending=True), BDOCK_DOCK,
+            snapshot.ut, dock_last_progress_ut=snapshot.ut,
+            dock_entry_docked=(snapshot.docking_state == DOCKING_STATE_DOCKED))
+        st = _spair_enter(state, BDOCK_DOCK, snapshot.ut, inner=inner)
+        return st, [Action(ACTION_SET_SAS), Action(ACTION_SET_RCS, value=1.0),
+                    Action(ACTION_SET_TARGET_DOCKING_PORT)]
+    if _spair_elapsed(state, snapshot) > p.target_timeout:
+        return _spair_flake(state, (
+            "no dock target %r acquired (target_set=%s target_distance=%s)"
+            % (name, snapshot.target_set, _obs_fmt(snapshot.target_distance)))), []
+    return state, []
+
+
+def _spair_seam_start(state: SPairState, ut: float) -> Tuple[SPairState, List[Action]]:
+    p = state.params
+    if p.transfer_part:
+        return (_spair_enter(state, SPAIR_SEAM, ut, seam_tag=SPAIR_TAG_TRANSFER),
+                [spair_transfer_action(p)])
+    return (_spair_enter(state, SPAIR_SEAM, ut, seam_tag=SPAIR_TAG_UNDOCK),
+            [spair_undock_action()])
+
+
+def _spair_second_seam_start(state: SPairState, ut: float) -> Tuple[SPairState, List[Action]]:
+    p = state.params
+    if p.second_transfer_part:
+        return (_spair_enter(state, SPAIR_SEAM, ut, seam_tag=SPAIR_TAG_TRANSFER_2),
+                [spair_second_transfer_action(p)])
+    return (_spair_enter(state, SPAIR_SEAM, ut, seam_tag=SPAIR_TAG_UNDOCK_2),
+            [spair_undock_action(SPAIR_TAG_UNDOCK_2)])
+
+
+def _spair_calm(snapshot: TelemetrySnapshot, p: SPairParams) -> bool:
+    """The active vessel reads under steady_max_angv (an unread NaN is never calm)."""
+    a = snapshot.angular_velocity
+    return _is_finite(a) and a <= p.steady_max_angv
+
+
+def _spair_switch_to_tug(state: SPairState,
+                         snapshot: TelemetrySnapshot) -> List[Action]:
+    """SP-SWITCH's entry action: none when the tug is already the active vessel."""
+    if str(snapshot.vessel_name or "") == state.params.craft_name:
+        return []
+    return [Action(ACTION_SWITCH_TO_NEAREST_NAMED_VESSEL, text=state.params.craft_name)]
+
+
+def _spair_to_target(state: SPairState, ut: float) -> Tuple[SPairState, List[Action]]:
+    """After the coast (and, with stabilize, the calm read): leg 2's target, or with
+    the re-dock leg 3's (the second station again)."""
+    p = state.params
+    if state.leg >= 2:
+        return (_spair_enter(state, SPAIR_TARGET3, ut, leg=3),
+                _spair_target(p.second_target_name))
+    return (_spair_enter(state, SPAIR_TARGET2, ut, leg=2),
+            _spair_target(p.second_target_name))
+
+
+def _spair_backoff_actions(p: SPairParams) -> List[Action]:
+    """SP-BACKOFF's entry: control from the port, RCS on, translate backward. With
+    stabilize SAS is asked again, so the off-axis RCS push cannot spin the tug up."""
+    actions = [Action(ACTION_CONTROL_FROM_DOCKING_PORT)]
+    if p.stabilize:
+        actions.append(Action(ACTION_SET_SAS))
+    actions += [Action(ACTION_SET_RCS, value=1.0),
+                Action(ACTION_SET_TRANSLATION,
+                       translation=(0.0, -abs(p.backoff_translation), 0.0))]
+    return actions
+
+
+# --- The phasing transfer's pure orbit helpers (phasing only). Two-body, metres and
+# seconds; every one returns NaN (or None) on an input it cannot use, never raises.
+
+def spair_orbit_period(sma: float, mu: float) -> float:
+    """The period of an orbit of semi-major axis ``sma`` around a body of gravitational
+    parameter ``mu``; NaN unless both are finite and positive."""
+    if not (_is_finite(sma) and _is_finite(mu)) or sma <= 0.0 or mu <= 0.0:
+        return float("nan")
+    return 2.0 * math.pi * math.sqrt(sma ** 3 / mu)
+
+
+def spair_snapshot_sma(snapshot: TelemetrySnapshot, body_radius: float) -> float:
+    """The active vessel's semi-major axis from the apoapsis and periapsis ALTITUDES the
+    snapshot carries: body_radius + (apoapsis + periapsis) / 2. NaN unless both read
+    finite and above the surface (the snapshot's 0.0 defaults read as unread)."""
+    apo, peri = snapshot.apoapsis, snapshot.periapsis
+    if not (_is_finite(apo) and _is_finite(peri) and _is_finite(body_radius)):
+        return float("nan")
+    if apo <= 0.0 or peri <= 0.0:
+        return float("nan")
+    return body_radius + 0.5 * (apo + peri)
+
+
+def spair_orbit_radius(sma: float, ecc: float, time_to_periapsis: float,
+                       mu: float) -> float:
+    """The orbital radius now, from the semi-major axis, the eccentricity and the seconds
+    to the next periapsis: mean anomaly M = 2 pi - n * time_to_periapsis, Kepler's
+    equation for E, r = a (1 - e cos E). NaN on an unusable input (not elliptic, an
+    unread clock)."""
+    if not (_is_finite(sma) and _is_finite(ecc) and _is_finite(time_to_periapsis)
+            and _is_finite(mu)) or sma <= 0.0 or mu <= 0.0 or not (0.0 <= ecc < 1.0):
+        return float("nan")
+    n = math.sqrt(mu / sma ** 3)
+    m = (2.0 * math.pi - n * time_to_periapsis) % (2.0 * math.pi)
+    e_anom = m if ecc < 0.8 else math.pi
+    for _ in range(50):
+        step = (e_anom - ecc * math.sin(e_anom) - m) / (1.0 - ecc * math.cos(e_anom))
+        e_anom -= step
+        if abs(step) < 1e-13:
+            break
+    return sma * (1.0 - ecc * math.cos(e_anom))
+
+
+def spair_conjunction_fit(samples) -> "Optional[Tuple[float, float]]":
+    """The closest approach (ut, distance) predicted from three (ut, distance) samples:
+    for straight-line relative motion the squared distance is exactly quadratic in time,
+    d^2 = A t^2 + B t + C, so the vertex is t0 = -B / 2A and d_min^2 = C - B^2 / 4A.
+    The first, middle and last sample are fitted (times taken relative to the first).
+    None unless there are three samples at distinct UTs and the parabola opens upward."""
+    pts = [(float(t), float(d)) for t, d in (samples or ())
+           if _is_finite(t) and _is_finite(d)]
+    if len(pts) < 3:
+        return None
+    (t1, d1), (t2, d2), (t3, d3) = pts[0], pts[len(pts) // 2], pts[-1]
+    x2, x3 = t2 - t1, t3 - t1
+    if x2 <= 0.0 or x3 <= x2:
+        return None
+    y1, y2, y3 = d1 * d1, d2 * d2, d3 * d3
+    # Divided differences: y = y1 + b x + a x (x - x2) with x = t - t1.
+    s12 = (y2 - y1) / x2
+    s23 = (y3 - y2) / (x3 - x2)
+    a = (s23 - s12) / x3
+    if not a > 0.0:
+        return None
+    b = s12 - a * x2
+    x0 = -b / (2.0 * a)
+    dmin2 = y1 + b * x0 + a * x0 * x0
+    return t1 + x0, math.sqrt(max(dmin2, 0.0))
+
+
+def spair_shift_dsma(station_sma: float, tug_radius: float, separation: float,
+                     radial_offset: float) -> float:
+    """The semi-major-axis change that moves a station at ``separation`` metres radially
+    above the tug down to ``radial_offset`` metres above it. The seam's shift keeps the
+    eccentric anomaly, so the station's radius scales with its semi-major axis: the new
+    SMA is station_sma * (tug_radius + radial_offset) / (tug_radius + separation). NaN on
+    an unusable input."""
+    if not all(_is_finite(v) for v in (station_sma, tug_radius, separation, radial_offset)):
+        return float("nan")
+    if station_sma <= 0.0 or tug_radius <= 0.0 or tug_radius + separation <= 0.0:
+        return float("nan")
+    return station_sma * ((tug_radius + radial_offset) / (tug_radius + separation) - 1.0)
+
+
+def spair_burn2_schedule(burn1_mid_ut: float, burn1_seconds: float, coast_sma: float,
+                         laps: float, mu: float, align_lead: float
+                         ) -> "Tuple[float, float]":
+    """Burn 2's (start UT, warp target UT): its middle lies xfer_laps + 0.5 periods of
+    the measured phasing orbit after burn 1's middle (opposite burn 1, so the two burns'
+    changes to the orbit's shape cancel), it starts half burn 1's length before that,
+    and the coast warps to align_lead before the start. (NaN, NaN) on an unusable
+    input."""
+    lap = spair_orbit_period(coast_sma, mu)
+    if not all(_is_finite(v) for v in (burn1_mid_ut, burn1_seconds, lap, laps, align_lead)):
+        return float("nan"), float("nan")
+    start = burn1_mid_ut + (laps + 0.5) * lap - 0.5 * max(burn1_seconds, 0.0)
+    return start, start - align_lead
+
+
+# The phasing coast's rails warp, and the ramp-down a warp can still read on the first
+# frames of burn 2's align. Every other phase is a 1x proximity operation.
+SPAIR_RAILS_WARP_PHASES = frozenset((SPAIR_XF_COAST, SPAIR_XF_ALIGN))
+
+
+def spair_rails_warp_permitted(state) -> bool:
+    """station_pair_dock's per-state ``allow_rails_warp``: rails warp is permitted only in
+    the phasing transfer's coast (and burn 2's align right after it), never with phasing
+    off."""
+    params = getattr(state, "params", None)
+    if params is None or not getattr(params, "phasing", False):
+        return False
+    return getattr(state, "phase", "") in SPAIR_RAILS_WARP_PHASES
+
+
+def spair_shift_action(params: SPairParams, dsma: float) -> Action:
+    """SP-XF-MEET's seam shift: SetVesselOrbit op=shift on the second station."""
+    return Action(ACTION_PARSEK_SEAM_COMMAND, seam_verb="SetVesselOrbit",
+                  seam_args=(("pid", params.station_pid), ("op", "shift"),
+                             ("dSma", "%.1f" % dsma)),
+                  seam_tag=SPAIR_TAG_SHIFT)
+
+
+def _spair_xfer_align_actions() -> List[Action]:
+    """SP-XF-ALIGN's entry: SAS off (stock SAS fights the kRPC AutoPilot), RCS on, the
+    AutoPilot pointing the port axis prograde."""
+    return [Action(ACTION_SET_SAS, value=0.0), Action(ACTION_SET_RCS, value=1.0),
+            Action(ACTION_AP_POINT_PROGRADE)]
+
+
+def _spair_xfer_hold_actions() -> List[Action]:
+    """A burn's cut: no translation, the AutoPilot off, SAS holding."""
+    return [Action(ACTION_SET_TRANSLATION, translation=ZERO_TRANSLATION),
+            Action(ACTION_AP_DISENGAGE), Action(ACTION_SET_SAS)]
+
+
+def _spair_after_coast(state: SPairState, ut: float) -> Tuple[SPairState, List[Action]]:
+    """Leg 1's coast ends: with phasing, the transfer to the second station's orbit
+    (SP-XF-SEP); else the second station's target as before."""
+    p = state.params
+    if p.phasing and state.leg == 1 and not state.xfer_burned:
+        return (_spair_enter(state, SPAIR_XF_SEP, ut),
+                [Action(ACTION_TARGET_NEAREST_NAMED_VESSEL, text=p.first_target_name)])
+    return _spair_to_target(state, ut)
+
+
+def _spair_xfer_target_sma(state: SPairState) -> float:
+    p = state.params
+    return p.xfer_phasing_sma if state.xfer_burn == 1 else p.xfer_arrival_sma
+
+
+def _spair_xfer_decide(state: SPairState,
+                       snapshot: TelemetrySnapshot) -> Tuple[SPairState, List[Action]]:
+    """The SP-XF-* phases (phasing only); see the section comment."""
+    p = state.params
+    ut = snapshot.ut
+
+    if state.phase == SPAIR_XF_SEP:
+        d = snapshot.target_distance
+        if _is_finite(d) and d >= p.xfer_min_separation:
+            return (_spair_enter(state, SPAIR_XF_ALIGN, ut, xfer_burn=1, xfer_streak=0),
+                    _spair_xfer_align_actions())
+        if _spair_elapsed(state, snapshot) > p.xfer_separation_timeout:
+            return _spair_flake(state, (
+                "the tug never drew %.0f m clear of %r (target_distance=%s after %.0f s)"
+                % (p.xfer_min_separation, p.first_target_name, _obs_fmt(d),
+                   p.xfer_separation_timeout))), []
+        return state, []
+
+    if state.phase == SPAIR_XF_ALIGN:
+        err = snapshot.ap_error
+        aligned = _is_finite(err) and abs(err) <= p.xfer_align_error
+        streak = state.xfer_streak + 1 if aligned else 0
+        due = state.xfer_burn != 2 or (_is_finite(ut) and ut >= state.xfer_burn2_start_ut)
+        if streak >= SPAIR_STEADY_FRAMES and due:
+            sma = spair_snapshot_sma(snapshot, p.body_radius)
+            return (_spair_enter(state, SPAIR_XF_BURN, ut, xfer_streak=streak,
+                                 xfer_burn_start_ut=ut, xfer_burn_start_sma=sma,
+                                 xfer_burn_mid_ut=float("nan")),
+                    [Action(ACTION_SET_TRANSLATION,
+                            translation=(0.0, -abs(p.xfer_burn_translation), 0.0))])
+        if state.xfer_burn == 2:
+            late = _is_finite(ut) and ut > state.xfer_burn2_start_ut + p.xfer_burn2_late
+            if late:
+                return _spair_flake(state, (
+                    "burn 2 never aligned by %.1f s past its start ut=%.1f "
+                    "(ap_error=%s deg, limit %.1f)"
+                    % (p.xfer_burn2_late, state.xfer_burn2_start_ut, _obs_fmt(err),
+                       p.xfer_align_error))), []
+        elif _spair_elapsed(state, snapshot) > p.xfer_align_timeout:
+            return _spair_flake(state, (
+                "burn 1 never aligned prograde in %.0f s (ap_error=%s deg, limit %.1f)"
+                % (p.xfer_align_timeout, _obs_fmt(err), p.xfer_align_error))), []
+        return replace(state, xfer_streak=streak), []
+
+    if state.phase == SPAIR_XF_BURN:
+        target = _spair_xfer_target_sma(state)
+        sma = spair_snapshot_sma(snapshot, p.body_radius)
+        if state.xfer_burn == 1:
+            d = snapshot.target_distance
+            if _is_finite(d) and d < p.xfer_guard_distance:
+                return _spair_flake(state, (
+                    "burn 1 brought the tug within %.1f m of %r (guard %.0f m)"
+                    % (d, p.first_target_name, p.xfer_guard_distance))), []
+        if _is_finite(sma) and _is_finite(target) and sma <= target:
+            mid = state.xfer_burn_mid_ut if _is_finite(state.xfer_burn_mid_ut) else ut
+            if state.xfer_burn == 1:
+                seconds = (ut - state.xfer_burn_start_ut
+                           if _is_finite(ut) and _is_finite(state.xfer_burn_start_ut)
+                           else float("nan"))
+                return (_spair_enter(state, SPAIR_XF_COAST, ut, xfer_burn_mid_ut=mid,
+                                     xfer_burn1_mid_ut=mid, xfer_burn1_seconds=seconds),
+                        _spair_xfer_hold_actions()
+                        + [Action(ACTION_TARGET_NEAREST_NAMED_VESSEL,
+                                  text=p.second_target_name)])
+            return (_spair_enter(state, SPAIR_XF_MEET, ut, xfer_burn_mid_ut=mid,
+                                 xfer_burned=True, xfer_samples=()),
+                    _spair_xfer_hold_actions()
+                    + [Action(ACTION_TARGET_NEAREST_NAMED_VESSEL,
+                              text=p.second_target_name)])
+        if _spair_elapsed(state, snapshot) > p.xfer_burn_timeout:
+            return _spair_flake(state, (
+                "burn %d never brought the semi-major axis to %.1f m in %.0f s "
+                "(sma=%s m, started at %s m)"
+                % (state.xfer_burn, target, p.xfer_burn_timeout, _obs_fmt(sma),
+                   _obs_fmt(state.xfer_burn_start_sma)))), \
+                [Action(ACTION_SET_TRANSLATION, translation=ZERO_TRANSLATION)]
+        if (not _is_finite(state.xfer_burn_mid_ut) and _is_finite(sma)
+                and _is_finite(state.xfer_burn_start_sma) and _is_finite(target)
+                and sma <= 0.5 * (state.xfer_burn_start_sma + target)):
+            state = replace(state, xfer_burn_mid_ut=ut)
+        err = snapshot.ap_error
+        if not (_is_finite(err) and abs(err) <= p.xfer_burn_max_ap_error):
+            level = 0.0
+        elif _is_finite(sma) and _is_finite(target) and sma - target <= p.xfer_fine_band:
+            level = abs(p.xfer_fine_translation)
+        else:
+            level = abs(p.xfer_burn_translation)
+        return state, [Action(ACTION_SET_TRANSLATION, translation=(0.0, -level, 0.0))]
+
+    if state.phase == SPAIR_XF_COAST:
+        if not _is_finite(state.xfer_warp_target_ut):
+            if _spair_elapsed(state, snapshot) < p.xfer_settle_seconds:
+                return state, []
+            sma = spair_snapshot_sma(snapshot, p.body_radius)
+            start, warp_to = spair_burn2_schedule(
+                state.xfer_burn1_mid_ut, state.xfer_burn1_seconds, sma, p.xfer_laps,
+                p.body_mu, p.xfer_align_lead)
+            if not (_is_finite(start) and _is_finite(warp_to)):
+                return _spair_flake(state, (
+                    "burn 2 could not be scheduled (sma=%s m, burn 1 mid=%s ut, %s s)"
+                    % (_obs_fmt(sma), _obs_fmt(state.xfer_burn1_mid_ut),
+                       _obs_fmt(state.xfer_burn1_seconds)))), []
+            state = replace(state, xfer_coast_sma=sma, xfer_burn2_start_ut=start,
+                            xfer_warp_target_ut=warp_to)
+        target = state.xfer_warp_target_ut
+        warping = snapshot.warp_mode != WARP_NONE or _is_finite(snapshot.warping_to)
+        if _is_finite(ut) and ut >= target - SPAIR_XF_WARP_ARRIVE_TOLERANCE:
+            if warping:
+                if state.xfer_warp_cancelled:
+                    return state, []
+                return (replace(state, xfer_warp_cancelled=True),
+                        [Action(ACTION_CANCEL_WARP,
+                                text="phasing coast reached (ut=%.1f target=%.1f)"
+                                % (ut, target))])
+            return (_spair_enter(state, SPAIR_XF_ALIGN, ut, xfer_burn=2, xfer_streak=0),
+                    _spair_xfer_align_actions())
+        due = (state.xfer_warp_issues == 0
+               or (state.xfer_warp_issues < SPAIR_XF_WARP_MAX_ISSUES
+                   and _is_finite(state.xfer_warp_last_issue_ut) and _is_finite(ut)
+                   and ut - state.xfer_warp_last_issue_ut >= SPAIR_XF_WARP_REISSUE_SECONDS))
+        if not warping and due:
+            return (replace(state, xfer_warp_issues=state.xfer_warp_issues + 1,
+                            xfer_warp_last_issue_ut=ut),
+                    [Action(ACTION_WARP_TO_UT, float(target),
+                            text=("phasing coast: warp to burn 2's align ut=%.1f (burn 2 "
+                                  "at %.1f, now %.1f, issue %d)"
+                                  % (target, state.xfer_burn2_start_ut, ut,
+                                     state.xfer_warp_issues + 1)))])
+        return state, []
+
+    if state.phase == SPAIR_XF_MEET:
+        d = snapshot.target_distance
+        samples = state.xfer_samples
+        if (_is_finite(ut) and _is_finite(d)
+                and (not samples or ut > samples[-1][0])):
+            samples = (samples + ((float(ut), float(d)),))[-SPAIR_XF_FIT_SAMPLES:]
+            state = replace(state, xfer_samples=samples)
+        fit = None
+        if len(samples) >= 3 and samples[-1][0] - samples[0][0] >= SPAIR_XF_FIT_MIN_SPAN:
+            fit = spair_conjunction_fit(samples)
+        if fit is not None:
+            t0, dmin = fit
+            if ut > t0 + p.meet_late_seconds:
+                return _spair_flake(state, (
+                    "the closest approach to %r passed at ut=%.1f (%.0f m) before the "
+                    "shift fired (now %.1f)" % (p.second_target_name, t0, dmin, ut))), []
+            if ut >= t0 - p.meet_fire_lead:
+                if not (p.meet_min_separation <= dmin <= p.meet_max_separation):
+                    return _spair_flake(state, (
+                        "the closest approach to %r is %.0f m at ut=%.1f, outside "
+                        "[%.0f, %.0f] m" % (p.second_target_name, dmin, t0,
+                                            p.meet_min_separation,
+                                            p.meet_max_separation))), []
+                sma = spair_snapshot_sma(snapshot, p.body_radius)
+                r_tug = spair_orbit_radius(sma, snapshot.eccentricity,
+                                           snapshot.time_to_periapsis, p.body_mu)
+                sep = d if _is_finite(d) else dmin
+                dsma = spair_shift_dsma(p.station_sma, r_tug, sep, p.meet_radial_offset)
+                if not _is_finite(dsma):
+                    return _spair_flake(state, (
+                        "the shift could not be computed (sma=%s ecc=%s "
+                        "timeToPeriapsis=%s radius=%s distance=%s)"
+                        % (_obs_fmt(sma), _obs_fmt(snapshot.eccentricity),
+                           _obs_fmt(snapshot.time_to_periapsis), _obs_fmt(r_tug),
+                           _obs_fmt(d)))), []
+                return (_spair_enter(state, SPAIR_XF_SHIFT, ut, seam_tag=SPAIR_TAG_SHIFT,
+                                     xfer_meet_ut=t0, xfer_meet_dmin=dmin,
+                                     xfer_tug_radius=r_tug, xfer_shift_dsma=dsma),
+                        [spair_shift_action(p, dsma)])
+        if _spair_elapsed(state, snapshot) > p.meet_timeout:
+            return _spair_flake(state, (
+                "no closest approach to %r within %.0f s of burn 2 (target_distance=%s)"
+                % (p.second_target_name, p.meet_timeout, _obs_fmt(d)))), []
+        return state, []
+
+    if state.phase == SPAIR_XF_SHIFT:
+        result = _seam_result(snapshot, SPAIR_TAG_SHIFT)
+        if result in ("ERROR", "TIMEOUT"):
+            return _spair_flake(state, "seam command %s returned %s"
+                                % (SPAIR_TAG_SHIFT, result)), []
+        if result != "OK":
+            if _spair_elapsed(state, snapshot) > p.seam_timeout:
+                return _spair_flake(state, "seam command %s never answered"
+                                    % SPAIR_TAG_SHIFT), []
+            return state, []
+        return _spair_enter(state, SPAIR_XF_SETTLE, ut, seam_tag="",
+                            station_shifted=True), []
+
+    if state.phase == SPAIR_XF_SETTLE:
+        if _spair_elapsed(state, snapshot) < p.xfer_settle_seconds:
+            return state, []
+        return _spair_to_target(state, ut)
+
+    return _spair_flake(state, "unknown phase"), []
+
+
+def spair_decide(state: SPairState,
+                 snapshot: TelemetrySnapshot) -> Tuple[SPairState, List[Action]]:
+    """Advance the STATION-PAIR DOCK machine one frame; return (new_state, actions)."""
+    if state.done:
+        return state, []
+    p = state.params
+
+    if state.phase == SPAIR_START:
+        if not _is_finite(state.phase_entry_ut) and _is_finite(snapshot.ut):
+            state = replace(state, phase_entry_ut=snapshot.ut)
+        if _spair_elapsed(state, snapshot) < p.start_settle_seconds:
+            return state, []
+        return (_spair_enter(state, SPAIR_TARGET1, snapshot.ut),
+                _spair_target(p.first_target_name))
+
+    if state.phase == SPAIR_TARGET1:
+        return _spair_dock_handoff(state, snapshot, p.first_target_name)
+
+    if state.phase == SPAIR_TARGET2:
+        return _spair_dock_handoff(state, snapshot, p.second_target_name)
+
+    if state.phase == SPAIR_TARGET3:
+        return _spair_dock_handoff(state, snapshot, p.second_target_name)
+
+    if state.phase == BDOCK_DOCK:
+        inner, actions = bdock_decide(state.inner, snapshot)
+        if inner.phase == BDOCK_TRANSFER and inner.docked_confirmed:
+            # B-DOCK completed DOCK on a corroborated read; drop its transfer.
+            st = replace(state, inner=inner)
+            if state.leg == 1:
+                return (_spair_enter(st, SPAIR_SETTLE1, snapshot.ut, first_docked=True),
+                        [Action(ACTION_MJ_DISABLE_DOCKING)])
+            if state.leg == 3:
+                return (_spair_enter(st, SPAIR_SETTLE3, snapshot.ut, redocked=True),
+                        [Action(ACTION_MJ_DISABLE_DOCKING)])
+            return (_spair_enter(st, SPAIR_SETTLE2, snapshot.ut, second_docked=True),
+                    [Action(ACTION_MJ_DISABLE_DOCKING)])
+        if inner.done:
+            return replace(state, inner=inner, verdict=inner.verdict,
+                           flake_phase=inner.flake_phase,
+                           flake_reason=inner.flake_reason,
+                           loss_reason=inner.loss_reason, done=True), actions
+        return replace(state, inner=inner), actions
+
+    if state.phase == SPAIR_SETTLE1:
+        if _spair_elapsed(state, snapshot) < p.settle_seconds:
+            return state, []
+        return _spair_seam_start(state, snapshot.ut)
+
+    if state.phase == SPAIR_SEAM:
+        tag = state.seam_tag
+        result = _seam_result(snapshot, tag)
+        if result in ("ERROR", "TIMEOUT"):
+            return _spair_flake(state, "seam command %s returned %s" % (tag, result)), []
+        if result != "OK":
+            if _spair_elapsed(state, snapshot) > p.seam_timeout:
+                return _spair_flake(state, "seam command %s never answered" % tag), []
+            return state, []
+        if tag == SPAIR_TAG_TRANSFER:
+            return (_spair_enter(state, SPAIR_SEAM, snapshot.ut, transferred=True,
+                                 seam_tag=SPAIR_TAG_UNDOCK),
+                    [spair_undock_action()])
+        if tag == SPAIR_TAG_TRANSFER_2:
+            return (_spair_enter(state, SPAIR_SEAM, snapshot.ut, second_transferred=True,
+                                 seam_tag=SPAIR_TAG_UNDOCK_2),
+                    [spair_undock_action(SPAIR_TAG_UNDOCK_2)])
+        # The undock answered OK: stock split the pair inside the call.
+        if tag == SPAIR_TAG_UNDOCK_2:
+            evidence = {"second_undocked": True}
+            station = p.second_target_name
+        else:
+            evidence = {"undocked": True}
+            station = p.first_target_name
+        if p.stabilize:
+            # SP-HOLD reads the active vessel on its own frames (this one may still
+            # show the split settling).
+            return (_spair_enter(state, SPAIR_HOLD, snapshot.ut, seam_tag="",
+                                 hold_name=station, hold_sas_sent=False, steady_streak=0,
+                                 **evidence), [])
+        st = _spair_enter(state, SPAIR_SWITCH, snapshot.ut, seam_tag="", switch_streak=0,
+                          **evidence)
+        return st, _spair_switch_to_tug(st, snapshot)
+
+    if state.phase == SPAIR_HOLD:
+        name = str(snapshot.vessel_name or "")
+        if name == p.craft_name and not state.hold_sas_sent:
+            # The tug kept the active vessel at the undock: no hold, because a switch
+            # to the station and back would add recording segments to the tree.
+            return (_spair_enter(state, SPAIR_SWITCH, snapshot.ut, switch_streak=0,
+                                 holds_skipped=state.holds_skipped + 1), [])
+        if name == state.hold_name:
+            if not state.hold_sas_sent:
+                return (replace(state, hold_sas_sent=True, steady_streak=0,
+                                hold_start_angv=snapshot.angular_velocity),
+                        [Action(ACTION_SET_SAS)])
+            streak = state.steady_streak + 1 if _spair_calm(snapshot, p) else 0
+            if streak >= SPAIR_STEADY_FRAMES:
+                st = _spair_enter(state, SPAIR_SWITCH, snapshot.ut, switch_streak=0,
+                                  steady_streak=streak,
+                                  hold_calm_angv=snapshot.angular_velocity)
+                return st, _spair_switch_to_tug(st, snapshot)
+            state = replace(state, steady_streak=streak)
+        else:
+            state = replace(state, steady_streak=0)
+        if _spair_elapsed(state, snapshot) > p.steady_timeout:
+            return _spair_flake(state, (
+                "%r still turning at %s rad/s %.0f s after the undock (limit %.3f "
+                "rad/s, SAS asked %s, active vessel %r); its spin never died"
+                % (state.hold_name, _obs_fmt(snapshot.angular_velocity),
+                   p.steady_timeout, p.steady_max_angv, state.hold_sas_sent,
+                   snapshot.vessel_name))), []
+        return state, []
+
+    if state.phase == SPAIR_STEADY:
+        calm = (str(snapshot.vessel_name or "") == p.craft_name
+                and _spair_calm(snapshot, p))
+        streak = state.steady_streak + 1 if calm else 0
+        if streak >= SPAIR_STEADY_FRAMES:
+            done = {"steady_streak": streak, "hold_calm_angv": snapshot.angular_velocity}
+            if state.steady_next == SPAIR_STEADY_THEN_BACKOFF:
+                return (_spair_enter(state, SPAIR_BACKOFF, snapshot.ut, **done),
+                        _spair_backoff_actions(p))
+            return _spair_after_coast(replace(state, **done), snapshot.ut)
+        if _spair_elapsed(state, snapshot) > p.steady_timeout:
+            return _spair_flake(state, (
+                "the tug %r still turning at %s rad/s after %.0f s of SAS (limit %.3f "
+                "rad/s, before the %s, active vessel %r); its spin never died"
+                % (p.craft_name, _obs_fmt(snapshot.angular_velocity), p.steady_timeout,
+                   p.steady_max_angv, state.steady_next, snapshot.vessel_name))), []
+        return replace(state, steady_streak=streak), []
+
+    if state.phase == SPAIR_SWITCH:
+        on_it = str(snapshot.vessel_name or "") == p.craft_name
+        streak = state.switch_streak + 1 if on_it else 0
+        if streak >= SPAIR_SWITCH_DEBOUNCE:
+            if p.stabilize:
+                return (_spair_enter(state, SPAIR_STEADY, snapshot.ut, switched=True,
+                                     switch_streak=streak, hold_name=p.craft_name,
+                                     hold_sas_sent=True, steady_streak=0,
+                                     steady_next=SPAIR_STEADY_THEN_BACKOFF,
+                                     hold_start_angv=snapshot.angular_velocity),
+                        [Action(ACTION_CONTROL_FROM_DOCKING_PORT), Action(ACTION_SET_SAS),
+                         Action(ACTION_SET_RCS, value=1.0)])
+            return (_spair_enter(state, SPAIR_BACKOFF, snapshot.ut, switched=True,
+                                 switch_streak=streak),
+                    _spair_backoff_actions(p))
+        if _spair_elapsed(state, snapshot) > p.switch_timeout:
+            return _spair_flake(state, (
+                "the active vessel never read %r after the undock (vessel_name=%r); "
+                "the switch did not take" % (p.craft_name, snapshot.vessel_name))), []
+        return replace(state, switch_streak=streak), []
+
+    if state.phase == SPAIR_BACKOFF:
+        if _spair_elapsed(state, snapshot) < p.backoff_seconds:
+            return state, []
+        return (_spair_enter(state, SPAIR_COAST, snapshot.ut),
+                [Action(ACTION_SET_TRANSLATION, translation=ZERO_TRANSLATION)])
+
+    if state.phase == SPAIR_COAST:
+        if _spair_elapsed(state, snapshot) < p.coast_seconds:
+            return state, []
+        if p.stabilize:
+            return (_spair_enter(state, SPAIR_STEADY, snapshot.ut, hold_name=p.craft_name,
+                                 hold_sas_sent=True, steady_streak=0,
+                                 steady_next=SPAIR_STEADY_THEN_TARGET,
+                                 hold_start_angv=snapshot.angular_velocity),
+                    [Action(ACTION_SET_SAS)])
+        return _spair_after_coast(state, snapshot.ut)
+
+    if state.phase.startswith("SP-XF-"):
+        return _spair_xfer_decide(state, snapshot)
+
+    if state.phase == SPAIR_SETTLE2:
+        if _spair_elapsed(state, snapshot) < p.settle_seconds:
+            return state, []
+        if p.redock_second:
+            return _spair_second_seam_start(state, snapshot.ut)
+        return (_spair_enter(state, SPAIR_TERMINAL, snapshot.ut),
+                [Action(ACTION_SET_TRANSLATION, translation=ZERO_TRANSLATION)])
+
+    if state.phase == SPAIR_SETTLE3:
+        if _spair_elapsed(state, snapshot) < p.settle_seconds:
+            return state, []
+        return (_spair_enter(state, SPAIR_TERMINAL, snapshot.ut),
+                [Action(ACTION_SET_TRANSLATION, translation=ZERO_TRANSLATION)])
+
+    return _spair_flake(state, "unknown phase"), []
+
+
+def evaluate_spair_assertions(frames, params: SPairParams, phases_reached=(),
+                              state=None) -> List[AssertionOutcome]:
+    """STATION-PAIR DOCK driver-validity assertions:
+
+    - ``firstDocked``   leg 1's DOCK completed on B-DOCK's corroborated Docked read.
+    - ``transferred``   (transfer_part set) the seam transfer answered OK.
+    - ``undocked``      the seam undock answered OK.
+    - ``switched``      the active vessel read craft_name after the undock.
+    - ``secondDocked``  leg 2's DOCK completed on a corroborated Docked read.
+
+    With phasing, also:
+
+    - ``transferBurned``  both transfer burns brought the semi-major axis to its target.
+    - ``stationShifted``  the seam shift lowering the second station answered OK.
+
+    With redock_second, also:
+
+    - ``secondTransferred``  (second_transfer_part set) leg 2's seam transfer answered OK.
+    - ``secondUndocked``     leg 2's seam undock answered OK.
+    - ``redocked``           leg 3's DOCK (the second station again) completed on a
+                             corroborated Docked read.
+    """
+    del frames
+    phases = tuple(phases_reached or ())
+    first = bool(getattr(state, "first_docked", False))
+    out = [AssertionOutcome("firstDocked", (SPAIR_SETTLE1 in phases) and first, first,
+                            {"required": SPAIR_SETTLE1})]
+    if params is not None and params.transfer_part:
+        moved = bool(getattr(state, "transferred", False))
+        out.append(AssertionOutcome("transferred", moved, moved, {"required": SPAIR_SEAM}))
+    undocked = bool(getattr(state, "undocked", False))
+    switched = bool(getattr(state, "switched", False))
+    second = bool(getattr(state, "second_docked", False))
+    out += [
+        AssertionOutcome("undocked", (SPAIR_SWITCH in phases) and undocked, undocked,
+                         {"required": SPAIR_SWITCH}),
+        AssertionOutcome("switched", (SPAIR_BACKOFF in phases) and switched, switched,
+                         {"required": SPAIR_BACKOFF}),
+        AssertionOutcome("secondDocked", (SPAIR_SETTLE2 in phases) and second, second,
+                         {"required": SPAIR_SETTLE2}),
+    ]
+    if params is not None and params.phasing:
+        burned = bool(getattr(state, "xfer_burned", False))
+        shifted = bool(getattr(state, "station_shifted", False))
+        out += [
+            AssertionOutcome("transferBurned", (SPAIR_XF_MEET in phases) and burned, burned,
+                             {"required": SPAIR_XF_MEET}),
+            AssertionOutcome("stationShifted", (SPAIR_XF_SETTLE in phases) and shifted,
+                             shifted, {"required": SPAIR_XF_SETTLE}),
+        ]
+    if params is not None and params.redock_second:
+        if params.second_transfer_part:
+            moved2 = bool(getattr(state, "second_transferred", False))
+            out.append(AssertionOutcome("secondTransferred", moved2, moved2,
+                                        {"required": SPAIR_SEAM}))
+        undocked2 = bool(getattr(state, "second_undocked", False))
+        redocked = bool(getattr(state, "redocked", False))
+        out += [
+            AssertionOutcome("secondUndocked", undocked2, undocked2, {"required": SPAIR_SEAM}),
+            AssertionOutcome("redocked", (SPAIR_SETTLE3 in phases) and redocked, redocked,
+                             {"required": SPAIR_SETTLE3}),
+        ]
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -22283,7 +23574,8 @@ def evaluate_b4_assertions(frames, params: B4Params,
                            phases_reached=(), craft_canopy_observed: bool = False,
                            arm_commanded: bool = False,
                            last_chute_state: str = "",
-                           k: int = DEFAULT_DEBOUNCE_K) -> List[AssertionOutcome]:
+                           k: int = DEFAULT_DEBOUNCE_K,
+                           state=None) -> List[AssertionOutcome]:
     """Evaluate the four B4 driver-validity assertions: terminal-focused and
     derivable from the frames + the machine's phase evidence, NEVER
     orbital-precision post-deorbit (the orbit is a waypoint, and the deorbit burn
@@ -22338,7 +23630,31 @@ def evaluate_b4_assertions(frames, params: B4Params,
          "lastChuteState": last_chute_state or "UNREAD",
          "deployAltitude": params.chute_deploy_alt})
 
-    return [orbit, apo, sit, chute]
+    rows = [orbit, apo, sit, chute]
+    # ORBIT-START / LANDING-BODY rows (LAY-1): added only when their opt-in is set,
+    # so every committed lane's row list is unchanged.
+    if params.start_in_orbit:
+        entry_body = str(getattr(state, "start_entry_body", "") or "")
+        entry_sit = str(getattr(state, "start_entry_situation", "") or "")
+        entry_pe = getattr(state, "start_entry_periapsis", float("nan"))
+        started = bool(entry_sit == "ORBITING"
+                       and (not params.start_body or entry_body == params.start_body)
+                       and _is_finite(entry_pe)
+                       and entry_pe >= params.start_min_periapsis)
+        rows.append(AssertionOutcome(
+            "startedInOrbit", started, entry_sit or None,
+            {"body": entry_body or None, "requiredBody": params.start_body or None,
+             "periapsis": entry_pe,
+             "apoapsis": getattr(state, "start_entry_apoapsis", float("nan")),
+             "minPeriapsis": params.start_min_periapsis,
+             "gateFrames": int(getattr(state, "start_gate_frames", 0) or 0)}))
+    if params.landing_body:
+        final_body = frames[-1].body if frames else None
+        rows.append(AssertionOutcome(
+            "landedOnBody",
+            bool(final_body == params.landing_body and sit_met), final_body,
+            {"required": params.landing_body, "finalSituation": final_situation}))
+    return rows
 
 
 def evaluate_b5_assertions(frames, params: B5Params,
@@ -23835,6 +25151,28 @@ MACHINE_DIFF_FIELDS: Tuple[Tuple[str, str], ...] = (
     ("dock_enable_pending", "dockEnablePending"),
     ("dock_enable_reissued", "dockEnableReissued"),
     ("dock_reenabled_after_death", "dockReenabled"),
+    # station_pair_dock's steadying holds (stabilize only; absent elsewhere): the spin
+    # a held vessel read on the frame SAS was asked, and the read that passed the hold.
+    # Two lines per hold, at most six holds per flight.
+    ("hold_start_angv", "holdStartAngV"),
+    ("hold_calm_angv", "holdCalmAngV"),
+    ("holds_skipped", "holdsSkipped"),
+    # station_pair_dock's phasing transfer (phasing only; absent elsewhere): which burn
+    # flies, burn 1's midpoint and length, the settled phasing orbit, burn 2's scheduled
+    # start and the coast's warp target, and what the meet fired on (the predicted
+    # closest approach, the tug's radius, the SMA shift asked). Each changes a few times
+    # per flight.
+    ("xfer_burn", "xferBurn"),
+    ("xfer_burn1_mid_ut", "xferBurn1MidUt"),
+    ("xfer_burn1_seconds", "xferBurn1Seconds"),
+    ("xfer_coast_sma", "xferCoastSma"),
+    ("xfer_burn2_start_ut", "xferBurn2StartUt"),
+    ("xfer_warp_target_ut", "xferWarpTargetUt"),
+    ("xfer_warp_issues", "xferWarpIssues"),
+    ("xfer_meet_ut", "xferMeetUt"),
+    ("xfer_meet_dmin", "xferMeetDmin"),
+    ("xfer_tug_radius", "xferTugRadius"),
+    ("xfer_shift_dsma", "xferShiftDSma"),
     ("transfers_done", "transfersDone"),
     ("current_transfer_started", "transferStarted"),
     ("docked_confirmed", "docked"),
@@ -23928,6 +25266,22 @@ MACHINE_DIFF_FIELDS: Tuple[Tuple[str, str], ...] = (
     # the floor". Sibling counters (aligned_streak, impact_certain_streak) are all here.
     ("canopy_seen_streak", "canopyStreak"),
     ("below_floor_streak", "belowFloorStreak"),
+    # AIR-3's release (the 2026-11-17 re-flights loitered 600 s with nothing in the
+    # log naming the gate that held the release): the gates holding it, a '+'-joined
+    # name list with no spaces (it changes a few times per loiter lap, never per
+    # poll at a steady state), the wings-level roll-out latch and each loiter-point
+    # capture. Only the AIR-3 state carries them.
+    ("release_hold", "releaseHold"),
+    ("release_rollout", "releaseRollout"),
+    ("loiter_captures", "loiterCaptures"),
+    # The submarine dive (psub_dive): every measurement and periodic reading is a
+    # whitespace-free token (psub_format_reading), so each one prints exactly one gate
+    # line, plus the two drop counters. A measurement every settle + measure window
+    # and a reading every logIntervalSeconds bound it to a few lines a minute. Only the
+    # PSUB state carries them.
+    ("psub_reading", "psubReading"),
+    ("floats_dropped", "psubFloatsDropped"),
+    ("ballast_dropped", "psubBallastDropped"),
 )
 
 _MACHINE_FIELD_ABSENT = object()
@@ -24177,6 +25531,15 @@ def format_snapshot_compact(snapshot: TelemetrySnapshot) -> str:
             else (" hspd=%s" % _obs_fmt(snapshot.horizontal_speed)))
     pitch = ("" if not _is_finite(snapshot.surface_pitch)
              else (" pitch=%s" % _obs_fmt(snapshot.surface_pitch)))
+    # ``roll=`` / ``hdg=`` / ``vspd=`` / ``lon=`` ride the ring ONLY when the opt-in
+    # aircraft channel read a roll (the AIR lanes): AIR-3's release gates read them
+    # and its 2026-11-17 re-flights stalled on the roll gate with no ring line
+    # showing the roll.
+    aircraft = ("" if not _is_finite(snapshot.roll)
+                else (" roll=%s hdg=%s vspd=%s lon=%s"
+                      % (_obs_fmt(snapshot.roll), _obs_fmt(snapshot.heading),
+                         _obs_fmt(snapshot.vertical_speed),
+                         _obs_fmt(snapshot.longitude))))
     # ``sciData=`` / ``rec=`` / ``funds=`` / ``sci=`` ride the ring ONLY when the
     # opt-in career channel was actually read (science_bench_recover), so every
     # other mission's line is unchanged. Same rationale as ttPe and landAP: this
@@ -24208,8 +25571,8 @@ def format_snapshot_compact(snapshot: TelemetrySnapshot) -> str:
                snapshot.docking_ap_status or "?", snapshot.warp_mode,
                _obs_fmt(snapshot.warp_rate), snapshot.situation or "?",
                " LOST" if snapshot.vessel_lost else ""))
-    return (line + crew + node_exec + tt_pe + land_ap + hspd + pitch + sci_data
-            + recoverable + pools)
+    return (line + crew + node_exec + tt_pe + land_ap + hspd + pitch + aircraft
+            + sci_data + recoverable + pools)
 
 
 # ---------------------------------------------------------------------------
@@ -24511,6 +25874,18 @@ class Gs1Params:
     # 0.0 = exact compare; the params builder defaults it to
     # HOP_FROZEN_TOLERANCE_ABS (see that constant for the gated-phase argument).
     frozen_tolerance_abs: float = 0.0
+    # THE PITCH-OVER (spec keys ascentPitchDeg / ascentHeadingDeg, MRW-8). None = the
+    # vertical hop every other GS-1 lane flies, byte for byte (no autopilot action is
+    # emitted; `Gs1PitchOverTests` replays a flight with the key absent). Set, the
+    # first decision also engages kRPC's native autopilot at this surface pitch and
+    # heading for the burn, and the throttle cut releases it, so the stack carries a
+    # horizontal speed into the coast and both stages come down a few hundred metres
+    # downrange of the pad instead of on it: outside Parsek's 50 m KSC pad exclusion
+    # circle (`SpawnCollisionDetector.DefaultKscExclusionRadiusMeters`), where a
+    # landed end turns real instead of being retired, and well inside the ~2.25 km
+    # physics bubble. COMMANDED ONLY: no row reads it.
+    ascent_pitch_deg: Optional[float] = None
+    ascent_heading_deg: float = 90.0
 
 
 def gs1_params_from_dict(params: Dict) -> Gs1Params:
@@ -24539,6 +25914,9 @@ def gs1_params_from_dict(params: Dict) -> Gs1Params:
         frozen_sample_limit=int(params.get("frozenTelemetrySamples", 10)),
         frozen_tolerance_abs=float(params.get("frozenToleranceAbs",
                                               HOP_FROZEN_TOLERANCE_ABS)),
+        ascent_pitch_deg=(float(params["ascentPitchDeg"])
+                          if params.get("ascentPitchDeg") is not None else None),
+        ascent_heading_deg=float(params.get("ascentHeadingDeg", 90.0)),
     )
 
 
@@ -24920,6 +26298,12 @@ def gs1_decide(state: Gs1State, snapshot: TelemetrySnapshot) -> Tuple[Gs1State, 
         # reading is allowed to mean "destroyed".
         actions = [Action(ACTION_SET_THROTTLE, state.params.throttle),
                    Action(ACTION_ACTIVATE_STAGE)]
+        # The opt-in pitch-over: the autopilot holds the burn's attitude from the
+        # first frame (before the ignition, so the stack never climbs vertical first).
+        if state.params.ascent_pitch_deg is not None:
+            actions.insert(0, Action(ACTION_AP_SET_PITCH_HEADING,
+                                     pitch_heading=(float(state.params.ascent_pitch_deg),
+                                                    float(state.params.ascent_heading_deg))))
         if state.params.sibling_vessel_name:
             actions.insert(0, Action(ACTION_SET_SIBLING_WATCH,
                                      text=state.params.sibling_vessel_name))
@@ -24934,8 +26318,12 @@ def gs1_decide(state: Gs1State, snapshot: TelemetrySnapshot) -> Tuple[Gs1State, 
             # later: stageSettleFrames is what stands between the throttle cut and
             # the decoupler, and firing one while the lower stage is still pushing
             # drives the spent booster INTO the upper stage.
-            return (_gs1_enter(state, GS1_STAGE, snapshot.ut, peak),
-                    [Action(ACTION_CUT_THROTTLE, 0.0)])
+            cut = [Action(ACTION_CUT_THROTTLE, 0.0)]
+            # The pitch-over's autopilot is released with the cut: the separation and
+            # the coast fly unsteered, as on the vertical hop.
+            if state.params.ascent_pitch_deg is not None:
+                cut.append(Action(ACTION_AP_DISENGAGE))
+            return (_gs1_enter(state, GS1_STAGE, snapshot.ut, peak), cut)
         return _gs1_stay_or_flake(state, snapshot, peak), []
 
     if state.phase == GS1_STAGE:
@@ -27923,9 +29311,19 @@ KXRW_SWEEP_STEP_ACTIONS: Dict[str, Action] = {
     # ISRU / drills. ConverterActivated / ConverterDeactivated.
     "converters-on":    Action(ACTION_SET_CONVERTERS, value=1.0),
     "converters-off":   Action(ACTION_SET_CONVERTERS, value=0.0),
-    # RCS. RCSActivated / RCSStopped (the THROTTLE member needs live translation
-    # input, which no sweep step commands - see the D7 note in the GS-6 spec).
+    # RCS. The recorder books RCS FIRING, not the toggle: RCSActivated after 8
+    # consecutive firing frames (toggle on AND a thruster producing force),
+    # RCSStopped at once on toggle-off or after 25 quiet frames with the toggle
+    # still on. So `rcs-on` alone records NOTHING; a run needs translation input.
+    # `rcs-translate` holds forward (fore/aft, the H/N keys) translation at 0.5,
+    # which fires the axial nozzle of every radial 4-way block and adds a few m/s
+    # along the stack's own axis (no net torque on a symmetric ring of blocks);
+    # `rcs-translate-stop` zeroes all three axes. Write them as a pair between
+    # `rcs-on` and `rcs-off`, each one settle window apart: the window (seconds of
+    # wall time) covers both the 8-frame start and the 25-frame quiet stop.
     "rcs-on":           Action(ACTION_SET_RCS, value=1.0),
+    "rcs-translate":    Action(ACTION_SET_TRANSLATION, translation=(0.0, 0.5, 0.0)),
+    "rcs-translate-stop": Action(ACTION_SET_TRANSLATION, translation=ZERO_TRANSLATION),
     "rcs-off":          Action(ACTION_SET_RCS, value=0.0),
     # Chutes. arm -> deploy -> cut is the full two-phase-plus-cut sequence, and
     # `chutes-cut` is the only route any committed lane has to D7 `chute-cut`.
@@ -28174,6 +29572,37 @@ def kxrw_last_pair_hold_applies(params: "KxrwParams") -> bool:
             and hold == hold and hold > 0.0)
 
 
+def kxrw_upper_burn_step(state: "KxrwState", snapshot: TelemetrySnapshot,
+                         burn_seconds: float) -> Tuple["KxrwState", List[Action]]:
+    """One frame of the ASR-1 upper-stage burn inside COAST-EXIT. Stamps the start
+    on the first finite UT (an unreadable click frame delays the cut rather than
+    skipping the burn; `flightMaxSeconds` bounds a clock that never reads), keeps the
+    peak available thrust and throttle readback, and on the frame the burn has run
+    `burn_seconds` of game time cuts the throttle and releases the autopilot."""
+    st = state
+    if not _is_finite(st.upper_burn_start_ut) and _is_finite(snapshot.ut):
+        st = replace(st, upper_burn_start_ut=snapshot.ut)
+    thrust = getattr(snapshot, "available_thrust", float("nan"))
+    if _is_finite(thrust) and (not _is_finite(st.upper_burn_peak_thrust)
+                               or thrust > st.upper_burn_peak_thrust):
+        st = replace(st, upper_burn_peak_thrust=thrust)
+    throttle = getattr(snapshot, "throttle", float("nan"))
+    if _is_finite(throttle) and (not _is_finite(st.upper_burn_peak_throttle)
+                                 or throttle > st.upper_burn_peak_throttle):
+        st = replace(st, upper_burn_peak_throttle=throttle)
+    if (_is_finite(snapshot.ut) and _is_finite(st.upper_burn_start_ut)
+            and snapshot.ut - st.upper_burn_start_ut >= burn_seconds):
+        return (replace(st, upper_burn_done=True, upper_burn_end_ut=snapshot.ut),
+                [Action(ACTION_CUT_THROTTLE, 0.0), Action(ACTION_AP_DISENGAGE)])
+    return st, []
+
+
+# The ASR-1 row's floors: an engine the stage click lit reports kN of available
+# thrust (the Poodle ~250 kN), and a throttle that went up reads near 1.
+KXRW_UPPER_BURN_MIN_THRUST_N = 1000.0
+KXRW_UPPER_BURN_MIN_THROTTLE = 0.5
+
+
 def kxrw_coast_exit_gate_met(altitude: float, situation: str,
                              min_altitude: float,
                              accepted: Tuple[str, ...]) -> bool:
@@ -28332,6 +29761,15 @@ class KxrwParams:
     # got there - a core discarded too low, an ascent that under-performed - which
     # is a MISSION give-up rather than a Parsek finding, and it says so by name.
     coast_exit_frames: int = 600
+    # THE UPPER-STAGE BURN (ASR-1 / ASR-5; opt-in, 0 = off). Game seconds the top
+    # stack burns its Poodle at full throttle, pointed prograde, at the START of
+    # COAST-EXIT, before the gate is read. Its only job is DISTANCE: without it the
+    # discarded core and the unpowered stack ride one ballistic arc a few metres
+    # apart, so the probe-cored core never leaves the physics bubble. A 10 s burn
+    # (~170 m/s on the ~14.5 t stack) carries the stack past the 2.25 km load range
+    # within seconds of the cut while the arc stays SUB_ORBITAL. 0 keeps COAST-EXIT
+    # byte-identical to RF-9's (nothing staged, nothing throttled).
+    coast_exit_upper_burn_seconds: float = 0.0
 
     # --- the IMPACT PROFILE (opt-in; see the section header) ----------------
     # FALSE is the default and it is load-bearing exactly as `part_sweep_steps`'
@@ -28536,6 +29974,8 @@ def kxrw_params_from_dict(params: Dict) -> KxrwParams:
             str(x) for x in params.get("coastExitSituations", ("SUB_ORBITAL",))),
         coast_exit_debounce_frames=int(params.get("coastExitDebounceFrames", 2)),
         coast_exit_frames=int(params.get("coastExitFrames", 600)),
+        coast_exit_upper_burn_seconds=float(
+            params.get("coastExitUpperBurnSeconds", 0.0)),
         # `bool(...)` rather than a bare read: hlib's schema check already rejects
         # a non-bool at ADMIT, and this is the machine's own fail-safe for a params
         # dict that reached it unvalidated (the sweep vocabulary's shape exactly).
@@ -28703,6 +30143,15 @@ class KxrwState:
     coast_exit_ut: float = float("nan")
     coast_exit_altitude: float = float("nan")
     coast_exit_situation: str = ""
+    # The upper-stage burn's evidence (inert unless `coast_exit_upper_burn_seconds`
+    # > 0): when it started and ended (game time), the peak AVAILABLE thrust seen
+    # during it (an engine the stage click lit) and the peak throttle readback
+    # (the throttle really went up). Commanded is not observed: the row reads these.
+    upper_burn_start_ut: float = float("nan")
+    upper_burn_end_ut: float = float("nan")
+    upper_burn_done: bool = False
+    upper_burn_peak_thrust: float = float("nan")
+    upper_burn_peak_throttle: float = float("nan")
 
     # --- the seam bridge ----------------------------------------------------
     tree_probe: int = 0
@@ -29615,6 +31064,14 @@ def kxrw_decide(state: KxrwState,
             # gate above - reading it here keeps that exclusion in one place rather
             # than making the sweep helper answer a question that is not its own.
             if p.coast_exit_profile:
+                if p.coast_exit_upper_burn_seconds > 0.0:
+                    # ASR-1: light the next stage (istg 1, the Poodle - the core's
+                    # decoupler was istg 2) and burn prograde; COAST-EXIT times it.
+                    return (_kxrw_enter(replace(state, coast_exit_streak=0),
+                                        KXRW_COAST_EXIT, snapshot.ut),
+                            [Action(ACTION_AP_POINT_PROGRADE),
+                             Action(ACTION_ACTIVATE_STAGE),
+                             Action(ACTION_SET_THROTTLE, 1.0)])
                 return (_kxrw_enter(replace(state, coast_exit_streak=0),
                                     KXRW_COAST_EXIT, snapshot.ut),
                         [])
@@ -29660,6 +31117,13 @@ def kxrw_decide(state: KxrwState,
     # waited" is a COMMANDED reading of that; the debounced altitude + situation
     # pair is an OBSERVED one, and B1's inert chute is what commanded readings cost.
     if state.phase == KXRW_COAST_EXIT:
+        if p.coast_exit_upper_burn_seconds > 0.0 and not state.upper_burn_done:
+            burn_state, burn_actions = kxrw_upper_burn_step(
+                state, snapshot, p.coast_exit_upper_burn_seconds)
+            if not burn_state.upper_burn_done:
+                return burn_state, burn_actions
+            # The cut frame reads no gate: the stack is still accelerating on it.
+            return replace(burn_state, coast_exit_streak=0), burn_actions
         in_gate = kxrw_coast_exit_gate_met(
             snapshot.altitude, snapshot.situation,
             p.coast_exit_min_altitude, p.coast_exit_situations)
@@ -31122,6 +32586,28 @@ def evaluate_kxrw_assertions(frames, params: KxrwParams,
                                if _is_finite(getattr(state, "core_discard_ut",
                                                      float("nan"))) else None),
              "frameCap": params.coast_exit_frames})
+        if float(getattr(params, "coast_exit_upper_burn_seconds", 0.0) or 0.0) > 0.0:
+            # ASR-1: the stack really burned away from the core. OBSERVED, not
+            # commanded: an engine lit (available thrust) and the throttle read up.
+            peak_t = getattr(state, "upper_burn_peak_thrust", float("nan"))
+            peak_q = getattr(state, "upper_burn_peak_throttle", float("nan"))
+            burned = bool(getattr(state, "upper_burn_done", False)
+                          and _is_finite(peak_t)
+                          and peak_t >= KXRW_UPPER_BURN_MIN_THRUST_N
+                          and _is_finite(peak_q)
+                          and peak_q >= KXRW_UPPER_BURN_MIN_THROTTLE)
+            start = getattr(state, "upper_burn_start_ut", float("nan"))
+            end = getattr(state, "upper_burn_end_ut", float("nan"))
+            upper = AssertionOutcome(
+                "upperStageBurned", burned,
+                peak_t if _is_finite(peak_t) else None,
+                {"burnSeconds": params.coast_exit_upper_burn_seconds,
+                 "startUT": start if _is_finite(start) else None,
+                 "endUT": end if _is_finite(end) else None,
+                 "peakThrottle": peak_q if _is_finite(peak_q) else None,
+                 "minThrustN": KXRW_UPPER_BURN_MIN_THRUST_N,
+                 "minThrottle": KXRW_UPPER_BURN_MIN_THROTTLE})
+            return [core, boosters, span_row, coast_exit, upper]
         return [core, boosters, span_row, coast_exit]
 
     tree_id = getattr(state, "tree_id", "") or ""
@@ -31912,6 +33398,187 @@ def evaluate_bay1_assertions(frames, params: Bay1Params,
              "baysCloseUT": st.bays_close_ut if st is not None else None,
              "holdFrames": params.bay_hold_frames,
              "phasesReached": list(st.phases_reached) if st is not None else []}),
+    ]
+
+
+# ---------------------------------------------------------------------------
+# QL-17 mid-burst quicksave (mission ql17_rcs_burst_quicksave). Pure.
+# ---------------------------------------------------------------------------
+#
+# The smallest flight that leaves an RCS burst open in a quicksave: on a vessel
+# already in flight (the lane records it before the mission), switch RCS on, hold a
+# translation long enough for the recorder's debounce to write RCSActivated, write
+# the quicksave through the command seam WHILE the translation is still held, then
+# release. The scenario's seam steps own the abandoned future and the F9.
+#
+# NOTHING HERE READS AN RCS EVENT. Whether the recorder wrote the start before the
+# save, and whether the resumed recorder closed it at the cut, are Parsek's facts,
+# read off KSP.log by the scenario's logContracts (mission-vs-Parsek orthogonality).
+
+RCSQ_START = "START"
+RCSQ_BURN = "BURN"
+RCSQ_SAVE = "SAVE"
+RCSQ_RELEASE = "RELEASE"
+RCSQ_DONE = "DONE"
+RCSQ_PHASES: Tuple[str, ...] = (RCSQ_START, RCSQ_BURN, RCSQ_SAVE, RCSQ_RELEASE, RCSQ_DONE)
+RCSQ_TAG_SAVE = "rcsq-save"
+
+
+@dataclass(frozen=True)
+class RcsqParams:
+    # Game seconds before RCS goes on, so the recorder has samples first.
+    start_settle_seconds: float = 2.0
+    # Game seconds the translation is held before the save: well past the
+    # recorder's RCS debounce, so RCSActivated is written before the quicksave.
+    burst_seconds: float = 2.0
+    # (right, forward, up) translation held through the save.
+    translation: Tuple[float, float, float] = (1.0, 0.0, 0.0)
+    # The seam save name (the scenario's later LoadGame names the same file).
+    save_name: str = "quicksave"
+    # Game seconds the save may take to answer before the mission gives up by name.
+    seam_timeout: float = 60.0
+    # Game seconds after the release before DONE.
+    release_seconds: float = 1.0
+
+
+def rcsq_params_from_dict(params: Dict) -> RcsqParams:
+    params = params or {}
+    raw = params.get("translation", [1.0, 0.0, 0.0])
+    try:
+        tr = tuple(max(-1.0, min(1.0, float(c))) for c in raw)
+    except (TypeError, ValueError):
+        tr = (1.0, 0.0, 0.0)
+    if len(tr) != 3:
+        tr = (1.0, 0.0, 0.0)
+    return RcsqParams(
+        start_settle_seconds=float(params.get("startSettleSeconds", 2.0)),
+        burst_seconds=float(params.get("burstSeconds", 2.0)),
+        translation=tr,
+        save_name=str(params.get("saveName", "quicksave") or "quicksave"),
+        seam_timeout=float(params.get("seamTimeoutSeconds", 60.0)),
+        release_seconds=float(params.get("releaseSeconds", 1.0)),
+    )
+
+
+@dataclass(frozen=True)
+class RcsqState:
+    params: RcsqParams
+    phase: str = RCSQ_START
+    phase_entry_ut: float = float("nan")
+    phases_reached: Tuple[str, ...] = (RCSQ_START,)
+    burn_ut: Optional[float] = None
+    save_ut: Optional[float] = None
+    save_result: str = ""
+    release_ut: Optional[float] = None
+    verdict: Optional[str] = None
+    flake_phase: Optional[str] = None
+    flake_reason: Optional[str] = None
+    loss_reason: Optional[str] = None
+    done: bool = False
+
+
+def rcsq_initial_state(params: RcsqParams) -> RcsqState:
+    return RcsqState(params=params)
+
+
+def _rcsq_enter(state: RcsqState, phase: str, ut: float, **changes) -> RcsqState:
+    reached = state.phases_reached
+    if phase not in reached:
+        reached = reached + (phase,)
+    entry = ut if _is_finite(ut) else state.phase_entry_ut
+    return replace(state, phase=phase, phase_entry_ut=entry, phases_reached=reached,
+                   done=(phase == RCSQ_DONE), **changes)
+
+
+def _rcsq_elapsed(state: RcsqState, snapshot: TelemetrySnapshot) -> float:
+    if not _is_finite(snapshot.ut) or not _is_finite(state.phase_entry_ut):
+        return 0.0
+    return snapshot.ut - state.phase_entry_ut
+
+
+def _rcsq_flake(state: RcsqState, reason: str) -> RcsqState:
+    return replace(state, done=True, verdict=MISSION_FLAKE, flake_phase=state.phase,
+                   flake_reason="phase %s: %s" % (state.phase, reason))
+
+
+def rcsq_decide(state: RcsqState,
+                snapshot: TelemetrySnapshot) -> Tuple[RcsqState, List[Action]]:
+    """Advance the QL-17 machine one frame; return (new_state, actions).
+
+    START -> BURN -> SAVE -> RELEASE -> DONE. Every wait is game time. The save is
+    the one gate that reads the game: its own tagged seam answer (OK advances,
+    ERROR / TIMEOUT or no answer within seam_timeout flakes, translation released).
+    A lost vessel is a deterministic failure: nothing here moves it far."""
+    if state.done:
+        return state, []
+    p = state.params
+    stop = Action(ACTION_SET_TRANSLATION, translation=ZERO_TRANSLATION)
+
+    if snapshot.vessel_lost:
+        return replace(state, done=True, verdict=MISSION_ASSERT_FAIL,
+                       loss_reason="vessel-lost in phase %s" % state.phase), [stop]
+
+    if state.phase == RCSQ_START:
+        if not _is_finite(state.phase_entry_ut) and _is_finite(snapshot.ut):
+            state = replace(state, phase_entry_ut=snapshot.ut)
+        if _rcsq_elapsed(state, snapshot) < p.start_settle_seconds:
+            return state, []
+        return (_rcsq_enter(state, RCSQ_BURN, snapshot.ut, burn_ut=snapshot.ut),
+                [Action(ACTION_SET_RCS, value=1.0),
+                 Action(ACTION_SET_TRANSLATION, translation=p.translation)])
+
+    if state.phase == RCSQ_BURN:
+        if _rcsq_elapsed(state, snapshot) < p.burst_seconds:
+            return state, []
+        # The translation stays held: the save is taken mid-burst.
+        return (_rcsq_enter(state, RCSQ_SAVE, snapshot.ut, save_ut=snapshot.ut),
+                [Action(ACTION_PARSEK_SEAM_COMMAND, seam_verb="SaveGame",
+                        seam_args=(("name", p.save_name),), seam_tag=RCSQ_TAG_SAVE)])
+
+    if state.phase == RCSQ_SAVE:
+        result = _seam_result(snapshot, RCSQ_TAG_SAVE)
+        if result == "OK":
+            return (_rcsq_enter(state, RCSQ_RELEASE, snapshot.ut, save_result=result,
+                                release_ut=snapshot.ut), [stop])
+        if result in ("ERROR", "TIMEOUT"):
+            return _rcsq_flake(replace(state, save_result=result),
+                               "SaveGame %s answered %s" % (p.save_name, result)), [stop]
+        if _rcsq_elapsed(state, snapshot) > p.seam_timeout:
+            return _rcsq_flake(state, "SaveGame %s never answered within %.0f s"
+                               % (p.save_name, p.seam_timeout)), [stop]
+        return state, []
+
+    if state.phase == RCSQ_RELEASE:
+        if _rcsq_elapsed(state, snapshot) < p.release_seconds:
+            return state, []
+        return _rcsq_enter(state, RCSQ_DONE, snapshot.ut), []
+
+    return state, []
+
+
+def evaluate_rcsq_assertions(frames, params: RcsqParams,
+                             state: Optional[RcsqState] = None) -> List[AssertionOutcome]:
+    """Machine-carried evidence only; the frames are not read.
+
+    - ``savedMidBurst`` the save answered OK while the translation was held, at
+      least burst_seconds after RCS went on.
+    - ``released``      the translation was released after the save."""
+    del frames
+    st = state
+    burn_ut = st.burn_ut if st is not None else None
+    save_ut = st.save_ut if st is not None else None
+    held = (burn_ut is not None and save_ut is not None
+            and save_ut - burn_ut >= params.burst_seconds)
+    saved = bool(st is not None and st.save_result == "OK" and held)
+    released = bool(st is not None and st.release_ut is not None and st.phase == RCSQ_DONE)
+    return [
+        AssertionOutcome(
+            "savedMidBurst", saved, st.save_result if st is not None else None,
+            {"burnUT": burn_ut, "saveUT": save_ut, "burstSeconds": params.burst_seconds,
+             "saveName": params.save_name}),
+        AssertionOutcome(
+            "released", released, st.release_ut if st is not None else None,
+            {"phasesReached": list(st.phases_reached) if st is not None else []}),
     ]
 
 
@@ -35866,8 +37533,12 @@ SOI1_COAST = "SOI1-COAST"
 SOI1_APPROACH = "SOI1-APPROACH"
 SOI1_STRADDLE = "SOI1-STRADDLE-BURN"
 SOI1_DONE = "SOI1-IN-PARENT"
+# FORMATION opt-in (SOI-2, ``formationStageLeadSeconds`` > 0): instead of the straddle
+# burn, APPROACH drops the lower stack ``formationStageLeadSeconds`` before the exit and
+# the pod coasts through the boundary at 1x beside it (the loaded background wingman).
+SOI1_FORMATION = "SOI1-FORMATION-COAST"
 SOI1_PHASES: Tuple[str, ...] = (SOI1_START, SOI1_ALIGN, SOI1_ESCAPE, SOI1_COAST,
-                                SOI1_APPROACH, SOI1_STRADDLE, SOI1_DONE)
+                                SOI1_APPROACH, SOI1_STRADDLE, SOI1_FORMATION, SOI1_DONE)
 # KSP physics warp factor INDEX -> rate (TimeWarp.physicsWarpRates, stock 1/2/3/4).
 SOI1_PHYSICS_WARP_RATES: Tuple[float, ...] = (1.0, 2.0, 3.0, 4.0)
 # Frames between two native warp issues: the WarpService target reads back on the
@@ -35902,6 +37573,18 @@ class Soi1Params:
     straddle_throttle: float = 0.1
     straddle_timeout_seconds: float = 300.0
     min_observed_burn_lead_seconds: float = 10.0
+    # FORMATION opt-in (SOI-2). 0 = off: the walk is SOI-1's, action for action. > 0:
+    # APPROACH stages once at time_to_soi <= this (the decoupled stack is the background
+    # wingman) and the pod coasts the boundary unpowered at 1x; the straddle burn never
+    # runs. ``formation_max_stage_age_seconds`` bounds the stage-to-crossing time, so the
+    # wingman crosses inside Parsek's 60 s debris recording window
+    # (BackgroundRecorder.DebrisTTLSeconds).
+    formation_stage_lead_seconds: float = 0.0
+    formation_max_stage_age_seconds: float = 50.0
+
+    @property
+    def formation(self) -> bool:
+        return self.formation_stage_lead_seconds > 0.0
 
     @property
     def align_physics_warp_rate(self) -> float:
@@ -35952,6 +37635,10 @@ def soi1_params_from_dict(params: Dict) -> Soi1Params:
                                                   d.straddle_timeout_seconds)),
         min_observed_burn_lead_seconds=float(params.get(
             "minObservedBurnLeadSeconds", d.min_observed_burn_lead_seconds)),
+        formation_stage_lead_seconds=float(params.get(
+            "formationStageLeadSeconds", d.formation_stage_lead_seconds)),
+        formation_max_stage_age_seconds=float(params.get(
+            "formationMaxStageAgeSeconds", d.formation_max_stage_age_seconds)),
     )
 
 
@@ -36012,6 +37699,10 @@ class Soi1State:
     end_ut: float = float("nan")
     end_body: str = ""
     end_liquid_fuel: float = float("nan")
+    # FORMATION (opt-in): the stage that made the wingman, stamped on its frame.
+    formation_stage_ut: float = float("nan")
+    formation_stage_time_to_soi: float = float("nan")
+    formation_stage_warp_rate: float = float("nan")
 
 
 def soi1_initial_state(params: Soi1Params) -> Soi1State:
@@ -36261,6 +37952,19 @@ def soi1_decide(state: Soi1State,
                     _soi1_stop_actions())
         if not soi1_at_1x(snapshot):
             return st, [Action(ACTION_CANCEL_WARP)]
+        if p.formation:
+            if snapshot.time_to_soi <= p.formation_stage_lead_seconds:
+                # Drop the lower stack (the wingman) and coast the boundary beside it.
+                st = replace(st, formation_stage_ut=snapshot.ut,
+                             formation_stage_time_to_soi=snapshot.time_to_soi,
+                             formation_stage_warp_rate=snapshot.warp_rate)
+                return (_soi1_enter(st, SOI1_FORMATION, snapshot.ut),
+                        [Action(ACTION_CUT_THROTTLE, 0.0), Action(ACTION_ACTIVATE_STAGE)])
+            if _soi1_elapsed(st, snapshot) > p.approach_timeout_seconds:
+                return (_soi1_flake(st, "approach exceeded %.0f game s (time_to_soi=%.1f)"
+                                    % (p.approach_timeout_seconds, snapshot.time_to_soi)),
+                        _soi1_stop_actions())
+            return st, []
         if snapshot.time_to_soi <= p.burn_lead_seconds:
             st = replace(st, ignite_ut=snapshot.ut,
                          ignite_time_to_soi=snapshot.time_to_soi,
@@ -36316,6 +38020,43 @@ def soi1_decide(state: Soi1State,
                     _soi1_stop_actions())
         return st, actions
 
+    if state.phase == SOI1_FORMATION:
+        st = replace(state, phase_frames=state.phase_frames + 1)
+        actions = []
+        if not soi1_at_1x(snapshot):
+            st = replace(st, straddle_warp_frames=st.straddle_warp_frames + 1)
+            actions.append(Action(ACTION_CANCEL_WARP))
+        if snapshot.body == p.home_body:
+            st = replace(st, last_home_ut=snapshot.ut,
+                         last_home_throttle=snapshot.throttle,
+                         last_home_thrust=snapshot.available_thrust,
+                         last_home_warp_rate=snapshot.warp_rate)
+        elif snapshot.body == p.parent_body:
+            if not _is_finite(st.cross_ut):
+                st = replace(st, cross_ut=snapshot.ut, cross_throttle=snapshot.throttle,
+                             cross_thrust=snapshot.available_thrust,
+                             cross_warp_mode=snapshot.warp_mode,
+                             cross_warp_rate=snapshot.warp_rate)
+            if (_is_finite(snapshot.ut)
+                    and snapshot.ut - st.cross_ut >= p.burn_trail_seconds):
+                st = replace(st, end_ut=snapshot.ut, end_body=snapshot.body,
+                             end_liquid_fuel=snapshot.liquid_fuel)
+                return (_soi1_enter(st, SOI1_DONE, snapshot.ut),
+                        actions + [Action(ACTION_AP_DISENGAGE)])
+        else:
+            return (_soi1_fail(st, "unexpected body %s during the formation coast"
+                               % (snapshot.body or "<unread>")),
+                    _soi1_stop_actions())
+        if not _is_finite(st.cross_ut) and not _is_finite(snapshot.time_to_soi):
+            return (_soi1_fail(st, "no SOI change on the trajectory after the stage"),
+                    _soi1_stop_actions())
+        if _soi1_elapsed(st, snapshot) > p.straddle_timeout_seconds:
+            return (_soi1_fail(st, "formation coast exceeded %.0f game s without %.0f s "
+                                   "in %s" % (p.straddle_timeout_seconds,
+                                              p.burn_trail_seconds, p.parent_body)),
+                    _soi1_stop_actions())
+        return st, actions
+
     return _soi1_flake(state, "unknown phase %s" % state.phase), []
 
 
@@ -36349,6 +38090,43 @@ def evaluate_soi1_assertions(frames, params: Soi1Params,
                    and _is_finite(lead)
                    and lead >= params.min_observed_burn_lead_seconds)
     in_parent = bool(st.phase == SOI1_DONE and st.end_body == params.parent_body)
+    if params.formation:
+        stage_age = (st.cross_ut - st.formation_stage_ut
+                     if _is_finite(st.cross_ut) and _is_finite(st.formation_stage_ut)
+                     else float("nan"))
+        crossed_row = AssertionOutcome(
+            "crossedInFormationAt1x",
+            bool(_is_finite(stage_age) and 0.0 < stage_age
+                 <= params.formation_max_stage_age_seconds
+                 and _is_finite(st.last_home_ut)
+                 and one_x(st.formation_stage_warp_rate)
+                 and one_x(st.last_home_warp_rate) and one_x(st.cross_warp_rate)
+                 and st.straddle_warp_frames == 0),
+            st.cross_ut,
+            {"stageUT": st.formation_stage_ut,
+             "stageTimeToSoi": st.formation_stage_time_to_soi,
+             "stageWarpRate": st.formation_stage_warp_rate,
+             "stageAgeAtCrossing": stage_age,
+             "maxStageAgeSeconds": params.formation_max_stage_age_seconds,
+             "lastHomeUT": st.last_home_ut, "lastHomeWarpRate": st.last_home_warp_rate,
+             "crossWarpMode": st.cross_warp_mode or None,
+             "crossWarpRate": st.cross_warp_rate,
+             "formationWarpFrames": st.straddle_warp_frames,
+             "warpIssues": st.warp_issues})
+    else:
+        crossed_row = AssertionOutcome(
+            "crossedUnderThrustAt1x", crossed, st.cross_ut,
+            {"igniteUT": st.ignite_ut, "igniteTimeToSoi": st.ignite_time_to_soi,
+             "igniteApError": st.ignite_ap_error, "observedLeadSeconds": lead,
+             "minLeadSeconds": params.min_observed_burn_lead_seconds,
+             "lastHomeUT": st.last_home_ut, "lastHomeThrottle": st.last_home_throttle,
+             "lastHomeThrust": st.last_home_thrust,
+             "lastHomeWarpRate": st.last_home_warp_rate,
+             "crossThrottle": st.cross_throttle, "crossThrust": st.cross_thrust,
+             "crossWarpMode": st.cross_warp_mode or None,
+             "crossWarpRate": st.cross_warp_rate,
+             "straddleWarpFrames": st.straddle_warp_frames,
+             "warpIssues": st.warp_issues})
     return [
         AssertionOutcome(
             "handoffHomePark", handoff, st.start_situation or None,
@@ -36362,19 +38140,7 @@ def evaluate_soi1_assertions(frames, params: Soi1Params,
              "cutUT": st.escape_cut_ut, "cutPeriapsis": st.escape_cut_periapsis,
              "cutTimeToSoi": st.escape_cut_time_to_soi,
              "peakThrust": st.escape_peak_thrust}),
-        AssertionOutcome(
-            "crossedUnderThrustAt1x", crossed, st.cross_ut,
-            {"igniteUT": st.ignite_ut, "igniteTimeToSoi": st.ignite_time_to_soi,
-             "igniteApError": st.ignite_ap_error, "observedLeadSeconds": lead,
-             "minLeadSeconds": params.min_observed_burn_lead_seconds,
-             "lastHomeUT": st.last_home_ut, "lastHomeThrottle": st.last_home_throttle,
-             "lastHomeThrust": st.last_home_thrust,
-             "lastHomeWarpRate": st.last_home_warp_rate,
-             "crossThrottle": st.cross_throttle, "crossThrust": st.cross_thrust,
-             "crossWarpMode": st.cross_warp_mode or None,
-             "crossWarpRate": st.cross_warp_rate,
-             "straddleWarpFrames": st.straddle_warp_frames,
-             "warpIssues": st.warp_issues}),
+        crossed_row,
         AssertionOutcome(
             "endedInParentSoi", in_parent, st.end_body or None,
             {"parentBody": params.parent_body, "endUT": st.end_ut,
@@ -36640,3 +38406,3380 @@ def evaluate_mtour_assertions(frames, params: MtourParams,
          "legExitUts": list(getattr(state, "leg_exit_uts", ()) or ()),
          "finalCommitted": committed}))
     return rows
+
+
+# ---------------------------------------------------------------------------
+# AIR-1 aircraft circuit (mission air1_runway_circuit). Pure.
+# ---------------------------------------------------------------------------
+#
+# THE FLIGHT. Roll a stock plane out onto the Runway, stage it where it stands
+# (brakes on, throttle zero: the engines light and Parsek's first-staging-on-the-pad
+# auto-record trigger starts the recording, exactly as BAY-1 does), release the
+# brakes at full throttle, rotate at a set speed, climb straight out on the runway
+# heading to a turn altitude, then fly a circuit of waypoints climbing to and
+# holding a cruise altitude, and finish with a
+# glide toward a touchdown point, a flare, a touchdown and a stop. The scenario's
+# seam steps then commit the tree.
+#
+# THE GROUND ROLL IS NOT THE AUTOPILOT'S. The first flight (2026-11-16_1955 and its
+# retry _1956_a2, identical) held pitch / heading 090 / roll 0 through the AutoPilot
+# from brake release: the heading wandered LEFT from ~17 m/s (89.7 -> 86.4 at 28.6 m/s
+# -> 79.4 at 36.2 -> 62.2 at 43.4) with the wings level, the plane left the runway's
+# north edge below the rotate speed, hopped, and a one-frame bounce to 10.6 m read as
+# airborne. The AutoPilot drives yaw / pitch / roll; the nose wheel steers from
+# ``wheel_steering``, which it never sets. So the roll now runs with the AutoPilot
+# DISENGAGED (elevator neutral, SAS was already off: sas=0 on every frame), steering
+# the nose wheel from the heading error to the runway heading captured at ARM, with a
+# fail-fast give-up past ``groundHeadingAbortDeg``, and "airborne" needs
+# AIR_AIRBORNE_FRAMES consecutive climbing FLYING frames.
+# The wheel-steering sign is the pinned kRPC client's documented one (+1 steers left);
+# ``groundSteerSign`` can invert it, and the machine flips it once on the roll if the
+# error keeps growing under a corrective command (``air_ground_steer_check``).
+#
+# NOR IS THE ROTATION. The second flight (2026-11-16_2033 and its retry _2034_a2,
+# identical) held the runway perfectly on the nose wheel (heading 090.3 .. 090.5, roll
+# 0.05, 25 -> 46.9 m/s) and then engaged the AutoPilot at the 45 m/s rotate with the
+# wheel released: the pitch rose only 0.44 -> 0.55 -> 0.84 -> 2.5 deg over 1.5 s against
+# an 8 deg target (its pointing error 7.5 -> 10.3 deg, consistent with the AutoPilot's
+# rate-limited ramp), the heading swung 90.5 -> 87.6 -> 81.9 within one second, and the
+# ground guard gave up at 52.3 m/s, 355 m from brake release, still LANDED at 3.2 m. So
+# from the rotate speed the elevator alone raises the nose (``control.pitch`` from the
+# pitch error, ``air_rotate_nose_up``), the nose wheel keeps steering and the ground
+# guard keeps measuring until airborne is SUSTAINED. The elevator sign
+# (``rotatePitchSign``) is self-checked once (``air_rotate_pitch_check``); the third
+# flight confirmed +1.
+#
+# NOR IS THE FLIGHT. The third flight (2026-11-16_2126 and its retry _2128_a2, the two
+# within a degree of each other) took off cleanly on the elevator: centreline held,
+# elevator 0.6 tapering to 0.11, pitch 6-7 deg, lift-off at 64 m/s, three climbing FLYING
+# frames to 16.9 m at 73 m/s with the roll at 0.03 .. 0.08 deg and the heading moving
+# under 0.05 deg the whole time, hands off the ailerons and the rudder with SAS off. The AutoPilot
+# then engaged (pitch 10 / heading 090 / roll 0) and rolled the plane LEFT at once: +0.5 s
+# roll -2, +1.5 s roll -38 heading 072, +2.5 s roll -100 pitch -18, +3.5 s inverted, the
+# vessel lost at UT ~64 from a highest altitude of 38.7 m. kRPC's AutoPilot (its default
+# tuning, with the roll threshold the runner widens to 180) cannot hold this airframe, so
+# AIR-1 no longer engages it ANYWHERE. Every flight phase flies raw inputs off the pitch
+# and roll the telemetry reads (``_air_attitude``): ``control.pitch`` from a pitch-error
+# P-D loop (the rotation's law and sign, ``air_rotate_nose_up``), ``control.roll`` from a
+# bank-error P-D loop (``air_roll_effort``) with its sign self-checked
+# (``air_roll_sign_check``), heading changes by banking toward the target bearing (a
+# coordinated turn, the nose a little higher in the bank), and the rudder left neutral
+# (the hands-off frames above show no yaw motion to damp). SAS stays OFF: the airframe
+# was steady hands-off in roll and yaw, and stock SAS releases an axis while it carries
+# pilot input and re-latches when the input returns to zero, which would fight a
+# continuous loop; the loop's own rate term is the damper.
+#
+# A TAKE-OFF GIVE-UP CONFIRMS ITS THROTTLE CUT. It sends the cut, the brakes and
+# neutral wheel / elevator / ailerons, then re-sends the cut each frame
+# until the telemetry reads it (``_air_abort_confirm``) before naming the flake; the
+# reason carries the readback.
+#
+# THE STEERING. Everything runs at the runner's poll rate (0.5 s wall): a bank target
+# toward the bearing of the next point, a pitch target from a vertical-speed target, and
+# a throttle from an airspeed target, each turned into raw inputs by ``_air_attitude``.
+# Every guidance helper below is a pure function of the snapshot and the params, so a
+# later lane (the two-aircraft collision lane, owner request 2026-11-16) can fly a
+# "toward this position" leg at a point that moves every frame by calling
+# ``air_steer_toward``.
+#
+# THE TWO ROLL SIGNS. The READING's sign is known from the third flight: the roll read
+# -38 while the heading fell 090 -> 072, so a negative roll is a left bank and
+# ``bankSign`` +1 (a positive bank target for a right turn) is right; the machine still
+# flips it once if a turn's heading error GROWS for ``AIR_TURN_CHECK_FRAMES`` frames
+# under a commanded bank (``bank_sign_flipped``). The INPUT's sign (does a positive
+# ``control.roll`` raise the reading?) is unverified offline: ``rollInputSign`` defaults
+# to +1 and ``air_roll_sign_check`` confirms it on a 1.5 deg response in the commanded
+# direction or flips it once on two frames of opposite response (``roll_sign_flipped``).
+#
+# NOTHING HERE READS PARSEK. Whether the recording has Atmospheric sections, a
+# Runway launch site and a Splashed terminal is read off KSP.log and the save by
+# the scenario (mission-vs-Parsek orthogonality).
+
+AIR_ROLLOUT = "ROLLOUT"
+AIR_ARM = "ARM"
+AIR_RECORD_SETTLE = "RECORD-SETTLE"
+AIR_TAKEOFF = "TAKEOFF-ROLL"
+AIR_CLIMB = "CLIMB"
+AIR_CIRCUIT = "CIRCUIT"
+AIR_FINAL = "FINAL"
+AIR_STOP = "STOP"
+AIR_DONE = "DONE"
+AIR_PHASES: Tuple[str, ...] = (AIR_ROLLOUT, AIR_ARM, AIR_RECORD_SETTLE, AIR_TAKEOFF,
+                               AIR_CLIMB, AIR_CIRCUIT, AIR_FINAL, AIR_STOP, AIR_DONE)
+
+AIR_PRELAUNCH_SITUATIONS: Tuple[str, ...] = ("PRE_LAUNCH",)
+AIR_SURFACE_SITUATIONS: Tuple[str, ...] = ("LANDED", "SPLASHED")
+
+# Mean radius of Kerbin (m). The ground distances here are short (tens of km), so a
+# sphere is exact enough for a capture radius and a glide path.
+KERBIN_RADIUS_M = 600000.0
+
+# Fixed tuning that no lane has needed to change. Kept as constants so the schema
+# stays the list of knobs an operator actually turns.
+AIR_AIRBORNE_ALTITUDE = 10.0      # m above the surface, with situation FLYING
+# "Airborne" is SUSTAINED: this many consecutive frames each FLYING, at or above
+# AIR_AIRBORNE_ALTITUDE and climbing at AIR_AIRBORNE_MIN_VS or more. The first flight's
+# bounce read FLYING at 10.6 m (vs +1.1) for one frame between two LANDED frames.
+AIR_AIRBORNE_FRAMES = 3
+AIR_AIRBORNE_MIN_VS = 0.5         # m/s
+AIR_GROUND_SITUATIONS: Tuple[str, ...] = ("PRE_LAUNCH", "LANDED", "SPLASHED")
+# The roll the machine's zero-roll targets assume: a level craft on the runway must READ
+# level before anything is staged. The first flight read 0.04 .. 0.06 deg at ARM and
+# RECORD-SETTLE (the -90 of the very first rollout frame is the craft still being
+# placed, before the two-frame settle gate).
+AIR_GROUND_MAX_ROLL = 10.0
+# Below this ground distance between two frames the track bearing is noise and the
+# bank-sign check falls back to the nose heading.
+AIR_TRACK_MIN_DISTANCE = 5.0      # m
+# Nose-wheel steering on the ground roll: fraction of full lock per deg of heading
+# error (the ``groundSteerGain`` param) plus this much per deg/s of error growth (the
+# damping a 0.5 s outer loop needs), clamped to AIR_GROUND_STEER_MAX either way.
+AIR_GROUND_STEER_DAMPING = 0.05
+AIR_GROUND_STEER_MAX = 0.5
+AIR_WHEEL_STEER_DEADBAND = 0.02
+# The ground steering-sign check: under a corrective command of at least
+# AIR_GROUND_FLIP_MIN_STEER with the error at least AIR_GROUND_FLIP_MIN_ERR, an error
+# that GREW on each of AIR_GROUND_FLIP_FRAMES frames and by AIR_GROUND_FLIP_GROWTH in
+# all flips the sign once; any frame on which it shrank confirms it.
+AIR_GROUND_FLIP_MIN_ERR = 1.5
+AIR_GROUND_FLIP_MIN_STEER = 0.15
+AIR_GROUND_FLIP_FRAMES = 3
+AIR_GROUND_FLIP_GROWTH = 1.5
+# THE ROTATION IS FLOWN ON THE ELEVATOR, NOT THE AUTOPILOT (second flight 2026-11-16_2033
+# and _2034_a2): the AutoPilot engaged at the rotate speed raised the pitch only 0.44 ->
+# 2.5 deg in 1.5 s against an 8 deg target while its yaw swung the heading 90.5 -> 81.9
+# with the nose wheel released, and the ground guard gave up still LANDED. From the
+# rotate speed the machine sets ``control.pitch`` from the pitch error (gain per deg,
+# minus damping per deg/s of pitch rate, clamped) and keeps the nose wheel steering
+# until airborne is sustained; from there ``_air_attitude`` flies on.
+AIR_ROTATE_PITCH_GAIN = 0.08
+AIR_ROTATE_PITCH_DAMPING = 0.04
+AIR_ROTATE_MAX_INPUT = 0.6
+AIR_PITCH_INPUT_DEADBAND = 0.02
+# The elevator sign check: under a nose-up command of at least AIR_ROTATE_FLIP_MIN_INPUT,
+# a pitch that FELL on each of AIR_ROTATE_FLIP_FRAMES frames and by AIR_ROTATE_FLIP_DROP
+# deg in all flips ``rotatePitchSign`` once; a rise of AIR_ROTATE_CONFIRM_RISE deg over
+# the pitch at the rotate confirms it. The roll's own drift was 0.6 -> 0.44 deg over 15 s
+# (about 0.01 deg/s), far under the flip threshold.
+AIR_ROTATE_FLIP_MIN_INPUT = 0.2
+AIR_ROTATE_FLIP_FRAMES = 2
+AIR_ROTATE_FLIP_DROP = 0.3
+AIR_ROTATE_CONFIRM_RISE = 1.0
+# A take-off give-up does not end the mission on the frame that decides it: it keeps
+# sending the throttle cut and the brakes until the telemetry reads the throttle at or
+# under AIR_ABORT_THROTTLE_MAX (the runner's immediate readback after a set reads the
+# previous physics tick: every flight so far read 0.00 right after a 1.00 set and 1.00
+# on the next frame), at most AIR_ABORT_CONFIRM_FRAMES frames, and names the readback.
+AIR_ABORT_THROTTLE_MAX = 0.01
+AIR_ABORT_CONFIRM_FRAMES = 6
+AIR_TAKEOFF_TIMEOUT_SECONDS = 60.0
+AIR_CLIMB_TIMEOUT_SECONDS = 240.0
+AIR_GEAR_UP_ALTITUDE = 60.0
+AIR_ALTITUDE_BAND = 60.0          # the climb is done within this of cruiseAltitude
+AIR_FINAL_TIMEOUT_SECONDS = 420.0
+AIR_FINAL_ALIGN_DEG = 30.0        # the glide starts once the touchdown point is this close to the nose
+AIR_LOW_ALTITUDE = 150.0          # below this the bank is limited to AIR_LOW_MAX_BANK
+AIR_LOW_MAX_BANK = 10.0
+AIR_FLARE_VS = -1.5               # m/s, held below flareAltitude
+AIR_MAX_SINK = 12.0               # m/s, the steepest vertical-speed target
+AIR_MAX_CLIMB_RATE = 8.0          # m/s, the steepest climb target in level flight
+AIR_ALTITUDE_GAIN = 0.1           # (m/s of vertical speed) per m of altitude error
+AIR_AOA_TRIM_DEG = 3.0            # nose above the flight path in level flight
+AIR_PITCH_GAIN = 0.5              # deg of pitch per m/s of vertical-speed error
+AIR_MIN_PITCH = -10.0
+AIR_MAX_PITCH = 15.0
+AIR_THROTTLE_BASE = 0.6
+AIR_THROTTLE_GAIN = 0.05          # per m/s of airspeed error
+AIR_CRUISE_MIN_THROTTLE = 0.1
+AIR_AIRBRAKE_MARGIN = 15.0        # m/s over approachSpeed before the brakes group goes on
+AIR_STALL_GUARD_SPEED = 45.0
+AIR_BANK_GAIN = 1.0               # deg of bank per deg of heading error
+AIR_HEADING_LEAD = 20.0           # largest heading step of AirSteer.heading (informational)
+AIR_TURN_CHECK_FRAMES = 12
+AIR_TURN_CHECK_MIN_ERR = 30.0
+# Above this a wrong-way turn can carry the error through 180 deg, where its
+# magnitude wraps and starts to shrink, which would CONFIRM a wrong sign.
+AIR_TURN_CHECK_MAX_ERR = 120.0
+AIR_TURN_CHECK_GROWTH = 10.0
+AIR_TURN_CHECK_SHRINK = 5.0
+AIR_STOP_DEBOUNCE_FRAMES = 6
+AIR_BOUNCE_FRAMES = 20
+AIR_CHANNEL_FRAMES = 20
+# The throttle is re-sent only when it moved by more than this, so the runner (which
+# logs every action) is not asked for a call per poll.
+AIR_THROTTLE_DEADBAND = 0.05
+# THE FLIGHT IS FLOWN ON RAW INPUTS (third flight 2026-11-16_2126 / _2128_a2: the
+# AutoPilot engaged at 16.9 m rolled the plane inverted within 3.5 s). The pitch loop is
+# the rotation's law (``air_rotate_nose_up``: the gain and damping the rotation flew with
+# no overshoot, pitch 0.5 -> 6.7 deg settling under a tapering 0.6 -> 0.11 elevator), with
+# a lower cap: in flight the airspeed (and so the elevator's authority) only grows.
+AIR_FLIGHT_PITCH_GAIN = 0.08      # elevator per deg of pitch error
+AIR_FLIGHT_PITCH_DAMPING = 0.04   # elevator per deg/s of pitch rate
+AIR_FLIGHT_PITCH_MAX_INPUT = 0.4
+# The bank loop: aileron per deg of bank error, minus per deg/s of roll rate, clamped.
+# Modest on purpose, for a 0.5 s loop over an unmeasured aileron authority: if full
+# aileron rolls the plane at Kr deg/s, one frame moves the bank by 0.5 * Kr * input, and
+# with the rate measured over the previous frame the sampled loop is stable while
+# 0.5 * Kr * AIR_ROLL_GAIN + 2 * Kr * AIR_ROLL_DAMPING < 2, i.e. up to Kr ~ 140 deg/s per
+# unit of aileron (past it the cap holds a bounded limit cycle, never a divergence). The
+# third flight's AutoPilot, which rolled the Mallard at about 36 and then 62 deg/s
+# (-2 -> -38 -> -100 deg on successive seconds), puts full authority near Kr 60; the unit
+# cells simulate Kr 30, 60 and 120. The airframe needs no aileron to stay level (the
+# hands-off frames above held roll under 0.1 deg), so the loop only has to bank and
+# unbank. The input dead band leaves a bank within about 2 deg of its target.
+AIR_ROLL_GAIN = 0.012
+AIR_ROLL_DAMPING = 0.004
+AIR_ROLL_MAX_INPUT = 0.25
+AIR_ROLL_INPUT_DEADBAND = 0.02
+# The straight climb-out holds the runway heading with at most this much bank.
+AIR_CLIMB_MAX_BANK = 5.0
+# A coordinated turn needs more lift: the pitch target rises this many deg per deg of
+# commanded bank (25 deg of bank -> +2.5 deg).
+AIR_TURN_PITCH_PER_BANK = 0.1
+# A rate is measured between two frames at least this far apart in UT and at most
+# AIR_RATE_MAX_DT apart (a longer gap, e.g. a stalled poll, is not a rate).
+AIR_RATE_MIN_DT = 0.05
+AIR_RATE_MAX_DT = 2.0
+# The aileron sign check (``air_roll_sign_check``): under an aileron effort of at least
+# AIR_ROLL_CHECK_MIN_EFFORT in force since the previous frame, a bank that moved
+# AIR_ROLL_CONFIRM_DEG the commanded way since the window opened confirms
+# ``rollInputSign``; a bank that moved the OTHER way on AIR_ROLL_FLIP_FRAMES frames, by
+# AIR_ROLL_FLIP_DEG in all, without its rate turning toward the command (a correct sign
+# first arrests a roll already under way), flips it once.
+AIR_ROLL_CHECK_MIN_EFFORT = 0.05
+AIR_ROLL_CONFIRM_DEG = 1.5
+AIR_ROLL_FLIP_FRAMES = 2
+AIR_ROLL_FLIP_DEG = 1.0
+
+# Defaults for the stock Mallard out of the Runway (BAY-1's craft): A out east over
+# the sea (~6 km past the runway's east end), B north of A, C back west north of the
+# Space Center, then a turn back east and a glide to a touchdown point in the sea
+# east of KSC. At 25 deg of bank and 90 m/s the turn radius is ~1.8 km, so each leg
+# is longer than a turn. Every point is within about 10 km of the KSC, inside the
+# Space Center scene's 25 km ghost cull range. Unverified offline: the coastline
+# (the touchdown point is ~7 km east of the pad; EVA-4 splashed at lat 0.342 lon
+# -74.201, the nearest water a committed lane has proven).
+AIR_DEFAULT_WAYPOINTS = "-0.05,-74.05;0.30,-74.05;0.30,-74.55"
+AIR_DEFAULT_TOUCHDOWN = "0.05,-73.85"
+
+
+def air_wrap_heading(deg: float) -> float:
+    """``deg`` folded into [0, 360)."""
+    out = math.fmod(float(deg), 360.0)
+    if out < 0.0:
+        out += 360.0
+    return 0.0 if out >= 360.0 else out
+
+
+def air_heading_error(current: float, target: float) -> float:
+    """Signed shortest turn from ``current`` to ``target`` heading, degrees, in
+    (-180, 180]: positive = the target lies clockwise (a right turn)."""
+    err = math.fmod(float(target) - float(current), 360.0)
+    if err <= -180.0:
+        err += 360.0
+    elif err > 180.0:
+        err -= 360.0
+    return err
+
+
+def air_ground_distance(lat1: float, lon1: float, lat2: float, lon2: float,
+                        radius: float = KERBIN_RADIUS_M) -> float:
+    """Great-circle distance (m) between two points in degrees (haversine). NaN in,
+    NaN out."""
+    vals = (lat1, lon1, lat2, lon2)
+    if not all(_is_finite(v) for v in vals):
+        return float("nan")
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = p2 - p1
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2.0) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2.0) ** 2
+    return 2.0 * radius * math.asin(min(1.0, math.sqrt(max(0.0, a))))
+
+
+def air_bearing(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Initial compass bearing (deg, 0 = north, 90 = east) from point 1 to point 2.
+    NaN when any input is not finite."""
+    vals = (lat1, lon1, lat2, lon2)
+    if not all(_is_finite(v) for v in vals):
+        return float("nan")
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dl = math.radians(lon2 - lon1)
+    y = math.sin(dl) * math.cos(p2)
+    x = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl)
+    return air_wrap_heading(math.degrees(math.atan2(y, x)))
+
+
+def _air_clamp(x: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, x))
+
+
+def air_parse_point(text: str) -> Optional[Tuple[float, float]]:
+    """``"lat,lon"`` -> (lat, lon), or None when malformed or out of range."""
+    parts = [p.strip() for p in str(text or "").split(",")]
+    if len(parts) != 2:
+        return None
+    try:
+        lat, lon = float(parts[0]), float(parts[1])
+    except ValueError:
+        return None
+    if not (_is_finite(lat) and _is_finite(lon)) or abs(lat) > 90.0 or abs(lon) > 180.0:
+        return None
+    return (lat, lon)
+
+
+def air_parse_points(text: str) -> Optional[Tuple[Tuple[float, float], ...]]:
+    """``"lat,lon;lat,lon;..."`` -> a tuple of points, or None when ANY entry is
+    malformed (a half-parsed circuit would fly a different route than declared). An
+    empty string is an empty circuit, which is legal (straight to the final)."""
+    text = str(text or "").strip()
+    if not text:
+        return ()
+    out = []
+    for chunk in text.split(";"):
+        pt = air_parse_point(chunk)
+        if pt is None:
+            return None
+        out.append(pt)
+    return tuple(out)
+
+
+def air_bank_command(heading_err: float, max_bank: float, bank_sign: float,
+                     gain: float = AIR_BANK_GAIN) -> float:
+    """The roll target for a heading error: proportional, clamped to +/-max_bank,
+    times the bank sign. Zero on a NaN error (wings level is the safe default)."""
+    if not _is_finite(heading_err):
+        return 0.0
+    bank = _air_clamp(gain * heading_err, -abs(max_bank), abs(max_bank))
+    return (1.0 if bank_sign >= 0.0 else -1.0) * bank
+
+
+def air_heading_command(current: float, target: float,
+                        lead: float = AIR_HEADING_LEAD) -> float:
+    """A heading step toward ``target``: at most ``lead`` degrees off the current
+    heading (``AirSteer.heading``; informational since the AutoPilot was retired, the
+    turn itself comes from the bank). An unread current heading hands the target over."""
+    if not _is_finite(target):
+        return current if _is_finite(current) else 0.0
+    if not _is_finite(current):
+        return air_wrap_heading(target)
+    step = _air_clamp(air_heading_error(current, target), -abs(lead), abs(lead))
+    return air_wrap_heading(current + step)
+
+
+def air_vs_target(altitude_target: float, altitude: float,
+                  feed_forward: float = 0.0, gain: float = AIR_ALTITUDE_GAIN,
+                  max_sink: float = AIR_MAX_SINK,
+                  max_climb: float = AIR_MAX_CLIMB_RATE) -> float:
+    """Vertical-speed target (m/s) toward an altitude target, plus a feed-forward
+    (the glide path's own sink rate), clamped. A NaN altitude asks for level flight."""
+    if not (_is_finite(altitude_target) and _is_finite(altitude)):
+        return 0.0
+    return _air_clamp(feed_forward + gain * (altitude_target - altitude),
+                      -abs(max_sink), abs(max_climb))
+
+
+def air_pitch_command(vs_target: float, vertical_speed: float, speed: float,
+                      trim: float = AIR_AOA_TRIM_DEG, gain: float = AIR_PITCH_GAIN,
+                      lo: float = AIR_MIN_PITCH, hi: float = AIR_MAX_PITCH) -> float:
+    """Nose pitch (deg above the horizon) for a vertical-speed target: the flight
+    path angle the target needs at this speed, the angle-of-attack trim, and a
+    proportional correction on the vertical-speed error. Clamped."""
+    fpa = 0.0
+    if _is_finite(speed) and speed > 1.0 and _is_finite(vs_target):
+        fpa = math.degrees(math.asin(_air_clamp(vs_target / speed, -1.0, 1.0)))
+    corr = 0.0
+    if _is_finite(vs_target) and _is_finite(vertical_speed):
+        corr = gain * (vs_target - vertical_speed)
+    return _air_clamp(trim + fpa + corr, lo, hi)
+
+
+def air_throttle_command(speed_target: float, speed: float, lo: float, hi: float = 1.0,
+                         base: float = AIR_THROTTLE_BASE,
+                         gain: float = AIR_THROTTLE_GAIN) -> float:
+    """Throttle for an airspeed target. An unread speed holds ``base``."""
+    if not (_is_finite(speed_target) and _is_finite(speed)):
+        return _air_clamp(base, lo, hi)
+    return _air_clamp(base + gain * (speed_target - speed), lo, hi)
+
+
+def air_glide_altitude(distance: float, glide_deg: float, cap: float) -> float:
+    """Altitude (m) of a straight glide path ``distance`` metres from its touchdown
+    point, capped at ``cap``."""
+    if not _is_finite(distance):
+        return cap
+    return min(cap, max(0.0, distance) * math.tan(math.radians(glide_deg)))
+
+
+def air_ground_steer_command(heading_err: float, err_rate: float, gain: float,
+                             sign: float, damping: float = AIR_GROUND_STEER_DAMPING,
+                             max_steer: float = AIR_GROUND_STEER_MAX) -> float:
+    """The kRPC ``wheel_steering`` value for a ground-roll heading error (deg, positive
+    = the runway heading lies clockwise, a right turn is wanted) and its growth rate
+    (deg/s). kRPC's +1 steers LEFT, so a right turn is a NEGATIVE value at sign +1.
+    Proportional plus damping, clamped; a NaN error steers straight, a NaN rate adds
+    no damping."""
+    if not _is_finite(heading_err):
+        return 0.0
+    rate = err_rate if _is_finite(err_rate) else 0.0
+    turn = _air_clamp(gain * heading_err + damping * rate, -abs(max_steer), abs(max_steer))
+    out = -(1.0 if sign >= 0.0 else -1.0) * turn
+    return 0.0 if out == 0.0 else out
+
+
+def air_rotate_nose_up(target_pitch: float, pitch: float, pitch_rate: float,
+                       gain: float = AIR_ROTATE_PITCH_GAIN,
+                       damping: float = AIR_ROTATE_PITCH_DAMPING,
+                       max_input: float = AIR_ROTATE_MAX_INPUT) -> float:
+    """The nose-up elevator effort (before the sign) that drives ``pitch`` (deg above
+    the horizon) to ``target_pitch``: proportional on the pitch error, minus damping
+    on the pitch rate (deg/s; a rising nose eases off), clamped to +/-max_input. A NaN
+    pitch holds the elevator neutral, a NaN rate adds no damping."""
+    if not (_is_finite(target_pitch) and _is_finite(pitch)):
+        return 0.0
+    rate = pitch_rate if _is_finite(pitch_rate) else 0.0
+    up = _air_clamp(gain * (target_pitch - pitch) - damping * rate,
+                    -abs(max_input), abs(max_input))
+    return 0.0 if up == 0.0 else up
+
+
+def air_pitch_input(nose_up: float, sign: float) -> float:
+    """The kRPC ``control.pitch`` value for a nose-up effort under ``rotatePitchSign``."""
+    out = (1.0 if sign >= 0.0 else -1.0) * float(nose_up)
+    return 0.0 if out == 0.0 else out
+
+
+def air_roll_effort(bank_target: float, roll: float, roll_rate: float,
+                    gain: float = AIR_ROLL_GAIN, damping: float = AIR_ROLL_DAMPING,
+                    max_input: float = AIR_ROLL_MAX_INPUT) -> float:
+    """The aileron effort (before the sign; positive = toward a LARGER roll reading, a
+    right bank) that drives ``roll`` (deg, the surface-frame reading, negative = left
+    wing down) to ``bank_target``: proportional on the bank error, minus damping on the
+    roll rate (deg/s), clamped to +/-max_input. A NaN roll or target holds the ailerons
+    neutral, a NaN rate adds no damping."""
+    if not (_is_finite(bank_target) and _is_finite(roll)):
+        return 0.0
+    rate = roll_rate if _is_finite(roll_rate) else 0.0
+    out = _air_clamp(gain * (bank_target - roll) - damping * rate,
+                     -abs(max_input), abs(max_input))
+    return 0.0 if out == 0.0 else out
+
+
+def air_roll_input(effort: float, sign: float) -> float:
+    """The kRPC ``control.roll`` value for an aileron effort under ``rollInputSign``."""
+    out = (1.0 if sign >= 0.0 else -1.0) * float(effort)
+    return 0.0 if out == 0.0 else out
+
+
+def air_rate(last: Optional[float], last_ut: Optional[float], value: float,
+             ut: float) -> float:
+    """(value - last) / (ut - last_ut) in units per second, or NaN when either sample is
+    missing or the two are not AIR_RATE_MIN_DT .. AIR_RATE_MAX_DT apart."""
+    if last is None or last_ut is None or not (_is_finite(value) and _is_finite(ut)):
+        return float("nan")
+    dt = float(ut) - float(last_ut)
+    if dt < AIR_RATE_MIN_DT or dt > AIR_RATE_MAX_DT:
+        return float("nan")
+    return (float(value) - float(last)) / dt
+
+
+@dataclass(frozen=True)
+class AirSteer:
+    """One frame of guidance toward a point: the pitch and bank targets ``_air_attitude``
+    flies on raw inputs, the throttle, the two numbers the machine gates on, and the
+    heading step toward the bearing (informational: nothing is sent a heading)."""
+    pitch: float
+    heading: float
+    roll: float
+    throttle: float
+    distance: float
+    heading_err: float
+    vs_target: float
+    bearing: float = float("nan")
+
+
+def air_steer_toward(snapshot: TelemetrySnapshot, lat: float, lon: float,
+                     altitude_target: float, speed_target: float, max_bank: float,
+                     bank_sign: float, min_throttle: float = AIR_CRUISE_MIN_THROTTLE,
+                     vs_feed_forward: float = 0.0) -> AirSteer:
+    """THE REUSABLE LEG: fly toward (lat, lon) at ``altitude_target`` and
+    ``speed_target``. Pure; the point may move every frame (a chase leg passes the
+    other vessel's position). The turn is a bank toward the bearing (``roll`` is the
+    bank target). Below AIR_LOW_ALTITUDE the bank is limited, and under the stall guard
+    the pitch is capped at the trim (nose down to gain speed)."""
+    dist = air_ground_distance(snapshot.latitude, snapshot.longitude, lat, lon)
+    brg = air_bearing(snapshot.latitude, snapshot.longitude, lat, lon)
+    err = (air_heading_error(snapshot.heading, brg)
+           if _is_finite(brg) and _is_finite(snapshot.heading) else float("nan"))
+    bank_limit = max_bank
+    if _is_finite(snapshot.altitude) and snapshot.altitude < AIR_LOW_ALTITUDE:
+        bank_limit = min(bank_limit, AIR_LOW_MAX_BANK)
+    roll = air_bank_command(err, bank_limit, bank_sign)
+    heading = air_heading_command(snapshot.heading, brg)
+    vs_t = air_vs_target(altitude_target, snapshot.altitude, vs_feed_forward)
+    pitch = air_pitch_command(vs_t, snapshot.vertical_speed, snapshot.surface_speed)
+    if _is_finite(snapshot.surface_speed) and snapshot.surface_speed < AIR_STALL_GUARD_SPEED:
+        pitch = min(pitch, AIR_AOA_TRIM_DEG)
+    throttle = air_throttle_command(speed_target, snapshot.surface_speed, min_throttle)
+    return AirSteer(pitch=pitch, heading=heading, roll=roll, throttle=throttle,
+                    distance=dist, heading_err=err, vs_target=vs_t, bearing=brg)
+
+
+def air_waypoint_captured(distance: float, heading_err: float,
+                          capture_radius: float) -> bool:
+    """A waypoint counts as reached inside its capture radius, or when it lies more
+    than 100 deg off the nose within three capture radii (flown abeam: turning back
+    for it would orbit it). NaN reads as not captured."""
+    if not _is_finite(distance):
+        return False
+    if distance <= capture_radius:
+        return True
+    return (distance <= 3.0 * capture_radius and _is_finite(heading_err)
+            and abs(heading_err) > 100.0)
+
+
+@dataclass(frozen=True)
+class AirParams:
+    craft_name: str
+    expected_vessel_name: str
+    launch_site: str = "Runway"
+    rollout_frames: int = 240
+    record_settle_frames: int = 6
+    rotate_speed: float = 45.0
+    rotate_pitch: float = 8.0
+    rotate_pitch_sign: float = 1.0
+    takeoff_max_distance: float = 1500.0
+    climb_pitch: float = 10.0
+    turn_altitude: float = 300.0
+    cruise_altitude: float = 1000.0
+    cruise_speed: float = 90.0
+    waypoints: Optional[Tuple[Tuple[float, float], ...]] = ()
+    capture_radius: float = 800.0
+    leg_timeout_seconds: float = 240.0
+    touchdown: Optional[Tuple[float, float]] = None
+    glide_slope_deg: float = 6.0
+    approach_speed: float = 60.0
+    flare_altitude: float = 25.0
+    max_bank: float = 25.0
+    bank_sign: float = 1.0
+    roll_input_sign: float = 1.0
+    ground_steer_gain: float = 0.1
+    ground_steer_sign: float = 1.0
+    ground_heading_abort_deg: float = 8.0
+    stop_speed: float = 1.0
+    stop_timeout_seconds: float = 240.0
+
+
+def air_params_from_dict(params: Dict) -> AirParams:
+    craft = str(params.get("craftName", "") or "")
+    return AirParams(
+        craft_name=craft,
+        expected_vessel_name=str(params.get("expectedVesselName", craft) or craft),
+        launch_site=str(params.get("launchSite", "Runway") or "Runway"),
+        rollout_frames=int(params.get("rolloutFrames", 240)),
+        record_settle_frames=int(params.get("recordSettleFrames", 6)),
+        rotate_speed=float(params.get("rotateSpeed", 45.0)),
+        rotate_pitch=float(params.get("rotatePitch", 8.0)),
+        rotate_pitch_sign=float(params.get("rotatePitchSign", 1.0)),
+        takeoff_max_distance=float(params.get("takeoffMaxDistance", 1500.0)),
+        climb_pitch=float(params.get("climbPitch", 10.0)),
+        turn_altitude=float(params.get("turnAltitude", 300.0)),
+        cruise_altitude=float(params.get("cruiseAltitude", 1000.0)),
+        cruise_speed=float(params.get("cruiseSpeed", 90.0)),
+        waypoints=air_parse_points(params.get("waypoints", AIR_DEFAULT_WAYPOINTS)),
+        capture_radius=float(params.get("captureRadius", 800.0)),
+        leg_timeout_seconds=float(params.get("legTimeoutSeconds", 240.0)),
+        touchdown=air_parse_point(params.get("touchdownPoint", AIR_DEFAULT_TOUCHDOWN)),
+        glide_slope_deg=float(params.get("glideSlopeDeg", 6.0)),
+        approach_speed=float(params.get("approachSpeed", 60.0)),
+        flare_altitude=float(params.get("flareAltitude", 25.0)),
+        max_bank=float(params.get("maxBank", 25.0)),
+        bank_sign=float(params.get("bankSign", 1.0)),
+        roll_input_sign=float(params.get("rollInputSign", 1.0)),
+        ground_steer_gain=float(params.get("groundSteerGain", 0.1)),
+        ground_steer_sign=float(params.get("groundSteerSign", 1.0)),
+        ground_heading_abort_deg=float(params.get("groundHeadingAbortDeg", 8.0)),
+        stop_speed=float(params.get("stopSpeed", 1.0)),
+        stop_timeout_seconds=float(params.get("stopTimeoutSeconds", 240.0)),
+    )
+
+
+def air_params_problem(p: AirParams) -> Optional[str]:
+    """Why the params cannot fly, or None. Checked before anything is launched."""
+    if not p.craft_name:
+        return "missionParams.craftName is empty"
+    if p.waypoints is None:
+        return "missionParams.waypoints is malformed (want \"lat,lon;lat,lon\")"
+    if p.touchdown is None:
+        return "missionParams.touchdownPoint is malformed (want \"lat,lon\")"
+    if not (0.5 <= p.glide_slope_deg <= 20.0):
+        return "missionParams.glideSlopeDeg %r is outside [0.5, 20]" % (p.glide_slope_deg,)
+    if p.flare_altitude >= p.cruise_altitude:
+        return "missionParams.flareAltitude must be below cruiseAltitude"
+    if not (0.5 <= p.ground_heading_abort_deg <= 45.0):
+        return ("missionParams.groundHeadingAbortDeg %r is outside [0.5, 45]"
+                % (p.ground_heading_abort_deg,))
+    if not (AIR_GEAR_UP_ALTITUDE <= p.turn_altitude <= p.cruise_altitude):
+        return ("missionParams.turnAltitude %r is outside [%.0f, cruiseAltitude]"
+                % (p.turn_altitude, AIR_GEAR_UP_ALTITUDE))
+    return None
+
+
+@dataclass(frozen=True)
+class AirState:
+    params: AirParams
+    phase: str = AIR_ROLLOUT
+    phase_frames: int = 0
+    phase_entry_ut: Optional[float] = None
+    phases_reached: Tuple[str, ...] = (AIR_ROLLOUT,)
+    launch_commanded: bool = False
+    rollout_ready_streak: int = 0
+    rollout_ready_observed: bool = False
+    last_vessel_name: str = ""
+    stage_situation: Optional[str] = None
+    stage_ut: Optional[float] = None
+    runway_heading: Optional[float] = None
+    ground_pitch: float = 0.0
+    release_ut: Optional[float] = None
+    release_lat: Optional[float] = None
+    release_lon: Optional[float] = None
+    rotated: bool = False
+    takeoff_ut: Optional[float] = None
+    takeoff_distance: Optional[float] = None
+    takeoff_speed: Optional[float] = None
+    liftoff_streak: int = 0
+    # The ground roll's nose-wheel steering (until airborne is sustained).
+    cmd_wheel_steer: Optional[float] = None
+    ground_steer_sign: float = 1.0
+    ground_steer_flipped: bool = False
+    ground_steer_confirmed: bool = False
+    ground_check_frames: int = 0
+    ground_check_start_err: Optional[float] = None
+    ground_check_last_err: Optional[float] = None
+    last_ground_err: Optional[float] = None
+    last_ground_ut: Optional[float] = None
+    max_ground_heading_err: float = 0.0
+    # The elevator (``control.pitch``): the rotation, then the in-flight pitch loop. The
+    # nose wheel keeps steering until airborne is sustained.
+    cmd_pitch_input: Optional[float] = None
+    rotate_pitch_sign: float = 1.0
+    rotate_pitch_flipped: bool = False
+    rotate_pitch_confirmed: bool = False
+    rotate_ut: Optional[float] = None
+    rotate_start_pitch: Optional[float] = None
+    rotate_check_frames: int = 0
+    rotate_check_start_pitch: Optional[float] = None
+    rotate_check_last_pitch: Optional[float] = None
+    last_pitch: Optional[float] = None
+    last_pitch_ut: Optional[float] = None
+    max_roll_pitch: Optional[float] = None
+    # The in-flight bank loop on the ailerons (``control.roll``): the sign and its check
+    # (``air_roll_sign_check``), the last effort and value sent (the effort in force is
+    # what the check judges), and the last roll read, for the roll rate.
+    cmd_roll_input: Optional[float] = None
+    cmd_roll_effort: Optional[float] = None
+    roll_input_sign: float = 1.0
+    roll_sign_flipped: bool = False
+    roll_sign_confirmed: bool = False
+    roll_check_frames: int = 0
+    roll_check_start: Optional[float] = None
+    roll_check_dir: float = 0.0
+    last_roll: Optional[float] = None
+    last_roll_ut: Optional[float] = None
+    last_roll_rate: Optional[float] = None
+    # A take-off give-up waiting for the throttle cut to read back (see
+    # AIR_ABORT_CONFIRM_FRAMES): the reason it will name, and the frames waited.
+    abort_reason: Optional[str] = None
+    abort_frames: int = 0
+    abort_throttle: Optional[float] = None
+    # The previous frame's position, for the ground-track bearing the bank-sign check
+    # reads (``air_track_error``).
+    track_lat: Optional[float] = None
+    track_lon: Optional[float] = None
+    gear_up: bool = False
+    max_altitude: float = 0.0
+    leg_index: int = 0
+    leg_start_ut: Optional[float] = None
+    leg_capture_uts: Tuple[float, ...] = ()
+    final_aligned: bool = False
+    flare_ut: Optional[float] = None
+    airbrakes_on: bool = False
+    bank_sign: float = 1.0
+    bank_sign_flipped: bool = False
+    bank_sign_confirmed: bool = False
+    turn_check_frames: int = 0
+    turn_check_start_err: Optional[float] = None
+    touchdown_ut: Optional[float] = None
+    touchdown_situation: Optional[str] = None
+    touchdown_vs: Optional[float] = None
+    touchdown_speed: Optional[float] = None
+    touchdown_lat: Optional[float] = None
+    touchdown_lon: Optional[float] = None
+    touchdown_miss: Optional[float] = None
+    stop_streak: int = 0
+    airborne_streak: int = 0
+    rest_ut: Optional[float] = None
+    # The last pitch and bank targets the attitude loop flew (evidence), and the last
+    # throttle sent (its dead band).
+    cmd_pitch: Optional[float] = None
+    cmd_roll: Optional[float] = None
+    cmd_throttle: Optional[float] = None
+    verdict: Optional[str] = None
+    flake_phase: Optional[str] = None
+    flake_reason: Optional[str] = None
+    loss_reason: Optional[str] = None
+    done: bool = False
+
+
+def air_initial_state(params: AirParams) -> AirState:
+    return AirState(params=params, bank_sign=1.0 if params.bank_sign >= 0.0 else -1.0,
+                    ground_steer_sign=1.0 if params.ground_steer_sign >= 0.0 else -1.0,
+                    rotate_pitch_sign=1.0 if params.rotate_pitch_sign >= 0.0 else -1.0,
+                    roll_input_sign=1.0 if params.roll_input_sign >= 0.0 else -1.0)
+
+
+def _air_enter(state: AirState, phase: str, ut: Optional[float] = None,
+               **changes) -> AirState:
+    reached = state.phases_reached
+    if phase not in reached:
+        reached = reached + (phase,)
+    return replace(state, phase=phase, phase_frames=0, phases_reached=reached,
+                   phase_entry_ut=ut, **changes)
+
+
+def _air_flake(state: AirState, reason: str) -> AirState:
+    return replace(state, done=True, verdict=MISSION_FLAKE, flake_phase=state.phase,
+                   flake_reason="phase %s: %s" % (state.phase, reason))
+
+
+def _air_elapsed(state: AirState, ut: float, since: Optional[float]) -> float:
+    if since is None or not _is_finite(ut):
+        return 0.0
+    return float(ut) - float(since)
+
+
+def air_channel_ready(snapshot: TelemetrySnapshot) -> bool:
+    """The aircraft channel was read on this frame: heading and position finite."""
+    return all(_is_finite(v) for v in (snapshot.heading, snapshot.latitude,
+                                       snapshot.longitude, snapshot.surface_speed))
+
+
+def _air_throttle(state: AirState,
+                  throttle: Optional[float]) -> Tuple[AirState, List[Action]]:
+    """The throttle action, sent only when it moved past its dead band (or reached a
+    stop it was not already at)."""
+    if throttle is not None and (state.cmd_throttle is None
+                                 or abs(throttle - state.cmd_throttle) > AIR_THROTTLE_DEADBAND
+                                 or (throttle in (0.0, 1.0) and throttle != state.cmd_throttle)):
+        return replace(state, cmd_throttle=throttle), [Action(ACTION_SET_THROTTLE,
+                                                              float(throttle))]
+    return state, []
+
+
+def _air_attitude(state: AirState, snapshot: TelemetrySnapshot, pitch_target: float,
+                  bank_target: float,
+                  throttle: Optional[float]) -> Tuple[AirState, List[Action]]:
+    """One frame of flight on RAW inputs (the AutoPilot is never engaged): the elevator
+    from the pitch error (``air_rotate_nose_up`` at the flight gains, under
+    ``rotatePitchSign``), the ailerons from the bank error (``air_roll_effort`` under
+    ``rollInputSign``, whose sign check judges this frame's response to the effort in
+    force first), the rudder untouched, and the throttle. The pitch target rises
+    AIR_TURN_PITCH_PER_BANK per deg of commanded bank. Rates are measured off the
+    previous frame's readings, which this frame then replaces."""
+    ut = snapshot.ut
+    pitch = snapshot.surface_pitch
+    roll = snapshot.roll
+    pitch_rate = air_rate(state.last_pitch, state.last_pitch_ut, pitch, ut)
+    roll_rate = air_rate(state.last_roll, state.last_roll_ut, roll, ut)
+    sign = state.roll_input_sign
+    state = air_roll_sign_check(state, roll, roll_rate)
+    flipped = state.roll_input_sign != sign
+    state = replace(
+        state,
+        last_pitch=float(pitch) if _is_finite(pitch) else None,
+        last_pitch_ut=float(ut) if _is_finite(pitch) and _is_finite(ut) else None,
+        last_roll=float(roll) if _is_finite(roll) else None,
+        last_roll_ut=float(ut) if _is_finite(roll) and _is_finite(ut) else None,
+        last_roll_rate=float(roll_rate) if _is_finite(roll_rate) else None)
+    bank = float(bank_target) if _is_finite(bank_target) else 0.0
+    target = float(pitch_target) + AIR_TURN_PITCH_PER_BANK * abs(bank)
+    nose_up = air_rotate_nose_up(target, pitch, pitch_rate, gain=AIR_FLIGHT_PITCH_GAIN,
+                                 damping=AIR_FLIGHT_PITCH_DAMPING,
+                                 max_input=AIR_FLIGHT_PITCH_MAX_INPUT)
+    state, elevator = _air_pitch_input(state, air_pitch_input(nose_up,
+                                                              state.rotate_pitch_sign))
+    effort = air_roll_effort(bank, roll, roll_rate)
+    state, ailerons = _air_roll_input(state, effort, force=flipped)
+    state = replace(state, cmd_pitch=target, cmd_roll=bank)
+    state, power = _air_throttle(state, throttle)
+    return state, elevator + ailerons + power
+
+
+def _air_wheel_steer(state: AirState, value: float,
+                     force: bool = False) -> Tuple[AirState, List[Action]]:
+    """The wheel-steering action, sent only when it moved past its dead band (or a
+    neutral that differs from the last value sent, or ``force``)."""
+    value = float(value)
+    last = state.cmd_wheel_steer
+    if (force or last is None or abs(value - last) > AIR_WHEEL_STEER_DEADBAND
+            or (value == 0.0 and last != 0.0)):
+        return (replace(state, cmd_wheel_steer=value),
+                [Action(ACTION_SET_WHEEL_STEERING, value)])
+    return state, []
+
+
+def _air_wheel_neutral(state: AirState) -> Tuple[AirState, List[Action]]:
+    """Straighten the nose wheel if anything but straight was last sent (kRPC holds
+    the value until it is set again)."""
+    if state.cmd_wheel_steer is None or state.cmd_wheel_steer == 0.0:
+        return state, []
+    return _air_wheel_steer(state, 0.0)
+
+
+def air_ground_steer_check(state: AirState, heading_err: float,
+                           steer: float) -> AirState:
+    """The ground-roll steering-sign check, the ``air_turn_check`` of the nose wheel.
+    A window opens when the error is at least AIR_GROUND_FLIP_MIN_ERR under a
+    command of at least AIR_GROUND_FLIP_MIN_STEER; an error that grows on each of
+    AIR_GROUND_FLIP_FRAMES frames and by AIR_GROUND_FLIP_GROWTH in all flips the sign
+    (once), and a frame on which it shrank confirms it. Confirmed or flipped, the
+    check stops."""
+    if state.ground_steer_flipped or state.ground_steer_confirmed:
+        return state
+    closed = replace(state, ground_check_frames=0, ground_check_start_err=None,
+                     ground_check_last_err=None)
+    if (not _is_finite(heading_err) or abs(heading_err) < AIR_GROUND_FLIP_MIN_ERR
+            or abs(steer) < AIR_GROUND_FLIP_MIN_STEER):
+        return closed
+    err = abs(heading_err)
+    if state.ground_check_last_err is None:
+        return replace(state, ground_check_frames=0, ground_check_start_err=err,
+                       ground_check_last_err=err)
+    if err < state.ground_check_last_err:
+        return replace(closed, ground_steer_confirmed=True)
+    if err == state.ground_check_last_err:
+        return replace(state, ground_check_frames=0, ground_check_start_err=err,
+                       ground_check_last_err=err)
+    frames = state.ground_check_frames + 1
+    if (frames >= AIR_GROUND_FLIP_FRAMES
+            and err - state.ground_check_start_err >= AIR_GROUND_FLIP_GROWTH):
+        return replace(closed, ground_steer_sign=-state.ground_steer_sign,
+                       ground_steer_flipped=True)
+    return replace(state, ground_check_frames=frames, ground_check_last_err=err)
+
+
+def _air_pitch_input(state: AirState, value: float,
+                     force: bool = False) -> Tuple[AirState, List[Action]]:
+    """The elevator action, sent only when it moved past AIR_PITCH_INPUT_DEADBAND (or a
+    neutral that differs from the last value sent, or ``force``)."""
+    value = float(value)
+    last = state.cmd_pitch_input
+    if (force or last is None or abs(value - last) > AIR_PITCH_INPUT_DEADBAND
+            or (value == 0.0 and last != 0.0)):
+        return (replace(state, cmd_pitch_input=value),
+                [Action(ACTION_SET_PITCH_INPUT, value)])
+    return state, []
+
+
+def _air_pitch_release(state: AirState) -> Tuple[AirState, List[Action]]:
+    """Neutral elevator if anything but neutral was last sent (kRPC holds a control
+    input until it is set again)."""
+    if state.cmd_pitch_input is None or state.cmd_pitch_input == 0.0:
+        return state, []
+    return _air_pitch_input(state, 0.0)
+
+
+def _air_roll_input(state: AirState, effort: float,
+                    force: bool = False) -> Tuple[AirState, List[Action]]:
+    """The aileron action for an effort under the current ``rollInputSign``, sent only
+    when the value moved past AIR_ROLL_INPUT_DEADBAND (or a neutral that differs from
+    the last value sent, or ``force``). The effort sent is recorded: it is the effort
+    in force that the sign check judges on the next frame."""
+    value = air_roll_input(effort, state.roll_input_sign)
+    last = state.cmd_roll_input
+    if (force or last is None or abs(value - last) > AIR_ROLL_INPUT_DEADBAND
+            or (value == 0.0 and last != 0.0)):
+        return (replace(state, cmd_roll_input=value, cmd_roll_effort=float(effort)),
+                [Action(ACTION_SET_ROLL_INPUT, value)])
+    return state, []
+
+
+def _air_controls_release(state: AirState) -> Tuple[AirState, List[Action]]:
+    """Neutral elevator and ailerons, each only if anything but neutral was last sent."""
+    state, elevator = _air_pitch_release(state)
+    ailerons: List[Action] = []
+    if state.cmd_roll_input is not None and state.cmd_roll_input != 0.0:
+        state = replace(state, cmd_roll_input=0.0, cmd_roll_effort=0.0)
+        ailerons = [Action(ACTION_SET_ROLL_INPUT, 0.0)]
+    return state, elevator + ailerons
+
+
+def air_roll_sign_check(state: AirState, roll: float, roll_rate: float) -> AirState:
+    """The aileron-sign check, the ``air_rotate_pitch_check`` of the bank loop. It judges
+    the response to the effort IN FORCE (the last one sent, since the previous frame).
+    A window opens, at the roll read on the previous frame, when that effort is at
+    least AIR_ROLL_CHECK_MIN_EFFORT; it re-opens when the effort changes direction.
+    A bank that moved AIR_ROLL_CONFIRM_DEG the commanded way since the window opened
+    confirms the sign. A frame on which the bank moved the other way and its rate did
+    not turn toward the command counts; AIR_ROLL_FLIP_FRAMES such frames in a row with
+    AIR_ROLL_FLIP_DEG lost in all flip the sign (once); any other frame resets the count.
+    Confirmed or flipped, the check stops."""
+    if state.roll_sign_flipped or state.roll_sign_confirmed:
+        return state
+    if not _is_finite(roll):
+        return state
+    closed = replace(state, roll_check_frames=0, roll_check_start=None, roll_check_dir=0.0)
+    effort = state.cmd_roll_effort
+    if effort is None or abs(effort) < AIR_ROLL_CHECK_MIN_EFFORT:
+        return closed
+    d = 1.0 if effort > 0.0 else -1.0
+    if state.roll_check_start is None or state.roll_check_dir != d:
+        start = state.last_roll if state.last_roll is not None else float(roll)
+        state = replace(state, roll_check_frames=0, roll_check_start=float(start),
+                        roll_check_dir=d)
+    moved = d * (float(roll) - state.roll_check_start)
+    if moved >= AIR_ROLL_CONFIRM_DEG:
+        return replace(closed, roll_sign_confirmed=True)
+    step = d * (float(roll) - state.last_roll) if state.last_roll is not None else 0.0
+    turning = (_is_finite(roll_rate) and state.last_roll_rate is not None
+               and d * (float(roll_rate) - state.last_roll_rate) > 0.0)
+    if step < 0.0 and not turning:
+        frames = state.roll_check_frames + 1
+        if frames >= AIR_ROLL_FLIP_FRAMES and -moved >= AIR_ROLL_FLIP_DEG:
+            return replace(closed, roll_input_sign=-state.roll_input_sign,
+                           roll_sign_flipped=True)
+        return replace(state, roll_check_frames=frames)
+    return replace(state, roll_check_frames=0)
+
+
+def air_rotate_pitch_check(state: AirState, pitch: float, nose_up: float) -> AirState:
+    """The elevator-sign check, the ``air_ground_steer_check`` of the rotation. A rise
+    of AIR_ROTATE_CONFIRM_RISE over the pitch at the rotate confirms the sign. Under a
+    nose-up effort of at least AIR_ROTATE_FLIP_MIN_INPUT a window opens; a pitch that
+    fell on each of AIR_ROTATE_FLIP_FRAMES frames and by AIR_ROTATE_FLIP_DROP in all
+    flips the sign (once); a frame on which it did not fall re-opens the window there.
+    Confirmed or flipped, the check stops."""
+    if state.rotate_pitch_flipped or state.rotate_pitch_confirmed:
+        return state
+    if not _is_finite(pitch):
+        return state
+    closed = replace(state, rotate_check_frames=0, rotate_check_start_pitch=None,
+                     rotate_check_last_pitch=None)
+    if (state.rotate_start_pitch is not None
+            and pitch - state.rotate_start_pitch >= AIR_ROTATE_CONFIRM_RISE):
+        return replace(closed, rotate_pitch_confirmed=True)
+    if nose_up < AIR_ROTATE_FLIP_MIN_INPUT:
+        return closed
+    last = state.rotate_check_last_pitch
+    if last is None or pitch >= last:
+        return replace(state, rotate_check_frames=0, rotate_check_start_pitch=float(pitch),
+                       rotate_check_last_pitch=float(pitch))
+    frames = state.rotate_check_frames + 1
+    if (frames >= AIR_ROTATE_FLIP_FRAMES
+            and state.rotate_check_start_pitch - pitch >= AIR_ROTATE_FLIP_DROP):
+        return replace(closed, rotate_pitch_sign=-state.rotate_pitch_sign,
+                       rotate_pitch_flipped=True)
+    return replace(state, rotate_check_frames=frames, rotate_check_last_pitch=float(pitch))
+
+
+def _air_abort(state: AirState, reason: str) -> Tuple[AirState, List[Action]]:
+    """A take-off give-up: throttle cut, brakes on, nose wheel, elevator and ailerons
+    neutral. The verdict waits for the cut to read back (``_air_abort_confirm``)."""
+    state = replace(state, abort_reason=reason, abort_frames=0, cmd_throttle=0.0)
+    state, wheel = _air_wheel_steer(state, 0.0, force=True)
+    state, controls = _air_controls_release(state)
+    return state, ([Action(ACTION_SET_THROTTLE, 0.0), Action(ACTION_SET_BRAKES, 1.0)]
+                   + wheel + controls)
+
+
+def _air_abort_confirm(state: AirState,
+                       snapshot: TelemetrySnapshot) -> Tuple[AirState, List[Action]]:
+    """One frame of a pending take-off give-up: the flake is declared once the
+    telemetry reads the throttle at or under AIR_ABORT_THROTTLE_MAX, or after
+    AIR_ABORT_CONFIRM_FRAMES frames naming the throttle it still reads; until then the
+    cut and the brakes are re-sent every frame."""
+    frames = state.abort_frames + 1
+    thr = snapshot.throttle
+    state = replace(state, abort_frames=frames,
+                    abort_throttle=float(thr) if _is_finite(thr) else state.abort_throttle)
+    if _is_finite(thr) and thr <= AIR_ABORT_THROTTLE_MAX:
+        return _air_flake(state, "%s; throttle cut read back %.2f after %d frame(s)"
+                          % (state.abort_reason, thr, frames)), []
+    if frames >= AIR_ABORT_CONFIRM_FRAMES:
+        return (_air_flake(state, "%s; throttle STILL read %s after %d frames of cut "
+                           "commands" % (state.abort_reason,
+                                         "%.2f" % thr if _is_finite(thr) else "UNREAD",
+                                         frames)),
+                [Action(ACTION_SET_THROTTLE, 0.0)])
+    return state, [Action(ACTION_SET_THROTTLE, 0.0), Action(ACTION_SET_BRAKES, 1.0)]
+
+
+def air_track_error(state: AirState, snapshot: TelemetrySnapshot,
+                    bearing: float, nose_err: float) -> Tuple[AirState, float]:
+    """The heading error the bank-sign check judges: from the GROUND TRACK (the bearing
+    of the last frame's position to this one) toward ``bearing`` when the plane moved
+    at least AIR_TRACK_MIN_DISTANCE, else the nose error. The nose can yaw toward the
+    target while the plane still slips the wrong way; the track cannot. Returns the state with
+    this frame's position stored."""
+    err = nose_err
+    lat, lon = snapshot.latitude, snapshot.longitude
+    if (state.track_lat is not None and state.track_lon is not None
+            and _is_finite(lat) and _is_finite(lon) and _is_finite(bearing)):
+        moved = air_ground_distance(state.track_lat, state.track_lon, lat, lon)
+        if _is_finite(moved) and moved >= AIR_TRACK_MIN_DISTANCE:
+            track = air_bearing(state.track_lat, state.track_lon, lat, lon)
+            if _is_finite(track):
+                err = air_heading_error(track, bearing)
+    if _is_finite(lat) and _is_finite(lon):
+        state = replace(state, track_lat=float(lat), track_lon=float(lon))
+    return state, err
+
+
+def air_turn_check(state: AirState, heading_err: float,
+                   commanded_bank: float) -> AirState:
+    """The in-flight bank-sign check. A window opens when a turn needs between
+    AIR_TURN_CHECK_MIN_ERR and AIR_TURN_CHECK_MAX_ERR deg under a real bank; after
+    AIR_TURN_CHECK_FRAMES frames a heading error that GREW by AIR_TURN_CHECK_GROWTH
+    flips the sign (once), one that shrank by AIR_TURN_CHECK_SHRINK confirms it, and
+    anything else re-opens the window at the current error. Confirmed or flipped,
+    the check stops."""
+    if state.bank_sign_flipped or state.bank_sign_confirmed:
+        return state
+    if not _is_finite(heading_err) or abs(heading_err) < AIR_TURN_CHECK_MIN_ERR \
+            or abs(commanded_bank) < 5.0:
+        return replace(state, turn_check_frames=0, turn_check_start_err=None)
+    if state.turn_check_start_err is None and abs(heading_err) > AIR_TURN_CHECK_MAX_ERR:
+        return replace(state, turn_check_frames=0, turn_check_start_err=None)
+    if state.turn_check_start_err is None:
+        return replace(state, turn_check_frames=1, turn_check_start_err=abs(heading_err))
+    frames = state.turn_check_frames + 1
+    if frames < AIR_TURN_CHECK_FRAMES:
+        return replace(state, turn_check_frames=frames)
+    grown = abs(heading_err) - state.turn_check_start_err
+    if grown >= AIR_TURN_CHECK_GROWTH:
+        return replace(state, bank_sign=-state.bank_sign, bank_sign_flipped=True,
+                       turn_check_frames=0, turn_check_start_err=None)
+    if -grown >= AIR_TURN_CHECK_SHRINK:
+        return replace(state, bank_sign_confirmed=True, turn_check_frames=0,
+                       turn_check_start_err=None)
+    if abs(heading_err) > AIR_TURN_CHECK_MAX_ERR:
+        return replace(state, turn_check_frames=0, turn_check_start_err=None)
+    return replace(state, turn_check_frames=1, turn_check_start_err=abs(heading_err))
+
+
+def _air_climb_attitude(state: AirState,
+                        snapshot: TelemetrySnapshot) -> Tuple[AirState, List[Action]]:
+    """The straight climb-out on raw inputs: climbPitch (the trim under the stall
+    guard), a bank of at most AIR_CLIMB_MAX_BANK toward the runway heading captured at
+    ARM, full throttle."""
+    p = state.params
+    pitch = p.climb_pitch
+    if (_is_finite(snapshot.surface_speed)
+            and snapshot.surface_speed < AIR_STALL_GUARD_SPEED):
+        pitch = min(pitch, AIR_AOA_TRIM_DEG)
+    err = (air_heading_error(snapshot.heading, state.runway_heading)
+           if _is_finite(snapshot.heading) and state.runway_heading is not None
+           else float("nan"))
+    bank = air_bank_command(err, AIR_CLIMB_MAX_BANK, state.bank_sign)
+    return _air_attitude(state, snapshot, pitch, bank, 1.0)
+
+
+def air_decide(state: AirState, snapshot: TelemetrySnapshot) -> Tuple[AirState, List[Action]]:
+    """Advance the AIR-1 machine one frame; return (new_state, actions).
+
+    ROLLOUT -> ARM -> RECORD-SETTLE -> TAKEOFF-ROLL -> CLIMB -> CIRCUIT -> FINAL ->
+    STOP -> DONE. Fail-fast give-ups are named MISSION-FLAKEs (the plane did not
+    fly the profile: driver-INVALID, never a Parsek verdict); a lost vessel after
+    the stage click is a MISSION-ASSERT-FAIL."""
+    if state.done:
+        return state, []
+    p = state.params
+    ut = snapshot.ut
+    state = replace(state, phase_frames=state.phase_frames + 1)
+
+    if state.phase == AIR_ROLLOUT:
+        if not state.launch_commanded:
+            problem = air_params_problem(p)
+            if problem is not None:
+                return _air_flake(state, problem), []
+            return (replace(state, launch_commanded=True),
+                    [Action(ACTION_LAUNCH_VESSEL, text=p.craft_name,
+                            launch_site=p.launch_site)])
+        settled = kxrw_launch_settled(snapshot.vessel_lost, snapshot.vessel_name,
+                                      snapshot.situation, p.expected_vessel_name,
+                                      AIR_PRELAUNCH_SITUATIONS)
+        streak = state.rollout_ready_streak + 1 if settled else 0
+        name = state.last_vessel_name
+        if not snapshot.vessel_lost and snapshot.vessel_name:
+            name = snapshot.vessel_name
+        state = replace(state, rollout_ready_streak=streak, last_vessel_name=name)
+        if streak >= 2:
+            return _air_enter(state, AIR_ARM, ut, rollout_ready_observed=True), []
+        if state.phase_frames > p.rollout_frames:
+            return _air_flake(
+                state, "%r never read back as the active vessel on the %s within %d "
+                "frames (last name read %r, last situation %s)"
+                % (p.expected_vessel_name, p.launch_site, p.rollout_frames, name,
+                   snapshot.situation or "UNREAD")), []
+        return state, []
+
+    if snapshot.vessel_lost:
+        return replace(state, done=True, verdict=MISSION_ASSERT_FAIL,
+                       loss_reason="vessel-lost in phase %s" % state.phase), []
+
+    if state.abort_reason is not None:
+        return _air_abort_confirm(state, snapshot)
+
+    if state.phase == AIR_ARM:
+        # The channel must read before anything is staged: a dark heading or position
+        # would fly the runway blind, so the lane gives up here, on the ground.
+        if not air_channel_ready(snapshot):
+            if state.phase_frames > AIR_CHANNEL_FRAMES:
+                return _air_flake(
+                    state, "the aircraft telemetry channel (heading / latitude / "
+                    "longitude / surface speed) never read finite within %d frames; "
+                    "is the shell built with read_aircraft=True?"
+                    % AIR_CHANNEL_FRAMES), []
+            return state, []
+        if _is_finite(snapshot.roll) and abs(snapshot.roll) > AIR_GROUND_MAX_ROLL:
+            return _air_flake(
+                state, "the craft reads roll %.1f deg standing on the %s (limit %.0f): "
+                "every roll target assumes a level craft reads 0, so nothing is staged"
+                % (snapshot.roll, p.launch_site, AIR_GROUND_MAX_ROLL)), []
+        ground_pitch = (snapshot.surface_pitch if _is_finite(snapshot.surface_pitch)
+                        else 0.0)
+        # Brakes first, throttle zero, then the click: the click lights the engines
+        # and is Parsek's first-staging-on-the-pad auto-record trigger.
+        actions = [Action(ACTION_SET_BRAKES, 1.0), Action(ACTION_SET_THROTTLE, 0.0),
+                   Action(ACTION_ACTIVATE_STAGE)]
+        return _air_enter(state, AIR_RECORD_SETTLE, ut,
+                          stage_situation=snapshot.situation or "", stage_ut=ut,
+                          runway_heading=air_wrap_heading(snapshot.heading),
+                          ground_pitch=ground_pitch, cmd_throttle=0.0), actions
+
+    if state.phase == AIR_RECORD_SETTLE:
+        if state.phase_frames < max(1, p.record_settle_frames):
+            return state, []
+        # Brake release at full throttle, elevator neutral (the AutoPilot is never
+        # engaged in this mission): the nose wheel steers the roll until airborne is
+        # sustained.
+        state = _air_enter(state, AIR_TAKEOFF, ut, release_ut=ut,
+                           release_lat=snapshot.latitude, release_lon=snapshot.longitude,
+                           last_ground_ut=None, last_ground_err=None)
+        state, wheel = _air_wheel_steer(state, 0.0, force=True)
+        state = replace(state, cmd_throttle=1.0)
+        return state, ([Action(ACTION_SET_BRAKES, 0.0)]
+                       + wheel + [Action(ACTION_SET_THROTTLE, 1.0)])
+
+    alt = snapshot.altitude
+    if _is_finite(alt) and alt > state.max_altitude:
+        state = replace(state, max_altitude=float(alt))
+    airborne = (snapshot.situation == "FLYING" and _is_finite(alt)
+                and alt >= AIR_AIRBORNE_ALTITUDE)
+
+    if state.phase == AIR_TAKEOFF:
+        rolled = air_ground_distance(state.release_lat, state.release_lon,
+                                     snapshot.latitude, snapshot.longitude)
+        on_ground = snapshot.situation in AIR_GROUND_SITUATIONS
+        climbing = (airborne and _is_finite(snapshot.vertical_speed)
+                    and snapshot.vertical_speed >= AIR_AIRBORNE_MIN_VS)
+        streak = state.liftoff_streak + 1 if climbing else 0
+        state = replace(state, liftoff_streak=streak)
+        pitch = snapshot.surface_pitch
+        if _is_finite(pitch) and on_ground:
+            state = replace(state, max_roll_pitch=(
+                float(pitch) if state.max_roll_pitch is None
+                else max(state.max_roll_pitch, float(pitch))))
+        if streak >= AIR_AIRBORNE_FRAMES:
+            # Sustained airborne: the nose wheel straightens and the attitude loop takes
+            # over on the same raw inputs, the elevator carrying on from the rotation
+            # (the AutoPilot hand-over here rolled the third flight inverted).
+            state = _air_enter(state, AIR_CLIMB, ut, takeoff_ut=ut,
+                               takeoff_distance=rolled,
+                               takeoff_speed=snapshot.surface_speed)
+            state, wheel = _air_wheel_neutral(state)
+            state, actions = _air_climb_attitude(state, snapshot)
+            return state, wheel + actions
+        elapsed = _air_elapsed(state, ut, state.release_ut)
+        if ((_is_finite(rolled) and rolled > p.takeoff_max_distance)
+                or elapsed > AIR_TAKEOFF_TIMEOUT_SECONDS):
+            return _air_abort(
+                state, "not airborne %.0f m / %.1f s after brake release (limit %.0f m / "
+                "%.0f s; speed %.1f m/s, rotate at %.1f m/s, pitch %s, highest on the "
+                "ground %s, elevator sign %+.0f%s); throttle cut and brakes on"
+                % (rolled if _is_finite(rolled) else float("nan"), elapsed,
+                   p.takeoff_max_distance, AIR_TAKEOFF_TIMEOUT_SECONDS,
+                   snapshot.surface_speed, p.rotate_speed,
+                   "%.1f" % pitch if _is_finite(pitch) else "UNREAD",
+                   "%.1f" % state.max_roll_pitch if state.max_roll_pitch is not None
+                   else "UNREAD", state.rotate_pitch_sign,
+                   ", flipped" if state.rotate_pitch_flipped else ""))
+        err = (air_heading_error(snapshot.heading, state.runway_heading)
+               if _is_finite(snapshot.heading) and state.runway_heading is not None
+               else float("nan"))
+        if on_ground and _is_finite(err):
+            state = replace(state, max_ground_heading_err=max(state.max_ground_heading_err,
+                                                              abs(err)))
+            if abs(err) > p.ground_heading_abort_deg:
+                last = state.cmd_wheel_steer
+                return _air_abort(
+                    state, "heading drift on the ground roll: heading %.1f vs runway %.1f "
+                    "(error %+.1f deg past the %.1f deg limit) at %.1f m/s, %.0f m from "
+                    "brake release, wheel steering %s (sign %+.0f%s), %s; "
+                    "throttle cut and brakes on"
+                    % (snapshot.heading, state.runway_heading, err,
+                       p.ground_heading_abort_deg, snapshot.surface_speed,
+                       rolled if _is_finite(rolled) else float("nan"),
+                       "%+.2f" % last if last is not None else "unsent",
+                       state.ground_steer_sign,
+                       ", flipped" if state.ground_steer_flipped else "",
+                       ("rotating on the elevator %s toward %.1f deg at pitch %s"
+                        % ("%+.2f" % state.cmd_pitch_input
+                           if state.cmd_pitch_input is not None else "unsent",
+                           p.rotate_pitch,
+                           "%.1f" % pitch if _is_finite(pitch) else "UNREAD"))
+                       if state.rotated else "not rotated"))
+        # The nose wheel steers every frame until airborne is sustained (a one-frame
+        # hop keeps the same law); the sign check reads only frames on the ground.
+        rate = float("nan")
+        if (state.last_ground_err is not None and state.last_ground_ut is not None
+                and _is_finite(err) and _is_finite(ut) and ut > state.last_ground_ut):
+            rate = (err - state.last_ground_err) / (float(ut) - state.last_ground_ut)
+        steer = air_ground_steer_command(err, rate, p.ground_steer_gain,
+                                         state.ground_steer_sign)
+        if on_ground:
+            sign = state.ground_steer_sign
+            state = air_ground_steer_check(state, err, steer)
+            if state.ground_steer_sign != sign:
+                steer = air_ground_steer_command(err, rate, p.ground_steer_gain,
+                                                 state.ground_steer_sign)
+        state = replace(state,
+                        last_ground_err=float(err) if _is_finite(err) else None,
+                        last_ground_ut=float(ut) if _is_finite(ut) else None)
+        state, actions = _air_wheel_steer(state, steer)
+        # The rotation: from the rotate speed the elevator holds rotatePitch (the
+        # AutoPilot's ramp and yaw lost the second flight its runway).
+        pitch_rate = float("nan")
+        if (state.last_pitch is not None and state.last_pitch_ut is not None
+                and _is_finite(pitch) and _is_finite(ut) and ut > state.last_pitch_ut):
+            pitch_rate = (pitch - state.last_pitch) / (float(ut) - state.last_pitch_ut)
+        roll = snapshot.roll
+        state = replace(state, last_pitch=float(pitch) if _is_finite(pitch) else None,
+                        last_pitch_ut=float(ut) if _is_finite(ut) else None,
+                        last_roll=float(roll) if _is_finite(roll) else None,
+                        last_roll_ut=(float(ut) if _is_finite(roll) and _is_finite(ut)
+                                      else None))
+        if (not state.rotated and _is_finite(snapshot.surface_speed)
+                and snapshot.surface_speed >= p.rotate_speed):
+            state = replace(state, rotated=True, rotate_ut=ut,
+                            rotate_start_pitch=float(pitch) if _is_finite(pitch) else None)
+        if not state.rotated:
+            return state, actions
+        if state.rotate_start_pitch is None and _is_finite(pitch):
+            state = replace(state, rotate_start_pitch=float(pitch))
+        nose_up = air_rotate_nose_up(p.rotate_pitch, pitch, pitch_rate)
+        sign = state.rotate_pitch_sign
+        state = air_rotate_pitch_check(state, pitch, nose_up)
+        state, elevator = _air_pitch_input(state, air_pitch_input(nose_up,
+                                                                  state.rotate_pitch_sign),
+                                           force=state.rotate_pitch_sign != sign)
+        return state, actions + elevator
+
+    if state.phase in (AIR_CLIMB, AIR_CIRCUIT) and snapshot.situation in AIR_SURFACE_SITUATIONS:
+        return _air_flake(state, "touched the surface (%s) before the final, at alt %s"
+                          % (snapshot.situation, alt)), []
+
+    if state.phase == AIR_CLIMB:
+        actions: List[Action] = []
+        if not state.gear_up and _is_finite(alt) and alt >= AIR_GEAR_UP_ALTITUDE:
+            state = replace(state, gear_up=True)
+            actions.append(Action(ACTION_SET_GEAR, 0.0))
+        # The circuit starts at the turn altitude and climbs on to cruise inside its
+        # first leg (a straight climb all the way to cruise would carry a slow plane
+        # ~10 km out, past the first waypoint).
+        if _is_finite(alt) and alt >= p.turn_altitude:
+            state = _air_enter(state, AIR_CIRCUIT if p.waypoints else AIR_FINAL, ut,
+                               leg_index=0, leg_start_ut=ut)
+            return state, actions
+        if _is_finite(ut) and _air_elapsed(state, ut, state.takeoff_ut) > AIR_CLIMB_TIMEOUT_SECONDS:
+            return _air_flake(state, "still at %s m %.0f s after takeoff (turn altitude "
+                              "%.0f m)" % (alt, AIR_CLIMB_TIMEOUT_SECONDS,
+                                           p.turn_altitude)), actions
+        state, cmd = _air_climb_attitude(state, snapshot)
+        return state, actions + cmd
+
+    if state.phase == AIR_CIRCUIT:
+        lat, lon = p.waypoints[state.leg_index]
+        steer = air_steer_toward(snapshot, lat, lon, p.cruise_altitude, p.cruise_speed,
+                                 p.max_bank, state.bank_sign)
+        if air_waypoint_captured(steer.distance, steer.heading_err, p.capture_radius):
+            nxt = state.leg_index + 1
+            state = replace(state, leg_capture_uts=state.leg_capture_uts + (float(ut),),
+                            turn_check_frames=0, turn_check_start_err=None)
+            if nxt >= len(p.waypoints):
+                return _air_enter(state, AIR_FINAL, ut, leg_index=nxt), []
+            return replace(state, leg_index=nxt, leg_start_ut=ut), []
+        if _air_elapsed(state, ut, state.leg_start_ut) > p.leg_timeout_seconds:
+            return _air_flake(
+                state, "waypoint %d (%.4f, %.4f) not reached within %.0f s (distance %s m, "
+                "heading error %s deg)" % (state.leg_index, lat, lon, p.leg_timeout_seconds,
+                                           steer.distance, steer.heading_err)), []
+        sign = state.bank_sign
+        state, check_err = air_track_error(state, snapshot, steer.bearing, steer.heading_err)
+        state = air_turn_check(state, check_err, steer.roll)
+        if state.bank_sign != sign:
+            # Flipped on this frame: steer with the new sign at once.
+            steer = air_steer_toward(snapshot, lat, lon, p.cruise_altitude, p.cruise_speed,
+                                     p.max_bank, state.bank_sign)
+        return _air_attitude(state, snapshot, steer.pitch, steer.roll, steer.throttle)
+
+    if state.phase == AIR_FINAL:
+        tlat, tlon = p.touchdown
+        if snapshot.situation in AIR_SURFACE_SITUATIONS:
+            miss = air_ground_distance(snapshot.latitude, snapshot.longitude, tlat, tlon)
+            state = _air_enter(state, AIR_STOP, ut, touchdown_ut=ut,
+                               touchdown_situation=snapshot.situation,
+                               touchdown_vs=snapshot.vertical_speed,
+                               touchdown_speed=snapshot.surface_speed,
+                               touchdown_lat=snapshot.latitude,
+                               touchdown_lon=snapshot.longitude, touchdown_miss=miss,
+                               cmd_throttle=0.0)
+            state, controls = _air_controls_release(state)
+            return state, [Action(ACTION_SET_THROTTLE, 0.0),
+                           Action(ACTION_SET_BRAKES, 1.0)] + controls
+        if _air_elapsed(state, ut, state.phase_entry_ut) > AIR_FINAL_TIMEOUT_SECONDS:
+            return _air_flake(state, "no touchdown within %.0f s (alt %s m, %s m from the "
+                              "touchdown point)" % (AIR_FINAL_TIMEOUT_SECONDS, alt,
+                                                    air_ground_distance(
+                                                        snapshot.latitude, snapshot.longitude,
+                                                        tlat, tlon))), []
+        dist = air_ground_distance(snapshot.latitude, snapshot.longitude, tlat, tlon)
+        flaring = state.flare_ut is not None or (
+            state.final_aligned and _is_finite(alt) and alt <= p.flare_altitude)
+        if flaring:
+            if state.flare_ut is None:
+                state = replace(state, flare_ut=float(ut))
+            # Wings level, a slow sink: the touchdown point no longer steers (chasing
+            # it this low would bank into the surface).
+            pitch = air_pitch_command(AIR_FLARE_VS, snapshot.vertical_speed,
+                                      snapshot.surface_speed)
+            return _air_attitude(state, snapshot, pitch, 0.0, 0.0)
+        cap = p.cruise_altitude
+        ff = 0.0
+        alt_target = cap
+        steer0 = air_steer_toward(snapshot, tlat, tlon, cap, p.approach_speed,
+                                  p.max_bank, state.bank_sign, min_throttle=0.0)
+        aligned = state.final_aligned or (_is_finite(steer0.heading_err)
+                                          and abs(steer0.heading_err) <= AIR_FINAL_ALIGN_DEG)
+        if aligned:
+            alt_target = air_glide_altitude(dist, p.glide_slope_deg, cap)
+            if alt_target < cap and _is_finite(snapshot.surface_speed):
+                ff = -snapshot.surface_speed * math.tan(math.radians(p.glide_slope_deg))
+        speed_target = p.approach_speed if aligned else p.cruise_speed
+        steer = air_steer_toward(snapshot, tlat, tlon, alt_target, speed_target,
+                                 p.max_bank, state.bank_sign,
+                                 min_throttle=0.0 if aligned else AIR_CRUISE_MIN_THROTTLE,
+                                 vs_feed_forward=ff)
+        state = replace(state, final_aligned=aligned)
+        sign = state.bank_sign
+        state, check_err = air_track_error(state, snapshot, steer.bearing, steer.heading_err)
+        state = air_turn_check(state, check_err, steer.roll)
+        if state.bank_sign != sign:
+            steer = air_steer_toward(snapshot, tlat, tlon, alt_target, speed_target,
+                                     p.max_bank, state.bank_sign,
+                                     min_throttle=0.0 if aligned else AIR_CRUISE_MIN_THROTTLE,
+                                     vs_feed_forward=ff)
+        actions = []
+        want_brakes = bool(aligned and _is_finite(snapshot.surface_speed)
+                           and snapshot.surface_speed > p.approach_speed + AIR_AIRBRAKE_MARGIN)
+        if want_brakes != state.airbrakes_on:
+            state = replace(state, airbrakes_on=want_brakes)
+            actions.append(Action(ACTION_SET_BRAKES, 1.0 if want_brakes else 0.0))
+        state, cmd = _air_attitude(state, snapshot, steer.pitch, steer.roll, steer.throttle)
+        return state, actions + cmd
+
+    if state.phase == AIR_STOP:
+        if snapshot.situation == "FLYING":
+            streak = state.airborne_streak + 1
+            if streak >= AIR_BOUNCE_FRAMES:
+                return _air_flake(state, "airborne again for %d frames after the touchdown"
+                                  % streak), []
+            return replace(state, airborne_streak=streak, stop_streak=0), []
+        state = replace(state, airborne_streak=0)
+        resting = (_is_finite(snapshot.surface_speed)
+                   and snapshot.surface_speed < p.stop_speed)
+        streak = state.stop_streak + 1 if resting else 0
+        state = replace(state, stop_streak=streak)
+        if streak >= AIR_STOP_DEBOUNCE_FRAMES:
+            return replace(_air_enter(state, AIR_DONE, ut), rest_ut=ut, done=True), []
+        if _air_elapsed(state, ut, state.touchdown_ut) > p.stop_timeout_seconds:
+            return _air_flake(state, "still moving at %s m/s %.0f s after the touchdown "
+                              "(rest below %.1f m/s)" % (snapshot.surface_speed,
+                                                         p.stop_timeout_seconds,
+                                                         p.stop_speed)), []
+        return state, []
+
+    return state, []
+
+
+def evaluate_air_assertions(frames, params: AirParams,
+                            state: Optional[AirState] = None) -> List[AssertionOutcome]:
+    """Machine-carried evidence only; the frames are not read."""
+    st = state
+    wps = len(params.waypoints or ())
+    return [
+        AssertionOutcome(
+            "rolloutObserved", bool(st is not None and st.rollout_ready_observed),
+            st.last_vessel_name if st is not None else None,
+            {"expectedVesselName": params.expected_vessel_name,
+             "launchSite": params.launch_site}),
+        AssertionOutcome(
+            "stagedAtPrelaunch",
+            bool(st is not None and st.stage_situation in AIR_PRELAUNCH_SITUATIONS),
+            st.stage_situation if st is not None else None,
+            {"note": "Parsek's first-staging auto-record trigger requires PRELAUNCH",
+             "stageUT": st.stage_ut if st is not None else None}),
+        AssertionOutcome(
+            "airborne", bool(st is not None and st.takeoff_ut is not None),
+            st.takeoff_distance if st is not None else None,
+            {"takeoffUT": st.takeoff_ut if st is not None else None,
+             "takeoffSpeed": st.takeoff_speed if st is not None else None,
+             "limitMeters": params.takeoff_max_distance,
+             "maxGroundHeadingErr": st.max_ground_heading_err if st is not None else None,
+             "groundSteerSign": st.ground_steer_sign if st is not None else None,
+             "groundSteerFlipped": st.ground_steer_flipped if st is not None else None,
+             "groundSteerConfirmed": (st.ground_steer_confirmed
+                                      if st is not None else None),
+             "rotateUT": st.rotate_ut if st is not None else None,
+             "rotateStartPitch": st.rotate_start_pitch if st is not None else None,
+             "maxRollPitch": st.max_roll_pitch if st is not None else None,
+             "rotatePitchSign": st.rotate_pitch_sign if st is not None else None,
+             "rotatePitchFlipped": st.rotate_pitch_flipped if st is not None else None,
+             "rotatePitchConfirmed": (st.rotate_pitch_confirmed
+                                      if st is not None else None),
+             "abortThrottleReadback": st.abort_throttle if st is not None else None}),
+        AssertionOutcome(
+            "cruiseAltitudeReached",
+            bool(st is not None
+                 and st.max_altitude >= params.cruise_altitude - AIR_ALTITUDE_BAND),
+            st.max_altitude if st is not None else None,
+            {"cruiseAltitude": params.cruise_altitude, "band": AIR_ALTITUDE_BAND}),
+        AssertionOutcome(
+            "circuitFlown", bool(st is not None and len(st.leg_capture_uts) >= wps
+                                 and AIR_FINAL in st.phases_reached),
+            len(st.leg_capture_uts) if st is not None else None,
+            {"waypoints": wps,
+             "captureUTs": list(st.leg_capture_uts) if st is not None else [],
+             "bankSignFlipped": st.bank_sign_flipped if st is not None else None,
+             "bankSignConfirmed": st.bank_sign_confirmed if st is not None else None,
+             "rollInputSign": st.roll_input_sign if st is not None else None,
+             "rollSignFlipped": st.roll_sign_flipped if st is not None else None,
+             "rollSignConfirmed": st.roll_sign_confirmed if st is not None else None}),
+        AssertionOutcome(
+            "touchedDown",
+            bool(st is not None and st.touchdown_situation in AIR_SURFACE_SITUATIONS),
+            st.touchdown_situation if st is not None else None,
+            {"touchdownUT": st.touchdown_ut if st is not None else None,
+             "verticalSpeed": st.touchdown_vs if st is not None else None,
+             "speed": st.touchdown_speed if st is not None else None,
+             "lat": st.touchdown_lat if st is not None else None,
+             "lon": st.touchdown_lon if st is not None else None,
+             "missMeters": st.touchdown_miss if st is not None else None}),
+        AssertionOutcome(
+            "cameToRest", bool(st is not None and st.phase == AIR_DONE),
+            st.rest_ut if st is not None else None,
+            {"stopSpeed": params.stop_speed,
+             "phasesReached": list(st.phases_reached) if st is not None else []}),
+    ]
+
+
+# ---------------------------------------------------------------------------
+# BOAT-1 water taxi (mission boat1_water_taxi). Pure.
+#
+# The first lane that drives a vessel ON WATER (todo NEXT-TESTS-TO-BUILD-2026-11-11
+# item 9, audit B9: "no lane drives a boat"). The host (`mallard-splashed`) hands over
+# the stock Mallard already afloat with both jets lit at zero throttle, so there is no
+# launch and no rollout: the machine checks the handoff, releases the brakes, holds
+# SAS, and drives the jets on a proportional speed governor until the straight-line
+# distance from the handoff point reaches ``targetDistanceMeters``; then it cuts the
+# throttle, sets the brakes and waits for the boat to come to rest. No steering: the
+# claim is "a surface run on water was recorded and replays", not a course.
+#
+# What can go wrong is named, never retried into a pass: a wrong handoff (not the
+# Mallard, not SPLASHED, a dark position channel) is a MISSION-ASSERT-FAIL after
+# ``handoffMaxFrames``; a run that leaves the water (any situation other than SPLASHED
+# on more than ``offWaterFrames`` consecutive frames: airborne on a bounce that did
+# not settle, or beached) or overspeeds past ``maxSpeedMps`` (a takeoff run) ends at
+# once with the throttle cut; a run or a stop that out-lasts its game-time budget is
+# a MISSION-FLAKE naming the phase.
+# ---------------------------------------------------------------------------
+
+BOAT_HANDOFF = "BOAT-HANDOFF"
+BOAT_TAXI = "BOAT-TAXI"
+BOAT_STOP = "BOAT-STOP"
+BOAT_DONE = "BOAT-DONE"
+BOAT_PHASES: Tuple[str, ...] = (BOAT_HANDOFF, BOAT_TAXI, BOAT_STOP, BOAT_DONE)
+BOAT_WATER_SITUATION = "SPLASHED"
+# The throttle is re-sent only when it moved by more than this (the runner logs every
+# action), the AIR machine's dead band.
+BOAT_THROTTLE_DEADBAND = 0.05
+
+
+@dataclass(frozen=True)
+class BoatParams:
+    expected_vessel_name: str = "Mallard"
+    handoff_debounce_frames: int = 3
+    handoff_max_frames: int = 40
+    target_distance: float = 300.0
+    cruise_speed: float = 12.0
+    max_speed: float = 30.0
+    throttle_base: float = 0.3
+    throttle_gain: float = 0.05
+    throttle_max: float = 1.0
+    off_water_frames: int = 6
+    taxi_timeout: float = 180.0
+    rest_speed: float = 1.0
+    rest_debounce_frames: int = 6
+    stop_timeout: float = 120.0
+
+
+def boat_params_from_dict(params: Dict) -> BoatParams:
+    p = BoatParams(
+        expected_vessel_name=str(params.get("expectedVesselName", "Mallard") or ""),
+        handoff_debounce_frames=int(params.get("handoffDebounceFrames", 3)),
+        handoff_max_frames=int(params.get("handoffMaxFrames", 40)),
+        target_distance=float(params.get("targetDistanceMeters", 300.0)),
+        cruise_speed=float(params.get("cruiseSpeedMps", 12.0)),
+        max_speed=float(params.get("maxSpeedMps", 30.0)),
+        throttle_base=float(params.get("throttleBase", 0.3)),
+        throttle_gain=float(params.get("throttleGainPerMps", 0.05)),
+        throttle_max=float(params.get("throttleMax", 1.0)),
+        off_water_frames=int(params.get("offWaterFrames", 6)),
+        taxi_timeout=float(params.get("taxiTimeoutSeconds", 180.0)),
+        rest_speed=float(params.get("restSpeedMps", 1.0)),
+        rest_debounce_frames=int(params.get("restDebounceFrames", 6)),
+        stop_timeout=float(params.get("stopTimeoutSeconds", 120.0)),
+    )
+    if not p.expected_vessel_name:
+        raise ValueError("expectedVesselName is required (the handoff gate compares it)")
+    if p.target_distance <= 0.0:
+        raise ValueError("targetDistanceMeters must be positive")
+    if not (0.0 < p.cruise_speed < p.max_speed):
+        raise ValueError("cruiseSpeedMps must be positive and below maxSpeedMps")
+    if not (0.0 <= p.throttle_base <= p.throttle_max <= 1.0):
+        raise ValueError("throttleBase must be within [0, throttleMax] and throttleMax <= 1")
+    if not (0.0 < p.rest_speed < p.cruise_speed):
+        raise ValueError("restSpeedMps must be positive and below cruiseSpeedMps")
+    return p
+
+
+@dataclass(frozen=True)
+class BoatState:
+    params: BoatParams
+    phase: str = BOAT_HANDOFF
+    phase_entry_ut: Optional[float] = None
+    phases_reached: Tuple[str, ...] = (BOAT_HANDOFF,)
+    done: bool = False
+    verdict: Optional[str] = None
+    flake_phase: Optional[str] = None
+    flake_reason: Optional[str] = None
+    loss_reason: Optional[str] = None
+    # Handoff evidence.
+    handoff_streak: int = 0
+    handoff_frames: int = 0
+    last_vessel_name: str = ""
+    last_situation: str = ""
+    start_ut: Optional[float] = None
+    start_lat: Optional[float] = None
+    start_lon: Optional[float] = None
+    start_situation: Optional[str] = None
+    # The run.
+    last_throttle_sent: float = float("nan")
+    distance: float = 0.0
+    max_distance: float = 0.0
+    max_speed_seen: float = 0.0
+    off_water_streak: int = 0
+    off_water_max_streak: int = 0
+    off_water_situations: Tuple[str, ...] = ()
+    reach_ut: Optional[float] = None
+    reach_distance: Optional[float] = None
+    # The stop.
+    rest_streak: int = 0
+    rest_ut: Optional[float] = None
+    rest_speed_read: Optional[float] = None
+    rest_situation: Optional[str] = None
+
+
+def boat_initial_state(params: BoatParams) -> BoatState:
+    return BoatState(params=params)
+
+
+def boat_throttle_command(params: BoatParams, speed: float) -> float:
+    """The speed governor: base + gain * (cruise - speed), clamped to [0, throttleMax].
+    An unread speed holds the base (never full throttle on a dark channel)."""
+    if not _is_finite(speed):
+        return params.throttle_base
+    cmd = params.throttle_base + params.throttle_gain * (params.cruise_speed - speed)
+    return max(0.0, min(params.throttle_max, cmd))
+
+
+def boat_handoff_refusal(params: BoatParams, snapshot: TelemetrySnapshot) -> str:
+    """Why this frame is NOT the handoff, or "" when it is: the expected vessel,
+    SPLASHED, with a finite position and speed."""
+    if snapshot.vessel_name != params.expected_vessel_name:
+        return "vessel=%s, not %s" % (snapshot.vessel_name or "<unread>",
+                                      params.expected_vessel_name)
+    if snapshot.situation != BOAT_WATER_SITUATION:
+        return "situation=%s, not %s" % (snapshot.situation or "<unread>",
+                                         BOAT_WATER_SITUATION)
+    if not all(_is_finite(v) for v in (snapshot.latitude, snapshot.longitude,
+                                       snapshot.surface_speed)):
+        return "position / speed channel unread"
+    return ""
+
+
+def _boat_enter(state: BoatState, phase: str, ut: float) -> BoatState:
+    return replace(state, phase=phase,
+                   phase_entry_ut=(float(ut) if _is_finite(ut) else state.phase_entry_ut),
+                   phases_reached=state.phases_reached + (phase,))
+
+
+def _boat_elapsed(state: BoatState, ut: float) -> float:
+    if state.phase_entry_ut is None or not _is_finite(ut):
+        return 0.0
+    return float(ut) - float(state.phase_entry_ut)
+
+
+def _boat_fail(state: BoatState, reason: str) -> BoatState:
+    return replace(state, done=True, verdict=MISSION_ASSERT_FAIL,
+                   loss_reason="phase %s: %s" % (state.phase, reason))
+
+
+def _boat_flake(state: BoatState, reason: str) -> BoatState:
+    return replace(state, done=True, verdict=MISSION_FLAKE, flake_phase=state.phase,
+                   flake_reason="phase %s: %s" % (state.phase, reason))
+
+
+def _boat_track_water(state: BoatState, snapshot: TelemetrySnapshot) -> BoatState:
+    """Count consecutive frames off the water (any situation but SPLASHED)."""
+    if snapshot.situation == BOAT_WATER_SITUATION:
+        return replace(state, off_water_streak=0)
+    streak = state.off_water_streak + 1
+    seen = state.off_water_situations
+    sit = snapshot.situation or "<unread>"
+    if sit not in seen:
+        seen = seen + (sit,)
+    return replace(state, off_water_streak=streak,
+                   off_water_max_streak=max(state.off_water_max_streak, streak),
+                   off_water_situations=seen)
+
+
+def boat_decide(state: BoatState, snapshot: TelemetrySnapshot) -> Tuple[BoatState, List[Action]]:
+    """Advance the BOAT-1 water-taxi machine one frame; return (new_state, actions).
+
+    Transitions:
+      - BOAT-HANDOFF: the expected vessel, SPLASHED, position and speed read, on
+        ``handoffDebounceFrames`` consecutive frames -> stamp the start point, SAS on,
+        brakes off, throttle to the governor's command -> BOAT-TAXI. A handoff still
+        refused after ``handoffMaxFrames`` frames -> MISSION-ASSERT-FAIL naming the
+        refusal.
+      - BOAT-TAXI: every frame the governor's throttle (re-sent past the dead band);
+        the distance from the start point reaching ``targetDistanceMeters`` -> throttle
+        cut, brakes on -> BOAT-STOP. Off the water for more than ``offWaterFrames``
+        frames, or a surface speed over ``maxSpeedMps`` -> throttle cut and
+        MISSION-ASSERT-FAIL. Over ``taxiTimeoutSeconds`` -> MISSION-FLAKE.
+      - BOAT-STOP: surface speed under ``restSpeedMps`` while SPLASHED on
+        ``restDebounceFrames`` frames -> BOAT-DONE (done, verdict None: the
+        assertions decide). Off the water as in TAXI -> MISSION-ASSERT-FAIL. Over
+        ``stopTimeoutSeconds`` -> MISSION-FLAKE.
+    A lost vessel in any phase is a MISSION-ASSERT-FAIL. Idempotent once done.
+    """
+    if state.done:
+        return state, []
+    p = state.params
+    if snapshot.vessel_lost:
+        return _boat_fail(state, "vessel-lost (unreadable after repeated telemetry "
+                                 "failures)"), []
+    state = replace(state, last_vessel_name=snapshot.vessel_name or state.last_vessel_name,
+                    last_situation=snapshot.situation or state.last_situation)
+
+    if state.phase == BOAT_HANDOFF:
+        frames = state.handoff_frames + 1
+        refusal = boat_handoff_refusal(p, snapshot)
+        streak = 0 if refusal else state.handoff_streak + 1
+        st = replace(state, handoff_frames=frames, handoff_streak=streak)
+        if not refusal and streak >= max(1, p.handoff_debounce_frames):
+            st = replace(_boat_enter(st, BOAT_TAXI, snapshot.ut),
+                         start_ut=float(snapshot.ut) if _is_finite(snapshot.ut) else None,
+                         start_lat=float(snapshot.latitude),
+                         start_lon=float(snapshot.longitude),
+                         start_situation=snapshot.situation)
+            cmd = boat_throttle_command(p, snapshot.surface_speed)
+            return (replace(st, last_throttle_sent=cmd),
+                    [Action(ACTION_SET_SAS), Action(ACTION_SET_BRAKES, 0.0),
+                     Action(ACTION_SET_THROTTLE, cmd)])
+        if frames >= max(1, p.handoff_max_frames):
+            return _boat_fail(st, "handoff refused on %d frames: %s" % (
+                frames, refusal or "in-gate streak never reached %d"
+                % p.handoff_debounce_frames)), []
+        return st, []
+
+    st = _boat_track_water(state, snapshot)
+    distance = air_ground_distance(st.start_lat, st.start_lon,
+                                   snapshot.latitude, snapshot.longitude)
+    if _is_finite(distance):
+        st = replace(st, distance=distance, max_distance=max(st.max_distance, distance))
+    if _is_finite(snapshot.surface_speed):
+        st = replace(st, max_speed_seen=max(st.max_speed_seen, float(snapshot.surface_speed)))
+    if st.off_water_streak > max(0, p.off_water_frames):
+        return (_boat_fail(st, "left the water: situation %s on %d consecutive frames"
+                           % (snapshot.situation or "<unread>", st.off_water_streak)),
+                [Action(ACTION_CUT_THROTTLE, 0.0)])
+
+    if st.phase == BOAT_TAXI:
+        if _is_finite(snapshot.surface_speed) and snapshot.surface_speed > p.max_speed:
+            return (_boat_fail(st, "overspeed: %.1f m/s over %.1f m/s (a takeoff run)"
+                               % (snapshot.surface_speed, p.max_speed)),
+                    [Action(ACTION_CUT_THROTTLE, 0.0)])
+        if _is_finite(distance) and distance >= p.target_distance:
+            st = replace(_boat_enter(st, BOAT_STOP, snapshot.ut),
+                         reach_ut=float(snapshot.ut) if _is_finite(snapshot.ut) else None,
+                         reach_distance=distance, last_throttle_sent=0.0)
+            return st, [Action(ACTION_CUT_THROTTLE, 0.0), Action(ACTION_SET_BRAKES, 1.0)]
+        if _boat_elapsed(st, snapshot.ut) > p.taxi_timeout:
+            return (_boat_flake(st, "%.0f m of %.0f m after %.0f s"
+                                % (st.max_distance, p.target_distance, p.taxi_timeout)),
+                    [Action(ACTION_CUT_THROTTLE, 0.0)])
+        cmd = boat_throttle_command(p, snapshot.surface_speed)
+        last = st.last_throttle_sent
+        if not _is_finite(last) or abs(cmd - last) > BOAT_THROTTLE_DEADBAND:
+            return replace(st, last_throttle_sent=cmd), [Action(ACTION_SET_THROTTLE, cmd)]
+        return st, []
+
+    if st.phase == BOAT_STOP:
+        resting = (snapshot.situation == BOAT_WATER_SITUATION
+                   and _is_finite(snapshot.surface_speed)
+                   and snapshot.surface_speed < p.rest_speed)
+        streak = st.rest_streak + 1 if resting else 0
+        st = replace(st, rest_streak=streak)
+        if streak >= max(1, p.rest_debounce_frames):
+            st = replace(_boat_enter(st, BOAT_DONE, snapshot.ut), done=True,
+                         rest_ut=float(snapshot.ut) if _is_finite(snapshot.ut) else None,
+                         rest_speed_read=float(snapshot.surface_speed),
+                         rest_situation=snapshot.situation)
+            return st, []
+        if _boat_elapsed(st, snapshot.ut) > p.stop_timeout:
+            return _boat_flake(st, "still moving after %.0f s (last %.2f m/s)"
+                               % (p.stop_timeout, snapshot.surface_speed)), []
+        return st, []
+
+    return _boat_flake(st, "unknown phase"), []
+
+
+def evaluate_boat_assertions(frames, params: BoatParams,
+                             state: Optional[BoatState] = None) -> List[AssertionOutcome]:
+    """Machine-carried evidence only; the frames are not read."""
+    st = state
+    return [
+        AssertionOutcome(
+            "handoffAfloat",
+            bool(st is not None and st.start_situation == BOAT_WATER_SITUATION
+                 and st.last_vessel_name == params.expected_vessel_name),
+            st.start_situation if st is not None else None,
+            {"expectedVesselName": params.expected_vessel_name,
+             "vessel": st.last_vessel_name if st is not None else None,
+             "startLat": st.start_lat if st is not None else None,
+             "startLon": st.start_lon if st is not None else None,
+             "handoffFrames": st.handoff_frames if st is not None else None}),
+        AssertionOutcome(
+            "travelledOnWater",
+            bool(st is not None and st.reach_distance is not None
+                 and st.reach_distance >= params.target_distance),
+            st.max_distance if st is not None else None,
+            {"targetMeters": params.target_distance,
+             "reachUT": st.reach_ut if st is not None else None,
+             "maxSpeed": st.max_speed_seen if st is not None else None,
+             "cruiseSpeed": params.cruise_speed}),
+        AssertionOutcome(
+            "stayedOnWater",
+            bool(st is not None and st.phase == BOAT_DONE
+                 and st.off_water_max_streak <= params.off_water_frames),
+            st.off_water_max_streak if st is not None else None,
+            {"allowedFrames": params.off_water_frames,
+             "situationsSeen": list(st.off_water_situations) if st is not None else []}),
+        AssertionOutcome(
+            "cameToRest",
+            bool(st is not None and st.phase == BOAT_DONE
+                 and st.rest_situation == BOAT_WATER_SITUATION),
+            st.rest_speed_read if st is not None else None,
+            {"restSpeed": params.rest_speed,
+             "restUT": st.rest_ut if st is not None else None,
+             "phasesReached": list(st.phases_reached) if st is not None else []}),
+    ]
+
+
+# ---------------------------------------------------------------------------
+# PSUB dive (mission psub_dive; the stock submarine test kit, todo
+# SUBMARINE-TEST-KIT). Pure.
+#
+# The host (`psub-splashed`) hands over the stock submarine PSUB-1 afloat in the sea
+# east of the Space Center (build_psub_craft.py: a probe hull with three float pairs
+# of EMPTY FL-T100s staged first and three Ore ballast pairs staged last). Stock KSP
+# has no pump, so the sub changes its buoyancy only by DROPPING parts, and how much a
+# part displaces is an unmeasured factor k of its drag-cube volume. This machine is
+# therefore a MEASUREMENT as much as a driver: every reading it takes is logged.
+#
+#   PSUB-HANDOFF   the expected vessel, SPLASHED, the depth channel read, on
+#                  ``handoffDebounceFrames`` frames -> SAS on -> PSUB-SETTLE.
+#   PSUB-SETTLE    dwell ``settleSeconds`` (the bob after a drop dies down).
+#   PSUB-MEASURE   the vertical speed over ``measureSeconds`` from the sea-level
+#                  altitude (Flight.MeanAltitude, the depth channel; the ``altitude``
+#                  field is the height over the sea FLOOR under water). Sinking
+#                  (vs <= -sinkRateMps) -> PSUB-SINK. Otherwise the next float pair
+#                  is dropped (one stage click, PSUB-DROP) while one is left; with
+#                  every float pair gone, a sub still afloat ``noSinkTimeoutSeconds``
+#                  after the last drop is the named MISSION-ASSERT-FAIL "k too high".
+#   PSUB-DROP      one stage click, confirmed by the active vessel's part count
+#                  falling below its pre-click count within ``dropConfirmFrames``
+#                  frames (a click that drops nothing is a MISSION-ASSERT-FAIL).
+#   PSUB-SINK      until the sub is ``targetDepthMeters`` under sea level, or within
+#                  ``floorClearanceMeters`` of the sea floor (Flight.Elevation), with a
+#                  reading every ``logIntervalSeconds`` -> PSUB-HOLD. Over
+#                  ``sinkTimeoutSeconds`` -> MISSION-FLAKE.
+#   PSUB-HOLD      ``holdSeconds`` more of readings (the sub keeps sinking: a stock sub
+#                  cannot hover), then PSUB-DONE, or with ``riseAfterTarget`` the RISE.
+#   RISE           staging is sequential, so the floats still aboard go first and the
+#                  FIRST ballast pair right behind them, all back to back with no settle
+#                  and no measurement (each float makes the sub heavier, and the SUB-3
+#                  flights of 2026-11-18 showed a sub with every float gone sinking at
+#                  6 - 7 m/s: a settle plus a measurement there fell 81 m into the crush
+#                  guard before any ballast went). Then one ballast pair per measurement
+#                  until rising (vs >= +riseRateMps) -> PSUB-ASCEND. While a pair is
+#                  left, a settle or measurement is cut short, and the next pair dropped
+#                  at once (a ``rise-cut`` reading), when the sub has fallen
+#                  ``riseDropFallMeters`` below the depth of the last confirmed drop.
+#                  Sinking with every pair gone ``noSinkTimeoutSeconds`` after the last
+#                  drop is the named MISSION-ASSERT-FAIL "k too low".
+#   PSUB-ASCEND    until the sub is within ``surfaceDepthMeters`` of sea level ->
+#                  PSUB-DONE. Over ``riseTimeoutSeconds`` -> MISSION-FLAKE.
+#
+# Guards in every phase after the handoff: deeper than ``maxDepthMeters`` (the crush
+# margin: stock parts tolerate about 4 MPa, ~400 m of water) or off the water (any
+# situation but SPLASHED, except LANDED under sea level, which is the hull resting on
+# the sea floor) on more than ``offWaterFrames`` consecutive frames is a
+# MISSION-ASSERT-FAIL; a lost vessel is a MISSION-ASSERT-FAIL. Floor contact in the
+# sink (SETTLE, MEASURE or SINK) ends the sink at once -> PSUB-HOLD with the floor
+# reached; in the HOLD and the RISE the sub may rest on the floor. Every measurement and every periodic reading lands in
+# ``psub_reading`` (a MACHINE_DIFF_FIELDS entry, so each one prints one gate line) and
+# in ``readings`` (the result's evidence).
+# ---------------------------------------------------------------------------
+
+PSUB_HANDOFF = "PSUB-HANDOFF"
+PSUB_SETTLE = "PSUB-SETTLE"
+PSUB_MEASURE = "PSUB-MEASURE"
+PSUB_DROP = "PSUB-DROP"
+PSUB_SINK = "PSUB-SINK"
+PSUB_HOLD = "PSUB-HOLD"
+PSUB_ASCEND = "PSUB-ASCEND"
+PSUB_DONE = "PSUB-DONE"
+PSUB_PHASES: Tuple[str, ...] = (PSUB_HANDOFF, PSUB_SETTLE, PSUB_MEASURE, PSUB_DROP,
+                                PSUB_SINK, PSUB_HOLD, PSUB_ASCEND, PSUB_DONE)
+PSUB_MODE_SINK = "sink"
+PSUB_MODE_RISE = "rise"
+PSUB_WATER_SITUATION = "SPLASHED"
+# The evidence tuple keeps the first this-many readings (a bounded result file).
+PSUB_MAX_READINGS = 200
+
+
+@dataclass(frozen=True)
+class PsubParams:
+    expected_vessel_name: str = "PSUB-1"
+    handoff_debounce_frames: int = 3
+    handoff_max_frames: int = 60
+    float_stages: int = 3
+    ballast_stages: int = 3
+    settle_seconds: float = 10.0
+    measure_seconds: float = 10.0
+    sink_rate: float = 0.2
+    rise_rate: float = 0.2
+    drop_confirm_frames: int = 40
+    no_sink_timeout: float = 60.0
+    target_depth: float = 40.0
+    floor_clearance: float = 5.0
+    max_depth: float = 150.0
+    sink_timeout: float = 300.0
+    hold_seconds: float = 10.0
+    log_interval: float = 5.0
+    rise_after_target: bool = False
+    surface_depth: float = 2.0
+    rise_timeout: float = 300.0
+    off_water_frames: int = 10
+    rise_drop_fall: float = 10.0
+
+
+def psub_params_from_dict(params: Dict) -> PsubParams:
+    p = PsubParams(
+        expected_vessel_name=str(params.get("expectedVesselName", "PSUB-1") or ""),
+        handoff_debounce_frames=int(params.get("handoffDebounceFrames", 3)),
+        handoff_max_frames=int(params.get("handoffMaxFrames", 60)),
+        float_stages=int(params.get("floatStages", 3)),
+        ballast_stages=int(params.get("ballastStages", 3)),
+        settle_seconds=float(params.get("settleSeconds", 10.0)),
+        measure_seconds=float(params.get("measureSeconds", 10.0)),
+        sink_rate=float(params.get("sinkRateMps", 0.2)),
+        rise_rate=float(params.get("riseRateMps", 0.2)),
+        drop_confirm_frames=int(params.get("dropConfirmFrames", 40)),
+        no_sink_timeout=float(params.get("noSinkTimeoutSeconds", 60.0)),
+        target_depth=float(params.get("targetDepthMeters", 40.0)),
+        floor_clearance=float(params.get("floorClearanceMeters", 5.0)),
+        max_depth=float(params.get("maxDepthMeters", 150.0)),
+        sink_timeout=float(params.get("sinkTimeoutSeconds", 300.0)),
+        hold_seconds=float(params.get("holdSeconds", 10.0)),
+        log_interval=float(params.get("logIntervalSeconds", 5.0)),
+        rise_after_target=bool(params.get("riseAfterTarget", False)),
+        surface_depth=float(params.get("surfaceDepthMeters", 2.0)),
+        rise_timeout=float(params.get("riseTimeoutSeconds", 300.0)),
+        off_water_frames=int(params.get("offWaterFrames", 10)),
+        rise_drop_fall=float(params.get("riseDropFallMeters", 10.0)),
+    )
+    if not p.expected_vessel_name:
+        raise ValueError("expectedVesselName is required (the handoff gate compares it)")
+    if p.float_stages < 1 or p.ballast_stages < 0:
+        raise ValueError("floatStages must be at least 1 and ballastStages at least 0")
+    if p.rise_after_target and p.ballast_stages < 1:
+        raise ValueError("riseAfterTarget needs at least one ballast stage")
+    if p.measure_seconds <= 0.0 or p.settle_seconds < 0.0:
+        raise ValueError("measureSeconds must be positive and settleSeconds not negative")
+    if p.sink_rate <= 0.0 or p.rise_rate <= 0.0:
+        raise ValueError("sinkRateMps and riseRateMps must be positive")
+    if not (0.0 < p.surface_depth < p.target_depth < p.max_depth):
+        raise ValueError("need 0 < surfaceDepthMeters < targetDepthMeters < maxDepthMeters")
+    if p.log_interval <= 0.0:
+        raise ValueError("logIntervalSeconds must be positive")
+    if p.rise_drop_fall <= 0.0:
+        raise ValueError("riseDropFallMeters must be positive")
+    return p
+
+
+@dataclass(frozen=True)
+class PsubState:
+    params: PsubParams
+    phase: str = PSUB_HANDOFF
+    phase_entry_ut: Optional[float] = None
+    phases_reached: Tuple[str, ...] = (PSUB_HANDOFF,)
+    done: bool = False
+    verdict: Optional[str] = None
+    flake_phase: Optional[str] = None
+    flake_reason: Optional[str] = None
+    loss_reason: Optional[str] = None
+    mode: str = PSUB_MODE_SINK
+    # Handoff evidence.
+    handoff_streak: int = 0
+    handoff_frames: int = 0
+    last_vessel_name: str = ""
+    start_situation: Optional[str] = None
+    start_alt: Optional[float] = None
+    start_parts: Optional[int] = None
+    start_stage: Optional[int] = None
+    sea_floor: Optional[float] = None
+    # Drops.
+    floats_dropped: int = 0
+    ballast_dropped: int = 0
+    drop_frames: int = 0
+    drop_baseline_parts: int = 0
+    last_drop_ut: Optional[float] = None
+    last_drop_alt: Optional[float] = None
+    rise_cuts: int = 0
+    # The measurement window.
+    window_ut: Optional[float] = None
+    window_alt: Optional[float] = None
+    measurements: int = 0
+    last_vs: Optional[float] = None
+    # Every reading (bounded) and the latest one (the gate-line field).
+    readings: Tuple[str, ...] = ()
+    psub_reading: str = ""
+    last_log_ut: Optional[float] = None
+    deepest: Optional[float] = None
+    # Outcome stamps.
+    sink_ut: Optional[float] = None
+    sink_vs: Optional[float] = None
+    target_ut: Optional[float] = None
+    floor_reached: bool = False
+    hold_end_ut: Optional[float] = None
+    rise_ut: Optional[float] = None
+    rise_vs: Optional[float] = None
+    surface_ut: Optional[float] = None
+    off_water_streak: int = 0
+    off_water_max_streak: int = 0
+
+
+def psub_initial_state(params: PsubParams) -> PsubState:
+    return PsubState(params=params)
+
+
+def psub_handoff_refusal(params: PsubParams, snapshot: TelemetrySnapshot) -> str:
+    """Why this frame is NOT the handoff, or "" when it is: the expected vessel,
+    SPLASHED, with the depth channel (sea-level altitude, part count, stage) read."""
+    if snapshot.vessel_name != params.expected_vessel_name:
+        return "vessel=%s, not %s" % (snapshot.vessel_name or "<unread>",
+                                      params.expected_vessel_name)
+    if snapshot.situation != PSUB_WATER_SITUATION:
+        return "situation=%s, not %s" % (snapshot.situation or "<unread>",
+                                         PSUB_WATER_SITUATION)
+    if not _is_finite(snapshot.mean_altitude):
+        return "mean_altitude unread"
+    if snapshot.part_count <= 0:
+        return "part_count unread"
+    if snapshot.current_stage < 0:
+        return "current_stage unread"
+    return ""
+
+
+def psub_vertical_speed(alt0: Optional[float], ut0: Optional[float],
+                        alt1: float, ut1: float) -> float:
+    """The mean vertical speed (m/s, up positive) between two sea-level altitude
+    reads; NaN when either end is unread or no time passed."""
+    if alt0 is None or ut0 is None or not _is_finite(alt1) or not _is_finite(ut1):
+        return float("nan")
+    dt = float(ut1) - float(ut0)
+    if dt <= 0.0:
+        return float("nan")
+    return (float(alt1) - float(alt0)) / dt
+
+
+def psub_format_reading(kind: str, state: "PsubState", snapshot: TelemetrySnapshot,
+                        vs: float = float("nan")) -> str:
+    """One measurement as a single whitespace-free token (it rides a gate line)."""
+    def num(x, fmt="%.2f"):
+        return fmt % x if _is_finite(x) else "nan"
+    return ("%s:ut=%s,mode=%s,floats=%d,ballast=%d,alt=%s,vs=%s,floor=%s,parts=%d,"
+            "stage=%d,sit=%s" % (
+                kind, num(snapshot.ut, "%.1f"), state.mode, state.floats_dropped,
+                state.ballast_dropped, num(snapshot.mean_altitude), num(vs, "%.3f"),
+                num(snapshot.sea_floor, "%.1f"), int(snapshot.part_count),
+                int(snapshot.current_stage), snapshot.situation or "unread"))
+
+
+def _psub_enter(state: PsubState, phase: str, ut: float) -> PsubState:
+    return replace(state, phase=phase,
+                   phase_entry_ut=(float(ut) if _is_finite(ut) else state.phase_entry_ut),
+                   phases_reached=state.phases_reached + (phase,))
+
+
+def _psub_elapsed(state: PsubState, ut: float) -> float:
+    if state.phase_entry_ut is None or not _is_finite(ut):
+        return 0.0
+    return float(ut) - float(state.phase_entry_ut)
+
+
+def _psub_fail(state: PsubState, reason: str) -> PsubState:
+    return replace(state, done=True, verdict=MISSION_ASSERT_FAIL,
+                   loss_reason="phase %s: %s" % (state.phase, reason))
+
+
+def _psub_flake(state: PsubState, reason: str) -> PsubState:
+    return replace(state, done=True, verdict=MISSION_FLAKE, flake_phase=state.phase,
+                   flake_reason="phase %s: %s" % (state.phase, reason))
+
+
+def _psub_record(state: PsubState, reading: str) -> PsubState:
+    readings = state.readings
+    if len(readings) < PSUB_MAX_READINGS:
+        readings = readings + (reading,)
+    return replace(state, readings=readings, psub_reading=reading)
+
+
+def _psub_drops_left(state: PsubState) -> int:
+    p = state.params
+    return (p.float_stages + p.ballast_stages
+            - state.floats_dropped - state.ballast_dropped)
+
+
+def _psub_start_drop(state: PsubState, snapshot: TelemetrySnapshot
+                     ) -> Tuple[PsubState, List[Action]]:
+    st = replace(_psub_enter(state, PSUB_DROP, snapshot.ut), drop_frames=0,
+                 drop_baseline_parts=int(snapshot.part_count))
+    return st, [Action(ACTION_ACTIVATE_STAGE)]
+
+
+def _psub_start_measure(state: PsubState, snapshot: TelemetrySnapshot) -> PsubState:
+    return replace(_psub_enter(state, PSUB_MEASURE, snapshot.ut),
+                   window_ut=float(snapshot.ut) if _is_finite(snapshot.ut) else None,
+                   window_alt=(float(snapshot.mean_altitude)
+                               if _is_finite(snapshot.mean_altitude) else None))
+
+
+def _psub_rise_cut_due(state: PsubState, alt) -> bool:
+    """True when the rise must not wait out its settle or measurement: a pair is left
+    and the sub has fallen ``riseDropFallMeters`` below the depth of the last drop."""
+    return (state.mode == PSUB_MODE_RISE and _psub_drops_left(state) > 0
+            and state.last_drop_alt is not None and _is_finite(alt)
+            and float(alt) <= state.last_drop_alt - state.params.rise_drop_fall)
+
+
+def _psub_rise_cut(state: PsubState, snapshot: TelemetrySnapshot
+                   ) -> Tuple[PsubState, List[Action]]:
+    st = replace(state, rise_cuts=state.rise_cuts + 1)
+    st = _psub_record(st, psub_format_reading("rise-cut", st, snapshot,
+                                              snapshot.vertical_speed))
+    return _psub_start_drop(st, snapshot)
+
+
+PSUB_FLOOR_SITUATION = "LANDED"
+
+
+def psub_is_floor_contact(snapshot: TelemetrySnapshot) -> bool:
+    """True when the sub rests on the sea floor: stock reports LANDED (any part in
+    ground contact wins over Splashed) while the sub is under sea level. LANDED at or
+    above sea level is a beached sub, off the water."""
+    alt = snapshot.mean_altitude
+    return (snapshot.situation == PSUB_FLOOR_SITUATION and _is_finite(alt)
+            and float(alt) < 0.0)
+
+
+def psub_decide(state: PsubState, snapshot: TelemetrySnapshot
+                ) -> Tuple[PsubState, List[Action]]:
+    """Advance the PSUB dive machine one frame; return (new_state, actions). The
+    transitions are the section comment above. Idempotent once done."""
+    if state.done:
+        return state, []
+    p = state.params
+    if snapshot.vessel_lost:
+        return _psub_fail(state, "vessel-lost (unreadable after repeated telemetry "
+                                 "failures)"), []
+    state = replace(state, last_vessel_name=snapshot.vessel_name or state.last_vessel_name)
+
+    if state.phase == PSUB_HANDOFF:
+        frames = state.handoff_frames + 1
+        refusal = psub_handoff_refusal(p, snapshot)
+        streak = 0 if refusal else state.handoff_streak + 1
+        st = replace(state, handoff_frames=frames, handoff_streak=streak)
+        if not refusal and streak >= max(1, p.handoff_debounce_frames):
+            st = replace(_psub_enter(st, PSUB_SETTLE, snapshot.ut),
+                         start_situation=snapshot.situation,
+                         start_alt=float(snapshot.mean_altitude),
+                         start_parts=int(snapshot.part_count),
+                         start_stage=int(snapshot.current_stage),
+                         sea_floor=(float(snapshot.sea_floor)
+                                    if _is_finite(snapshot.sea_floor) else None),
+                         deepest=float(snapshot.mean_altitude),
+                         last_log_ut=float(snapshot.ut) if _is_finite(snapshot.ut) else None)
+            st = _psub_record(st, psub_format_reading("handoff", st, snapshot))
+            return st, [Action(ACTION_SET_SAS)]
+        if frames >= max(1, p.handoff_max_frames):
+            return _psub_fail(st, "handoff refused on %d frames: %s" % (
+                frames, refusal or "in-gate streak never reached %d"
+                % p.handoff_debounce_frames)), []
+        return st, []
+
+    # Guards for every phase after the handoff.
+    st = state
+    alt = snapshot.mean_altitude
+    if _is_finite(alt):
+        deepest = alt if st.deepest is None else min(st.deepest, float(alt))
+        st = replace(st, deepest=deepest)
+        if alt < -p.max_depth:
+            return _psub_fail(_psub_record(st, psub_format_reading("crush-guard", st, snapshot)),
+                              "%.1f m under sea level, past maxDepthMeters %.0f"
+                              % (-alt, p.max_depth)), []
+    # Stock tests Landed before Splashed, so a hull touching the sea floor reads
+    # LANDED; under sea level that is floor contact, not off the water.
+    on_floor = psub_is_floor_contact(snapshot)
+    if snapshot.situation == PSUB_WATER_SITUATION or on_floor:
+        st = replace(st, off_water_streak=0)
+    else:
+        streak = st.off_water_streak + 1
+        st = replace(st, off_water_streak=streak,
+                     off_water_max_streak=max(st.off_water_max_streak, streak))
+        if streak > max(0, p.off_water_frames):
+            return _psub_fail(st, "off the water: situation %s on %d consecutive frames"
+                              % (snapshot.situation or "<unread>", streak)), []
+
+    if (on_floor and st.mode == PSUB_MODE_SINK
+            and st.phase in (PSUB_SETTLE, PSUB_MEASURE, PSUB_SINK)):
+        # The floor stopped the dive wherever it was: the sink is over.
+        st = replace(st, floor_reached=True,
+                     target_ut=float(snapshot.ut) if _is_finite(snapshot.ut) else None,
+                     last_log_ut=float(snapshot.ut) if _is_finite(snapshot.ut)
+                     else st.last_log_ut)
+        st = _psub_record(st, psub_format_reading("at-floor", st, snapshot,
+                                                  snapshot.vertical_speed))
+        return _psub_enter(st, PSUB_HOLD, snapshot.ut), []
+    if on_floor and not st.floor_reached:
+        st = replace(st, floor_reached=True)
+
+    if st.phase == PSUB_SETTLE:
+        if (st.mode == PSUB_MODE_RISE and st.ballast_dropped == 0
+                and _psub_drops_left(st) > 0):
+            # A float still aboard only makes the sub heavier, and with every float
+            # gone one ballast pair is the least the rise needs: drop them unmeasured.
+            return _psub_start_drop(st, snapshot)
+        if _psub_rise_cut_due(st, alt):
+            return _psub_rise_cut(st, snapshot)
+        if _psub_elapsed(st, snapshot.ut) >= p.settle_seconds:
+            return _psub_start_measure(st, snapshot), []
+        return st, []
+
+    if st.phase == PSUB_MEASURE:
+        if _psub_rise_cut_due(st, alt):
+            return _psub_rise_cut(st, snapshot)
+        if st.window_ut is None or st.window_alt is None:
+            return _psub_start_measure(st, snapshot), []
+        if _psub_elapsed(st, snapshot.ut) < p.measure_seconds:
+            return st, []
+        vs = psub_vertical_speed(st.window_alt, st.window_ut, alt, snapshot.ut)
+        st = replace(st, measurements=st.measurements + 1,
+                     last_vs=vs if _is_finite(vs) else None)
+        st = _psub_record(st, psub_format_reading("measure%d" % st.measurements, st,
+                                                  snapshot, vs))
+        if not _is_finite(vs):
+            return _psub_start_measure(st, snapshot), []
+        since_drop = (float(snapshot.ut) - float(st.last_drop_ut)
+                      if st.last_drop_ut is not None and _is_finite(snapshot.ut)
+                      else _psub_elapsed(st, snapshot.ut))
+        if st.mode == PSUB_MODE_SINK:
+            if vs <= -p.sink_rate:
+                st = replace(_psub_enter(st, PSUB_SINK, snapshot.ut),
+                             sink_ut=float(snapshot.ut), sink_vs=vs)
+                return st, []
+            if st.floats_dropped < p.float_stages:
+                return _psub_start_drop(st, snapshot)
+            if since_drop >= p.no_sink_timeout:
+                return _psub_fail(st, "afloat with every float pair dropped (vs %.3f m/s "
+                                      "%.0f s after the last drop): k is too high for "
+                                      "this craft" % (vs, since_drop)), []
+            return _psub_start_measure(st, snapshot), []
+        # RISE
+        if vs >= p.rise_rate:
+            st = replace(_psub_enter(st, PSUB_ASCEND, snapshot.ut),
+                         rise_ut=float(snapshot.ut), rise_vs=vs)
+            return st, []
+        if _psub_drops_left(st) > 0:
+            return _psub_start_drop(st, snapshot)
+        if since_drop >= p.no_sink_timeout:
+            return _psub_fail(st, "not rising with every ballast pair dropped (vs %.3f "
+                                  "m/s %.0f s after the last drop): k is too low for "
+                                  "this craft" % (vs, since_drop)), []
+        return _psub_start_measure(st, snapshot), []
+
+    if st.phase == PSUB_DROP:
+        frames = st.drop_frames + 1
+        st = replace(st, drop_frames=frames)
+        if 0 < snapshot.part_count < st.drop_baseline_parts:
+            if st.floats_dropped < p.float_stages:
+                st = replace(st, floats_dropped=st.floats_dropped + 1)
+                kind = "drop-float"
+            else:
+                st = replace(st, ballast_dropped=st.ballast_dropped + 1)
+                kind = "drop-ballast"
+            st = replace(st, last_drop_ut=(float(snapshot.ut)
+                                           if _is_finite(snapshot.ut) else st.last_drop_ut),
+                         last_drop_alt=(float(alt) if _is_finite(alt) else None))
+            st = _psub_record(st, psub_format_reading(kind, st, snapshot))
+            return _psub_enter(st, PSUB_SETTLE, snapshot.ut), []
+        if frames >= max(1, p.drop_confirm_frames):
+            return _psub_fail(st, "stage click dropped nothing: part count %d not below "
+                                  "%d after %d frames" % (snapshot.part_count,
+                                                          st.drop_baseline_parts,
+                                                          frames)), []
+        return st, []
+
+    periodic = (_is_finite(snapshot.ut) and st.last_log_ut is not None
+                and float(snapshot.ut) - float(st.last_log_ut) >= p.log_interval)
+
+    if st.phase == PSUB_SINK:
+        floor_gap = (float(alt) - float(snapshot.sea_floor)
+                     if _is_finite(alt) and _is_finite(snapshot.sea_floor) else float("nan"))
+        at_floor = _is_finite(floor_gap) and floor_gap <= p.floor_clearance
+        at_target = _is_finite(alt) and alt <= -p.target_depth
+        if at_floor or at_target:
+            st = replace(st, floor_reached=at_floor,
+                         target_ut=float(snapshot.ut) if _is_finite(snapshot.ut) else None,
+                         last_log_ut=float(snapshot.ut))
+            st = _psub_record(st, psub_format_reading(
+                "at-floor" if at_floor else "at-target", st, snapshot))
+            return _psub_enter(st, PSUB_HOLD, snapshot.ut), []
+        if _psub_elapsed(st, snapshot.ut) > p.sink_timeout:
+            return _psub_flake(st, "%.1f m under sea level after %.0f s, target %.0f m"
+                               % (-(st.deepest or 0.0), p.sink_timeout,
+                                  p.target_depth)), []
+        if periodic:
+            st = _psub_record(replace(st, last_log_ut=float(snapshot.ut)),
+                              psub_format_reading("sink", st, snapshot,
+                                                  snapshot.vertical_speed))
+        return st, []
+
+    if st.phase == PSUB_HOLD:
+        if _psub_elapsed(st, snapshot.ut) >= p.hold_seconds:
+            st = _psub_record(replace(st, hold_end_ut=float(snapshot.ut),
+                                      last_log_ut=float(snapshot.ut)),
+                              psub_format_reading("hold-end", st, snapshot,
+                                                  snapshot.vertical_speed))
+            if p.rise_after_target:
+                st = replace(st, mode=PSUB_MODE_RISE)
+                return _psub_start_drop(st, snapshot)
+            return replace(_psub_enter(st, PSUB_DONE, snapshot.ut), done=True), []
+        if periodic:
+            st = _psub_record(replace(st, last_log_ut=float(snapshot.ut)),
+                              psub_format_reading("hold", st, snapshot,
+                                                  snapshot.vertical_speed))
+        return st, []
+
+    if st.phase == PSUB_ASCEND:
+        if _is_finite(alt) and alt >= -p.surface_depth:
+            st = replace(st, surface_ut=float(snapshot.ut), last_log_ut=float(snapshot.ut))
+            st = _psub_record(st, psub_format_reading("surfaced", st, snapshot,
+                                                      snapshot.vertical_speed))
+            return replace(_psub_enter(st, PSUB_DONE, snapshot.ut), done=True), []
+        if _psub_elapsed(st, snapshot.ut) > p.rise_timeout:
+            return _psub_flake(st, "still %.1f m under sea level after %.0f s of rise"
+                               % (-alt if _is_finite(alt) else float("nan"),
+                                  p.rise_timeout)), []
+        if periodic:
+            st = _psub_record(replace(st, last_log_ut=float(snapshot.ut)),
+                              psub_format_reading("ascend", st, snapshot,
+                                                  snapshot.vertical_speed))
+        return st, []
+
+    return _psub_flake(st, "unknown phase"), []
+
+
+def evaluate_psub_assertions(frames, params: PsubParams,
+                             state: Optional[PsubState] = None) -> List[AssertionOutcome]:
+    """Machine-carried evidence only; the frames are not read."""
+    st = state
+    out = [
+        AssertionOutcome(
+            "handoffAfloat",
+            bool(st is not None and st.start_situation == PSUB_WATER_SITUATION
+                 and st.last_vessel_name == params.expected_vessel_name),
+            st.start_situation if st is not None else None,
+            {"expectedVesselName": params.expected_vessel_name,
+             "vessel": st.last_vessel_name if st is not None else None,
+             "startAlt": st.start_alt if st is not None else None,
+             "startParts": st.start_parts if st is not None else None,
+             "startStage": st.start_stage if st is not None else None,
+             "seaFloor": st.sea_floor if st is not None else None,
+             "handoffFrames": st.handoff_frames if st is not None else None}),
+        AssertionOutcome(
+            "sankBelowTarget",
+            bool(st is not None and st.target_ut is not None),
+            st.deepest if st is not None else None,
+            {"targetDepthMeters": params.target_depth,
+             "floorReached": st.floor_reached if st is not None else None,
+             "floatsDropped": st.floats_dropped if st is not None else None,
+             "sinkUT": st.sink_ut if st is not None else None,
+             "sinkVs": st.sink_vs if st is not None else None,
+             "targetUT": st.target_ut if st is not None else None}),
+    ]
+    if params.rise_after_target:
+        out.append(AssertionOutcome(
+            "roseToSurface",
+            bool(st is not None and st.surface_ut is not None),
+            st.rise_vs if st is not None else None,
+            {"surfaceDepthMeters": params.surface_depth,
+             "ballastDropped": st.ballast_dropped if st is not None else None,
+             "riseCuts": st.rise_cuts if st is not None else None,
+             "riseUT": st.rise_ut if st is not None else None,
+             "surfaceUT": st.surface_ut if st is not None else None}))
+    out.append(AssertionOutcome(
+        "measurementsLogged",
+        bool(st is not None and st.measurements >= 1 and st.phase == PSUB_DONE),
+        st.measurements if st is not None else None,
+        {"readings": list(st.readings) if st is not None else [],
+         "phasesReached": list(st.phases_reached) if st is not None else []}))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# AIR-3 drone intercept (mission air3_drone_intercept; todo
+# NEXT-TESTS-TO-BUILD-2026-11-11 item 3b). Pure.
+#
+# Two aircraft of ONE recording tree collide in the air, both loaded. The craft is
+# `AIR Drone Carrier` (harness/tools/build_air_drone_carrier.py): the stock Mallard
+# with a parachute drone under its right wing on a radial decoupler. The AIR-1
+# machine flies the rollout, the stage click (engines; Parsek's first-staging
+# auto-record trigger), the take-off and the climb-out unchanged; at its turn
+# altitude this machine takes over:
+#
+#   ASCEND     climb to releaseAltitude on a loiter leg between two points over the
+#              sea east of KSC (each a target for air_steer_toward, swapped on
+#              capture), so the climb stays inside the Space Center's ghost range.
+#   (release)  level, wings level, east of releaseMinLongitude, on a leg (not mid-turn):
+#              once every other gate holds the machine rolls the wings level (the
+#              leg's own bank toward the point never settles under the roll gate), then
+#              the sibling watch is armed on targetVesselName and the second stage click
+#              fires the decoupler and arms the Mk16. The drone is a loaded BACKGROUND member
+#              of the Mallard's tree from that frame on.
+#   EXTEND     fly straight on the heading held at the entry for extendSeconds,
+#              matching the drone's altitude, then turn back. Entered after the
+#              release and after every missed pass.
+#   PURSUE     the drone's position is read every poll (the runner's
+#              read_air_target channel: the watched vessel's centre of mass in the
+#              chaser's surface frame, up / north / east). The machine keeps the
+#              drone in a fixed local frame anchored at the release point, so its
+#              velocity is a finite difference smoothed by an EMA, and steers the
+#              Mallard at the drone's position led by that velocity times the time
+#              to go (range over the smoothed closing speed): a bank toward the
+#              bearing (pursueBankGain deg per deg, a latched turn direction past
+#              150 deg), and a vertical-speed target that arrives at the drone's
+#              altitude (corrected for the curvature of the surface) at the
+#              intercept, never faster than 1 / 0.4 s of time to go nor slower than
+#              1 / 5 s. The pitch for that vertical speed rides on a LEARNED trim
+#              (ax_learn_trim, from the release on, wings level only): the fixed
+#              angle-of-attack trim AIR-1 flies left the vertical speed 1.3 - 1.5 m/s
+#              short all the way in and both 2026-11-17 flights passed 5.5 m above
+#              the drone. A pass is an ARMED approach (inside approachGate, pointed
+#              at the drone) whose range then opened by AX_PASS_OPEN_MARGIN on two
+#              polls; an approach pointed at the drone that is not closing at
+#              minClosingSpeed inside approachGate for six polls is a pass too. A
+#              pass counts an attempt and goes back to EXTEND; maxAttempts passes
+#              give up.
+#   AFTERMATH  the collision is a PART-COUNT DROP on either vessel, the drone
+#              ABSENT after it was seen, the chaser LOST (no vessel, or the active
+#              vessel is no longer the Mallard), with the last range read under
+#              collisionRange, from AX_REF_SETTLE_FRAMES polls after the drone was
+#              first seen (the counts the references are taken from settle first).
+#              Throttle cut and the nose pushed down while the
+#              Mallard is still the active vessel (so a plane the hit only grazed
+#              still ends its flight in the sea, which is what the scenario's
+#              terminal gates read), then wait until both vessels are down or gone.
+#   DONE       a real terminal (verdict None).
+#
+# A part drop outside collisionRange is not the collision this lane is about and
+# is a named give-up, as is every bound below. Every give-up is a MISSION-FLAKE
+# (driver-INVALID, never a Parsek verdict); a chaser lost before the release is
+# AIR-1's MISSION-ASSERT-FAIL.
+# ---------------------------------------------------------------------------
+
+AX_AIR = "AIR"          # the AIR-1 machine is flying (rollout .. climb-out)
+AX_ASCEND = "ASCEND"
+AX_EXTEND = "EXTEND"
+AX_PURSUE = "PURSUE"
+AX_AFTERMATH = "AFTERMATH"
+AX_DONE = "DONE"
+AX_PHASES: Tuple[str, ...] = (AX_AIR, AX_ASCEND, AX_EXTEND, AX_PURSUE, AX_AFTERMATH,
+                              AX_DONE)
+
+AX_DEFAULT_LOITER = "-0.05,-73.85;-0.05,-74.30"
+AX_RELEASE_BAND = 30.0              # m under releaseAltitude that counts as there
+AX_RELEASE_MAX_ROLL = 8.0           # deg
+AX_RELEASE_MAX_VS = 3.0             # m/s
+AX_RELEASE_MAX_HEADING_ERR = 30.0   # deg off the loiter leg's bearing (not mid-turn)
+AX_RELEASE_FRAMES = 3
+# The release roll-out (the 2026-11-17 re-flights, `refly-2026-11-17`): the loiter leg
+# steers at a POINT with a proportional bank (1 deg per deg of heading error), and the
+# leg is short against the Mallard's ~1.9 km turn radius, so the bearing to the point
+# keeps swinging and the plane flew both legs on a steady 9 - 14 deg bank (heading
+# error ~10 deg) until it captured the point and turned 180 deg again. The 8 deg roll
+# gate held the release on every otherwise-ready poll for 600 s, both attempts. So once
+# every other gate holds and the leg's heading error is inside this, the machine
+# commands wings level (latched while the other gates hold) and the roll gate then
+# reads a plane that is actually flying straight.
+AX_RELEASE_ROLLOUT_ERR = 20.0       # deg; the 10 deg to the heading gate is the slack
+# The release gates, in the order the reason and the release line name them.
+AX_RELEASE_GATES: Tuple[str, ...] = ("alt", "roll", "vs", "lon", "hdg", "flying")
+AX_TARGET_CONFIRM_FRAMES = 20       # polls after the click before an unseen drone flakes
+AX_ASCEND_TIMEOUT_SECONDS = 600.0
+AX_ATTEMPT_TIMEOUT_SECONDS = 240.0  # one EXTEND + PURSUE cycle
+AX_VEL_ALPHA = 0.5                  # EMA weight of the newest drone-velocity sample
+AX_MAX_LEAD = 300.0                 # m, the largest lead offset
+AX_MIN_CLOSING = 20.0               # m/s, the floor of the closing speed in time-to-go
+AX_VS_GAIN_MIN = 0.2                # 1/s
+AX_VS_GAIN_MAX = 0.4                # 1/s
+# The learned pitch trim (see ``ax_learn_trim``): the first two flights (2026-11-17)
+# held the vertical speed 1.3 - 1.5 m/s above its target all the way in, because the
+# Mallard flies the pursuit at 84 m/s on about 1.4 deg of angle of attack against the
+# fixed AIR_AOA_TRIM_DEG of 3, and passed 5.5 m ABOVE the drone both times.
+AX_TRIM_GAIN = 0.15                 # deg of pitch per (m/s of vs error) per second
+AX_TRIM_MAX = 4.0                   # deg, the learned trim's bound either way
+AX_TRIM_MAX_ROLL = 10.0             # deg; banked harder, the trim does not learn
+AX_TRIM_MAX_ERR = 2.0               # m/s, the most vs error one second integrates
+AX_TURN_LATCH_DEG = 150.0
+AX_TURN_UNLATCH_DEG = 120.0
+AX_PASS_OPEN_FRAMES = 2
+AX_PASS_OPEN_MARGIN = 20.0          # m the range must open past the attempt's closest
+AX_POINTED_DEG = 45.0               # heading error under which an approach is pointed
+AX_CLOSING_ABORT_FRAMES = 6
+AX_REF_SETTLE_FRAMES = 4            # polls after the first sighting that set the refs
+AX_AFTERMATH_PITCH = -25.0          # deg, the nose-down target after the hit
+AX_SURFACE_SITUATIONS: Tuple[str, ...] = ("LANDED", "SPLASHED")
+
+
+@dataclass(frozen=True)
+class AxParams:
+    air: AirParams
+    target_vessel_name: str
+    loiter: Optional[Tuple[Tuple[float, float], ...]] = ()
+    release_altitude: float = 2500.0
+    release_min_longitude: float = -74.30
+    extend_seconds: float = 25.0
+    pursue_speed: float = 75.0
+    pursue_bank_gain: float = 2.0
+    approach_gate: float = 1500.0
+    min_closing_speed: float = 25.0
+    collision_range: float = 250.0
+    max_attempts: int = 5
+    min_target_altitude: float = 150.0
+    max_range: float = 8000.0
+    aftermath_min_seconds: float = 45.0
+    aftermath_timeout_seconds: float = 480.0
+
+
+def ax_params_from_dict(params: Dict) -> AxParams:
+    air = air_params_from_dict(params)
+    return AxParams(
+        air=air,
+        target_vessel_name=str(params.get("targetVesselName",
+                                          (air.expected_vessel_name + " Probe")
+                                          if air.expected_vessel_name else "")
+                               or ""),
+        loiter=air_parse_points(params.get("loiterPoints", AX_DEFAULT_LOITER)),
+        release_altitude=float(params.get("releaseAltitude", 2500.0)),
+        release_min_longitude=float(params.get("releaseMinLongitude", -74.30)),
+        extend_seconds=float(params.get("extendSeconds", 25.0)),
+        pursue_speed=float(params.get("pursueSpeed", 75.0)),
+        pursue_bank_gain=float(params.get("pursueBankGain", 2.0)),
+        approach_gate=float(params.get("approachGate", 1500.0)),
+        min_closing_speed=float(params.get("minClosingSpeed", 25.0)),
+        collision_range=float(params.get("collisionRange", 250.0)),
+        max_attempts=int(params.get("maxAttempts", 5)),
+        min_target_altitude=float(params.get("minTargetAltitude", 150.0)),
+        max_range=float(params.get("maxRange", 8000.0)),
+        aftermath_min_seconds=float(params.get("aftermathMinSeconds", 45.0)),
+        aftermath_timeout_seconds=float(params.get("aftermathTimeoutSeconds", 480.0)),
+    )
+
+
+def ax_params_problem(p: AxParams) -> Optional[str]:
+    """Why the params cannot fly, or None. Checked before anything is launched."""
+    problem = air_params_problem(p.air)
+    if problem is not None:
+        return problem
+    if not p.target_vessel_name:
+        return "missionParams.targetVesselName is empty"
+    if p.target_vessel_name == p.air.expected_vessel_name:
+        return "missionParams.targetVesselName must differ from expectedVesselName"
+    if not p.loiter or len(p.loiter) < 2:
+        return "missionParams.loiterPoints must name two points (\"lat,lon;lat,lon\")"
+    if p.release_altitude <= p.air.turn_altitude + AX_RELEASE_BAND:
+        return ("missionParams.releaseAltitude %r must be above turnAltitude + %.0f"
+                % (p.release_altitude, AX_RELEASE_BAND))
+    if not (0.0 < p.collision_range < p.approach_gate < p.max_range):
+        return ("missionParams need 0 < collisionRange < approachGate < maxRange (got "
+                "%r, %r, %r)" % (p.collision_range, p.approach_gate, p.max_range))
+    if p.max_attempts < 1:
+        return "missionParams.maxAttempts must be at least 1"
+    return None
+
+
+@dataclass(frozen=True)
+class AxState:
+    params: AxParams
+    air: AirState
+    phase: str = AX_AIR
+    phase_frames: int = 0
+    phase_entry_ut: Optional[float] = None
+    phases_reached: Tuple[str, ...] = (AX_AIR,)
+    loiter_index: int = 0
+    loiter_captures: int = 0
+    release_streak: int = 0
+    # The release diagnosis: which gates held this poll ("" before ASCEND, "ready",
+    # "released" after the click), the best ready streak, the wings-level roll-out
+    # latch, per gate the ASCEND polls it held (and held ALONE), and this poll's
+    # gate values as one kv line (the runner logs it on the telemetry cadence).
+    release_hold: str = ""
+    release_best_streak: int = 0
+    release_rollout: bool = False
+    release_holds: Tuple[int, ...] = (0, 0, 0, 0, 0, 0)
+    release_sole_holds: Tuple[int, ...] = (0, 0, 0, 0, 0, 0)
+    release_note: str = ""
+    release_ut: Optional[float] = None
+    release_lat: Optional[float] = None
+    release_lon: Optional[float] = None
+    release_altitude: Optional[float] = None
+    extend_heading: Optional[float] = None
+    # The drone as seen from the chaser: presence latches, the part-count
+    # references a drop is measured against, the last range and the closest one.
+    target_seen: bool = False
+    target_seen_ut: Optional[float] = None
+    seen_frames: int = 0
+    target_parts_ref: int = -1
+    own_parts_ref: int = -1
+    last_range: Optional[float] = None
+    last_range_ut: Optional[float] = None
+    closest_range: Optional[float] = None
+    closing_speed: Optional[float] = None
+    # The drone in the local frame anchored at the release point (north / east
+    # metres, altitude above sea level) and its EMA velocity.
+    tgt_n: Optional[float] = None
+    tgt_e: Optional[float] = None
+    tgt_alt: Optional[float] = None
+    tgt_ut: Optional[float] = None
+    tgt_vn: float = 0.0
+    tgt_ve: float = 0.0
+    tgt_vu: float = 0.0
+    tgt_vel_known: bool = False
+    # One attempt (EXTEND + PURSUE): its start, its closest range, the pass latch.
+    attempts: int = 0
+    attempt_start_ut: Optional[float] = None
+    attempt_min_range: Optional[float] = None
+    open_streak: int = 0
+    closing_low_streak: int = 0
+    # The attempt's approach: armed once the drone was inside approachGate with the
+    # nose pointed at it (AX_POINTED_DEG). Only an armed approach can be a pass, so a
+    # range still opening at the PURSUE entry (a short extendSeconds leaves the drone
+    # inside the gate behind the plane) is the turn back, not a missed pass.
+    approach_armed: bool = False
+    pass_ranges: Tuple[float, ...] = ()
+    turn_latch: float = 0.0
+    last_aim_lead: Optional[float] = None
+    last_tgo: Optional[float] = None
+    # The learned pitch trim (deg, added to AIR_AOA_TRIM_DEG) and the poll it was last
+    # updated on; carried across attempts (it is the airframe's, not the pass's).
+    pitch_trim: float = 0.0
+    trim_ut: Optional[float] = None
+    # The collision and what it read.
+    collision_ut: Optional[float] = None
+    collision_kind: Optional[str] = None
+    collision_range: Optional[float] = None
+    collision_own_parts: Optional[Tuple[int, int]] = None
+    collision_target_parts: Optional[Tuple[int, int]] = None
+    # The aftermath.
+    own_down_ut: Optional[float] = None
+    own_end: Optional[str] = None
+    target_down_ut: Optional[float] = None
+    target_end: Optional[str] = None
+    verdict: Optional[str] = None
+    flake_phase: Optional[str] = None
+    flake_reason: Optional[str] = None
+    loss_reason: Optional[str] = None
+    done: bool = False
+
+
+def ax_initial_state(params: AxParams) -> AxState:
+    return AxState(params=params, air=air_initial_state(params.air))
+
+
+def _ax_enter(state: AxState, phase: str, ut: Optional[float] = None,
+              **changes) -> AxState:
+    reached = state.phases_reached
+    if phase not in reached:
+        reached = reached + (phase,)
+    return replace(state, phase=phase, phase_frames=0, phases_reached=reached,
+                   phase_entry_ut=ut, **changes)
+
+
+def _ax_flake(state: AxState, reason: str) -> AxState:
+    return replace(state, done=True, verdict=MISSION_FLAKE, flake_phase=state.phase,
+                   flake_reason="phase %s: %s" % (state.phase, reason))
+
+
+def _ax_fmt(value) -> str:
+    return "%.1f" % value if value is not None and _is_finite(value) else "UNREAD"
+
+
+def ax_local_offset(lat0: float, lon0: float, lat: float,
+                    lon: float) -> Tuple[float, float]:
+    """(north, east) metres of (lat, lon) from (lat0, lon0) on the local tangent plane
+    (equirectangular; exact enough within the few km this lane flies)."""
+    n = math.radians(float(lat) - float(lat0)) * KERBIN_RADIUS_M
+    e = (math.radians(float(lon) - float(lon0)) * KERBIN_RADIUS_M
+         * math.cos(math.radians(float(lat0))))
+    return n, e
+
+
+def ax_local_point(lat0: float, lon0: float, n: float,
+                   e: float) -> Tuple[float, float]:
+    """The inverse of ``ax_local_offset``: (lat, lon) of a (north, east) offset."""
+    lat = float(lat0) + math.degrees(float(n) / KERBIN_RADIUS_M)
+    lon = float(lon0) + math.degrees(
+        float(e) / (KERBIN_RADIUS_M * math.cos(math.radians(float(lat0)))))
+    return lat, lon
+
+
+def ax_target_altitude(own_altitude: float, rel_up: float, horizontal: float,
+                       radius: float = KERBIN_RADIUS_M) -> float:
+    """The target's altitude from the chaser's altitude and the target's offset in the
+    chaser's surface frame: ``rel_up`` is measured along the chaser's local vertical,
+    and a point ``horizontal`` metres away on the chaser's tangent plane stands
+    ``horizontal^2 / 2R`` above the surface below it. NaN in, NaN out."""
+    if not all(_is_finite(v) for v in (own_altitude, rel_up, horizontal)):
+        return float("nan")
+    return float(own_altitude) + float(rel_up) + float(horizontal) ** 2 / (2.0 * radius)
+
+
+def ax_rel_ok(rel) -> bool:
+    return rel is not None and len(rel) == 3 and all(_is_finite(v) for v in rel)
+
+
+def ax_range(rel) -> float:
+    """3-D range of a (up, north, east) offset, NaN when unread."""
+    if not ax_rel_ok(rel):
+        return float("nan")
+    return math.sqrt(sum(float(v) * float(v) for v in rel))
+
+
+def ax_time_to_go(horizontal: float, closing: Optional[float]) -> float:
+    """Seconds to the intercept: horizontal range over the closing speed, the latter
+    floored at AX_MIN_CLOSING (a turn reads a negative closing speed)."""
+    c = closing if closing is not None and _is_finite(closing) else 0.0
+    return max(0.0, float(horizontal)) / max(AX_MIN_CLOSING, c)
+
+
+def ax_lead(vn: float, ve: float, tgo: float,
+            cap: float = AX_MAX_LEAD) -> Tuple[float, float]:
+    """The lead offset (north, east) = target velocity x time to go, scaled down to at
+    most ``cap`` metres."""
+    ln, le = float(vn) * float(tgo), float(ve) * float(tgo)
+    mag = math.hypot(ln, le)
+    if mag > cap > 0.0:
+        ln, le = ln * cap / mag, le * cap / mag
+    return ln, le
+
+
+def ax_intercept_vs(target_vs: float, alt_err: float, tgo: float) -> float:
+    """The vertical speed that arrives at the target's altitude at the intercept: the
+    target's own vertical speed plus the altitude error over the time to go, the gain
+    clamped to [AX_VS_GAIN_MIN, AX_VS_GAIN_MAX] per second, the whole clamped to the
+    AIR sink / climb limits. NaN inputs ask for the target's vertical speed (or 0)."""
+    base = float(target_vs) if _is_finite(target_vs) else 0.0
+    if not _is_finite(alt_err):
+        return _air_clamp(base, -AIR_MAX_SINK, AIR_MAX_CLIMB_RATE)
+    gain = _air_clamp(1.0 / tgo if tgo > 0.0 else AX_VS_GAIN_MAX,
+                      AX_VS_GAIN_MIN, AX_VS_GAIN_MAX)
+    return _air_clamp(base + gain * float(alt_err), -AIR_MAX_SINK, AIR_MAX_CLIMB_RATE)
+
+
+def ax_learn_trim(state: AxState, snapshot: TelemetrySnapshot,
+                  vs_target: float) -> AxState:
+    """Integrate this poll's vertical-speed error into the learned pitch trim.
+
+    ``air_pitch_command`` assumes AIR_AOA_TRIM_DEG of angle of attack; the pursuit
+    flies faster than AIR-1's circuit on less, so a proportional-only law holds the
+    vertical speed short of its target by a fixed amount and arrives above the drone
+    by that amount over the altitude gain (measured 2026-11-17: 1.3 - 1.5 m/s, 5.5 m
+    above at both passes). The trim is the integral of (target - measured) vertical
+    speed at AX_TRIM_GAIN deg per (m/s) per second, each second's error clamped to
+    AX_TRIM_MAX_ERR, the whole to +/-AX_TRIM_MAX. It learns only wings level (roll
+    within AX_TRIM_MAX_ROLL: a turn needs its own pitch) and with an unsaturated
+    target (a saturated one is a transient the plane cannot follow, not a bias); a
+    poll outside AIR_RATE_MIN_DT .. AIR_RATE_MAX_DT of the last one only restarts the
+    clock. Pure."""
+    ut = snapshot.ut
+    if not _is_finite(ut):
+        return state
+    dt = (float(ut) - state.trim_ut) if state.trim_ut is not None else float("nan")
+    state = replace(state, trim_ut=float(ut))
+    if not (_is_finite(dt) and AIR_RATE_MIN_DT <= dt <= AIR_RATE_MAX_DT):
+        return state
+    if not (_is_finite(vs_target) and _is_finite(snapshot.vertical_speed)
+            and _is_finite(snapshot.roll)):
+        return state
+    if abs(snapshot.roll) > AX_TRIM_MAX_ROLL:
+        return state
+    if not (-AIR_MAX_SINK < vs_target < AIR_MAX_CLIMB_RATE):
+        return state
+    err = _air_clamp(float(vs_target) - float(snapshot.vertical_speed),
+                     -AX_TRIM_MAX_ERR, AX_TRIM_MAX_ERR)
+    trim = _air_clamp(state.pitch_trim + AX_TRIM_GAIN * err * dt, -AX_TRIM_MAX,
+                      AX_TRIM_MAX)
+    return replace(state, pitch_trim=trim)
+
+
+def ax_latched_error(err: float, latch: float) -> Tuple[float, float]:
+    """The heading error with the turn direction latched past AX_TURN_LATCH_DEG (a
+    target straight behind would otherwise flip the turn every poll) and released
+    under AX_TURN_UNLATCH_DEG. Returns (error, latch)."""
+    if not _is_finite(err):
+        return err, latch
+    if abs(err) <= AX_TURN_UNLATCH_DEG:
+        return err, 0.0
+    if abs(err) >= AX_TURN_LATCH_DEG:
+        if latch == 0.0:
+            latch = 1.0 if err >= 0.0 else -1.0
+        return latch * abs(err), latch
+    if latch != 0.0:
+        return latch * abs(err), latch
+    return err, latch
+
+
+def _ax_track(state: AxState, snapshot: TelemetrySnapshot) -> AxState:
+    """Fold this poll's air-target channel into the state: the presence latch, the
+    part-count references, the range, the closing speed and the drone's position and
+    velocity in the release-anchored frame."""
+    ut = snapshot.ut
+    if snapshot.sibling_present == 1 and not state.target_seen:
+        state = replace(state, target_seen=True, target_seen_ut=ut)
+    if state.target_seen and state.seen_frames < AX_REF_SETTLE_FRAMES:
+        # The references settle over the first polls after the sighting (a count read
+        # across the split frame may still include the other side): each poll's
+        # reading replaces the last.
+        state = replace(state, seen_frames=state.seen_frames + 1)
+        if snapshot.own_part_count >= 0 and not snapshot.vessel_lost:
+            state = replace(state, own_parts_ref=int(snapshot.own_part_count))
+        if snapshot.sibling_present == 1 and snapshot.air_target_part_count >= 0:
+            state = replace(state, target_parts_ref=int(snapshot.air_target_part_count))
+    rel = snapshot.air_target_rel_position
+    if snapshot.vessel_lost or snapshot.sibling_present != 1 or not ax_rel_ok(rel):
+        return state
+    rng = ax_range(rel)
+    closing = state.closing_speed
+    if (state.last_range is not None and state.last_range_ut is not None
+            and _is_finite(ut)):
+        dt = float(ut) - state.last_range_ut
+        if AIR_RATE_MIN_DT <= dt <= AIR_RATE_MAX_DT:
+            raw = (state.last_range - rng) / dt
+            closing = raw if closing is None else (AX_VEL_ALPHA * raw
+                                                   + (1.0 - AX_VEL_ALPHA) * closing)
+    closest = rng if state.closest_range is None else min(state.closest_range, rng)
+    attempt_min = (rng if state.attempt_min_range is None
+                   else min(state.attempt_min_range, rng))
+    state = replace(state, last_range=rng, last_range_ut=float(ut), closest_range=closest,
+                    attempt_min_range=attempt_min, closing_speed=closing)
+    if (state.release_lat is None or not _is_finite(snapshot.latitude)
+            or not _is_finite(snapshot.longitude)):
+        return state
+    up, north, east = (float(v) for v in rel)
+    own_n, own_e = ax_local_offset(state.release_lat, state.release_lon,
+                                   snapshot.latitude, snapshot.longitude)
+    tn, te = own_n + north, own_e + east
+    talt = ax_target_altitude(snapshot.altitude, up, math.hypot(north, east))
+    if not _is_finite(talt):
+        return state
+    vn, ve, vu, known = state.tgt_vn, state.tgt_ve, state.tgt_vu, state.tgt_vel_known
+    if state.tgt_ut is not None and state.tgt_n is not None and _is_finite(ut):
+        dt = float(ut) - state.tgt_ut
+        if AIR_RATE_MIN_DT <= dt <= AIR_RATE_MAX_DT:
+            rn = (tn - state.tgt_n) / dt
+            re_ = (te - state.tgt_e) / dt
+            ru = (talt - state.tgt_alt) / dt
+            if known:
+                a = AX_VEL_ALPHA
+                vn, ve, vu = (a * rn + (1 - a) * vn, a * re_ + (1 - a) * ve,
+                              a * ru + (1 - a) * vu)
+            else:
+                vn, ve, vu, known = rn, re_, ru, True
+    return replace(state, tgt_n=tn, tgt_e=te, tgt_alt=talt, tgt_ut=float(ut),
+                   tgt_vn=vn, tgt_ve=ve, tgt_vu=vu, tgt_vel_known=known)
+
+
+def ax_collision_signal(state: AxState, snapshot: TelemetrySnapshot) -> Optional[str]:
+    """What on this poll says the two met, or None. Read only after the drone was seen:
+    a part-count drop on either vessel, the drone absent, the chaser lost (no vessel,
+    or the active vessel is not the Mallard any more). Silent until the part-count
+    references settled (AX_REF_SETTLE_FRAMES polls after the sighting)."""
+    if not state.target_seen or state.seen_frames < AX_REF_SETTLE_FRAMES:
+        return None
+    p = state.params
+    kinds = []
+    name = snapshot.vessel_name
+    if snapshot.vessel_lost:
+        kinds.append("chaser-lost")
+    elif name and name != p.air.expected_vessel_name:
+        kinds.append("chaser-replaced(%s)" % name)
+    elif (state.own_parts_ref >= 0 and snapshot.own_part_count >= 0
+          and snapshot.own_part_count < state.own_parts_ref):
+        kinds.append("chaser-parts-%d->%d" % (state.own_parts_ref,
+                                              snapshot.own_part_count))
+    if snapshot.sibling_present == 0:
+        kinds.append("drone-absent")
+    elif (snapshot.sibling_present == 1 and state.target_parts_ref > 0
+          and 0 <= snapshot.air_target_part_count < state.target_parts_ref):
+        kinds.append("drone-parts-%d->%d" % (state.target_parts_ref,
+                                             snapshot.air_target_part_count))
+    return "+".join(kinds) if kinds else None
+
+
+def ax_release_gates(p: AxParams, snapshot: TelemetrySnapshot,
+                     heading_err: float) -> Tuple[Tuple[str, bool], ...]:
+    """The release gates on this poll, (name, holds) in AX_RELEASE_GATES order: at
+    altitude (within AX_RELEASE_BAND under releaseAltitude), wings level, level
+    (|vs|), east of releaseMinLongitude, on the leg (``heading_err`` to the loiter
+    point, not mid-turn), FLYING. A NaN reading fails its gate. Pure."""
+    return (
+        ("alt", _is_finite(snapshot.altitude)
+         and snapshot.altitude >= p.release_altitude - AX_RELEASE_BAND),
+        ("roll", _is_finite(snapshot.roll) and abs(snapshot.roll) <= AX_RELEASE_MAX_ROLL),
+        ("vs", _is_finite(snapshot.vertical_speed)
+         and abs(snapshot.vertical_speed) <= AX_RELEASE_MAX_VS),
+        ("lon", _is_finite(snapshot.longitude)
+         and snapshot.longitude >= p.release_min_longitude),
+        ("hdg", _is_finite(heading_err) and abs(heading_err) <= AX_RELEASE_MAX_HEADING_ERR),
+        ("flying", snapshot.situation == "FLYING"),
+    )
+
+
+def ax_release_hold(gates: Sequence[Tuple[str, bool]]) -> str:
+    """The gates holding the release, joined by '+' ("ready" when none). Pure."""
+    held = [name for name, ok in gates if not ok]
+    return "+".join(held) if held else "ready"
+
+
+def _ax_gate_values(p: AxParams, snapshot: TelemetrySnapshot,
+                    heading_err: float) -> Tuple[Tuple[str, str], ...]:
+    """Each gate's reading and limit, as text, in AX_RELEASE_GATES order."""
+    return (
+        ("alt", "alt %s m (min %.0f)" % (_ax_fmt(snapshot.altitude),
+                                         p.release_altitude - AX_RELEASE_BAND)),
+        ("roll", "roll %s deg (max %.0f)" % (_ax_fmt(snapshot.roll),
+                                             AX_RELEASE_MAX_ROLL)),
+        ("vs", "vs %s m/s (max %.0f)" % (_ax_fmt(snapshot.vertical_speed),
+                                         AX_RELEASE_MAX_VS)),
+        ("lon", "longitude %s (min %.2f)" % (
+            "%.3f" % snapshot.longitude if _is_finite(snapshot.longitude) else "UNREAD",
+            p.release_min_longitude)),
+        ("hdg", "heading error %s deg (max %.0f)" % (_ax_fmt(heading_err),
+                                                     AX_RELEASE_MAX_HEADING_ERR)),
+        ("flying", "situation %s" % (snapshot.situation or "UNREAD")),
+    )
+
+
+def ax_release_note(state: AxState, snapshot: TelemetrySnapshot, heading_err: float,
+                    gates: Sequence[Tuple[str, bool]]) -> str:
+    """This poll's release gates as one whitespace-free kv line (the runner logs it on
+    the telemetry cadence while ASCEND climbs and loiters). Pure."""
+    p = state.params
+
+    def f(v, fmt="%.1f"):
+        return fmt % v if v is not None and _is_finite(v) else "nan"
+
+    return ("release hold=%s alt=%s roll=%s vs=%s lon=%s hdgErr=%s sit=%s streak=%d/%d "
+            "best=%d rollout=%d loiter=%d captures=%d limits=alt>=%.0f,|roll|<=%.0f,"
+            "|vs|<=%.0f,lon>=%.2f,|hdgErr|<=%.0f,rolloutErr<=%.0f"
+            % (ax_release_hold(gates), f(snapshot.altitude), f(snapshot.roll),
+               f(snapshot.vertical_speed, "%.2f"), f(snapshot.longitude, "%.3f"),
+               f(heading_err), snapshot.situation or "?", state.release_streak,
+               AX_RELEASE_FRAMES, state.release_best_streak,
+               1 if state.release_rollout else 0, state.loiter_index,
+               state.loiter_captures, p.release_altitude - AX_RELEASE_BAND,
+               AX_RELEASE_MAX_ROLL, AX_RELEASE_MAX_VS, p.release_min_longitude,
+               AX_RELEASE_MAX_HEADING_ERR, AX_RELEASE_ROLLOUT_ERR))
+
+
+def ax_release_timeout_reason(state: AxState, snapshot: TelemetrySnapshot,
+                              heading_err: float) -> str:
+    """The ASCEND give-up, naming the gates that held the release with their values:
+    on the last poll (each reading against its limit, HOLD or ok), then per gate the
+    polls it held over the phase and how many of those it held ALONE. Pure."""
+    p = state.params
+    gates = ax_release_gates(p, snapshot, heading_err)
+    values = dict(_ax_gate_values(p, snapshot, heading_err))
+    held = [name for name, ok in gates if not ok]
+    last = ", ".join("%s %s" % (values[name], "ok" if ok else "HOLD")
+                     for name, ok in gates)
+    counts = ", ".join(
+        "%s %d (alone %d)" % (name, state.release_holds[i], state.release_sole_holds[i])
+        for i, name in enumerate(AX_RELEASE_GATES) if state.release_holds[i])
+    return ("no release within %.0f s (release altitude %.0f m): the last poll held by "
+            "%s; last poll: %s; ready streak %d of %d (best %d), roll-out %s; polls held "
+            "per gate: %s; loiter captures %d"
+            % (AX_ASCEND_TIMEOUT_SECONDS, p.release_altitude,
+               "+".join(held) if held else "nothing (ready)", last,
+               state.release_streak, AX_RELEASE_FRAMES, state.release_best_streak,
+               "on" if state.release_rollout else "off", counts or "none",
+               state.loiter_captures))
+
+
+def _ax_attitude(state: AxState, snapshot: TelemetrySnapshot, pitch: float, bank: float,
+                 throttle: Optional[float]) -> Tuple[AxState, List[Action]]:
+    air, actions = _air_attitude(state.air, snapshot, pitch, bank, throttle)
+    return replace(state, air=air), actions
+
+
+def _ax_turn_check(state: AxState, snapshot: TelemetrySnapshot, bearing: float,
+                   err: float, bank: float) -> AxState:
+    air, check_err = air_track_error(state.air, snapshot, bearing, err)
+    return replace(state, air=air_turn_check(air, check_err, bank))
+
+
+def _ax_level_hold(state: AxState, snapshot: TelemetrySnapshot, heading: float,
+                   altitude_target: float, vs_ff: float,
+                   speed: float) -> Tuple[AxState, List[Action]]:
+    """Straight flight on ``heading`` toward ``altitude_target``, on the learned
+    pitch trim (which this poll's vertical-speed error then updates)."""
+    p = state.params
+    err = (air_heading_error(snapshot.heading, heading)
+           if _is_finite(snapshot.heading) and heading is not None else float("nan"))
+    bank = air_bank_command(err, p.air.max_bank, state.air.bank_sign)
+    vs_t = air_vs_target(altitude_target, snapshot.altitude, vs_ff)
+    pitch = air_pitch_command(vs_t, snapshot.vertical_speed, snapshot.surface_speed,
+                              trim=AIR_AOA_TRIM_DEG + state.pitch_trim)
+    state = ax_learn_trim(state, snapshot, vs_t)
+    if (_is_finite(snapshot.surface_speed)
+            and snapshot.surface_speed < AIR_STALL_GUARD_SPEED):
+        pitch = min(pitch, AIR_AOA_TRIM_DEG)
+    throttle = air_throttle_command(speed, snapshot.surface_speed,
+                                    AIR_CRUISE_MIN_THROTTLE)
+    return _ax_attitude(state, snapshot, pitch, bank, throttle)
+
+
+def ax_pursue_command(state: AxState,
+                      snapshot: TelemetrySnapshot) -> Tuple[float, float, float, float,
+                                                            float, float, float, float]:
+    """One poll of the pursuit law: (pitch target, bank limit, throttle, heading
+    error to the led aim point, its bearing, lead metres, time to go, vertical-speed
+    target). Pure; reads the tracked drone and the learned pitch trim off the state.
+    The caller latches the error, banks and updates the trim."""
+    p = state.params
+    rel = snapshot.air_target_rel_position
+    horizontal = math.hypot(float(rel[1]), float(rel[2]))
+    tgo = ax_time_to_go(horizontal, state.closing_speed)
+    ln, le = ax_lead(state.tgt_vn, state.tgt_ve, tgo) if state.tgt_vel_known else (0.0,
+                                                                                    0.0)
+    aim_lat, aim_lon = ax_local_point(state.release_lat, state.release_lon,
+                                      state.tgt_n + ln, state.tgt_e + le)
+    brg = air_bearing(snapshot.latitude, snapshot.longitude, aim_lat, aim_lon)
+    err = (air_heading_error(snapshot.heading, brg)
+           if _is_finite(brg) and _is_finite(snapshot.heading) else float("nan"))
+    limit = p.air.max_bank
+    if _is_finite(snapshot.altitude) and snapshot.altitude < AIR_LOW_ALTITUDE:
+        limit = min(limit, AIR_LOW_MAX_BANK)
+    vs_t = ax_intercept_vs(state.tgt_vu if state.tgt_vel_known else 0.0,
+                           state.tgt_alt - snapshot.altitude
+                           if _is_finite(snapshot.altitude) else float("nan"), tgo)
+    pitch = air_pitch_command(vs_t, snapshot.vertical_speed, snapshot.surface_speed,
+                              trim=AIR_AOA_TRIM_DEG + state.pitch_trim)
+    if (_is_finite(snapshot.surface_speed)
+            and snapshot.surface_speed < AIR_STALL_GUARD_SPEED):
+        pitch = min(pitch, AIR_AOA_TRIM_DEG)
+    throttle = air_throttle_command(p.pursue_speed, snapshot.surface_speed,
+                                    AIR_CRUISE_MIN_THROTTLE)
+    return pitch, limit, throttle, err, brg, math.hypot(ln, le), tgo, vs_t
+
+
+def _ax_collide(state: AxState, snapshot: TelemetrySnapshot,
+                signal: str) -> Tuple[AxState, List[Action]]:
+    ut = snapshot.ut
+    state = _ax_enter(state, AX_AFTERMATH, ut, collision_ut=ut, collision_kind=signal,
+                      collision_range=state.last_range,
+                      collision_own_parts=(state.own_parts_ref,
+                                           int(snapshot.own_part_count)),
+                      collision_target_parts=(state.target_parts_ref,
+                                              int(snapshot.air_target_part_count)))
+    return _ax_aftermath_controls(state, snapshot)
+
+
+def _ax_chaser_intact(state: AxState, snapshot: TelemetrySnapshot) -> bool:
+    return (not snapshot.vessel_lost
+            and snapshot.vessel_name == state.params.air.expected_vessel_name)
+
+
+def _ax_aftermath_controls(state: AxState,
+                           snapshot: TelemetrySnapshot) -> Tuple[AxState, List[Action]]:
+    """Throttle cut; nose down while the Mallard is still the active vessel and
+    flying, controls neutral otherwise (the active vessel may be a fragment or the
+    drone, and inputs would only tumble it)."""
+    air, power = _air_throttle(state.air, 0.0)
+    state = replace(state, air=air)
+    if (_ax_chaser_intact(state, snapshot) and snapshot.situation == "FLYING"):
+        state, cmd = _ax_attitude(state, snapshot, AX_AFTERMATH_PITCH, 0.0, None)
+        return state, power + cmd
+    if snapshot.vessel_lost:
+        # No active vessel: a throttle or control action would fail in the
+        # runner's perform, so record the cut and send nothing.
+        return state, []
+    air, controls = _air_controls_release(state.air)
+    return replace(state, air=air), power + controls
+
+
+def ax_decide(state: AxState, snapshot: TelemetrySnapshot) -> Tuple[AxState, List[Action]]:
+    """Advance the AIR-3 machine one poll; return (new_state, actions)."""
+    if state.done:
+        return state, []
+    p = state.params
+    ut = snapshot.ut
+    state = replace(state, phase_frames=state.phase_frames + 1)
+
+    if state.phase == AX_AIR:
+        if not state.air.launch_commanded:
+            problem = ax_params_problem(p)
+            if problem is not None:
+                return _ax_flake(state, problem), []
+        air, actions = air_decide(state.air, snapshot)
+        state = replace(state, air=air)
+        if air.done:
+            return replace(state, done=True, verdict=air.verdict,
+                           flake_phase=air.flake_phase if air.flake_phase else None,
+                           flake_reason=air.flake_reason,
+                           loss_reason=air.loss_reason), actions
+        if air.phase in (AIR_CIRCUIT, AIR_FINAL):
+            # AIR-1's climb-out reached the turn altitude: the loiter climb takes over.
+            return _ax_enter(state, AX_ASCEND, ut, loiter_index=0), actions
+        return state, actions
+
+    if state.phase == AX_ASCEND:
+        if snapshot.vessel_lost:
+            return replace(state, done=True, verdict=MISSION_ASSERT_FAIL,
+                           loss_reason="vessel-lost in phase %s" % state.phase), []
+        if snapshot.situation in AX_SURFACE_SITUATIONS:
+            return _ax_flake(state, "touched the surface (%s) before the release"
+                             % snapshot.situation), []
+        if _air_elapsed(state.air, ut, state.phase_entry_ut) > AX_ASCEND_TIMEOUT_SECONDS:
+            lat, lon = p.loiter[state.loiter_index]
+            steer = air_steer_toward(snapshot, lat, lon, p.release_altitude,
+                                     p.air.cruise_speed, p.air.max_bank,
+                                     state.air.bank_sign)
+            return _ax_flake(state, ax_release_timeout_reason(state, snapshot,
+                                                              steer.heading_err)), []
+        lat, lon = p.loiter[state.loiter_index]
+        steer = air_steer_toward(snapshot, lat, lon, p.release_altitude,
+                                 p.air.cruise_speed, p.air.max_bank, state.air.bank_sign)
+        if air_waypoint_captured(steer.distance, steer.heading_err,
+                                 p.air.capture_radius):
+            state = replace(state, loiter_index=(state.loiter_index + 1) % len(p.loiter),
+                            loiter_captures=state.loiter_captures + 1,
+                            air=replace(state.air, turn_check_frames=0,
+                                        turn_check_start_err=None))
+            lat, lon = p.loiter[state.loiter_index]
+            steer = air_steer_toward(snapshot, lat, lon, p.release_altitude,
+                                     p.air.cruise_speed, p.air.max_bank,
+                                     state.air.bank_sign)
+        # The release gates. Every one but the roll holding, and the leg's heading
+        # error inside AX_RELEASE_ROLLOUT_ERR, the machine rolls the wings level
+        # (latched while the other gates hold): the leg's proportional bank toward the
+        # point never settles under the roll gate on its own (header of
+        # AX_RELEASE_ROLLOUT_ERR).
+        gates = ax_release_gates(p, snapshot, steer.heading_err)
+        ready = all(ok for _name, ok in gates)
+        but_roll = all(ok for name, ok in gates if name != "roll")
+        rollout = but_roll and (state.release_rollout
+                                or (_is_finite(steer.heading_err)
+                                    and abs(steer.heading_err) <= AX_RELEASE_ROLLOUT_ERR))
+        bank = 0.0 if rollout else steer.roll
+        sign = state.air.bank_sign
+        state = _ax_turn_check(state, snapshot, steer.bearing, steer.heading_err, bank)
+        if state.air.bank_sign != sign:
+            steer = air_steer_toward(snapshot, lat, lon, p.release_altitude,
+                                     p.air.cruise_speed, p.air.max_bank,
+                                     state.air.bank_sign)
+            bank = 0.0 if rollout else steer.roll
+        streak = state.release_streak + 1 if ready else 0
+        held = [not ok for _name, ok in gates]
+        sole = sum(held) == 1
+        state = replace(
+            state, release_streak=streak,
+            release_best_streak=max(state.release_best_streak, streak),
+            release_rollout=rollout, release_hold=ax_release_hold(gates),
+            release_holds=tuple(c + (1 if h else 0)
+                                for c, h in zip(state.release_holds, held)),
+            release_sole_holds=tuple(c + (1 if h and sole else 0)
+                                     for c, h in zip(state.release_sole_holds, held)))
+        state = replace(state, release_note=ax_release_note(state, snapshot,
+                                                            steer.heading_err, gates))
+        if streak >= AX_RELEASE_FRAMES:
+            # THE RELEASE: arm the sibling watch on the drone, then the second stage
+            # click (decoupler + Mk16). Wings level on the heading flown now.
+            state = _ax_enter(state, AX_EXTEND, ut, release_ut=ut,
+                              release_hold="released", release_note="",
+                              release_rollout=False,
+                              release_lat=float(snapshot.latitude),
+                              release_lon=float(snapshot.longitude),
+                              release_altitude=float(snapshot.altitude),
+                              extend_heading=air_wrap_heading(snapshot.heading),
+                              attempt_start_ut=ut)
+            state, cmd = _ax_level_hold(state, snapshot, state.extend_heading,
+                                        p.release_altitude, 0.0, p.air.cruise_speed)
+            return state, [Action(ACTION_SET_SIBLING_WATCH, text=p.target_vessel_name),
+                           Action(ACTION_ACTIVATE_STAGE)] + cmd
+        return _ax_attitude(state, snapshot, steer.pitch, bank, steer.throttle)
+
+    # From the release on, every poll first folds the air-target channel in.
+    prev_range = state.last_range
+    state = _ax_track(state, snapshot)
+
+    if state.phase == AX_AFTERMATH:
+        return _ax_aftermath(state, snapshot)
+
+    # EXTEND / PURSUE: the collision check comes first.
+    signal = ax_collision_signal(state, snapshot)
+    if signal is not None:
+        rng = state.last_range
+        if rng is not None and rng <= p.collision_range:
+            return _ax_collide(state, snapshot, signal)
+        return _ax_flake(state, "%s at range %s m (collision range %.0f m): not the "
+                         "planned collision" % (signal, _ax_fmt(rng),
+                                                p.collision_range)), []
+    if snapshot.vessel_lost:
+        return _ax_flake(state, "the chaser was lost %s (last range %s m)" % (
+            "before the part counts settled after the release" if state.target_seen
+            else "with the drone never seen", _ax_fmt(state.last_range))), []
+    if not state.target_seen:
+        if state.phase_frames > AX_TARGET_CONFIRM_FRAMES:
+            return _ax_flake(
+                state, "no vessel named %r appeared within %d polls of the release "
+                "(sibling_present %d, own parts %d): the drone did not separate, or "
+                "KSP named it otherwise" % (p.target_vessel_name, AX_TARGET_CONFIRM_FRAMES,
+                                            snapshot.sibling_present,
+                                            snapshot.own_part_count)), []
+    if snapshot.situation in AX_SURFACE_SITUATIONS:
+        return _ax_flake(state, "the chaser touched the surface (%s) with no collision"
+                         % snapshot.situation), []
+    if (state.attempt_start_ut is not None
+            and _air_elapsed(state.air, ut, state.attempt_start_ut)
+            > AX_ATTEMPT_TIMEOUT_SECONDS):
+        return _ax_flake(state, "attempt %d ran %.0f s without a pass (closest %s m)"
+                         % (state.attempts + 1, AX_ATTEMPT_TIMEOUT_SECONDS,
+                            _ax_fmt(state.attempt_min_range))), []
+    if state.tgt_alt is not None and state.tgt_alt < p.min_target_altitude:
+        return _ax_flake(state, "the drone sank to %.0f m (floor %.0f m) after %d "
+                         "pass(es), closest ranges %s" % (
+                             state.tgt_alt, p.min_target_altitude, state.attempts,
+                             ["%.1f" % r for r in state.pass_ranges])), []
+    if state.last_range is not None and state.last_range > p.max_range:
+        return _ax_flake(state, "the drone is %.0f m away (limit %.0f m)"
+                         % (state.last_range, p.max_range)), []
+
+    if state.phase == AX_EXTEND:
+        alt_target = state.tgt_alt if state.tgt_alt is not None else p.release_altitude
+        state, cmd = _ax_level_hold(state, snapshot, state.extend_heading, alt_target,
+                                    state.tgt_vu if state.tgt_vel_known else 0.0,
+                                    p.pursue_speed)
+        if (state.target_seen and state.tgt_alt is not None
+                and _air_elapsed(state.air, ut, state.phase_entry_ut) >= p.extend_seconds):
+            state = _ax_enter(state, AX_PURSUE, ut, attempt_min_range=None, open_streak=0,
+                              closing_low_streak=0, turn_latch=0.0, approach_armed=False,
+                              air=replace(state.air, turn_check_frames=0,
+                                          turn_check_start_err=None))
+        return state, cmd
+
+    if state.phase == AX_PURSUE:
+        rel = snapshot.air_target_rel_position
+        if not ax_rel_ok(rel) or state.tgt_alt is None or state.release_lat is None:
+            # A blind poll: hold the last commands (kRPC keeps them) and wait.
+            return state, []
+        rng = state.last_range
+        pitch, limit, throttle, err, brg, lead, tgo, vs_t = ax_pursue_command(state,
+                                                                             snapshot)
+        closing = state.closing_speed
+        # The pass: an ARMED approach (inside approachGate, pointed at the drone),
+        # then the range grew, past its closest by AX_PASS_OPEN_MARGIN, on two polls in
+        # a row (raw ranges: the smoothed closing speed lags a pass by a poll or two).
+        armed = state.approach_armed or (rng <= p.approach_gate and _is_finite(err)
+                                         and abs(err) < AX_POINTED_DEG)
+        least = state.attempt_min_range
+        opened = (armed and least is not None and least <= p.approach_gate
+                  and rng > least + AX_PASS_OPEN_MARGIN
+                  and prev_range is not None and rng > prev_range)
+        open_streak = state.open_streak + 1 if opened else 0
+        # The stalled approach: pointed at the drone inside the gate, not closing.
+        stalled = (not opened and rng <= p.approach_gate and _is_finite(err)
+                   and abs(err) < AX_POINTED_DEG
+                   and (closing is None or closing < p.min_closing_speed))
+        closing_low = state.closing_low_streak + 1 if stalled else 0
+        state = replace(state, open_streak=open_streak, closing_low_streak=closing_low,
+                        approach_armed=armed)
+        if open_streak >= AX_PASS_OPEN_FRAMES or closing_low >= AX_CLOSING_ABORT_FRAMES:
+            attempts = state.attempts + 1
+            closest = least if least is not None else rng
+            state = replace(state, attempts=attempts,
+                            pass_ranges=state.pass_ranges + (float(closest),))
+            if attempts >= p.max_attempts:
+                return _ax_flake(state, "no collision after %d pass(es), closest ranges "
+                                 "%s m" % (attempts, ["%.1f" % r for r in
+                                                      state.pass_ranges])), []
+            state = _ax_enter(state, AX_EXTEND, ut, extend_heading=air_wrap_heading(
+                snapshot.heading), attempt_start_ut=ut, attempt_min_range=None,
+                open_streak=0, closing_low_streak=0, approach_armed=False)
+            return _ax_level_hold(state, snapshot, state.extend_heading, state.tgt_alt,
+                                  state.tgt_vu if state.tgt_vel_known else 0.0,
+                                  p.pursue_speed)
+        err, latch = ax_latched_error(err, state.turn_latch)
+        bank = air_bank_command(err, limit, state.air.bank_sign, gain=p.pursue_bank_gain)
+        sign = state.air.bank_sign
+        state = ax_learn_trim(state, snapshot, vs_t)
+        state = _ax_turn_check(replace(state, turn_latch=latch, last_aim_lead=lead,
+                                       last_tgo=tgo), snapshot, brg, err, bank)
+        if state.air.bank_sign != sign:
+            bank = air_bank_command(err, limit, state.air.bank_sign,
+                                    gain=p.pursue_bank_gain)
+        return _ax_attitude(state, snapshot, pitch, bank, throttle)
+
+    return state, []
+
+
+def _ax_aftermath(state: AxState,
+                  snapshot: TelemetrySnapshot) -> Tuple[AxState, List[Action]]:
+    """After the hit: keep the throttle cut (and the nose down while the Mallard is
+    still the active vessel and flying), and finish once both vessels are down or
+    gone and aftermathMinSeconds have passed."""
+    p = state.params
+    ut = snapshot.ut
+    if state.own_down_ut is None:
+        own_end = None
+        if snapshot.vessel_lost:
+            own_end = "LOST"
+        elif snapshot.vessel_name and snapshot.vessel_name != p.air.expected_vessel_name:
+            own_end = "REPLACED(%s)" % snapshot.vessel_name
+        elif snapshot.situation in AX_SURFACE_SITUATIONS:
+            own_end = snapshot.situation
+        if own_end is not None:
+            state = replace(state, own_down_ut=ut, own_end=own_end)
+    if state.target_down_ut is None:
+        tgt_end = None
+        if snapshot.sibling_present == 0:
+            tgt_end = "ABSENT"
+        elif (snapshot.sibling_present == 1
+              and snapshot.sibling_situation in AX_SURFACE_SITUATIONS):
+            tgt_end = snapshot.sibling_situation
+        if tgt_end is not None:
+            state = replace(state, target_down_ut=ut, target_end=tgt_end)
+    elapsed = _air_elapsed(state.air, ut, state.collision_ut)
+    if (state.own_down_ut is not None and state.target_down_ut is not None
+            and elapsed >= p.aftermath_min_seconds):
+        air, power = _air_throttle(state.air, 0.0)
+        state = replace(state, air=air)
+        return replace(_ax_enter(state, AX_DONE, ut), done=True), power
+    if elapsed > p.aftermath_timeout_seconds:
+        return _ax_flake(state, "%.0f s after the collision the %s still up (chaser "
+                         "%s, drone %s)" % (
+                             p.aftermath_timeout_seconds,
+                             "chaser and the drone are" if (state.own_down_ut is None
+                                                            and state.target_down_ut is None)
+                             else ("chaser is" if state.own_down_ut is None
+                                   else "drone is"),
+                             state.own_end or (snapshot.situation or "UNREAD"),
+                             state.target_end or (snapshot.sibling_situation or "UNREAD"))), []
+    return _ax_aftermath_controls(state, snapshot)
+
+
+def evaluate_air3_assertions(frames, params: AxParams,
+                             state: Optional[AxState] = None) -> List[AssertionOutcome]:
+    """Machine-carried evidence only; the frames are not read. The take-off half is
+    AIR-1's own three assertions over the embedded AIR state."""
+    st = state
+    air_rows = evaluate_air_assertions(frames, params.air, st.air if st else None)[:3]
+    return air_rows + [
+        AssertionOutcome(
+            "droneReleased", bool(st is not None and st.target_seen),
+            st.target_seen_ut if st is not None else None,
+            {"targetVesselName": params.target_vessel_name,
+             "releaseUT": st.release_ut if st is not None else None,
+             "releaseAltitude": st.release_altitude if st is not None else None,
+             "releaseLat": st.release_lat if st is not None else None,
+             "releaseLon": st.release_lon if st is not None else None,
+             "loiterCaptures": st.loiter_captures if st is not None else None,
+             "ownPartsAfterRelease": st.own_parts_ref if st is not None else None,
+             "droneParts": st.target_parts_ref if st is not None else None}),
+        AssertionOutcome(
+            "midAirCollision", bool(st is not None and st.collision_ut is not None),
+            st.collision_kind if st is not None else None,
+            {"collisionUT": st.collision_ut if st is not None else None,
+             "rangeMeters": st.collision_range if st is not None else None,
+             "limitMeters": params.collision_range,
+             "ownParts": list(st.collision_own_parts)
+             if st is not None and st.collision_own_parts else None,
+             "droneParts": list(st.collision_target_parts)
+             if st is not None and st.collision_target_parts else None,
+             "passesBefore": st.attempts if st is not None else None,
+             "passRanges": list(st.pass_ranges) if st is not None else [],
+             "closestRange": st.closest_range if st is not None else None,
+             "bankSign": st.air.bank_sign if st is not None else None,
+             "bankSignFlipped": st.air.bank_sign_flipped if st is not None else None,
+             "rollInputSign": st.air.roll_input_sign if st is not None else None}),
+        AssertionOutcome(
+            "bothDown", bool(st is not None and st.phase == AX_DONE),
+            [st.own_end, st.target_end] if st is not None else None,
+            {"chaserDownUT": st.own_down_ut if st is not None else None,
+             "droneDownUT": st.target_down_ut if st is not None else None,
+             "phasesReached": list(st.phases_reached) if st is not None else []}),
+    ]

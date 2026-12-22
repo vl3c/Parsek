@@ -105,6 +105,8 @@ namespace Parsek
             GameEvents.onPartDie.Add(OnPartDie);
             GameEvents.onPartJointBreak.Add(OnPartJointBreak);
             GameEvents.onPartDeCouple.Add(OnPartDeCouple);
+            GameEvents.onStageSeparation.Add(OnStageSeparation);
+            GameEvents.OnExperimentDeployed.Add(OnExperimentDeployed);
             partEventsSubscribed = true;
             ParsekLog.Verbose("Recorder", "Subscribed part event hooks");
         }
@@ -115,8 +117,148 @@ namespace Parsek
             GameEvents.onPartDie.Remove(OnPartDie);
             GameEvents.onPartJointBreak.Remove(OnPartJointBreak);
             GameEvents.onPartDeCouple.Remove(OnPartDeCouple);
+            GameEvents.onStageSeparation.Remove(OnStageSeparation);
+            GameEvents.OnExperimentDeployed.Remove(OnExperimentDeployed);
+            decoupleFireWatch.Clear();
             partEventsSubscribed = false;
             ParsekLog.Verbose("Recorder", "Unsubscribed part event hooks");
+        }
+
+        /// <summary>
+        /// The <see cref="PartEventType.Decoupled"/> event both recorders write for the child of a
+        /// structural joint break (and the deferred split check's fallback for a new vessel's
+        /// root). Pure, so a caller outside the recorders (the part parity burst driver) builds
+        /// the event a recording holds; <c>PartParityGhostSeamTests</c> pins that every recorder
+        /// site calls it.
+        /// </summary>
+        internal static PartEvent BuildDecoupledPartEvent(uint partPersistentId, string partName, double ut)
+        {
+            return new PartEvent
+            {
+                ut = ut,
+                partPersistentId = partPersistentId,
+                eventType = PartEventType.Decoupled,
+                partName = partName ?? "unknown"
+            };
+        }
+
+        /// <summary>
+        /// The part-death event both recorders write from <c>onPartDie</c>.
+        /// <paramref name="deathType"/> is <see cref="ClassifyPartDeath"/>'s answer for the part:
+        /// <see cref="PartEventType.Destroyed"/>, or <see cref="PartEventType.ParachuteDestroyed"/>
+        /// for a part that dies with its canopy out. Pure; pinned with
+        /// <see cref="BuildDecoupledPartEvent"/>.
+        /// </summary>
+        internal static PartEvent BuildDestroyedPartEvent(
+            uint partPersistentId, string partName, double ut, PartEventType deathType)
+        {
+            return new PartEvent
+            {
+                ut = ut,
+                partPersistentId = partPersistentId,
+                eventType = deathType,
+                partName = partName ?? "unknown"
+            };
+        }
+
+        /// <summary>
+        /// The <see cref="PartEventType.ScienceExperimentRun"/> event: the part that ran it,
+        /// the index of its science module that did (-1 when none matched) and the stock
+        /// situation flag in <c>value</c>. Pure.
+        /// </summary>
+        internal static PartEvent BuildScienceExperimentRunEvent(
+            uint partPersistentId, string partName, double ut, int moduleIndex, int situation)
+        {
+            return new PartEvent
+            {
+                ut = ut,
+                partPersistentId = partPersistentId,
+                eventType = PartEventType.ScienceExperimentRun,
+                partName = partName ?? "unknown",
+                moduleIndex = moduleIndex,
+                value = situation
+            };
+        }
+
+        /// <summary>
+        /// The index, in a part's module list, of the science module that ran
+        /// <paramref name="experimentId"/>: the first entry of
+        /// <paramref name="moduleExperimentIds"/> (one per module, null for a module that is not
+        /// a science experiment) naming it, else the only science module the part has, else -1.
+        /// Pure.
+        /// </summary>
+        internal static int FindExperimentModuleIndex(IList<string> moduleExperimentIds, string experimentId)
+        {
+            if (moduleExperimentIds == null) return -1;
+            int only = -1, count = 0;
+            for (int i = 0; i < moduleExperimentIds.Count; i++)
+            {
+                string id = moduleExperimentIds[i];
+                if (id == null) continue;
+                if (experimentId != null && string.Equals(id, experimentId, StringComparison.Ordinal))
+                    return i;
+                only = i;
+                count++;
+            }
+            return count == 1 ? only : -1;
+        }
+
+        /// <summary>"crewReport@KerbinSrfLandedLaunchPad" -> "crewReport"; null with no id. Pure.</summary>
+        internal static string ExperimentIdOfSubject(string subjectId)
+        {
+            if (string.IsNullOrEmpty(subjectId)) return null;
+            int at = subjectId.IndexOf('@');
+            return at > 0 ? subjectId.Substring(0, at) : (at < 0 ? subjectId : null);
+        }
+
+        // Stock fires OnExperimentDeployed when an experiment has gathered its data; the
+        // ScienceData names the part by flightID. Only a part of the recorded vessel counts:
+        // a kerbal on EVA running a lander's experiment changes the lander, whose recording
+        // the background recorder owns and writes (OnBackgroundExperimentDeployed).
+        private void OnExperimentDeployed(ScienceData data)
+        {
+            if (!IsRecording || data == null) return;
+            Part p = FlightGlobals.FindPartByID(data.container);
+            if (p?.vessel == null)
+            {
+                ParsekLog.Verbose("Recorder",
+                    $"Experiment run skipped: no live part for container={data.container} subject='{data.subjectID}'");
+                return;
+            }
+            if (GhostMapPresence.IsGhostOrDroneVessel(p.vessel.persistentId)) return;
+            if (p.vessel.persistentId != RecordingVesselId)
+            {
+                ParsekLog.Verbose("Recorder",
+                    $"Experiment run skipped: part pid={p.persistentId} is on vessel " +
+                    $"pid={p.vessel.persistentId}, not the recorded vessel pid={RecordingVesselId} " +
+                    $"subject='{data.subjectID}'");
+                return;
+            }
+
+            PartEvent pe = BuildScienceExperimentRunEventForPart(p, data.subjectID);
+            PartEvents.Add(pe);
+            ParsekLog.Info("Recorder",
+                $"Part event: ScienceExperimentRun '{pe.partName}' pid={p.persistentId} " +
+                $"midx={pe.moduleIndex} experiment={ExperimentIdOfSubject(data.subjectID) ?? "<none>"} " +
+                $"situation={(int)pe.value} subject='{data.subjectID}' " +
+                $"ut={pe.ut.ToString("F2", CultureInfo.InvariantCulture)}");
+        }
+
+        /// <summary>
+        /// The experiment-run event for a live part: its science module that ran the
+        /// subject's experiment and the situation of the part's own vessel. Shared by the
+        /// active and the background recorder (a kerbal on EVA running a lander's
+        /// experiment writes it onto the lander's recording).
+        /// </summary>
+        internal static PartEvent BuildScienceExperimentRunEventForPart(Part p, string subjectId)
+        {
+            var moduleExperimentIds = new List<string>(p.Modules.Count);
+            for (int i = 0; i < p.Modules.Count; i++)
+                moduleExperimentIds.Add((p.Modules[i] as ModuleScienceExperiment)?.experimentID);
+            int moduleIndex = FindExperimentModuleIndex(moduleExperimentIds, ExperimentIdOfSubject(subjectId));
+            int situation = (int)ScienceUtil.GetExperimentSituation(p.vessel);
+            return BuildScienceExperimentRunEvent(
+                p.persistentId, p.partInfo?.name, Planetarium.GetUniversalTime(), moduleIndex, situation);
         }
 
         private void OnPartDie(Part p)
@@ -128,18 +270,16 @@ namespace Parsek
                     "OnPartDie: part or vessel is null");
                 return;
             }
+            if (GhostMapPresence.IsGhostOrDroneVessel(p.vessel.persistentId)) return;
             if (p.vessel.persistentId != RecordingVesselId) return;
 
             bool hasChute = p.FindModuleImplementing<ModuleParachute>() != null;
-            var evtType = ClassifyPartDeath(p.persistentId, hasChute, parachuteStates);
+            bool hasRealChute = PartStatePoller.FindRealChuteModule(p) != null;
+            var evtType = ClassifyPartDeathWithRealChute(
+                p.persistentId, hasChute, parachuteStates, hasRealChute, realChuteCanopyStates);
 
-            PartEvents.Add(new PartEvent
-            {
-                ut = Planetarium.GetUniversalTime(),
-                partPersistentId = p.persistentId,
-                eventType = evtType,
-                partName = p.partInfo?.name ?? "unknown"
-            });
+            PartEvents.Add(BuildDestroyedPartEvent(
+                p.persistentId, p.partInfo?.name, Planetarium.GetUniversalTime(), evtType));
             ActivateHighFidelitySampling(PartEvents[PartEvents.Count - 1].ut, $"part-event-{evtType}");
             ParsekLog.Verbose("Recorder", $"Part event: {evtType} '{p.partInfo?.name}' pid={p.persistentId}");
             RefreshFinalizationCache(p.vessel, "part_die", force: true);
@@ -278,9 +418,11 @@ namespace Parsek
             var childAttachJoint = joint.Child.attachJoint;
             bool childAttachMatchesJoint = joint == childAttachJoint;
             bool childAttachJointPresent = childAttachJoint != null;
+            bool childIsRootPart = joint.Child.parent == null;
             bool structuralJointBreak = IsStructuralJointBreak(
                 childAttachMatchesJoint,
-                childAttachJointPresent);
+                childAttachJointPresent,
+                childIsRootPart);
             double jointBreakUT = Planetarium.GetUniversalTime();
             LogJointBreakDiagnostics(
                 joint,
@@ -289,6 +431,18 @@ namespace Parsek
                 structuralJointBreak,
                 childAttachMatchesJoint,
                 childAttachJointPresent);
+            if (childIsRootPart)
+            {
+                // Not a separation, and nothing below may run for it: no Decoupled event, no
+                // split cause, no pending split check.
+                ParsekLog.Verbose("Recorder",
+                    $"OnPartJointBreak: joint break on the vessel's root part " +
+                    $"'{joint.Child.partInfo?.name}' pid={joint.Child.persistentId} " +
+                    $"breakForce={breakForce.ToString("F1", CultureInfo.InvariantCulture)} " +
+                    $"ut={jointBreakUT.ToString("F2", CultureInfo.InvariantCulture)}, skipping " +
+                    $"(reason=root-part: the root has no parent to separate from)");
+                return;
+            }
             if (!structuralJointBreak)
             {
                 ParsekLog.VerboseRateLimited("Recorder", $"joint-break-nonstructural-{joint.Child.persistentId}",
@@ -474,15 +628,32 @@ namespace Parsek
         /// </summary>
         internal void RecordJointBreakDecoupledEvent(PartJoint joint, double jointBreakUT)
         {
-            PartEvents.Add(new PartEvent
-            {
-                ut = jointBreakUT,
-                partPersistentId = joint.Child.persistentId,
-                eventType = PartEventType.Decoupled,
-                partName = joint.Child.partInfo?.name ?? "unknown"
-            });
+            PartEvents.Add(BuildDecoupledPartEvent(
+                joint.Child.persistentId, joint.Child.partInfo?.name, jointBreakUT));
+            decoupleFireWatch.Note(PartEvents, PartEvents.Count - 1, joint.Parent != null ? joint.Parent.persistentId : 0u,
+                DecoupleFireWatch.ReadCallScope());
             ActivateHighFidelitySampling(jointBreakUT, "joint-break");
             ParsekLog.Verbose("Recorder", $"Part event: Decoupled '{joint.Child.partInfo?.name}' pid={joint.Child.persistentId}");
+        }
+
+        /// <summary>
+        /// Stock's fire signal for a decoupler (<c>onStageSeparation</c>, raised inside the
+        /// decoupler's own <c>OnDecouple</c> right after the joint break this recorder wrote):
+        /// the waiting Decoupled events of that joint read fired (<see cref="DecoupleFireWatch"/>).
+        /// </summary>
+        private void OnStageSeparation(EventReport data)
+        {
+            Part origin = data?.origin;
+            if (origin == null || decoupleFireWatch.WaitingCount == 0) return;
+            int marked = decoupleFireWatch.MarkFired(origin.persistentId, Planetarium.GetUniversalTime(),
+                DecoupleFireWatch.ReadCallScope());
+            if (marked > 0)
+                ParsekLog.Verbose("Recorder",
+                    $"Decouple fire recorded: decoupler '{origin.partInfo?.name}' pid={origin.persistentId} " +
+                    $"events={marked}");
+            else
+                ParsekLog.VerboseRateLimited("Recorder", $"stage-separation-no-joint-{origin.persistentId}",
+                    $"Stage separation names no waiting joint: origin '{origin.partInfo?.name}' pid={origin.persistentId}");
         }
 
         /// <summary>
@@ -567,15 +738,7 @@ namespace Parsek
             // the same pid (unlikely but defensive) short-circuits via its own fast path.
             decoupledPartIds.Add(partPid);
 
-            PartEvents.Add(new PartEvent
-            {
-                ut = ut,
-                partPersistentId = partPid,
-                eventType = PartEventType.Decoupled,
-                partName = partName ?? "unknown",
-                value = 0f,
-                moduleIndex = 0
-            });
+            PartEvents.Add(BuildDecoupledPartEvent(partPid, partName, ut));
             ParsekLog.Info("Recorder",
                 $"Fallback Decoupled event recorded: '{partName}' pid={partPid} at UT={ut.ToString("F2", CultureInfo.InvariantCulture)}");
             return 1;
@@ -611,11 +774,25 @@ namespace Parsek
         internal bool PartLeftThroughPreAttachedUndock(uint partPid)
             => partPid != 0 && preAttachedUndockPartIds.Contains(partPid);
 
-        internal static bool IsStructuralJointBreak(bool brokenJointIsAttachJoint, bool hasAttachJoint)
+        /// <summary>
+        /// Whether a joint break separates its child part from the vessel (a Decoupled event).
+        /// Only the child's structural attach joint does that: a part's other joints (wheel
+        /// suspension under stress) break without a separation.
+        ///
+        /// The vessel's root part has no parent and so no attach joint, but it can still be the
+        /// child of other PartJoints: its autostruts (<c>Part.SecureAutoStrut</c> creates them
+        /// with the strutted part as child) and a same-vessel docking joint. KSP destroys those
+        /// through <c>PartJoint.DestroyJoint</c>, which fires <c>onPartJointBreak</c> with force
+        /// 0, whenever it re-cycles the autostruts (unpack, staging, undock). The root cannot
+        /// leave its own vessel, so a break whose child is the root is never a separation.
+        /// A part with a parent but no attach joint (a physicsless part) keeps the old rule:
+        /// any break on it is structural.
+        /// </summary>
+        internal static bool IsStructuralJointBreak(
+            bool brokenJointIsAttachJoint, bool hasAttachJoint, bool childIsRootPart)
         {
-            // If the child has no attach joint (root part), any break is structural
+            if (childIsRootPart) return false;
             if (!hasAttachJoint) return true;
-            // Only the structural attach joint indicates real separation
             return brokenJointIsAttachJoint;
         }
 
@@ -687,6 +864,8 @@ namespace Parsek
 
                 if (p.FindModuleImplementing<ModuleParachute>() != null)
                     coverage.ParachuteParts.Add(partRef);
+                else if (PartStatePoller.FindRealChuteModule(p) != null)
+                    coverage.ParachuteParts.Add(partRef + "(RealChute)");
 
                 ModuleDeployablePart deployable = p.FindModuleImplementing<ModuleDeployablePart>();
                 if (deployable != null)
@@ -719,7 +898,6 @@ namespace Parsek
                 bool hasAeroSurface = false;
                 bool hasControlSurface = false;
                 bool hasRobotArmScanner = false;
-                bool hasAnimateHeat = false;
                 bool hasDedicatedAnimateHandler =
                     deployable != null ||
                     p.FindModuleImplementing<ModuleWheels.ModuleWheelDeployment>() != null ||
@@ -780,12 +958,13 @@ namespace Parsek
                     if (string.Equals(moduleName, "ModuleAnimateHeat", StringComparison.Ordinal))
                     {
                         coverage.AnimateHeatModules.Add($"{partRef}(midx={m})");
-                        hasAnimateHeat = true;
                     }
                 }
 
+                // Mirror of HasDedicatedAnimateHandler: ModuleAnimateHeat owns only its heat
+                // clip, so it does not hide a standalone animate generic (a thrust reverser).
                 if (hasDedicatedAnimateHandler || hasRetractableLadder || hasAnimationGroup ||
-                    hasAeroSurface || hasControlSurface || hasRobotArmScanner || hasAnimateHeat)
+                    hasAeroSurface || hasControlSurface || hasRobotArmScanner)
                     continue;
 
                 for (int m = 0; m < p.Modules.Count; m++)
@@ -943,7 +1122,7 @@ namespace Parsek
                 activeEngineKeys, lastThrottle, allEngineKeys,
                 activeRcsKeys, lastRcsThrottle, rcsActiveFrameCount,
                 activeRoboticKeys, lastRoboticPosition, lastRoboticSampleUT,
-                departedEngineThrottles, departedRcsThrottles);
+                departedEngineThrottles, departedRcsThrottles, rcsNozzleStates);
 
             // onVesselWasModified fires in bursts (staging, docking, part death, crew moves), and
             // most of them do not change the module counts at all. Report a real change at Info so
@@ -1030,8 +1209,8 @@ namespace Parsek
         /// speed instead of being recorded. This is the VISUAL-MODE test (it maps to
         /// <c>RoboticVisualMode.WheelGroundSpeed</c>); the recorder's emission gate is the wider
         /// <see cref="IsDerivedWheelVisualModuleName"/>, which also covers ModuleWheelSteering.
-        /// Returns false for ModuleWheelSuspension, whose scalars are still recorded normally, and
-        /// for ModuleWheelSteering, whose caliper angle is a DIFFERENT derived visual
+        /// Returns false for ModuleWheelSuspension, which has its own emission gate
+        /// (<see cref="IsWheelSuspensionModuleName"/>), and for ModuleWheelSteering, whose caliper angle is a DIFFERENT derived visual
         /// (<c>WheelSteeringHeading</c>) and must not be spun like a motor.
         ///
         /// Why these two stopped being recorded: the only field on <c>ModuleWheelMotor</c> that the
@@ -1069,8 +1248,8 @@ namespace Parsek
 
         /// <summary>
         /// The wheel modules whose visual is DERIVED from the ghost's own ground motion at playback,
-        /// so recording a scalar for them is pure storage cost. This is the RECORDER EMISSION GATE
-        /// (foreground <see cref="CheckRoboticState"/> and its background mirror); it is deliberately
+        /// so recording a scalar for them is pure storage cost. It is half of the recorder emission gate
+        /// <see cref="IsRoboticEmissionSkippedModuleName"/> (wheel suspension is the other); it is deliberately
         /// wider than <see cref="IsWheelMotorSpinModuleName"/>, which stays the visual-mode test.
         ///
         /// ModuleWheelSteering joins the motors for the same reason they left: what the field plan
@@ -1083,8 +1262,9 @@ namespace Parsek
         /// ever read. Deleting the emission is storage-NEGATIVE and behaviour-neutral.
         ///
         /// Nothing is retired in <c>PartEventType</c>: RoboticMotionStarted / RoboticPositionSample /
-        /// RoboticMotionStopped are still the live signal for hinges, pistons, rotation servos, rotors
-        /// and wheel SUSPENSION. Legacy recordings keep their steering events on disk and playback
+        /// RoboticMotionStopped are still the live signal for hinges, pistons, rotation servos and
+        /// rotors (wheel suspension stopped emitting too, see <see cref="IsWheelSuspensionModuleName"/>).
+        /// Legacy recordings keep their steering events on disk and playback
         /// stays tolerant of them (it logs and ignores), so there is nothing to migrate.
         ///
         /// Like the motor gate, this one gates EMISSION ONLY. It must not be folded into
@@ -1097,6 +1277,75 @@ namespace Parsek
         {
             return IsWheelMotorSpinModuleName(moduleName) ||
                    string.Equals(moduleName, "ModuleWheelSteering", StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// ModuleWheelSuspension: landing-gear legs, aircraft gear bays and rover wheels.
+        ///
+        /// Its only live signal is <c>suspensionPos</c>, which stock assigns from
+        /// <c>suspensionTransform.localPosition</c> (decompiled) - an ABSOLUTE local position, not a
+        /// travel - so the recorder stored its magnitude (about 1.3 .. 1.5 on a GearMedium). Two
+        /// things were wrong with emitting it. A gear rolling on a runway jitters by about a
+        /// millimetre a frame, which crossed the per-frame inferred-motion threshold the transition
+        /// machine had before its motion debounce on one frame and not the next, so a takeoff
+        /// roll wrote about 22 Started / Stopped events a second per gear (todo
+        /// RECORDER-GEAR-SUSPENSION-AS-ROBOTICS). And playback posed the ghost's suspension
+        /// transform at its rest position PLUS that magnitude along the axis, lifting the wheel by
+        /// its own position length instead of by its travel. Millimetre suspension travel is not
+        /// visible at playback speed, so the signal is not recorded and the ghost holds the rest pose
+        /// (<see cref="GhostPlaybackLogic"/>'s robotic applier ignores the events legacy recordings
+        /// still carry).
+        /// </summary>
+        internal static bool IsWheelSuspensionModuleName(string moduleName)
+        {
+            return string.Equals(moduleName, "ModuleWheelSuspension", StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// THE recorder emission gate for robotic modules, foreground and background: the derived
+        /// wheel visuals (<see cref="IsDerivedWheelVisualModuleName"/>) plus wheel suspension
+        /// (<see cref="IsWheelSuspensionModuleName"/>). Like those two it gates EMISSION only and
+        /// must not be folded into <see cref="IsRoboticModuleName"/>: the skipped modules stay in
+        /// <see cref="CacheRoboticModules"/> so the sequential <c>moduleIndex</c> stays in lockstep
+        /// with the ghost builder's numbering.
+        /// </summary>
+        internal static bool IsRoboticEmissionSkippedModuleName(string moduleName)
+        {
+            return IsDerivedWheelVisualModuleName(moduleName) || IsWheelSuspensionModuleName(moduleName);
+        }
+
+        /// <summary>
+        /// Shared head of both recorders' robotic poll loop: returns false when
+        /// <paramref name="moduleName"/> is not recorded (<see cref="IsRoboticEmissionSkippedModuleName"/>),
+        /// logging that once per <paramref name="key"/> through <paramref name="loggedKeys"/> so the
+        /// skip is visible in KSP.log without a per-frame line. <paramref name="backgroundVesselPid"/>
+        /// is null for the active vessel and names the background vessel otherwise; the owner
+        /// suffix is formatted only inside the once-per-key branch, so the per-frame poll of a
+        /// skipped module allocates nothing.
+        /// </summary>
+        internal static bool ShouldEmitRoboticEvents(
+            string subsystem, string moduleName, ulong key, HashSet<ulong> loggedKeys,
+            string partName, uint pid, int moduleIndex, uint? backgroundVesselPid)
+        {
+            if (!IsRoboticEmissionSkippedModuleName(moduleName))
+                return true;
+
+            if (loggedKeys != null && loggedKeys.Add(key))
+            {
+                string what = IsWheelSuspensionModuleName(moduleName)
+                    ? "wheel suspension"
+                    : "derived wheel visual";
+                string why = IsWheelSuspensionModuleName(moduleName)
+                    ? "suspension travel is below playback visibility; the ghost holds the rest pose"
+                    : "derived from ghost ground motion at playback";
+                string ownerSuffix = backgroundVesselPid.HasValue
+                    ? $" (bg vessel {backgroundVesselPid.Value})"
+                    : "";
+                ParsekLog.Verbose(subsystem, $"Robotics: {what} not recorded for " +
+                    $"'{partName}' pid={pid} midx={moduleIndex} " +
+                    $"module={moduleName}{ownerSuffix}; {why}");
+            }
+            return false;
         }
 
         internal static List<(Part part, PartModule module, int moduleIndex, string moduleName)> CacheRoboticModules(Vessel v)
@@ -1376,11 +1625,130 @@ namespace Parsek
             return names.Count == 0 ? "<none>" : string.Join(", ", names.ToArray());
         }
 
+        /// <summary>
+        /// Per-key motion debounce state for <see cref="CheckRoboticTransition"/>. While a servo
+        /// reads moving, <see cref="referenceValue"/> is the value at the last motion evidence and
+        /// <see cref="lastEvidenceUT"/> its UT. A key whose <c>lastPositionMap</c> entry is gone
+        /// (a rails transition, a departed part, a reset) re-seeds its window on the next poll, so
+        /// the clear paths that drop the position map need not drop this one.
+        /// </summary>
+        internal sealed class RoboticMotionWindow
+        {
+            internal double referenceUT = double.NaN;
+            internal float referenceValue;
+            internal double lastEvidenceUT = double.NaN;
+        }
+
+        /// <summary>
+        /// A servo that is not moving starts on a change of a whole deadband from the value it
+        /// rests at (real motion, not one frame of jitter).
+        /// </summary>
+        internal const float RoboticStartDeadbandFraction = 1f;
+
+        /// <summary>
+        /// A moving servo stays moving while it changes by at least this fraction of the deadband
+        /// within one stop hold (see <see cref="CheckRoboticTransition"/>); slower than that it is
+        /// settled. 0.125 deg per 0.25 s = 0.5 deg/s for the angular servos.
+        /// </summary>
+        internal const float RoboticKeepMovingDeadbandFraction = 0.25f;
+
+        /// <summary>
+        /// A rotor's sample deadband grows with its spin: 2 percent of the measured RPM, never
+        /// below the module's 0.5 RPM. A hovering Breaking Ground rotor runs at hundreds of RPM
+        /// (460 on the stock helicopters), several revolutions per rendered frame, where a 2 percent
+        /// difference in spin rate cannot be seen at playback; the floor keeps a slow spin-up
+        /// sampled as before. With the fixed 0.5 RPM the rate of motion's normal wobble around a
+        /// steady hover emitted a sample at the 4 Hz cap for the whole flight.
+        /// </summary>
+        internal const float RotorRpmRelativeDeadbandFraction = 0.02f;
+
+        /// <summary>
+        /// Pure: the deadband <see cref="CheckRoboticTransition"/> gates position samples on. The
+        /// rotor-rpm source (<see cref="RotorRpmMovingSource"/>) uses the relative deadband
+        /// (<see cref="RotorRpmRelativeDeadbandFraction"/>); every other source keeps the module's.
+        /// </summary>
+        internal static float ResolveRoboticSampleDeadband(
+            string movingSource, float moduleDeadband, float positionValue)
+        {
+            if (!string.Equals(movingSource, RotorRpmMovingSource, StringComparison.Ordinal))
+                return moduleDeadband;
+            if (float.IsNaN(positionValue) || float.IsInfinity(positionValue))
+                return moduleDeadband;
+            return Math.Max(moduleDeadband, Math.Abs(positionValue) * RotorRpmRelativeDeadbandFraction);
+        }
+
+        /// <summary>The once-per-module tracking line both recorders log; invariant formatting.</summary>
+        internal static string FormatRoboticTrackingLine(
+            string partName, uint pid, int moduleIndex, string moduleName, string sourceField,
+            float deadband, string movingSource, double stopHoldSeconds, uint? backgroundVesselPid)
+        {
+            bool rotorRpm = string.Equals(movingSource, RotorRpmMovingSource, StringComparison.Ordinal);
+            string deadbandText = deadband.ToString("F3", CultureInfo.InvariantCulture);
+            if (rotorRpm)
+                deadbandText = "max(" + deadbandText + ","
+                    + (RotorRpmRelativeDeadbandFraction * 100f).ToString("F0", CultureInfo.InvariantCulture)
+                    + "%rpm)";
+            return "Robotics: tracking '" + (partName ?? "?") + "' pid=" + pid.ToString(CultureInfo.InvariantCulture)
+                + " midx=" + moduleIndex.ToString(CultureInfo.InvariantCulture)
+                + " module=" + moduleName + " source=" + sourceField
+                + " deadband=" + deadbandText + " sampleHz=4.0 moving=" + movingSource
+                + " stopHold=" + stopHoldSeconds.ToString("F2", CultureInfo.InvariantCulture) + "s"
+                + (rotorRpm ? " stop=signal" : " stop=debounced")
+                + (backgroundVesselPid.HasValue
+                    ? " (bg vessel " + backgroundVesselPid.Value.ToString(CultureInfo.InvariantCulture) + ")"
+                    : "");
+        }
+
+        /// <summary>
+        /// One recorder poll of one robotic module, shared by the active and the background
+        /// recorder so the two cannot drift: resolves the moving signal
+        /// (<see cref="ResolveRoboticMovingSignal"/>) and the sample deadband
+        /// (<see cref="ResolveRoboticSampleDeadband"/>), and runs the transition machine with the
+        /// rotor-rpm signal alone deciding a rotor's motion.
+        /// </summary>
+        internal static List<PartEvent> EvaluateRoboticPoll(
+            ulong key, uint pid, int moduleIndex, string partName,
+            string moduleName, string sourceField, bool hasModuleFlag, bool moduleFlag,
+            float positionValue, float deadband, double ut,
+            HashSet<ulong> movingSet, Dictionary<ulong, float> lastPositionMap,
+            Dictionary<ulong, double> lastSampleMap,
+            Dictionary<ulong, RoboticMotionWindow> motionWindows, double sampleIntervalSeconds,
+            out string movingSource, out float sampleDeadband)
+        {
+            ResolveRoboticMovingSignal(moduleName, sourceField, positionValue,
+                hasModuleFlag, moduleFlag, out bool movingSignal, out movingSource);
+            sampleDeadband = ResolveRoboticSampleDeadband(movingSource, deadband, positionValue);
+            bool signalDecides = string.Equals(movingSource, RotorRpmMovingSource, StringComparison.Ordinal);
+            return CheckRoboticTransition(key, pid, moduleIndex, partName, movingSignal,
+                positionValue, sampleDeadband, ut, movingSet, lastPositionMap, lastSampleMap,
+                sampleIntervalSeconds, motionWindows, signalDecides);
+        }
+
+        /// <summary>
+        /// The robotic transition machine: emits RoboticMotionStarted, RoboticPositionSample (at
+        /// most once per <paramref name="sampleIntervalSeconds"/>, on a change of at least
+        /// <paramref name="deadband"/> from the last emitted value) and RoboticMotionStopped.
+        ///
+        /// <para>With <paramref name="signalDecides"/> (a rotor sampled through its measured RPM,
+        /// whose value is a SPEED) the moving signal alone decides: Started when it rises, Stopped
+        /// the frame it falls. The value never keeps a rotor moving, so a spin-down always ends
+        /// Stopped instead of leaving the ghost spinning at a fraction of an RPM.</para>
+        ///
+        /// <para>Otherwise the value is a POSE and motion is debounced (one frame's delta against
+        /// the last EMITTED value flooded a slow servo with Started / Stopped pairs every two or
+        /// three frames). A resting servo starts on the module's moving flag or on a change of a
+        /// whole deadband (<see cref="RoboticStartDeadbandFraction"/>) from its rest value. A
+        /// change of <see cref="RoboticKeepMovingDeadbandFraction"/> of the deadband from the
+        /// window reference, or a true flag, is motion evidence and restarts the window; the servo
+        /// stops only once a whole stop hold (one sample interval) passes without evidence, and
+        /// the Stopped event carries the settled value.</para>
+        /// </summary>
         internal static List<PartEvent> CheckRoboticTransition(
             ulong key, uint pid, int moduleIndex, string partName,
             bool movingSignal, float positionValue, float deadband, double ut,
             HashSet<ulong> movingSet, Dictionary<ulong, float> lastPositionMap,
-            Dictionary<ulong, double> lastSampleMap, double sampleIntervalSeconds)
+            Dictionary<ulong, double> lastSampleMap, double sampleIntervalSeconds,
+            Dictionary<ulong, RoboticMotionWindow> motionWindows, bool signalDecides = false)
         {
             var events = new List<PartEvent>();
             bool emittedEvent = false;
@@ -1390,8 +1758,56 @@ namespace Parsek
             bool hadLastPosition = lastPositionMap.TryGetValue(key, out lastPosition);
             float delta = hadLastPosition ? Mathf.Abs(positionValue - lastPosition) : float.PositiveInfinity;
             bool changedEnough = !hadLastPosition || delta >= deadband;
-            bool inferredMoving = hadLastPosition && delta >= Math.Max(deadband * 0.25f, 0.0001f);
-            bool movingNow = movingSignal || inferredMoving;
+
+            RoboticMotionWindow window;
+            if (!motionWindows.TryGetValue(key, out window) || window == null)
+            {
+                window = new RoboticMotionWindow();
+                motionWindows[key] = window;
+            }
+            if (!hadLastPosition || double.IsNaN(window.referenceUT))
+            {
+                window.referenceUT = ut;
+                window.referenceValue = positionValue;
+                // A key already moving with no window keeps moving for one hold rather than
+                // stopping on its first frame.
+                window.lastEvidenceUT = wasMoving ? ut : double.NaN;
+            }
+
+            double stopHoldSeconds = Math.Max(sampleIntervalSeconds, 0.0);
+            bool movingNow;
+            if (signalDecides)
+            {
+                movingNow = movingSignal;
+                if (movingSignal)
+                    window.lastEvidenceUT = ut;
+            }
+            else
+            {
+                bool valueEvidence;
+                if (wasMoving)
+                {
+                    float keepThreshold = Math.Max(deadband * RoboticKeepMovingDeadbandFraction, 0.0001f);
+                    valueEvidence = Mathf.Abs(positionValue - window.referenceValue) >= keepThreshold;
+                }
+                else
+                {
+                    float startThreshold = Math.Max(deadband * RoboticStartDeadbandFraction, 0.0001f);
+                    valueEvidence = hadLastPosition && delta >= startThreshold;
+                }
+
+                bool evidence = movingSignal || valueEvidence;
+                if (evidence)
+                {
+                    window.lastEvidenceUT = ut;
+                    window.referenceUT = ut;
+                    window.referenceValue = positionValue;
+                }
+
+                movingNow = evidence
+                    || (wasMoving && !double.IsNaN(window.lastEvidenceUT)
+                        && (ut - window.lastEvidenceUT) < stopHoldSeconds);
+            }
 
             if (movingNow && !wasMoving)
             {
@@ -1412,6 +1828,9 @@ namespace Parsek
             {
                 movingSet.Remove(key);
                 lastSampleMap.Remove(key);
+                window.referenceUT = ut;
+                window.referenceValue = positionValue;
+                window.lastEvidenceUT = double.NaN;
                 events.Add(new PartEvent
                 {
                     ut = ut,
@@ -1454,66 +1873,9 @@ namespace Parsek
         {
             if (cachedRoboticModules == null) return;
 
-            double ut = Planetarium.GetUniversalTime();
-            for (int i = 0; i < cachedRoboticModules.Count; i++)
-            {
-                var (part, module, moduleIndex, moduleName) = cachedRoboticModules[i];
-                if (part == null || module == null) continue;
-
-                ulong key = EncodeEngineKey(part.persistentId, moduleIndex);
-                if (!ShouldPollCachedModule(part, module, v, key, "robotic")) continue;
-
-                // Wheel motor spin AND wheel steering deflection are derived from the ghost's own
-                // ground motion at playback, not recorded. The module stays in cachedRoboticModules
-                // so moduleIndex numbering matches the ghost builder's; only the emission is
-                // skipped. See IsDerivedWheelVisualModuleName.
-                if (IsDerivedWheelVisualModuleName(moduleName))
-                {
-                    if (loggedRoboticModuleKeys.Add(key))
-                    {
-                        ParsekLog.Verbose("Recorder", $"Robotics: derived wheel visual not recorded for " +
-                            $"'{part.partInfo?.name}' pid={part.persistentId} midx={moduleIndex} " +
-                            $"module={moduleName}; derived from ghost ground motion at playback");
-                    }
-                    continue;
-                }
-
-                bool hasMovingSignal = TryGetRoboticMovingState(module, out bool movingSignal);
-                bool hasPosition = TryGetRoboticPositionValue(
-                    module, moduleName, out float positionValue, out float deadband, out string sourceField);
-
-                if (!hasPosition)
-                {
-                    if (loggedRoboticModuleKeys.Add(key))
-                    {
-                        ParsekLog.Verbose("Recorder", $"Robotics: unable to sample '{part.partInfo?.name}' pid={part.persistentId} " +
-                            $"midx={moduleIndex} module={moduleName}; fields=[{DescribeModuleFields(module)}]");
-                    }
-                    continue;
-                }
-
-                if (loggedRoboticModuleKeys.Add(key))
-                {
-                    string movingSource = hasMovingSignal ? "module-flag" : "inferred";
-                    ParsekLog.Verbose("Recorder", $"Robotics: tracking '{part.partInfo?.name}' pid={part.persistentId} " +
-                        $"midx={moduleIndex} module={moduleName} source={sourceField} " +
-                        $"deadband={deadband:F3} sampleHz=4.0 moving={movingSource}");
-                }
-
-                var events = CheckRoboticTransition(
-                    key, part.persistentId, moduleIndex,
-                    part.partInfo?.name ?? "unknown",
-                    movingSignal, positionValue, deadband, ut,
-                    activeRoboticKeys, lastRoboticPosition, lastRoboticSampleUT, roboticSampleIntervalSeconds);
-
-                for (int e = 0; e < events.Count; e++)
-                {
-                    PartEvents.Add(events[e]);
-                    ParsekLog.Verbose("Recorder", $"Part event: {events[e].eventType} '{events[e].partName}' " +
-                        $"pid={events[e].partPersistentId} midx={events[e].moduleIndex} " +
-                        $"val={events[e].value:F3}");
-                }
-            }
+            PartStatePoller.PollRobotics(v, cachedRoboticModules, activeRoboticKeys, lastRoboticPosition,
+                lastRoboticSampleUT, roboticMotionWindows, loggedRoboticModuleKeys,
+                roboticSampleIntervalSeconds, Planetarium.GetUniversalTime(), ActivePollSink);
         }
 
         #endregion
@@ -1538,13 +1900,18 @@ namespace Parsek
         /// split branches, and merge branches that begin with empty PartEvents.
         /// Non-engine seeds are still skipped on promotion to preserve the bug A
         /// invariant — the orphan-engine guard only inspects engine events, so engine
-        /// sentinels are the minimum needed to defeat it.</param>
+        /// sentinels are the minimum needed to defeat it. Two more exceptions ride the same
+        /// path: running converters (<see cref="ChainPromotionShouldEmitConverterSeeds"/>) and
+        /// an EVA kerbal's jetpack and ragdoll where the recording's own events do not already
+        /// say so (<see cref="PartStateSeeder.EmitEvaStateSeedEvents"/>), and the stop of a jetpack
+        /// or RCS burst the recording left open (<see cref="PartStateSeeder.EmitOpenBurstStops"/>).</param>
         internal void ResetPartEventTrackingState(Vessel v, bool emitSeedEvents = true)
         {
             decoupledPartIds.Clear();
             forceBrokenJointChildPartIds.Clear();
             preAttachedUndockPartIds.Clear();
             parachuteStates.Clear();
+            realChuteCanopyStates.Clear();
             jettisonedShrouds.Clear();
             jettisonNameRawCache.Clear();
             parsedJettisonNamesCache.Clear();
@@ -1556,6 +1923,7 @@ namespace Parsek
             thrustingJetpackParts.Clear();
             ragdollParts.Clear();
             evaThrustFrameCounts.Clear();
+            evaThrustRunStartUTs.Clear();
             lightsOn.Clear();
             blinkingLights.Clear();
             lightBlinkRates.Clear();
@@ -1589,11 +1957,13 @@ namespace Parsek
             activeRcsKeys = new HashSet<ulong>();
             lastRcsThrottle = new Dictionary<ulong, float>();
             rcsActiveFrameCount.Clear();
+            rcsNozzleStates.Clear();
             loggedRcsModuleKeys.Clear();
             cachedRoboticModules = CacheRoboticModules(v);
             activeRoboticKeys = new HashSet<ulong>();
             lastRoboticPosition = new Dictionary<ulong, float>();
             lastRoboticSampleUT = new Dictionary<ulong, double>();
+            roboticMotionWindows = new Dictionary<ulong, RoboticMotionWindow>();
             loggedRoboticModuleKeys = new HashSet<ulong>();
             loggedForeignCachedModuleKeys.Clear();
             departedEngineThrottles.Clear();
@@ -1615,11 +1985,13 @@ namespace Parsek
                 // (GhostPlaybackLogic.AutoStartOrphanEnginePlayback / BuildEngineEventKeySet)
                 // only inspects engine events — if a chain-promoted recording reaches
                 // playback with zero engine events, every engine on the ghost auto-starts
-                // at full power, even ones the recorder captured as shut down. Non-engine
-                // seeds (DeployableExtended, LightOn, ParachuteDeployed, etc.) are still
-                // skipped on promotion to preserve the bug A / #263 FindLastInterestingUT
-                // invariant — re-emitting them at a late promotion UT is what blocked
-                // rover boring-tail trim. Engine-only seeds are scoped narrowly enough
+                // at full power, even ones the recorder captured as shut down. The full
+                // non-engine seed set (DeployableExtended, LightOn, ParachuteDeployed, etc.)
+                // is still skipped on promotion to preserve the bug A / #263
+                // FindLastInterestingUT invariant — re-emitting it at a late promotion UT is
+                // what blocked rover boring-tail trim; only a state the recording's ghost
+                // would show wrongly is written (EmitPartStateEventsForPromotion, below), at
+                // a UT that cannot move it. Engine-only seeds are scoped narrowly enough
                 // that they cannot recreate that failure mode: every other recording type
                 // (Quickload-resume, BG promote, normal continuation) lands on an
                 // activeRec that already has engine events, so the engine gate skips too;
@@ -1656,6 +2028,13 @@ namespace Parsek
                     ParsekLog.Verbose("Recorder",
                         $"ResetPartEventTrackingState: skipping converter seeds (chain promotion, " +
                         $"activeRec='{activeRecId}' already has {converterEventCount} converter event(s))");
+                EmitOpenBurstStopsForPromotion(activeRec, activeRecId);
+                // The kerbal's jetpack and ragdoll are reconciled per part rather than gated on
+                // "no event yet": nothing polls a kerbal between the switch to him and this
+                // promotion, so his recording's last word can be out of date.
+                if (v.isEVA)
+                    EmitEvaStateSeedEventsForPromotion(v, activeRec, activeRecId);
+                EmitPartStateEventsForPromotion(v, activeRec, activeRecId);
                 return;
             }
 
@@ -1724,7 +2103,7 @@ namespace Parsek
                 $"seed event(s) for chain promotion (activeRec='{activeRecId ?? "(none)"}' had 0 " +
                 $"engine events of {totalEventCount} total — seedUT={seedUT.ToString("F2", CultureInfo.InvariantCulture)} " +
                 $"currentUT={currentUT.ToString("F2", CultureInfo.InvariantCulture)} — " +
-                $"non-engine seeds still skipped to preserve bug A / #263 invariant)");
+                $"full seed set still skipped to preserve bug A / #263 invariant)");
         }
 
         /// <summary>
@@ -1757,6 +2136,99 @@ namespace Parsek
             ParsekLog.Verbose("Recorder",
                 $"ResetPartEventTrackingState: emitted {emitted} converter seed event(s) for chain " +
                 $"promotion (activeRec='{activeRecId ?? "(none)"}' had 0 converter events - " +
+                $"seedUT={seedUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                $"currentUT={currentUT.ToString("F2", CultureInfo.InvariantCulture)})");
+        }
+
+        /// <summary>
+        /// Emits the jetpack and ragdoll seeds of an EVA kerbal at a chain promotion
+        /// (<see cref="PartStateSeeder.EmitEvaStateSeedEvents"/>). The recorder's own buffer is
+        /// empty here, so the active recording's events are all that has been recorded of him.
+        /// </summary>
+        private void EmitEvaStateSeedEventsForPromotion(Vessel v, Recording activeRec, string activeRecId)
+        {
+            var partNamesByPid = new Dictionary<uint, string>();
+            if (v.parts != null)
+            {
+                for (int i = 0; i < v.parts.Count; i++)
+                {
+                    Part p = v.parts[i];
+                    if (p != null && !partNamesByPid.ContainsKey(p.persistentId))
+                        partNamesByPid[p.persistentId] = p.partInfo?.name ?? "unknown";
+                }
+            }
+            double currentUT = Planetarium.GetUniversalTime();
+            double seedUT = ResolveChainPromotionSeedUT(activeRec, currentUT);
+            int emitted = PartStateSeeder.EmitEvaStateSeedEvents(
+                BuildCurrentTrackingSets(), partNamesByPid.Keys, activeRec?.PartEvents, PartEvents,
+                seedUT, "Recorder",
+                pid => partNamesByPid.TryGetValue(pid, out string n) ? n : "unknown");
+            ParsekLog.Verbose("Recorder",
+                $"ResetPartEventTrackingState: emitted {emitted} EVA seed event(s) for chain " +
+                $"promotion (activeRec='{activeRecId ?? "(none)"}' " +
+                $"jetpack={jetpackDeployedParts.Count} ragdoll={ragdollParts.Count} " +
+                $"seedUT={seedUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                $"currentUT={currentUT.ToString("F2", CultureInfo.InvariantCulture)})");
+        }
+
+        /// <summary>
+        /// Closes the jetpack and RCS bursts the resumed recording left open and the live vessel
+        /// is not firing (<see cref="PartStateSeeder.EmitOpenBurstStops"/>): at the quickload
+        /// resume UT when this start ran the resume prep, else at the recording's own end. Runs after
+        /// <see cref="SeedExistingPartStates"/>, so a module still firing keeps its burst.
+        /// </summary>
+        private void EmitOpenBurstStopsForPromotion(Recording activeRec, string activeRecId)
+        {
+            if (activeRec == null || activeRec.PartEvents == null || activeRec.PartEvents.Count == 0)
+                return;
+            double currentUT = Planetarium.GetUniversalTime();
+            double stopUT = PartStateSeeder.ResolveOpenBurstStopUT(
+                quickloadResumeCutUT, activeRec.EndUT, currentUT);
+            int emitted = PartStateSeeder.EmitOpenBurstStops(
+                activeRec.PartEvents, activeRcsKeys, thrustingJetpackParts, PartEvents, stopUT, "Recorder");
+            ParsekLog.Verbose("Recorder",
+                $"ResetPartEventTrackingState: closed {emitted} open burst(s) for chain promotion " +
+                $"(activeRec='{activeRecId ?? "(none)"}' " +
+                $"quickloadCut={(double.IsNaN(quickloadResumeCutUT) ? "none" : quickloadResumeCutUT.ToString("F2", CultureInfo.InvariantCulture))} " +
+                $"stopUT={stopUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                $"currentUT={currentUT.ToString("F2", CultureInfo.InvariantCulture)})");
+        }
+
+        /// <summary>
+        /// Emits the part states (parachutes, lights, shrouds, fairings, deployables, gear, bays,
+        /// wheels, heat) that no recorder wrote and the recording's ghost would show wrongly from
+        /// here on (<see cref="PartStateSeeder.EmitPromotionStateEvents"/>). A tracked background
+        /// member is polled up to its promotion and a fresh recording's ghost spawns from the
+        /// snapshot this start captures, so most promotions emit nothing. Runs before
+        /// CaptureStartSnapshots: a recording with no ghost snapshot yet is one whose ghost will
+        /// spawn as the vessel is now. The recorder's own buffer holds only engine, converter and
+        /// EVA seeds here, so the active recording's events are all that has been recorded of
+        /// these families.
+        /// </summary>
+        private void EmitPartStateEventsForPromotion(Vessel v, Recording activeRec, string activeRecId)
+        {
+            if (activeRec == null)
+            {
+                ParsekLog.Verbose("Recorder",
+                    "ResetPartEventTrackingState: part state reconcile skipped (chain promotion, " +
+                    $"no active recording '{activeRecId ?? "(none)"}')");
+                return;
+            }
+
+            double currentUT = Planetarium.GetUniversalTime();
+            double seedUT = ResolveChainPromotionSeedUT(activeRec, currentUT);
+            double lastInterestingUT = RecordingOptimizer.FindLastInterestingUT(activeRec);
+            List<PromotionPartFacts> facts =
+                PartStateSeeder.CollectPromotionPartFacts(v, activeRec.GhostVisualSnapshot);
+            int emitted = PartStateSeeder.EmitPromotionStateEvents(
+                BuildCurrentTrackingSets(), facts, activeRec.PartEvents, PartEvents,
+                seedUT, lastInterestingUT, currentUT, "Recorder");
+            ParsekLog.Verbose("Recorder",
+                $"ResetPartEventTrackingState: part state reconcile emitted {emitted} event(s) for " +
+                $"chain promotion (activeRec='{activeRecId}' parts={facts.Count} " +
+                $"startSnapshot={(activeRec.GhostVisualSnapshot != null ? "recorded" : "pending")} " +
+                $"recordedEvents={activeRec.PartEvents?.Count ?? 0} " +
+                $"lastInterestingUT={lastInterestingUT.ToString("F2", CultureInfo.InvariantCulture)} " +
                 $"seedUT={seedUT.ToString("F2", CultureInfo.InvariantCulture)} " +
                 $"currentUT={currentUT.ToString("F2", CultureInfo.InvariantCulture)})");
         }
@@ -1880,6 +2352,7 @@ namespace Parsek
                 deployedFairings = deployedFairings,
                 jettisonedShrouds = jettisonedShrouds,
                 parachuteStates = parachuteStates,
+                realChuteCanopyStates = realChuteCanopyStates,
                 extendedDeployables = extendedDeployables,
                 brokenDeployables = brokenDeployables,
                 activeConverterParts = activeConverterParts,
@@ -1903,6 +2376,7 @@ namespace Parsek
                 lastThrottle = lastThrottle,
                 activeRcsKeys = activeRcsKeys,
                 lastRcsThrottle = lastRcsThrottle,
+                rcsNozzleStates = rcsNozzleStates,
             };
         }
 

@@ -111,13 +111,11 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(rp.RootPartPidMap != null && rp.RootPartPidMap.Count > 0,
                 $"RootPartPidMap expected to be populated; got count={(rp.RootPartPidMap?.Count ?? 0)}");
 
-            // Assert file exists at saves/<save>/Parsek/RewindPoints/<rpId>.sfs
-            string root = KSPUtil.ApplicationRootPath ?? "";
-            string saveFolder = HighLogic.SaveFolder ?? "";
-            string expectedPath = Path.GetFullPath(Path.Combine(
-                root, "saves", saveFolder, "Parsek", "RewindPoints", rp.RewindPointId + ".sfs"));
-            InGameAssert.IsTrue(File.Exists(expectedPath),
-                $"RewindPoint quicksave missing at '{expectedPath}'");
+            // Assert the file exists at saves/<save>/Parsek/RewindPoints/<rpId>.sfs.gz
+            // (compressed) or <rpId>.sfs.
+            string expectedPath = RecordingPaths.ResolveRewindPointQuicksavePath(rp.QuicksaveFilename);
+            InGameAssert.IsTrue(!string.IsNullOrEmpty(expectedPath),
+                $"RewindPoint quicksave missing for rp={rp.RewindPointId} (either stored name)");
 
             // The branch point carrying this RP should have its RewindPointId set.
             bool foundBpLink = false;

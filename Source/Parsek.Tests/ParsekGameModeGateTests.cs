@@ -227,7 +227,7 @@ namespace Parsek.Tests
         // only on ghost vessels, and an inert game creates none).
         private static readonly string[] GatedEntryPointNames =
         {
-            "Parsek.ParsekScenario.OnLoad", "Parsek.ParsekScenario.OnSave",
+            "Parsek.ParsekScenario.OnLoad", "Parsek.ParsekScenario.OnSave", "Parsek.ParsekScenario.OnAwake",
             "Parsek.ParsekRaceScenario.OnLoad",
             "Parsek.ParsekFlight.Start", "Parsek.ParsekKSC.Start", "Parsek.ParsekTrackingStation.Start",
             "Parsek.StockUiOverlayController.Awake", "Parsek.CurrencyReservationOverlay.Start",
@@ -237,6 +237,9 @@ namespace Parsek.Tests
             "Parsek.Patches.AdministrationButtonBackstopPatch.Prefix",
             "Parsek.Patches.AlarmJumpButtonMarkPatch.Postfix",
             "Parsek.Patches.AlarmJumpSwitchPatch.Prefix",
+            "Parsek.Patches.ConsoleSwitchCommandPatch.Prefix",
+            "Parsek.Patches.CheatRendezvousTargetPatch.Prefix",
+            "Parsek.Patches.CheatCometKillPatch.Prefix",
             "Parsek.Patches.AdministrationSetSelectedStrategyPatch.Postfix",
             "Parsek.Patches.AdministrationUpdateStrategyStatsPatch.Postfix",
             "Parsek.Patches.AstronautComplexAddItemPatch.Postfix",
@@ -253,6 +256,9 @@ namespace Parsek.Tests
             "Parsek.Patches.ContractAcceptPatch.Prefix",
             "Parsek.Patches.ContractCancelPatch.Prefix",
             "Parsek.Patches.ContractConfiguratorCanAcceptPatch.Postfix",
+            "Parsek.Patches.ContractSystemRebuildContractsScopePatch.Prefix",
+            "Parsek.Patches.ContractDebugCompleteCallerScopePatch.Prefix",
+            "Parsek.Patches.ContractDebugCompletePatch.Prefix",
             "Parsek.Patches.CanAffordLaunchTestPatch.Postfix",
             "Parsek.Patches.EditorLaunchMark.Apply",
             "Parsek.Patches.LaunchSiteButtonsMark.Apply",
@@ -271,6 +277,7 @@ namespace Parsek.Tests
             "Parsek.Patches.AllowNegativeCurrencyLockDialogPatch.Prefix",
             "Parsek.Patches.AllowNegativeCurrencyLockInteractiblePatch.Postfix",
             "Parsek.Patches.DeployedScienceSubmitScopePatch.Prefix",
+            "Parsek.Patches.EvaConstructionPickupScopePatch.Prefix",
             "Parsek.Patches.CrewDialogAvailItemPatch.Postfix",
             "Parsek.Patches.CrewDialogAvailListPatch.Postfix",
             "Parsek.Patches.CrewDialogDropOnCrewListPatch.Prefix",
@@ -284,9 +291,13 @@ namespace Parsek.Tests
             "Parsek.Patches.FacilityUpgradePatch.Prefix",
             "Parsek.Patches.FreeTechUnlockCapturePatch.Prefix",
             "Parsek.Patches.FacilityUpgradeSpendPatch.Prefix",
-            "Parsek.Patches.HackGravityPatch.Postfix",
+            "Parsek.Patches.HackGravityPatch.Prefix",
+            "Parsek.Patches.HackGravitySliderPatch.Prefix",
+            "Parsek.Patches.HackGravityTogglePatch.Prefix",
             "Parsek.Patches.GhostTrackingStationInitPatch.Prefix",
             "Parsek.Patches.KerbalAutoHireApplicantPatch.Prefix",
+            "Parsek.Patches.KerbalCreateCapturePatch.Postfix",
+            "Parsek.Patches.KerbalCreateCapturePatch.Prefix",
             "Parsek.Patches.DockingNodeUndockIntentPatch.Prefix",
             "Parsek.Patches.KerbalDismissalPatch.Prefix",
             "Parsek.Patches.KerbalHirePatch.Prefix",
@@ -328,6 +339,8 @@ namespace Parsek.Tests
             "Parsek.Patches.VesselCycleReFlySwitchPatch.Prefix",
             "Parsek.Patches.VesselRenameAcceptCapturePatch.Postfix",
             "Parsek.Patches.PartVesselNamingAcceptCapturePatch.Postfix",
+            "Parsek.Patches.PauseMenuEscapeSwallowPatch.Prefix",
+            "Parsek.Patches.SpaceCenterEscapeSwallowPatch.Prefix",
         };
 
         public static IEnumerable<object[]> GatedEntryPoints()

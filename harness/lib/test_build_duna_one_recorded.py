@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import struct
 import unittest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -124,6 +125,40 @@ class DunaOneRecordedFixtureDriftTests(unittest.TestCase):
                              (span[2], span[3]),
                              "section %d differs between the binary and its mirror"
                              % section["index"])
+
+
+class PrecLayoutRefusalTests(unittest.TestCase):
+    """The walker models only the PSK0 row layout (format 1). A recording keeps
+    its own layout (`docs/dev/design-recorder-format-step.md` 4.1), so a later
+    build's recording may be the compressed format 2; walking that would compute
+    meaningless offsets and splice a corrupt fixture. It must refuse by name."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.builder = _load_builder()
+
+    @staticmethod
+    def _header(format_version):
+        rec_id = b"0123456789abcdef0123456789abcdef"
+        return (b"PSK0" + struct.pack("<iii", format_version, 4, 1)
+                + bytes([len(rec_id)]) + rec_id)
+
+    def test_a_format_2_file_is_refused_by_name(self):
+        blob = self._header(2) + b"\x00" * 64
+        with self.assertRaises(SystemExit) as caught:
+            self.builder.read_prec_sections(blob)
+        self.assertIn("formatVersion 2", str(caught.exception))
+        self.assertIn("format-1 row layout", str(caught.exception))
+
+    def test_the_modelled_layout_is_format_1(self):
+        self.assertEqual(1, self.builder.PSK0_ROW_LAYOUT_FORMAT)
+
+    def test_the_committed_fixture_prec_is_format_1(self):
+        prec = os.path.join(FIXTURE_DIR, "Parsek", "Recordings",
+                            self.builder.INV2_REPAIR_RECORDING_ID + ".prec")
+        with open(prec, "rb") as fh:
+            blob = fh.read()
+        self.assertEqual(1, struct.unpack_from("<i", blob, 4)[0])
 
 
 class DunaOneDedupePredicateTests(unittest.TestCase):

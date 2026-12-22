@@ -360,6 +360,10 @@ states them so a reviewer/playtester judges them deliberately, not as bugs.
     hyperbola at the Kerbin SOI boundary vs the re-aimed transfer from Kerbin center) are a SEPARATE
     issue (option 3: re-plan the whole patched-conic chain), closed by the owner 2026-11-07 as an
     accepted stitching seam (the todo entry is archived in `done/todo-and-known-bugs-v11.md`).
+    Reopened 2026-12-18 by the owner for the ARRIVAL of an orbit-only mission: since 2026-12-19
+    the leg is solved to the target's SOI shell and the recorded arrival turned to meet it
+    (`Reaim/OrbitArrivalTurn.cs`, todo REAIM-SOI-EDGE-ARRIVAL-JUMP); the departure seam and
+    landing arrivals keep the accepted stitching.
 - **Per-window trajectory.** The `LoopUnit` carries a re-aim descriptor (launch body, target,
   recorded parking/arrival segments). Per loop instance, the engine asks for the trajectory at the
   active window; the adapter computes (and caches) the synthesized segments for that window. Recompute

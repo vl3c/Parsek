@@ -65,7 +65,8 @@ namespace Parsek.MapRender
             bool faithfulFallback = false,
             GhostTrajectoryPolylineRenderer.BodySurfaceProvider surface = null,
             IReadOnlyList<OrbitSegment> orbitSegmentsOverride = null,
-            string reaimAncestorBody = null)
+            string reaimAncestorBody = null,
+            bool overrideIsCoastBridge = false)
         {
             if (traj == null)
             {
@@ -80,8 +81,12 @@ namespace Parsek.MapRender
             // loudly. The factory/PlaybackResolver already skips IsDebris (it never reaches here), but a
             // controlled-decoupled child (IsDebris=false, ParentAnchorRecordingId!=null) DOES render, so
             // guard it explicitly.
+            // A coast-bridged list (the recorded segments plus playback-only conics over unrecorded
+            // holes, CoastBridgePlayback) is a faithful member's own geometry, not a re-aim: it
+            // differs from traj.OrbitSegments by reference only because it carries the bridges.
             bool isReaimedMember =
                 orbitSegmentsOverride != null
+                && !overrideIsCoastBridge
                 && !ReferenceEquals(orbitSegmentsOverride, traj.OrbitSegments);
             if (isReaimedMember && !string.IsNullOrEmpty(traj.ParentAnchorRecordingId))
             {

@@ -68,6 +68,11 @@ namespace Parsek
                     facts.IntentAgeFrames, facts.IntentNodeUT));
         }
 
+        /// <summary>Pure: whether a load's save folder is not the one the last load read (the
+        /// first load of a session included).</summary>
+        internal static bool IsSaveFolderChange(string currentSaveFolder, string lastLoadedSaveFolder)
+            => !string.Equals(currentSaveFolder, lastLoadedSaveFolder, StringComparison.Ordinal);
+
         /// <summary>
         /// Detects loading a different save game (not a revert) and resets session state
         /// if the save folder changed.
@@ -76,7 +81,7 @@ namespace Parsek
         {
             string currentSave = HighLogic.SaveFolder;
             scenarioSaveFolder = currentSave;
-            if (currentSave != lastSaveFolder)
+            if (IsSaveFolderChange(currentSave, lastSaveFolder))
             {
                 initialLoadDone = false;
                 committedTreeStateLoaded = false;
@@ -86,6 +91,9 @@ namespace Parsek
                 // change within the same save does NOT reset these latches (plan §9).
                 KspStatePatcher.ResetDrawdownGuardSessionLatches();
                 InSessionStagedStateHandoff.Drop(InSessionStagedStateHandoff.DropSaveFolderChanged);
+                int droppedStamps = SidecarVerifiedStamps.Clear();
+                ParsekLog.Verbose("Scenario",
+                    $"Save folder change dropped {droppedStamps} sidecar verified stamp(s)");
                 ScenarioLog($"[Parsek Scenario] Save folder changed to '{currentSave}' — resetting session state");
             }
         }
@@ -161,6 +169,26 @@ namespace Parsek
             LedgerHeldWindow.Clear("load " + earlyLoadKind + " (" + decision.Action + ")");
         }
 
+        /// <summary>
+        /// Installs the rescue accept deferrals the loaded node carries when the policy cell says
+        /// the save owns them (every load: a plain rewind's and a Discard Re-fly's persistent.sfs
+        /// splice keeps the landed file's own list), else clears them
+        /// (<see cref="LoadStateCategory.RescueAcceptDeferrals"/>).
+        /// A non-empty list arms the drain on stock's <c>onContractsLoaded</c>, so the next Space
+        /// Center or Tracking Station scene regenerates the stranded vessels.
+        /// </summary>
+        private static void LoadRescueAcceptDeferrals(ConfigNode node, EarlyLoadKind earlyLoadKind)
+        {
+            LoadReconcileDecision decision = LoadReconcilePolicy.DecideEarly(
+                earlyLoadKind, LoadStateCategory.RescueAcceptDeferrals);
+            if (decision.Action == LoadReconcileAction.Save)
+                RescueAcceptDeferrals.Replace(RescueAcceptDeferrals.LoadFrom(node), "load " + earlyLoadKind);
+            else
+                RescueAcceptDeferrals.Clear("load " + earlyLoadKind + " (" + decision.Action + ")");
+            if (RescueAcceptDeferrals.Count > 0)
+                KspStatePatcher.EnsureRescueDeferralDrainSubscribed();
+        }
+
         private static void LoadCrewAndGroupState(ConfigNode node)
         {
             if (RewindContext.IsRewinding)
@@ -201,31 +229,129 @@ namespace Parsek
             // The ledger is skipped during a rewind (the in-memory ledger is the source of truth).
             LoadGameStateFromNodeOrFiles(node);
 
-            // Clean up stale parsek_rw_*.sfs temp files left by a crash during rewind
+            // Clean up the temp saves a crash leaves in the save root: parsek_rw_*.sfs (launch rewind),
+            // Parsek_Rewind_*.sfs (Re-Fly staging) and Parsek_TempRP_*.sfs (rewind-point
+            // authoring), with their .loadmeta.
             try
             {
                 string savesDir = System.IO.Path.Combine(
                     KSPUtil.ApplicationRootPath ?? "", "saves", HighLogic.SaveFolder ?? "");
-                if (System.IO.Directory.Exists(savesDir))
-                {
-                    string[] staleFiles = System.IO.Directory.GetFiles(savesDir, "parsek_rw_*.sfs");
-                    for (int s = 0; s < staleFiles.Length; s++)
-                    {
-                        try
-                        {
-                            System.IO.File.Delete(staleFiles[s]);
-                            ScenarioLog($"[Parsek Scenario] Deleted stale rewind temp file: {System.IO.Path.GetFileName(staleFiles[s])}");
-                        }
-                        catch { }
-                    }
-                }
+                SweepStaleParsekTempSaves(savesDir, RewindInvokeContext.Pending ? RewindInvokeContext.TempQuicksavePath : null);
             }
             catch (Exception ex)
             {
                 ScenarioLog($"[Parsek Scenario] Failed to scan for stale rewind temp files: {ex.Message}");
             }
 
+            // Move the lost switch link repair backups an older build wrote beside the saves (they
+            // showed in stock's Load list) into Parsek/Backups/pre-switch-link-repair; by rename only.
+            try
+            {
+                string savesDir = System.IO.Path.Combine(
+                    KSPUtil.ApplicationRootPath ?? "", "saves", HighLogic.SaveFolder ?? "");
+                LostSwitchLinkRepair.MoveOldBackupsIntoBackupFolder(savesDir);
+            }
+            catch (Exception ex)
+            {
+                ScenarioLog($"[Parsek Scenario] Failed to move the old switch link repair backups: {ex.Message}");
+            }
+
             budgetDeductionApplied = false;
+        }
+
+        /// <summary>
+        /// File-name prefixes of the temp saves Parsek writes into the save root, which a crash
+        /// can leave behind: <c>parsek_rw_</c> (the launch rewind save on its way into, or a load copy out of,
+        /// <c>Parsek/Saves/</c>), <c>Parsek_Rewind_</c> (the Re-Fly
+        /// staging copy, <c>RewindInvoker.CopyQuicksaveToSaveRoot</c>, alive across the Re-Fly
+        /// scene load) and <c>Parsek_TempRP_</c> (rewind-point authoring, between
+        /// <c>GamePersistence.SaveGame</c> and the move into <c>Parsek/RewindPoints/</c>).
+        /// Left over, they show in KSP's Load menu and the file collector reads them as saves
+        /// that pin sidecar versions.
+        /// </summary>
+        internal const string StaleRewindTempSavePrefix = "parsek_rw_";
+        internal const string StaleReFlyTempSavePrefix = "Parsek_Rewind_";
+        internal const string StaleRewindPointTempSavePrefix = "Parsek_TempRP_";
+
+        /// <summary>
+        /// Pure: true for a <c>.sfs</c> or <c>.loadmeta</c> file name with one of
+        /// the three stale temp-save prefixes (case-sensitive prefix, as the producers write
+        /// it; the extension case-insensitive).
+        /// </summary>
+        internal static bool IsStaleParsekTempSaveFileName(string fileName)
+        {
+            if (string.IsNullOrEmpty(fileName))
+                return false;
+            bool sfs = fileName.EndsWith(".sfs", StringComparison.OrdinalIgnoreCase);
+            bool loadMeta = fileName.EndsWith(FileIOUtils.LoadMetaExtension, StringComparison.OrdinalIgnoreCase);
+            if (!sfs && !loadMeta)
+                return false;
+            return fileName.StartsWith(StaleRewindTempSavePrefix, StringComparison.Ordinal)
+                || fileName.StartsWith(StaleReFlyTempSavePrefix, StringComparison.Ordinal)
+                || fileName.StartsWith(StaleRewindPointTempSavePrefix, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The cold-load sweep of the stale temp-save files (and their
+        /// <c>.loadmeta</c>) in <paramref name="savesDir"/>, top level only. Runs only on a cold
+        /// load (<c>LoadExternalFiles</c>), which never overlaps a live temp save: the Re-Fly
+        /// start and the Discard Re-fly loads are in-session loads, and rewind-point authoring
+        /// moves its temp within one call. As a belt, the file a pending Re-Fly invocation
+        /// still needs (<paramref name="protectedPath"/>, <c>RewindInvokeContext.TempQuicksavePath</c>)
+        /// and its <c>.loadmeta</c> are never deleted. Best-effort per file; logs one Verbose
+        /// line per deleted file (a crash leaves a handful at most) and one Info summary when
+        /// anything was found. Returns the number deleted.
+        /// </summary>
+        internal static int SweepStaleParsekTempSaves(string savesDir, string protectedPath)
+        {
+            if (string.IsNullOrEmpty(savesDir) || !System.IO.Directory.Exists(savesDir))
+                return 0;
+
+            string protectedFull = null;
+            string protectedMeta = null;
+            if (!string.IsNullOrEmpty(protectedPath))
+            {
+                protectedFull = System.IO.Path.GetFullPath(protectedPath);
+                protectedMeta = System.IO.Path.ChangeExtension(protectedFull, FileIOUtils.LoadMetaExtension);
+            }
+
+            string[] files = System.IO.Directory.GetFiles(savesDir);
+            int deleted = 0;
+            int kept = 0;
+            int failed = 0;
+            for (int i = 0; i < files.Length; i++)
+            {
+                string name = System.IO.Path.GetFileName(files[i]);
+                if (!IsStaleParsekTempSaveFileName(name))
+                    continue;
+                string full = System.IO.Path.GetFullPath(files[i]);
+                if (protectedFull != null
+                    && (string.Equals(full, protectedFull, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(full, protectedMeta, StringComparison.OrdinalIgnoreCase)))
+                {
+                    kept++;
+                    continue;
+                }
+                try
+                {
+                    System.IO.File.Delete(files[i]);
+                    deleted++;
+                    ParsekLog.Verbose("Scenario", $"Deleted stale Parsek temp save '{name}'");
+                }
+                catch (Exception ex)
+                {
+                    failed++;
+                    ParsekLog.Verbose("Scenario",
+                        $"Could not delete stale Parsek temp save '{name}': {ex.GetType().Name}: {ex.Message}");
+                }
+            }
+            if (deleted > 0 || kept > 0 || failed > 0)
+                ParsekLog.Info("Scenario",
+                    "Swept stale Parsek temp saves from the save root: deleted=" +
+                    deleted.ToString(CultureInfo.InvariantCulture) +
+                    " keptForPendingReFly=" + kept.ToString(CultureInfo.InvariantCulture) +
+                    " failed=" + failed.ToString(CultureInfo.InvariantCulture));
+            return deleted;
         }
 
         /// <summary>
@@ -259,6 +385,12 @@ namespace Parsek
         /// spawnable vessel. The rewind path
         /// (<c>RecordingStore.ResetRecordingPlaybackFields</c>) follows the same rule.</para>
         ///
+        /// <para>The whole transient spawn set is cleared
+        /// (<see cref="Recording.ClearTransientSpawnState"/>), the abandon family included, so
+        /// the in-session load leaves a recording exactly as a cold load of the same save
+        /// would; the restore loop then puts back the persisted spawn pid, death count,
+        /// terminal-orbit refusal and spawned-debris-gone settle.</para>
+        ///
         /// Returns the number of tree recordings reset.
         /// </summary>
         internal static int ResetTreeRecordingMutableStateForLoad(IReadOnlyList<Recording> recordings)
@@ -266,15 +398,14 @@ namespace Parsek
             if (recordings == null) return 0;
             int reset = 0;
             int keptTerminal = 0;
+            int clearedAbandons = 0;
             for (int i = 0; i < recordings.Count; i++)
             {
                 var rec = recordings[i];
                 if (rec == null || !rec.IsTreeRecording) continue;
 
-                rec.VesselSpawned = false;
-                rec.SpawnAttempts = 0;
-                rec.SpawnDeathCount = 0;
-                rec.SpawnedVesselPersistentId = 0;
+                if (rec.SpawnAbandoned) clearedAbandons++;
+                rec.ClearTransientSpawnState();
                 TerminalOrbitSpawnSafety.Clear(rec);
 
                 rec.LastAppliedResourceIndex = -1;
@@ -285,7 +416,9 @@ namespace Parsek
                 "OnLoad tree-mutable-state: reset spawn tracking on " +
                 reset.ToString(CultureInfo.InvariantCulture) + " tree recording(s); " +
                 keptTerminal.ToString(CultureInfo.InvariantCulture) +
-                " recorded terminal verdict(s) kept");
+                " recorded terminal verdict(s) kept; " +
+                clearedAbandons.ToString(CultureInfo.InvariantCulture) +
+                " transient spawn abandon(s) cleared");
             return reset;
         }
     }

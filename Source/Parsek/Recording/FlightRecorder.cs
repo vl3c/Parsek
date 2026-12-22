@@ -100,6 +100,19 @@ namespace Parsek
         private readonly HashSet<uint> highFidelityProximityVesselPids = new HashSet<uint>();
         private readonly List<RecordingAnchorCandidate> recordingAnchorCandidateBuffer =
             new List<RecordingAnchorCandidate>();
+        // Loaded real vessels outside the tree seen by the last anchor scan (ForeignLive);
+        // picked only when no in-tree anchor is in range (ForeignAnchorSelection.Pick).
+        private readonly List<RecordingAnchorCandidate> foreignAnchorCandidateBuffer =
+            new List<RecordingAnchorCandidate>();
+        // What this recorder knows about its own splits (part lineage, pending split, decouple
+        // origins), so a piece that just came off the recorded vessel is never a foreign anchor.
+        private readonly OwnSplitEvidence ownSplitEvidence = new OwnSplitEvidence();
+        private bool ownSplitEvidencePreparedThisScan;
+        // Reused part-pid buffer for the lineage refresh and the foreign candidate check.
+        private readonly List<uint> anchorPartPidBuffer = new List<uint>();
+        // The foreign anchor last stamped onto a Relative section; its identity is noted on the
+        // recording (FOREIGN_ANCHOR) only when a section naming its pid persists.
+        private RecordingAnchorCandidate lastStampedForeignAnchor;
         private readonly HashSet<string> recordedAnchorResolverVisited =
             new HashSet<string>(StringComparer.Ordinal);
 
@@ -115,6 +128,8 @@ namespace Parsek
 
         // Part event tracking
         private HashSet<uint> decoupledPartIds = new HashSet<uint>();
+        // Decoupled events of this call waiting for stock's decoupler fire signal.
+        private readonly DecoupleFireWatch decoupleFireWatch = new DecoupleFireWatch();
         // Structural joint-break children whose joint broke under force (breakForce > 0),
         // and parts that came off through a pre-attached docking port's Undock. Read by
         // ParsekFlight's deferred split check to pick the split child's cause.
@@ -123,6 +138,8 @@ namespace Parsek
         // 0=stowed/active, 1=semi, 2=deployed, 3=cut — see ClassifyParachuteState. Stowed is the
         // implicit default and removes the entry, so this only holds non-build-time-pose chutes.
         private Dictionary<uint, int> parachuteStates = new Dictionary<uint, int>();
+        // The same four states per RealChute canopy, keyed EncodeEngineKey(pid, canopy index).
+        private Dictionary<ulong, int> realChuteCanopyStates = new Dictionary<ulong, int>();
         private HashSet<uint> jettisonedShrouds = new HashSet<uint>();
         private Dictionary<ulong, string> jettisonNameRawCache = new Dictionary<ulong, string>();
         private Dictionary<ulong, string[]> parsedJettisonNamesCache = new Dictionary<ulong, string[]>();
@@ -153,6 +170,12 @@ namespace Parsek
         /// diff of one would be meaningless.
         /// </summary>
         private Dictionary<uint, int> evaThrustFrameCounts = new Dictionary<uint, int>();
+        /// <summary>
+        /// S4: the UT of the first thrusting frame of each pid's current run, the UT the debounced
+        /// <c>EvaJetpackThrustStarted</c> is stamped with. Same lifetime as
+        /// <see cref="evaThrustFrameCounts"/> and cleared with it.
+        /// </summary>
+        private Dictionary<uint, double> evaThrustRunStartUTs = new Dictionary<uint, double>();
         private HashSet<uint> lightsOn = new HashSet<uint>();
         private HashSet<uint> blinkingLights = new HashSet<uint>();
         private Dictionary<uint, float> lightBlinkRates = new Dictionary<uint, float>();
@@ -174,11 +197,32 @@ namespace Parsek
         /// </summary>
         internal const float EngineThrottleDeadband = 0.05f;
 
+        /// <summary>
+        /// How long (game seconds) an engine's recorded power must stay within
+        /// <see cref="EngineThrottleStillNoise"/> before it counts as settled.
+        /// </summary>
+        internal const double EngineThrottleSettleSeconds = 1.0;
+
+        /// <summary>
+        /// Largest movement of the recorded power that still counts as standing still. Stock
+        /// writes a resting throttle exactly, so this only bounds how slow a spool has to be
+        /// (0.001 per second) before its value is taken.
+        /// </summary>
+        internal const float EngineThrottleStillNoise = 0.001f;
+
+        /// <summary>
+        /// A settled power closer than this to the last recorded one writes no event.
+        /// </summary>
+        internal const float EngineThrottleSettleEpsilon = 0.01f;
+
         // Engine state tracking (key = EncodeEngineKey(pid, moduleIndex))
         private List<(Part part, ModuleEngines engine, int moduleIndex)> cachedEngines;
         private HashSet<ulong> activeEngineKeys;
         private HashSet<ulong> allEngineKeys = new HashSet<ulong>();
         private Dictionary<ulong, float> lastThrottle;
+        // Armed keys of the settled-throttle rule: see CheckEngineTransition.
+        private readonly Dictionary<ulong, EngineThrottleStill> engineThrottleStill =
+            new Dictionary<ulong, EngineThrottleStill>();
         private HashSet<ulong> loggedEngineModuleKeys = new HashSet<ulong>();
 
         /// <summary>Bug #298: access to active engine/RCS state for parent-to-child
@@ -223,12 +267,39 @@ namespace Parsek
         private HashSet<ulong> loggedRcsModuleKeys = new HashSet<ulong>();
         // RCS debounce: filters SAS micro-corrections (1-3 frames) while preserving intentional burns (>0.15s)
         internal const int RcsDebounceFrameThreshold = 8; // ~0.15s at 50Hz
+
+        /// <summary>
+        /// The shortest EVA jetpack thrust run the recorder keeps, in game seconds (owner ruling
+        /// 2026-12-20: very short taps are not worth recording, and 0.2 s is the round limit). A
+        /// run's length is the game time from its first thrusting frame to its first idle frame.
+        /// </summary>
+        internal const double EvaThrustMinRunSeconds = 0.2;
+
+        /// <summary>Floating-point slack on <see cref="EvaThrustMinRunSeconds"/>: a run of ten
+        /// 0.02 s frames sums to 0.2 s give or take a few ULPs.</summary>
+        internal const double EvaThrustMinRunToleranceSeconds = 1e-6;
+        // RCS stop debounce: a recording module whose thrusters fall silent (RCS still toggled on)
+        // records RCSStopped only after this many consecutive quiet frames, so the gaps between
+        // SAS pulses do not write a stop / start pair each.
+        internal const int RcsStopQuietFrameThreshold = 25; // ~0.5s at 50Hz
+        // RCS nozzle mask (todo RCS-PER-NOZZLE-RECORDING): a module of 2 to this many nozzles
+        // records which of them fire; bit i of the mask is nozzle i.
+        internal const int RcsNozzleMaskMaxNozzles = RcsNozzleMask.MaxNozzles;
+        // A lit nozzle leaves the mask after this many frames without firing, so SAS dither
+        // that alternates sides keeps both lit instead of writing a mask per pulse.
+        internal const int RcsNozzleDropQuietFrames = 12; // ~0.24s at 50Hz
+        // A mask change that only drops nozzles is written at most once per this many frames.
+        internal const int RcsNozzleDropCoalesceFrames = 8;
         private Dictionary<ulong, int> rcsActiveFrameCount = new Dictionary<ulong, int>();
+        // The lit-nozzle window per RCS module key (FlightRecorder.ProcessRcsDebounce).
+        private Dictionary<ulong, RcsNozzleMaskState> rcsNozzleStates = new Dictionary<ulong, RcsNozzleMaskState>();
         // Robotics state tracking (Breaking Ground; sparse sampling to limit event volume)
         private List<(Part part, PartModule module, int moduleIndex, string moduleName)> cachedRoboticModules;
         private HashSet<ulong> activeRoboticKeys;
         private Dictionary<ulong, float> lastRoboticPosition;
         private Dictionary<ulong, double> lastRoboticSampleUT;
+        private Dictionary<ulong, RoboticMotionWindow> roboticMotionWindows =
+            new Dictionary<ulong, RoboticMotionWindow>();
         private HashSet<ulong> loggedRoboticModuleKeys;
         /// <summary>One-shot log guard for the cached-module ownership guard (M5): a cached engine /
         /// RCS / robotic entry whose part has left the recorded vessel is reported once per key,
@@ -284,6 +355,16 @@ namespace Parsek
         public bool IsBackgrounded => IsRecording && Patches.PhysicsFramePatch.ActiveRecorder != this;
 
         public Recording CaptureAtStop { get; private set; }
+
+        /// <summary>
+        /// The UT this recorder last stopped at (the clock read of the stop itself: every
+        /// stop through <c>FinalizeRecordingState</c> and the vessel-switch stop), NaN while
+        /// recording or never stopped. A Dock / Board merge branches at this instant
+        /// (<see cref="ParsekFlight.ResolveMergeBranchUT"/>): the last trajectory sample can be
+        /// seconds older (adaptive sampling skips a kerbal standing still), while the merge
+        /// partner's background recording ends at the live clock.
+        /// </summary>
+        public double LastStopUT { get; private set; } = double.NaN;
         public double PreLaunchFunds { get; private set; }
         public double PreLaunchScience { get; private set; }
         public float PreLaunchReputation { get; private set; }
@@ -333,9 +414,15 @@ namespace Parsek
             return true;
         }
 
+        // The resume UT of this start's quickload resume prep (NaN when no resume prep ran), set
+        // whether or not the trim removed anything: a burst the quicksave left open ended at the
+        // load either way, so it is that burst's stop UT (PartStateSeeder.EmitOpenBurstStops).
+        private double quickloadResumeCutUT = double.NaN;
+
         private void PrepareQuickloadResumeStateIfNeeded()
         {
             pendingRestoreEnvironmentResync = false;
+            quickloadResumeCutUT = double.NaN;
 
             if (ActiveTree == null || string.IsNullOrEmpty(ActiveTree.Id))
                 return;
@@ -372,6 +459,7 @@ namespace Parsek
             var quicksaveFacts = ParsekScenario.GetPendingQuickloadQuicksaveFacts(ActiveTree.Id);
             bool treeTrimmed = ParsekScenario.TrimForQuickloadResume(
                 ActiveTree, activeRec, resumeUT, trimScope, quicksaveFacts);
+            quickloadResumeCutUT = resumeUT;
 
             bool hasTailEnv = TryGetTailTrackSectionEnvironment(activeRec, out SegmentEnvironment tailEnv);
             if (hasTailEnv)
@@ -601,7 +689,7 @@ namespace Parsek
         // so an on-schedule coast gap (~maxInterval) never warns, while a gap well
         // past the backstop (a genuine stalled-sampler / severe-lag signal) still does.
         internal const double SparseGapHeartbeatMarginFactor = 1.5;
-        private const double roboticSampleIntervalSeconds = 0.25; // 4 Hz
+        internal const double roboticSampleIntervalSeconds = 0.25; // 4 Hz
         private const float roboticAngularDeadbandDegrees = 0.5f;
         private const float roboticLinearDeadbandMeters = 0.01f;
         internal const float AnimateHeatHotThreshold = 0.80f;
@@ -721,6 +809,9 @@ namespace Parsek
         /// </summary>
         internal IReadOnlyList<ControllerInfo> StartControllers => pendingStartControllers;
         private double lastSnapshotRefreshUT = double.MinValue;
+        // Backup snapshot cost totals of the current leg; logged and reset when it stops
+        // (EmitSnapshotBackupSummary).
+        internal SnapshotBackupCostAccumulator snapshotBackupCosts;
         private double lastFinalizationCacheRefreshUT = double.MinValue;
 
         // On-rails state
@@ -1032,6 +1123,9 @@ namespace Parsek
         {
             if (v == null)
                 return;
+            // Before the packed gate: a cheat switched on during warp makes the unpack
+            // catch-up produce from nothing too.
+            MarkOpenHarvestWindowIfFreeInputsCheat("poll");
             if (!RouteHarvestCapture.ShouldRunHarvestPoll(v.packed))
             {
                 // Zero-allocation on the packed path, for real: the IsVerboseEnabled test
@@ -1061,10 +1155,13 @@ namespace Parsek
                 {
                     openHarvestWindow.PlausibleRates = RouteHarvestCapture.MergePlausibleRates(
                         openHarvestWindow.PlausibleRates, BuildPlausibleHarvestRates(v));
+                    openHarvestWindow.ConverterInputs = RouteHarvestCapture.MergeConverterInputs(
+                        openHarvestWindow.ConverterInputs, BuildConverterInputNames());
                     ParsekLog.Verbose("Recorder",
                         $"Harvest window rates resampled on part-count change: " +
                         $"window={openHarvestWindow.WindowId} " +
-                        $"plausibleRates={FormatPlausibleRates(openHarvestWindow.PlausibleRates)}");
+                        $"plausibleRates={FormatPlausibleRates(openHarvestWindow.PlausibleRates)} " +
+                        $"converterInputs={FormatConverterInputs(openHarvestWindow.ConverterInputs)}");
                 }
             }
 
@@ -1153,6 +1250,7 @@ namespace Parsek
             bool anyActive = IsAnyCachedConverterActive();
             if (openHarvestWindow != null)
             {
+                MarkOpenHarvestWindowIfFreeInputsCheat("rails-entry");
                 ParsekLog.VerboseRateLimited("Recorder", "harvest-rails-window-open",
                     $"Harvest window stays open across rails entry: window={openHarvestWindow.WindowId} " +
                     $"anyActive={anyActive}");
@@ -1170,6 +1268,7 @@ namespace Parsek
                 LiveVesselSnapshot.ExtractLiveResourceManifest(v);
             List<string> converterIds = BuildActiveConverterIds();
             Dictionary<string, double> plausibleRates = BuildPlausibleHarvestRates(v);
+            List<string> converterInputs = BuildConverterInputNames();
 
             openHarvestWindow = RouteHarvestCapture.OpenWindow(
                 ut,
@@ -1182,14 +1281,17 @@ namespace Parsek
                 converterIds,
                 atRecordingStart);
             openHarvestWindow.PlausibleRates = plausibleRates;
+            openHarvestWindow.ConverterInputs = converterInputs;
             recorderHarvestWindows.Add(openHarvestWindow);
+            MarkOpenHarvestWindowIfFreeInputsCheat("open");
 
             ParsekLog.Info("Recorder",
                 $"Harvest window opened: window={openHarvestWindow.WindowId} " +
                 $"ut={ut.ToString("F2", CultureInfo.InvariantCulture)} " +
                 $"converters=[{string.Join(",", converterIds)}] " +
                 $"res={startManifest?.Count ?? 0} atStart={(atRecordingStart ? "1" : "0")} " +
-                $"trigger={trigger} plausibleRates={FormatPlausibleRates(plausibleRates)}");
+                $"trigger={trigger} plausibleRates={FormatPlausibleRates(plausibleRates)} " +
+                $"converterInputs={FormatConverterInputs(converterInputs)}");
         }
 
         private void CloseHarvestWindow(Vessel v, double ut, string trigger)
@@ -1197,6 +1299,7 @@ namespace Parsek
             RouteHarvestWindow window = openHarvestWindow;
             if (window == null)
                 return;
+            MarkOpenHarvestWindowIfFreeInputsCheat("close");
 
             Dictionary<string, ResourceAmount> endManifest =
                 LiveVesselSnapshot.ExtractLiveResourceManifest(v);
@@ -1206,13 +1309,88 @@ namespace Parsek
             // sample - at a dock stop the live vessel is the merged stack.
             window.PlausibleRates = RouteHarvestCapture.MergePlausibleRates(
                 window.PlausibleRates, BuildPlausibleHarvestRates(v));
+            window.ConverterInputs = RouteHarvestCapture.MergeConverterInputs(
+                window.ConverterInputs, BuildConverterInputNames());
             openHarvestWindow = null;
 
             ParsekLog.Info("Recorder",
                 $"Harvest window closed: window={window.WindowId} " +
                 $"ut={ut.ToString("F2", CultureInfo.InvariantCulture)} " +
                 $"res={endManifest?.Count ?? 0} atStop=0 trigger={trigger} " +
-                $"plausibleRates={FormatPlausibleRates(window.PlausibleRates)}");
+                $"plausibleRates={FormatPlausibleRates(window.PlausibleRates)} " +
+                $"converterInputs={FormatConverterInputs(window.ConverterInputs)}");
+        }
+
+        /// <summary>
+        /// The input resource names of the cached converters that make a routable
+        /// output (owner ruling 2026-12-19, "Charge the converted input"), read off
+        /// each module's own declared flow (<see cref="ReadHarvestConverterFlow"/>) and
+        /// folded through the pure <see cref="RouteHarvestCapture.AddConverterInputNames"/>.
+        /// Sampled where the plausible rates are (open, close, part-count change) and
+        /// unioned into <see cref="RouteHarvestWindow.ConverterInputs"/>. Null on an
+        /// exception (the sample adds nothing; a window with no sample charges nothing).
+        /// </summary>
+        private List<string> BuildConverterInputNames()
+        {
+            var names = new List<string>();
+            if (cachedConverters == null)
+                return names;
+            try
+            {
+                int skipped = 0;
+                var inputs = new List<string>();
+                var outputs = new List<string>();
+                for (int i = 0; i < cachedConverters.Count; i++)
+                {
+                    BaseConverter c = cachedConverters[i];
+                    if (c == null)
+                        continue; // Unity-null: destroyed/staged-away module
+                    ReadHarvestConverterFlow(c, inputs, outputs);
+                    if (!RouteHarvestCapture.AddConverterInputNames(names, inputs, outputs))
+                        skipped++;
+                }
+                if (skipped > 0)
+                    ParsekLog.VerboseRateLimited("Recorder", "harvest-converter-inputs-skipped",
+                        $"Harvest converter inputs: {skipped.ToString(CultureInfo.InvariantCulture)} converter(s) " +
+                        "make no routable output (fuel cell); their inputs are running cost, not converted input");
+                return names;
+            }
+            catch (System.Exception ex)
+            {
+                ParsekLog.Warn("Recorder",
+                    $"Harvest converter inputs unavailable ({ex.GetType().Name}: {ex.Message}); sample skipped");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// One converter's declared resource flow into <paramref name="inputs"/> and
+        /// <paramref name="outputs"/> (both cleared first): the names in
+        /// <c>BaseConverter.inputList</c> and <c>outputList</c> (the lists stock builds
+        /// a converter's recipe from), plus a <c>ModuleResourceHarvester</c>'s
+        /// <c>ResourceName</c> as an output (a drill declares no OUTPUT_RESOURCE).
+        /// </summary>
+        internal static void ReadHarvestConverterFlow(BaseConverter c, List<string> inputs, List<string> outputs)
+        {
+            inputs.Clear();
+            outputs.Clear();
+            if (c == null)
+                return;
+            if (c.inputList != null)
+                for (int i = 0; i < c.inputList.Count; i++)
+                    if (!string.IsNullOrEmpty(c.inputList[i].ResourceName))
+                        inputs.Add(c.inputList[i].ResourceName);
+            if (c.outputList != null)
+                for (int i = 0; i < c.outputList.Count; i++)
+                    if (!string.IsNullOrEmpty(c.outputList[i].ResourceName))
+                        outputs.Add(c.outputList[i].ResourceName);
+            if (c is ModuleResourceHarvester harvester && !string.IsNullOrEmpty(harvester.ResourceName))
+                outputs.Add(harvester.ResourceName);
+        }
+
+        internal static string FormatConverterInputs(List<string> names)
+        {
+            return names == null ? "unknown" : "[" + string.Join(",", names) + "]";
         }
 
         /// <summary>
@@ -1422,6 +1600,7 @@ namespace Parsek
 
             if (openHarvestWindow != null)
             {
+                MarkOpenHarvestWindowIfFreeInputsCheat("recording-stop");
                 double stopUT = Planetarium.GetUniversalTime();
                 Dictionary<string, ResourceAmount> endManifest =
                     VesselSnapshotOps.ExtractResourceManifest(capture.VesselSnapshot);
@@ -1444,6 +1623,36 @@ namespace Parsek
                     $"BuildCaptureRecording: forwarded {recorderHarvestWindows.Count} harvest window(s) " +
                     $"recording={capture.RecordingId ?? "<none>"}");
             }
+        }
+
+        /// <summary>
+        /// Marks the open harvest window when stock's Infinite propellant or Infinite
+        /// electricity cheat is on (<see cref="RouteHarvestCapture.ShouldMarkFreeInputsCheat"/>,
+        /// todo CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE): the route analysis then credits
+        /// none of its harvest. Logs once per window.
+        /// </summary>
+        private void MarkOpenHarvestWindowIfFreeInputsCheat(string where)
+        {
+            RouteHarvestWindow window = openHarvestWindow;
+            if (window == null || window.FreeInputsCheat)
+                return;
+            bool infinitePropellant, infiniteElectricity;
+            ReadFreeInputsCheats(out infinitePropellant, out infiniteElectricity);
+            if (!RouteHarvestCapture.ShouldMarkFreeInputsCheat(
+                    true, window.FreeInputsCheat, infinitePropellant, infiniteElectricity))
+                return;
+            window.FreeInputsCheat = true;
+            ParsekLog.Info("Recorder",
+                $"Harvest window marked free-inputs cheat: window={window.WindowId} at={where} " +
+                $"cheats={RouteHarvestCapture.FormatFreeInputsCheats(infinitePropellant, infiniteElectricity)} " +
+                "(a supply route credits none of this window's harvest)");
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void ReadFreeInputsCheats(out bool infinitePropellant, out bool infiniteElectricity)
+        {
+            infinitePropellant = CheatOptions.InfinitePropellant;
+            infiniteElectricity = CheatOptions.InfiniteElectricity;
         }
 
         private List<string> BuildActiveConverterIds()
@@ -1504,7 +1713,7 @@ namespace Parsek
             // 3. Tree decisions — early return BEFORE CaptureAtStop
             if (decision == VesselSwitchDecision.TransitionToBackground)
             {
-                TransitionToBackground();
+                TransitionToBackground(farWatchHandover: CameraDroneIdentity.IsDrone(v.persistentId, v.id));
                 TransitionToBackgroundPending = true;
                 ParsekLog.Verbose("Recorder", $"Tree: transition to background " +
                     $"(was pid={RecordingVesselId}, now pid={v.persistentId})");
@@ -1524,18 +1733,28 @@ namespace Parsek
             // 4. Existing CaptureAtStop + IsRecording=false block
             Vessel recordedVessel = FindVesselByPid(RecordingVesselId);
 
+            // The capture copies only CLOSED TrackSections while the flat Points carry the open
+            // section's samples, so the open section is closed first, as every other stop does.
+            double vesselSwitchStopUT = ReadStopUT();
+            LastStopUT = vesselSwitchStopUT;
+            CloseOpenTrackSectionForVesselSwitchStop(vesselSwitchStopUT);
+
             // A vessel-switch / pid-change stop is a CHAIN BOUNDARY too: the pair may be
             // separating right now (the dock/undock pid change), so it must not conclude
-            // "stopped while docked".
+            // "stopped while docked". The section closed above is in the capture, so the
+            // distance capture reads it as a closed section.
             CaptureAtStop = BuildCaptureRecording(
                 recordedVessel != null ? recordedVessel.vesselName : v.vesselName,
                 VesselDestroyedDuringRecording || recordedVessel == null,
                 recordedVessel,
                 stopIsChainBoundary: true);
 
+            // Focus left the recorded vessel, so stock stops computing its figures.
+            EndDeltaVTracking("vessel-switch stop");
             Patches.PhysicsFramePatch.ActiveRecorder = null;
             UnsubscribePartEvents();
             IsRecording = false;
+            EmitSnapshotBackupSummary("vessel-switch stop");
 
             // 5. Existing decision dispatch
             if (decision == VesselSwitchDecision.ChainToVessel)
@@ -1780,9 +1999,11 @@ namespace Parsek
             activeRcsKeys.Clear();
             activeRoboticKeys.Clear();
             lastThrottle.Clear();
+            engineThrottleStill.Clear();
             lastRcsThrottle.Clear();
             lastRoboticPosition.Clear();
             rcsActiveFrameCount.Clear();
+            rcsNozzleStates.Clear();
             // S4 joins the same convention as the three families above: the terminal emit does NOT
             // mutate its sets, so BOTH halves of the thrust debounce state are cleared here. The
             // thrusting SET must be emptied for the same reason activeEngineKeys is — it is what
@@ -1791,6 +2012,7 @@ namespace Parsek
             // off-rails that its own frames never earned.
             thrustingJetpackParts.Clear();
             evaThrustFrameCounts.Clear();
+            evaThrustRunStartUTs.Clear();
             decoupledPartIds.Clear();
         }
 
@@ -1978,16 +2200,32 @@ namespace Parsek
         /// <summary>
         /// Force-stop recording during scene change (no boundary point needed).
         /// </summary>
-        public void ForceStop()
+        /// <param name="sampleFinalPoint">False where the vessel can no longer be read (scene
+        /// teardown) or the data is discarded; otherwise the stop takes a final physics sample
+        /// from the recorded vessel.</param>
+        public void ForceStop(bool sampleFinalPoint = true)
         {
+            Vessel recordedVessel = sampleFinalPoint && RecordingVesselId != 0
+                ? FindVesselByPid(RecordingVesselId)
+                : null;
+            if (!sampleFinalPoint)
+                ParsekLog.Verbose("Recorder",
+                    $"ForceStop: final physics sample not requested pid={RecordingVesselId}");
             // Intentionally does not set CaptureAtStop. Forced stops happen during
             // scene transitions where vessel state may already be changing/unreliable;
             // ParsekFlight falls back to scene-change snapshot capture in that path.
+            // Terminal engine / RCS / robotic shutdowns ARE emitted (todo
+            // FORCESTOP-LEAVES-ENGINES-LIT): they come from the recorder's own tracking
+            // sets, need no live vessel, and are the only thing that ends a plume still
+            // lit at the scene exit or the commit, exactly as the background half of the
+            // same commit does (BackgroundRecorder.FinalizeAllForCommit).
             FinalizeRecordingState(
-                emitTerminalEvents: false,
+                emitTerminalEvents: true,
                 clearRelativeMode: false,
                 sampleBoundaryOnRails: false,
-                logTag: "force stop");
+                logTag: "force stop",
+                recordedVessel: recordedVessel,
+                sampleFinalPhysicsPoint: sampleFinalPoint);
             pendingJointChildPartOriginSeeds.Clear();
 
             double duration = Recording.Count > 0
@@ -2004,10 +2242,15 @@ namespace Parsek
         /// Transitions the current recording to background mode (tree vessel switch).
         /// Captures an orbit segment for the background phase. IsRecording stays true
         /// but the Harmony patch is disconnected so OnPhysicsFrame won't fire.
+        /// <paramref name="farWatchHandover"/> is true when the focus went to the far-watch
+        /// camera drone: the run manifest may then be kept (design-far-watch.md 7.4).
         /// </summary>
-        public void TransitionToBackground()
+        public void TransitionToBackground(bool farWatchHandover = false)
         {
             if (!IsRecording) return;
+
+            // The background recorder samples no held part: close an open hold here.
+            CloseHeldPartAtStop("to-background");
 
             Vessel v = FindVesselByPid(RecordingVesselId);
             if (v == null)
@@ -2079,10 +2322,16 @@ namespace Parsek
             // can never complete its END half trustworthily - VOID the manifest
             // on the tree recording (Warn-logged inside) and drop the pending
             // working copy. The analysis presence gate degrades the tree to
-            // legacy behavior for this lineage.
-            RouteProofCapture.VoidRunManifestForBackgroundTransition(
+            // legacy behavior for this lineage. The far-watch hand-over keeps a
+            // write-once START half when no harvest window is held (the decision
+            // states why); the hand-back's promotion adopts it from the tree
+            // recording, so the pending copy is dropped either way.
+            RouteProofCapture.ApplyRunManifestOnBackgroundTransition(
                 ActiveTree,
-                ActiveTree?.ActiveRecordingId);
+                ActiveTree?.ActiveRecordingId,
+                farWatchHandover && CameraDroneIdentity.ShipPid == RecordingVesselId,
+                recorderHarvestWindows.Count,
+                openHarvestWindow != null);
             pendingRouteRunManifest = null;
             // Harvest windows die with the backgrounded leg: they only land on
             // a recording through an active-stop capture, which a BG transit
@@ -2099,9 +2348,14 @@ namespace Parsek
                 openHarvestWindow = null;
             }
 
+            // The backgrounded leg takes no snapshots (stock computes for the active vessel
+            // only); a later switch back binds a new recorder, which records SwitchIn.
+            EndDeltaVTracking("background transition");
+
             // Disconnect from Harmony patch (stop physics-frame sampling)
             Patches.PhysicsFramePatch.ActiveRecorder = null;
             UnsubscribePartEvents();
+            EmitSnapshotBackupSummary("background transition");
 
             // NOTE: IsRecording stays TRUE. The recording is still conceptually active,
             // just in background mode. The Harmony patch is disconnected so OnPhysicsFrame
@@ -2172,12 +2426,22 @@ namespace Parsek
             // is unchanged.
             var vessels = TryGetFlightGlobalsVessels();
             if (vessels == null) return null;
+            // Inside a pass-long VesselPidLookupScope (the flight map presence drive) the first
+            // live vessel per pid comes from an index built once per vessel-list change; the
+            // answer is the scan's (FirstByPidIndex).
+            if (VesselPidLookupScope.IsOpen)
+            {
+                Vessel indexed = VesselPidLookupScope.Find(vessels, pid);
+                if (indexed == null) return null;
+                if (GhostMapPresence.IsGhostOrDroneVessel(indexed.persistentId)) return null;
+                return indexed;
+            }
             for (int i = 0; i < vessels.Count; i++)
             {
                 Vessel vessel = vessels[i];
                 if (vessel != null && vessel.persistentId == pid)
                 {
-                    if (GhostMapPresence.IsGhostMapVessel(vessel.persistentId)) return null;
+                    if (GhostMapPresence.IsGhostOrDroneVessel(vessel.persistentId)) return null;
                     return vessel;
                 }
             }
@@ -2226,7 +2490,7 @@ namespace Parsek
         /// native code is not available). Production callers see the same value
         /// as the underlying property.
         /// </summary>
-        private static List<Vessel> TryGetFlightGlobalsVessels()
+        internal static List<Vessel> TryGetFlightGlobalsVessels()
         {
             try { return FlightGlobals.Vessels; }
             catch (TypeInitializationException) { return null; }
@@ -2255,6 +2519,10 @@ namespace Parsek
         {
             if (currentVesselId == recordingVesselId)
                 return VesselSwitchDecision.None;
+            // A far-watch hand-over to the camera drone always backgrounds the recording
+            // (H3, design-far-watch.md 7.4), whatever the recording started as.
+            if (CameraDroneIdentity.IsDrone(currentVesselId))
+                return VesselSwitchDecision.TransitionToBackground;
             // Avoid mixed-mode tracks (ship trajectory followed by EVA walking).
             // Continue-on-EVA is only valid for recordings that started as EVA.
             if (currentIsEva && recordingStartedAsEva)

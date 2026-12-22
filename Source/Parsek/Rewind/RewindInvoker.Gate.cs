@@ -49,6 +49,12 @@ namespace Parsek
                 return false;
             }
 
+            if (CameraDroneIdentity.Exists)
+            {
+                reason = CameraDroneIdentity.BlockedHoverText;
+                return false;
+            }
+
             // §7.22: reject during scene transitions. A scene reload is already
             // in flight, so firing another LoadGame on top of it would either
             // stomp state or deadlock Unity's loader.
@@ -81,14 +87,24 @@ namespace Parsek
                 return false;
             }
 
+            // Owner ruling 7 (2026-12-18): a rewind point dated before the latest reinstall
+            // is never re-flown, like a point from before a first install.
+            if (RewindLauncher.IsBeforeLatestReinstall(rp.UT, "re-fly rp=" + (rp.RewindPointId ?? "(none)")))
+            {
+                reason = UninstallGapTakeover.BeforeReinstallReason;
+                return false;
+            }
+
             if (string.IsNullOrEmpty(rp.QuicksaveFilename))
             {
                 reason = "Rewind point has no quicksave file";
                 return false;
             }
 
-            string abs = ResolveAbsoluteQuicksavePath(rp);
-            if (string.IsNullOrEmpty(abs) || !File.Exists(abs))
+            // The stored file is <rpId>.sfs.gz (compressed) or <rpId>.sfs; the record keeps the
+            // logical .sfs name either way (design-recorder-format-step.md 8.6.2).
+            string abs = ResolveStoredQuicksavePath(rp);
+            if (string.IsNullOrEmpty(abs))
             {
                 reason = $"Quicksave file missing on disk: {rp.QuicksaveFilename}";
                 return false;
@@ -101,12 +117,30 @@ namespace Parsek
                 return false;
             }
 
+            // Owner ruling Q17: a Re-Fly cuts and supersedes recordings of the slot's flight,
+            // and a supply route built from that flight would lose its source (design 4.7,
+            // source immutability), so the flight is not re-flyable while a route names it.
+            if (SlotFlightIsRouteSource(rp, selected,
+                    RecordingStore.CommittedTrees, Logistics.RouteStore.CollectSourceRecordingIds(),
+                    out string routeTreeId, out string routeSourceId))
+            {
+                LogRouteSourceRefusal(rp, selected, routeTreeId, routeSourceId);
+                reason = RouteSourceReFlyReason;
+                return false;
+            }
+
             string sealingSummary;
             if (SlotRetireSetHoldsSealingRow(rp, selected, out sealingSummary))
             {
                 reason = UnfinishedFlightClassifier.RecordingActionReasonPrefix + sealingSummary;
                 return false;
             }
+
+            // A slot a later mission sealed is never re-flown, whichever entry point asks.
+            // Checked after the value gate so a slot the value gate sealed keeps naming its
+            // earning (LAB-10, RF-L1, RF-9, RF-20, RW-6 pin that reason).
+            if (SlotIsSealed(rp, selected, out reason))
+                return false;
 
             // Deep-parse PartLoader precondition (cached per RP).
             if (!PreconditionCache.IsValid(rp))
@@ -123,6 +157,119 @@ namespace Parsek
             }
 
             reason = null;
+            return true;
+        }
+
+        /// <summary>
+        /// The refusal the Fly button's tooltip shows (the Unfinished Flights row and the
+        /// timeline row) for a flight a supply route is built from, and the message a stale
+        /// confirm click gets from <see cref="StartInvoke"/>.
+        /// </summary>
+        internal const string RouteSourceReFlyReason =
+            "A supply route is built from this flight - delete the route to re-fly it";
+
+        /// <summary>
+        /// Owner ruling Q17: true when the flight (the committed tree) of the selected slot's
+        /// origin recording holds a recording a supply route sources from
+        /// (<paramref name="routeSourceIds"/>, committed and dormant routes). With no slot every
+        /// slot of <paramref name="rp"/> is checked. Names the tree and the first source
+        /// recording found. A slot whose origin is in no committed tree is not refused here.
+        /// Pure over its inputs.
+        /// </summary>
+        internal static bool SlotFlightIsRouteSource(
+            RewindPoint rp, ChildSlot selected,
+            IReadOnlyList<RecordingTree> committedTrees, ICollection<string> routeSourceIds,
+            out string treeId, out string sourceRecordingId)
+        {
+            treeId = null;
+            sourceRecordingId = null;
+            if (rp == null || committedTrees == null || routeSourceIds == null || routeSourceIds.Count == 0)
+                return false;
+
+            if (selected != null)
+                return SlotOriginTreeHoldsRouteSource(selected, committedTrees, routeSourceIds,
+                    out treeId, out sourceRecordingId);
+            if (rp.ChildSlots == null)
+                return false;
+            for (int i = 0; i < rp.ChildSlots.Count; i++)
+            {
+                if (SlotOriginTreeHoldsRouteSource(rp.ChildSlots[i], committedTrees, routeSourceIds,
+                        out treeId, out sourceRecordingId))
+                    return true;
+            }
+            return false;
+        }
+
+        private static void LogRouteSourceRefusal(
+            RewindPoint rp, ChildSlot selected, string treeId, string sourceRecordingId)
+        {
+            string rpId = rp?.RewindPointId ?? "<no-id>";
+            string slot = selected != null
+                ? selected.SlotIndex.ToString(CultureInfo.InvariantCulture)
+                : "all";
+            // CanInvoke runs on every draw of every Fly button: rate-limited per slot.
+            ParsekLog.VerboseRateLimited(InvokeTag,
+                "caninvoke-route-source|" + rpId + "|" + slot,
+                $"CanInvoke: refused rp={rpId} slot={slot} tree={treeId} " +
+                $"routeSourceRec={sourceRecordingId} reason=route-source");
+        }
+
+        private static bool SlotOriginTreeHoldsRouteSource(
+            ChildSlot slot, IReadOnlyList<RecordingTree> committedTrees, ICollection<string> routeSourceIds,
+            out string treeId, out string sourceRecordingId)
+        {
+            treeId = null;
+            sourceRecordingId = null;
+            string origin = slot?.OriginChildRecordingId;
+            if (string.IsNullOrEmpty(origin))
+                return false;
+            for (int t = 0; t < committedTrees.Count; t++)
+            {
+                RecordingTree tree = committedTrees[t];
+                if (tree?.Recordings == null || !tree.Recordings.ContainsKey(origin))
+                    continue;
+                foreach (string id in tree.Recordings.Keys)
+                {
+                    if (!string.IsNullOrEmpty(id) && routeSourceIds.Contains(id))
+                    {
+                        treeId = tree.Id;
+                        sourceRecordingId = id;
+                        return true;
+                    }
+                }
+                return false;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Precondition 8 (design sections 1.8 and 6.8, owner ruling 2026-11-30): a later
+        /// committed mission used the selected slot's vessel, or a supply route delivers to it
+        /// (<see cref="SlotInteractionSeal"/>), so the slot is sealed. Read on every entry point (the Fly buttons, a stale confirm,
+        /// Retry, the test seam). No slot (the rewind-point-only overload) skips the check. The
+        /// gate does not also demand an open tip: committed lanes re-fly a closed focus slot
+        /// through the seam (S1.5). Logs the refusal per slot, rate-limited (the Fly buttons
+        /// read this on every draw).
+        /// </summary>
+        private static bool SlotIsSealed(RewindPoint rp, ChildSlot selected, out string reason)
+        {
+            reason = null;
+            if (rp == null || selected == null)
+                return false;
+            SlotInteractionSeal.SealingClaim claim;
+            if (!SlotInteractionSeal.IsSlotSealed(rp, selected, null, null, out claim))
+                return false;
+            var ic = CultureInfo.InvariantCulture;
+            string rpId = rp.RewindPointId ?? "<no-id>";
+            string slot = selected.SlotIndex.ToString(ic);
+            ParsekLog.VerboseRateLimited(InvokeTag,
+                "caninvoke-interaction-seal|" + rpId + "|" + slot,
+                $"CanInvoke: refused rp={rpId} slot={slot} tree={claim.TreeId ?? "<none>"} " +
+                $"route={claim.RouteId ?? "<none>"} kind={claim.Kind} " +
+                $"bp={claim.BranchPointId ?? "<none>"} claimUT={claim.UT.ToString("F1", ic)} " +
+                $"claimant={claim.ClaimantRecordingId ?? "<none>"} pid={claim.Pid.ToString(ic)} " +
+                $"reason={claim.ReasonCode}");
+            reason = claim.PlayerReason;
             return true;
         }
 
@@ -354,6 +501,8 @@ namespace Parsek
                 };
 
                 if (rp == null) return result;
+                // absolutePath is the STORED file (ResolveStoredQuicksavePath): <rpId>.sfs.gz or
+                // <rpId>.sfs.
                 if (string.IsNullOrEmpty(absolutePath) || !File.Exists(absolutePath))
                 {
                     result.Passed = false;
@@ -363,7 +512,20 @@ namespace Parsek
 
                 try
                 {
-                    ConfigNode root = ConfigNode.Load(absolutePath);
+                    ConfigNode root;
+                    try
+                    {
+                        root = RewindPointQuicksaveReader.LoadStoredQuicksaveNode(absolutePath);
+                    }
+                    catch (RewindFileDamagedException damaged)
+                    {
+                        // A damaged compressed container disables the point as a parse failure
+                        // does; the file is kept.
+                        result.Passed = false;
+                        result.Reason = DamagedQuicksaveReason(damaged.Reason);
+                        MarkCorrupted(rp, result.Reason);
+                        return result;
+                    }
                     if (root == null)
                     {
                         result.Passed = false;
@@ -382,6 +544,18 @@ namespace Parsek
                         MarkCorrupted(rp, result.Reason);
                     }
                 }
+                catch (Exception ex) when (RewindPointQuicksaveReader.IsReadEnvironmentFailure(ex))
+                {
+                    // The stored file could not be read, or its expanded copy could not be
+                    // written to the system temp folder (disk full, permissions): nothing about
+                    // the point's content is known, so it fails this check without being marked
+                    // Corrupted, and the cache's TTL retries it.
+                    result.Passed = false;
+                    result.Reason = ReadFailedQuicksaveReason(ex.Message);
+                    ParsekLog.Warn(InvokeTag,
+                        $"Precondition failed: rp={rp.RewindPointId} reason='{result.Reason}' " +
+                        $"({ex.GetType().Name}; not marked Corrupted)");
+                }
                 catch (Exception ex)
                 {
                     result.Passed = false;
@@ -391,6 +565,10 @@ namespace Parsek
 
                 return result;
             }
+
+            /// <summary>The gate's reason for a quicksave it could not read (not damage).</summary>
+            internal static string ReadFailedQuicksaveReason(string message)
+                => $"Quicksave file could not be read ({message})";
 
             private static void CollectMissingParts(ConfigNode node, List<string> missing)
             {
@@ -427,6 +605,10 @@ namespace Parsek
                     return false;
                 }
             }
+
+            /// <summary>The gate's reason for a damaged compressed quicksave (8.6.6).</summary>
+            internal static string DamagedQuicksaveReason(string containerReason)
+                => $"Quicksave file is damaged ({containerReason})";
 
             private static void MarkCorrupted(RewindPoint rp, string reason)
             {

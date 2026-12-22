@@ -169,6 +169,9 @@ namespace Parsek.Tests
         public void WriteRead_SectionAuthoritativeFixture_RebuildsFlatPayloadFromTrackSections()
         {
             Recording original = BuildSectionAuthoritativeFixture();
+            // ReadEnvelopeHeader reads the row-layout (PSK0 v1) envelope, so the recording is
+            // stamped with that layout; the column layout's flat rules are in TrajectorySidecarV2Tests.
+            original.RecordingFormatVersion = TrajectorySidecarBinary.V1FormatVersion;
             Assert.True(TrajectoryTextSidecarCodec.ShouldWriteSectionAuthoritativeTrajectory(original));
 
             string path = Path.Combine(tempDir, "section-authoritative.prec");
@@ -181,7 +184,7 @@ namespace Parsek.Tests
 
             TrajectorySidecarProbe probe;
             Assert.True(TrajectorySidecarBinary.TryProbe(path, out probe));
-            Assert.Equal(RecordingStore.CurrentRecordingFormatVersion, probe.FormatVersion);
+            Assert.Equal(TrajectorySidecarBinary.V1FormatVersion, probe.FormatVersion);
 
             var restored = new Recording();
             TrajectorySidecarBinary.Read(path, restored, probe);

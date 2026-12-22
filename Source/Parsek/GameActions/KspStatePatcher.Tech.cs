@@ -120,7 +120,31 @@ namespace Parsek
         /// purchased parts go with it — and the static state flipped to Unavailable);
         /// <see cref="TechRelockOutcome.RefusedUnaffordable"/> mutates NOTHING.
         /// </summary>
-        internal enum TechRelockOutcome { Relock, AlreadyUnavailable, RefusedUnaffordable }
+        internal enum TechRelockOutcome { Relock, AlreadyUnavailable, RefusedUnaffordable, KeptUnclaimed }
+
+        /// <summary>
+        /// Pure: every tech node a <see cref="GameActionType.ScienceSpending"/> row names,
+        /// over the WHOLE ledger (any state: effective, not counted, tombstoned, past any
+        /// cutoff). A node outside this set has no research anywhere on the timeline, so
+        /// nothing the timeline does later can explain it being researched in the loaded
+        /// save; <see cref="ResolveTechRelockOutcome"/>
+        /// keeps such a node. Null input gives an empty set.
+        /// </summary>
+        internal static HashSet<string> BuildLedgerNamedTechIds(IReadOnlyList<GameAction> ledgerActions)
+        {
+            var named = new HashSet<string>(StringComparer.Ordinal);
+            if (ledgerActions == null)
+                return named;
+            for (int i = 0; i < ledgerActions.Count; i++)
+            {
+                var action = ledgerActions[i];
+                if (action != null
+                    && action.Type == GameActionType.ScienceSpending
+                    && !string.IsNullOrEmpty(action.NodeId))
+                    named.Add(action.NodeId);
+            }
+            return named;
+        }
 
         /// <summary>
         /// Pure decision for <see cref="PatchTechTree"/>'s not-in-target branch, composing
@@ -138,17 +162,39 @@ namespace Parsek
         /// Available) is the right outcome. Refusing there would preserve nothing and leave
         /// the tree inconsistent, so the guard stands down and normalization proceeds. Pinned
         /// by <c>Guard_StandsDownOnSplitStateWithNoProtoNode</c>.</para>
+        ///
+        /// <para>Unclaimed-node adoption: a node that is researched in the loaded save (a real
+        /// proto node) and that no ledger row of any state names
+        /// (<paramref name="ledgerNamedTechIds"/>, from <see cref="BuildLedgerNamedTechIds"/>)
+        /// is KEPT (<see cref="TechRelockOutcome.KeptUnclaimed"/>). The target set is the latest baseline at or before the cutoff plus the
+        /// ScienceSpending rows up to it. A node researched outside the ledger after that
+        /// baseline (while Parsek was uninstalled, or by anything else stock does without a
+        /// row) is in neither, and a re-lock would take the node and its purchased parts
+        /// from the player. The live R&amp;D comes from the loaded save, and Parsek itself
+        /// only ever makes a node researched from a baseline or a row, so a researched node
+        /// no row names was researched at or before the save's clock: no time travel can be
+        /// undoing it. Every node a row names keeps today's decision, so a rewind past the
+        /// row (the committed timeline researches it later) still re-locks it, tombstoned
+        /// rows included. <paramref name="ledgerNamedTechIds"/> null disables the
+        /// adoption.</para>
         /// </summary>
         internal static TechRelockOutcome ResolveTechRelockOutcome(
             bool currentlyAvailable,
             bool protoBackedAvailable,
             string techId,
-            IDictionary<string, UnaffordableUnlockDrop> unaffordableDrops)
+            IDictionary<string, UnaffordableUnlockDrop> unaffordableDrops,
+            ICollection<string> ledgerNamedTechIds = null)
         {
             var classification = ClassifyTechNodeForPatch(false, currentlyAvailable);
             if (protoBackedAvailable &&
                 ShouldRefuseUnaffordableRelock(classification, techId, unaffordableDrops))
                 return TechRelockOutcome.RefusedUnaffordable;
+            if (classification == TechNodePatchAction.MakeUnavailable
+                && protoBackedAvailable
+                && ledgerNamedTechIds != null
+                && !string.IsNullOrEmpty(techId)
+                && !ledgerNamedTechIds.Contains(techId))
+                return TechRelockOutcome.KeptUnclaimed;
             return classification == TechNodePatchAction.MakeUnavailable
                 ? TechRelockOutcome.Relock
                 : TechRelockOutcome.AlreadyUnavailable;
@@ -193,11 +239,15 @@ namespace Parsek
         ///
         /// <para><b>Caller invariant.</b> Soundness of the drop map rests on every caller
         /// satisfying <c>techPatchCutoff &lt;= (walk utCutoff ?? +infinity)</c>, which every
-        /// caller in <c>LedgerOrchestrator</c> does today (the two are the same value, or the
-        /// walk is uncut). A future wrapper violating it would evaluate rows in the gap
-        /// against markers left by the PROJECTION walk rather than the live walk. The failure
-        /// direction is over-protection — a spurious drop entry only ever refuses a re-lock,
-        /// never causes one — but it would be a wrong reading, so keep the invariant.</para>
+        /// caller in <c>LedgerOrchestrator</c> does (the two are the same value, or the walk
+        /// is uncut) except one: <c>RecalculateAndPatchAfterTombstones</c>, which keeps a tech
+        /// cutoff of <c>double.MaxValue</c> while its walk is cut at the clock. A caller
+        /// violating it evaluates rows in the gap against markers left by the PROJECTION walk
+        /// rather than the live walk, so unlocks past the walk cutoff can enter the target
+        /// set. The drop-map failure direction is over-protection: a spurious drop entry only
+        /// ever refuses a re-lock, never causes one. The tombstone walk accepts that state
+        /// because the merge journal's marker-cleared walk re-patches tech at the clock before
+        /// Durable Save #2; do not add another caller that violates the invariant.</para>
         /// </summary>
         internal static HashSet<string> BuildTargetTechIdsForPatch(
             IReadOnlyList<GameStateBaseline> baselines,
@@ -386,8 +436,11 @@ namespace Parsek
             IReadOnlyCollection<string> targetTechIds,
             double? utCutoff = null,
             double? baselineUt = null,
-            IDictionary<string, UnaffordableUnlockDrop> unaffordableDrops = null)
+            IDictionary<string, UnaffordableUnlockDrop> unaffordableDrops = null,
+            ICollection<string> ledgerNamedTechIds = null)
         {
+            if (UninstallGapTakeover.SkipPatchWhilePending(Ledger.OpenGapTakeover, GapTakeoverRecord.Tech, "PatchTechTree"))
+                return;
             if (targetTechIds == null)
             {
                 VerboseStablePatchState("patch-skip|tech-tree|target", "target-null",
@@ -426,6 +479,8 @@ namespace Parsek
             int missingTargets = 0;
             int relockRefused = 0;
             List<string> relockRefusedIds = null;
+            int keptUnclaimed = 0;
+            List<string> keptUnclaimedIds = null;
             // Bypass-rehydrate stats accumulated across the tech-tree loop and emitted
             // as ONE summary after it (the tree has ~80+ nodes; a per-node line here was
             // a per-item-in-loop log over a large collection on every recalc).
@@ -476,7 +531,20 @@ namespace Parsek
                     bool currentlyAvailable =
                         protoBackedAvailable || tech.state == RDTech.State.Available;
                     var outcome = ResolveTechRelockOutcome(
-                        currentlyAvailable, protoBackedAvailable, techId, unaffordableDrops);
+                        currentlyAvailable, protoBackedAvailable, techId, unaffordableDrops,
+                        ledgerNamedTechIds);
+
+                    // Unclaimed-node adoption: researched in the loaded save and named by no
+                    // ledger row anywhere, so researched outside the ledger before the save's
+                    // clock. Leave the proto node and its purchased parts untouched.
+                    if (outcome == TechRelockOutcome.KeptUnclaimed)
+                    {
+                        keptUnclaimed++;
+                        if (keptUnclaimedIds == null)
+                            keptUnclaimedIds = new List<string>();
+                        keptUnclaimedIds.Add(techId);
+                        continue;
+                    }
 
                     // Unaffordable-re-lock guard: the ledger still claims this node was
                     // researched and only a reconstructed-pool shortfall kept it out of the
@@ -561,6 +629,16 @@ namespace Parsek
                 (madeAvailableSample.Length > 0
                     ? $", madeAvailableIds=[{madeAvailableSample}]"
                     : string.Empty));
+
+            if (keptUnclaimed > 0)
+            {
+                ParsekLog.Info(Tag,
+                    $"PatchTechTree: kept-unclaimed-researched: keptUnclaimed={keptUnclaimed.ToString(IC)}, " +
+                    $"ids=[{ComposeBoundedIdentitySample(keptUnclaimedIds, IdentitySampleCap)}], " +
+                    $"utCutoff={cutoffLabel}, baselineUt={baselineLabel} - researched in the loaded save, " +
+                    "named by no ledger row and outside the baseline: researched outside the ledger " +
+                    "(for example while Parsek was not installed), so left researched with its parts");
+            }
 
             if (relockRefused > 0)
             {
@@ -699,7 +777,7 @@ namespace Parsek
             }
         }
 
-        private static bool ContainsPurchasedPart(List<AvailablePart> parts, AvailablePart candidate)
+        internal static bool ContainsPurchasedPart(List<AvailablePart> parts, AvailablePart candidate)
         {
             if (parts == null || candidate == null)
                 return false;
@@ -756,7 +834,16 @@ namespace Parsek
                 "but future nodes cannot be removed from the proto dictionary until this is resolved.");
         }
 
-        private static void RefreshTechTreeUi()
+        /// <summary>
+        /// Redraws an open R&amp;D tree, then undoes what the stock redraw leaves behind. With R&amp;D
+        /// open, stock <c>RDTechTree.SpawnTechTreeNodes</c> loads the tree config into its static
+        /// node list again without clearing it, so every parent-to-child link of the first set
+        /// gains one more copy per redraw. Stock part test contracts walk those links with no
+        /// visited set, so the walk multiplies with the tree depth: after five redraws one
+        /// contract offer froze the game for over 10 s, until a restart (todo
+        /// TECH-TREE-REFRESH-CONTRACT-FREEZE). Every Parsek redraw goes through here.
+        /// </summary>
+        internal static void RefreshTechTreeUi()
         {
             try
             {
@@ -765,8 +852,57 @@ namespace Parsek
             catch (Exception ex)
             {
                 ParsekLog.Warn(Tag,
-                    $"PatchTechTree: RefreshTechTreeUI threw: {ex.Message}");
+                    $"PatchTechTree: RefreshTechTreeUI threw: {ex.Message} at {ex.StackTrace}");
             }
+
+            // On its own: a redraw that threw partway can have repeated the list already.
+            try
+            {
+                ReloadRepeatedTechTreeNodes();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag,
+                    $"RefreshTechTreeUi: reload of the stock tech tree list threw: {ex.Message}");
+            }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void ReloadRepeatedTechTreeNodes()
+        {
+            if (AssetBase.RnDTechTree == null || HighLogic.CurrentGame == null)
+                return;
+            int repeated = CountRepeatedTechNodes(AssetBase.RnDTechTree.GetTreeNodes());
+            if (repeated == 0)
+                return;
+
+            // The static reload clears the list first. Its nodes take their state from the live
+            // proto tech nodes, so no unlock changes.
+            KSP.UI.Screens.RDTechTree.ReLoad(
+                HighLogic.CurrentGame.Parameters.Career.TechTreeUrl, loadFromDatabase: true);
+            ProtoRDNode[] reloaded = AssetBase.RnDTechTree.GetTreeNodes();
+            ParsekLog.Info(Tag,
+                "RefreshTechTreeUi: reloaded the stock tech tree list after the redraw repeated it: " +
+                $"repeatedNodes={repeated.ToString(IC)}, " +
+                $"nodes={(reloaded != null ? reloaded.Length : 0).ToString(IC)}, " +
+                $"stillRepeated={CountRepeatedTechNodes(reloaded).ToString(IC)}");
+        }
+
+        /// <summary>Pure: how many tree nodes name a tech id an earlier node already named.</summary>
+        internal static int CountRepeatedTechNodes(IReadOnlyList<ProtoRDNode> nodes)
+        {
+            if (nodes == null)
+                return 0;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            int repeated = 0;
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                string techId = nodes[i]?.tech?.techID;
+                if (!string.IsNullOrEmpty(techId) && !seen.Add(techId))
+                    repeated++;
+            }
+            return repeated;
         }
 
         // ---------------- committed tech unlocks on a cutoff-less walk ----------------
@@ -887,6 +1023,7 @@ namespace Parsek
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var madeAvailableIds = new List<string>();
             int alreadyAvailable = 0;
+            int liveUnlocks = 0;
             foreach (var tech in AssetBase.RnDTechTree.GetTreeTechs())
             {
                 if (tech == null || string.IsNullOrEmpty(tech.techID) || !wanted.Contains(tech.techID))
@@ -902,6 +1039,8 @@ namespace Parsek
                     continue;
                 }
 
+                if (!protoAvailable)
+                    liveUnlocks++;
                 proto = EnsureAvailableProtoTechNode(tech, proto, out _, out _);
                 ResearchAndDevelopment.Instance.SetTechState(techId, proto);
                 tech.state = RDTech.State.Available;
@@ -924,13 +1063,17 @@ namespace Parsek
             }
             else
             {
-                RefreshTechTreeUi();
+                // A node the player has just researched is already live and already drawn by
+                // stock; only its static tree entry lagged, which nothing on screen reads.
+                if (liveUnlocks > 0)
+                    RefreshTechTreeUi();
                 string clockLabel = liveUT.HasValue ? liveUT.Value.ToString("R", IC) : "null";
                 ParsekLog.Info(Tag,
                     $"PatchCommittedTechUnlocks: madeAvailable={madeAvailableIds.Count.ToString(IC)}, " +
                     $"alreadyAvailable={alreadyAvailable.ToString(IC)}, " +
                     $"missing={missingIds.Count.ToString(IC)}, liveUT={clockLabel}, " +
-                    $"madeAvailableIds=[{ComposeBoundedIdentitySample(madeAvailableIds, IdentitySampleCap)}]");
+                    $"madeAvailableIds=[{ComposeBoundedIdentitySample(madeAvailableIds, IdentitySampleCap)}], " +
+                    $"liveUnlocks={liveUnlocks.ToString(IC)}");
 
                 if (LedgerTrace.IsEnabled)
                 {

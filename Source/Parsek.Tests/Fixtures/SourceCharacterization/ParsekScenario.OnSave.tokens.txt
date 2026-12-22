@@ -1,5 +1,11 @@
+A:gateInert
 C:ParsekGameModeGate.CheckInert
 S:"ParsekScenario.OnSave"
+C:DecideOnSaveRoute
+C:ParsekLog.Info
+S:"Scenario"
+S:"OnSave: this instance loaded off the Parsek timeline and the off state was cleared since"
+S:" (main menu): writing the marked node it loaded, never the timeline in memory"
 C:WriteInertGameModeNode
 C:StripGhostMapVesselsFailClosed
 S:"OnSave(inert)"
@@ -78,8 +84,21 @@ A:savePhase
 S:"removed-replay-flags"
 C:RemovedReplayFlags.SaveInto
 A:savePhase
+S:"unrecorded-departures"
+C:UnrecordedDepartures.SaveInto
+A:savePhase
+S:"restored-world-carry"
+C:RestoredWorldCarry.SaveInto
+A:savePhase
+S:"rescue-accept-deferrals"
+C:RescueAcceptDeferrals.SaveInto
+A:savePhase
 S:"save-stamp"
 C:WriteSaveStamp
+A:savePhase
+S:"saved-at-ut"
+C:SavedAtUTStamp.Write
+C:ReadLoadedFlightStateUTRaw
 A:savePhase
 S:"save-format"
 C:SaveFormat.StampScenarioNode

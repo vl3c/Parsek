@@ -257,34 +257,42 @@ namespace Parsek.Tests
         }
 
         // Every GUILayout.Toggle( whose BALANCED argument list mentions the field.
+        // A site is a GUILayout.Toggle or the rewatch edit lock's wrapper of one
+        // (RewatchEditLock.Toggle), which draws the same checkbox greyed during a rewatch.
+        private static readonly string[] ToggleNeedles = { "GUILayout.Toggle(", "RewatchEditLock.Toggle(" };
+
         private static List<int> ToggleSitesUsing(string prepared, string contentField)
         {
-            const string Needle = "GUILayout.Toggle(";
             var sites = new List<int>();
-            int i = 0;
-            while (true)
+            foreach (string needle in ToggleNeedles)
             {
-                int at = prepared.IndexOf(Needle, i, StringComparison.Ordinal);
-                if (at < 0) return sites;
-
-                int openParen = at + Needle.Length - 1;
-                int depth = 0;
-                int close = -1;
-                for (int k = openParen; k < prepared.Length; k++)
+                int i = 0;
+                while (true)
                 {
-                    if (prepared[k] == '(') depth++;
-                    else if (prepared[k] == ')')
-                    {
-                        depth--;
-                        if (depth == 0) { close = k; break; }
-                    }
-                }
-                if (close < 0) close = Math.Min(prepared.Length, at + 400);
+                    int at = prepared.IndexOf(needle, i, StringComparison.Ordinal);
+                    if (at < 0) break;
 
-                if (prepared.IndexOf(contentField, at, close - at, StringComparison.Ordinal) >= 0)
-                    sites.Add(at);
-                i = at + Needle.Length;
+                    int openParen = at + needle.Length - 1;
+                    int depth = 0;
+                    int close = -1;
+                    for (int k = openParen; k < prepared.Length; k++)
+                    {
+                        if (prepared[k] == '(') depth++;
+                        else if (prepared[k] == ')')
+                        {
+                            depth--;
+                            if (depth == 0) { close = k; break; }
+                        }
+                    }
+                    if (close < 0) close = Math.Min(prepared.Length, at + 400);
+
+                    if (prepared.IndexOf(contentField, at, close - at, StringComparison.Ordinal) >= 0)
+                        sites.Add(at);
+                    i = at + needle.Length;
+                }
             }
+            sites.Sort();
+            return sites;
         }
 
         private static int LineOf(string src, int index)

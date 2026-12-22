@@ -14,7 +14,8 @@ loiter knob) SHIPPED 2026-06-11 (branch `mission-loiter-knob`, plan
 section-8 anchor-orbit signature input, deferred from M4a, shipped with it). The D8
 post-M4c follow-up (wiring `DestinationArrivalSolver.SolveArrivalWindow` for the
 landing+station dual) SHIPPED 2026-07-07 (branch `mmis4-solve-arrival-window`; see the D8
-row update and section 6).
+row update and section 6). Looped docking to a live station (todo LOOPED-DOCK-LIVE-STATION, sections
+5.5 to 5.9) steps 1 to 7 merged 2026-12-10 to 12-12 (#3145 to #3172).
 Parent doc: `docs/parsek-missions-design.md`
 (sections 7.4 / 7.5 / 14). Consumers: logistics supply routes
 (`docs/parsek-logistics-supply-routes-design.md`), M-MIS-2 P4 (the destination-loiter
@@ -30,12 +31,28 @@ Three coupled gaps, all forms of "the loop relaunches at an arbitrary phase":
    vessel inside the included window flags the whole mission
    `Support.UnsupportedRendezvous` (`MissionPeriodicity.HasRendezvousWithinWindow`,
    `MissionPeriodicity.cs:1474`; consumed at `:351`/`:464`): no phase-lock, no re-aim, the
-   loop relaunches at whatever phase the cadence lands on. The docked/approach Relative
-   sections themselves render against the LIVE station (loop playback resolves the anchor
-   through the live-PID contract, `Recording.LoopAnchorVesselId`), so the FINAL approach
-   follows the station correctly - but every inertial leg BEFORE it (launch, phasing,
-   transfer) replays at an arbitrary station phase, and the approach-to-station seam
-   teleports each cycle. This is the rendezvous twin of the Mun desync.
+   loop relaunches at whatever phase the cadence lands on. As written (2026-12-10), the
+   docked/approach Relative sections did NOT render against the live station: loop playback
+   follows a live anchor only through `Recording.LoopAnchorVesselId`
+   (`GhostPlaybackLogic.ShouldUseLoopAnchor`), and no recorder writes that field (only the
+   codec, copies and synthetic test recordings set it), so a loop drew a Relative section
+   from its body-fixed shadow, at the recorded place; and the recorder opened a Relative
+   section only against a vessel of its own tree, so an approach to another mission's
+   station was recorded Absolute (the committed `bdock-recorded` shape). Every leg of the
+   loop, the final approach included, therefore replayed at the recorded station phase while
+   the live station was elsewhere. Since looped-docking step 4 (#3151) the recorder anchors
+   a new recording's approach to a live station outside its tree
+   (`Recording/ForeignAnchorSelection.cs`), and since step 5 (#3156) a station-LOCKED unit
+   (5.5) draws its carrier's approach and dock against the live station
+   (`Missions/StationApproachPlanBuilder.cs`, `Ghost/LoopStationAnchor.cs`,
+   `Ghost/GhostPlaybackEngine.StationApproach.cs`; section 5.7); a unit that is not
+   station-locked still draws from the body-fixed shadow, at the recorded place. This is the rendezvous twin of the Mun desync. The fix is
+   todo LOOPED-DOCK-LIVE-STATION (its step 1 measures the meeting point and the live
+   station's pass, step 3 times the launches to the live station, section 5.5, step 5
+   draws the approach and dock against the live station, section 5.7, and step 6 stops the
+   loop while the station is off the recorded orbit, section 5.8, and step 7 holds a supply
+   route's runs the same way, section 5.9; see also
+   WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE).
 2. **Recorded phasing loiters poison the loop.** A recorded LKO resupply that loitered ~100
    parking revs before rendezvous (the player's own phase-matching) replays all ~100 revs
    every cycle (days of dead time per loop) AND makes joint faithful windows astronomically
@@ -144,13 +161,27 @@ Loop playback today resolves Relative sections through the live PID ONLY
 (`Recording.LoopAnchorVesselId`; an unresolvable anchor skips/retires the member via the
 engine's `loop-anchor-unloaded` / `unit-member-anchor-unloaded` paths). The recorded-anchor
 trajectory fallback (`TrackSection.anchorRecordingId`) exists only on non-loop paths. This
-milestone does NOT extend the recorded-anchor fallback to loops:
+milestone does NOT extend the recorded-anchor fallback to loops.
+
+What production does today (re-read 2026-12-10, todo LOOPED-DOCK-LIVE-STATION): the
+live-PID path runs only for a recording with `LoopAnchorVesselId != 0`
+(`GhostPlaybackLogic.ShouldUseLoopAnchor`), and no recorder sets that field, so for every
+real recording the loop positioner hides the Relative stretch as anchor-retired and the
+engine draws it from the section's body-fixed shadow: at the recorded place, not at the
+live station. The bullets below are the intended contract, which that todo builds:
 
 - The point of alignment is that the LIVE station is at its recorded-relative phase when
   the approach plays, which makes the live-PID contract MORE correct, not less.
 - A recorded-anchor loop fallback would render an approach onto a ghost station while a
   live station sits elsewhere - worse than hiding.
 - Revisit only if playtest shows missing finals that matter (then as its own decision).
+
+Step 5 (section 5.7) leaves `LoopAnchorVesselId` and this path untouched. It adds a second,
+narrower live anchor: for the carrier of a station-locked mission unit only, each Relative
+section is decided on its own (`LoopStationAnchor.Decide`: a section anchored to the locked
+station's pid, guid-matched when both guids are known, draws against the live station; any
+other section keeps the body-fixed shadow). It never falls back to a recorded-anchor
+trajectory.
 
 ### 3.4 Divergence and change-between-loops (D3)
 
@@ -166,7 +197,7 @@ milestone does NOT extend the recorded-anchor fallback to loops:
 - **Composition/mass change**: ignored for phasing. Phase alignment depends only on the
   anchor's orbit; a heavier or re-shaped station changes nothing in the constraint. The
   docked-approach VISUAL against a changed station is accepted (the recording is immutable;
-  rendering it against the live station is the existing contract).
+  rendering it against the live station is the intended contract, section 3.3).
 - **Player boosts the station mid-loop (within a cycle)**: the in-flight cycle finishes on
   the old schedule (units are rebuilt next build; the schedule snaps forward per the
   zero-drift scheduler's existing never-accumulate property). No special handling.
@@ -353,16 +384,448 @@ inflation disappears with the same stroke. This is why the knob is load-bearing 
 logistics profile rather than an optimization.
 
 Tolerance: a station phase tolerance expressed in seconds,
-`T_station * (StationPhaseToleranceDegrees / 360)` with a default of 1 degree (for a 100 km
-LKO orbit roughly 12 km of along-track error, comfortably inside what the recorded final
-approach absorbs since the Relative section follows the live station anyway). Not a
-player setting in v1; revisit with the Loose/Tight pattern only if playtest needs it.
+`T_station * (StationPhaseToleranceDegrees / 360)`. It was 1 degree at design time (the window
+frequency estimate above uses it) and is 3 degrees as built (about 20 s on LKO;
+`MissionPeriodicity.StationPhaseToleranceDegrees`), which sustains several consecutive daily
+windows instead of one. Without a station lock the approach does not follow the live station
+in a loop (section 3.3): it replays at the recorded place, so at the tolerance edge the replayed
+final approach can miss the live station visibly (up to tens of km on LKO; the dock's loop-clock
+marker is unaffected). A locked station (5.5) uses its own, tighter tolerance, and since step 5
+(#3156) its approach and dock are drawn against the live station (5.7,
+`Missions/StationApproachPlanBuilder.cs`, `Ghost/LoopStationAnchor.cs`). Not a player setting;
+revisit with the Loose/Tight pattern only if playtest needs it.
 
 ### 5.4 UI
 
 - Period cell basis label: `"~2.1h (station window)"` when the dominant/locking constraint
   is `VesselOrbital`; `"varies"` zero-drift display unchanged; amber states for drifted
   (3.4) and unreachable-k (4.3). No new toggles or controls (4.4).
+
+### 5.5 The live station lock (todo LOOPED-DOCK-LIVE-STATION, step 3)
+
+The period-only rule above assumes the station sits where the recording left it after
+whole live periods. Step 3 replaces that assumption with the live station's phase when the
+live station still passes the recorded meeting point (`StationOrbitMatch` class `Match`);
+a mission that meets two or more different vessels outside it leaves the unit exactly as
+5.1 to 5.4 describe, and any other class builds no unit at all (step 6, section 5.8). `Missions/StationPhaseLock.cs` runs once per loop-unit build that has a live
+geometry source (`IStationGeometrySource`), after the extraction, with one live read.
+
+- **The lock.** The `VesselOrbital` constraint carries `LivePhaseBiasSeconds` (the match
+  bias, `E - passUT` in (-T/2, T/2]), `StationLocked` and `StationToleranceSeconds`.
+- **Tolerance (owner decision Q1).** `MissionPeriodicity.ComputeStationToleranceSeconds`:
+  the smaller of the 3-degree bound `T * 3 / 360` and the leftover the approach's lead skew
+  can absorb, `0.05 * lead / 1.55` (`LoopStationAnchor.MaxAbsorbableLeftoverSeconds`, the
+  same limit the skew clamp reads, so an admitted leftover is never left to the hand-over;
+  the lead is the contiguous in-space stretch of a mission vessel other than the station,
+  on the station's body, ending at the meeting instant, capped at one station period and
+  cut at the docking member's own window start, where the approach's ramp is cut too,
+  `StationPhaseLock.ClipLeadToCarrierWindow`), floored at 1 s. No lead found leaves the
+  3-degree bound.
+- **A second source: the Dock branch point.** A mission whose only evidence of the station
+  is a foreign Dock branch point (an Absolute approach such as `bdock-recorded`, an old
+  recording, owner decision Q3) gets the same locked constraint from it: period from the
+  live vessel, offset = dock UT - UT0, when the station orbits the launch body or a body the
+  mission enters. A dock is foreign when no recording of the tree claims its target (the
+  same-tree claim: the mission's own launch line and its other own vessels) and no debris
+  recording of the tree that existed before the dock carries the target pid with a launch
+  guid that does not conclusively differ (debris never claims a dock, so such a dock is
+  ambiguous and fails closed). A relative section and a dock naming the same vessel give
+  ONE constraint. Two or more different vessels (two foreign dock targets, or a dock target
+  other than the relative section's station) lock nothing: the lock reads no live station
+  and leaves the extraction as today's (`MultipleStations`). Today's extraction sees no Dock
+  branch point, so such a mission phase-locks today on its other constraints; rejecting it
+  here would turn it into a free loop whatever the stations do. The relative-section
+  multi-rendezvous rule of 5.2 is unchanged.
+- **One station, two identities (LSD-1).** "The same vessel" is decided by identity, not by
+  pid: two anchors (or a relative-section station and a dock target) are one vessel when
+  they share a pid whose guids do not conclusively differ, or when their guids are joined by
+  an identity link row (`MissionPeriodicity.IsSameAnchorIdentity`, read by the extraction's
+  merge and by `StationPhaseLock`'s foreign-dock check). An undock re-keys the station piece
+  it leaves behind (fresh pid and guid, a link row to the station's guid), and the dock merge
+  reattributes the piece's self-anchored section to that new identity, so without the link a
+  tree that docked and undocked read as two rendezvous. The merge keeps the earliest
+  rendezvous's identity (the vessel the mission first met); the live lookup follows the link
+  to the piece. Two vessels with no link stay two (multi-rendezvous, `MultipleStations`).
+- **Scoring.** The schedule pins the anchor at `UT0 - bias_anchor + k * P_anchor` and
+  scores constraint j at `CircularPhaseError(k * P_anchor [+ d * T_park] + bias_j -
+  bias_anchor, P_j)`. With every relative bias 0 the bias lists are null and the scored
+  expression is the one above, bit for bit.
+- **No bounded-best for the station.** A launch that misses the station tolerance is never
+  scheduled; the other constraints (the pad, a moon) keep today's rule, so inside a window
+  the scan takes the first launch where every constraint passes, else the bounded-best over
+  the launches whose station is within tolerance. When the look-ahead window holds no such
+  launch the schedule is pending ("no launch scheduled yet", the T- cell reads "not
+  aligned"); the scan resumes from the window end as the queried UT moves, one whole window
+  per call while the scan start is below one window past the queried UT. Windows are whole
+  and aligned to the search start, so the launch it finds does not depend on the chunking
+  (the rolling horizon). A station that is the schedule's anchor is pinned exactly, so its
+  scan is today's. The unit parks at the scanned-to UT while nothing is scheduled.
+- **Commitment (LSD-2).** The unit is re-derived from scratch on every rebuild, and the
+  first-fit search can change its pick on a small re-read of the station (a packed versus a
+  loaded reading): an earlier window that a re-read now admits would move the launch earlier,
+  possibly into the past, a smaller rev shift at the same k changes the cycle's content, and
+  a bounded-best pick can move either way. So each build publishes the launches its schedule
+  resolved (launch UT and rev shift d, `StationLaunchCommitment`, per mission, with the
+  relaunch spacing they were resolved under), and the next build keeps them in order, each
+  while it lies on the new schedule's anchor grid at or after the search start and the
+  locked station is within its tolerance at that (k, d) under the new reading (the strict
+  search's own admissibility rule; the other constraints are scored as the search scores
+  them, so a bounded-best launch stays one). The first one that is not is released with every
+  later one (each was spaced from the one before it), and the search runs from there. A
+  changed relaunch spacing (the player's loop period, a changed span) does not use the
+  commitment at all. One Verbose `station lock window: ... kept (committed by the previous
+  build)` line for a kept launch, `station lock commitment released: launch#i launchUT=...
+  d=...: <why>` for a release, `station lock commitment not used: ... relaunch spacing
+  changed` for a spacing change. Runtime only: every scenario load clears it
+  (`StationLaunchCommitment.ResetForLoad`), since a load starts another timeline. A launch is
+  never kept outside the station tolerance: a station that really moved in phase moves the
+  launch (or, off its orbit, cancels the loop, 5.8). With the first-fit search a launch still
+  admitted by every constraint can only move EARLIER on a re-read (or take another rev shift
+  at the same k), never later; a launch that moves later was released.
+- **Leftover.** Each scheduled launch stores the station's signed leftover in (-T/2, T/2]
+  seconds (positive: the ghost reaches the meeting point after the live station passed
+  it), what step 5's approach skew must absorb.
+- **Arrival hold.** The station hold of section 6 aligns to the recorded arrival less the
+  locked bias (`ArrivalHoldPlanner.StationHoldReferenceUT`); still a hold on the station's
+  own period, never a per-leg Lambert.
+- **Rebuild signature.** `SL:<pid>=<class>@<bias to 0.1 s>` for an on-rails station
+  (`StationLockMemo`, cached on its exact elements), `live` for a loaded one (its elements
+  move with physics every frame), `G` gone, `nm` no meeting point, `-` no station.
+- **A forward jump keeps the station's phase (LSD-2).** `TimeJumpManager.ExecuteForwardJump`
+  (the loop's fast-forward to a launch, the Missions "Warp to...") puts loaded vessels on
+  rails, moves the clock and takes them off rails in one frame. With no FixedUpdate between,
+  a loaded vessel unpacked at its pre-jump position and velocity (`GoOffRails` and
+  `Part.ResumeVelocity` read `orbit.GetVel()`, decompiled) and re-derived its orbit from them
+  at the new UT, its phase set back by the jumped time modulo the period: the LSD-2 station
+  read `bias=-148.39s` after a jump of about 56071 s, from the loop start at 8953.09 to about
+  15 s before the launch (56071 mod 1997.25 is about 148 s), which moved the launch the jump had targeted (k=3 d=9 at
+  65039.35) to the next window (k=4 d=2 at 86588.77). The jump now places, between the clock
+  move and any unpack, every vessel it put on rails whose current conic provably holds through
+  the target UT (`TimeJumpManager.DecideForwardJumpPlacement`, pure): OrbitDriver UPDATE mode
+  (a landed or splashed vessel is IDLE); elliptic with the apoapsis inside the reference body's
+  sphere of influence; periapsis above the atmosphere (airless: the surface); no rotating
+  reference frame active, and, for the active vessel, a periapsis above its body's
+  rotating-frame threshold (`inverseRotThresholdAltitude`, 100 km on Kerbin); and no possible
+  encounter, proven either by the orbit's radius range [PeR, ApR] missing every moon's
+  sphere-of-influence band [moon PeR - SOI, moon ApR + SOI] (a moon on its fixed conic can then
+  never come within its SOI of the vessel, at any UT), or by the vessel's own computed patch
+  reaching the target UT; a computed patch that ends in an encounter, escape or impact before
+  the target refuses. The rotating frame is excluded because `Planetarium.Zup` follows the
+  clock there only at the next `CelestialBody.CBUpdate` (decompiled: `InverseRotAngle =
+  (rotationAngle - directRotAngle) % 360`), so a placement in the jump frame would read a stale
+  frame; stock's own orbit set clears the rotating frame first (`PrepForOrbitSet`'s
+  `clearInverseRotation`), which a jump cannot do without changing the frame of every vessel
+  it keeps. The patch fields are not enough on their own: stock attaches a patched conic
+  solver to the active vessel only (`Vessel.MakeActive` -> `AttachPatchedConicsSolver`, and
+  only once patched conics are unlocked), so a non-active station has no computed patch, and a
+  FINAL patch proves one period only (`EndUT = StartUT + period`). The placement is stock's
+  `OrbitDriver.updateFromParameters` (not `UpdateOrbit`, whose dominant-body check reads body
+  positions the jump frame has not moved yet). Then the jump follows stock's teleport tail,
+  `FlightGlobals.PostOrbitSet` (decompiled): `updateFromParameters()`, `CollisionEnhancer.bypass
+  = true`, `FloatingOrigin.SetOffset(ActiveVessel.transform.position)` while everything is
+  packed, `OrbitPhysicsManager.CheckReferenceFrame()`, `OrbitPhysicsManager.HoldVesselUnpack(10)`,
+  then `IgnoreGForces(20)` / `IgnoreSpeed(20)` on each placed vessel (the SOI-changed event of
+  `PostOrbitSet` never applies: the gate keeps the body). A placed vessel is not taken off
+  rails by the jump: stock's `OrbitPhysicsManager.LateUpdate` unpacks it once the hold expires
+  and it is in range of the active vessel, near the moved origin, so no part is unpacked up to
+  twice the semi-major axis from the origin and rounded to float spacing. A kept vessel goes
+  off rails at once, as before, ahead of the origin step (`ForwardJumpStepsAfterPlacement`,
+  pure, pins the order); while the active vessel stays packed, the Krakensbane frame is zeroed
+  first (`Krakensbane.ResetVelocityFrame(false)`), since `Part.ResumeVelocity` subtracts the
+  frame velocity and the next `Krakensbane.FixedUpdate` zeroes it without moving unpacked
+  vessels while the active one is packed (a kept vessel would lose about 2.1 km/s in low
+  Kerbin orbit); with nothing placed the jump is exactly as before. One Verbose line per
+  vessel (`Forward jump: placed pid=...` or `kept pid=... reason=...`), one summary, the origin
+  and hold lines. A loaded station's token carries no bias, so that re-phase showed only at the
+  next pack (the warp), not at the jump. Open: the timing change (a placed vessel unpacks about
+  10 physics ticks after the jump instead of in its frame) is unit-tested by its step order
+  only. In a rotating frame (under 100 km on Kerbin), or for an active vessel whose periapsis
+  is under the threshold, a vessel whose orbit holds stays on rails under the same hold and
+  stock places it from its orbit at its first fixed update (`PlaceAtFirstFixedUpdate`), and so
+  does a vessel already on rails before the jump; taking it off rails in the jump frame turned
+  its orbit with the body (todo FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS).
+- **A lone station (owner ruling Q6, 2026-12-19; lock plan
+  `docs/dev/plans/plan-route-destination-lock.md` step 2a).** A looped mission that starts in
+  orbit and meets one station has the locked station as its only constraint (no pad, no moon).
+  The zero-drift schedule needs two constraints, so such a mission used to loop on the
+  station-period lattice with no schedule. It now builds the lone station schedule
+  (`MissionPeriodicity.TryBuildLoneStationSchedule`, reached from `TryBuildRelaunchSchedule`
+  by its `loneStation` flag before the two-constraint guard): the station is the only pinned
+  anchor, launches at `UT0 - bias + k * T_station`, leftover 0 at every launch, never pending,
+  the commitment kept as above. A run flies at the station's first window at or after it comes
+  due (the previous launch plus the relaunch spacing, or the floor), never later (owner ruling
+  R-1: no wait past that window). `MissionLoopUnitBuilder.ShouldBuildLoneStationSchedule` sets
+  the flag for every mission but a supply route's backing mission (id suffix `-backing`):
+  a route's cursors count the station-period lattice, so a route keeps it until the route
+  ladder (lock plan step 2b), with one Verbose `lone station <pid>: a supply route keeps the
+  station-period cadence` line. One Info line per mission and station, rate-limited:
+  `MissionLoopUnit: mission='<name>' tree=<id> lone station schedule: station=<pid>
+  period=<s>s bias=<s>s spacing=<s>s firstLaunch=<ut> leftover=<s>s source=<dock|relative>`.
+  The timing equals the lattice's whenever the relaunch spacing is under one station period
+  (both launch on every station pass); what the schedule adds is the measured leftover, the
+  commitment and the schedule's own pending, warp and drift readings. Unlike every other
+  schedule it has no `MaxScheduleSteps` cap: its launches are uniform, so it caches only the
+  build's prefix (the first launch and the launches kept from the previous build) and resolves
+  every later launch in closed form, byte-identical to the cached walk inside the old 8192
+  launches and still launching past them (a cached schedule parked after about 1.7 Kerbin years
+  at one launch per lap in low Kerbin orbit).
+- **What it does not change.** Missions with no station, whose station does not match, or
+  that meet two or more different vessels outside them, build exactly as before; the
+  Missions window's display extraction (basis label, drift amber) has no live source and
+  does not see a dock-sourced constraint (for the two-vessel shape it and the unit agree).
+
+### 5.6 Looped docking to another mission's live station: owner decisions (2026-12-10)
+
+The owner's request of 2026-12-10 (todo LOOPED-DOCK-LIVE-STATION): a looped launch that docks
+with a station launched by another mission launches when the live station and the launch site
+line up as recorded, the way a moon mission waits for its moon. Decided:
+
+- **Q1, a loose line-up.** About 20 s of station phase is close enough; a launch every day or two
+  is acceptable. As built: the locked tolerance of 5.5.
+- **Q2, pause and resume.** A loop whose station no longer matches pauses, and resumes by itself
+  when the station matches again.
+- **Q3, old recordings.** Recordings made before this work get the timing fix only (the Dock
+  branch point source of 5.5); nothing is re-recorded.
+- **Q4, the docked ship.** The looped ship docks and disappears; staying docked or flying home is
+  later work.
+- **Q5, how far the station may move.** The limit is orbit-scaled, not a flat distance: the miss
+  at the meeting point that a worst-direction impulse of about 0.4 m/s can make
+  (`StationOrbitMatch.StationMoveToleranceDeltaV`, `ComputeMoveLimitMeters`), about 500 m in low
+  Kerbin orbit and more around the Mun. A phase shift alone never counts as moved (it is the
+  bias). A station moved to a new orbit (miss above the limit, class `Moved`) cancels the loop's
+  availability.
+- **Q5 amended, the speed at the meeting point** (owner ruling 2026-12-12, fable review E1). A
+  station that burned AT the meeting point still passes it, so the miss alone cannot see it.
+  Where the live orbit passes nearest the meeting point (the pass instant of 5.5), its velocity
+  is compared with the recorded station's velocity at the meeting instant, and a difference
+  above the speed limit is class `Moved` too (`StationOrbitMatchResult.SpeedDeltaMetersPerSecond`,
+  `MovedBySpeed`). The speed limit is its own constant,
+  `StationOrbitMatch.StationMoveToleranceSpeedMetersPerSecond` = **2 m/s** (owner ruling
+  2026-12-12 by card, over the distance limit's 0.4 m/s). Why 2 m/s: an undock
+  push or a docking contact is ordinary play and moves a station about 1 m/s (the LSD-1 host's
+  station took 1.26 m/s from the undock after its recorded dock and would read Moved under
+  0.4 m/s), while a real burn is tens of m/s. The distance limit keeps the 0.4 m/s impulse
+  (`StationMoveToleranceDeltaV`); a far-side burn small enough to keep the path inside it
+  changes the speed at the meeting point by about 3 times its size, under 2 m/s. A phase shift
+  keeps the speed difference near zero (the nearest point of the same orbit is the meeting
+  point, at the same velocity). The recorded velocity is the STATION's, in the stored frame of
+  the meeting point (`StationMeetingPoint.InertialVelocity`, `VelocitySource`), never the
+  docking ship's (at contact it still closes on the station). Every sample-based velocity is
+  read by `StationMeetingPointMath.TryRobustSampleVelocity`: up to 8 samples of the station
+  spread over at most 10 s around the instant (the section's own first and last samples left
+  out while two others remain: the recorder writes them a physics frame off their UT, todo
+  ROUTE-STATION-SPEED-CHECK-FALSE-MOVED), one reading per pair (`TryCoastingVelocity`: the
+  chord less the point-mass gravity and its rate of change, carried to the instant on its
+  conic), the reading closest to the others kept when at least half agree within 1 m/s, and
+  the mean of those weighted by span squared; with no agreement there is no velocity. A
+  Relative section gives the reconstructed station's samples around the meeting sample; a Dock
+  branch point gives the docked stack's coasting samples (or checkpoint conic) in the 10 s
+  after the dock, carried back to the dock UT (`TryStationVelocityAfterDock`; the stack moves
+  with the station, the docking ship's share of the closing speed being its mass fraction),
+  else a recording of the station itself from another tree around the dock UT
+  (`TryStationVelocityAround`), else none. A section that does not coast (`ExoPropulsive`)
+  gives none. With no velocity the distance alone decides. Fixture readings: LSD-2
+  (`bdock-recorded`) dock source 0.087 m/s from the docked stack (the docking
+  ship's own velocity read 0.93 m/s); LSD-1 (`bdock-relative-recorded`) relative source
+  1.255 m/s (the undock push), dock source 0.152 m/s from the docked stack; all Match. On
+  `interbody-route-recorded` (no station moved) the Mun Depot reads 0.03 m/s and the Duna
+  depot 0.56 m/s; the single-pair reading before the robust read gave 38.8 and about 67 m/s.
+
+Built: step 1 (the meeting-point measurement), step 2 (the live orbit match,
+`StationMeetingPoint` / `StationOrbitMatch`), step 3 (the live timing lock, 5.5), step 4 (the
+recorder's foreign live anchor), step 5 (the loop replay handed over to the live station,
+5.7) and step 6 (the cancel and resume wired into the unit build, 5.8, where Q2 and the
+`Moved` cancel act). Not built: the Logistics read side (step 7).
+
+### 5.7 The live station approach and dock (step 5)
+
+Step 5 spends the leftover of section 5.5 on the approach and draws the final against the
+live station. The player-facing rule, the stretches, the decompile facts and the dock end
+rule are in `docs/parsek-ghost-trajectory-rendering-design.md` section 7.10.1; this
+section records only how it hangs off the station lock.
+
+- **Plan.** `StationApproachPlanBuilder` builds one plan per station-locked unit at the
+  unit build: `LiveApproach` when the carrier's recording has a run of Relative sections
+  anchored to the locked station that reaches the dock (the recorder cuts one approach into
+  pieces at a burn; the meeting is the run's first start, `FindApproachRun`; the dock and the
+  sections match the station by the lock's own link-aware rule); else `LiveApproach` with a
+  re-anchored run when the carrier's last Relative run to the dock is anchored to another
+  vessel and the recording has the station's pose on that anchor at the dock (a supply
+  route's tug that flew from Station A to Station B; rendering design 7.10.1, "re-anchored
+  approach"); `TimingOnly` when it has neither (every recording
+  committed before step 4, owner decision: old recordings get timing only) or when the
+  guids show a different launch of the station. No plan for a unit with no station lock.
+- **Skew.** The carrier's playback clock is skewed by up to 0.05 s per second (the
+  schedule's admissible rate, `MissionPeriodicity.MaxApproachSkewRate`) across the lead
+  stretch before the approach (the station lock's lead stretch, at most one station
+  period, started no earlier than the carrier's window), so the ghost arrives at the live
+  station's phase; what the rate cannot absorb is left to the hand-over blend.
+- **The knob's extra parking revs (LSD-1 / LSD-2 flights of 2026-12-11).** A station-locked
+  launch whose rev shift d is positive keeps d more parking revs than the recording: the loop
+  clock plays the recording's last parking rev d more times, so from that rev on it runs
+  d * T_park behind `launch + (recorded UT - span start)` (LSD-2: d=9, 17242.73 s; LSD-1:
+  d=3, 5747.62 s). That is the wait the schedule chose: the leftover is scored at
+  `k * P_anchor + d * T_park + bias`, and over the fixtures the station's phase against the
+  skewed ghost at the dock is 0.00 s (LSD-2) and within 0.06 s at the meeting (LSD-1). The
+  approach reads the launch's own timeline (`GhostPlaybackLogic.LoopApproachTimeline`, rendering
+  design 7.10.1),
+  so it runs once per cycle on the pass that meets the station, not once per wrapped rev.
+  Every lane or tool that predicts a looped dock instant adds `d * T_park` for a plan instant
+  at or after the wrapped rev's start.
+- **Rebuilds keep the approach.** `SetLoopUnits` with a new unit set keeps each carrier's
+  stretch runtime when the new set's plan for that carrier draws the same approach
+  (`LoopStationApproachPlan.IsSameApproach`), and drops the rest; a kept runtime whose cycle
+  launch moved resets at the next frame (`StationApproachRuntime.IsCycleOf`). A rebuild
+  mid-hand-over therefore keeps the stretch, the dock line, a station lost this cycle and the
+  seam witness.
+- **End.** At the dock the looped ship disappears; the members after the dock are hidden
+  while the live station exists and drawn as before when it does not (owner decision).
+  A timing-only ship that reaches the dock early is hidden there only while the live
+  station exists. A watch on the docking ship ends at the dock: a member the rule hides
+  is not live for the watch hand-off or the end of the watched line, so the camera takes
+  the ordinary end hold (the ship undrawn, the camera where it was last drawn) and the
+  watch's post-hold step, instead of moving to a hidden merged ship.
+- **Station lost.** A station that vanishes mid-cycle ends the live drawing for that cycle
+  (`station lost mid-cycle:`) and the body-fixed shadow takes over.
+- **Finding the live station.** The lock of 5.5 (`FlightGlobalsBodyInfo.ReadStationOrbit`
+  and `TryGetVesselOrbit`) and the approach (the flight positioner's live lookup) share one
+  rule, `LiveStationIdentity` (`Core/`, pure over a live vessel set) behind
+  `LiveStationVessels.Find` (`Ghost/`, the `FlightGlobals.Vessels` scan, ghost map vessels and
+  the drone skipped). In order of preference: the live vessel carrying the recorded launch
+  guid, on any pid; else one whose guid continues the recorded guid through an identity link
+  row, either direction (`VesselLaunchIdentity.GuidsPositivelySameIdentity`; an undock
+  returns the station under a fresh pid and guid and writes an `UndockReturn` row); else the
+  recorded pid when a guid is unknown on one side. A pid whose guid conclusively differs with
+  no link is another launch, and `StationOrbitMatch.Classify` reads the guids with the links
+  variant (`GuidsConclusivelyDifferAllowingLinks`). An all-zero guid is unknown on both
+  paths (`VesselLaunchIdentity.KnownGuidOrNull`). The rule that found the station is logged
+  once per change (`Live station identity: rule=Guid|Link|Pid|None`). Cost: each call site
+  keeps a `LiveStationIdentityCache` keyed by the recorded (pid, guid) (capacity 1024, least
+  recently used half evicted past it; an identity re-created after an eviction logs its first
+  outcome at Verbose), because the per-frame loop signature probes every anchor of every
+  looping mission and route through the shared `FlightGlobalsBodyInfo`. An identity reads the
+  guids joined to its recorded guid once per link-row version (`VesselLaunchIdentity.JoinedGuidsRule`,
+  never while there are no rows, never when a live vessel carries the recorded guid), so the
+  scan of the live vessels is Guid compares and allocates nothing.
+
+### 5.8 The loop stops while the station is off its orbit (step 6)
+
+A looped mission that meets one station outside it loops only while the live station still
+passes the recorded meeting point. When the lock of 5.5 reads the station `NotMatched` (class
+Gone, NotAnOrbit, OtherBody, or Moved past the orbit-scaled limit of Q5),
+`MissionLoopUnitBuilder.TryBuildMissionUnit` builds no unit for the mission
+(`Missions/StationLoopCancel.cs`): no ghost of its loop, nothing scheduled, the T- countdown
+reads "not aligned". Before step 6 such a mission kept its unit, unlocked, and went on looping
+at the recorded phase against a station that was no longer there.
+
+- **Derived, never stored** (owner rulings V and Q2). The decision is re-read from the station
+  on every build: no save key, `Mission.LoopPlayback` untouched, no committed row changed. When
+  the station matches again the next build makes the unit again by itself. A ghost changes no
+  game state either way.
+- **The rebuild signature** folds the station's class and, for any class but Match, its miss
+  rounded to whole 100 m (`StationLockMemo.SignatureToken`: `pid=Class[@bias][~miss100]`), so a
+  cancel or a resume reaches the scene on the next frame. A Match token leaves the miss out and
+  stays the same for as long as the reading stays Match: a loaded station's noise across a 100 m
+  boundary would otherwise rebuild the unit for nothing (a rebuild keeps a live approach of
+  5.7 only when its plan is unchanged). An on-rails station is classified once per change of its
+  elements; a loaded one (its elements carry physics noise every frame) at most once per second
+  of its orbit epoch or every 60 calls, and an unchanged token is the same string, so the
+  per-frame signature allocates nothing.
+- **A cycle in flight** does not finish on the old schedule: the unit leaves the set at the next
+  build, and the engine treats it as a loop turned off (the members fall back to ordinary
+  playback, the ghost is torn down, a loop-cycle watch exits through
+  `ShouldExitWatchForLeftLoopUnit`, and `SetLoopUnits` drops the station approach state of
+  5.7, since the new set has no plan for the carrier). Carrying the old unit to the cycle's end would need the previous unit and the clock in
+  the pure builder and would let the Missions countdown and the Logistics clock read a unit the
+  build refused.
+- **Not cancelled:** a mission that meets two or more vessels outside it, or none (unchanged); a
+  route's backing mission (id `<route>-backing`; the Logistics read side, step 7, section 5.9,
+  decides those); and a meeting recorded on the ground (the carrier's track section at the meeting is
+  landed or splashed, a rover docking with a base), whose target reads NotAnOrbit live by
+  construction.
+- **What the player sees** (inside the no-new-UI rule; owner request 2026-12-12: say why a loop
+  or route stopped, so the player understands that changing the station it was recorded against
+  is what stopped it): one screen message when a loop stops, naming the cause and the fix, and
+  one when it resumes. The cause reads the class: "Loop stopped: <station> was moved off the
+  orbit <mission> docked with. Put it back on that orbit to resume." (Moved; the owner's wording,
+  2026-12-12), "... now passes the point where <mission> docked at a different speed. Put it
+  back on its old orbit to resume." (Moved by the speed alone), "... now orbits another body.
+  Put it back on the orbit <mission> docked with to resume.", "... is no longer in a stable
+  orbit. ..." and "<station> is gone. <mission> cannot loop without it."; the resume is "Loop
+  resumed: <station> is back on the orbit <mission> docked with." A mission that only met the station (a station-relative
+  approach, no dock) reads "met it on" / "met it" in place of "docked with" / "docked". A
+  message posts at its transition or never: at most one per mission every 10 real seconds, so
+  a station flickering across the limit posts no message per frame, and a transition inside the
+  window is logged as suppressed and counts as announced; no later build posts it (scene hosts
+  rebuild only when the signature changes, so a held message would surface late, on an
+  unrelated rebuild, about something no longer happening). The memory of what was announced is
+  runtime only and cleared on every scenario load (`StationLoopCancel.ResetForLoad`), so the
+  first reading after a load seeds it without a message. While stopped, the Missions tab's
+  summary hover carries the standing reason in place of the generic "Not aligned" explanation:
+  the stop message's words for "the mission" (the hover sits on its row), with the miss of a
+  station moved off its orbit, e.g. "Loop stopped: <station> was moved off the orbit the
+  mission docked with (it now passes 1.2 km away). Put it back on that orbit to resume."
+- **Logs** (`[MissionPeriodicity]`): `Station loop seeded:` on the first reading of a mission
+  after a load, `Station loop cancelled:` / `Station loop still cancelled, reading changed:` /
+  `Station loop resumed:` once per change, with the class, miss, limit, reason and the speed
+  difference (`speedDelta=` / `speedLimit=` / `speedFrom=`, appended) and the lock state
+  last (`lock=<State>`, also the whole reading when no live read ran), rate-limited
+  over the same 10 s with the mission and the new state in the key (the Missions window rebuilds
+  every frame, so a loaded station at the limit would otherwise log every frame; a real change
+  still prints at once), and `Station loop screen message:` / `... suppressed` for the message.
+
+### 5.9 A supply route to a station off its orbit (step 7)
+
+A supply route's backing mission (`RouteBackingMission.BuildMission`, id `<route>-backing`)
+gets the same station lock as a mission (5.5, dock-sourced or relative-section sourced), and
+the same reading: `StationLoopCancel.Observe` keeps, for a backing id, the verdict the cancel
+would have reached (not matched, class, miss in 100 m, station pid / guid / name; a meeting on
+the ground is never not matched) in a runtime map, cleared on every load. The backing mission
+is NOT cancelled: its unit is the route's delivery clock, and the clock has to consume every
+dock crossing while the station is away as a held run. A dropped unit would leave those
+crossings unconsumed, and the first unit after the resume would fire a delivery for an owed
+crossing with no ghost; the route's countdown and its hold reason need the unit too.
+
+The Logistics module reads the reading (`Logistics/RouteStationOrbitGate.cs`, Logistics ->
+Missions, never the reverse) and does no orbit math. When the reading says not matched and its
+station is one of the route's orbital stops (same pid with a guid that does not conclusively
+differ, links allowed, or the same identity through a link row), the per-crossing eligibility
+check answers the existing `EndpointLost` kind with the detail
+`stop-<i>-endpoint-station-off-orbit:<Class>`, with `:speed` appended for a Moved by the speed
+check alone: no dispatch, no debit, no delivery, one `RouteHeld` row per hold episode and
+reason (the cause, never the miss, so a station drifting further writes nothing new), no
+`RouteEndpointLost` row and no status change. The ghost driver selector leaves the route out of
+the render union, and the Logistics Status cell names the cause from the moment the reading
+says so (owner request 2026-12-12): "station moved off its orbit" (hover: "destination station
+was moved off the orbit this route was recorded to - deliveries resume when it is back on it"),
+"station at a different speed" ("destination station now passes the docking point at a
+different speed - deliveries resume when it is back on its recorded orbit"), "station orbits
+another body", "station not in a stable orbit" and "station gone" ("destination station is gone
+- the route cannot deliver without it"); a detail whose cause does not parse (another build's
+word) keeps the generic "station off its recorded orbit". The route also posts one screen
+message at its transition into the hold and one out of it, the loop's discipline per route id
+(`StationLoopCancel.ObserveRouteHold`, called by the route tick right after the unit resolves
+through `RouteStationOrbitGate.ObserveHold`, which alone knows whether the station is one of
+the route's stops): "Supply route <route> paused: <station> was moved off the orbit the route
+was recorded to. Put it back to resume deliveries." (the other causes as in the hold clause,
+with ". Put it back on its recorded orbit to resume deliveries.", Gone with ". The route cannot
+deliver without it.") and "Supply route <route> resumed: <station> is back on its recorded
+orbit.". The first tick after a load, or after the route stopped running (paused, broken), seeds
+without a message (`ForgetRouteHold`); a route never held never posts; a change of cause while
+held posts nothing. Logs: `Station route hold seeded:`, `Station route hold screen message:` /
+`... suppressed`, `Station route hold reading changed:`, `Station route hold memory dropped:`. The route runs again at the first crossing after the station matches (Q2). The route clock
+resolves its unit, and so re-reads the station, before it checks a crossing, so the check reads
+a current verdict; the selector reads the last build's verdict, so right after a load the ghost
+can show for the one frame before the first build. Timing is unchanged by step 7: the lock of
+5.5 already applies to a backing mission. A route that STARTS docked at an orbital station (a
+Stop start, or an older mid-tree docked origin; owner ruling 2026-12-12) is held the same way for
+that start station: the backing mission's build also reads it at the route's recorded undock
+(`StationOriginLock`: the tree's Undock branch point within 1 s of `RecordedOriginUndockUT`,
+position from the docked stack, velocity from the station piece after the undock, else the
+stack), kept apart from the destination reading, and the gate answers detail
+`origin-endpoint-station-off-orbit:<Class>` (checked before the stops'), with the same text and
+messages naming the start station. Not covered: the route candidate list (a candidate has no
+backing mission, so no reading).
 
 ## 6. Design B Tier 2: cross-parent station (destination-orbit rendezvous)
 
@@ -420,6 +883,14 @@ so the hold is cheap and achievable every window.
 - Build-signature inputs grow (anchor orbit identity), so the signature gate keeps
   suppressing rebuild spam; the route-side resolve stays under the existing suppression
   flags.
+- The `[MissionPeriodicity] StationMeeting:` line (todo LOOPED-DOCK-LIVE-STATION) carries
+  the lock: `lock=<state> lockSource=dock|relative|- lead= tolerance= leftover=
+  noLaunchYet=` (and `lockReason=` when the lock could not hold a constraint);
+  `residualAccepted` uses the locked bias. A station-locked schedule logs
+  `station lock window:` per accepted launch and `station lock: no admissible launch`
+  while pending (both rate-limited Verbose), and the builder logs
+  `station-locked: no launch scheduled yet` (Info, `[Mission]`) when it attaches a pending
+  schedule.
 
 ## 9. Build order and phasing (D9)
 

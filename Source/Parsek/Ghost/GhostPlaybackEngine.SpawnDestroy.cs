@@ -151,7 +151,7 @@ namespace Parsek
             // post-condition state.
             bool primeRetired = PrimeLoadedGhostForPlaybackUT(index, traj, state, playbackUT);
 
-            DiagnosticsState.health.ghostReusedAcrossCycleThisSession++;
+            diagnostics.CountGhostReusedAcrossCycle();
 
             // Distinctive UTF-16 string for the DLL verification recipe.
             ParsekLog.VerboseRateLimited("Engine", $"reuse-{index}",
@@ -259,8 +259,10 @@ namespace Parsek
                 pendingSpawnLifecycle = lifecycle,
                 pendingSpawnFlags = flags,
                 spawnedAtChainSeam = ShouldMarkSpawnedAtChainSeam(flags.isChainSeamSuccessor, lifecycle),
+                spawnedAtSeatDismount = ShouldMarkSpawnedAtChainSeam(flags.isSeatDismountSuccessor, lifecycle),
                 audioPaused = ghostAudioPaused
             };
+            StampNewStateLoopTurnBack(state);
 
             if (state.spawnedAtChainSeam)
             {
@@ -269,6 +271,12 @@ namespace Parsek
                     : (state.recordingId.Length > 8 ? state.recordingId.Substring(0, 8) : state.recordingId);
                 ParsekLog.Verbose("Engine", FormattableString.Invariant(
                     $"Chain-seam spawn: vessel='{state.vesselName}' rec={shortRecId} UT={playbackUT:F2}: force-immediate-build + skip activation-settle (predecessor pose is continuous)"));
+            }
+
+            if (state.spawnedAtSeatDismount)
+            {
+                ParsekLog.Verbose("Engine", FormattableString.Invariant(
+                    $"Seat-dismount spawn: vessel='{state.vesselName}' rec={FormatRecordingIdShort(state.recordingId)} UT={playbackUT:F2}: force-immediate-build + skip activation-settle (the parent ghost drew the kerbal in his seat until its end)"));
             }
 
             string pendingSpawnRecId = state.recordingId ?? string.Empty;
@@ -436,20 +444,21 @@ namespace Parsek
         private bool TryReserveSpawnSlot(int index, string site)
         {
             spawnReserveAttemptCountForTesting++;
-            if (GhostPlaybackLogic.ShouldThrottleSpawn(frameSpawnCount, GhostPlayback.MaxSpawnsPerFrame))
+            if (GhostPlaybackLogic.ShouldThrottleSpawn(spawnBudget.Used, spawnBudget.MaxPerFrame))
             {
                 frameSpawnDeferred++;
                 ParsekLog.VerboseRateLimited("Engine", "spawn-throttle",
                     $"Spawn throttled ({site}): #{index} deferred to next frame " +
-                    $"(used {frameSpawnCount}/{GhostPlayback.MaxSpawnsPerFrame})", 1.0);
+                    $"(used {spawnBudget.Used}/{spawnBudget.MaxPerFrame})", 1.0);
                 return false;
             }
             return true;
         }
 
         /// <summary>
-        /// Destroys materials, engine/RCS particle systems, reentry FX, ghost GameObject,
-        /// and fake canopies for a single ghost playback state.
+        /// Destroys engine/RCS particle systems, dust and plume, the ghost GameObject and fake
+        /// canopies for a single ghost playback state. The materials, meshes and textures made for
+        /// the ghost go with its GameObject (<see cref="GhostAssetOwner"/>).
         /// Does NOT remove from any dictionary — caller handles collection bookkeeping.
         /// </summary>
         internal void DestroyGhostResources(GhostPlaybackState state, bool lingerParticleSystems = true)
@@ -459,16 +468,6 @@ namespace Parsek
                 GhostVisualBuilder.DestroyPendingTimelineGhostBuild(state.pendingVisualBuild);
                 state.pendingVisualBuild = null;
             }
-
-            if (state.materials != null)
-            {
-                for (int i = 0; i < state.materials.Count; i++)
-                {
-                    if (state.materials[i] != null)
-                        UnityEngine.Object.Destroy(state.materials[i]);
-                }
-            }
-            GhostVisualBuilder.DestroyFairingShellMeshes(state.fairingInfos);
 
             // Detach active engine/RCS particle systems so smoke trails linger (#107).
             // Stopped systems with no live particles are destroyed immediately.
@@ -510,21 +509,36 @@ namespace Parsek
             if (audioStopped > 0)
                 ParsekLog.Verbose("GhostAudio", $"Cleanup: stopped {audioStopped} audio source(s) for '{state.vesselName}'");
 
-            DestroyReentryFxResources(state.reentryFxInfo);
-            // S3: the dust system's GameObject is a child of the ghost and goes with it, but the
-            // material and the generated texture are Parsek-created assets that Unity does NOT
-            // collect with the hierarchy — the same reason DestroyReentryFxResources exists.
             GhostVisualBuilder.DestroyLaunchDust(state.launchDustInfo);
             state.launchDustInfo = null;
-            // S4: the EVA jetpack puff owns a Material and a generated Texture2D on exactly the
-            // same terms, so it needs the same explicit release.
             GhostVisualBuilder.DestroyEvaJetpackPlume(state.evaJetpackPlumeInfo);
             state.evaJetpackPlumeInfo = null;
 
             if (state.ghost != null)
+            {
+                RaiseGhostObjectDestroying(state);
                 UnityEngine.Object.Destroy(state.ghost);
+            }
 
             GhostPlaybackLogic.DestroyAllFakeCanopies(state);
+        }
+
+        /// <summary>The camera's last chance before a ghost object goes (see OnGhostObjectDestroying).</summary>
+        private void RaiseGhostObjectDestroying(GhostPlaybackState state)
+        {
+            var handler = OnGhostObjectDestroying;
+            if (handler == null)
+                return;
+            try
+            {
+                handler(state);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited("Engine", "ghost-object-destroying-hook",
+                    $"Ghost object destroying hook threw for cycle={state.loopCycleIndex} " +
+                    $"({ex.GetType().Name}: {ex.Message}); the destroy goes on", 5.0);
+            }
         }
 
         private void DestroyGhostResourcesWithMetrics(GhostPlaybackState state, bool lingerParticleSystems = true)
@@ -555,22 +569,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Destroys reentry FX resources (cloned materials, generated texture, emission mesh).
-        /// </summary>
-        internal void DestroyReentryFxResources(ReentryFxInfo info)
-        {
-            if (info == null) return;
-            if (info.allClonedMaterials != null)
-                for (int i = 0; i < info.allClonedMaterials.Count; i++)
-                    if (info.allClonedMaterials[i] != null)
-                        UnityEngine.Object.Destroy(info.allClonedMaterials[i]);
-            if (info.generatedTexture != null)
-                UnityEngine.Object.Destroy(info.generatedTexture);
-            if (info.combinedEmissionMesh != null)
-                UnityEngine.Object.Destroy(info.combinedEmissionMesh);
-        }
-
-        /// <summary>
         /// The name DestroyGhost logs: the state's stamped vessel name wins, then the
         /// trajectory's, then "Unknown".
         /// </summary>
@@ -584,7 +582,8 @@ namespace Parsek
         /// removes it from ghostStates and loopPhaseOffsets.
         /// </summary>
         internal void DestroyGhost(int index, IPlaybackTrajectory traj = null,
-            TrajectoryPlaybackFlags flags = default, string reason = null)
+            TrajectoryPlaybackFlags flags = default, string reason = null,
+            LoopGhostHide loopHide = LoopGhostHide.None)
         {
             frameDestroyCount++;
 
@@ -595,6 +594,8 @@ namespace Parsek
             string name = ResolveDestroyedGhostName(state, traj);
             ParsekLog.VerboseRateLimited("Engine", $"destroy-{index}",
                 $"Ghost #{index} \"{name}\" destroyed ({reason ?? "unknown"})", 1.0);
+            if (state.ghost != null)
+                GhostAudioCensus.Request("ghost-destroy:'" + name + "'", state.ghost);
 
             // Mesh DISAPPEAR EVENT (map-render-event-logging): mirror the map's GhostDestroyed.
             EmitMeshLifecycleTrace("MeshDestroyed", index, traj, state, reason);
@@ -602,12 +603,13 @@ namespace Parsek
             // Capture ghost root name before the GO is destroyed so we can clear the
             // per-ghost "AudioClip not found" dedupe set (#421). A fresh spawn of this
             // index can then warn once more if the clip is still missing.
-            string ghostRootName = state?.ghost != null ? state.ghost.name : null;
+            string ghostRootName = state?.ghost != null && DestroyGhostResourcesOverrideForTesting == null
+                ? state.ghost.name : null;
 
             // Fire before destroy so subscribers can read state
             OnGhostDestroyed?.Invoke(new GhostLifecycleEvent
             {
-                Index = index, Trajectory = traj, State = state, Flags = flags
+                Index = index, Trajectory = traj, State = state, Flags = flags, LoopHide = loopHide
             });
 
             DestroyGhostResourcesWithMetrics(state);
@@ -625,7 +627,7 @@ namespace Parsek
             // the same index reopens its own bridge.
             chainBridgeOpenedUT.Remove(index);
             GhostVisualBuilder.ClearMissingAudioClipWarnings(ghostRootName);
-            DiagnosticsState.health.ghostDestroysThisSession++;
+            diagnostics.CountGhostDestroy();
         }
 
         /// <summary>
@@ -739,34 +741,90 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: is <paramref name="index"/> a linked old tip in this frame's flags (split rule v4,
+        /// design-split-rule-v4.md 5.4)? Its end is a chain seam, so no path of the frame (the past
+        /// end, a loop cycle, an expiring copy, an early debris end) plays an ending from the
+        /// terminal it keeps as commit evidence. False outside the frame (no flags).
+        /// </summary>
+        internal static bool IsLinkedOldTipEndThisFrame(TrajectoryPlaybackFlags[] flags, int index)
+        {
+            return flags != null && index >= 0 && index < flags.Length && flags[index].endIsLinkedOldTip;
+        }
+
+        /// <summary>
         /// Checks whether the recording ended with destruction and spawns an explosion FX if so.
         /// Takes warpRate as parameter (engine does not read KSP globals directly).
         /// </summary>
         internal void TriggerExplosionIfDestroyed(GhostPlaybackState state, IPlaybackTrajectory traj,
-            int recIdx, float warpRate)
+            int recIdx, float warpRate, bool isWatched = false)
         {
             if (state == null)
             {
                 ParsekLog.Verbose("Engine", $"TriggerExplosionIfDestroyed: ghost #{recIdx} — skipped (state is null)");
                 return;
             }
+            if (IsLinkedOldTipEndThisFrame(frameFlags, recIdx))
+            {
+                ParsekLog.VerboseRateLimited("Engine", $"linked-old-tip-explosion-{recIdx}",
+                    $"Ending effects skipped for ghost #{recIdx} \"{traj?.VesselName}\": linked old tip " +
+                    $"(terminal={traj?.TerminalStateValue?.ToString() ?? "none"} kept as commit evidence; the chain goes on)");
+                return;
+            }
+            if (!state.explosionFired && state.ghost != null && GhostPlaybackLogic.IsQuietDestroyedEnd(traj))
+            {
+                state.explosionFired = true;
+                GhostPlaybackLogic.HideAllGhostParts(state);
+                ParsekLog.VerboseRateLimited("Engine", $"quiet-end-{recIdx}",
+                    $"Quiet end for ghost #{recIdx} \"{traj.VesselName}\": stock deleted it under its chutes; " +
+                    "the ghost came down and ends with no explosion");
+                return;
+            }
             if (!GhostPlaybackLogic.ShouldTriggerExplosion(state.explosionFired, traj.TerminalStateValue,
                     state.ghost != null, traj.VesselName, recIdx))
                 return;
 
-            if (GhostPlaybackLogic.ShouldSuppressVisualFx(warpRate))
+            double viewDistance = GhostPlaybackLogic.ResolveExplosionViewDistance(state);
+            if (!GhostPlaybackLogic.ShouldPlayExplosionFx(
+                    warpRate, isWatched, viewDistance, GhostPlaybackLogic.ExplosionInViewMaxMeters))
             {
                 state.explosionFired = true;
                 GhostPlaybackLogic.HideAllGhostParts(state);
                 ParsekLog.VerboseRateLimited("Engine", $"explosion-suppress-{recIdx}",
-                    $"Explosion suppressed for ghost #{recIdx} \"{traj.VesselName}\": " +
-                    $"warp rate {warpRate.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}x > " +
-                    $"{WarpThresholds.FxSuppress}x");
+                    $"Explosion skipped for ghost #{recIdx} \"{traj.VesselName}\": out of view at warp " +
+                    $"{warpRate.ToString("F1", CultureInfo.InvariantCulture)}x > {WarpThresholds.FxSuppress}x " +
+                    $"(viewDist={RenderingZoneManager.FormatDistanceForLog(viewDistance)} " +
+                    $"max={GhostPlaybackLogic.ExplosionInViewMaxMeters.ToString("F0", CultureInfo.InvariantCulture)}m); ghost just ends");
                 return;
+            }
+            if (GhostPlaybackLogic.ShouldSuppressVisualFx(warpRate))
+            {
+                ParsekLog.VerboseRateLimited("Engine", $"explosion-warp-in-view-{recIdx}",
+                    $"Explosion plays at warp {warpRate.ToString("F1", CultureInfo.InvariantCulture)}x " +
+                    $"for ghost #{recIdx} \"{traj.VesselName}\": in view " +
+                    $"(watched={isWatched} viewDist={RenderingZoneManager.FormatDistanceForLog(viewDistance)})");
             }
 
             state.explosionFired = true;
+            PlayDestroyedExplosion(state, traj, recIdx);
+        }
 
+        /// <summary>
+        /// The FXMonger power of a Destroyed ending's single blast when no ghost part resolves
+        /// (<see cref="GhostPlaybackLogic.TryPlayVesselEndBlasts"/> plays stock's per-part blasts
+        /// otherwise): the ghost's length over <see cref="GhostAudioPresets.VesselLengthPowerDivisor"/>,
+        /// clamped to [0, 1]. Pure, read by <see cref="PlayDestroyedExplosion"/> and by the part
+        /// parity burst cases.
+        /// </summary>
+        internal static double TerminalExplosionPower(float vesselLength)
+        {
+            return Mathf.Clamp01(vesselLength / GhostAudioPresets.VesselLengthPowerDivisor);
+        }
+
+        // Not inlined: it holds the Unity calls TriggerExplosionIfDestroyed must compile without (a
+        // copy with no mesh reaches it on a headless host).
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void PlayDestroyedExplosion(GhostPlaybackState state, IPlaybackTrajectory traj, int recIdx)
+        {
             Vector3 worldPos = state.ghost.transform.position;
             if (positioner != null
                 && !positioner.TryResolveExplosionAnchorPosition(recIdx, traj, state, out worldPos))
@@ -780,15 +838,27 @@ namespace Parsek
             float vesselLength = state.reentryFxInfo != null
                 ? state.reentryFxInfo.vesselLength
                 : GhostVisualBuilder.ComputeGhostLength(state.ghost);
-            double power = Mathf.Clamp01(vesselLength / GhostAudioPresets.VesselLengthPowerDivisor);
+
+            // Stock's crash: one Part.explode per part still on the ghost, merged by FXMonger.
+            if (GhostPlaybackLogic.TryPlayVesselEndBlasts(state, GhostVisualBuilder.GetGhostSnapshot(traj),
+                    vesselLength, state.audioPaused, $"ghost #{recIdx} \"{traj.VesselName}\""))
+            {
+                GhostPlaybackLogic.HideAllGhostParts(state);
+                ParsekLog.VerboseRateLimited("Engine", "parts-hidden-explosion",
+                    $"Ghost #{recIdx} parts hidden after explosion");
+                return;
+            }
+
+            // No part resolved: one blast sized by the ghost's length.
+            double power = TerminalExplosionPower(vesselLength);
 
             if (state.audioPaused)
             {
                 ParsekLog.VerboseRateLimited("ExplosionFx", $"stock-explode-paused-{recIdx}",
                     $"Stock explosion audio suppressed for ghost #{recIdx} \"{traj.VesselName}\" " +
-                    "because the pause menu is open; spawning custom visual FX only",
+                    "because the pause menu is open; spawning a silent copy of the stock explosion",
                     10.0);
-                GhostVisualBuilder.SpawnExplosionFx(worldPos, vesselLength);
+                GhostVisualBuilder.SpawnFallbackExplosionFx(worldPos, power, vesselLength);
             }
             else
             {
@@ -860,12 +930,14 @@ namespace Parsek
             loopFirstRunSpawnFired.Clear();
             earlyDestroyedDebrisCompleted.Clear();
             seamMarkerRuntime.Reset();
+            ResetStationApproachRuntime();
             chainBridgeOpenedUT.Clear();
             // Chain-loop unit state is per-frame (rebuilt from host detection on the next
             // SetLoopUnits), but drop the cached transition log state so a re-spawned unit logs
             // its first handoff fresh rather than against a stale prior-session selection.
             currentLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
             lastUnitSelection.Clear();
+            unitLineEndHolds.Clear();
 
             // Drop cached structural-event UT lists and per-ghost trace
             // cursors so a re-spawned ghost computes its first delta
@@ -905,6 +977,7 @@ namespace Parsek
             // Owner indices shift; the unit set + transition log are rebuilt next frame
             // from host detection, so clear the stale transition-log keys here.
             lastUnitSelection.Clear();
+            unitLineEndHolds.Clear();
             if (insert)
             {
                 IndexShift.DictAfterInsert(ghostStates, pivot);

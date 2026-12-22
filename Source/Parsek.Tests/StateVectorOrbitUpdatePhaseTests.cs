@@ -129,6 +129,50 @@ namespace Parsek.Tests
                 && l.Contains("branch=Relative") && l.Contains("reason=anchor-not-found"));
         }
 
+        // catches (todo GHOSTMAP-CHECKPOINT-STATEVECTOR-WARN-FLOOD): the designed OrbitalCheckpoint
+        // refusal written as a Warn on every frame (2585 lines in one rewatch).
+        [UnityEntryFact]
+        public void Skip_OrbitalCheckpointRefusal_IsInfo_AndRateLimited()
+        {
+            ParsekLog.ClockOverrideForTesting = () => 100.0;
+            var frame = new GhostMapPresence.StateVectorWorldFrame
+            {
+                Resolved = false, Branch = "orbital-checkpoint", FailureReason = "state-vector-from-orbital-checkpoint",
+            };
+            for (int i = 0; i < 5; i++)
+                GhostMapPresence.LogStateVectorUpdateSkip(0, Rec("c0"), Pt(500), 500.0, Ghost(9104), frame);
+
+            Assert.Single(logLines, l => l.Contains("update-state-vector-skip: rec=c0"));
+            Assert.Contains(logLines, l => l.Contains("[INFO][GhostMap] update-state-vector-skip: rec=c0")
+                && l.Contains("reason=state-vector-from-orbital-checkpoint"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+        }
+
+        // catches: a changed reason held back by the earlier reason's rate limit, or another
+        // recording's line swallowed by this one's.
+        [UnityEntryFact]
+        public void Skip_ChangedReasonOrRecording_StillPrintsAtOnce()
+        {
+            ParsekLog.ClockOverrideForTesting = () => 100.0;
+            var checkpoint = new GhostMapPresence.StateVectorWorldFrame
+            {
+                Resolved = false, Branch = "orbital-checkpoint", FailureReason = "state-vector-from-orbital-checkpoint",
+            };
+            var anchor = new GhostMapPresence.StateVectorWorldFrame
+            {
+                Resolved = false, Branch = "relative", FailureReason = "anchor-not-found", AnchorPid = 42u,
+            };
+            GhostMapPresence.LogStateVectorUpdateSkip(0, Rec("c1"), Pt(500), 500.0, Ghost(9105), checkpoint);
+            GhostMapPresence.LogStateVectorUpdateSkip(0, Rec("c1"), Pt(500), 500.0, Ghost(9105), anchor);
+            GhostMapPresence.LogStateVectorUpdateSkip(0, Rec("c1"), Pt(500), 500.0, Ghost(9105), anchor);
+            GhostMapPresence.LogStateVectorUpdateSkip(1, Rec("c2"), Pt(500), 500.0, Ghost(9106), checkpoint);
+
+            Assert.Single(logLines, l => l.Contains("[INFO][GhostMap] update-state-vector-skip: rec=c1"));
+            Assert.Single(logLines, l => l.Contains("[WARN][GhostMap] update-state-vector-skip: rec=c1")
+                && l.Contains("reason=anchor-not-found"));
+            Assert.Single(logLines, l => l.Contains("update-state-vector-skip: rec=c2"));
+        }
+
         [UnityEntryFact]
         public void Skip_NullFailureReason_PrintsNull()
         {
@@ -217,6 +261,24 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("update-state-vector-soi-change: rec=o2") && l.Contains("body=Mun"));
         }
 
+        // catches (todo STATE-VECTOR-SOI-INFO-REPEATS-ON-REFUSAL): a seed refused on a new body
+        // leaves the body unapplied, so every lifecycle tick re-reads the same change; the Info
+        // line printed once per tick. One line per ghost and body; another body prints at once.
+        [UnityEntryFact]
+        public void SoiChange_RepeatedWhileUnapplied_LogsOncePerGhostAndBody()
+        {
+            var ghost = Ghost(9110);
+            for (int tick = 0; tick < 5; tick++)
+                Assert.True(GhostMapPresence.ResolveStateVectorSoiChange(
+                    4, Rec("o3"), 500.0 + tick, ghost, Body("Mun"), Frame("absolute"), null));
+
+            Assert.Single(logLines, l => l.Contains("update-state-vector-soi-change: rec=o3") && l.Contains("body=Mun"));
+
+            Assert.True(GhostMapPresence.ResolveStateVectorSoiChange(
+                4, Rec("o3"), 510.0, ghost, Kerbin(), Frame("absolute"), null));
+            Assert.Single(logLines, l => l.Contains("update-state-vector-soi-change: rec=o3") && l.Contains("body=Kerbin"));
+        }
+
         // ---------------------------------------------------------------- gap glide
 
         [UnityEntryFact]
@@ -274,6 +336,40 @@ namespace Parsek.Tests
 
             Assert.False(fired);
             Assert.Equal(OrbitReseed.GapGlidePairPointNotFound, decline);
+        }
+
+        [UnityEntryFact]
+        public void GapGlide_SingleSampleInItsSection_IsADesignedDecline_LoggedAtInfo()
+        {
+            // The glide sample (UT 900) is alone in its section, so no same-section pair exists:
+            // a designed data shape (todo LOG-NOISE-PLAYTEST-1205), not a Warn.
+            OrbitSeedResolver.RotationPeriodForTesting = b => 21549.425;
+            bool fired = false;
+            string decline = null;
+            double lon = double.NaN;
+            Recording rec = StateVectorOrbitUpdateCharacterizationTests.Rec("g3",
+                StateVectorOrbitUpdateCharacterizationTests.Section(ReferenceFrame.Absolute, 0, 500),
+                StateVectorOrbitUpdateCharacterizationTests.Section(ReferenceFrame.Absolute, 500, 1000));
+
+            GhostMapPresence.SeedStateVectorGapGlideInertial(
+                6, rec, Pt(900), 0.0, Ghost(9114, withDriver: true), Kerbin(),
+                ref fired, ref decline, ref lon);
+
+            Assert.False(fired);
+            Assert.Equal(OrbitReseed.GapGlidePairSingleSample, decline);
+            Assert.Contains(logLines, l => l.Contains("[INFO][GhostMap] Gap-glide inertial seed declined for ghost pid=9114")
+                && l.Contains("reason=" + OrbitReseed.GapGlidePairSingleSample));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]") && l.Contains("pid=9114"));
+        }
+
+        [Theory]
+        [InlineData(OrbitReseed.GapGlidePairSingleSample, true)]
+        [InlineData(OrbitReseed.GapGlidePairPointNotFound, false)]
+        [InlineData("historical-rotation-unavailable", false)]
+        [InlineData(null, false)]
+        public void IsDesignedGapGlideInertialDecline_OnlyTheSingleSampleShape(string reason, bool designed)
+        {
+            Assert.Equal(designed, GhostMapPresence.IsDesignedGapGlideInertialDecline(reason));
         }
 
         // ---------------------------------------------------------------- stale segment drive
@@ -353,6 +449,119 @@ namespace Parsek.Tests
 
             Assert.Equal(500.0, vessel.orbitDriver.orbit.epoch);
             Assert.Contains(logLines, l => l.Contains("FromWorldPosAndRecordedVelocity: body=Kerbin ut=500.00"));
+        }
+
+        // catches (review of 163ffd584, s8): the live orbit shape the stay read compares read off
+        // (the stock not-live frames then misjudged), or read for another pid's vessel.
+        [UnityEntryFact]
+        public void GhostMapOrbitShape_IsTheMapVesselsLiveOrbit()
+        {
+            var vessel = Ghost(9137, withDriver: true);
+            GhostMapPresence.TrackRecordingGhostVesselForTesting(5, vessel);
+            Assert.True(GhostMapPresence.TryGetGhostMapOrbitShape(5, 9137u, out double sma, out double ecc));
+            Assert.Equal(700000.0, sma);
+            Assert.Equal(0.01, ecc);
+            Assert.False(GhostMapPresence.TryGetGhostMapOrbitShape(5, 9138u, out sma, out ecc));
+            Assert.True(double.IsNaN(sma) && double.IsNaN(ecc));
+            Assert.False(GhostMapPresence.TryGetGhostMapOrbitShape(6, 9137u, out _, out _));
+            Assert.False(GhostMapPresence.TryGetGhostMapOrbitShape(5, 0u, out _, out _));
+        }
+
+        [UnityEntryFact]
+        public void Reseed_ZeroSeedVelocity_KeepsTheOrbitTheGhostHas()
+        {
+            var vessel = Ghost(9135, withDriver: true);
+            Orbit before = vessel.orbitDriver.orbit;
+
+            GhostMapPresence.ReseedStateVectorOrbitBodyFixed(
+                3, Rec("r0"), Pt(500), 500.0, vessel, Kerbin(), Frame("absolute"),
+                new Vector3d(700000.0, 0.0, 0.0), 250.0, Vector3d.zero);
+
+            Assert.Same(before, vessel.orbitDriver.orbit);
+            Assert.Equal(700000.0, vessel.orbitDriver.orbit.semiMajorAxis);
+            Assert.Equal(500.0, vessel.orbitDriver.orbit.epoch);
+            Assert.DoesNotContain(logLines, l => l.Contains("FromWorldPosAndRecordedVelocity"));
+        }
+
+        [UnityEntryFact]
+        public void RefuseDegenerateSeed_LogsOneRateLimitedLinePerRecordingAndReason()
+        {
+            var kerbin = Kerbin();
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.True(GhostMapPresence.RefuseDegenerateStateVectorSeed(
+                    "update", 4, Rec("z0"), Pt(2596.42), 2596.42, 9136u, kerbin, "absolute",
+                    new Vector3d(700000.0, 0.0, 0.0), Vector3d.zero));
+            }
+            Assert.Single(logLines, l => l.Contains("[WARN][GhostMap] update-state-vector-refused: rec=z0 idx=4"));
+            Assert.Contains(logLines, l => l.Contains("update-state-vector-refused")
+                && l.Contains("reason=velocity-zero seedSpeed=0.000 recordedUT=2596.42 keptOrbit=true"));
+
+            Assert.True(GhostMapPresence.RefuseDegenerateStateVectorSeed(
+                "create", 4, Rec("z0"), Pt(2596.42), 2596.42, 0u, kerbin, "absolute",
+                new Vector3d(700000.0, 0.0, 0.0), new Vector3d(1500.0, 0.0, 0.0)));
+            Assert.Contains(logLines, l => l.Contains("create-state-vector-refused: rec=z0")
+                && l.Contains("reason=velocity-radial") && l.Contains("retryLater=true"));
+
+            Assert.False(GhostMapPresence.RefuseDegenerateStateVectorSeed(
+                "update", 4, Rec("z1"), Pt(500), 500.0, 9136u, kerbin, "absolute",
+                new Vector3d(700000.0, 0.0, 0.0), new Vector3d(0.0, 2200.0, 0.0)));
+            Assert.DoesNotContain(logLines, l => l.Contains("rec=z1"));
+        }
+
+        /// <summary>A zero recorded velocity on an Absolute point: the update refuses before the
+        /// segment-drive clear, so it returns false having changed no drive store, no orbit and
+        /// no applied body (a reseed past the refusal would clear the drive stores first).</summary>
+        [UnityEntryFact]
+        public void UpdateRefusal_ReturnsBeforeTheDriveClearAndTheReseed()
+        {
+            CelestialBody kerbin = Kerbin();
+            GhostMapVessels.FindBodyByNameForTesting = name => kerbin;
+            Vessel ghost = StateVectorOrbitUpdateCharacterizationTests.SvGhost(0, 9140u);
+            Orbit before = ghost.orbitDriver.orbit;
+            GhostMapPresence.ghostOrbitBounds[9140u] = (400.0, 600.0);
+            GhostMapPresence.ghostBodyFrameOrbitBounds[9140u] = (400.0, 600.0);
+            GhostMapPresence.ghostOrbitLoopShiftedPids.Add(9140u);
+            GhostMapPresence.ghostOrbitEpochShift[9140u] = 2000.0;
+            Recording rec = StateVectorOrbitUpdateCharacterizationTests.Rec("r0",
+                StateVectorOrbitUpdateCharacterizationTests.Section(ReferenceFrame.Absolute, 100, 900));
+
+            bool result = GhostMapPresence.UpdateGhostOrbitFromStateVectors(
+                0, rec, StateVectorOrbitUpdateCharacterizationTests.Pt(500, speed: 0f), 500.0,
+                loopEpochShiftSeconds: 2000.0);
+
+            Assert.False(result);
+            Assert.Contains(logLines, l => l.Contains("[WARN][GhostMap] update-state-vector-refused: rec=r0 idx=0")
+                && l.Contains("reason=velocity-zero") && l.Contains("keptOrbit=true"));
+            Assert.DoesNotContain(logLines, l => l.Contains("cleared stale segment-drive state"));
+            Assert.DoesNotContain(logLines, l => l.Contains("FromWorldPosAndRecordedVelocity"));
+            Assert.Same(before, ghost.orbitDriver.orbit);
+            Assert.Equal((400.0, 600.0), GhostMapPresence.ghostOrbitBounds[9140u]);
+            Assert.True(GhostMapPresence.ghostBodyFrameOrbitBounds.ContainsKey(9140u));
+            Assert.Contains(9140u, GhostMapPresence.ghostOrbitLoopShiftedPids);
+            Assert.Equal(2000.0, GhostMapPresence.ghostOrbitEpochShift[9140u]);
+            Assert.False(GhostMapPresence.ghostLastAppliedOrbitBody.ContainsKey(9140u));
+        }
+
+        /// <summary>The same seed on the create path: no ghost is built, nothing is registered at
+        /// the index, and <c>retryLater</c> is true so the caller keeps its pending entry.</summary>
+        [UnityEntryFact]
+        public void CreateRefusal_ReturnsNullWithRetryLater()
+        {
+            CelestialBody kerbin = Kerbin();
+            GhostMapVessels.FindBodyByNameForTesting = name => kerbin;
+            Recording rec = StateVectorOrbitUpdateCharacterizationTests.Rec("c0",
+                StateVectorOrbitUpdateCharacterizationTests.Section(ReferenceFrame.Absolute, 100, 900));
+
+            Vessel created = GhostMapPresence.CreateGhostVesselFromStateVectors(
+                3, rec, StateVectorOrbitUpdateCharacterizationTests.Pt(500, speed: 0f), 500.0,
+                out bool retryLater);
+
+            Assert.Null(created);
+            Assert.True(retryLater);
+            Assert.False(StateVectorOrbitUpdateCharacterizationTests.GhostsByIndex.ContainsKey(3));
+            Assert.Contains(logLines, l => l.Contains("[WARN][GhostMap] create-state-vector-refused: rec=c0 idx=3")
+                && l.Contains("reason=velocity-zero") && l.Contains("retryLater=true"));
         }
 
         // ---------------------------------------------------------------- renderer + applied body

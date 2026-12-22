@@ -52,6 +52,22 @@ namespace Parsek
 
         /// <summary>Text after <c>midx=N</c> on an animate-heat event line.</summary>
         internal abstract string AnimateHeatEventSuffix(float normalizedHeat, string sourceField);
+
+        /// <summary>
+        /// The ownership guard of a cached-module poll (<see cref="PartStatePoller.PollRobotics"/>):
+        /// true when the entry is live and its part is still on <paramref name="recordedVessel"/>
+        /// (a live instance comparison, the rule of <c>FlightRecorder.DecideCachedModulePoll</c>).
+        /// The active recorder overrides it with its own guard, which logs a dropped foreign
+        /// module once per key; the default skips silently. It does not call the recorder, so
+        /// the sink stays out of the recorder's type knot.
+        /// </summary>
+        internal virtual bool ShouldPollCachedModule(
+            Part part, PartModule module, Vessel recordedVessel, ulong key, string family)
+        {
+            if (part == null || module == null) return false;
+            Vessel partVessel = part.vessel;
+            return partVessel != null && ReferenceEquals(partVessel, recordedVessel);
+        }
     }
 
     /// <summary>
@@ -88,6 +104,79 @@ namespace Parsek
                     sink.Events.Add(evt.Value);
                     ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
                         $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// The first module of <paramref name="p"/> whose <c>moduleName</c> is RealChute's
+        /// <c>RealChuteModule</c>, or null. Matched by name: Parsek does not reference RealChute,
+        /// and a stock install has no such module, so this is a string compare per module.
+        /// </summary>
+        internal static PartModule FindRealChuteModule(Part p)
+        {
+            if (p == null || p.Modules == null) return null;
+            for (int m = 0; m < p.Modules.Count; m++)
+            {
+                PartModule module = p.Modules[m];
+                if (module != null && string.Equals(module.moduleName,
+                        ParachuteProtoModuleRead.RealChuteModuleName, StringComparison.Ordinal))
+                    return module;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The RealChute twin of <see cref="PollParachutes"/>: every canopy of every
+        /// <c>RealChuteModule</c> on the vessel, read by reflection
+        /// (<see cref="RealChuteLiveRead.TryReadCanopyStates"/>), runs the stock transition table
+        /// against the per-canopy map (<see cref="FlightRecorder.CheckRealChuteCanopyTransition"/>),
+        /// so each canopy of a two-canopy part opens, cuts and repacks on its own event. A module
+        /// whose canopies cannot be read is skipped with a rate-limited Warn. A stock install
+        /// carries no RealChuteModule, so this appends nothing there.
+        /// </summary>
+        internal static void PollRealChuteCanopies(Vessel v, Dictionary<ulong, int> canopyStates,
+            double ut, PartPollSink sink)
+        {
+            if (v == null || v.parts == null || canopyStates == null) return;
+
+            List<string> states = null;
+            for (int i = 0; i < v.parts.Count; i++)
+            {
+                Part p = v.parts[i];
+                if (p == null) continue;
+                PartModule module = FindRealChuteModule(p);
+                if (module == null) continue;
+
+                if (states == null) states = new List<string>();
+                if (!RealChuteLiveRead.TryReadCanopyStates(module, states, out string failure))
+                {
+                    ParsekLog.WarnRateLimited(sink.Tag, "realchute-canopies-unreadable-" + failure,
+                        $"RealChute canopies unreadable on '{p.partInfo?.name ?? "unknown"}' " +
+                        $"pid={p.persistentId}: {failure} (RealChute version with another shape?); " +
+                        "its canopies are not recorded", 60.0);
+                    continue;
+                }
+
+                string partName = p.partInfo?.name ?? "unknown";
+                for (int c = 0; c < states.Count; c++)
+                {
+                    int state = FlightRecorder.ClassifyRealChuteCanopyState(states[c]);
+                    if (state == FlightRecorder.ParachuteStateUnknown)
+                    {
+                        ParsekLog.WarnRateLimited(sink.Tag, "realchute-canopy-state-unknown",
+                            $"RealChute canopy state '{states[c] ?? "<unreadable>"}' not known on " +
+                            $"'{partName}' pid={p.persistentId} canopy={c}; canopy left as it was", 60.0);
+                        continue;
+                    }
+                    var evt = FlightRecorder.CheckRealChuteCanopyTransition(
+                        p.persistentId, c, partName, state, canopyStates, ut);
+                    if (evt.HasValue)
+                    {
+                        sink.Events.Add(evt.Value);
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                            $"pid={evt.Value.partPersistentId} canopy={c} (RealChute){sink.EventSuffix()}");
+                    }
                 }
             }
         }
@@ -145,6 +234,8 @@ namespace Parsek
 
                 bool hasJettisonModule = false;
                 bool isJettisoned = false;
+                JettisonCarrierState carriedOffState = JettisonCarrierState.NoReference;
+                string carriedOffBy = null;
                 int jettisonModuleIndex = 0;
                 // Parts with ModulePartVariants legitimately hide non-selected transforms
                 // (e.g. Poodle DoubleBell hides Shroud2). The transform-visibility fallback
@@ -162,6 +253,23 @@ namespace Parsek
                     if (jettison.isJettisoned)
                     {
                         isJettisoned = true;
+                        break;
+                    }
+
+                    // Carried off: stock ModuleJettison.SetupJettisonState re-parents an
+                    // isFairing + decoupleEnabled shroud onto the part on its bottom node, so
+                    // the shroud leaves with that part on a decouple while isJettisoned stays
+                    // false (a checkBottomNode module refuses the decouple-driven Jettison:
+                    // "Checked bottom node and found an attached part"). The 1.25 m heat
+                    // shield's fairing is the stock case. The module's own transform reference
+                    // is read, so variant parts are covered too.
+                    JettisonCarrierState carrier = ReadJettisonCarrier(
+                        p, v, jettison, out string carrierName);
+                    if (IsJettisonCarriedOff(carrier))
+                    {
+                        isJettisoned = true;
+                        carriedOffState = carrier;
+                        carriedOffBy = carrierName;
                         break;
                     }
 
@@ -198,8 +306,102 @@ namespace Parsek
                     sink.Events.Add(evt.Value);
                     ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
                         $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
+                    if (carriedOffBy != null || carriedOffState != JettisonCarrierState.NoReference)
+                        ParsekLog.Verbose(sink.Tag, FormatJettisonCarriedOff(
+                            evt.Value.partName, evt.Value.partPersistentId, carriedOffState, carriedOffBy));
                 }
             }
+        }
+
+        /// <summary>Where a ModuleJettison's live shroud transform sits relative to its part.</summary>
+        internal enum JettisonCarrierState
+        {
+            /// <summary>The module holds no transform (no mesh matched, never set up).</summary>
+            NoReference,
+            /// <summary>The shroud is under its own part.</summary>
+            OwnPart,
+            /// <summary>Re-parented onto another part of the same vessel (still attached).</summary>
+            OtherPartSameVessel,
+            /// <summary>Under a part that is no longer on this vessel (it left on a decouple).</summary>
+            OtherVessel,
+            /// <summary>Under no part at all.</summary>
+            NoCarrier,
+            /// <summary>The referenced transform was destroyed with its carrier.</summary>
+            Destroyed,
+        }
+
+        /// <summary>
+        /// True when the shroud is no longer drawn on this vessel: it went away with the part
+        /// stock re-parented it onto, that part was destroyed, or it hangs under no part.
+        /// </summary>
+        internal static bool IsJettisonCarriedOff(JettisonCarrierState state)
+        {
+            return state == JettisonCarrierState.OtherVessel
+                || state == JettisonCarrierState.NoCarrier
+                || state == JettisonCarrierState.Destroyed;
+        }
+
+        /// <summary>
+        /// True when a jettison module's shroud is no longer drawn on its vessel: stock's own
+        /// flag, or the shroud carried off (<see cref="IsJettisonCarriedOff"/>). The poll and
+        /// the start-of-recording seed (<c>PartStateSeeder.SeedJettisons</c>) both read it, so a
+        /// fresh recording on a vessel whose shroud already left seeds it at its start instead
+        /// of emitting it on its first poll.
+        /// </summary>
+        internal static bool IsShroudGone(bool isJettisoned, JettisonCarrierState carrier)
+        {
+            return isJettisoned || IsJettisonCarriedOff(carrier);
+        }
+
+        /// <summary>
+        /// Where <paramref name="jettison"/>'s shroud sits. The null check is managed code here,
+        /// in the caller of the native-reading helper, so a module with no transform (every
+        /// headless test stub) never enters that helper: the Windows .NET host throws on entry
+        /// to a method that names a Unity internalcall.
+        /// </summary>
+        internal static JettisonCarrierState ReadJettisonCarrier(
+            Part p, Vessel v, ModuleJettison jettison, out string carrierName)
+        {
+            carrierName = null;
+            Transform jt = jettison.jettisonTransform;
+            if (ReferenceEquals(jt, null))
+                return JettisonCarrierState.NoReference;
+            return ClassifyJettisonCarrierNotInlined(p, v, jt, out carrierName);
+        }
+
+        internal static string FormatJettisonCarriedOff(
+            string partName, uint partPid, JettisonCarrierState state, string carrierName)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "Jettison shroud of '{0}' pid={1} carried off: carrier={2} carrierPart='{3}' " +
+                "(stock re-parented it onto the bottom-node part; isJettisoned stays false)",
+                partName ?? "unknown", partPid, state, carrierName ?? "(none)");
+        }
+
+        // Unity null checks, Transform.IsChildOf / GetComponent and Part.vessel reads stay out of
+        // the poll loop for the same JIT reason as the helpers above.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static JettisonCarrierState ClassifyJettisonCarrierNotInlined(
+            Part p, Vessel v, Transform jt, out string carrierName)
+        {
+            carrierName = null;
+            if (jt == null)
+                return JettisonCarrierState.Destroyed;
+            if (jt.IsChildOf(p.transform))
+                return JettisonCarrierState.OwnPart;
+            // Walked by hand: GetComponentInParent skips inactive objects, and a hidden
+            // shroud is inactive.
+            Part carrier = null;
+            for (Transform t = jt; t != null && carrier == null; t = t.parent)
+                carrier = t.GetComponent<Part>();
+            if (carrier == null)
+                return JettisonCarrierState.NoCarrier;
+            if (carrier == p)
+                return JettisonCarrierState.OwnPart;
+            carrierName = carrier.partInfo?.name ?? carrier.name;
+            return carrier.vessel == v
+                ? JettisonCarrierState.OtherPartSameVessel
+                : JettisonCarrierState.OtherVessel;
         }
 
         /// <summary>
@@ -496,12 +698,36 @@ namespace Parsek
                         isDeployed, deployedModules, ut, m);
                     if (evt.HasValue)
                     {
-                        sink.Events.Add(evt.Value);
-                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                            $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("aero-surface")}");
+                        PartEvent surfaceEvt = WithSurfaceDeployDeflection(evt.Value, module, v, sink.Tag);
+                        sink.Events.Add(surfaceEvt);
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {surfaceEvt.eventType} '{surfaceEvt.partName}' " +
+                            $"pid={surfaceEvt.partPersistentId} midx={surfaceEvt.moduleIndex}{sink.LabelSuffix("aero-surface")}");
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// A surface's DeployableExtended event carries the signed deflection stock deploys it to
+        /// (SurfaceDeployDeflection), so the ghost turns it the same way; a retract and an
+        /// unreadable module keep value 0.
+        /// </summary>
+        internal static PartEvent WithSurfaceDeployDeflection(PartEvent evt, PartModule module, Vessel v, string tag)
+        {
+            if (evt.eventType != PartEventType.DeployableExtended) return evt;
+            if (SurfaceDeployDeflection.TryRead(module, v, out float deflection, out string detail))
+            {
+                evt.value = deflection;
+                ParsekLog.Verbose(tag, string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "Surface deploy deflection: '{0}' pid={1} midx={2} deflection={3:F2}deg ({4})",
+                    evt.partName, evt.partPersistentId, evt.moduleIndex, deflection, detail));
+            }
+            else if (detail != null)
+            {
+                ParsekLog.Verbose(tag, $"Surface deploy deflection: '{evt.partName}' pid={evt.partPersistentId} " +
+                    $"midx={evt.moduleIndex} not recorded ({detail})");
+            }
+            return evt;
         }
 
         internal static void PollControlSurfaces(Vessel v, HashSet<ulong> deployedModules,
@@ -542,9 +768,10 @@ namespace Parsek
                         isDeployed, deployedModules, ut, m);
                     if (evt.HasValue)
                     {
-                        sink.Events.Add(evt.Value);
-                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
-                            $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("control-surface")}");
+                        PartEvent surfaceEvt = WithSurfaceDeployDeflection(evt.Value, module, v, sink.Tag);
+                        sink.Events.Add(surfaceEvt);
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {surfaceEvt.eventType} '{surfaceEvt.partName}' " +
+                            $"pid={surfaceEvt.partPersistentId} midx={surfaceEvt.moduleIndex}{sink.LabelSuffix("control-surface")}");
                     }
                 }
             }
@@ -785,6 +1012,157 @@ namespace Parsek
                             $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
                     }
                     break; // one deployment module per part
+                }
+            }
+        }
+
+        /// <summary>
+        /// The active recorder's light poll: ModuleLight on / off and blink edges, and on a part
+        /// with no ModuleLight the first toggleable ModuleColorChanger (cabin lights) as
+        /// LightOn / LightOff. The background recorder keeps its own ModuleLight-only loop.
+        /// <paramref name="eventBuffer"/> is the caller's scratch list for the blink edges.
+        /// </summary>
+        internal static void PollLights(Vessel v, HashSet<uint> lightsOn, HashSet<uint> blinkingLights,
+            Dictionary<uint, float> lightBlinkRates, List<PartEvent> eventBuffer, double ut,
+            PartPollSink sink)
+        {
+            if (v == null || v.parts == null) return;
+
+            for (int i = 0; i < v.parts.Count; i++)
+            {
+                Part p = v.parts[i];
+                if (p == null) continue;
+
+                bool hasModuleLight = false;
+                var light = p.FindModuleImplementing<ModuleLight>();
+                if (light != null)
+                {
+                    hasModuleLight = true;
+                    var evt = FlightRecorder.CheckLightTransition(
+                        p.persistentId, p.partInfo?.name ?? "unknown", light.isOn, lightsOn, ut);
+                    if (evt.HasValue)
+                    {
+                        sink.Events.Add(evt.Value);
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                            $"pid={evt.Value.partPersistentId}{sink.EventSuffix()}");
+                    }
+
+                    eventBuffer.Clear();
+                    FlightRecorder.CheckLightBlinkTransition(
+                        p.persistentId, p.partInfo?.name ?? "unknown",
+                        light.isBlinking, light.blinkRate,
+                        blinkingLights, lightBlinkRates, ut, eventBuffer);
+                    for (int e = 0; e < eventBuffer.Count; e++)
+                    {
+                        sink.Events.Add(eventBuffer[e]);
+                        ParsekLog.Verbose(sink.Tag, $"Part event: {eventBuffer[e].eventType} '{eventBuffer[e].partName}' " +
+                            $"pid={eventBuffer[e].partPersistentId} val={eventBuffer[e].value.ToString("F2", CultureInfo.InvariantCulture)}{sink.EventSuffix()}");
+                    }
+                }
+
+                // Also check ModuleColorChanger with toggleInFlight=true (cabin lights).
+                // Parts with both ModuleLight and ModuleColorChanger toggle together via the
+                // Light action group, so the lightsOn HashSet deduplicates via partPersistentId.
+                // For parts with ONLY ModuleColorChanger, this produces the LightOn/LightOff events.
+                if (!hasModuleLight)
+                {
+                    bool foundToggleableColorChanger = false;
+                    var modules = p.Modules;
+                    for (int mi = 0; mi < modules.Count; mi++)
+                    {
+                        var cc = modules[mi] as ModuleColorChanger;
+                        if (cc == null) continue;
+                        if (!cc.toggleInFlight) continue;
+
+                        foundToggleableColorChanger = true;
+                        var ccEvt = FlightRecorder.CheckLightTransition(
+                            p.persistentId, p.partInfo?.name ?? "unknown", cc.animState, lightsOn, ut);
+                        if (ccEvt.HasValue)
+                        {
+                            sink.Events.Add(ccEvt.Value);
+                            ParsekLog.Verbose(sink.Tag,
+                                $"ColorChanger state change: pid={p.persistentId} animState={cc.animState} " +
+                                $"event={ccEvt.Value.eventType} '{ccEvt.Value.partName}'");
+                        }
+                        break; // Only one toggleable ColorChanger per part matters
+                    }
+
+                    if (!foundToggleableColorChanger)
+                        continue;
+                }
+            }
+        }
+
+        /// <summary>
+        /// The active recorder's robotic poll over its cached robotic modules
+        /// (<see cref="FlightRecorder.CacheRoboticModules"/>): the ownership guard
+        /// (<see cref="PartPollSink.ShouldPollCachedModule"/>), the emission gate
+        /// (<see cref="FlightRecorder.ShouldEmitRoboticEvents"/>), the moving signal and position
+        /// reads, and the shared transition machine (<see cref="FlightRecorder.EvaluateRoboticPoll"/>)
+        /// at <paramref name="sampleIntervalSeconds"/>. The containers are the caller's per-vessel
+        /// robotic state. The background recorder keeps its own loop.
+        /// </summary>
+        internal static void PollRobotics(Vessel v,
+            List<(Part part, PartModule module, int moduleIndex, string moduleName)> cachedRoboticModules,
+            HashSet<ulong> activeRoboticKeys, Dictionary<ulong, float> lastRoboticPosition,
+            Dictionary<ulong, double> lastRoboticSampleUT,
+            Dictionary<ulong, FlightRecorder.RoboticMotionWindow> roboticMotionWindows,
+            HashSet<ulong> loggedRoboticModuleKeys, double sampleIntervalSeconds, double ut,
+            PartPollSink sink)
+        {
+            if (cachedRoboticModules == null) return;
+
+            for (int i = 0; i < cachedRoboticModules.Count; i++)
+            {
+                var (part, module, moduleIndex, moduleName) = cachedRoboticModules[i];
+                if (part == null || module == null) continue;
+
+                ulong key = FlightRecorder.EncodeEngineKey(part.persistentId, moduleIndex);
+                if (!sink.ShouldPollCachedModule(part, module, v, key, "robotic")) continue;
+
+                // Wheel motor spin and wheel steering deflection are derived from the ghost's own
+                // ground motion at playback, and wheel suspension travel is not recorded at all. The
+                // module stays in the cached list so moduleIndex numbering matches the ghost
+                // builder's; only the emission is skipped. See IsRoboticEmissionSkippedModuleName.
+                if (!FlightRecorder.ShouldEmitRoboticEvents(sink.Tag, moduleName, key, loggedRoboticModuleKeys,
+                        part.partInfo?.name, part.persistentId, moduleIndex, null))
+                    continue;
+
+                bool hasMovingSignal = FlightRecorder.TryGetRoboticMovingState(module, out bool movingSignal);
+                bool hasPosition = FlightRecorder.TryGetRoboticPositionValue(
+                    module, moduleName, out float positionValue, out float deadband, out string sourceField);
+
+                if (!hasPosition)
+                {
+                    if (loggedRoboticModuleKeys.Add(key))
+                    {
+                        ParsekLog.Verbose(sink.Tag, $"Robotics: unable to sample '{part.partInfo?.name}' pid={part.persistentId} " +
+                            $"midx={moduleIndex} module={moduleName}{sink.ClassificationMissDetail(module)}");
+                    }
+                    continue;
+                }
+
+                var events = FlightRecorder.EvaluateRoboticPoll(
+                    key, part.persistentId, moduleIndex,
+                    part.partInfo?.name ?? "unknown", moduleName, sourceField,
+                    hasMovingSignal, movingSignal, positionValue, deadband, ut,
+                    activeRoboticKeys, lastRoboticPosition, lastRoboticSampleUT,
+                    roboticMotionWindows, sampleIntervalSeconds,
+                    out string movingSource, out _);
+
+                if (loggedRoboticModuleKeys.Add(key))
+                {
+                    ParsekLog.Verbose(sink.Tag, FlightRecorder.FormatRoboticTrackingLine(
+                        part.partInfo?.name, part.persistentId, moduleIndex, moduleName, sourceField,
+                        deadband, movingSource, sampleIntervalSeconds, null));
+                }
+
+                for (int e = 0; e < events.Count; e++)
+                {
+                    sink.Events.Add(events[e]);
+                    ParsekLog.Verbose(sink.Tag, $"Part event: {events[e].eventType} '{events[e].partName}' " +
+                        $"pid={events[e].partPersistentId} midx={events[e].moduleIndex} " +
+                        $"val={events[e].value:F3}{sink.EventSuffix()}");
                 }
             }
         }

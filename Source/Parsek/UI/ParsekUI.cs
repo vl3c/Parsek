@@ -85,6 +85,10 @@ namespace Parsek
         // The Route History: a second instance of the log-table window, opened from a
         // supply route's Log button (its own id, rect, lock and open state).
         private IStructureLogWindow routeHistoryUI;
+        // The Mission Profile window (one instance, retargeted per mission).
+        private IMissionProfileWindow missionProfileUI;
+        // The Route Trim window (a route's Trim... and a candidate's Create route).
+        private IRouteTrimWindow routeTrimUI;
 
         // Logistics window (v0 — Supply Routes tab + Send Once button)
         private ILogisticsWindow logisticsUI;
@@ -93,6 +97,9 @@ namespace Parsek
             System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
 
         private GUIStyle versionStyle;
+        // Built lazily inside OnGUI at the footer draw (Unity types stay out of static init).
+        private GUIContent versionLabelContent;
+        private GUIContent closeButtonContent;
 
         // Shared time-range filter state — read by TimelineWindowUI and RecordingsTableUI
         internal readonly TimeRangeFilterState TimeRangeFilter = new TimeRangeFilterState();
@@ -114,13 +121,121 @@ namespace Parsek
             return nearbyCount > 0 ? string.Empty : "No recorded craft is passing nearby";
         }
 
-        // Runtime-only empty groups — delegated to RecordingsTableUI
-        internal List<string> KnownEmptyGroups => recordingsTableUI.KnownEmptyGroups;
-
         // Host-supplied callback invoked when the user clicks the main window Close
         // button. Host (ParsekFlight / ParsekKSC) wires this to hide the window and
         // un-press the toolbar button.
         internal Action CloseMainWindow { get; set; }
+
+        /// <summary>
+        /// Host-supplied: the IMGUI id the host draws the main window with (its own instance
+        /// id, so not a const). Null until the host wires it; the Esc table then has no main
+        /// window row.
+        /// </summary>
+        internal Func<int> MainWindowId { get; set; }
+
+        /// <summary>
+        /// Every Parsek window the Esc key can close in this scene: the main window (when the
+        /// host wired its id), then the sub-windows and pickers. Closing the main window
+        /// closes them all (<see cref="CloseAllWindows"/>).
+        /// </summary>
+        internal List<EscClosableWindow> BuildEscClosableWindows(Func<bool> isMainShown)
+        {
+            var result = new List<EscClosableWindow>();
+            Func<int> mainId = MainWindowId;
+            if (mainId != null)
+                result.Add(new EscClosableWindow("main", mainId,
+                    isMainShown ?? (() => true), () => CloseAllWindows("escape"), isMain: true));
+            IList<EscClosableWindow> subs = windows.EscClosableSubWindows;
+            for (int i = 0; i < subs.Count; i++)
+                result.Add(subs[i]);
+            return result;
+        }
+
+        /// <summary>
+        /// Closes every open sub-window and picker, each the way its Close button does.
+        /// Called when the main window closes (its Close button, the toolbar button, Esc),
+        /// so reopening the main window shows it alone. Returns how many were open.
+        /// </summary>
+        internal int CloseAllSubWindows(string via)
+        {
+            IList<EscClosableWindow> subs = windows.EscClosableSubWindows;
+            int closed = 0;
+            var names = new List<string>();
+            // Pickers first (they sit after their window in the table), so a picker never
+            // outlives the window it belongs to.
+            for (int i = subs.Count - 1; i >= 0; i--)
+            {
+                EscClosableWindow w = subs[i];
+                bool open;
+                try { open = w.IsOpen(); }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn("UI", $"Close-all: open read threw for window={w.Name}: {ex.GetType().Name}: {ex.Message}");
+                    continue;
+                }
+                if (!open) continue;
+                try
+                {
+                    w.Close();
+                    closed++;
+                    names.Add(w.Name);
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn("UI", $"Close-all: close threw for window={w.Name}: {ex.GetType().Name}: {ex.Message}");
+                }
+            }
+            ParsekLog.Info("UI", $"Main window closed with every Parsek window: via={via ?? "unknown"} " +
+                $"closed={closed} windows={(names.Count > 0 ? string.Join(",", names.ToArray()) : "none")}");
+            return closed;
+        }
+
+        /// <summary>
+        /// A hide (the toolbar button, the Parsek menus key, a Rewatch start): remembers which
+        /// sub-windows are open, where they stand and what they show, with the main window's
+        /// position, as this scene host's layout (<see cref="ParsekWindowLayout"/>). Call it
+        /// before the windows close.
+        /// </summary>
+        internal void RememberLayout(string via, Rect mainWindowRect)
+        {
+            WindowLayoutSnapshot snapshot = ParsekWindowLayout.Capture(windows.LayoutWindows, mainWindowRect);
+            ParsekWindowLayout.Remember(mode, snapshot);
+            ParsekLog.Info(ParsekWindowLayout.Tag, $"Parsek windows layout remembered: scene={mode} via={via ?? "unknown"} " +
+                $"main={ParsekWindowLayout.FormatPosition(snapshot.MainPosition)} count={snapshot.Windows.Count} " +
+                $"windows={ParsekWindowLayout.FormatWindows(snapshot)}");
+        }
+
+        /// <summary>
+        /// A show (the toolbar button or the Parsek menus key): reopens the layout the last
+        /// hide in this scene host remembered, and moves the main window back to where it
+        /// stood. Uses the layout up; nothing happens when none is remembered.
+        /// </summary>
+        internal void RestoreRememberedLayout(string via, ref Rect mainWindowRect)
+        {
+            if (!ParsekWindowLayout.TryTake(mode, out WindowLayoutSnapshot snapshot))
+            {
+                ParsekLog.Verbose(ParsekWindowLayout.Tag, $"Parsek windows shown with no remembered layout: scene={mode} via={via ?? "unknown"}");
+                return;
+            }
+            if (snapshot.HasMainPosition)
+            {
+                mainWindowRect.x = snapshot.MainPosition.x;
+                mainWindowRect.y = snapshot.MainPosition.y;
+            }
+            var restored = new List<string>();
+            var skipped = new List<string>();
+            int count = ParsekWindowLayout.Restore(snapshot, windows.LayoutWindows, restored, skipped);
+            ParsekLog.Info(ParsekWindowLayout.Tag, $"Parsek windows layout restored: scene={mode} via={via ?? "unknown"} " +
+                $"main={ParsekWindowLayout.FormatPosition(snapshot.MainPosition)} count={count} " +
+                $"windows={ParsekWindowLayout.FormatList(restored)} skipped={ParsekWindowLayout.FormatList(skipped)}");
+        }
+
+        /// <summary>Closes the main window and, with it, every Parsek window.</summary>
+        internal void CloseAllWindows(string via)
+        {
+            CloseAllSubWindows(via);
+            CloseMainWindow?.Invoke();
+        }
 
         // Built through ParsekWindowSet.BuildUI, whose callback builds the windows at the
         // point where this constructor used to build them itself. Both scene constructors
@@ -150,6 +265,8 @@ namespace Parsek
             this.logisticsUI = windows.Logistics;
             this.structureListUI = windows.StructureList;
             this.routeHistoryUI = windows.RouteHistory;
+            this.missionProfileUI = windows.MissionProfile;
+            this.routeTrimUI = windows.RouteTrim;
             activeInstance = this;
             InitializeAppliedUiComplexityModeFromSettings();
             timelineUI.SubscribeTimelineDataChanged();
@@ -168,6 +285,11 @@ namespace Parsek
 
         internal const float SpacingSmall = 3f;
         private const float SpacingLarge = 10f;
+
+        // Main window footer: how far Close sits below the top of its row (so its centre
+        // lines up with the small version text) and the gap between the two.
+        private const float FooterCloseDrop = 8f;
+        private const float FooterVersionToCloseGap = 10f;
 
         // Bottom "hovered control help text" strip. See TooltipEchoBox for why it is a
         // permanently visible box of constant height. The main window is the mod's entry
@@ -355,7 +477,7 @@ namespace Parsek
         /// The work that must happen WHEN the mode takes effect. Runs from the deferred
         /// latch in <see cref="ApplyPendingUiComplexityModeIfAny"/>, never mid-OnGUI.
         /// <para>Advanced -> Basic: force-closes every gated window and releases its input
-        /// lock (design 7.2 step 2, edge case 2), closes the group picker (edge case 4), and
+        /// lock (design 7.2 step 2, edge case 2), closes the logistics link picker, and
         /// clamps the Missions window's transient tab (design 7.4).</para>
         /// <para>Basic -> Advanced: no window is closed. Advanced only ever reveals surfaces,
         /// and every window reopens on demand with its state intact (philosophy 2).</para>
@@ -414,8 +536,8 @@ namespace Parsek
             internal readonly string Name;
 
             /// <summary>
-            /// The KSP input lock id this surface owns, or null when it owns none (the group
-            /// picker). Carried here so the in-game lock-leak test can assert straight
+            /// The KSP input lock id this surface owns, or null when it owns none (the logistics
+            /// link picker). Carried here so the in-game lock-leak test can assert straight
             /// against <c>InputLockManager</c> without duplicating the id strings.
             /// </summary>
             internal readonly string InputLockId;
@@ -453,17 +575,13 @@ namespace Parsek
         /// <summary>
         /// The EXPLICIT design 7.2 close set, in close order. Deliberately NOT derived from
         /// <see cref="Cleanup"/> (which omits logistics and the test runner) and not
-        /// from <c>HiddenSurfaces(Basic)</c> alone, because three entries map to no
+        /// from <c>HiddenSurfaces(Basic)</c> alone, because two entries map to no
         /// <see cref="UiSurface"/>:
         /// <list type="bullet">
         ///   <item><description><c>TestRunner</c> - its launcher lives in the hidden
         ///     Diagnostics settings section, so an open instance would have no reopen path in
         ///     Basic. The SEPARATE global Ctrl+Shift+T <c>ParsekTestRunnerGlobal</c> window
         ///     has its own lock and is never gated (edge case 13).</description></item>
-        ///   <item><description><c>GroupPicker</c> - reachable only from the hidden
-        ///     Recordings tab, but an already-open picker keeps drawing from
-        ///     <c>RecordingsTableUI.DrawIfOpen</c> regardless of tab (edge case 4). It owns
-        ///     no input lock.</description></item>
         ///   <item><description><c>LogisticsLinkPicker</c> - the round-trip link picker is
         ///     armed from the Logistics detail block's Link control, which Basic hides
         ///     (<see cref="UiSurface.LogisticsRouteTuning"/>), but an already-open picker
@@ -473,7 +591,10 @@ namespace Parsek
         /// <para>Deliberately ABSENT: <c>recordingsTableUI</c> (survives as the Missions
         /// window), <c>structureListUI</c> (the Mission Log, reachable from the Missions
         /// rows), <c>routeHistoryUI</c> (the Route History, reachable from every Logistics
-        /// route's Log in both modes), <c>kerbalsUI</c> (drawn in Basic since the 2026-09-22 owner
+        /// route's Log in both modes), <c>missionProfileUI</c> (the Mission Profile, reachable
+        /// from every mission's Profile button in both modes), <c>routeTrimUI</c> (the Route Trim
+        /// window, reachable from a route's Trim... and a candidate's Create route in both
+        /// modes), <c>kerbalsUI</c> (drawn in Basic since the 2026-09-22 owner
         /// re-ruling: it is the only surface that explains why a reserved kerbal is
         /// missing from stock crew assignment), and the ungated <c>timelineUI</c> /
         /// <c>logisticsUI</c> / <c>settingsUI</c> / <c>missionsUI</c>.</para>
@@ -494,12 +615,6 @@ namespace Parsek
                     () => testRunnerUI.IsOpen,
                     () => testRunnerUI.HasInputLock,
                     () => { testRunnerUI.IsOpen = false; testRunnerUI.ReleaseInputLock(); }),
-                new GatedWindowCloseTarget(
-                    "GroupPicker",
-                    null, // owns no input lock: reachability rule, not a lock rule
-                    () => recordingsTableUI.IsGroupPickerOpen,
-                    () => false,
-                    () => recordingsTableUI.CloseGroupPickerForModeChange()),
                 new GatedWindowCloseTarget(
                     "LogisticsLinkPicker",
                     null, // owns no input lock: the Link control that opens it is Advanced-only
@@ -773,12 +888,15 @@ namespace Parsek
             GUILayout.Space(SpacingLarge);
             if (versionStyle == null)
             {
+                // No vertical padding: the label is drawn into the Close button's own
+                // vertical span, so MiddleLeft puts the text on the button's centre line.
+                RectOffset labelPadding = GUI.skin.label.padding;
                 versionStyle = new GUIStyle(GUI.skin.label)
                 {
                     fontSize = 10,
                     alignment = TextAnchor.MiddleLeft,
                     normal = { textColor = new Color(1f, 1f, 1f, 0.4f) },
-                    contentOffset = new Vector2(0f, 3f)
+                    padding = new RectOffset(labelPadding.left, labelPadding.right, 0, 0)
                 };
             }
             // Bottom "hovered control help text" strip (shared house helper). Fixed
@@ -788,15 +906,31 @@ namespace Parsek
             // below carries a tooltip, so the live GUI.tooltip read misses nothing.
             tooltipEcho.Draw();
 
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(VersionLabel, versionStyle, GUILayout.ExpandWidth(false));
-            GUILayout.Space(10f);
-            if (GUILayout.Button("Close", GUILayout.ExpandWidth(true)))
+            // One row laid out by hand so the version text and Close share a centre line:
+            // the row keeps the button style's margins, Close sits FooterCloseDrop below
+            // the row top, and the label is drawn into the same vertical span as Close.
+            if (closeButtonContent == null)
+            {
+                versionLabelContent = new GUIContent(VersionLabel);
+                closeButtonContent = new GUIContent("Close");
+            }
+            GUIStyle closeStyle = GUI.skin.button;
+            float closeHeight = closeStyle.CalcHeight(closeButtonContent, 100f);
+            Rect footerRow = GUILayoutUtility.GetRect(
+                GUIContent.none, closeStyle,
+                GUILayout.Height(closeHeight + FooterCloseDrop), GUILayout.ExpandWidth(true));
+            float versionWidth = versionStyle.CalcSize(versionLabelContent).x;
+            float closeTop = footerRow.y + FooterCloseDrop;
+            GUI.Label(new Rect(footerRow.x, closeTop, versionWidth, closeHeight),
+                versionLabelContent, versionStyle);
+            float closeX = footerRow.x + versionWidth + FooterVersionToCloseGap;
+            Rect closeRect = new Rect(
+                closeX, closeTop, Mathf.Max(0f, footerRow.xMax - closeX), closeHeight);
+            if (GUI.Button(closeRect, closeButtonContent, closeStyle))
             {
                 ParsekLog.Verbose("UI", "Main window closed via button");
-                CloseMainWindow?.Invoke();
+                CloseAllWindows("button");
             }
-            GUILayout.EndHorizontal();
 
             GUILayout.EndVertical();
 
@@ -844,6 +978,8 @@ namespace Parsek
         {
             structureListUI.DrawIfOpen(mainWindowRect);
             routeHistoryUI.DrawIfOpen(mainWindowRect);
+            missionProfileUI.DrawIfOpen(mainWindowRect);
+            routeTrimUI.DrawIfOpen(mainWindowRect);
         }
 
         /// <summary>Opens the Route History window on one supply route (the route's Log
@@ -858,6 +994,42 @@ namespace Parsek
         internal void OpenStructureWindowForMission(string treeId, string missionId, string title)
         {
             structureListUI.OpenForMission(treeId, missionId, title);
+        }
+
+        /// <summary>Opens the Mission Profile on one Mission (the Missions tab's Profile
+        /// button). It can stand beside an open Mission Log.</summary>
+        internal void OpenProfileWindowForMission(string treeId, string missionId, string title)
+        {
+            missionProfileUI.OpenForMission(treeId, missionId, title);
+        }
+
+        /// <summary>
+        /// The rewatch's F key (design-mission-rewatch.md 13, owner 2026-12-01: "maybe F should
+        /// open the profile window so the player can choose what to fast forward to"): opens the
+        /// rewatched mission's Profile, or closes it when it already shows that mission. Returns
+        /// whether it is open now.
+        /// </summary>
+        internal bool ToggleProfileWindowForRewatch(string treeId, string missionId, string title)
+        {
+            if (missionProfileUI.IsOpenOnTree(treeId))
+            {
+                missionProfileUI.CloseFromKey("rewatch-F");
+                return false;
+            }
+            missionProfileUI.OpenForMission(treeId, missionId, title);
+            return true;
+        }
+
+        /// <summary>The Profile window is open on this tree (the seam's op=profile open / close variants).</summary>
+        internal bool IsProfileWindowOpenForRewatch(string treeId)
+        {
+            return missionProfileUI.IsOpenOnTree(treeId);
+        }
+
+        /// <summary>The Profile window alone: in a rewatch it draws while the main window is closed (F opens it).</summary>
+        public void DrawMissionProfileWindowIfOpen(Rect mainWindowRect)
+        {
+            missionProfileUI.DrawIfOpen(mainWindowRect);
         }
 
         // ════════════════════════════════════════════════════════════════
@@ -914,14 +1086,17 @@ namespace Parsek
             return true;
         }
 
-        private static bool IsOpaqueStyleSkinReady(GUISkin skin)
+        /// <summary>True when the skin's window background exists, so an opaque copy can be built.</summary>
+        internal static bool IsOpaqueStyleSkinReady(GUISkin skin)
         {
             return skin != null
                 && skin.window != null
                 && skin.window.normal.background != null;
         }
 
-        private static bool AreAllOpaqueStyleBackgroundsPresent(GUIStyle style)
+        /// <summary>True when every background texture of an opaque style is still alive
+        /// (a scene change can destroy them, which leaves the style drawing nothing).</summary>
+        internal static bool AreAllOpaqueStyleBackgroundsPresent(GUIStyle style)
         {
             return style != null
                 && style.normal.background != null
@@ -1043,23 +1218,7 @@ namespace Parsek
             if (opaqueWindowStyle == null)
                 return;
 
-            try
-            {
-                var destroyedBackgrounds = new HashSet<int>();
-                DestroyOpaqueBackground(opaqueWindowStyle.normal.background, destroyedBackgrounds);
-                DestroyOpaqueBackground(opaqueWindowStyle.onNormal.background, destroyedBackgrounds);
-                DestroyOpaqueBackground(opaqueWindowStyle.focused.background, destroyedBackgrounds);
-                DestroyOpaqueBackground(opaqueWindowStyle.onFocused.background, destroyedBackgrounds);
-                DestroyOpaqueBackground(opaqueWindowStyle.active.background, destroyedBackgrounds);
-                DestroyOpaqueBackground(opaqueWindowStyle.onActive.background, destroyedBackgrounds);
-                DestroyOpaqueBackground(opaqueWindowStyle.hover.background, destroyedBackgrounds);
-                DestroyOpaqueBackground(opaqueWindowStyle.onHover.background, destroyedBackgrounds);
-            }
-            catch (Exception ex)
-            {
-                if (!IsHeadlessUiObjectFailure(ex))
-                    throw;
-            }
+            DestroyOpaqueStyleBackgrounds(opaqueWindowStyle);
             opaqueWindowStyle = null;
             hasOpaqueWindowStyleScene = false;
         }
@@ -1074,6 +1233,33 @@ namespace Parsek
             sharedEmptyStateStyle = null;
             sharedEmptyStateStyleSource = null;
             versionStyle = null;
+        }
+
+        /// <summary>
+        /// Destroys the background textures <see cref="BuildOpaqueWindowStyleFromSource"/>
+        /// made for <paramref name="style"/> (each once). Safe headless.
+        /// </summary>
+        internal static void DestroyOpaqueStyleBackgrounds(GUIStyle style)
+        {
+            if (style == null)
+                return;
+            try
+            {
+                var destroyedBackgrounds = new HashSet<int>();
+                DestroyOpaqueBackground(style.normal.background, destroyedBackgrounds);
+                DestroyOpaqueBackground(style.onNormal.background, destroyedBackgrounds);
+                DestroyOpaqueBackground(style.focused.background, destroyedBackgrounds);
+                DestroyOpaqueBackground(style.onFocused.background, destroyedBackgrounds);
+                DestroyOpaqueBackground(style.active.background, destroyedBackgrounds);
+                DestroyOpaqueBackground(style.onActive.background, destroyedBackgrounds);
+                DestroyOpaqueBackground(style.hover.background, destroyedBackgrounds);
+                DestroyOpaqueBackground(style.onHover.background, destroyedBackgrounds);
+            }
+            catch (Exception ex)
+            {
+                if (!IsHeadlessUiObjectFailure(ex))
+                    throw;
+            }
         }
 
         private static void DestroyOpaqueBackground(
@@ -1601,6 +1787,11 @@ namespace Parsek
 
             /// <summary>Soft violet #b39ddb: the Logistics Paused Routes section accent.</summary>
             Violet = 5,
+
+            /// <summary>House orange #ff9940 (1, 0.6, 0.25): the Mission Profile's spent
+            /// delta-v. Between the countdown amber #ffcc66 and the error red, so it reads
+            /// as neither.</summary>
+            Orange = 6,
         }
 
         /// <summary>
@@ -1623,6 +1814,8 @@ namespace Parsek
                     return new Color(0.65f, 0.85f, 1f);
                 case StatusColorKind.Violet:
                     return new Color(179f / 255f, 157f / 255f, 219f / 255f);
+                case StatusColorKind.Orange:
+                    return new Color(1f, 0.6f, 0.25f);
                 case StatusColorKind.Grey:
                 default:
                     return new Color(0.7f, 0.7f, 0.7f);
@@ -1848,6 +2041,8 @@ namespace Parsek
             spawnControlUI.ReleaseInputLock();
             structureListUI.ReleaseInputLock();
             routeHistoryUI.ReleaseInputLock();
+            missionProfileUI.ReleaseInputLock();
+            routeTrimUI.ReleaseInputLock();
             ResetCachedWindowStylesForSceneChange();
             // Map marker resources (icon atlas, fallback diamond, label style) are
             // owned by MapMarkerRenderer and reset per scene via ResetForSceneChange.

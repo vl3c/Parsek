@@ -19,6 +19,24 @@ namespace Parsek
     }
 
     /// <summary>
+    /// A player recovery of a real vessel that the live predicted-ending conversion
+    /// (owner ruling Q13 / Q13b) skipped because this Re-Fly session was running. It is held
+    /// on the session marker and written to the ledger only when the session MERGES
+    /// (<see cref="SupersedeCommit.CommitSkippedRecoveriesOnMerge"/>); a Discard drops it
+    /// with the marker, because the Discard reloads a world in which the recovery never
+    /// happened. Persisted as <see cref="NodeName"/> children of the marker node (additive).
+    /// </summary>
+    internal sealed class ReFlySkippedRecovery
+    {
+        internal const string NodeName = "SKIPPED_RECOVERY";
+
+        public string LaunchGuid;
+        public double RecoveryUT;
+        public string VesselName;
+        public uint VesselPersistentId;
+    }
+
+    /// <summary>
     /// Singleton ScenarioModule entry marking that a re-fly session is live
     /// (design doc section 5.7). Written atomically in the same synchronous
     /// code path that creates the provisional re-fly recording; cleared on
@@ -133,6 +151,13 @@ namespace Parsek
         internal List<ReFlyHoldEntry> InvokeHolds = new List<ReFlyHoldEntry>();
 
         /// <summary>
+        /// Recoveries of real vessels the live predicted-ending conversion skipped while this
+        /// session ran (<see cref="ReFlySkippedRecovery"/>): one entry per recovered launch,
+        /// the earliest recovery kept. Written to the ledger on Merge, dropped on Discard.
+        /// </summary>
+        internal List<ReFlySkippedRecovery> SkippedRecoveries = new List<ReFlySkippedRecovery>();
+
+        /// <summary>
         /// True only on a marker read back by <see cref="LoadFrom"/>; never saved. The invoke
         /// scene's marker is built in memory, so this tells the hold restore apart on the
         /// invoke scene (where the deferred invoke can finish before flight-ready) and after
@@ -198,6 +223,21 @@ namespace Parsek
             {
                 for (int i = 0; i < InvokeHolds.Count; i++)
                     ReFlyInvokeHold.SaveEntry(node, InvokeHolds[i]);
+            }
+            if (SkippedRecoveries != null)
+            {
+                for (int i = 0; i < SkippedRecoveries.Count; i++)
+                {
+                    ReFlySkippedRecovery r = SkippedRecoveries[i];
+                    if (r == null || string.IsNullOrEmpty(r.LaunchGuid)) continue;
+                    ConfigNode child = node.AddNode(ReFlySkippedRecovery.NodeName);
+                    child.AddValue("guid", r.LaunchGuid);
+                    child.AddValue("ut", r.RecoveryUT.ToString("R", ic));
+                    if (!string.IsNullOrEmpty(r.VesselName))
+                        child.AddValue("vessel", r.VesselName);
+                    if (r.VesselPersistentId != 0u)
+                        child.AddValue("pid", r.VesselPersistentId.ToString(ic));
+                }
             }
         }
 
@@ -283,7 +323,62 @@ namespace Parsek
                 }
             }
 
+            ConfigNode[] skipped = node.GetNodes(ReFlySkippedRecovery.NodeName);
+            if (skipped != null)
+            {
+                for (int i = 0; i < skipped.Length; i++)
+                {
+                    string guid = skipped[i].GetValue("guid");
+                    double recUt;
+                    if (string.IsNullOrEmpty(guid)
+                        || !double.TryParse(skipped[i].GetValue("ut"), NumberStyles.Float, ic, out recUt))
+                        continue;
+                    uint recPid;
+                    uint.TryParse(skipped[i].GetValue("pid"), NumberStyles.Integer, ic, out recPid);
+                    m.SkippedRecoveries.Add(new ReFlySkippedRecovery
+                    {
+                        LaunchGuid = guid,
+                        RecoveryUT = recUt,
+                        VesselName = skipped[i].GetValue("vessel"),
+                        VesselPersistentId = recPid,
+                    });
+                }
+            }
+
             return m;
+        }
+
+        /// <summary>
+        /// The live recovery handler skipped the predicted-ending conversion for the launch
+        /// <paramref name="launchGuid"/> because this session runs: remember it (one entry per
+        /// launch, the earliest recovery kept). False when nothing was added.
+        /// </summary>
+        internal bool NoteSkippedRecovery(
+            string launchGuid, double recoveryUT, string vesselName, uint vesselPersistentId)
+        {
+            string guid = VesselLaunchIdentity.NormalizeGuid(launchGuid);
+            if (guid == null || double.IsNaN(recoveryUT) || double.IsInfinity(recoveryUT))
+                return false;
+            if (SkippedRecoveries == null)
+                SkippedRecoveries = new List<ReFlySkippedRecovery>();
+            for (int i = 0; i < SkippedRecoveries.Count; i++)
+            {
+                ReFlySkippedRecovery existing = SkippedRecoveries[i];
+                if (existing == null
+                    || !string.Equals(existing.LaunchGuid, guid, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (recoveryUT < existing.RecoveryUT)
+                    existing.RecoveryUT = recoveryUT;
+                return false;
+            }
+            SkippedRecoveries.Add(new ReFlySkippedRecovery
+            {
+                LaunchGuid = guid,
+                RecoveryUT = recoveryUT,
+                VesselName = vesselName,
+                VesselPersistentId = vesselPersistentId,
+            });
+            return true;
         }
 
         /// <summary>

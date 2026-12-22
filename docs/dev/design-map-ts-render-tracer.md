@@ -586,7 +586,7 @@ Representative lines:
 phase=GhostCreated  surface=ProtoIcon      pid=100037 frame=1182 currentUT=1234.500 effUT=1234.500 vessel=Munar_Probe body=Mun
 phase=FirstPosition surface=ProtoOrbitLine pid=100037 frame=1183 worldPos=(...) sma=... ecc=... reason=first-apply
 phase=SegmentApplied surface=ProtoOrbitLine pid=100037 segIndex=3 source=Segment body=Mun sma=... ecc=... soiChanged=true loopShift=0.000
-phase=LineVisibilityChange surface=ProtoOrbitLine pid=100037 lineActive=true drawIcons=ALL reason=visible-body-frame bounds=[...]
+phase=LineVisibilityChange surface=ProtoOrbitLine pid=100037 lineActive=true drawIcons=OBJ reason=visible-body-frame bounds=[...]
 phase=Reconcile     surface=ProtoOrbitLine pid=100037 reason=line-toggled-after-decision intended=lineActive:true actual=lineActive:false  (IMPORTANT)
 phase=Anomaly       surface=ProtoIcon      pid=100037 reason=icon-jump dPos=34211883m expectedDP=2860m warpRate=1000  (IMPORTANT)
 ```
@@ -840,6 +840,11 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   `RecordLineIntent`, in `LineBlinkWindowExitExemptionTests`.
 - `RecordLineIntent` + `ReconcileLineState` / `ReconcilePolylineOverlap` reconcile
   intended-vs-actual line/icon state (`decision-vs-truth` / `polyline-orbit-overlap`).
+  `ReconcilePolylineOverlap` takes the ghost's placement record of this frame
+  (`GhostIconPlacement`, map icons step 6; null without one): a `Placed` icon (`drawIcons = OBJ`)
+  while the polyline owns the phase is the intended state and is not an overlap; the stock line
+  active, any icon on a `Conic` / `Fallback` / `Hidden` frame or with no record, and any icon set
+  other than `OBJ` on a `Placed` frame still are (the raise names `mode=`).
 - Every line carries `pid=` + `recId=`. Formatters are SELF-CONTAINED (duplicated from
   `GhostRenderTrace`; do NOT refactor a shared formatter out or touch `GhostRenderTrace.cs`).
 
@@ -855,6 +860,103 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   orbital arc; comparing a raw-world delta against body-centered orbital speed
   false-positives smooth fast coasts at high warp (the body's own world motion dominates).
   SOI-crossing frames suppressed via `bodyChanged`.
+- Rotating world frame (todo TRACER-ROTATING-FRAME-FALSE-TELEPORT). With the active vessel on
+  the pad or below the inverse-rotation threshold (`FlightGlobals.RefFrameIsRotating`) the world
+  axes turn with the main body about world Y, so an inertially fixed position (an orbit icon, a
+  held heliocentric ghost) sweeps round the main body between two samples and a raw difference
+  reads that chord as motion (lane V3L `2026-12-21_0952`: 216 false `icon-teleport`). Each
+  stored sample carries a `RotatingFrameSample` (`RotatingFrameReader.Read`: the flag, the main
+  body's name and position, `Planetarium.InverseRotAngle`), and a pair of rotating samples with
+  one main body carries the previous vector forward by the `InverseRotAngle` difference about
+  world +Y before differencing (pure `RotatingFrameCompensation`; sign from the decompiled
+  `CBUpdate` / `Planetarium.Rotation` and `GetSrfVelocity`, pinned against the V3L line by
+  `RotatingFrameCompensationTests`). The conic step here and the flight loop seam
+  (`loop-seam-teleport`) are inertial and use the carried difference; the `Placed` step and the
+  flight `large-delta` check cannot tell an inertial ghost from one fixed to the main body's
+  surface (which the rotating world holds still), so they take the smaller of the raw and the
+  carried difference. A pair across a regime or main-body change is neither compensated nor
+  raised on (the `Placed` check treats it as a reset; a rate-limited Verbose `... not judged
+  across a world-frame regime change` names it); two non-rotating samples take the old
+  expression unchanged. A compensated raise ends with ` frameRot=<deg>`. This is the motion
+  check only: no stamp site and no shared formatter moved.
+- The `icon-jump` expected motion is the conic's maximum speed times the clock span the step's
+  two positions cover (pure `MapRenderTrace.ResolveIconStepDeltaUT`), normally the clock advance
+  since the previous sample. A time jump sets the clock in `Update`, but every on-rails position
+  (each ghost's `CoMD`, every body) was computed by the fixed update before it and stays at the
+  pre-jump clock until the next one, so a previous sample taken on or after the jump frame that
+  still read the clock the jump left shows its icon at the pre-jump clock; the step from it is
+  measured from `TimeJumpManager.LastClockSetPreJumpUT` (every jump path stamps it with
+  `LastClockSetUT` and `LastClockSetFrame`; Verbose `icon-teleport step measured across a time
+  jump:`). The previous sample must also sit at most `TimeJumpStepSpanFrameWindow` (8) frames
+  after the jump frame: Unity runs a fixed update once 0.02 s of game time has gathered, so a
+  later sample has seen one (up to 400 fps at 1x) and a clock that still equals the jump's target
+  is a coincidence (a load to the same UT). Every scene switch also clears the jump record
+  (`TimeJumpManager.ForgetLastClockSet`, from the scenario's `onGameSceneSwitchRequested`
+  handler, the event on which the probe drops its per-pid samples), so no jump outlives its
+  scene. Without the span a 120 s jump read as a 1.4 Mm teleport in 0.02 s (todo
+  V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP). The check stays live across the jump. Note that the
+  floating-origin skip mutes this check on every fixed update while the active vessel flies in
+  physics above Krakensbane's threshold (stock shifts the origin each step through
+  `FloatingOrigin.SetOutOfFrameOffset`); it is live while the active vessel is packed.
+- The frame an icon's suppression lifts: the delta (and the off-orbit angle) compare against a
+  hidden position the player never saw, so both checks skip it. Where the icon SITS is judged
+  instead when the drive did not place it on that very frame (drive record at freshness 0):
+  `CheckUndrivenLift` measures it against the Director's fresh seed with the loop shift baked,
+  sampled at the live clock, and raises `icon-teleport` with `LIFT-UNDRIVEN misplaced=` past the
+  jump threshold (pure `MapRenderTrace.IsUndrivenLiftMisplaced`). The driver's own orbit is no
+  reference there: stock propagated it, so the icon sits on it exactly. A ghost with no seed is
+  stock-placed and is not judged. The line Postfix drives every reveal it makes
+  (`EnsurePlacedForReveal`, architecture doc Appendix A), so a raise is a regression of that gate.
+- A `Placed` icon (map icons step 6; architecture doc Appendix A, "One placement record per ghost
+  per frame") is judged against its placement record, never an orbit: its orbit is a carrier the
+  Placed writer seeds from the pose at the live clock (the line is off), and the drive's Placed
+  re-apply returns before it records a propagate UT, so the orbit-reference checks would evaluate
+  the carrier at `currentUT - loopShift` for a looped ghost. The pure selector
+  `MapRenderTrace.ResolveIconPositionCheck` sends a `Placed` record of this frame (suppression-lift
+  frame included) to `PlacedPose` and everything else to the orbit rule as before
+  (`OrbitReference` for a shown, unlifted icon with an orbit). `PlacedPose` skips `icon-off-orbit`,
+  both orbit parity lenses and the seam-endpoint lens, and raises `icon-off-orbit` with a
+  `PLACED-OFF-POSE misplaced=` lead when the icon's world position is off the record body's
+  position plus the record pose by more than `PlacedIconPoseToleranceMeters` (10 m floor, 2^-21 of
+  the world distance; rebase and time-jump settle frames skipped; pure `IsPlacedIconOffPose`). A
+  `Placed` lift is never judged by `CheckUndrivenLift` (no seed places it).
+- `icon-teleport` across `Placed` frames (map icons step 6b): the carrier's speed cannot bound a
+  `Placed` step, because the Placed writer reseeds the carrier with the pose's own finite-difference
+  velocity, so the step itself is in the bound and no jump could ever raise. The probe keeps a pose
+  history per pid (`PlacedMotionState`: was the last sample `Placed`, the icon position it showed,
+  the record's `SampleUT`, a history speed) and splits each step with the pure
+  `MapRenderTrace.ClassifyIconMotionStep`. `Conic` -> `Conic` stays the old check (`IsIconJump`,
+  the conic's own maximum speed). Every step that touches a `Placed` frame goes to the pure
+  `JudgePlacedIconStep`: `Placed` -> `Placed` compares the previous record pose with this one;
+  `Conic` -> `Placed` compares where the conic put the icon last frame with this record pose;
+  `Placed` -> `Conic` compares the previous record pose with this frame's conic icon. The speed
+  reference is the larger of the escape speed at the previous pose's radius
+  (`ComputeEscapeSpeedMeters`, no bound motion is faster), the history speed (the fastest step of
+  this `Placed` run, seeded by the conic's maximum speed when the run began on a conic) and, on
+  `Placed` -> `Conic`, the new conic's maximum speed; the threshold is the conic check's own
+  `max(IconJumpFloorMeters, ExpectedMotionMultiplier * speed * dt)`, so a placement that follows
+  the recorded motion never trips it. Skips (named, in this order): `just-reset`, `suppressed`,
+  `suppression-lift`, `body-changed`, `non-finite`, `floating-origin`, `time-jump`, and for
+  `Placed` -> `Placed` only `clock-wrap` (the record's `SampleUT` ran backward by more than
+  `PlacedMotionClockWrapSlackSeconds`, a loop wrap) and `no-history` (no speed known for the
+  previous pose; the step seeds the history instead: a hyperbolic pose can outrun the escape
+  speed). `NextPlacedMotionHistorySpeed` carries the history: a passed step raises it, a raised
+  step keeps it, any other skip forgets it. A raise is `icon-teleport` with a
+  `PLACED-TELEPORT step=` lead (`dPos`, `threshold`, `expected`, `speedRef`, `dt`, `branch`, `pose`,
+  `recordUT`, `sampleUT`, `prevSampleUT`). The state is per-pid instance state, cleared with the
+  probe's other per-pid maps; the check runs only under `MapRenderTrace.IsEnabled`.
+- The faithful-parity and seam-endpoint lens summaries count a `Placed` frame as
+  `skip.placed-icon=N` (`MapRenderTrace.LensSkipPlacedIcon`): its orbit is a carrier, so no orbit
+  lens measures it, and a lane whose ghost is `Placed` for most of a phase reads why its sample
+  count is low. The faithful summary line is built by the pure `FormatFaithfulParitySummary`
+  (invariant) and its rate key is class-split like the seam one
+  (`ResolveFaithfulParitySummaryRateKey`: `faithful-parity-summary` for a pass that sampled,
+  `faithful-parity-summary-skip-only` for one that only skipped), so a skip-only pass cannot
+  shadow a `sampled=[1-9]` reading for 5 s. The appended skip token keeps every committed
+  `faithful-parity summary` / `seam-endpoint summary` pin's prefix.
+- The `body-orbit` truth line keys a `Placed` frame on its
+  body alone (`MapRenderTrace.BuildBodyOrbitTruthKey`, `placedCarrier=True` on the line): the
+  writer reseeds the carrier every frame, so keying it on sma / ecc would log one rebind per frame.
 - Also emits the Tier-A `FirstPosition` event per pid and reconciles intended-vs-actual
   line/icon state each `Sample`.
 

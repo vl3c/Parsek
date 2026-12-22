@@ -34,6 +34,41 @@ namespace Parsek
         // non-knob caller.
         private double activeBodyFixedShiftSeconds;
 
+        // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH): the turn-back inputs of the
+        // positioning call on the stack, set at the same entries as activeBodyFixedShiftSeconds
+        // (and at PositionFromOrbit) from the engine's stamp on the state
+        // (GhostPlaybackLogic.BeginLoopTurnBackPlacement); default (nothing turned) for every
+        // non-loop caller. An Absolute body-fixed point resolves its longitude shift through
+        // ResolveBodyFixedShiftSeconds, which keeps the knob shift for every body but an
+        // orbit-only body of the loop.
+        private LoopTurnBack activeLoopTurnBack;
+        private LoopTurnBackBodies activeLoopTurnBackLogBodies;
+        private string activeLoopTurnBackRecordingId;
+        // Set while the points being placed belong to a Relative section (its body-fixed primary
+        // or shadow): the section's anchor recording id ("" for a live loop anchor). Such a point
+        // turns iff that anchor is drawn turned (LoopTurnBack.AnchoredShiftFor), not by the
+        // ghost's own replay set. Null for the ghost's own Absolute frames.
+        private string activeRelativeAnchorRecordingId;
+
+        // Landing-turn rider (todo REAIM-LANDING-DROPPED-STAGE-TURN, owner ruling 2026-12-20 "Turn
+        // the stages with the ship"): the body and the planet-turn seconds of the call on the
+        // stack when the engine stamped the ghost as a turned rider of a turned landing window
+        // (GhostPlaybackLogic.ResolveLandingRiderTurnSeconds at the call's drawn UT), set at the
+        // same entries as activeLoopTurnBack; null / 0 for every other ghost. Every orbit
+        // placement on that body (PositionGhostFromOrbit) takes the turn, owner ruling R4b's
+        // value, never added to it. The orbit-arrival turn does not use this rule: it has no
+        // hold, so a planet turn would not meet its LAN-turned conics.
+        private string activeLandingRiderBody;
+        private double activeLandingRiderTurnSeconds;
+
+        // The engine ghost state of the positioning call on the stack (set at the same entries as
+        // activeLoopTurnBack, and by PositionAtSurface), null otherwise. A write of that ghost's
+        // world position stamps the state with the frame (NoteGhostPositioned), so the map icon
+        // reads the model's transform only on a frame the engine placed it (todo
+        // MAP-ICON-STALE-FLIGHT-MESH-POSE): a transform the engine left alone is stale, and in
+        // the rotating world frame a stale one is millions of metres off far from the planet.
+        private GhostPlaybackState positioningState;
+
         // Per-member last re-aim ghost frame, for seam-teleport detection (segment change -> log the jump).
         private readonly Dictionary<int, (int segIdx, Vector3 pos, double loopUT)> reaimLastGhostFrame
             = new Dictionary<int, (int, Vector3, double)>();
@@ -41,10 +76,13 @@ namespace Parsek
         // Per-member last orbit-positioned ghost frame for the mode-agnostic
         // loop-seam teleport instrument (Tier-C, ghostRenderTracing-gated;
         // faithful AND re-aimed members). Unity frame number rides along so a
-        // hide/show gap suppresses the stale-prev comparison.
-        private readonly Dictionary<int, (int segIdx, Vector3 pos, double loopUT, double currentUT, int frame)>
+        // hide/show gap suppresses the stale-prev comparison. The world-frame
+        // regime rides along so a step in KSP's rotating frame is measured
+        // with the frame's turn taken out (RotatingFrameCompensation).
+        private readonly Dictionary<int, (int segIdx, Vector3 pos, double loopUT, double currentUT, int frame,
+            RotatingFrameSample worldFrame)>
             loopSeamLastGhostFrame
-                = new Dictionary<int, (int, Vector3, double, double, int)>();
+                = new Dictionary<int, (int, Vector3, double, double, int, RotatingFrameSample)>();
 
         // Generous upper bound on a loop ghost's own speed (m/s), added to the
         // segment body's orbital speed for the warp-scaled expected-motion term
@@ -56,6 +94,20 @@ namespace Parsek
 
         private readonly HashSet<string> recordedRelativeAnchorVisited =
             new HashSet<string>(StringComparer.Ordinal);
+
+        // The station ladder start station of the recorded-relative anchor resolve on the stack
+        // (the placement's LoopTurnBack.StartStation; unset for every other resolve): read by the
+        // live-launch-matched anchor bind, which then places the live start station where the
+        // recording had it at the drawn UT (ApplyStartStationLead).
+        private StartStationPhase resolvingStartStation;
+
+        // Station approach (looped station dock step 5): the recorded station identities the
+        // per-frame live lookup resolves (LiveStationIdentity: the guid parsed once, the guids
+        // joined to it read once per link-row version, the rule logged once per change), and the
+        // composed rate-limit keys of the section-decision line per member index.
+        private readonly LiveStationIdentityCache stationIdentities =
+            new LiveStationIdentityCache(LoopStationAnchor.Tag, "flight-approach");
+        private readonly Dictionary<int, string> stationSectionDecisionLogKeys = new Dictionary<int, string>();
 
         // ===== Recorded-coordinate playback helpers =====
         //
@@ -81,6 +133,7 @@ namespace Parsek
         {
             if (state?.ghost == null || traj?.Points == null) return;
             activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
+            BeginLoopTurnBack(state, ut, traj.RecordingId);
             try
             {
                 InterpolateAndPositionEntryCore(index, traj, state, ut);
@@ -88,7 +141,170 @@ namespace Parsek
             finally
             {
                 activeBodyFixedShiftSeconds = 0.0;
+                EndLoopTurnBack();
             }
+        }
+
+        // Opens the loop turn-back ambient of one positioning call (see activeLoopTurnBack).
+        private void BeginLoopTurnBack(GhostPlaybackState state, double drawnUT, string recordingId)
+        {
+            activeLoopTurnBack = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, drawnUT);
+            activeLoopTurnBackLogBodies = activeLoopTurnBack.Bodies;
+            activeLoopTurnBackRecordingId = recordingId;
+            positioningState = state;
+            BeginLandingRiderTurn(state, drawnUT);
+        }
+
+        /// <summary>
+        /// A positioning write of <paramref name="ghost"/>'s world position: stamps the engine state
+        /// of the call on the stack with this frame when the ghost is that state's model
+        /// (<see cref="GhostPlaybackState.positionedFrame"/>). A ghost of no engine state (a chain
+        /// ghost, the manual preview) stamps nothing.
+        /// </summary>
+        private void NoteGhostPositioned(GameObject ghost)
+        {
+            GhostPlaybackState state = positioningState;
+            if (state != null && ReferenceEquals(state.ghost, ghost))
+                StampPositionedThisFrame(state);
+        }
+
+        /// <summary>Stamps <paramref name="state"/> as positioned on this frame. Not inlined: it
+        /// holds the Unity frame read.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static void StampPositionedThisFrame(GhostPlaybackState state)
+        {
+            if (state != null)
+                state.positionedFrame = Time.frameCount;
+        }
+
+        // Opens the landing-rider ambient of one positioning call from the engine's stamp.
+        private void BeginLandingRiderTurn(GhostPlaybackState state, double drawnUT)
+        {
+            string riderBody = state?.landingTurnRiderBody;
+            activeLandingRiderTurnSeconds = riderBody == null
+                ? 0.0
+                : GhostPlaybackLogic.ResolveLandingRiderTurnSeconds(
+                    riderBody, riderBody, drawnUT, state.landingTurnRiderLiveUT, state.bodyFixedShiftSeconds);
+            activeLandingRiderBody = activeLandingRiderTurnSeconds != 0.0 ? riderBody : null;
+        }
+
+        /// <summary>The landing-rider planet turn (seconds) for an orbit placement on
+        /// <paramref name="bodyName"/> in the call on the stack; 0 outside a turned rider or
+        /// for another body.</summary>
+        private double ActiveLandingRiderTurnSeconds(string bodyName)
+        {
+            return activeLandingRiderBody != null
+                && string.Equals(activeLandingRiderBody, bodyName, StringComparison.Ordinal)
+                ? activeLandingRiderTurnSeconds
+                : 0.0;
+        }
+
+        // Opens the turn-back ambient for a Relative section's body-fixed primary: its samples
+        // follow the section's anchor (ResolveAnchoredBodyFixedShiftSeconds).
+        private void BeginRelativeLoopTurnBack(GhostPlaybackState state, double drawnUT, string recordingId,
+            TrackSection section)
+        {
+            BeginLoopTurnBack(state, drawnUT, recordingId);
+            activeRelativeAnchorRecordingId = GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId);
+        }
+
+        private void EndLoopTurnBack()
+        {
+            activeLoopTurnBack = default(LoopTurnBack);
+            activeLoopTurnBackLogBodies = null;
+            activeLoopTurnBackRecordingId = null;
+            activeRelativeAnchorRecordingId = null;
+            activeLandingRiderBody = null;
+            activeLandingRiderTurnSeconds = 0.0;
+            positioningState = null;
+        }
+
+        /// <summary>
+        /// The longitude shift (seconds) a Relative section's body-fixed sample on
+        /// <paramref name="body"/> resolves with: the replay offset when the section's anchor
+        /// <paramref name="anchorRecordingId"/> is drawn turned (LoopTurnBack.AnchoredShiftFor),
+        /// else the knob shift. Logs the turn-back (rate-limited) when it applies.
+        /// </summary>
+        private double ResolveAnchoredBodyFixedShiftSeconds(CelestialBody body, string anchorRecordingId)
+        {
+            double knob = activeBodyFixedShiftSeconds;
+            if (!activeLoopTurnBack.IsActive || body == null)
+                return knob;
+            double shift = activeLoopTurnBack.AnchoredShiftFor(anchorRecordingId, body.bodyName, knob);
+            if (shift != knob)
+                LogLoopTurnBack(body, shift);
+            return shift;
+        }
+
+        /// <summary>
+        /// Turns a recorded anchor pose back with its body's spin by the replay offset when the
+        /// recording whose body-fixed samples built it is drawn turned (todo
+        /// LOOP-BODY-FIXED-PHASE-MISMATCH: a placement tied to a turned trajectory turns with it).
+        /// A rigid turn about the body's spin axis, the same as shifting the samples' longitudes
+        /// and surface attitudes. Identity outside a loop, for an inertial or live pose, and for
+        /// an anchor drawn on the live clock.
+        /// </summary>
+        private void TurnRecordedAnchorPoseBack(LoopTurnBack turnBack, AnchorPose source,
+            string recordingId, ref Vector3d worldPos, ref Quaternion worldRotation)
+        {
+            if (!turnBack.IsActive || string.IsNullOrEmpty(source.BodyFixedRecordingId))
+                return;
+            double seconds = turnBack.AnchoredTurnBackFor(source.BodyFixedRecordingId, source.BodyFixedBodyName);
+            if (seconds == 0.0)
+                return;
+            CelestialBody body = ParsekFlight.FindBodyForAnchorResolver(source.BodyFixedBodyName);
+            if (body == null
+                || !GhostPlaybackLogic.TryResolveTailPlanetTurn(body, seconds, out GhostPlaybackLogic.TailPlanetTurn turn))
+                return;
+            worldPos = turn.Apply(body.position, worldPos);
+            worldRotation = turn.ApplyRotation(worldRotation);
+            if (ParsekLog.IsVerboseEnabled)
+                GhostPlaybackLogic.LogLoopTurnBackApplied(turnBack.Bodies, "flight-anchor",
+                    recordingId, body.bodyName, seconds, turn.AngleRad * (180.0 / System.Math.PI));
+        }
+
+        /// <summary>
+        /// The longitude shift (seconds) an Absolute body-fixed point on <paramref name="body"/>
+        /// resolves with in the call on the stack: the knob shift, or the loop's replay offset for
+        /// an orbit-only body (GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds). Logs the
+        /// turn-back (rate-limited) when it applies.
+        /// </summary>
+        private double ResolveBodyFixedShiftSeconds(CelestialBody body)
+        {
+            if (activeRelativeAnchorRecordingId != null)
+                return ResolveAnchoredBodyFixedShiftSeconds(body, activeRelativeAnchorRecordingId);
+            double knob = activeBodyFixedShiftSeconds;
+            if (!activeLoopTurnBack.IsActive || body == null)
+                return knob;
+            double shift = activeLoopTurnBack.ShiftFor(body.bodyName, knob);
+            if (shift != knob)
+                LogLoopTurnBack(body, shift);
+            return shift;
+        }
+
+        /// <summary>
+        /// The turn-back alone (no knob shift) for a body-fixed placement the knob never shifted
+        /// (checkpoint frames, a predicted tail's continuity anchor): the loop's replay offset for
+        /// an orbit-only body, else 0.
+        /// </summary>
+        private double ResolveBodyFixedTurnBackOnlySeconds(CelestialBody body)
+        {
+            if (!activeLoopTurnBack.IsActive || body == null)
+                return 0.0;
+            double shift = activeLoopTurnBack.TurnBackOnlyFor(body.bodyName);
+            if (shift != 0.0)
+                LogLoopTurnBack(body, shift);
+            return shift;
+        }
+
+        private void LogLoopTurnBack(CelestialBody body, double shiftSeconds)
+        {
+            if (!ParsekLog.IsVerboseEnabled)
+                return;
+            GhostPlaybackLogic.LogLoopTurnBackApplied(activeLoopTurnBackLogBodies, "flight",
+                activeLoopTurnBackRecordingId, body.bodyName, shiftSeconds,
+                GhostPlaybackLogic.LoopTurnBackDegrees(
+                    shiftSeconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
         }
 
         private void InterpolateAndPositionEntryCore(int index, IPlaybackTrajectory traj,
@@ -144,9 +360,32 @@ namespace Parsek
                     skipOrbitSegments: true,
                     recordingId: traj.RecordingId,
                     sectionIndex: splineSectionIdx,
-                    pointFrameSource: pointFrameSource);
+                    pointFrameSource: pointFrameSource,
+                    coastScope: CoastArcScope.ForSection(traj.TrackSections[splineSectionIdx]));
                 state.SetInterpolated(interpResult);
                 state.playbackIndex = absolutePlaybackIdx;
+                return;
+            }
+
+            // An unrecorded coast hole between two space sections (todo REWATCH-COAST-THROUGH-BODY):
+            // the flat points would draw the straight chord between the hole's ends, through the
+            // body. Place the ghost on the playback-only bridge conic instead, from the bridge list
+            // alone with its own cache slots so no recorded segment's cached Orbit is reused.
+            if (splineSectionIdx < 0
+                && CoastBridgePlayback.TryGetBridgeAtUT(traj, ut, out OrbitSegment _, out int _))
+            {
+                int bridgePlaybackIdx = playbackIdx;
+                InterpolateAndPosition(state.ghost, traj.Points, CoastBridgePlayback.Bridges(traj),
+                    ref bridgePlaybackIdx, ut, index * 10000 + CoastBridgePlayback.FlightOrbitCacheOffset,
+                    out interpResult,
+                    allowActivation: ParsekFlight.ShouldAutoActivateGhost(state), skipOrbitSegments: false,
+                    recordingId: traj.RecordingId, sectionIndex: -1,
+                    pointFrameSource: "coast-bridge",
+                    flatPointSections: traj.TrackSections,
+                    coastTrajectory: traj);
+                CoastBridgePlayback.NoteFlightGhostOnBridge(traj.RecordingId, ut, interpResult.altitude);
+                state.SetInterpolated(interpResult);
+                state.playbackIndex = bridgePlaybackIdx;
                 return;
             }
 
@@ -159,7 +398,8 @@ namespace Parsek
                 allowActivation: ParsekFlight.ShouldAutoActivateGhost(state), skipOrbitSegments: surfaceSkip,
                 recordingId: traj.RecordingId, sectionIndex: splineSectionIdx,
                 pointFrameSource: "flat-points",
-                flatPointSections: traj.TrackSections);
+                flatPointSections: traj.TrackSections,
+                coastTrajectory: traj);
             state.SetInterpolated(interpResult);
             state.playbackIndex = playbackIdx;
         }
@@ -198,12 +438,14 @@ namespace Parsek
                         point, index, traj.VesselName, traj.TerrainHeightAtEnd,
                         ResolveImmediateLandedGhostClearanceMeters(
                             index, traj.VesselName,
-                            point.bodyName, point.latitude, point.longitude, point.altitude));
+                            point.bodyName, point.latitude, point.longitude, point.altitude),
+                        point.recordedGroundClearance);
                     altitudeAuthoritative = true;
                 }
             }
 
             activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
+            BeginLoopTurnBack(state, point.ut, traj?.RecordingId);
             try
             {
                 PositionGhostAt(state.ghost, positioned, traj?.RecordingId, altitudeAuthoritative);
@@ -211,6 +453,7 @@ namespace Parsek
             finally
             {
                 activeBodyFixedShiftSeconds = 0.0;
+                EndLoopTurnBack();
             }
 
             // Keep the watch-mode overlay + diagnostics consistent with the
@@ -335,6 +578,8 @@ namespace Parsek
             if (state?.ghost == null || traj?.SurfacePos == null) return;
 
             SurfacePosition positioned = traj.SurfacePos.Value;
+            double surfaceRecordedClearance = ParsekFlight.ResolveLandedGhostRecordedClearance(
+                positioned.altitude, double.NaN, traj.TerrainHeightAtEnd);
             if (ParsekFlight.ShouldApplyImmediateSurfacePositionClearance(
                     traj.TerminalStateValue,
                     traj.TerrainHeightAtEnd,
@@ -359,8 +604,16 @@ namespace Parsek
                 positioned.altitude = syntheticPoint.altitude;
             }
 
-            PositionGhostAtSurface(state.ghost, positioned, ParsekFlight.ShouldAutoActivateGhost(state),
-                traj?.RecordingId);
+            positioningState = state;
+            try
+            {
+                PositionGhostAtSurface(state.ghost, positioned, ParsekFlight.ShouldAutoActivateGhost(state),
+                    traj?.RecordingId, recordedGroundClearance: surfaceRecordedClearance);
+            }
+            finally
+            {
+                positioningState = null;
+            }
             // Surface holds are stationary. Keep watch-mode diagnostics and
             // downstream state consumers from inheriting stale in-flight velocity.
             state.SetInterpolated(new InterpolationResult(
@@ -380,6 +633,9 @@ namespace Parsek
         // The body lookups below run per frame for every ghost. Each matcher is the predicate of
         // the List.Find lambda it replaced, with the name passed as an argument instead of
         // captured, so a lookup allocates no closure. The delegates are built once.
+        // The coast attitude plan's body radius and rotation period lookups (rule 2a), built once.
+        private static readonly Func<string, double> BodyRadiusLookup = ResolveBodyRadius;
+        private static readonly Func<string, double> BodyRotationPeriodLookup = ResolveBodyRotationPeriod;
         internal static readonly Func<CelestialBody, string, bool> BodyNameMatches =
             (b, name) => b.name == name;
         internal static readonly Func<CelestialBody, string, bool> LiveBodyBodyNameMatches =

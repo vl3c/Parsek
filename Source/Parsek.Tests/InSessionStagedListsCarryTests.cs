@@ -106,6 +106,7 @@ namespace Parsek.Tests
             ParsekScenario.ClearPendingQuickloadResumeContext();
             ParsekScenario.ClearRestoredQuicksaveTreeFactsForTesting();
             ParsekScenario.pendingActiveTreeResumeRewindSave = null;
+            ParsekFileCollector.ResetForTesting();
         }
 
         private static bool InitialLoadDone
@@ -514,6 +515,172 @@ namespace Parsek.Tests
             Assert.Empty(loaded.RewindPoints);
             Assert.Empty(deletedRpIds);
             Assert.Equal(new[] { "rel_a" }, loaded.RecordingSupersedes.Select(r => r.RelationId));
+        }
+
+        // =====================================================================
+        // Stock revert: the reverted flight's rewind point file (owner ruling 2026-11-21)
+        // =====================================================================
+
+        /// <summary>The reverted flight's state in memory: its tree pending (Limbo, never
+        /// committed) and its staging's rewind point in memory's list; the loaded save is the
+        /// launch state.</summary>
+        private static ParsekScenario RevertedFlightMemory()
+        {
+            var reverted = BuildTree("tree_reverted", new[] { "rp_flight" },
+                Rec("rec_flight", 10.0, MergeState.NotCommitted, "tree_reverted"));
+            PendingTreeSlot.StashPendingTree(reverted, PendingTreeState.Limbo);
+            return Memory(s => s.RewindPoints.Add(Rp("rp_flight", sessionProvisional: true)));
+        }
+
+        private string WriteRewindPointFile(string rpId)
+        {
+            string dir = Path.Combine(tempSaveRoot, "Parsek", "RewindPoints");
+            Directory.CreateDirectory(dir);
+            string path = Path.Combine(dir, rpId + ".sfs");
+            File.WriteAllText(path, "GAME\n{\n}\n");
+            return path;
+        }
+
+        private void WriteReferrerNamingPoint(string fileName, string rpId)
+        {
+            File.WriteAllText(Path.Combine(tempSaveRoot, fileName),
+                "GAME\n{\n\tSCENARIO\n\t{\n\t\tname = ParsekScenario\n\t\tREWIND_POINTS\n\t\t{\n"
+                + "\t\t\tPOINT\n\t\t\t{\n\t\t\t\trewindPointId = " + rpId + "\n\t\t\t}\n\t\t}\n\t}\n}\n");
+        }
+
+        [Fact]
+        public void StockRevert_RevertedFlightRpFile_DeletedAtOnce()
+        {
+            UseTempSaveRoot();
+            string file = WriteRewindPointFile("rp_flight");
+            var memory = RevertedFlightMemory();
+
+            var loaded = Load(memory, SaveNode(null), EarlyLoadKind.InSession);
+            int deleted = loaded.DeleteRevertedFlightRewindPointFiles(LoadKind.StockRevert);
+
+            Assert.Empty(loaded.RewindPoints);
+            Assert.Equal(1, deleted);
+            Assert.False(File.Exists(file), "the reverted flight's rewind point file must go with the revert");
+            Assert.Contains(logLines, l => l.Contains("[FileCollector]")
+                && l.Contains("Rewind point file deleted on revert: rp=rp_flight path=Parsek/RewindPoints/rp_flight.sfs"));
+        }
+
+        // catches: the revert pass deleting only <rpId>.sfs, so a compressed point's file (and a
+        // crashed compressed write's temp) outlives the revert (design-recorder-format-step.md 8.6.3).
+        [Fact]
+        public void StockRevert_RevertedFlightCompressedRpFiles_EveryStoredNameDeleted()
+        {
+            UseTempSaveRoot();
+            string plain = WriteRewindPointFile("rp_flight");
+            string gz = RewindFileContainer.CompressedPathFor(plain);
+            string gzTemp = gz + FileIOUtils.SafeWriteTempSuffix;
+            File.Move(plain, gz);
+            File.WriteAllText(gzTemp, "partial");
+            var memory = RevertedFlightMemory();
+
+            var loaded = Load(memory, SaveNode(null), EarlyLoadKind.InSession);
+            int deleted = loaded.DeleteRevertedFlightRewindPointFiles(LoadKind.StockRevert);
+
+            Assert.Equal(1, deleted);
+            Assert.False(File.Exists(gz), "the reverted flight's compressed point file must go with the revert");
+            Assert.False(File.Exists(gzTemp));
+            Assert.Contains(logLines, l => l.Contains("[FileCollector]")
+                && l.Contains("Rewind point file deleted on revert: rp=rp_flight path=Parsek/RewindPoints/rp_flight.sfs.gz"));
+        }
+
+        [Theory]
+        [InlineData("QuickloadFlight")]
+        [InlineData("InSessionOther")]
+        [InlineData("DiscardReFly")]
+        public void NotARevert_DroppedRpFile_Kept(string kindName)
+        {
+            // Owner ruling OQ-3 for every other in-session load: the point leaves the list, its
+            // file stays for the collector (an F9 may still want it).
+            UseTempSaveRoot();
+            string file = WriteRewindPointFile("rp_flight");
+            var memory = RevertedFlightMemory();
+
+            var loaded = Load(memory, SaveNode(null), EarlyLoadKind.InSession);
+            int deleted = loaded.DeleteRevertedFlightRewindPointFiles(
+                (LoadKind)Enum.Parse(typeof(LoadKind), kindName));
+
+            Assert.Empty(loaded.RewindPoints);
+            Assert.Equal(0, deleted);
+            Assert.True(File.Exists(file));
+            Assert.DoesNotContain(logLines, l => l.Contains("Rewind point file deleted on revert"));
+        }
+
+        [Fact]
+        public void StockRevert_RpAQuicksaveStillNames_FileKept()
+        {
+            // A mid-flight F5 after the staging names the point: an F9 to it after the revert
+            // needs the file (the OQ-3 case), so the revert keeps it.
+            UseTempSaveRoot();
+            string file = WriteRewindPointFile("rp_flight");
+            WriteReferrerNamingPoint("quicksave.sfs", "rp_flight");
+            var memory = RevertedFlightMemory();
+
+            var loaded = Load(memory, SaveNode(null), EarlyLoadKind.InSession);
+            int deleted = loaded.DeleteRevertedFlightRewindPointFiles(LoadKind.StockRevert);
+
+            Assert.Equal(0, deleted);
+            Assert.True(File.Exists(file));
+            Assert.Contains(logLines, l => l.Contains("[FileCollector]")
+                && l.Contains("Rewind point file kept on revert: rp=rp_flight reason=named-by-save"));
+        }
+
+        [Fact]
+        public void StockRevert_PointTheLoadedSaveLists_FileKept()
+        {
+            // The reverted-to save lists the point: it follows the save, is not dropped, and its
+            // file is untouched.
+            UseTempSaveRoot();
+            string file = WriteRewindPointFile("rp_flight");
+            var memory = RevertedFlightMemory();
+
+            var loaded = Load(memory, SaveNode(s => s.RewindPoints.Add(Rp("rp_flight", sessionProvisional: true))),
+                EarlyLoadKind.InSession);
+            int deleted = loaded.DeleteRevertedFlightRewindPointFiles(LoadKind.StockRevert);
+
+            Assert.Equal(new[] { "rp_flight" }, loaded.RewindPoints.Select(r => r.RewindPointId));
+            Assert.Equal(0, deleted);
+            Assert.True(File.Exists(file));
+        }
+
+        [Fact]
+        public void SelectRevertDroppedRewindPointFileIds_OnlyStockRevert_NeverAnInstalledPoint()
+        {
+            var dropped = new List<string> { "rp_a", "rp_b", "rp_a", "", null };
+            var installed = new List<RewindPoint> { new RewindPoint { RewindPointId = "rp_b" } };
+
+            Assert.Equal(new[] { "rp_a" },
+                InSessionStagedStateHandoff.SelectRevertDroppedRewindPointFileIds(LoadKind.StockRevert, dropped, installed));
+            foreach (LoadKind kind in Enum.GetValues(typeof(LoadKind)))
+            {
+                if (kind == LoadKind.StockRevert) continue;
+                Assert.Empty(InSessionStagedStateHandoff.SelectRevertDroppedRewindPointFileIds(kind, dropped, installed));
+            }
+            Assert.Empty(InSessionStagedStateHandoff.SelectRevertDroppedRewindPointFileIds(LoadKind.StockRevert, null, installed));
+        }
+
+        [Fact]
+        public void MergeRewindPointsByOwner_ReportsTheDroppedMemoryOnlyIds()
+        {
+            var memory = new List<RewindPoint>
+            {
+                new RewindPoint { RewindPointId = "rp_drop" },
+                new RewindPoint { RewindPointId = "rp_both" },
+                new RewindPoint { RewindPointId = "rp_committed", BranchPointId = "bp_c" },
+            };
+            var loaded = new List<RewindPoint> { new RewindPoint { RewindPointId = "rp_both" } };
+            var dropped = new List<string>();
+
+            var result = InSessionStagedStateHandoff.MergeRewindPointsByOwner(memory, loaded,
+                rp => rp.BranchPointId == "bp_c", out RewindPointPartitionCounts counts, null, dropped);
+
+            Assert.Equal(new[] { "rp_both", "rp_committed" }, result.Select(r => r.RewindPointId));
+            Assert.Equal(new[] { "rp_drop" }, dropped);
+            Assert.Equal(1, counts.FollowSaveMemoryOnlyDropped);
         }
 
         // =====================================================================
@@ -1686,6 +1853,80 @@ namespace Parsek.Tests
 
             Assert.Equal(new[] { "bp_rp_1", "bp_without_rp" }, bps.OrderBy(s => s));
             Assert.Equal(new[] { "rp_1" }, rps);
+        }
+
+        // =====================================================================
+        // The lost switch link repair (SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES) on an in-session load
+        // =====================================================================
+
+        /// <summary>A 1.0.5 copy of tree "tsl": "ship" (version 4, UT 0 to 1000, no crew, no link)
+        /// flown on in "ship-on" under the switch "bp-on" at UT 1500.</summary>
+        private static RecordingTree LostSwitchLinkTree()
+        {
+            var t = new RecordingTree { Id = "tsl", TreeName = "tsl", RootRecordingId = "ship" };
+            foreach (string id in new[] { "ship", "ship-on" })
+            {
+                Recording r = id == "ship"
+                    ? Flown(id, 500u, 1, MergeState.Immutable, 0.0, 500.0, 1000.0)
+                    : Flown(id, 500u, 1, MergeState.Immutable, 1500.0, 1800.0, 2000.0);
+                r.TreeId = t.Id;
+                r.SplitRuleVersion = 4;
+                r.TerminalStateValue = TerminalState.Landed;
+                var vessel = new ConfigNode("VESSEL");
+                vessel.AddValue("type", "Probe");
+                vessel.AddNode("PART").AddValue("name", "probeCoreOcto");
+                r.VesselSnapshot = vessel;
+                r.GhostVisualSnapshot = vessel.CreateCopy();
+                t.AddOrReplaceRecording(r);
+            }
+            t.Recordings["ship-on"].ParentBranchPointId = "bp-on";
+            t.BranchPoints.Add(new BranchPoint { Id = "bp-on", UT = 1500, Type = BranchPointType.VesselSwitchContinuation,
+                ParentRecordingIds = new List<string> { "ship" }, ChildRecordingIds = new List<string> { "ship-on" } });
+            return t;
+        }
+
+        /// <summary>
+        /// An in-session load restores the active and pending copies before step B merges memory's
+        /// rewind points, so the list the repair would read for its offer gate is not yet the one the
+        /// load keeps. A copy with a committed copy only mirrors it and reads no point, so it goes on;
+        /// a copy without one waits for the next cold load (one line). After step B the same copy is
+        /// repaired.
+        /// catches: an in-session copy judged against the save's rewind points before memory's join.
+        /// </summary>
+        [Fact]
+        public void LostSwitchLinkRepair_InSessionCopyWithoutCommittedTree_WaitsUntilThePointsAreFinal()
+        {
+            UseTempSaveRoot();
+            var memory = Memory(s => s.RewindPoints.Add(Rp("rp_t")));
+            ConfigNode saved = SaveNode(null);
+            RecordingTree copy = LostSwitchLinkTree();
+            RecordingTree mirrored = LostSwitchLinkTree();
+            LostSwitchLinkTally waited = null, mirroredTally = null;
+            var loaded = Load(memory, saved, EarlyLoadKind.InSession, afterStepA: fresh =>
+            {
+                Assert.True(fresh.InSessionRewindPointPartitionPendingForTesting);
+                logLines.Clear();
+                waited = ParsekScenario.RestoreLostSwitchLinksOnLoad(copy, "TryRestoreActiveTreeNode", isCopy: true);
+
+                RecordingTree committed = LostSwitchLinkTree();
+                committed.Recordings["ship"].ChildBranchPointId = "bp-on";
+                RecordingStore.AddCommittedTreeForTesting(committed);
+                mirroredTally = ParsekScenario.RestoreLostSwitchLinksOnLoad(mirrored, "TryRestorePendingTreeNode", isCopy: true);
+                RecordingStore.ResetForTesting();
+            });
+
+            Assert.Equal(0, waited.Restored);
+            Assert.Equal(1, waited.Reasons[LostSwitchLinkRepair.SkipRewindPointsNotFinal]);
+            Assert.Null(copy.Recordings["ship"].ChildBranchPointId);
+            string line = Assert.Single(logLines, l => l.Contains("lost switch links left tree=tsl"));
+            Assert.Contains("[INFO][SplitParentLinks] TryRestoreActiveTreeNode: lost switch links left tree=tsl rows=1 " +
+                "reason=rewind-points-not-final recs=ship", line);
+            Assert.Equal(1, mirroredTally.Restored);
+            Assert.Equal("bp-on", mirrored.Recordings["ship"].ChildBranchPointId);
+
+            Assert.False(loaded.InSessionRewindPointPartitionPendingForTesting);
+            Assert.Equal(1, ParsekScenario.RestoreLostSwitchLinksOnLoad(copy, "test", isCopy: true).Restored);
+            Assert.Equal("bp-on", copy.Recordings["ship"].ChildBranchPointId);
         }
     }
 }

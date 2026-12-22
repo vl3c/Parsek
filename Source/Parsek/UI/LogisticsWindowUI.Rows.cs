@@ -142,7 +142,7 @@ namespace Parsek
                 new GUIContent(leg.DeliversCellText ?? "-", leg.DeliversLine ?? string.Empty),
                 wrapCellStyle, GUILayout.Width(ColW_Delivers));
 
-            // Every: the Advanced inline stepper, or Basic's read-only "every 4.0d". A route
+            // Every: the Advanced inline stepper, or Basic's read-only "4m 42s". A route
             // armed by Send shows the read-only form in both modes: its one run ignores the
             // schedule, and an edit in progress on it is dropped (its field is gone).
             if (drawTuning && !sendingOnce)
@@ -176,6 +176,7 @@ namespace Parsek
                 LogisticsRoutePresentation.BrokenShortReason(leg.Status), leg);
 
             GUILayout.EndHorizontal();
+            CaptureRevealRow(route);
 
             if (expanded)
                 DrawRouteDetail(route, currentUT);
@@ -194,7 +195,9 @@ namespace Parsek
         ///   unarmed Paused route; otherwise it is greyed with its reason (running,
         ///   sending, armed, or "Stopped: ..." on a broken route).</item>
         ///   <item>Line 2: [Go to] (the mission the route repeats, on the Missions tab)
-        ///   and [Log] (the route's Route History window).</item>
+        ///   and [Watch] (owner request 2026-12-12: follows the route's ghost; live in flight
+        ///   while it flies, greyed with its reason otherwise). The Log moved to the detail
+        ///   block.</item>
         /// </list>
         /// Every cell is exactly one button in every state, so a state change never
         /// changes the control count between a frame's Layout and Repaint passes; every
@@ -218,7 +221,7 @@ namespace Parsek
                     // The countdown phase: nothing has launched, so the arm can be taken
                     // back. RouteOrchestrator.TryCancelSendOnce returns the route to Paused
                     // and writes no route event (the arm wrote none).
-                    if (GUILayout.Button(new GUIContent(LogisticsRoutePresentation.CancelButtonLabel,
+                    if (RewatchEditLock.Button("logistics-cancel-send", new GUIContent(LogisticsRoutePresentation.CancelButtonLabel,
                             LogisticsRoutePresentation.CancelButtonTooltip),
                             interactPairButtonStyle, GUILayout.Width(pair)))
                         pendingCancelSend = route;
@@ -245,20 +248,22 @@ namespace Parsek
                 default:
                     if (section == RouteSection.Active)
                     {
-                        if (GUILayout.Button(new GUIContent(LogisticsRoutePresentation.PauseButtonLabel,
+                        if (RewatchEditLock.Button("logistics-pause", new GUIContent(LogisticsRoutePresentation.PauseButtonLabel,
                                 "Stop running this route on its schedule. A run already in flight finishes first."),
                                 interactPairButtonStyle, GUILayout.Width(pair)))
                             pendingPause = route;
                     }
-                    else if (GUILayout.Button(new GUIContent(LogisticsRoutePresentation.ActivateButtonLabel,
+                    else if (RewatchEditLock.Button("logistics-activate", new GUIContent(LogisticsRoutePresentation.ActivateButtonLabel,
                                  "Run this route on its schedule."),
                                  interactPairButtonStyle, GUILayout.Width(pair)))
                         pendingActivate = route;
                     break;
             }
             GUILayout.Space(MissionsWindowUI.InteractButtonGap);
-            string sendReason = LogisticsRoutePresentation.SendDisabledReason(
-                section == RouteSection.Active, armed, brokenReason, sendingOnce);
+            // A rewatch greys Send first (its save is put back when it ends).
+            string sendReason = RewatchEditLock.ReasonFirst(RewatchEditLock.IsLocked,
+                LogisticsRoutePresentation.SendDisabledReason(
+                    section == RouteSection.Active, armed, brokenReason, sendingOnce));
             bool sendEnabled = string.IsNullOrEmpty(sendReason);
             bool prev = GUI.enabled;
             GUI.enabled = sendEnabled;
@@ -274,18 +279,12 @@ namespace Parsek
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
 
-            // ---- line 2: Go to, then Log (the Route History) ----
+            // ---- line 2: Go to, then Watch (the route's ghost) ----
             GUILayout.BeginHorizontal();
             GUILayout.Space(MissionsWindowUI.InteractCellInset);
             DrawRouteGoToButton(route, leg, pair);
             GUILayout.Space(MissionsWindowUI.InteractButtonGap);
-            if (GUILayout.Button(new GUIContent(LogisticsRoutePresentation.LogButtonLabel,
-                    "This route's history: every run it sent, picked up and delivered, with its pauses."),
-                    interactPairButtonStyle, GUILayout.Width(pair)))
-            {
-                ParsekLog.Info("UI", $"Route Log button: route={(string.IsNullOrEmpty(route.Id) ? "<null>" : route.Id)} opens Route History");
-                parentUI.OpenRouteHistoryWindow(route.Id, route.Name);
-            }
+            DrawRouteWatchButton(route, pair);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
 
@@ -347,12 +346,16 @@ namespace Parsek
             bool atFloor = n <= 1;
             const string cadenceAtFloorReason =
                 "Already at the minimum (1x = the fastest the run allows)";
-            GUI.enabled = !atFloor;
+            // A rewatch greys the whole cell first (its save is put back when it ends).
+            bool rewatchLocked = RewatchEditLock.IsLocked;
+            bool minusEnabled = !atFloor && !rewatchLocked;
+            GUI.enabled = minusEnabled;
             bool cadenceDownClicked = GUILayout.Button(new GUIContent("-",
                     atFloor ? cadenceAtFloorReason : "Run more often"),
                     GUILayout.Width(20f));
-            DisabledHoverEcho.CarryLastControl(!atFloor, cadenceAtFloorReason);
-            if (cadenceDownClicked)
+            DisabledHoverEcho.CarryLastControl(minusEnabled,
+                RewatchEditLock.ReasonFirst(rewatchLocked, cadenceAtFloorReason));
+            if (cadenceDownClicked && !RewatchEditLock.RefuseEdit("logistics-cadence"))
             {
                 pendingCadenceRoute = route;
                 pendingCadenceMultiplier = RouteCadence.StepMultiplier(n, -1);
@@ -371,10 +374,19 @@ namespace Parsek
             {
                 GUI.enabled = false;
                 GUILayout.TextField(FormatIntervalFieldValue(route.DispatchInterval), GUILayout.Width(64f));
-                DisabledHoverEcho.CarryLastControl(false, WindowedIntervalFieldDisabledReason);
+                DisabledHoverEcho.CarryLastControl(false,
+                    RewatchEditLock.ReasonFirst(rewatchLocked, WindowedIntervalFieldDisabledReason));
                 GUI.enabled = true;
                 if (editingThis)
                     ClearIntervalEdit();
+            }
+            else if (rewatchLocked)
+            {
+                // Greyed, and never starts an edit (an open one was cancelled at Layout).
+                GUI.enabled = false;
+                GUILayout.TextField(FormatIntervalFieldValue(route.DispatchInterval), GUILayout.Width(64f));
+                DisabledHoverEcho.CarryLastControl(false, RewatchEditLock.DisabledReason(true));
+                GUI.enabled = true;
             }
             else if (!editingThis)
             {
@@ -424,7 +436,7 @@ namespace Parsek
                 }
             }
 
-            if (GUILayout.Button(new GUIContent("+", "Run less often"), GUILayout.Width(20f)))
+            if (RewatchEditLock.Button("logistics-cadence", new GUIContent("+", "Run less often"), GUILayout.Width(20f)))
             {
                 pendingCadenceRoute = route;
                 pendingCadenceMultiplier = RouteCadence.StepMultiplier(n, +1);
@@ -470,6 +482,12 @@ namespace Parsek
         /// </summary>
         private void CommitIntervalEdit(Route route)
         {
+            // An edit left open when a rewatch started is dropped, never committed.
+            if (RewatchEditLock.RefuseEdit("logistics-interval"))
+            {
+                ClearIntervalEdit();
+                return;
+            }
             string typed = intervalEditText;
             double span = route != null ? route.TransitDuration : 0.0;
             if (RouteCadence.ParseAndSnapInterval(typed, span, out int multiplier))
@@ -500,11 +518,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Formats the editable interval field's display value: a friendly duration
-        /// WITH a unit (e.g. "14.0m", "1.6d") via <see cref="FormatDuration"/>, so the
-        /// player reads the cadence at a glance. It round-trips through the unit-aware
-        /// <see cref="RouteCadence.ParseAndSnapInterval"/> (which accepts that same
-        /// "Nm"/"Nh"/"Nd"/"Ns"/plain-number form). A non-positive / non-finite interval
+        /// Formats the editable interval field's display value in the house game-time
+        /// format (e.g. "4m 42s", "1d 2h 5s") via <see cref="FormatDuration"/>, the same
+        /// text the read-only Every cell shows. It round-trips through the unit-aware
+        /// <see cref="RouteCadence.ParseAndSnapInterval"/>, which reads that multi-part
+        /// form as well as a single "Nm"/"Nh"/"Nd"/"Ns"/plain number. A non-positive / non-finite interval
         /// shows "0" so the field is always editable. Pure for unit testing.
         /// </summary>
         internal static string FormatIntervalFieldValue(double seconds)
@@ -687,7 +705,7 @@ namespace Parsek
 
             GUILayout.BeginHorizontal();
             GUILayout.Space(MissionsWindowUI.InteractCellInset);
-            if (GUILayout.Button(new GUIContent(LogisticsRoutePresentation.CreateRouteButtonLabel,
+            if (RewatchEditLock.Button("logistics-create-route", new GUIContent(LogisticsRoutePresentation.CreateRouteButtonLabel,
                     LogisticsRoutePresentation.CreateRouteButtonTooltip),
                     detailSlotButtonStyle, GUILayout.Width(single)))
                 pendingCreate = candidate;
@@ -698,7 +716,7 @@ namespace Parsek
             // pendingDismissTreeId; Restore in Hidden missions takes it back.
             GUILayout.BeginHorizontal();
             GUILayout.Space(MissionsWindowUI.InteractCellInset);
-            if (GUILayout.Button(new GUIContent(LogisticsRoutePresentation.DismissButtonLabel,
+            if (RewatchEditLock.Button("logistics-dismiss-candidate", new GUIContent(LogisticsRoutePresentation.DismissButtonLabel,
                     LogisticsRoutePresentation.DismissButtonTooltip),
                     detailSlotButtonStyle, GUILayout.Width(single)))
             {

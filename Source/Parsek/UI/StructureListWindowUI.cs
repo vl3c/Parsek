@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using ClickThroughFix;
 using UnityEngine;
 
 namespace Parsek
@@ -32,26 +31,27 @@ namespace Parsek
         private readonly ParsekUI parentUI;
 
         private bool isOpen;
-        private Rect windowRect;
         /// <summary>
         /// The live window rect, readable and writable from outside the draw pass.
         /// <para>Two consumers: an in-game test that needs the measured rect, and the
         /// automation-only <c>UiAction op=rect</c> seam op, which places and enlarges a
         /// window so one capture shows more rows than the default size fits. Writing it is
-        /// safe before the first draw as well as after: <c>DrawIfOpen</c> only seeds its
-        /// default when <c>width &lt; 1</c>, so a commanded rect suppresses the seed rather
-        /// than being overwritten by it.</para>
+        /// safe before the first draw as well as after: the chrome only seeds its default
+        /// when <c>width &lt; 1</c>, so a commanded rect suppresses the seed rather than
+        /// being overwritten by it.</para>
         /// </summary>
         internal Rect WindowRectForTesting
         {
-            get { return windowRect; }
-            set { windowRect = value; }
+            get { return chrome.WindowRect; }
+            set { chrome.WindowRect = value; }
         }
 
-        private bool hasInputLock;
-        private bool isResizing;
+        // The window frame: placement, resize, scaled window call, position log, input lock,
+        // hover strip, Close, resize handle and drag (UI/TableWindowChrome.cs).
+        private readonly TableWindowChrome chrome;
+        // The body drawer handed to the chrome each draw, built once.
+        private readonly Action drawBodyAction;
         private Vector2 scrollPos;
-        private Rect lastWindowRect;
 
         private const string InputLockId = "Parsek_StructureListWindow";
 
@@ -92,9 +92,21 @@ namespace Parsek
         // Time cells, derived once whenever `steps` is (re)assigned, never per frame: the
         // first row's date, then each later row's elapsed time from it.
         private string[] timeCells = new string[0];
+        // The expander lines' Time cells (null for a row with none) and every row's hover
+        // text (the Mission Log leads it with the game date), derived with timeCells.
+        private string[][] subTimeCells = new string[0][];
+        private string[] hoverTexts = new string[0];
+        // Rows whose expander the player opened (every expander starts closed), by
+        // ExpanderKey, so an open expander survives a rebuild of the same Log.
+        private readonly HashSet<string> expandedRows = new HashSet<string>(StringComparer.Ordinal);
+        private GUIStyle caretStyle;
+        private GUIStyle caretStyleSource;
+        /// <summary>The width of an expander's caret, and the indent of its lines.</summary>
+        internal const float CaretSlotWidth = MissionProfileWindowUI.CaretSlotWidth;
 
         // Bottom hover-help strip: the Event cell carries the FULL piece list as its
-        // tooltip when the cell had to shorten it. Single-line (see TooltipEchoBox).
+        // tooltip when the cell had to shorten it. Single-line (see TooltipEchoBox). The
+        // chrome draws it; it is constructed here so the strip height stays in this file.
         private readonly TooltipEchoBox tooltipEcho =
             new TooltipEchoBox(TooltipEchoBox.DefaultSpacing, TooltipEchoBox.SingleLine);
 
@@ -133,7 +145,7 @@ namespace Parsek
         /// <summary>The empty-state line of a mission Log.</summary>
         internal const string EmptyMissionText = "This mission has no recorded flight.";
         /// <summary>The empty-state line before any target was given (the bare seam open).</summary>
-        internal const string EmptyNoTargetText = "Nothing to show.";
+        internal const string EmptyNoTargetText = LogTableWindowFrame.EmptyNoTargetText;
 
         /// <summary>The empty-state line for a target mode. Pure.</summary>
         internal static string EmptyText(TargetMode targetMode)
@@ -163,9 +175,7 @@ namespace Parsek
         /// <summary>A window title from a fixed part and a target name. Pure.</summary>
         internal static string BuildWindowTitle(string prefix, string targetName)
         {
-            return string.IsNullOrEmpty(targetName)
-                ? prefix
-                : prefix + ": " + targetName;
+            return LogTableWindowFrame.BuildWindowTitle(prefix, targetName);
         }
 
         /// <summary>The title the window draws right now, for tests and the census.</summary>
@@ -185,6 +195,18 @@ namespace Parsek
             instanceInputLockId = routeHistory ? RouteHistoryInputLockId : InputLockId;
             instanceTitlePrefix = routeHistory ? RouteHistoryTitlePrefix : WindowTitlePrefix;
             logName = routeHistory ? "Route History window" : "Structure window";
+            drawBodyAction = DrawWindowBody;
+            chrome = new TableWindowChrome(
+                parentUI,
+                instanceWindowIdKey,
+                instanceInputLockId,
+                routeHistory ? "RouteHistory" : "StructureList",
+                logName,
+                MinWindowWidth,
+                MinWindowHeight,
+                mainWindowRect => DefaultWindowRect(mainWindowRect, routeHistory),
+                tooltipEcho,
+                Close);
         }
 
         /// <summary>
@@ -198,6 +220,7 @@ namespace Parsek
             targetId = routeId;
             missionId = null;
             title = displayTitle ?? "";
+            expandedRows.Clear();
             Rebuild();
             isOpen = true;
             ParsekLog.Info("UI",
@@ -229,12 +252,52 @@ namespace Parsek
             targetId = treeId;
             missionId = missionIdOrNull;
             title = displayTitle ?? "";
+            expandedRows.Clear();
             Rebuild();
             isOpen = true;
             ParsekLog.Info("UI",
                 $"Structure window opened: mode=Mission tree={treeId ?? "<null>"} " +
                 $"mission={missionId ?? "<none>"} steps={steps.Count} " +
                 $"title='{BuildWindowTitle(title)}'");
+        }
+
+        // ------------------------- the window layout memory -------------------------
+
+        /// <summary>What this window shows, for the layout a hide remembers.</summary>
+        internal WindowLayoutTarget CaptureLayoutTarget()
+        {
+            return new WindowLayoutTarget
+            {
+                Kind = mode == TargetMode.None ? null : mode.ToString(),
+                TargetId = targetId,
+                MissionId = missionId,
+                Title = title,
+            };
+        }
+
+        /// <summary>
+        /// Opens the window again on a remembered target (a show after a hide): raised as it is
+        /// when it still shows that target, opened on it again when it does not (a new
+        /// scene's window), left closed when the mission or route is gone. Null when it
+        /// opened, else the reason.
+        /// </summary>
+        internal string ReopenFromLayout(WindowLayoutTarget remembered)
+        {
+            bool exists = false;
+            if (remembered.Kind == TargetMode.Route.ToString())
+                exists = !string.IsNullOrEmpty(remembered.TargetId)
+                    && Logistics.RouteStore.TryGetRoute(remembered.TargetId, out Logistics.Route live) && live != null;
+            else if (remembered.Kind == TargetMode.Mission.ToString())
+                exists = FindTree(remembered.TargetId) != null;
+            return ParsekWindowLayout.ApplyReopen(remembered, CaptureLayoutTarget(), exists,
+                () => isOpen = true,
+                () =>
+                {
+                    if (remembered.Kind == TargetMode.Route.ToString())
+                        OpenForRoute(remembered.TargetId, remembered.Title);
+                    else
+                        OpenForMission(remembered.TargetId, remembered.MissionId, remembered.Title);
+                });
         }
 
         // ------------------------- the GUI state gallery seam -------------------------
@@ -311,7 +374,40 @@ namespace Parsek
             timeCells = mode == TargetMode.Route
                 ? RouteHistoryBuilder.FormatRowTimes(steps, FormatDate)
                 : StructureTimeFormatter.FormatStepTimes(steps, FormatDate);
+            subTimeCells = StructureTimeFormatter.FormatSubStepTimes(steps);
+            hoverTexts = new string[steps.Count];
+            for (int i = 0; i < steps.Count; i++)
+            {
+                string text = steps[i].Tooltip ?? steps[i].Label ?? "";
+                // A Route History row already shows its date; it keeps its shortened-cell tooltip.
+                hoverTexts[i] = mode == TargetMode.Route
+                    ? steps[i].Tooltip ?? ""
+                    : StructureTimeFormatter.GameTimeHover(FormatGameTime(steps[i].UT), text);
+            }
         }
+
+        /// <summary>The key a row's expander state is kept under: its recording, start, first
+        /// part and label, so two groups starting together on one recording stay apart. Pure.</summary>
+        internal static string ExpanderKey(StructureStep step)
+            => (step.RecordingId ?? "") + "|" + step.UT.ToString("R", CultureInfo.InvariantCulture)
+               + "|" + step.SortPid.ToString(CultureInfo.InvariantCulture) + "|" + (step.Label ?? "");
+
+        /// <summary>Opens or closes one row's expander, as its caret click does. Returns the new
+        /// open state.</summary>
+        internal bool ToggleExpanded(int stepIndex)
+        {
+            if (stepIndex < 0 || stepIndex >= steps.Count) return false;
+            string key = ExpanderKey(steps[stepIndex]);
+            bool nowOpen = !expandedRows.Remove(key);
+            if (nowOpen) expandedRows.Add(key);
+            ParsekLog.Verbose("UI",
+                $"{logName} expander: target={targetId ?? "<null>"} row={stepIndex} " +
+                $"lines={(steps[stepIndex].SubSteps != null ? steps[stepIndex].SubSteps.Count : 0)} open={nowOpen}");
+            return nowOpen;
+        }
+
+        /// <summary>The hover texts the window draws right now, for tests and the census.</summary>
+        internal string[] HoverTextsForTesting => hoverTexts;
 
         /// <summary>The Time cells the window draws right now, for tests and the census.</summary>
         internal string[] TimeCellsForTesting => timeCells;
@@ -331,7 +427,7 @@ namespace Parsek
             {
                 Mission mission = FindMission(missionId);
                 changeSignature = ComputeChangeSignature(
-                    RecordingStore.StateVersion, mission != null, mission?.Name,
+                    LogInputsVersion(), mission != null, mission?.Name,
                     mission?.ExcludedIntervalKeys, DisplayNames.Version);
                 RecordingTree tree = FindTree(targetId);
                 if (tree != null)
@@ -350,7 +446,8 @@ namespace Parsek
                     built = MissionStructureListBuilder.Build(
                         tree, structure, ResolvePartTitle,
                         (bp, viewerId) => ResolveMergePartner(treeId, bp, viewerId),
-                        mission?.ExcludedIntervalKeys, vesselNames, partnerLegIds);
+                        mission?.ExcludedIntervalKeys, vesselNames, partnerLegIds,
+                        BuildLogDetail());
                     ParsekLog.Verbose("UI",
                         $"Structure window vessel names: tree={treeId} legs={naming.Legs} " +
                         $"partners={naming.Partners} numbered={naming.Numbered} " +
@@ -396,7 +493,7 @@ namespace Parsek
                 return;
             Mission mission = FindMission(missionId);
             int signature = ComputeChangeSignature(
-                RecordingStore.StateVersion, mission != null, mission?.Name,
+                LogInputsVersion(), mission != null, mission?.Name,
                 mission?.ExcludedIntervalKeys, DisplayNames.Version);
             if (signature == changeSignature)
                 return;
@@ -430,9 +527,8 @@ namespace Parsek
         /// </summary>
         internal static Rect DefaultWindowRect(Rect mainWindowRect, bool routeHistory)
         {
-            float offset = routeHistory ? RouteHistoryCascadeOffset : 0f;
-            return new Rect(mainWindowRect.x + mainWindowRect.width + 10 + offset,
-                mainWindowRect.y + offset, DefaultWindowWidth, DefaultWindowHeight);
+            return LogTableWindowFrame.DefaultRect(mainWindowRect,
+                routeHistory ? RouteHistoryCascadeOffset : 0f, DefaultWindowWidth, DefaultWindowHeight);
         }
 
         /// <summary>
@@ -445,33 +541,50 @@ namespace Parsek
             int stateVersion, bool missionFound, string missionName,
             ICollection<string> excludedIntervalKeys, int displayNamesVersion = 0)
         {
-            unchecked
-            {
-                int h = 17;
-                h = h * 31 + stateVersion;
-                h = h * 31 + displayNamesVersion;
-                h = h * 31 + (missionFound ? 1 : 0);
-                h = h * 31 + (missionName != null ? StringComparer.Ordinal.GetHashCode(missionName) : 0);
-                int setHash = 0;
-                int count = 0;
-                if (excludedIntervalKeys != null)
-                {
-                    foreach (string key in excludedIntervalKeys)
-                    {
-                        // Summed, so the order a HashSet enumerates in does not matter.
-                        int k = key != null ? StringComparer.Ordinal.GetHashCode(key) : 0;
-                        setHash += (k * 0x2F0B3A49) ^ (k >> 7);
-                        count++;
-                    }
-                }
-                h = h * 31 + count;
-                h = h * 31 + setHash;
-                return h;
-            }
+            return LogTableWindowFrame.ComputeChangeSignature(stateVersion, missionFound,
+                missionName, excludedIntervalKeys, displayNamesVersion);
         }
 
         private static Mission FindMission(string id)
             => string.IsNullOrEmpty(id) ? null : MissionStore.FindById(id);
+
+        // The committed recordings and the ledger: a science payout booked after the
+        // recordings were committed (a later recovery) moves only the second.
+        private static int LogInputsVersion()
+        {
+            unchecked { return RecordingStore.StateVersion * 397 + Ledger.StateVersion; }
+        }
+
+        /// <summary>The live lookups the Log's part-action and science rows read: experiment
+        /// titles through the part prefabs and R&amp;D, and the effective ledger's science
+        /// payouts.</summary>
+        internal static StructureLogDetail BuildLogDetail()
+        {
+            return new StructureLogDetail
+            {
+                ExperimentOfPart = ResolveExperimentOfPart,
+                ExperimentTitle = ResolveExperimentTitle,
+                LedgerActions = EffectiveState.ComputeELS()
+            };
+        }
+
+        internal static string ResolveExperimentOfPart(string partName, int moduleIndex)
+        {
+            if (string.IsNullOrEmpty(partName) || moduleIndex < 0) return null;
+            AvailablePart info = PartLoader.getPartInfoByName(partName.Replace('_', '.'));
+            Part prefab = info?.partPrefab;
+            if (prefab == null || prefab.Modules == null || moduleIndex >= prefab.Modules.Count) return null;
+            return (prefab.Modules[moduleIndex] as ModuleScienceExperiment)?.experimentID;
+        }
+
+        internal static string ResolveExperimentTitle(string experimentId)
+        {
+            if (string.IsNullOrEmpty(experimentId)) return null;
+            ScienceExperiment experiment = ResearchAndDevelopment.GetExperiment(experimentId);
+            return experiment != null && !string.IsNullOrEmpty(experiment.experimentTitle)
+                ? experiment.experimentTitle
+                : null;
+        }
 
         // Internal part name -> the player-facing part title. Part names in recordings are
         // already the runtime dot-form; the replace keeps a cfg-form name resolving too.
@@ -486,11 +599,71 @@ namespace Parsek
 
         // The other side of a Dock branch point, through the dock-event graph (ERS-scoped by
         // its host cache, which rebuilds only when the committed topology moved).
-        private static string ResolveMergePartner(string treeId, BranchPoint bp, string viewerId)
+        internal static string ResolveMergePartner(string treeId, BranchPoint bp, string viewerId)
         {
             return MissionStructureListBuilder.DescribeMergePartnerFromGraph(
                 DockEventGraphCache.GetOrBuild(), treeId, bp, viewerId,
                 MissionsWindowUI.ResolvePartnerMissionName);
+        }
+
+        /// <summary>
+        /// The Mission Profile's builder request, filled the way the Log fills its own build: the
+        /// vessel names and partner legs from <see cref="MissionVesselNaming"/>, the part titles
+        /// and dock partners through the resolvers above, plus the Profile's own inputs (effective
+        /// ids, supersede rows, live body facts, career totals). Handed to the Profile window by
+        /// <see cref="ParsekWindowSet"/>.
+        /// </summary>
+        internal static MissionProfileRequest BuildProfileRequest(Mission mission, RecordingTree tree)
+        {
+            MissionProfileRequest request = BuildProfileRequestCore(mission, tree);
+            if (tree != null)
+                request.Career = MissionProfileWindowUI.SumCareer(EffectiveState.ComputeELS(), request.EffectiveRecordingIds);
+            return request;
+        }
+
+        /// <summary>
+        /// The request the recording-to-sections lookup builds a tree's plans from
+        /// (<see cref="RecordingSections.BuildForTree"/>, design-mission-profile.md 4.9): the
+        /// Profile's own request for the WHOLE tree (no mission, so no include set clips the
+        /// plan: the Recordings table lists every recording), without the career sums, which
+        /// no section reads. Null when the tree is not committed.
+        /// </summary>
+        internal static MissionProfileRequest BuildSectionRequest(string treeId)
+        {
+            RecordingTree tree = FindTree(treeId);
+            return tree == null ? null : BuildProfileRequestCore(null, tree);
+        }
+
+        private static MissionProfileRequest BuildProfileRequestCore(Mission mission, RecordingTree tree)
+        {
+            var request = new MissionProfileRequest
+            {
+                Mission = mission,
+                Tree = tree,
+                BodyFacts = RecordingOptimizer.ResolveBodyFacts,
+                DateFormatter = MissionProfileWindowUI.FormatDate,
+                GameTimeFormatter = FormatGameTime,
+                PartTitleResolver = ResolvePartTitle,
+                CommittedTrees = RecordingStore.CommittedTrees,
+                TreeMissionName = otherTreeId => MissionsWindowUI.ResolvePartnerMissionName(otherTreeId, null),
+            };
+            if (tree == null)
+                return request;
+
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = EffectiveState.CurrentSupersedesOrEmpty();
+            MissionStructure structure = MissionStructureBuilder.Build(tree);
+            var partnerLegIds = new HashSet<string>(StringComparer.Ordinal);
+            request.Structure = structure;
+            request.VesselNames = MissionVesselNaming.Build(tree, structure,
+                MissionVesselNaming.LaunchIndex.Build(RecordingStore.CommittedTrees),
+                request.TreeMissionName, out MissionVesselNaming.Tally _, null, partnerLegIds);
+            request.PartnerLegIds = partnerLegIds;
+            request.SupersedeRelations = supersedes;
+            request.EffectiveRecordingIds = MissionProfileWindowUI.EffectiveRecordingIdsOf(tree, supersedes);
+            string id = tree.Id;
+            request.MergePartnerResolver = (bp, viewerId) =>
+                ResolveMergePartner(id, bp, viewerId);
+            return request;
         }
 
         private static RecordingTree FindTree(string treeId)
@@ -514,56 +687,17 @@ namespace Parsek
             if (Event.current != null && Event.current.type == EventType.Layout)
                 RefreshIfChanged();
 
-            if (windowRect.width < 1f)
-                windowRect = DefaultWindowRect(mainWindowRect, isRouteHistory);
-
-            ParsekUI.HandleResizeDrag(ref windowRect, ref isResizing,
-                MinWindowWidth, MinWindowHeight, logName);
-
-            var opaqueWindowStyle = parentUI.GetOpaqueWindowStyle();
-            if (opaqueWindowStyle == null)
-                return;
-            ParsekUI.ResetWindowGuiColors(out Color prevColor, out Color prevBackgroundColor, out Color prevContentColor);
-            try
-            {
-                windowRect = ParsekUiScale.Window(
-                    instanceWindowIdKey.GetHashCode(),
-                    windowRect,
-                    DrawWindow,
-                    BuildWindowTitle(instanceTitlePrefix, title),
-                    opaqueWindowStyle,
-                    GUILayout.Width(windowRect.width),
-                    GUILayout.Height(windowRect.height)
-                );
-            }
-            finally
-            {
-                ParsekUI.RestoreWindowGuiColors(prevColor, prevBackgroundColor, prevContentColor);
-            }
-            parentUI.LogWindowPosition(isRouteHistory ? "RouteHistory" : "StructureList", ref lastWindowRect, windowRect);
-
-            if (windowRect.Contains(Event.current.mousePosition))
-            {
-                if (!hasInputLock)
-                {
-                    InputLockManager.SetControlLock(ControlTypes.CAMERACONTROLS, instanceInputLockId);
-                    hasInputLock = true;
-                }
-            }
-            else
-            {
-                ReleaseInputLock();
-            }
+            chrome.Draw(mainWindowRect, BuildWindowTitle(instanceTitlePrefix, title), drawBodyAction);
         }
 
         public void ReleaseInputLock()
         {
-            if (!hasInputLock) return;
-            InputLockManager.RemoveControlLock(instanceInputLockId);
-            hasInputLock = false;
+            chrome.ReleaseInputLock();
         }
 
-        private void DrawWindow(int windowID)
+        // The body inside the chrome; the chrome draws the hover strip, Close, the resize
+        // handle and the drag area after it.
+        private void DrawWindowBody()
         {
             GUIStyle sharedCell = parentUI.GetTableCellStyle();
             if (bodyCellLabel == null || !ReferenceEquals(bodyCellLabelSource, sharedCell))
@@ -579,6 +713,14 @@ namespace Parsek
                     normal = { textColor = ParsekUI.MutedTextColor }
                 };
             }
+            if (caretStyle == null || !ReferenceEquals(caretStyleSource, bodyCellLabel))
+            {
+                // The Profile's caret style: the body cell's font and vertical metrics, so an
+                // expandable row keeps the row pitch of every other row, and never wrapped, so
+                // the glyph cannot drop to a second line under the label.
+                caretStyle = TreeCaret.BuildSlotStyle(bodyCellLabel);
+                caretStyleSource = bodyCellLabel;
+            }
 
             GUILayout.Space(5);
 
@@ -586,17 +728,6 @@ namespace Parsek
             // column headers stay up, an empty list reads its one grey sentence as the
             // body row, and Close sits at the bottom.
             DrawStepTable();
-
-            // Hover-help strip, drawn after the rows so the live GUI.tooltip read sees a
-            // hovered Event cell, and directly above Close (the house ordering).
-            tooltipEcho.Draw();
-
-            // Full-width Close, matching the other Parsek windows.
-            if (GUILayout.Button("Close"))
-                Close();
-
-            ParsekUI.DrawResizeHandle(windowRect, ref isResizing, logName);
-            GUI.DragWindow();
         }
 
         /// <summary>
@@ -649,17 +780,65 @@ namespace Parsek
         private void DrawStepRows()
         {
             GUIStyle cellStyle = bodyCellLabel;
+            // While any row has an expander, every row keeps a caret slot, so all Event labels
+            // start at one x (TreeCaret); a list with none keeps its labels under the header.
+            bool anyExpandable = false;
+            for (int i = 0; i < steps.Count && !anyExpandable; i++)
+                anyExpandable = steps[i].SubSteps != null && steps[i].SubSteps.Count > 0;
             for (int i = 0; i < steps.Count; i++)
             {
                 StructureStep step = steps[i];
+                string hover = i < hoverTexts.Length ? hoverTexts[i] ?? "" : step.Tooltip ?? "";
+                bool expandable = step.SubSteps != null && step.SubSteps.Count > 0;
+                bool open = expandable && expandedRows.Contains(ExpanderKey(step));
                 // Same shared row container as the header row above (one inset).
                 GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
                 string time = i < timeCells.Length ? timeCells[i] : "";
-                GUILayout.Label(time, cellStyle, GUILayout.Width(ColW_Time));
-                GUILayout.Label(new GUIContent(step.Label ?? "", step.Tooltip ?? ""),
-                    cellStyle, GUILayout.ExpandWidth(true));
-                GUILayout.Label(step.Location ?? "", cellStyle, GUILayout.Width(ColW_Location));
-                GUILayout.Label(step.VesselName ?? "", cellStyle, GUILayout.Width(ColW_Vessel));
+                GUILayout.Label(new GUIContent(time, hover), cellStyle, GUILayout.Width(ColW_Time));
+                // MinWidth(0) on the cell and its label, as the Profile's Element cell: a long
+                // non-wrapping label must not widen the rows past the header row.
+                GUILayout.BeginHorizontal(GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
+                if (anyExpandable)
+                {
+                    GUIContent caret = expandable
+                        ? new GUIContent(TreeCaret.Glyph(open),
+                            open ? MissionProfileWindowUI.CaretExpandedTooltip : MissionProfileWindowUI.CaretCollapsedTooltip)
+                        : null;
+                    // The new state draws from the next frame on: this event's layout was
+                    // measured with the rows as they were.
+                    if (TreeCaret.DrawSlot(expandable, caret, caretStyle, CaretSlotWidth))
+                        ToggleExpanded(i);
+                }
+                GUILayout.Label(new GUIContent(step.Label ?? "", hover), cellStyle, GUILayout.MinWidth(0f));
+                GUILayout.EndHorizontal();
+                GUILayout.Label(new GUIContent(step.Location ?? "", hover), cellStyle, GUILayout.Width(ColW_Location));
+                GUILayout.Label(new GUIContent(step.VesselName ?? "", hover), cellStyle, GUILayout.Width(ColW_Vessel));
+                GUILayout.EndHorizontal();
+                if (open)
+                    DrawSubStepRows(i, step, cellStyle);
+            }
+        }
+
+        // An open expander's lines: each burn's start time and length, indented under the
+        // row's label.
+        private void DrawSubStepRows(int stepIndex, StructureStep step, GUIStyle cellStyle)
+        {
+            string[] cells = stepIndex < subTimeCells.Length ? subTimeCells[stepIndex] : null;
+            for (int j = 0; j < step.SubSteps.Count; j++)
+            {
+                StructureSubStep sub = step.SubSteps[j];
+                string hover = StructureTimeFormatter.GameTimeHover(FormatGameTime(sub.UT), sub.Label);
+                GUILayout.BeginHorizontal(parentUI.GetTableRowStyle());
+                string time = cells != null && j < cells.Length ? cells[j] : "";
+                GUILayout.Label(new GUIContent(time, hover), cellStyle, GUILayout.Width(ColW_Time));
+                GUILayout.BeginHorizontal(GUILayout.MinWidth(0f), GUILayout.ExpandWidth(true));
+                // One level in from the row's label: a level's indent, then the caret slot.
+                GUILayout.Space(CaretSlotWidth);
+                TreeCaret.ReserveSlot(caretStyle, CaretSlotWidth);
+                GUILayout.Label(new GUIContent(sub.Label ?? "", hover), cellStyle, GUILayout.MinWidth(0f));
+                GUILayout.EndHorizontal();
+                GUILayout.Label("", cellStyle, GUILayout.Width(ColW_Location));
+                GUILayout.Label("", cellStyle, GUILayout.Width(ColW_Vessel));
                 GUILayout.EndHorizontal();
             }
         }
@@ -675,6 +854,15 @@ namespace Parsek
         private static string FormatDate(double ut)
         {
             return KSPUtil.PrintDateCompact(ut, true);
+        }
+
+        /// <summary>A row's game date and time to the second, for the hover strip: the
+        /// Timeline's formatter with seconds. Empty with no time, or headless.</summary>
+        internal static string FormatGameTime(double ut)
+        {
+            if (double.IsNaN(ut) || double.IsInfinity(ut)) return "";
+            try { return KSPUtil.PrintDateCompact(ut, true, true); }
+            catch { return ""; }
         }
     }
 }

@@ -280,6 +280,95 @@ namespace Parsek.Tests
             Assert.True(Same(res, "A", "M"));
         }
 
+        // ---------------------------------------------------------------- the debris rule (owner ruling 2026-12-04)
+
+        // A launch whose booster kept the launch guid as debris (design 8.17): L is the ship's
+        // launch leg, B the debris leg of the same identity, P a separate probe.
+        private static RecordingTree DebrisBoosterTree(out Recording L, out Recording B, out Recording P)
+        {
+            L = Rec("L", "Rocket", 0, 100, pid: 1, guid: G1, partPids: new uint[] { 11, 12, 13 });
+            B = Rec("B", "Rocket Debris", 100, 300, pid: 1, guid: G1, partPids: new uint[] { 11 });
+            B.IsDebris = true;
+            P = Rec("P", "Rocket Probe", 100, 400, pid: 2, guid: G2, partPids: new uint[] { 12, 13 });
+            return Tree("T", new[] { L, B, P },
+                BP("j", BranchPointType.JointBreak, 100, new[] { "L" }, new[] { "B", "P" }));
+        }
+
+        // catches: a ship rename renaming the debris that kept its launch guid (the booster
+        // read "Lander One" in every Parsek window), or the debris name becoming a prior name.
+        // This REPLACES the old coverage (every identity leg, debris included): owner ruling
+        // 2026-12-04, "a ship rename no longer renames its debris".
+        [Fact]
+        public void DebrisRule_ShipRowRename_LeavesTheDebrisLegUncoveredWithItsStockName()
+        {
+            RecordingTree t = DebrisBoosterTree(out Recording L, out Recording B, out _);
+            Assert.True(Same(Resolve(t), "L", "B"));
+
+            Assert.True(MissionVesselNaming.ApplyRecordingRename(L, "Lander One", new[] { t }));
+
+            Assert.Equal("Lander One", L.VesselName);
+            Assert.Equal("Rocket Debris", B.VesselName);
+            VesselNameDecision d = VesselNameStore.FindByGuid(G1);
+            Assert.Contains("L", d.CoveredLegIds);
+            Assert.Contains("B", d.UncoveredLegIds);
+            Assert.DoesNotContain("B", d.CoveredLegIds);
+            Assert.DoesNotContain("Rocket Debris", d.PriorNames);
+            Assert.Contains(logLines, l => l.Contains("Vessel name decision recorded:")
+                && l.Contains("'Rocket' -> 'Lander One'") && l.Contains("debrisUncovered=1"));
+        }
+
+        // catches: the rule refusing the player's rename of the debris ITSELF (a debris row):
+        // that decision names every leg of the identity, the launch leg too (ruling 7).
+        [Fact]
+        public void DebrisRule_DebrisRowRename_StillCoversEveryLeg()
+        {
+            RecordingTree t = DebrisBoosterTree(out Recording L, out Recording B, out _);
+
+            Assert.True(MissionVesselNaming.ApplyRecordingRename(B, "Booster", new[] { t }));
+
+            Assert.Equal("Booster", B.VesselName);
+            Assert.Equal("Booster", L.VesselName);
+            Assert.Contains("B", VesselNameStore.FindByGuid(G1).CoveredLegIds);
+        }
+
+        // catches: a debris leg that appears after a ship-row decision being covered by its
+        // captured name (a booster captured under the ship's prior name).
+        [Fact]
+        public void DebrisRule_LaterDebrisLeg_IsUncoveredWhateverItsCapturedName()
+        {
+            Recording L = Rec("L", "Rocket", 0, 100, pid: 1, guid: G1);
+            RecordingTree t = Tree("T", new[] { L });
+            Assert.True(MissionVesselNaming.ApplyRecordingRename(L, "Lander One", new[] { t }));
+
+            Recording B2 = Rec("B2", "Rocket", 100, 300, pid: 1, guid: G1);
+            B2.IsDebris = true;
+            B2.TreeId = "T";
+            t.Recordings["B2"] = B2;
+            VesselNameStore.ApplyResult r = VesselNameStore.ApplyTo(Resolve(t), "test");
+
+            Assert.Equal(1, r.NewlyUncovered);
+            Assert.Equal("Rocket", B2.VesselName);
+            Assert.Contains("B2", VesselNameStore.FindByGuid(G1).UncoveredLegIds);
+        }
+
+        // catches: a ship rename leaving the debris leg under the name an earlier decision gave
+        // it (here a debris-row decision, the shape of a decision from before the rule): the leg
+        // gets its own captured name back.
+        [Fact]
+        public void DebrisRule_ShipRenameAfterADebrisCoveringDecision_RestoresTheDebrisName()
+        {
+            RecordingTree t = DebrisBoosterTree(out Recording L, out Recording B, out _);
+            Assert.True(MissionVesselNaming.ApplyRecordingRename(B, "Old Name", new[] { t }));
+            Assert.Equal("Old Name", B.VesselName);
+            Assert.Equal("Old Name", L.VesselName);
+
+            Assert.True(MissionVesselNaming.ApplyRecordingRename(L, "New Name", new[] { t }));
+
+            Assert.Equal("New Name", L.VesselName);
+            Assert.Equal("Rocket Debris", B.VesselName);
+            Assert.Contains("B", VesselNameStore.FindByGuid(G1).UncoveredLegIds);
+        }
+
         private static RecordingTree LiveStagingTree(out Recording L, out Recording A, out Recording C)
         {
             // The active leg A is still being recorded: its points sit in the recorder buffer

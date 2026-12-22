@@ -27,6 +27,9 @@ namespace Parsek
             var col = canopy.GetComponent<Collider>();
             if (col != null) col.enabled = false;
 
+            // Its own owner: a canopy goes and comes back while its ghost lives on.
+            GhostAssetOwner.Attach(canopy);
+
             // Scale: wide and flat (parachute dome shape)
             canopy.transform.SetParent(partTransform, false);
             canopy.transform.localPosition = new Vector3(0f, 4f, 0f); // above the part
@@ -39,7 +42,7 @@ namespace Parsek
                 Shader shader = Shader.Find("KSP/Emissive/Diffuse");
                 if (shader != null)
                 {
-                    Material mat = new Material(shader);
+                    Material mat = GhostAssetOwner.NewMaterial(shader, canopy.transform);
                     mat.color = new Color(1f, 0.6f, 0.2f, 1f);
                     mat.SetColor("_EmissiveColor", new Color(1f, 0.6f, 0.2f, 0.3f));
                     renderer.material = mat;
@@ -57,93 +60,217 @@ namespace Parsek
         /// <summary>
         /// Sample both semi-deployed (streamer) and fully deployed (dome) canopy states from animations.
         /// KSP parachute animations are sequential:
-        ///   semiDeployedAnimation@time=1 → streamer (textile on wires, no air)
-        ///   fullyDeployedAnimation@time=1 → inflated dome
+        ///   semiDeployedAnimation@time=1 -> streamer (textile on wires, no air)
+        ///   fullyDeployedAnimation@time=1 -> inflated dome
         /// Stowed state is invisible (canopy mesh starts at zero scale in prefabs).
+        /// Besides the canopy transform itself, every bone BELOW it that either clip moves away
+        /// from its rest pose is sampled too: a rigged canopy (ReStock's Mk16-XL) inflates by
+        /// moving child bones, and posing only the root leaves the skinned canopy folded.
         /// </summary>
-        private static (Vector3 sdScale, Vector3 sdPos, Quaternion sdRot, bool semiDeployedSampled,
-            Vector3 dScale, Vector3 dPos, Quaternion dRot) SampleCanopyStates(Part prefab, ModuleParachute chute)
+        private static CanopySample SampleCanopyStates(Part prefab, ModuleParachute chute)
         {
             string key = prefab.partInfo?.name ?? prefab.name;
-            if (canopyCache.TryGetValue(key, out var cached))
-                return cached;
-
             string semiAnim = chute.semiDeployedAnimation;
             string fullAnim = chute.fullyDeployedAnimation;
 
             string deployedAnimName = !string.IsNullOrEmpty(fullAnim) ? fullAnim
                 : !string.IsNullOrEmpty(semiAnim) ? semiAnim : null;
+            float deploySpeed = deployedAnimName == fullAnim
+                ? chute.deploymentSpeed : chute.semiDeploymentSpeed;
+            return SampleCanopyStatesCore(prefab, key, chute.canopyName, semiAnim, deployedAnimName,
+                chute.semiDeploymentSpeed, deploySpeed, realChute: false);
+        }
 
-            Vector3 sdScale = Vector3.zero, sdPos = Vector3.zero;
-            Quaternion sdRot = Quaternion.identity;
-            bool semiDeployedSampled = false;
+        /// <summary>
+        /// The RealChute form of <see cref="SampleCanopyStates(Part, ModuleParachute)"/>: one
+        /// canopy of a RealChuteModule, by its canopy and clip names. RealChute plays each clip
+        /// over a number of SECONDS the craft sets, so the curves are sampled at speed 1 (their
+        /// duration is the clip length) and the builder re-times its own copy. Cached per part,
+        /// canopy index and names.
+        /// </summary>
+        private static CanopySample SampleRealChuteCanopyStates(
+            Part prefab, int canopyIndex, RealChuteCanopyNames names)
+        {
+            string key = (prefab.partInfo?.name ?? prefab.name) + "|realchute|"
+                + canopyIndex.ToString(CultureInfo.InvariantCulture) + "|" + names.canopyName + "|"
+                + names.preDeploymentAnimation + "|" + names.deploymentAnimation;
+            string deployedAnimName = !string.IsNullOrEmpty(names.deploymentAnimation) ? names.deploymentAnimation
+                : !string.IsNullOrEmpty(names.preDeploymentAnimation) ? names.preDeploymentAnimation : null;
+            return SampleCanopyStatesCore(prefab, key, names.canopyName, names.preDeploymentAnimation,
+                deployedAnimName, 1f, 1f, realChute: true);
+        }
 
-            Vector3 dScale = Vector3.one, dPos = Vector3.zero;
-            Quaternion dRot = Quaternion.identity;
+        /// <summary>
+        /// The RealChute form for a texture library's canopy model (<c>ChuteTemplate.UpdateCanopy</c>):
+        /// the clips are sampled off an active copy of the library model itself (RealChute
+        /// activates its copy before it plays them), in that model's root frame. Cached per
+        /// model URL and canopy names.
+        /// </summary>
+        private static CanopySample SampleRealChuteLibraryCanopyStates(
+            Part prefab, GameObject libraryModel, string modelURL, RealChuteCanopyNames names)
+        {
+            string key = "realchute-library|" + modelURL + "|" + names.canopyName + "|"
+                + names.preDeploymentAnimation + "|" + names.deploymentAnimation;
+            string deployedAnimName = !string.IsNullOrEmpty(names.deploymentAnimation) ? names.deploymentAnimation
+                : !string.IsNullOrEmpty(names.preDeploymentAnimation) ? names.preDeploymentAnimation : null;
+            return SampleCanopyStatesCore(prefab, key, names.canopyName, names.preDeploymentAnimation,
+                deployedAnimName, 1f, 1f, realChute: true, sourceModel: libraryModel);
+        }
+
+        /// <summary>
+        /// The clip sampler both chute kinds share. A stock chute reads its clips off the
+        /// model's first Animation (as it always has). A RealChute canopy reads each clip off
+        /// the Animation that holds it (a two-canopy part keeps each canopy's clips on its own
+        /// model), activates the clone's canopy first (RealChute deactivates a packed canopy on
+        /// the prefab, and its own Initialize activates it to bind the clips) and clamps each
+        /// state, as RealChute's InitiateAnimation does.
+        /// </summary>
+        private static CanopySample SampleCanopyStatesCore(
+            Part prefab, string key, string canopyName, string semiAnim, string deployedAnimName,
+            float semiSpeed, float deploySpeed, bool realChute, GameObject sourceModel = null)
+        {
+            if (canopyCache.TryGetValue(key, out var cached))
+                return cached;
+
+            var result = new CanopySample
+            {
+                sdScale = Vector3.zero,
+                sdPos = Vector3.zero,
+                sdRot = Quaternion.identity,
+                semiDeployedSampled = false,
+                dScale = Vector3.one,
+                dPos = Vector3.zero,
+                dRot = Quaternion.identity,
+                bones = null
+            };
             bool deployedSampled = false;
-
-            string canopyName = chute.canopyName;
 
             if (!string.IsNullOrEmpty(semiAnim) || !string.IsNullOrEmpty(deployedAnimName))
             {
                 Transform prefabModel = prefab.transform.Find("model") ?? prefab.transform;
-                GameObject tempClone = Object.Instantiate(prefabModel.gameObject);
+                GameObject tempClone = Object.Instantiate(sourceModel != null ? sourceModel : prefabModel.gameObject);
+                // A game database model is stored inactive; its clips only sample on an active copy.
+                if (sourceModel != null && !tempClone.activeSelf) tempClone.SetActive(true);
 
                 try
                 {
-                    Animation anim = tempClone.GetComponentInChildren<Animation>(true);
-                    if (anim != null)
+                    Animation firstAnim = tempClone.GetComponentInChildren<Animation>(true);
+                    Animation semiAnimation = realChute
+                        ? FindAnimationHoldingClip(tempClone, semiAnim) ?? firstAnim : firstAnim;
+                    Animation deployAnimation = realChute
+                        ? FindAnimationHoldingClip(tempClone, deployedAnimName) ?? firstAnim : firstAnim;
+                    if (firstAnim != null)
                     {
-                        // Sample semi-deployed state: semiDeployedAnimation@time=1 (streamer)
-                        if (!string.IsNullOrEmpty(semiAnim))
+                        Transform cloneCanopy = !string.IsNullOrEmpty(canopyName)
+                            ? FindTransformRecursive(tempClone.transform, canopyName) : null;
+                        if (realChute && cloneCanopy != null && !cloneCanopy.gameObject.activeSelf)
+                            cloneCanopy.gameObject.SetActive(true);
+                        List<Transform> boneTransforms = null;
+                        List<int[]> bonePaths = null;
+                        Vector3[] restPos = null, semiPos = null, deployedPos = null;
+                        Quaternion[] restRot = null, semiRot = null, deployedRot = null;
+                        Vector3[] restScale = null, semiScale = null, deployedScale = null;
+                        bool semiBonesSampled = false, deployedBonesSampled = false;
+                        if (cloneCanopy != null)
                         {
-                            AnimationState semiState = anim[semiAnim];
+                            boneTransforms = new List<Transform>();
+                            bonePaths = new List<int[]>();
+                            CollectCanopyDescendants(cloneCanopy, new List<int>(), boneTransforms, bonePaths);
+                            int n = boneTransforms.Count;
+                            restPos = new Vector3[n]; restRot = new Quaternion[n]; restScale = new Vector3[n];
+                            semiPos = new Vector3[n]; semiRot = new Quaternion[n]; semiScale = new Vector3[n];
+                            deployedPos = new Vector3[n]; deployedRot = new Quaternion[n]; deployedScale = new Vector3[n];
+                            ReadLocalPoses(boneTransforms, restPos, restRot, restScale);
+                            result.restScale = cloneCanopy.localScale;
+                        }
+
+                        // Sample semi-deployed state: semiDeployedAnimation@time=1 (streamer)
+                        Vector3[][] semiCurvePos = null, deployedCurvePos = null;
+                        Quaternion[][] semiCurveRot = null, deployedCurveRot = null;
+                        Vector3[][] semiCurveScale = null, deployedCurveScale = null;
+                        if (!string.IsNullOrEmpty(semiAnim) && semiAnimation != null)
+                        {
+                            AnimationState semiState = semiAnimation[semiAnim];
                             if (semiState != null)
                             {
-                                anim.Stop();
+                                semiAnimation.Stop();
                                 semiState.enabled = true;
                                 semiState.speed = 0f;
-                                semiState.normalizedTime = 1f;
+                                semiState.normalizedTime = 0f;
                                 semiState.weight = 1f;
-                                anim.Play(semiAnim);
-                                anim.Sample();
+                                if (realChute) semiState.wrapMode = WrapMode.ClampForever;
+                                semiAnimation.Play(semiAnim);
+                                // The clip along its length first (it ends at time 1, where the
+                                // end-pose reads below expect it), as stock plays it from the event.
+                                result.semiCurve = SampleCanopyStageCurve(semiAnimation, semiState,
+                                    GhostPlaybackLogic.CanopyStageSeconds(semiState.length, semiSpeed),
+                                    tempClone.transform, cloneCanopy, boneTransforms,
+                                    out semiCurvePos, out semiCurveRot, out semiCurveScale);
+                                semiState.normalizedTime = 1f;
+                                semiAnimation.Sample();
 
-                                Transform canopy = !string.IsNullOrEmpty(canopyName)
-                                    ? FindTransformRecursive(tempClone.transform, canopyName) : null;
-                                if (canopy != null && canopy.localScale.magnitude > 0.01f)
+                                if (cloneCanopy != null && cloneCanopy.localScale.magnitude > 0.01f)
                                 {
-                                    sdScale = canopy.localScale;
-                                    sdPos = tempClone.transform.InverseTransformPoint(canopy.position);
-                                    sdRot = Quaternion.Inverse(tempClone.transform.rotation) * canopy.rotation;
-                                    semiDeployedSampled = true;
+                                    result.sdScale = cloneCanopy.localScale;
+                                    result.sdPos = tempClone.transform.InverseTransformPoint(cloneCanopy.position);
+                                    result.sdRot = Quaternion.Inverse(tempClone.transform.rotation) * cloneCanopy.rotation;
+                                    result.semiDeployedSampled = true;
+                                }
+                                if (boneTransforms != null)
+                                {
+                                    ReadLocalPoses(boneTransforms, semiPos, semiRot, semiScale);
+                                    semiBonesSampled = true;
                                 }
                             }
                         }
 
                         // Sample deployed state: fullyDeployedAnimation@time=1 (dome)
-                        if (!string.IsNullOrEmpty(deployedAnimName))
+                        if (!string.IsNullOrEmpty(deployedAnimName) && deployAnimation != null)
                         {
-                            anim.Stop();
-                            AnimationState deployState = anim[deployedAnimName];
+                            deployAnimation.Stop();
+                            AnimationState deployState = deployAnimation[deployedAnimName];
                             if (deployState != null)
                             {
                                 deployState.enabled = true;
                                 deployState.speed = 0f;
-                                deployState.normalizedTime = 1f;
+                                deployState.normalizedTime = 0f;
                                 deployState.weight = 1f;
-                                anim.Play(deployedAnimName);
-                                anim.Sample();
+                                if (realChute) deployState.wrapMode = WrapMode.ClampForever;
+                                deployAnimation.Play(deployedAnimName);
+                                // Played after the semi clip, as stock does: what the full clip
+                                // does not animate keeps the semi clip's end, as on the real part.
+                                result.deployedCurve = SampleCanopyStageCurve(deployAnimation, deployState,
+                                    GhostPlaybackLogic.CanopyStageSeconds(deployState.length, deploySpeed),
+                                    tempClone.transform, cloneCanopy, boneTransforms,
+                                    out deployedCurvePos, out deployedCurveRot, out deployedCurveScale);
+                                deployState.normalizedTime = 1f;
+                                deployAnimation.Sample();
 
-                                Transform canopy = !string.IsNullOrEmpty(canopyName)
-                                    ? FindTransformRecursive(tempClone.transform, canopyName) : null;
-                                if (canopy != null)
+                                if (cloneCanopy != null)
                                 {
-                                    dScale = canopy.localScale;
-                                    dPos = tempClone.transform.InverseTransformPoint(canopy.position);
-                                    dRot = Quaternion.Inverse(tempClone.transform.rotation) * canopy.rotation;
+                                    result.dScale = cloneCanopy.localScale;
+                                    result.dPos = tempClone.transform.InverseTransformPoint(cloneCanopy.position);
+                                    result.dRot = Quaternion.Inverse(tempClone.transform.rotation) * cloneCanopy.rotation;
                                     deployedSampled = true;
+                                    result.deployedInModelFrame = true;
+                                }
+                                if (boneTransforms != null)
+                                {
+                                    ReadLocalPoses(boneTransforms, deployedPos, deployedRot, deployedScale);
+                                    deployedBonesSampled = true;
                                 }
                             }
+                        }
+
+                        if (boneTransforms != null && (semiBonesSampled || deployedBonesSampled))
+                        {
+                            result.bones = SelectAnimatedCanopyBones(bonePaths,
+                                restPos, restRot, restScale,
+                                semiBonesSampled ? semiPos : null, semiRot, semiScale,
+                                deployedBonesSampled ? deployedPos : null, deployedRot, deployedScale);
+                            AttachCanopyBoneCurves(result.bones, bonePaths,
+                                semiBonesSampled && result.semiCurve != null, semiCurvePos, semiCurveRot, semiCurveScale,
+                                deployedBonesSampled && result.deployedCurve != null, deployedCurvePos, deployedCurveRot, deployedCurveScale);
                         }
                     }
                 }
@@ -154,16 +281,226 @@ namespace Parsek
             }
 
             // Deployed fallback: if animation produced near-zero scale
-            if (deployedSampled && dScale.magnitude < 0.01f)
+            if (deployedSampled && result.dScale.magnitude < 0.01f)
             {
-                dScale = Vector3.one;
-                dPos = Vector3.zero;
-                dRot = Quaternion.identity;
+                result.dScale = Vector3.one;
+                result.dPos = Vector3.zero;
+                result.dRot = Quaternion.identity;
+                result.deployedInModelFrame = false;
+                // The clip never shows a canopy: its curve would grow nothing, so the event snaps.
+                result.deployedCurve = null;
             }
+            if (!result.semiDeployedSampled)
+                result.semiCurve = null;
 
-            var result = (sdScale, sdPos, sdRot, semiDeployedSampled, dScale, dPos, dRot);
             canopyCache[key] = result;
             return result;
+        }
+
+        /// <summary>The first Animation under <paramref name="root"/> that holds <paramref name="clip"/>, or null.</summary>
+        private static Animation FindAnimationHoldingClip(GameObject root, string clip)
+        {
+            if (root == null || string.IsNullOrEmpty(clip)) return null;
+            Animation[] animations = root.GetComponentsInChildren<Animation>(true);
+            for (int i = 0; i < animations.Length; i++)
+            {
+                if (animations[i] != null && animations[i][clip] != null)
+                    return animations[i];
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Samples one parachute stage's clip at <see cref="GhostPlaybackLogic.CanopyGrowthSegments"/> + 1
+        /// evenly spaced normalized times (0 to 1): the canopy root's local scale and its pose in
+        /// the sampled model's frame (as the end-pose reads), and every candidate bone's local pose
+        /// (index-parallel to <paramref name="bones"/>, null when there are none). The state is
+        /// left at the last sample. Null when there is no canopy to read.
+        /// </summary>
+        private static CanopyGrowthCurve SampleCanopyStageCurve(
+            Animation anim, AnimationState state, float durationSeconds,
+            Transform modelRoot, Transform cloneCanopy, List<Transform> bones,
+            out Vector3[][] bonePos, out Quaternion[][] boneRot, out Vector3[][] boneScale)
+        {
+            bonePos = null; boneRot = null; boneScale = null;
+            if (anim == null || state == null || cloneCanopy == null)
+                return null;
+            int n = GhostPlaybackLogic.CanopyGrowthSegments + 1;
+            var curve = new CanopyGrowthCurve
+            {
+                durationSeconds = durationSeconds,
+                scale = new Vector3[n],
+                pos = new Vector3[n],
+                rot = new Quaternion[n]
+            };
+            int boneCount = bones != null ? bones.Count : 0;
+            if (boneCount > 0)
+            {
+                bonePos = new Vector3[boneCount][];
+                boneRot = new Quaternion[boneCount][];
+                boneScale = new Vector3[boneCount][];
+                for (int b = 0; b < boneCount; b++)
+                {
+                    bonePos[b] = new Vector3[n];
+                    boneRot[b] = new Quaternion[n];
+                    boneScale[b] = new Vector3[n];
+                }
+            }
+            for (int k = 0; k < n; k++)
+            {
+                state.normalizedTime = (float)k / (n - 1);
+                anim.Sample();
+                curve.scale[k] = cloneCanopy.localScale;
+                curve.pos[k] = modelRoot.InverseTransformPoint(cloneCanopy.position);
+                curve.rot[k] = Quaternion.Inverse(modelRoot.rotation) * cloneCanopy.rotation;
+                for (int b = 0; b < boneCount; b++)
+                {
+                    Transform t = bones[b];
+                    bonePos[b][k] = t.localPosition;
+                    boneRot[b][k] = t.localRotation;
+                    boneScale[b][k] = t.localScale;
+                }
+            }
+            return curve;
+        }
+
+        /// <summary>
+        /// Hands each kept canopy bone its own column of the stage curves (matched by its
+        /// child-index path, the same array instance the selection copied).
+        /// </summary>
+        private static void AttachCanopyBoneCurves(
+            List<CanopyBoneSample> kept, List<int[]> paths,
+            bool semi, Vector3[][] semiPos, Quaternion[][] semiRot, Vector3[][] semiScale,
+            bool deployed, Vector3[][] deployedPos, Quaternion[][] deployedRot, Vector3[][] deployedScale)
+        {
+            if (kept == null || paths == null)
+                return;
+            for (int i = 0; i < kept.Count; i++)
+            {
+                int index = paths.IndexOf(kept[i].childIndexPath);
+                if (index < 0)
+                    continue;
+                if (semi && semiPos != null && index < semiPos.Length)
+                    kept[i].semiCurve = new CanopyBoneCurve
+                    {
+                        pos = semiPos[index], rot = semiRot[index], scale = semiScale[index]
+                    };
+                if (deployed && deployedPos != null && index < deployedPos.Length)
+                    kept[i].deployedCurve = new CanopyBoneCurve
+                    {
+                        pos = deployedPos[index], rot = deployedRot[index], scale = deployedScale[index]
+                    };
+            }
+        }
+
+        /// <summary>
+        /// Keeps the canopy bones a deploy clip moves away from their rest pose. A stage whose
+        /// clip was not sampled passes null positions; its pose then reads the rest pose.
+        /// Returns null when no bone moved (stock canopies).
+        /// </summary>
+        private static List<CanopyBoneSample> SelectAnimatedCanopyBones(
+            List<int[]> paths,
+            Vector3[] restPos, Quaternion[] restRot, Vector3[] restScale,
+            Vector3[] semiPos, Quaternion[] semiRot, Vector3[] semiScale,
+            Vector3[] deployedPos, Quaternion[] deployedRot, Vector3[] deployedScale)
+        {
+            bool semiSampled = semiPos != null;
+            bool deployedSampled = deployedPos != null;
+            List<CanopyBoneSample> bones = null;
+            for (int i = 0; i < paths.Count; i++)
+            {
+                bool semiMoved = semiSampled && CanopyBonePoseDiffers(
+                    restPos[i], restRot[i], restScale[i], semiPos[i], semiRot[i], semiScale[i]);
+                bool deployedMoved = deployedSampled && CanopyBonePoseDiffers(
+                    restPos[i], restRot[i], restScale[i],
+                    deployedPos[i], deployedRot[i], deployedScale[i]);
+                if (!semiMoved && !deployedMoved)
+                    continue;
+                if (bones == null)
+                    bones = new List<CanopyBoneSample>();
+                var sample = new CanopyBoneSample
+                {
+                    childIndexPath = paths[i],
+                    semiDeployedSampled = semiSampled,
+                    semiPos = restPos[i], semiRot = restRot[i], semiScale = restScale[i],
+                    deployedPos = restPos[i], deployedRot = restRot[i], deployedScale = restScale[i]
+                };
+                if (semiSampled)
+                {
+                    sample.semiPos = semiPos[i]; sample.semiRot = semiRot[i]; sample.semiScale = semiScale[i];
+                }
+                if (deployedSampled)
+                {
+                    sample.deployedPos = deployedPos[i]; sample.deployedRot = deployedRot[i];
+                    sample.deployedScale = deployedScale[i];
+                }
+                bones.Add(sample);
+            }
+            return bones;
+        }
+
+        private static void CollectCanopyDescendants(
+            Transform parent, List<int> pathSoFar, List<Transform> transforms, List<int[]> paths)
+        {
+            for (int c = 0; c < parent.childCount; c++)
+            {
+                Transform child = parent.GetChild(c);
+                pathSoFar.Add(c);
+                transforms.Add(child);
+                paths.Add(pathSoFar.ToArray());
+                CollectCanopyDescendants(child, pathSoFar, transforms, paths);
+                pathSoFar.RemoveAt(pathSoFar.Count - 1);
+            }
+        }
+
+        private static void ReadLocalPoses(
+            List<Transform> transforms, Vector3[] pos, Quaternion[] rot, Vector3[] scale)
+        {
+            for (int i = 0; i < transforms.Count; i++)
+            {
+                pos[i] = transforms[i].localPosition;
+                rot[i] = transforms[i].localRotation;
+                scale[i] = transforms[i].localScale;
+            }
+        }
+
+        /// <summary>
+        /// Resolves a child-index path below <paramref name="root"/>. Null when any index is
+        /// out of range (the source is not shaped like the sampled clone).
+        /// </summary>
+        private static Transform ResolveChildIndexPath(Transform root, int[] childIndexPath)
+        {
+            Transform current = root;
+            for (int i = 0; current != null && i < childIndexPath.Length; i++)
+            {
+                int index = childIndexPath[i];
+                current = index >= 0 && index < current.childCount ? current.GetChild(index) : null;
+            }
+            return current;
+        }
+
+        /// <summary>
+        /// True when an animated pose differs from the rest pose by more than sampling noise
+        /// (0.1 mm position, 1e-4 scale, about 0.5 deg rotation). Componentwise so it stays
+        /// pure for tests.
+        /// </summary>
+        internal static bool CanopyBonePoseDiffers(
+            Vector3 restPos, Quaternion restRot, Vector3 restScale,
+            Vector3 pos, Quaternion rot, Vector3 scale)
+        {
+            const float posEpsilon = 1e-4f;
+            const float scaleEpsilon = 1e-4f;
+            const float rotDotThreshold = 0.99999f;
+            if (System.Math.Abs(pos.x - restPos.x) > posEpsilon
+                || System.Math.Abs(pos.y - restPos.y) > posEpsilon
+                || System.Math.Abs(pos.z - restPos.z) > posEpsilon)
+                return true;
+            if (System.Math.Abs(scale.x - restScale.x) > scaleEpsilon
+                || System.Math.Abs(scale.y - restScale.y) > scaleEpsilon
+                || System.Math.Abs(scale.z - restScale.z) > scaleEpsilon)
+                return true;
+            float dot = restRot.x * rot.x + restRot.y * rot.y + restRot.z * rot.z + restRot.w * rot.w;
+            return System.Math.Abs(dot) < rotDotThreshold;
         }
 
         internal static void ClearAnimationSampleCache()
@@ -364,11 +701,15 @@ namespace Parsek
                     {
                         ParsekLog.Verbose("GhostVisual", $"  {label} '{partKey}': sampled {result.Count} animated transforms from '{animName}' " +
                             $"(stowed=time{(stowedIsTime0 ? "0" : "1")})");
+                        result = AttachDeployPoseTrack(anim, state, allTransforms, tempClone.transform, result,
+                            defaultStates, stowedIsTime0 ? 0f : 1f, scoredDeployedTime, label, partKey);
                     }
                 }
                 else
                 {
-                    // Simple 2-point sampling
+                    // Simple 2-point sampling. The pre-animation pose is kept for the clip-shape
+                    // pass, which adds transforms the clip moves only in between its ends.
+                    var defaultStates = SnapshotTransformStates(allTransforms, tempClone.transform);
                     state.enabled = true;
                     state.speed = 0f;
                     state.normalizedTime = stowedTime;
@@ -391,6 +732,8 @@ namespace Parsek
                     else
                     {
                         ParsekLog.Verbose("GhostVisual", $"  {label} '{partKey}': sampled {result.Count} animated transforms from '{animName}'");
+                        result = AttachDeployPoseTrack(anim, state, allTransforms, tempClone.transform, result,
+                            defaultStates, stowedTime, deployedTime, label, partKey);
                     }
                 }
             }
@@ -683,6 +1026,97 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>
+        /// Where stock <c>RetractableLadder</c> holds its clip in each rest state (decompiled
+        /// KSP 1.12.5 FSM): <c>st_retracted</c> sets <c>normalizedTime = 1</c> and
+        /// <c>st_extended</c> sets <c>normalizedTime = 0</c>; extending plays the clip at
+        /// speed -1, retracting at +1. The model's rest pose is the EXTENDED one, so the
+        /// endpoint scoring <see cref="SampleLadderStates"/> uses (the end closer to the rest
+        /// pose is stowed) picks the wrong end for this module and every ladder ghost spawned
+        /// deployed (todo GHOST-LADDER-SPAWNS-DEPLOYED).
+        /// </summary>
+        internal const float RetractableLadderRetractedNormalizedTime = 1f;
+        internal const float RetractableLadderExtendedNormalizedTime = 0f;
+
+        /// <summary>
+        /// Samples a stock <c>RetractableLadder</c> clip at stock's own rest-state times
+        /// (stowed = retracted, deployed = extended) instead of scoring the endpoints.
+        /// </summary>
+        private static List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
+            Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleRetractableLadderStates(
+            Part prefab, string animationName, string animationRootName)
+        {
+            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string cacheKey = partKey + "|retractableLadder|" + (animationName ?? string.Empty)
+                + "|" + (animationRootName ?? string.Empty);
+            if (animationSampleCache.TryGetValue(cacheKey, out var cached))
+                return cached;
+
+            if (string.IsNullOrEmpty(animationName))
+            {
+                ParsekLog.Verbose("GhostVisual", $"  Ladder '{partKey}': no ladderRetractAnimationName - skipping animation sampling");
+                animationSampleCache[cacheKey] = null;
+                return null;
+            }
+
+            var result = SampleAnimationStates(prefab, animationName, "Ladder",
+                AnimLookup.ByTransformThenClipSearch, animationRootName,
+                RetractableLadderRetractedNormalizedTime, RetractableLadderExtendedNormalizedTime,
+                useScoring: false);
+            if (result != null)
+                ParsekLog.Verbose("GhostVisual",
+                    $"  Ladder '{partKey}': RetractableLadder poses from stock rest states " +
+                    $"(stowed=retracted normalizedTime={RetractableLadderRetractedNormalizedTime:0}, " +
+                    $"deployed=extended normalizedTime={RetractableLadderExtendedNormalizedTime:0})");
+            animationSampleCache[cacheKey] = result;
+            return result;
+        }
+
+        /// <summary>
+        /// Where stock <c>ModuleAnimateGeneric</c> holds its clip (decompiled KSP 1.12.5):
+        /// <c>OnStart</c> sets <c>normalizedTime = animTime</c>, a persisted field that starts
+        /// at 0, and the recorder and snapshot baseline read <c>animTime</c> near 0 as
+        /// retracted and near 1 as deployed (<c>FlightRecorder.ClassifyLadderState</c>). The
+        /// module has no invert flag (<c>revClampDirection</c> only reverses a deploy-limit
+        /// slider). So the stowed pose is clip time 0 and the deployed pose clip time 1, never
+        /// the endpoint scoring, which calls a part authored in its deployed pose (an
+        /// inflatable) stowed at time 1 (todo GHOST-INFLATABLE-SPAWNS-INFLATED).
+        /// </summary>
+        internal const float AnimateGenericStowedNormalizedTime = 0f;
+        internal const float AnimateGenericDeployedNormalizedTime = 1f;
+
+        /// <summary>
+        /// Samples a standalone <c>ModuleAnimateGeneric</c> deploy clip at stock's animTime
+        /// endpoints (stowed 0, deployed 1) instead of scoring them.
+        /// </summary>
+        private static List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
+            Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleStandaloneAnimateGenericStates(
+            Part prefab, string animationName)
+        {
+            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string cacheKey = partKey + "|animateGeneric|" + (animationName ?? string.Empty);
+            if (animationSampleCache.TryGetValue(cacheKey, out var cached))
+                return cached;
+
+            if (string.IsNullOrEmpty(animationName))
+            {
+                animationSampleCache[cacheKey] = null;
+                return null;
+            }
+
+            var result = SampleAnimationStates(prefab, animationName, "AnimateGeneric",
+                AnimLookup.ByTransformThenClipSearch, null,
+                AnimateGenericStowedNormalizedTime, AnimateGenericDeployedNormalizedTime,
+                useScoring: false);
+            if (result != null)
+                ParsekLog.Verbose("GhostVisual",
+                    $"  AnimateGeneric '{partKey}': poses from stock animTime endpoints " +
+                    $"(stowed=animTime {AnimateGenericStowedNormalizedTime:0}, " +
+                    $"deployed=animTime {AnimateGenericDeployedNormalizedTime:0})");
+            animationSampleCache[cacheKey] = result;
+            return result;
+        }
+
         private static List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleLadderStates(
             Part prefab, string animationName, string animationRootName)
@@ -787,18 +1221,46 @@ namespace Parsek
         }
 
         /// <summary>
+        /// For each path in hierarchy (depth-first) order, true when it is the first transform
+        /// with that path. Two sibling transforms can share a name (ReStock's
+        /// mk2LanderCabin.v2 has two CommonHatchRound); a path-keyed pose then stands for the
+        /// FIRST of them, which is the one Unity's clip binding and
+        /// <see cref="FindTransformByPath"/> resolve, so every later duplicate is skipped
+        /// rather than overwriting it or being compared against it.
+        /// </summary>
+        internal static bool[] MarkFirstPathOccurrences(IList<string> paths)
+        {
+            var first = new bool[paths.Count];
+            var seen = new HashSet<string>();
+            for (int i = 0; i < paths.Count; i++)
+                first[i] = paths[i] != null && seen.Add(paths[i]);
+            return first;
+        }
+
+        private static string[] GetTransformPaths(Transform[] allTransforms, Transform root)
+        {
+            var paths = new string[allTransforms.Length];
+            for (int i = 0; i < allTransforms.Length; i++)
+                paths[i] = GetTransformPath(allTransforms[i], root);
+            return paths;
+        }
+
+        /// <summary>
         /// Snapshot local position, rotation and scale of every transform in
         /// <paramref name="allTransforms"/> into a dictionary keyed by the
-        /// PathSep-separated path relative to <paramref name="root"/>.
+        /// PathSep-separated path relative to <paramref name="root"/>. A path shared by several
+        /// transforms keeps the first one (<see cref="MarkFirstPathOccurrences"/>).
         /// </summary>
         private static Dictionary<string, (Vector3 pos, Quaternion rot, Vector3 scale)> SnapshotTransformStates(
             Transform[] allTransforms, Transform root)
         {
             var states = new Dictionary<string, (Vector3 pos, Quaternion rot, Vector3 scale)>();
+            string[] paths = GetTransformPaths(allTransforms, root);
+            bool[] first = MarkFirstPathOccurrences(paths);
             for (int i = 0; i < allTransforms.Length; i++)
             {
-                string path = GetTransformPath(allTransforms[i], root);
-                states[path] = (allTransforms[i].localPosition, allTransforms[i].localRotation, allTransforms[i].localScale);
+                if (!first[i]) continue;
+                states[paths[i]] = (allTransforms[i].localPosition, allTransforms[i].localRotation, allTransforms[i].localScale);
             }
             return states;
         }
@@ -815,9 +1277,18 @@ namespace Parsek
             Dictionary<string, (Vector3 pos, Quaternion rot, Vector3 scale)> stowedStates)
         {
             var result = new List<(string, Vector3, Quaternion, Vector3, Vector3, Quaternion, Vector3)>();
+            string[] paths = GetTransformPaths(allTransforms, root);
+            bool[] first = MarkFirstPathOccurrences(paths);
+            int duplicates = 0;
+            int scaledParentKept = 0;
             for (int i = 0; i < allTransforms.Length; i++)
             {
-                string path = GetTransformPath(allTransforms[i], root);
+                if (!first[i])
+                {
+                    duplicates++;
+                    continue;
+                }
+                string path = paths[i];
                 if (!stowedStates.TryGetValue(path, out var stowed))
                     continue;
 
@@ -828,13 +1299,62 @@ namespace Parsek
                 float posDelta = (dPos - stowed.pos).sqrMagnitude;
                 float rotDelta = Quaternion.Angle(dRot, stowed.rot);
                 float scaleDelta = (dScale - stowed.scale).sqrMagnitude;
+                // The same move measured in the clone root's frame: a local offset is scaled by
+                // every ancestor, and an exporter that bakes a 100x scale into a parent (ReStock's
+                // commDish 'Dish') turns a 5 mm local step into a 0.5 m world move.
+                float rootPosDelta = posDelta > PoseDeltaPositionSqrThreshold
+                    ? posDelta
+                    : RootFramePositionDeltaSqr(allTransforms[i], root, dPos - stowed.pos);
 
-                if (posDelta > 0.0001f || rotDelta > 0.01f || scaleDelta > 0.0001f)
+                if (IsSampledPoseDelta(posDelta, rootPosDelta, rotDelta, scaleDelta))
                 {
+                    if (posDelta <= PoseDeltaPositionSqrThreshold && rootPosDelta > PoseDeltaPositionSqrThreshold)
+                        scaledParentKept++;
                     result.Add((path, stowed.pos, stowed.rot, stowed.scale, dPos, dRot, dScale));
                 }
             }
+            if (duplicates > 0)
+                ParsekLog.Verbose("GhostVisual",
+                    $"  Pose sampling: skipped {duplicates} transform(s) whose path repeats an earlier one (first match kept)");
+            if (scaledParentKept > 0)
+                ParsekLog.Verbose("GhostVisual",
+                    $"  Pose sampling: kept {scaledParentKept} transform(s) whose local move is under the threshold but whose move under a scaled parent is not");
             return result;
+        }
+
+        /// <summary>Squared position change (local units, or root-frame units) a sampled pose must exceed.</summary>
+        internal const float PoseDeltaPositionSqrThreshold = 0.0001f;
+        /// <summary>Rotation change in degrees a sampled pose must exceed.</summary>
+        internal const float PoseDeltaRotationDegThreshold = 0.01f;
+        /// <summary>Squared scale change a sampled pose must exceed.</summary>
+        internal const float PoseDeltaScaleSqrThreshold = 0.0001f;
+
+        /// <summary>
+        /// Pure: whether a transform's stowed -&gt; deployed change is a sampled pose. A position
+        /// move counts when it passes the threshold in the transform's own local units OR in the
+        /// clone root's frame (<paramref name="rootPositionDeltaSqr"/>), so a move under an
+        /// ancestor scaled by 100 is kept while every move the local test already kept stays kept.
+        /// </summary>
+        internal static bool IsSampledPoseDelta(
+            float localPositionDeltaSqr, float rootPositionDeltaSqr, float rotationDeltaDeg, float scaleDeltaSqr)
+        {
+            return localPositionDeltaSqr > PoseDeltaPositionSqrThreshold
+                || rootPositionDeltaSqr > PoseDeltaPositionSqrThreshold
+                || rotationDeltaDeg > PoseDeltaRotationDegThreshold
+                || scaleDeltaSqr > PoseDeltaScaleSqrThreshold;
+        }
+
+        /// <summary>
+        /// The squared length of a local position change expressed in <paramref name="root"/>'s
+        /// frame: through the parent's current local-to-world matrix, back through the root's.
+        /// The parent's current pose is the deployed one; rotation does not change a length, so
+        /// only the scales on the chain matter.
+        /// </summary>
+        private static float RootFramePositionDeltaSqr(Transform t, Transform root, Vector3 localDelta)
+        {
+            Transform parent = t.parent;
+            if (parent == null || root == null) return localDelta.sqrMagnitude;
+            return root.InverseTransformVector(parent.TransformVector(localDelta)).sqrMagnitude;
         }
     }
 }

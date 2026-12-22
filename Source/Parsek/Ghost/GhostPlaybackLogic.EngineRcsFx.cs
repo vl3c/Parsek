@@ -110,12 +110,12 @@ namespace Parsek
                 && ParsekLog.IsVerboseEnabled;
             info.currentPower = power;
 
-            // S1: MAGNITUDE. Scale the plume to the throttle before flipping the boolean gate.
-            // Only on the way UP (power > 0): the fields are persistent, and the one caller that
-            // does NOT route through here — RestoreAllRcsEmissions' sibling for RCS, and
-            // RestoreActiveEngineFx here — relies on the last active scale still being written
-            // when it re-enables emitters directly. Writing a zero-scale at power 0 would restore
-            // an invisible plume.
+            // MAGNITUDE. Size the plume to the throttle before flipping the boolean gate: a source
+            // stock drives by its own rule takes that rule (ApplyEngineFxRules), the rest (Parsek's
+            // own added plumes, SmokeScreen nodes) the S1 ratio.
+            // Only on the way UP (power > 0): the fields are persistent, and writing a zero-scale
+            // at power 0 would leave an invisible plume behind for the next path that re-enables
+            // emitters without a fresh magnitude.
             if (power > 0f)
             {
                 ApplyFxMagnitudeScale(
@@ -127,6 +127,7 @@ namespace Parsek
                         ComputeEngineSpeed(info.speedCurve, power),
                         ComputeEngineSpeed(info.speedCurve, 1f), power),
                     "engine", info.partPersistentId, info.moduleIndex, power);
+                ApplyEngineFxRules(info);
             }
 
             // Control KSPParticleEmitter.emit via reflection — this is the ONLY particle
@@ -151,6 +152,11 @@ namespace Parsek
                 }
 
             }
+
+            // The loop above re-enabled every renderer, the smoke trail's too; keep a trail the
+            // air-density fade already hid (vacuum) hidden.
+            if (power > 0f)
+                ReapplySmokeTrailVisibility(info);
 
             if (witnessIgnition)
             {
@@ -312,6 +318,8 @@ namespace Parsek
                 SetKspEmittersEnabled(kspEmitters, false);
             if (particleSystems == null) return;
 
+            GhostAssetOwner ghostAssets = null;
+            int materialsMoved = 0;
             for (int i = 0; i < particleSystems.Count; i++)
             {
                 var ps = particleSystems[i];
@@ -325,10 +333,19 @@ namespace Parsek
                 }
 
                 ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                if (ghostAssets == null)
+                    ghostAssets = GhostAssetOwner.FindFor(ps.transform);
                 ps.transform.SetParent(null, true);
+                // The trail outlives the ghost, so it takes the material it draws with: the ghost
+                // would free it this frame and leave the smoke on a destroyed material.
+                if (ghostAssets != null)
+                    materialsMoved += ghostAssets.MoveMaterialsDrawnUnder(ps.gameObject);
                 UnityEngine.Object.Destroy(ps.gameObject, lingerSeconds);
             }
             particleSystems.Clear();
+            if (materialsMoved > 0)
+                ParsekLog.VerboseRateLimited("GhostVisual", "linger-materials-moved",
+                    $"Lingering smoke took {materialsMoved} material(s) of its ghost along", 5.0);
         }
 
         internal static void StopAndClearParticleSystems(
@@ -367,16 +384,73 @@ namespace Parsek
         /// KSPParticleEmitter is the ONLY particle creation source on ghost FX objects —
         /// Unity's emission module is permanently disabled to prevent bubble artifacts (bug #105).
         /// </summary>
-        private static void SetKspEmittersEnabled(List<KspEmitterRef> kspEmitters, bool enabled)
+        /// <summary>
+        /// <see cref="SetKspEmittersEnabled"/> for an RCS module with a recorded nozzle mask: an
+        /// emitter emits only when its nozzle (<see cref="RcsGhostInfo.kspEmitterNozzles"/>) is
+        /// drawn.
+        /// </summary>
+        private static void SetRcsKspEmittersEnabled(RcsGhostInfo info, bool firing, int drawnMask)
         {
+            List<KspEmitterRef> kspEmitters = info.kspEmitters;
             if (kspEmitters == null) return;
             for (int i = 0; i < kspEmitters.Count; i++)
             {
                 var r = kspEmitters[i];
                 if (r.emitter == null || r.emitField == null) continue;
-                r.emitField.SetValue(r.emitter, enabled);
+                int nozzleIndex = info.kspEmitterNozzles != null && i < info.kspEmitterNozzles.Count
+                    ? info.kspEmitterNozzles[i]
+                    : -1;
+                r.emitField.SetValue(r.emitter, firing && GhostEngineFxPower.IsRcsNozzleDrawn(drawnMask, nozzleIndex));
             }
         }
+
+        private static void SetKspEmittersEnabled(List<KspEmitterRef> kspEmitters, bool enabled)
+        {
+            if (kspEmitters == null) return;
+            int seeded = 0, unseeded = 0;
+            for (int i = 0; i < kspEmitters.Count; i++)
+            {
+                var r = kspEmitters[i];
+                if (r.emitter == null || r.emitField == null) continue;
+                if (enabled && GhostEngineFxPower.ShouldSeedEmitterPhase(
+                        (bool)r.emitField.GetValue(r.emitter), enabled))
+                {
+                    if (TrySeedEmitterPhase(r)) seeded++;
+                    else unseeded++;
+                }
+                r.emitField.SetValue(r.emitter, enabled);
+            }
+            if (seeded > 0)
+                ParsekLog.VerboseRateLimited("GhostVisual", "fx-emitter-phase-seeded",
+                    "Engine FX emitter phase seeded: emitters=" + seeded.ToString(CultureInfo.InvariantCulture), 5.0);
+            if (unseeded > 0)
+                ParsekLog.VerboseRateLimited("GhostVisual", "fx-emitter-phase-unavailable",
+                    "Engine FX emitter phase not seeded: emitters=" + unseeded.ToString(CultureInfo.InvariantCulture) +
+                    " (no float '" + GhostEngineFxPower.EmitterPhaseFieldName + "' field on the emitter, or the write failed); they start in step", 3600.0);
+        }
+
+        /// <summary>
+        /// Gives a starting emitter its own accumulator phase (stock's emitters of one part are out
+        /// of step; a ghost's would all start empty on one frame). False when the field is missing
+        /// or the write fails: the emitter then starts as before.
+        /// </summary>
+        private static bool TrySeedEmitterPhase(KspEmitterRef r)
+        {
+            if (r.phaseField == null) return false;
+            try
+            {
+                r.phaseField.SetValue(r.emitter, GhostEngineFxPower.EmitterStartPhase(ReadUnityRandomValue()));
+                return true;
+            }
+            catch (System.Exception)
+            {
+                return false;
+            }
+        }
+
+        // Unity ECall, kept out of the callers a headless test reaches.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static float ReadUnityRandomValue() => UnityEngine.Random.value;
 
         #endregion
 
@@ -413,31 +487,134 @@ namespace Parsek
             ulong key = FlightRecorder.EncodeEngineKey(evt.partPersistentId, evt.moduleIndex);
             RcsGhostInfo info = state.rcsInfos[key];
 
+            // A recorded power of 0 ends the firing span, and with it the span's nozzle mask: the
+            // next span writes its own (todo RCS-PER-NOZZLE-RECORDING).
+            if (!(power > 0f)) info.nozzleMask = -1;
+
+            // A recorded power at or below the recorder's throttle deadband cannot tell faint
+            // firing from silence, so the ghost draws no puffs for it (todo
+            // GHOST-RCS-PUFFS-BELOW-DEADBAND). The module keeps 0 as its power, so a restore after
+            // an FX suppression leaves it dark too.
+            if (GhostEngineFxPower.IsRcsPowerBelowDeadband(power, info.recordedNozzles, info.activeNozzles))
+            {
+                ParsekLog.VerboseRateLimited("GhostVisual",
+                    "rcs-below-deadband-" + info.partPersistentId.ToString(CultureInfo.InvariantCulture)
+                        + "-" + info.moduleIndex.ToString(CultureInfo.InvariantCulture)
+                        + "-" + power.ToString("F3", CultureInfo.InvariantCulture),
+                    $"RCS below recorder deadband, no puffs: pid={info.partPersistentId} " +
+                    $"midx={info.moduleIndex} nozzles={info.activeNozzles}/{info.recordedNozzles} " +
+                    $"recorded={power.ToString("F3", CultureInfo.InvariantCulture)} " +
+                    $"deadband={GhostEngineFxPower.RcsRecorderThrottleDeadband.ToString("F2", CultureInfo.InvariantCulture)} " +
+                    $"event={evt.eventType} ut={evt.ut.ToString("F2", CultureInfo.InvariantCulture)}", 10.0);
+            }
+            power = GhostEngineFxPower.RcsDrawnPower(power, info.recordedNozzles, info.activeNozzles);
+
             info.currentPower = power;
 
-            // S1: MAGNITUDE. Same choke point as the engine side, but the ratio runs through
+            // The recorded lit nozzles (RCS-PER-NOZZLE-RECORDING): -1 draws every nozzle at the
+            // mean, as before; a mask draws only its nozzles, each at the mean spread over them.
+            int drawnMask = ResolveRcsDrawnNozzleMask(info);
+            float sourcePower = drawnMask < 0
+                ? power
+                : GhostEngineFxPower.RcsLitNozzlePower(
+                    power, info.recordedNozzles, info.activeNozzles,
+                    GhostEngineFxPower.CountRcsNozzles(drawnMask));
+            if (drawnMask >= 0 && power > 0f)
+                ParsekLog.VerboseRateLimited("GhostVisual",
+                    "rcs-nozzles-drawn-" + key.ToString(CultureInfo.InvariantCulture),
+                    $"RCS nozzles drawn: pid={info.partPersistentId} midx={info.moduleIndex} " +
+                    $"mask={FlightRecorder.FormatRcsNozzleMask(info.nozzleMask)} " +
+                    $"drawn={FlightRecorder.FormatRcsNozzleMask(drawnMask)} " +
+                    $"lit={GhostEngineFxPower.CountRcsNozzles(drawnMask)}/{info.recordedNozzles} " +
+                    $"recorded={power.ToString("F3", CultureInfo.InvariantCulture)} " +
+                    $"nozzlePower={sourcePower.ToString("F3", CultureInfo.InvariantCulture)} " +
+                    $"event={evt.eventType} ut={evt.ut.ToString("F2", CultureInfo.InvariantCulture)}", 10.0);
+
+            // MAGNITUDE, as on the engine side: an emitter stock drives takes stock's rule
+            // (ApplyRcsFxRules), a SmokeScreen node the S1 ratio, which runs through
             // ComputeScaledRcsEmissionRate / ComputeScaledRcsSpeed so the showcase visibility
-            // FLOORS survive: at low power the floor lifts the numerator, which lifts the ratio,
-            // which is exactly what "stays visible on a showcase rig" means once the write is
-            // relative rather than absolute.
+            // FLOORS survive: at low power the floor lifts the numerator, which lifts the ratio.
+            // With a mask every drawn nozzle runs at the lit-nozzle power; the others are dark.
             if (power > 0f)
             {
                 ApplyFxMagnitudeScale(
                     info.kspEmitters, info.particleSystems, info.particleBaselines,
                     ComputeFxMagnitudeRatio(
-                        ComputeScaledRcsEmissionRate(info.emissionCurve, power, info.emissionScale),
+                        ComputeScaledRcsEmissionRate(info.emissionCurve, sourcePower, info.emissionScale),
                         ComputeScaledRcsEmissionRate(info.emissionCurve, 1f, info.emissionScale),
-                        power),
+                        sourcePower),
                     ComputeFxMagnitudeRatio(
-                        ComputeScaledRcsSpeed(info.speedCurve, power, info.speedScale),
+                        ComputeScaledRcsSpeed(info.speedCurve, sourcePower, info.speedScale),
                         ComputeScaledRcsSpeed(info.speedCurve, 1f, info.speedScale),
-                        power),
-                    "rcs", info.partPersistentId, info.moduleIndex, power);
+                        sourcePower),
+                    "rcs", info.partPersistentId, info.moduleIndex, sourcePower);
+                ApplyRcsFxRules(info);
             }
 
+            // A module with no emitter and no particle system has nothing to drive; skipping
+            // the Unity half then leaves the decision half runnable without a game.
+            if ((info.kspEmitters != null && info.kspEmitters.Count > 0)
+                || (info.particleSystems != null && info.particleSystems.Count > 0))
+                ApplyRcsEmissionToLiveParticles(info, power, drawnMask);
+
+            return GhostPartEventOutcome.Applied;
+        }
+
+        /// <summary>
+        /// The nozzles a module draws now (<see cref="GhostEngineFxPower.ResolveRcsDrawnNozzleMask"/>
+        /// over its recorded mask); -1 = every nozzle.
+        /// </summary>
+        internal static int ResolveRcsDrawnNozzleMask(RcsGhostInfo info)
+            => info == null
+                ? -1
+                : GhostEngineFxPower.ResolveRcsDrawnNozzleMask(
+                    info.nozzleMask, info.maskUsable, info.mappedNozzleMask);
+
+        /// <summary>
+        /// A recorded <see cref="PartEventType.RCSNozzles"/>: the module keeps the mask and, while
+        /// it fires, draws it at once at its current power, so a change of the fired nozzles
+        /// mid-burn moves the puffs. At power 0 the mask is only stored: the activation that
+        /// follows draws it. Either order of a same-UT mask and activation ends the same.
+        /// </summary>
+        internal static GhostPartEventOutcome ApplyRcsNozzleMaskWithOutcome(
+            GhostPlaybackState state, PartEvent evt)
+        {
+            GhostPartEventOutcome precondition = ClassifyRcsEmissionApply(state, evt);
+            if (precondition != GhostPartEventOutcome.Applied) return precondition;
+
+            ulong key = FlightRecorder.EncodeEngineKey(evt.partPersistentId, evt.moduleIndex);
+            RcsGhostInfo info = state.rcsInfos[key];
+            info.nozzleMask = evt.value >= 1f && evt.value < 16777216f ? (int)evt.value : -1;
+            bool firing = info.currentPower > 0f;
+            ParsekLog.VerboseRateLimited("GhostVisual",
+                "rcs-nozzle-mask-" + key.ToString(CultureInfo.InvariantCulture),
+                $"RCS nozzle mask: pid={info.partPersistentId} midx={info.moduleIndex} " +
+                $"mask={FlightRecorder.FormatRcsNozzleMask(info.nozzleMask)} " +
+                $"usable={info.maskUsable} mapped={FlightRecorder.FormatRcsNozzleMask(info.mappedNozzleMask)} " +
+                (firing ? "redrawn" : "stored (not firing)") +
+                $" ut={evt.ut.ToString("F2", CultureInfo.InvariantCulture)}", 10.0);
+            if (firing)
+                SetRcsEmissionWithOutcome(state, evt, info.currentPower);
+            return GhostPartEventOutcome.Applied;
+        }
+
+        /// <summary>
+        /// The Unity half of <see cref="SetRcsEmissionWithOutcome"/>: the KSP emitters and the
+        /// particle systems. Kept out of the caller and never inlined, because the Windows .NET
+        /// test host refuses to compile a method body that names a Unity internal call
+        /// (<c>SecurityException: ECall methods must be packaged into a system module</c>), so a
+        /// pure test of the decision half could not run while the particle loop sat inline.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void ApplyRcsEmissionToLiveParticles(RcsGhostInfo info, float power, int drawnMask)
+        {
             // Control KSPParticleEmitter.emit via reflection — this is the ONLY particle
             // creation source. Unity's emission module is permanently disabled (bug #105).
-            SetKspEmittersEnabled(info.kspEmitters, power > 0f);
+            // With a recorded mask only the lit nozzles' emitters emit.
+            if (drawnMask < 0)
+                SetKspEmittersEnabled(info.kspEmitters, power > 0f);
+            else
+                SetRcsKspEmittersEnabled(info, power > 0f, drawnMask);
 
             int configuredSystems = 0;
             int enabledRenderers = 0;
@@ -452,7 +629,10 @@ namespace Parsek
                 if (ps == null) continue;
 
                 configuredSystems++;
-                if (power > 0f)
+                int nozzleIndex = drawnMask >= 0 && info.TryGetParticleThruster(i, out RcsParticleThruster thruster)
+                    ? thruster.thrusterIndex
+                    : -1;
+                if (power > 0f && GhostEngineFxPower.IsRcsNozzleDrawn(drawnMask, nozzleIndex))
                 {
                     SetParticleRenderersEnabled(ps, true);
                     if (!ps.isPlaying) ps.Play();
@@ -476,8 +656,6 @@ namespace Parsek
                 var renderer = ps.GetComponent<ParticleSystemRenderer>();
                 if (renderer != null && renderer.enabled) enabledRenderers++;
             }
-
-            return GhostPartEventOutcome.Applied;
         }
 
         #region S1 — plume magnitude (ratio of captured baseline)
@@ -661,58 +839,16 @@ namespace Parsek
             => string.IsNullOrEmpty(existing) ? addition : existing + "; " + addition;
 
         /// <summary>
-        /// The emitter <c>localVelocity</c> to write for one throttle ratio: <c>baseline * ratio</c>,
-        /// except that a WORLD-SPACE emitter never drops below the minimum-flow floor its baseline
-        /// was given at build time.
-        ///
-        /// Why the special case. <c>GhostVisualBuilder.ApplyWorldSpaceEmitterVelocityFloor</c> lifts a
-        /// near-static world-space emitter to <c>WorldSpaceEmitterFloorSpeed</c> (6 m/s) precisely
-        /// because such an asset paints its trail by MOTION, and a ghost that is standing still would
-        /// otherwise pool every particle at the nozzle. <c>CaptureFxMagnitudeBaselines</c> captures
-        /// AFTER that lift, so the floored 6 m/s IS the baseline — and a plain ratio write at, say,
-        /// 0.2 throttle would put 1.2 m/s back on the emitter, under the 4 m/s threshold the floor
-        /// exists to clear, re-creating the pooling at partial throttle. Narrow but real: ReStock's
-        /// world-space SRB smoke rigs at genuine partial throttle.
-        ///
-        /// The clamp is a floor, never a boost: the result is capped at the baseline's own magnitude,
-        /// so an emitter whose real velocity was already above the floor keeps its exact ratio down to
-        /// the floor and no further. Local-space emitters (every stock FX asset) are untouched, and a
-        /// zero / negative ratio is left alone — the callers only scale a LIT engine, and the one
-        /// place a zero would arrive is a shutdown, where the emitters are being gated off anyway.
-        /// </summary>
-        internal static Vector3 ScaleEmitterLocalVelocity(
-            Vector3 baselineLocalVelocity, float speedRatio, bool useWorldSpace)
-        {
-            Vector3 scaled = baselineLocalVelocity * speedRatio;
-            if (!useWorldSpace) return scaled;
-            if (float.IsNaN(speedRatio) || float.IsInfinity(speedRatio) || speedRatio <= 0f)
-                return scaled;
-
-            float baselineMagnitude = baselineLocalVelocity.magnitude;
-            if (baselineMagnitude <= 0.001f) return scaled;
-
-            float floor = Math.Min(
-                baselineMagnitude, GhostVisualBuilder.WorldSpaceEmitterFloorSpeed);
-            if (scaled.magnitude >= floor) return scaled;
-
-            return baselineLocalVelocity * (floor / baselineMagnitude);
-        }
-
-        /// <summary>
         /// Writes <c>baseline * ratio</c> into the two magnitude surfaces a ghost plume actually
         /// has: the <c>KSPParticleEmitter</c> clone's own rate / velocity fields (the ONLY particle
         /// creation source on a ghost — Unity's emission module is permanently off, bug #105), and
         /// the <c>ParticleSystem</c>'s speed / size multipliers.
         ///
         /// Ratio-of-baseline rather than absolute writes is what makes this composable: the #383
-        /// size boost, the per-part FX tunings and the world-space velocity floor are all already
+        /// size boost and the per-part FX tunings are already
         /// baked into the captured baseline, so scaling multiplies them instead of overwriting
         /// them, and repeated events at the same power are idempotent instead of compounding.
         /// An uncaptured baseline (build failed, or a KSP version renamed a field) writes nothing.
-        ///
-        /// The one composition the ratio cannot express is the world-space minimum-flow floor, which
-        /// is a THRESHOLD rather than a magnitude; <see cref="ScaleEmitterLocalVelocity"/> owns that
-        /// exception and every other write here stays a plain ratio.
         ///
         /// EVERY write goes through <see cref="TryConvertMagnitudeForField"/>, because the emitter's
         /// fields are NOT all floats — see that method's contract.
@@ -731,7 +867,7 @@ namespace Parsek
                 for (int i = 0; i < emitters.Count; i++)
                 {
                     KspEmitterRef r = emitters[i];
-                    if (!r.magnitudeBaselineCaptured || r.emitter == null) continue;
+                    if (!r.magnitudeBaselineCaptured || r.stockRuled || r.emitter == null) continue;
 
                     // Each field is written INDEPENDENTLY. The pre-fix code wrote all three inside
                     // one try, so the first failure (minEmission, always) skipped the other two as
@@ -745,8 +881,7 @@ namespace Parsek
                         r.baselineMaxEmission * emissionRatio, ref failure);
                     wrote |= TryWriteMagnitudeVectorField(
                         r.localVelocityField, r.emitter,
-                        ScaleEmitterLocalVelocity(
-                            r.baselineLocalVelocity, speedRatio, r.baselineUseWorldSpace),
+                        r.baselineLocalVelocity * speedRatio,
                         ref failure);
 
                     if (wrote) scaledEmitters++;
@@ -774,7 +909,7 @@ namespace Parsek
                 {
                     ParticleSystem ps = systems[i];
                     GhostFxMagnitudeBaseline b = baselines[i];
-                    if (ps == null || !b.captured) continue;
+                    if (ps == null || !b.captured || b.stockRuled) continue;
                     // Size rides the SPEED ratio on purpose - neither the engine nor the RCS path
                     // carries a separate size curve, and a throttled-down plume is shorter and
                     // thinner in the same proportion its exhaust slows. Do NOT "fix" this to the
@@ -859,45 +994,35 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Lifts an RCS FX suppression: every RCS module whose last recorded power
+        /// (<see cref="RcsGhostInfo.currentPower"/>) is above zero is re-lit at that power through
+        /// <see cref="SetRcsEmission"/>, the same way <see cref="RestoreActiveEngineFx"/> restarts
+        /// engines. The renderer state cannot be the test: the suppressed frame's
+        /// <see cref="StopAllRcsFx"/> disables every RCS renderer, so a ghost that left FX
+        /// suppression (or was first shown after its hidden prime) mid-burn would otherwise stay
+        /// dark until its next recorded RCS event (todo GHOST-RCS-DARK-AFTER-FX-SUPPRESSION).
+        /// Re-applying the recorded power writes the same S1 magnitude the event wrote, so the
+        /// scaled plume survives the round trip. Idle modules (power 0) stay dark.
+        /// </summary>
         internal static void RestoreAllRcsEmissions(GhostPlaybackState state)
         {
             if (state?.rcsInfos == null) return;
             if (!state.rcsSuppressed) return;
             state.rcsSuppressed = false;
-            int restoredCount = 0;
-            foreach (var info in state.rcsInfos.Values)
+            List<(ulong key, float power)> restores = CollectDeferredRcsPowerRestores(state);
+            for (int i = 0; i < restores.Count; i++)
             {
-                // Only restore emission for RCS that had active KSP emitters.
-                // Check if any KSPParticleEmitter was playing before suppression
-                // by looking at whether the particle system was playing (ps.isPlaying
-                // stays true after Stop with StopEmittingAndClear until particles expire).
-                // Since we call Clear(), isPlaying is false after suppress. Instead, check
-                // if any renderers are enabled — SetRcsEmission enables renderers when active.
-                bool wasActive = false;
-                for (int j = 0; j < info.particleSystems.Count; j++)
+                FlightRecorder.DecodeEngineKey(restores[i].key, out uint partPersistentId, out int moduleIndex);
+                SetRcsEmission(state, new PartEvent
                 {
-                    var ps = info.particleSystems[j];
-                    if (ps == null) continue;
-                    var renderer = ps.GetComponent<ParticleSystemRenderer>();
-                    if (renderer != null && renderer.enabled)
-                    {
-                        wasActive = true;
-                        break;
-                    }
-                }
-                if (wasActive)
-                {
-                    SetKspEmittersEnabled(info.kspEmitters, true);
-                    for (int j = 0; j < info.particleSystems.Count; j++)
-                    {
-                        var ps = info.particleSystems[j];
-                        if (ps != null && !ps.isPlaying)
-                            ps.Play();
-                    }
-                    restoredCount++;
-                }
+                    partPersistentId = partPersistentId,
+                    moduleIndex = moduleIndex
+                }, restores[i].power);
             }
-            ParsekLog.Info("Flight", $"Restored RCS emissions for {restoredCount} modules");
+            ParsekLog.Info("Flight",
+                $"Restored RCS emissions for {restores.Count} of {state.rcsInfos.Count} modules " +
+                "from recorded power");
         }
 
         internal static List<(ulong key, float power)> CollectDeferredEnginePowerRestores(
@@ -960,7 +1085,10 @@ namespace Parsek
             foreach (var info in state.rcsInfos.Values)
             {
                 if (info != null && info.partPersistentId == partPersistentId)
+                {
                     info.currentPower = 0f;
+                    info.nozzleMask = -1;
+                }
             }
         }
 

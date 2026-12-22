@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using UnityEngine;
@@ -30,6 +31,9 @@ namespace Parsek
     {
         private static readonly byte[] Magic = Encoding.ASCII.GetBytes("PSK0");
         internal const int CurrentBinaryVersion = RecordingStore.CurrentRecordingFormatVersion;
+        // The header number of the row-per-point layout below. The v1 path writes it whatever
+        // the build's current number is, so a v1 recording keeps its own layout after a bump.
+        internal const int V1FormatVersion = 1;
         private const byte FlagSectionAuthoritative = 1 << 0;
         private const byte OrbitSegmentFlagPredicted = 1 << 0;
         private const byte SparsePointListFlagEnabled = 1 << 0;
@@ -231,6 +235,14 @@ namespace Parsek
             if (rec == null)
                 throw new ArgumentNullException(nameof(rec));
 
+            // The layout follows the recording: a recording stamped with the column layout's
+            // format number is written in it; every other recording takes the v1 path below.
+            if (rec.RecordingFormatVersion == TrajectorySidecarV2.FormatVersion)
+            {
+                TrajectorySidecarV2.Write(path, rec, sidecarEpoch);
+                return;
+            }
+
             RecordingStore.EnsureCheckpointSectionsForTopLevelOrbitSegments(
                 rec,
                 markDirty: false,
@@ -243,17 +255,13 @@ namespace Parsek
                 flatFallbackPoints != null && !ReferenceEquals(flatFallbackPoints, rec.Points);
             int flatFallbackPointCount = flatFallbackPoints != null ? flatFallbackPoints.Count : 0;
             var table = BuildStringTable(rec);
-            int binaryVersion = CurrentBinaryVersion;
+            int binaryVersion = V1FormatVersion;
             SparsePointWriteStats stats = default(SparsePointWriteStats);
 
             using (var stream = new MemoryStream())
             using (var writer = new BinaryWriter(stream, Encoding.UTF8))
             {
-                writer.Write(Magic);
-                writer.Write(binaryVersion);
-                writer.Write(RecordingStore.CurrentRecordingSchemaGeneration);
-                writer.Write(sidecarEpoch);
-                writer.Write(rec.RecordingId ?? string.Empty);
+                WriteHeaderPrefix(writer, binaryVersion, sidecarEpoch, rec.RecordingId);
                 writer.Write(sectionAuthoritative ? FlagSectionAuthoritative : (byte)0);
 
                 writer.Write(table.Strings.Count);
@@ -319,9 +327,21 @@ namespace Parsek
             if (string.IsNullOrEmpty(rec.RecordingId))
                 rec.RecordingId = payload.ProbeRecordingId;
 
-            // Both lines report the flat point count before the non-monotonic drop.
+            // Every line reports the flat point count before the non-monotonic drop.
             int pointsBeforeDrop = rec.Points.Count + stats.DroppedNonMonotonicPoints;
-            if (payload.SectionAuthoritative)
+            if (payload.FormatVersion == TrajectorySidecarV2.FormatVersion)
+            {
+                if (!RecordingStore.SuppressLogging)
+                {
+                    ParsekLog.Verbose("RecordingStore",
+                        $"ReadBinaryTrajectoryFile: recording={rec.RecordingId} version={probe.FormatVersion} " +
+                        $"flatRule={stats.FlatRule} rawBytes={stats.RawBodyBytes} " +
+                        $"storedBytes={stats.StoredFileBytes} prePoints={stats.PreHealPointCount} points={pointsBeforeDrop} " +
+                        $"orbitSegments={rec.OrbitSegments.Count} trackSections={rec.TrackSections.Count} " +
+                        $"healed={(stats.HealedFlatFallback ? "true" : "false")}");
+                }
+            }
+            else if (payload.SectionAuthoritative)
             {
                 if (!RecordingStore.SuppressLogging)
                 {
@@ -384,6 +404,12 @@ namespace Parsek
             into.SectionAuthoritative = false;
             into.Stats = default(RecordingTrajectoryDecodeStats);
 
+            if (probe.FormatVersion == TrajectorySidecarV2.FormatVersion)
+            {
+                TrajectorySidecarV2.Decode(path, into);
+                return;
+            }
+
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var reader = new BinaryReader(stream, Encoding.UTF8))
             {
@@ -445,7 +471,18 @@ namespace Parsek
             }
         }
 
-        private static void SkipHeader(BinaryReader reader)
+        /// <summary>The header bytes every PSK0 format shares and <see cref="TryProbe"/> reads:
+        /// magic, format version, schema generation, sidecar epoch, recording id.</summary>
+        internal static void WriteHeaderPrefix(BinaryWriter writer, int formatVersion, int sidecarEpoch, string recordingId)
+        {
+            writer.Write(Magic);
+            writer.Write(formatVersion);
+            writer.Write(RecordingStore.CurrentRecordingSchemaGeneration);
+            writer.Write(sidecarEpoch);
+            writer.Write(recordingId ?? string.Empty);
+        }
+
+        internal static void SkipHeader(BinaryReader reader)
         {
             for (int i = 0; i < Magic.Length; i++)
                 reader.ReadByte();
@@ -456,7 +493,7 @@ namespace Parsek
             reader.ReadString(); // recordingId
         }
 
-        private static BinaryStringTable BuildStringTable(Recording rec)
+        internal static BinaryStringTable BuildStringTable(Recording rec)
         {
             var table = new BinaryStringTable();
 
@@ -527,9 +564,40 @@ namespace Parsek
             return table;
         }
 
+        /// <summary>
+        /// True when <see cref="Write"/> has a writer for <paramref name="formatVersion"/>: the
+        /// row-per-point layout (1) or the column layout (2). A recording is written in its own
+        /// layout (design-recorder-format-step.md 4.1).
+        /// </summary>
+        internal static bool IsWritableLayout(int formatVersion)
+        {
+            return formatVersion == V1FormatVersion || formatVersion == TrajectorySidecarV2.FormatVersion;
+        }
+
+        /// <summary>
+        /// Keeps a recording's own layout for a write. A number that names no layout this build
+        /// writes (0 or -1: a hand-built recording, never one the load gate passed) has no layout to
+        /// keep, so it is stamped the current number, as every write did before the layout became
+        /// the recording's own. Returns true when the number changed.
+        /// </summary>
+        internal static bool EnsureWritableLayout(Recording rec, string context)
+        {
+            if (rec == null || IsWritableLayout(rec.RecordingFormatVersion))
+                return false;
+            int was = rec.RecordingFormatVersion;
+            rec.RecordingFormatVersion = CurrentBinaryVersion;
+            if (!RecordingStore.SuppressLogging)
+            {
+                ParsekLog.Verbose("RecordingStore",
+                    $"{context}: recording={rec.RecordingId ?? "<no-id>"} format={was.ToString(CultureInfo.InvariantCulture)} " +
+                    $"names no layout; stamped current {CurrentBinaryVersion.ToString(CultureInfo.InvariantCulture)}");
+            }
+            return true;
+        }
+
         // Current, or Upgradable with a registered step: a binary layout step is a decode branch
         // in this reader (keyed on probe.FormatVersion), registered with a null node delegate.
-        private static bool IsSupportedBinaryVersion(int version)
+        internal static bool IsSupportedBinaryVersion(int version)
         {
             return SaveFormat.GateReason(SaveFormat.TrajectoryBinary, version, zeroIsMissing: false,
                 "format-version-mismatch", "format-version-mismatch", "format-version-mismatch", out _) == null;
@@ -579,7 +647,7 @@ namespace Parsek
         // pessimistic lower bound on bytes-per-entry for the specific
         // list shape; pass 1 when the per-element minimum is genuinely
         // a single byte (zero-length string in the string table).
-        private static int ReadBoundedCount(
+        internal static int ReadBoundedCount(
             BinaryReader reader, int minBytesPerElement, string label)
         {
             int count = reader.ReadInt32();
@@ -661,7 +729,7 @@ namespace Parsek
             return pt;
         }
 
-        private static void WriteOrbitSegmentList(BinaryWriter writer, List<OrbitSegment> segments, BinaryStringTable table, int binaryVersion)
+        internal static void WriteOrbitSegmentList(BinaryWriter writer, List<OrbitSegment> segments, BinaryStringTable table, int binaryVersion)
         {
             writer.Write(segments?.Count ?? 0);
             if (segments == null)
@@ -671,7 +739,7 @@ namespace Parsek
                 WriteOrbitSegment(writer, segments[i], table, binaryVersion);
         }
 
-        private static void ReadOrbitSegmentList(BinaryReader reader, List<OrbitSegment> segments, List<string> stringTable, int binaryVersion)
+        internal static void ReadOrbitSegmentList(BinaryReader reader, List<OrbitSegment> segments, List<string> stringTable, int binaryVersion)
         {
             int count = ReadBoundedCount(reader, 1, "orbit-segment-list");
             for (int i = 0; i < count; i++)
@@ -740,7 +808,7 @@ namespace Parsek
             };
         }
 
-        private static void WritePartEventList(BinaryWriter writer, List<PartEvent> events, BinaryStringTable table)
+        internal static void WritePartEventList(BinaryWriter writer, List<PartEvent> events, BinaryStringTable table)
         {
             writer.Write(events?.Count ?? 0);
             if (events == null)
@@ -758,7 +826,7 @@ namespace Parsek
             }
         }
 
-        private static void ReadPartEventList(BinaryReader reader, List<PartEvent> events, List<string> stringTable)
+        internal static void ReadPartEventList(BinaryReader reader, List<PartEvent> events, List<string> stringTable)
         {
             int count = ReadBoundedCount(reader, 1, "part-event-list");
             for (int i = 0; i < count; i++)
@@ -775,7 +843,7 @@ namespace Parsek
             }
         }
 
-        private static void WriteFlagEventList(BinaryWriter writer, List<FlagEvent> events, BinaryStringTable table)
+        internal static void WriteFlagEventList(BinaryWriter writer, List<FlagEvent> events, BinaryStringTable table)
         {
             writer.Write(events?.Count ?? 0);
             if (events == null)
@@ -800,7 +868,7 @@ namespace Parsek
             }
         }
 
-        private static void ReadFlagEventList(BinaryReader reader, List<FlagEvent> events, List<string> stringTable)
+        internal static void ReadFlagEventList(BinaryReader reader, List<FlagEvent> events, List<string> stringTable)
         {
             int count = ReadBoundedCount(reader, 1, "flag-event-list");
             for (int i = 0; i < count; i++)
@@ -824,7 +892,7 @@ namespace Parsek
             }
         }
 
-        private static void WriteSegmentEventList(BinaryWriter writer, List<SegmentEvent> events, BinaryStringTable table)
+        internal static void WriteSegmentEventList(BinaryWriter writer, List<SegmentEvent> events, BinaryStringTable table)
         {
             writer.Write(events?.Count ?? 0);
             if (events == null)
@@ -839,7 +907,7 @@ namespace Parsek
             }
         }
 
-        private static void ReadSegmentEventList(BinaryReader reader, List<SegmentEvent> events, List<string> stringTable)
+        internal static void ReadSegmentEventList(BinaryReader reader, List<SegmentEvent> events, List<string> stringTable)
         {
             int count = ReadBoundedCount(reader, 1, "segment-event-list");
             for (int i = 0; i < count; i++)
@@ -862,21 +930,7 @@ namespace Parsek
             for (int i = 0; i < tracks.Count; i++)
             {
                 var track = tracks[i];
-                writer.Write((int)track.environment);
-                writer.Write((int)track.referenceFrame);
-                writer.Write(track.startUT);
-                writer.Write(track.endUT);
-                writer.Write(track.anchorVesselId);
-                string anchorRecordingId = string.IsNullOrEmpty(track.anchorRecordingId)
-                    ? null
-                    : track.anchorRecordingId;
-                writer.Write(table.GetNullableIndex(anchorRecordingId));
-                writer.Write(track.sampleRateHz);
-                writer.Write((int)track.source);
-                writer.Write(track.boundaryDiscontinuityMeters);
-                writer.Write(track.minAltitude);
-                writer.Write(track.maxAltitude);
-                writer.Write(track.isBoundarySeam);
+                WriteTrackSectionHeader(writer, track, table);
                 WritePointList(writer, track.frames, table, binaryVersion, ref stats);
                 WritePointList(writer, track.bodyFixedFrames, table, binaryVersion, ref stats);
                 WriteOrbitSegmentList(writer, track.checkpoints, table, binaryVersion);
@@ -888,30 +942,57 @@ namespace Parsek
             int count = ReadBoundedCount(reader, 1, "track-sections");
             for (int i = 0; i < count; i++)
             {
-                var track = new TrackSection
-                {
-                    environment = (SegmentEnvironment)reader.ReadInt32(),
-                    referenceFrame = (ReferenceFrame)reader.ReadInt32(),
-                    startUT = reader.ReadDouble(),
-                    endUT = reader.ReadDouble(),
-                    anchorVesselId = reader.ReadUInt32(),
-                    anchorRecordingId = ReadNullableIndexedString(reader, stringTable),
-                    sampleRateHz = reader.ReadSingle(),
-                    source = (TrackSectionSource)reader.ReadInt32(),
-                    boundaryDiscontinuityMeters = reader.ReadSingle(),
-                    minAltitude = reader.ReadSingle(),
-                    maxAltitude = reader.ReadSingle(),
-                    isBoundarySeam = reader.ReadBoolean(),
-                    frames = new List<TrajectoryPoint>(),
-                    bodyFixedFrames = new List<TrajectoryPoint>(),
-                    checkpoints = new List<OrbitSegment>()
-                };
-
+                var track = ReadTrackSectionHeader(reader, stringTable);
                 ReadPointList(reader, track.frames, stringTable, binaryVersion, ref stats);
                 ReadPointList(reader, track.bodyFixedFrames, stringTable, binaryVersion, ref stats);
                 ReadOrbitSegmentList(reader, track.checkpoints, stringTable, binaryVersion);
                 tracks.Add(track);
             }
+        }
+
+        /// <summary>The 53-byte section header every PSK0 format writes before a section's
+        /// point and checkpoint lists.</summary>
+        internal static void WriteTrackSectionHeader(BinaryWriter writer, TrackSection track, BinaryStringTable table)
+        {
+            writer.Write((int)track.environment);
+            writer.Write((int)track.referenceFrame);
+            writer.Write(track.startUT);
+            writer.Write(track.endUT);
+            writer.Write(track.anchorVesselId);
+            string anchorRecordingId = string.IsNullOrEmpty(track.anchorRecordingId)
+                ? null
+                : track.anchorRecordingId;
+            writer.Write(table.GetNullableIndex(anchorRecordingId));
+            writer.Write(track.sampleRateHz);
+            writer.Write((int)track.source);
+            writer.Write(track.boundaryDiscontinuityMeters);
+            writer.Write(track.minAltitude);
+            writer.Write(track.maxAltitude);
+            writer.Write(track.isBoundarySeam);
+        }
+
+        /// <summary>Reads the header <see cref="WriteTrackSectionHeader"/> writes; the
+        /// section's lists are empty.</summary>
+        internal static TrackSection ReadTrackSectionHeader(BinaryReader reader, List<string> stringTable)
+        {
+            return new TrackSection
+            {
+                environment = (SegmentEnvironment)reader.ReadInt32(),
+                referenceFrame = (ReferenceFrame)reader.ReadInt32(),
+                startUT = reader.ReadDouble(),
+                endUT = reader.ReadDouble(),
+                anchorVesselId = reader.ReadUInt32(),
+                anchorRecordingId = ReadNullableIndexedString(reader, stringTable),
+                sampleRateHz = reader.ReadSingle(),
+                source = (TrackSectionSource)reader.ReadInt32(),
+                boundaryDiscontinuityMeters = reader.ReadSingle(),
+                minAltitude = reader.ReadSingle(),
+                maxAltitude = reader.ReadSingle(),
+                isBoundarySeam = reader.ReadBoolean(),
+                frames = new List<TrajectoryPoint>(),
+                bodyFixedFrames = new List<TrajectoryPoint>(),
+                checkpoints = new List<OrbitSegment>()
+            };
         }
 
         private static void WriteSparsePointList(BinaryWriter writer, List<TrajectoryPoint> points, BinaryStringTable table, int binaryVersion, ref SparsePointWriteStats stats)
@@ -1195,7 +1276,7 @@ namespace Parsek
             return plan;
         }
 
-        private static List<string> ReadStringTable(BinaryReader reader)
+        internal static List<string> ReadStringTable(BinaryReader reader)
         {
             // Bound count first (each string entry consumes at least one
             // byte -- the BinaryWriter-encoded 7-bit length prefix is one
@@ -1210,7 +1291,7 @@ namespace Parsek
             return strings;
         }
 
-        private static string ReadIndexedString(BinaryReader reader, List<string> stringTable)
+        internal static string ReadIndexedString(BinaryReader reader, List<string> stringTable)
         {
             int index = reader.ReadInt32();
             if (index < 0 || index >= stringTable.Count)
@@ -1218,7 +1299,7 @@ namespace Parsek
             return stringTable[index];
         }
 
-        private static string ReadNullableIndexedString(BinaryReader reader, List<string> stringTable)
+        internal static string ReadNullableIndexedString(BinaryReader reader, List<string> stringTable)
         {
             int index = reader.ReadInt32();
             if (index < 0)
@@ -1336,7 +1417,7 @@ namespace Parsek
             public int OmittedReputation;
         }
 
-        private sealed class BinaryStringTable
+        internal sealed class BinaryStringTable
         {
             private readonly Dictionary<string, int> indexes = new Dictionary<string, int>();
 

@@ -123,9 +123,13 @@ D18 = ["chain-terminated-destruction-recovery"]
 [expectations]
 allowedAnomalies = []
 
-# The two injected recordings; the tip re-committed in place, ending Recovered.
+# The two injected recordings plus the continuation segment. Since #3142 (todo
+# COMMITTED-ROW-IMMUTABILITY-GAPS gap 1) the injected tip, committed under split rules v1,
+# is no longer resumed in place: the switch continues in a new segment of the same tree,
+# which records the recovery and ends Recovered; the tip stays Landed with its terminal
+# spawn superseded by the segment (re-pinned 2026-12-13 off the nightly `2026-12-13_0134`).
 [expectations.recordings]
-count = { min = 2, max = 2 }
+count = { min = 3, max = 3 }
 
 # ARMED 2026-10-03 off the XPASS reading `2026-10-03_1234` (trees / committedTrees 1,
 # recordings 2, Recovered 1 / SubOrbital 1, spawnedVessels 0, no `CTR Lander` in the save).
@@ -135,8 +139,8 @@ count = { min = 2, max = 2 }
 gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
-recordings     = { min = 2, max = 2 }
-terminalStates = { Recovered = { min = 1, max = 1 }, SubOrbital = { min = 1, max = 1 } }
+recordings     = { min = 3, max = 3 }
+terminalStates = { Recovered = { min = 1, max = 1 }, SubOrbital = { min = 1, max = 1 }, Landed = { min = 1, max = 1 } }
 spawnedVessels = { min = 0, max = 0 }
 vesselNames    = { "CTR Lander" = { min = 0, max = 0 }, "mk1-capsule" = { min = 1, max = 1 } }
 
@@ -153,11 +157,15 @@ required  = [
   "recover complete pid=1344998135 vessel=CTR Lander scene=SPACECENTER",
   # Act 2: a new flight scene, where the walker re-reads the committed tree.
   "launchfromeditor complete scene=FLIGHT vessel=Kerbal X ",
-  # The fix: the no-session resume discard keeps the clone, the finalize stamps the tip,
-  # and the commit leaves the old spawn claim off the Recovered recording.
-  "\\[Recovery\\] Auto-discard refused: fastPath=noop-no-session-resume dest=SPACECENTER tree='CTR Carrier' ",
-  "\\[Recovery\\] In-flight recovery: recording 'ctr-tip-rec' vessel='CTR Lander' pid=1344998135 terminal Landed -> Recovered ",
-  "\\[RecordingStore\\] PreserveLiveRuntimeFieldsOnReplace: spawn stamp pid=1344998135 not re-installed for recording \"CTR Lander\" id=ctr-tip-rec: its terminal Recovered leaves no vessel",
+  # The fix: the switch segment's no-op discard keeps the clone, the finalize stamps the
+  # segment Recovered, and the commit supersedes the old tip's terminal spawn. Since #3142
+  # the recovery lands on the continuation segment, not on ctr-tip-rec in place.
+  "\\[Recovery\\] Auto-discard refused: fastPath=noop-switch-segment dest=SPACECENTER tree='CTR Carrier' ",
+  "\\[Recovery\\] In-flight recovery: recording '[0-9a-f-]{36}' vessel='CTR Lander' pid=1344998135 terminal Landed -> Recovered ",
+  "\\[RecordingStore\\] CommitTree: terminal spawn for recording 'ctr-tip-rec' vessel='CTR Lander' superseded by continuation '[0-9a-f-]{36}' vesselPid=1344998135 reason=spawned-pid-match",
+  # The superseded tip's gone vessel is handed on, not dead (todo
+  # SPAWN-DEATH-ON-SUPERSEDED-CLAIM, red on `2026-12-13_0134` as `Spawn-death detected`).
+  "\\[Policy\\] Spawned vessel continued by a later recording: #[0-9]+ \"CTR Lander\" pid=1344998135 supersededBy=[0-9a-f-]{36} ",
   # The recovery is recorded, so the new flight's walker resolves the chain as terminated
   # by recovery.
   "\\[ChainWalker\\] ResolveTermination: vessel=1344998135 tip=[^ ]+ terminalState=Recovered",

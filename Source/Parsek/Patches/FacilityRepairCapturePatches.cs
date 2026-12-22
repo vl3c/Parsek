@@ -13,10 +13,12 @@ namespace Parsek.Patches
     /// batch (see <see cref="FacilityRepairCapture"/>). A finalizer (not a postfix) closes
     /// the scope so an exception inside stock cannot leave it open.
     ///
-    /// <para>The prefix first runs the committed-repair block
-    /// (<see cref="FacilityRepairBlock.TryBlockFacilityRepair"/>): a refused repair skips the
+    /// <para>The prefix first logs the allow line
+    /// (<see cref="FacilityRepairBlock.LogRepairAllowed"/>; a committed repair never refuses
+    /// a repair now, owner ruling 2026-12-06) and runs the click reservation (free funds): a
+    /// refused repair skips the
     /// original (no funds debit, no repair) and opens no scope, so the finalizer's
-    /// <c>EndScope</c> is a no-op. The block lives in this prefix rather than a second patch
+    /// <c>EndScope</c> is a no-op. The refusal lives in this prefix rather than a second patch
     /// class so the order of refusal and scope on one method is fixed, not Harmony's.</para>
     /// </summary>
     [HarmonyPatch(typeof(SpaceCenterBuilding), "RepairFacility", new[] { typeof(bool) })]
@@ -27,10 +29,11 @@ namespace Parsek.Patches
             if (ParsekGameModeGate.CheckInert("FacilityRepairScopePatch.Prefix")) return true; // S9 game-mode gate
             try
             {
-                if (FacilityRepairBlock.TryBlockFacilityRepair(__instance))
-                    return false;
-                // The click reservation (committed-value rule 3): the decision the greyed
-                // Repair reads.
+                // A committed future repair never refuses one (owner ruling 2026-12-06): the
+                // allow line names the covering row a repair now is left to the walk's intact
+                // rule for, then the click reservation (committed-value rule 3), the decision
+                // the greyed Repair reads, may still refuse it.
+                FacilityRepairBlock.LogRepairAllowed(__instance);
                 if (deduceFunds && __instance != null)
                 {
                     string repairId = __instance.Facility != null ? __instance.Facility.id : __instance.facilityName;

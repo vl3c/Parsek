@@ -126,7 +126,7 @@ namespace Parsek.InGameTests
                 DescentTrigger.ComputeDescentTiming(
                     cycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
                     unit.RecordedDeorbitUT, unit.DestinationBodyRotationPeriodSeconds,
-                    unit.CaptureShiftSeconds, unit.LoiterCuts,
+                    GhostPlaybackLogic.ResolveDescentCaptureShiftSeconds(unit, cycle), unit.LoiterCuts,
                     out conicEnd, out entryUT, out triggerUT);
                 InGameAssert.IsTrue(!double.IsNaN(entryUT) && !double.IsNaN(triggerUT),
                     $"descent timing must resolve for cycle {cycle.ToString(IC)} (entryUT={entryUT.ToString("R", IC)} triggerUT={triggerUT.ToString("R", IC)})");

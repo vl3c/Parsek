@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Parsek;
 using Parsek.Logistics;
@@ -366,6 +367,164 @@ namespace Parsek.Tests
             Assert.Equal(120.0, target.RouteHarvestWindows[0].EndTransportResources["Ore"].amount);
         }
 
+        private static RouteHarvestWindow ClosedTestWindow(double openUT, double closeUT, double ore)
+        {
+            RouteHarvestWindow window = OpenTestWindow(ut: openUT);
+            RouteHarvestCapture.CloseWindow(window, closeUT, Res(("Ore", ore)), atRecordingStop: true);
+            return window;
+        }
+
+        // catches (todo ROUTES-FINISH-1-0-6 D3): a recorder that RESUMES a recording
+        // (promotion from the background, a committed-tree or quickload resume) starts
+        // with an empty window list (FlightRecorder.InitializeRecordingFlags), so its
+        // stop capture carries only the windows IT recorded. Replacing the row's list
+        // with the capture's lost the windows an earlier recorder flushed onto the row,
+        // and the route analysis then read that mining as an untracked cargo gain.
+        [Fact]
+        public void ResumedRecorderStop_KeepsWindowsAnEarlierRecorderFlushed()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            var target = new Recording
+            {
+                RecordingId = "tree-rec",
+                RouteHarvestWindows = new List<RouteHarvestWindow>
+                    { ClosedTestWindow(1000.0, 2000.0, 120.0) }
+            };
+            var capture = new Recording
+            {
+                RecordingId = "capture",
+                RouteHarvestWindows = new List<RouteHarvestWindow>
+                    { ClosedTestWindow(3000.0, 4000.0, 80.0) }
+            };
+
+            bool changed = ParsekFlight.ApplyCapturedLogisticsMetadataToRecording(
+                target, capture, "test");
+
+            Assert.True(changed);
+            Assert.Equal(2, target.RouteHarvestWindows.Count);
+            Assert.Equal(1000.0, target.RouteHarvestWindows[0].StartUT);
+            Assert.Equal(120.0, target.RouteHarvestWindows[0].EndTransportResources["Ore"].amount);
+            Assert.Equal(3000.0, target.RouteHarvestWindows[1].StartUT);
+            Assert.NotSame(capture.RouteHarvestWindows[0], target.RouteHarvestWindows[1]);
+            Assert.Contains(logLines, l => l.Contains("[Flight]")
+                && l.Contains("harvest windows merged")
+                && l.Contains("kept=1") && l.Contains("replaced=0") && l.Contains("added=1")
+                && l.Contains("total=2"));
+        }
+
+        // catches (todo ROUTES-FINISH-1-0-6 T4.5, follow-up of PR #3318): the quickload
+        // trim cutting every trajectory list but not the harvest windows, so mining from
+        // the future the load abandoned stayed on the row and, now that a resumed
+        // recorder's stop merges into the row instead of replacing it, was credited to
+        // the route next to what the resumed flight mines. A window whose end was measured
+        // after the cutoff (still open, or closed past it) goes too: its end manifest is
+        // the abandoned future's, and it is never clipped.
+        [Fact]
+        public void QuickloadTrim_DropsHarvestWindowsPastTheCutoff()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            RouteHarvestWindow before = ClosedTestWindow(1000.0, 2000.0, 120.0);
+            RouteHarvestWindow endsAtCutoff = ClosedTestWindow(2100.0, 2500.0, 150.0);
+            var rec = new Recording
+            {
+                RecordingId = "quickload-rec",
+                RouteHarvestWindows = new List<RouteHarvestWindow>
+                {
+                    before,
+                    endsAtCutoff,
+                    ClosedTestWindow(2400.0, 2700.0, 160.0),
+                    ClosedTestWindow(3000.0, 4000.0, 80.0),
+                    OpenTestWindow(ut: 2450.0)
+                }
+            };
+
+            Assert.True(ParsekScenario.TrimRecordingPastUT(rec, 2500.0));
+
+            Assert.Equal(new[] { before, endsAtCutoff }, rec.RouteHarvestWindows);
+            Assert.Contains(logLines, l => l.Contains("[Scenario]") && l.Contains("harvest windows trimmed")
+                && l.Contains("dropped=3") && l.Contains("straddling=2") && l.Contains("kept=2"));
+
+            // Nothing past the cutoff: no change, no line.
+            logLines.Clear();
+            var quiet = new Recording { RecordingId = "quiet", RouteHarvestWindows = new List<RouteHarvestWindow> { before } };
+            Assert.False(ParsekScenario.TrimHarvestWindowsPastUT(quiet, 2500.0));
+            Assert.Equal(new[] { before }, quiet.RouteHarvestWindows);
+            Assert.DoesNotContain(logLines, l => l.Contains("harvest windows trimmed"));
+        }
+
+        // catches: a resumed recorder that mined nothing wiping the row's windows, or
+        // logging a merge that did not happen.
+        [Fact]
+        public void ResumedRecorderStop_NoNewWindows_KeepsTheRowsWindows()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            RouteHarvestWindow kept = ClosedTestWindow(1000.0, 2000.0, 120.0);
+            var target = new Recording
+            {
+                RecordingId = "tree-rec",
+                RouteHarvestWindows = new List<RouteHarvestWindow> { kept }
+            };
+
+            ParsekFlight.ApplyCapturedLogisticsMetadataToRecording(
+                target, new Recording { RecordingId = "capture" }, "test");
+            ParsekFlight.ApplyCapturedLogisticsMetadataToRecording(
+                target,
+                new Recording
+                {
+                    RecordingId = "capture-empty",
+                    RouteHarvestWindows = new List<RouteHarvestWindow>()
+                },
+                "test");
+
+            Assert.Single(target.RouteHarvestWindows);
+            Assert.Same(kept, target.RouteHarvestWindows[0]);
+            Assert.DoesNotContain(logLines, l => l.Contains("harvest windows merged"));
+        }
+
+        // catches: the same window captured again (a stop the recorder resumed from as a
+        // false alarm forwards its whole list once more, with the reopened window closed
+        // later) being duplicated instead of updated in place, or the order changing.
+        [Fact]
+        public void RecapturedWindow_ReplacedInPlace_NotDuplicated()
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            RouteHarvestWindow first = ClosedTestWindow(1000.0, 2000.0, 120.0);
+            RouteHarvestWindow second = ClosedTestWindow(3000.0, 4000.0, 80.0);
+            var target = new Recording
+            {
+                RecordingId = "tree-rec",
+                RouteHarvestWindows = RouteProofMetadata.CloneHarvestWindows(
+                    new List<RouteHarvestWindow> { first, second })
+            };
+            RouteHarvestWindow secondLater = ClosedTestWindow(3000.0, 5000.0, 95.0);
+            RouteHarvestWindow third = ClosedTestWindow(6000.0, 7000.0, 10.0);
+            var capture = new Recording
+            {
+                RecordingId = "capture",
+                RouteHarvestWindows = new List<RouteHarvestWindow> { first, secondLater, third }
+            };
+
+            ParsekFlight.ApplyCapturedLogisticsMetadataToRecording(target, capture, "test");
+
+            Assert.Equal(3, target.RouteHarvestWindows.Count);
+            Assert.Equal(first.WindowId, target.RouteHarvestWindows[0].WindowId);
+            Assert.Equal(secondLater.WindowId, target.RouteHarvestWindows[1].WindowId);
+            Assert.Equal(5000.0, target.RouteHarvestWindows[1].EndUT);
+            Assert.Equal(95.0, target.RouteHarvestWindows[1].EndTransportResources["Ore"].amount);
+            Assert.Equal(third.WindowId, target.RouteHarvestWindows[2].WindowId);
+            Assert.Contains(logLines, l => l.Contains("harvest windows merged")
+                && l.Contains("kept=0") && l.Contains("replaced=2") && l.Contains("added=1")
+                && l.Contains("total=3"));
+        }
+
         [Fact]
         public void RecordingCloneSites_CarryHarvestWindows()
         {
@@ -406,6 +565,182 @@ namespace Parsek.Tests
             Assert.Single(clone.ActiveConverters);
             Assert.Equal(window.WindowId, clone.WindowId);
             Assert.True(clone.ClosedAtRecordingStop);
+        }
+
+        // ---------- Free-inputs cheat mark (CHEAT-INFINITE-PROPELLANT-SUPPLY-ROUTE) ----------
+
+        [Theory]
+        [InlineData(true, false, true, false, true)]
+        [InlineData(true, false, false, true, true)]
+        [InlineData(true, false, true, true, true)]
+        [InlineData(true, false, false, false, false)]
+        [InlineData(false, false, true, true, false)]
+        [InlineData(true, true, true, true, false)]
+        public void ShouldMarkFreeInputsCheat_Matrix(
+            bool windowOpen, bool alreadyMarked, bool infProp, bool infElec, bool expected)
+        {
+            Assert.Equal(expected,
+                RouteHarvestCapture.ShouldMarkFreeInputsCheat(windowOpen, alreadyMarked, infProp, infElec));
+        }
+
+        [Fact]
+        public void FreeInputsCheat_SurvivesDeepCloneAndTheCodec_AndIsSparse()
+        {
+            RouteHarvestWindow window = OpenTestWindow();
+            RouteHarvestCapture.CloseWindow(window, 2000.0, Res(("Ore", 120.0)), atRecordingStop: false);
+            window.FreeInputsCheat = true;
+            Assert.True(window.DeepClone().FreeInputsCheat);
+
+            var rec = new Recording { RecordingId = "cheat", RouteHarvestWindows = new List<RouteHarvestWindow> { window } };
+            var node = new ConfigNode("RECORDING");
+            RouteProofCodec.SerializeRouteProofMetadata(node, rec);
+            var restored = new Recording();
+            RouteProofCodec.DeserializeRouteProofMetadata(node, restored);
+            Assert.True(restored.RouteHarvestWindows[0].FreeInputsCheat);
+
+            // An honest window writes no key, so every older proof stays byte-identical.
+            window.FreeInputsCheat = false;
+            var plain = new ConfigNode("RECORDING");
+            RouteProofCodec.SerializeRouteProofMetadata(plain, rec);
+            Assert.DoesNotContain("freeInputsCheat", plain.ToString());
+            var restoredPlain = new Recording();
+            RouteProofCodec.DeserializeRouteProofMetadata(plain, restoredPlain);
+            Assert.False(restoredPlain.RouteHarvestWindows[0].FreeInputsCheat);
+        }
+
+        [Fact]
+        public void FreeInputsCheat_RecorderMarksTheOpenWindowAtEveryWindowEvent()
+        {
+            string src = FarWatchSource.Strip(FarWatchSource.Read("Recording", "FlightRecorder.cs"));
+            string mark = "MarkOpenHarvestWindowIfFreeInputsCheat(";
+            // Before the packed gate, so a cheat switched on during warp still marks the
+            // window the unpack catch-up lands in.
+            string poll = FarWatchSource.Body(src, "private void PollHarvestActivity(Vessel v)");
+            int markAt = poll.IndexOf(mark, StringComparison.Ordinal);
+            int packedAt = poll.IndexOf("ShouldRunHarvestPoll", StringComparison.Ordinal);
+            Assert.True(markAt >= 0 && markAt < packedAt, "poll marks before the packed gate");
+            foreach (string sig in new[]
+            {
+                "private void OpenHarvestWindow(",
+                "private void CloseHarvestWindow(",
+                "private void HandleHarvestRailsEntry(",
+                "private void CloseHarvestWindowsAtStopAndForward(",
+            })
+                Assert.Contains(mark, FarWatchSource.Body(src, sig));
+            string marker = FarWatchSource.Body(src, "private void MarkOpenHarvestWindowIfFreeInputsCheat(");
+            Assert.Contains("RouteHarvestCapture.ShouldMarkFreeInputsCheat(", marker);
+            string reader = FarWatchSource.Body(src, "private static void ReadFreeInputsCheats(");
+            Assert.Contains("CheatOptions.InfinitePropellant", reader);
+            Assert.Contains("CheatOptions.InfiniteElectricity", reader);
+        }
+
+        [Fact]
+        public void FreeInputsCheat_IsNotHashed()
+        {
+            RouteHarvestWindow window = OpenTestWindow();
+            RouteHarvestCapture.CloseWindow(window, 2000.0, Res(("Ore", 120.0)), atRecordingStop: false);
+            var rec = new Recording { RecordingId = "h", RouteHarvestWindows = new List<RouteHarvestWindow> { window } };
+            string before = RouteProofHasher.ComputeRouteProofHashFromRecording(rec);
+            window.FreeInputsCheat = true;
+            Assert.Equal(before, RouteProofHasher.ComputeRouteProofHashFromRecording(rec));
+        }
+
+        // ---------- Converted-input names ("Charge the converted input") ----------
+
+        // catches (review of T4.1a): a fuel cell (LiquidFuel + Oxidizer into
+        // ElectricCharge) counted as a converter whose input became route cargo.
+        // Only converters with a routable output, or with no declared output, name
+        // their inputs.
+        [Fact]
+        public void AddConverterInputNames_OnlyConvertersWithARoutableOutput()
+        {
+            var names = new List<string>();
+            // fuel cell
+            Assert.False(RouteHarvestCapture.AddConverterInputNames(names,
+                new[] { "LiquidFuel", "Oxidizer" }, new[] { "ElectricCharge" }));
+            Assert.Empty(names);
+            // surface drill
+            Assert.True(RouteHarvestCapture.AddConverterInputNames(names,
+                new[] { "ElectricCharge" }, new[] { "Ore" }));
+            // ISRU
+            Assert.True(RouteHarvestCapture.AddConverterInputNames(names,
+                new[] { "Ore", "ElectricCharge" }, new[] { "LiquidFuel", "Oxidizer" }));
+            // no declared output (an asteroid drill, a modded module)
+            Assert.True(RouteHarvestCapture.AddConverterInputNames(names,
+                new[] { "ElectricCharge", "MonoPropellant" }, new string[0]));
+            // non-routable output only
+            Assert.False(RouteHarvestCapture.AddConverterInputNames(names,
+                new[] { "XenonGas" }, new[] { "IntakeAir" }));
+            Assert.Equal(new List<string> { "ElectricCharge", "MonoPropellant", "Ore" }, names);
+        }
+
+        [Fact]
+        public void MergeConverterInputs_UnionsAndANullSideAddsNothing()
+        {
+            Assert.Null(RouteHarvestCapture.MergeConverterInputs(null, null));
+            Assert.Equal(new List<string> { "Ore" },
+                RouteHarvestCapture.MergeConverterInputs(null, new List<string> { "Ore" }));
+            Assert.Empty(RouteHarvestCapture.MergeConverterInputs(new List<string>(), null));
+            Assert.Equal(new List<string> { "ElectricCharge", "Ore" },
+                RouteHarvestCapture.MergeConverterInputs(
+                    new List<string> { "Ore", "ElectricCharge" }, new List<string> { "Ore" }));
+        }
+
+        // catches: the input list lost on save, or an empty list (only fuel cells
+        // aboard: nothing to charge) read back as unknown. Absent stays null (a
+        // window recorded before the list existed) and adds no node.
+        [Fact]
+        public void ConverterInputs_SurvivesDeepCloneAndTheCodec_AbsentStaysNull_NotHashed()
+        {
+            RouteHarvestWindow window = OpenTestWindow();
+            RouteHarvestCapture.CloseWindow(window, 2000.0, Res(("Ore", 120.0)), atRecordingStop: false);
+            var rec = new Recording { RecordingId = "inputs", RouteHarvestWindows = new List<RouteHarvestWindow> { window } };
+            string hashWithout = RouteProofHasher.ComputeRouteProofHashFromRecording(rec);
+
+            var legacy = new ConfigNode("RECORDING");
+            RouteProofCodec.SerializeRouteProofMetadata(legacy, rec);
+            Assert.DoesNotContain("CONVERTER_INPUTS", legacy.ToString());
+            var restoredLegacy = new Recording();
+            RouteProofCodec.DeserializeRouteProofMetadata(legacy, restoredLegacy);
+            Assert.Null(restoredLegacy.RouteHarvestWindows[0].ConverterInputs);
+
+            window.ConverterInputs = new List<string> { "Ore", "ElectricCharge" };
+            Assert.Equal(window.ConverterInputs, window.DeepClone().ConverterInputs);
+            Assert.NotSame(window.ConverterInputs, window.DeepClone().ConverterInputs);
+            Assert.Equal(hashWithout, RouteProofHasher.ComputeRouteProofHashFromRecording(rec));
+            var node = new ConfigNode("RECORDING");
+            RouteProofCodec.SerializeRouteProofMetadata(node, rec);
+            var restored = new Recording();
+            RouteProofCodec.DeserializeRouteProofMetadata(node, restored);
+            Assert.Equal(new List<string> { "ElectricCharge", "Ore" }, restored.RouteHarvestWindows[0].ConverterInputs);
+
+            window.ConverterInputs = new List<string>();
+            var empty = new ConfigNode("RECORDING");
+            RouteProofCodec.SerializeRouteProofMetadata(empty, rec);
+            var restoredEmpty = new Recording();
+            RouteProofCodec.DeserializeRouteProofMetadata(empty, restoredEmpty);
+            Assert.NotNull(restoredEmpty.RouteHarvestWindows[0].ConverterInputs);
+            Assert.Empty(restoredEmpty.RouteHarvestWindows[0].ConverterInputs);
+        }
+
+        // The recorder samples the input list where it samples the plausible rates.
+        [Fact]
+        public void ConverterInputs_RecorderSamplesAtOpenCloseAndPartCountChange()
+        {
+            string src = FarWatchSource.Strip(FarWatchSource.Read("Recording", "FlightRecorder.cs"));
+            foreach (string sig in new[]
+            {
+                "private void OpenHarvestWindow(",
+                "private void CloseHarvestWindow(",
+                "private void PollHarvestActivity(Vessel v)",
+            })
+                Assert.Contains("BuildConverterInputNames()", FarWatchSource.Body(src, sig));
+            string build = FarWatchSource.Body(src, "private List<string> BuildConverterInputNames()");
+            Assert.Contains("RouteHarvestCapture.AddConverterInputNames(", build);
+            string read = FarWatchSource.Body(src, "internal static void ReadHarvestConverterFlow(");
+            Assert.Contains("c.inputList", read);
+            Assert.Contains("c.outputList", read);
+            Assert.Contains("ModuleResourceHarvester", read);
         }
 
         // ---------- Plausibility bound (HARVEST-ROUTE-PLAUSIBILITY-CAP) ----------

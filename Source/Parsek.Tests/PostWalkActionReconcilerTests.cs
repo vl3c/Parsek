@@ -190,6 +190,97 @@ namespace Parsek.Tests
             Assert.Contains("mismatches(funds/rep/sci)=0/0/0", SummaryLine(logLines));
         }
 
+        // ==================================================================
+        // REP-RECONCILE-WARNS-ON-SUB-THRESHOLD-REWARD: GameStateRecorder ignores a
+        // ReputationChanged under its 1.0 capture threshold, so an expected delta under it
+        // has no event to pair with. Measured: a 0.95 ContractReward ('Ignored
+        // ReputationChanged delta=+0.9 below threshold=1.0') warned "no matching event".
+        // ==================================================================
+
+        [Fact]
+        public void ReconcilePostWalk_SubThresholdContractReward_NoEvent_SkipsWithoutWarn()
+        {
+            var actions = new List<GameAction>
+            {
+                new GameAction
+                {
+                    UT = 500,
+                    Type = GameActionType.ReputationEarning,
+                    RepSource = ReputationSource.ContractComplete,
+                    EffectiveRep = 0.95f
+                }
+            };
+
+            LedgerOrchestrator.ReconcilePostWalk(new List<GameStateEvent>(), actions, utCutoff: null);
+
+            Assert.DoesNotContain(logLines, l => l.Contains("Earnings reconciliation (post-walk,"));
+            Assert.Contains(logLines, l =>
+                l.Contains("[VERBOSE]")
+                && l.Contains("Post-walk rep leg skipped: ReputationEarning")
+                && l.Contains("keyed 'ContractReward'")
+                && l.Contains("below the ReputationChanged capture threshold"));
+            Assert.Contains("compared=0", SummaryLine(logLines));
+            Assert.Contains("mismatches(funds/rep/sci)=0/0/0", SummaryLine(logLines));
+        }
+
+        [Fact]
+        public void ReconcilePostWalk_AtThresholdReward_NoEvent_StillWarns()
+        {
+            var actions = new List<GameAction> { KerbalDeathPenalty(effectiveRep: -1.0f) };
+
+            LedgerOrchestrator.ReconcilePostWalk(new List<GameStateEvent>(), actions, utCutoff: null);
+
+            Assert.Contains(logLines, l =>
+                l.Contains("[WARN]")
+                && l.Contains("Earnings reconciliation (post-walk, rep)")
+                && l.Contains("no matching ReputationChanged event"));
+            Assert.Contains("mismatches(funds/rep/sci)=0/1/0", SummaryLine(logLines));
+        }
+
+        [Fact]
+        public void ReconcilePostWalk_SubThresholdLegWithAnObservedEvent_StillCompares()
+        {
+            // The skip covers only the missing-event case: a sub-threshold expectation that
+            // DID meet an event of another size is still a mismatch.
+            var events = new List<GameStateEvent> { RepEvent(500, 10.0, 7.0, "VesselLoss") };
+            var actions = new List<GameAction> { KerbalDeathPenalty(effectiveRep: -0.5f) };
+
+            LedgerOrchestrator.ReconcilePostWalk(events, actions, utCutoff: null);
+
+            Assert.Contains(logLines, l =>
+                l.Contains("Earnings reconciliation (post-walk, rep)")
+                && l.Contains("post-walk delta mismatch"));
+        }
+
+        [Theory]
+        // The recorder's own threshold: under 1.0 (less its epsilon) is never captured.
+        [InlineData("VesselLoss", -0.5, true)]
+        [InlineData("ContractReward", 0.95, true)]
+        [InlineData("Progression", 0.998, true)]
+        [InlineData("ContractReward", 1.0, false)]
+        [InlineData("ContractReward", 0.9995, false)]
+        [InlineData("VesselLoss", -10.0, false)]
+        // ContractDecline / StrategyInput are captured at any non-zero size.
+        [InlineData("ContractDecline", -0.5, false)]
+        [InlineData("StrategyInput", -0.3, false)]
+        // A key that names no TransactionReasons member uses the plain threshold.
+        [InlineData("NotAReason", 0.5, true)]
+        [InlineData(null, 0.5, true)]
+        public void IsUnobservableReputationLeg_ReadsTheRecorderThreshold(
+            string reasonKey, double expected, bool unobservable)
+        {
+            Assert.Equal(unobservable, PostWalkActionReconciler.IsUnobservableReputationLeg(
+                GameStateEventType.ReputationChanged, reasonKey, expected));
+        }
+
+        [Theory]
+        [InlineData(GameStateEventType.FundsChanged)]
+        [InlineData(GameStateEventType.ScienceChanged)]
+        public void IsUnobservableReputationLeg_OtherResources_Never(GameStateEventType type)
+        {
+            Assert.False(PostWalkActionReconciler.IsUnobservableReputationLeg(type, "ContractReward", 0.5));
+        }
+
         [Fact]
         public void ReconcilePostWalk_KerbalDeath_WithNoStockEvent_WarnsNamingVesselLoss()
         {

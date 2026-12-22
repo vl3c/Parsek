@@ -200,12 +200,6 @@ namespace Parsek.TestCommands
             internal int SelectChanged;
             internal string SelectMissionId;
 
-            // clone (op=clone)
-            internal string CloneSourceId;
-            internal string CloneSourceTreeId;
-            internal string CloneCopyId;
-            internal int CloneCountBefore;
-
             // edit (op=edit)
             internal string EditField;
             internal string EditRowKey;
@@ -443,14 +437,14 @@ namespace Parsek.TestCommands
                 case UiActionOp.Select:
                     UiActionSelectOp(cmd, ui, spec);
                     return;
-                case UiActionOp.Clone:
-                    UiActionCloneOp(cmd, spec);
-                    return;
                 case UiActionOp.Edit:
                     UiActionEditOp(cmd, ui, spec);
                     return;
                 case UiActionOp.Warp:
-                    UiActionWarpOp(ui, spec);
+                    UiActionWarpOp(cmd, ui, spec);
+                    return;
+                case UiActionOp.Trim:
+                    UiActionTrimOp(cmd, ui, spec);
                     return;
                 default:
                     UiActionRectOp(cmd, handle, spec);
@@ -494,8 +488,15 @@ namespace Parsek.TestCommands
                 // run raises a flag the seam just lowered: there is no self-opening window
                 // a settled close read-back could catch, and holding the head for it would
                 // buy a frame of nothing.
+                // A window closed under the pointer leaves ClickThroughBlocker's lock (time
+                // warp included) until the next draw sweep; free it now so the next verb
+                // (a rails WarpToUT) does not read `warp-locked` (nightly VN-3 2026-12-13).
+                bool ctbReleased = false;
+                if (op == UiActionOp.Close && handle.GetWindowId != null)
+                    ctbReleased = ParsekUiScale.ReleaseClickThroughLock(handle.GetWindowId(), "seam-close");
                 ParsekLog.Info(Tag, $"uiaction {TestCommandUiAction.OpToken(op)} "
-                    + $"window={spec.Name} open={Bool(after)} already={Bool(already)}");
+                    + $"window={spec.Name} open={Bool(after)} already={Bool(already)}"
+                    + (op == UiActionOp.Close ? $" clickThroughLockReleased={Bool(ctbReleased)}" : ""));
                 SetExecResult("OK",
                     TestCommandUiAction.BuildTogglePayload(op, spec.Name, after, already),
                     null);
@@ -837,9 +838,6 @@ namespace Parsek.TestCommands
                 case UiActionOp.Select:
                     CompleteUiActionSelect(ctx, pending);
                     return;
-                case UiActionOp.Clone:
-                    CompleteUiActionClone(ctx, pending);
-                    return;
                 case UiActionOp.Edit:
                     CompleteUiActionEdit(ctx, pending);
                     return;
@@ -1095,6 +1093,24 @@ namespace Parsek.TestCommands
                                   minW: StructureListWindowUI.MinWindowWidth,
                                   minH: StructureListWindowUI.MinWindowHeight,
                                   windowId: () => StructureListWindowUI.RouteHistoryWindowIdKey.GetHashCode());
+                }
+                case TestCommandUiAction.ProfileWindow:
+                {
+                    MissionProfileWindowUI w = ParsekWindowSet.Of(ui).GetMissionProfileUI();
+                    return Handle(() => w.IsOpen, v => w.IsOpen = v,
+                                  () => w.WindowRectForTesting, r => w.WindowRectForTesting = r,
+                                  minW: MissionProfileWindowUI.MinWindowWidth,
+                                  minH: MissionProfileWindowUI.MinWindowHeight,
+                                  windowId: () => MissionProfileWindowUI.WindowIdKey.GetHashCode());
+                }
+                case TestCommandUiAction.RouteTrimWindow:
+                {
+                    RouteTrimWindowUI w = ParsekWindowSet.Of(ui).GetRouteTrimUI();
+                    return Handle(() => w.IsOpen, v => w.IsOpen = v,
+                                  () => w.WindowRectForTesting, r => w.WindowRectForTesting = r,
+                                  minW: RouteTrimWindowUI.MinWindowWidth,
+                                  minH: RouteTrimWindowUI.MinWindowHeight,
+                                  windowId: () => RouteTrimWindowUI.WindowIdKey.GetHashCode());
                 }
                 case TestCommandUiAction.SettingsWindow:
                 {

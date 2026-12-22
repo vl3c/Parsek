@@ -19,6 +19,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -58,6 +60,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=Atmospheric
@@ -104,7 +107,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     surfaceMobileClearanceSumThisSection=0
@@ -132,6 +138,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -163,6 +170,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -202,6 +211,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=ExoBallistic
@@ -248,7 +258,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     surfaceMobileClearanceSumThisSection=0
@@ -276,6 +289,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -307,6 +321,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -346,6 +362,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=Approach
@@ -392,7 +409,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     surfaceMobileClearanceSumThisSection=0
@@ -420,6 +440,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -451,6 +472,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -490,6 +513,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=SurfaceStationary
@@ -536,7 +560,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     surfaceMobileClearanceSumThisSection=0
@@ -564,6 +591,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -595,6 +623,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -634,6 +664,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=SurfaceMobile
@@ -680,7 +711,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     surfaceMobileClearanceSumThisSection=0
@@ -708,6 +742,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -739,6 +774,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -778,6 +815,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=SurfaceMobile
@@ -824,7 +862,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     surfaceMobileClearanceSumThisSection=0
@@ -852,6 +893,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -883,6 +925,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -922,6 +966,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=ExoBallistic
@@ -968,7 +1013,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     surfaceMobileClearanceSumThisSection=0
@@ -996,6 +1044,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -1028,6 +1077,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -1067,6 +1118,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=SurfaceStationary
@@ -1113,7 +1165,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     surfaceMobileClearanceSumThisSection=0
@@ -1141,6 +1196,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -1174,6 +1230,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -1214,6 +1272,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=Atmospheric
@@ -1260,7 +1319,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -1289,6 +1351,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -1323,6 +1386,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -1363,6 +1428,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=Atmospheric
@@ -1409,7 +1475,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -1438,6 +1507,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -1472,6 +1542,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -1512,6 +1584,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=Atmospheric
@@ -1558,7 +1631,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -1587,6 +1663,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -1621,6 +1698,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -1661,6 +1740,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=Atmospheric
@@ -1707,7 +1787,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-missing
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -1736,6 +1819,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -1768,6 +1852,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -1807,6 +1893,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=Atmospheric
@@ -1853,7 +1940,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     surfaceMobileClearanceSumThisSection=0
@@ -1881,6 +1971,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -1915,6 +2006,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -1955,6 +2048,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=Atmospheric
@@ -2001,7 +2095,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -2030,6 +2127,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -2062,6 +2160,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -2101,6 +2201,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=Atmospheric
@@ -2147,7 +2248,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     surfaceMobileClearanceSumThisSection=0
@@ -2175,6 +2279,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -2209,6 +2314,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -2249,6 +2356,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=Atmospheric
@@ -2295,7 +2403,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -2324,6 +2435,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -2358,6 +2470,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -2398,6 +2512,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=Atmospheric
@@ -2444,7 +2559,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-missing
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -2473,6 +2591,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -2506,6 +2625,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -2546,6 +2667,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=Atmospheric
@@ -2592,7 +2714,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
@@ -2621,6 +2746,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
@@ -2652,6 +2778,8 @@
     cachedRoboticModules=count=0
     currentAnchorCandidate=
       DiagnosticPid=0
+      ForeignGuid=null
+      ForeignName=null
       GhostIndex=0
       IsSameReplayPoint=False
       IsSameVesselLineage=False
@@ -2691,6 +2819,7 @@
     deployedGear=count=0
     deployedLadders=count=0
     deployedRobotArmScannerModules=count=0
+    engineThrottleStill=count=0
     environmentHysteresis=
       hasPending=False
       lastConfirmedEnvironment=ExoBallistic
@@ -2737,7 +2866,10 @@
     proximitySilenceStartUT=NaN
     ragdollParts=count=0
     rcsActiveFrameCount=count=0
+    rcsNozzleStates=count=0
+    realChuteCanopyStates=count=0
     recordingId=bg-init-rec
+    roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
     surfaceMobileClearanceSumThisSection=0
@@ -2765,6 +2897,7 @@
     hasOpenOrbitSegment=False
     isLanded=False
     lastExplicitEndUpdate=-1
+    packedInsideAtmosphere=False
     recordingId=bg-init-rec
     vesselPid=4201
   pendingInitialTrajectoryPoints: -
