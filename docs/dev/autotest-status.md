@@ -1,4 +1,6 @@
-Also 2026-12-22 (**FLY-3 / FLY-4 / FLY-5 NOW ASSERT THAT THE FLIGHT ENTRY RAN THE TIMELINE SETUP; EACH OWES A REFLIGHT (893 scenarios, counts unchanged)**, todo TS-FLY-SKIPS-SCENE-SETUP). Each requires `listhandles kind=chains count=0 truncated=false evaluated=true` (FLY-3 gains the `ListHandles kind=chains` step the other two had). By reading, a build before the fix prints `evaluated=false` there, so the three lanes are red without it and are its flight reproduction.
+Also 2026-12-22 (**FLY-3, FLY-4 AND FLY-5 RE-FLOWN: RED ON THE OLD CODE, GREEN ON THE FIX (counts unchanged)**, branch `claude/review-rewind`, todo TS-FLY-SKIPS-SCENE-SETUP). On b80417ed8 each fails on the one line `listhandles kind=chains count=0 truncated=false evaluated=false`; on a0652d0ee each passes on attempt 1 with `Scene entry timeline steps: exit=live-recorder` and `evaluated=true`. They prove that the setup runs; the branch's other rewind fixes rest on unit tests.
+
+Also 2026-12-22 (**FLY-3 / FLY-4 / FLY-5 NOW ASSERT THAT THE FLIGHT ENTRY RAN THE TIMELINE SETUP; RE-FLIGHT ABOVE (893 scenarios, counts unchanged)**, todo TS-FLY-SKIPS-SCENE-SETUP). Each requires `listhandles kind=chains count=0 truncated=false evaluated=true` (FLY-3 gains the `ListHandles kind=chains` step the other two had). By reading, a build before the fix prints `evaluated=false` there, so the three lanes are red without it and are its flight reproduction.
 
 Also 2026-12-22 (**PR 3394 MERGED WITH PR 3399 (893 scenarios, 713 live-proven, 4 not yet green)**): the counts below are each branch's own.
 
