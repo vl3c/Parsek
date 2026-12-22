@@ -1113,6 +1113,8 @@ namespace Parsek
 
             ConfigNode spawnSnapshot = vesselSnapshot.CreateCopy();
             ChainTipRouteCargo.ApplyToSpawnCopy(spawnSnapshot, tipRecording, logContext);
+            VesselSpawner.SeatRecordedCrew(spawnSnapshot, "Spawner",
+                VesselSpawner.DescribeSpawnValidationContext(tipRecording, logContext));
             VesselSpawner.ApplyResolvedSpawnStateToSnapshot(
                 spawnSnapshot,
                 tipRecording,
