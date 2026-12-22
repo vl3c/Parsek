@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 
 namespace Parsek.Logistics
 {
@@ -52,7 +53,9 @@ namespace Parsek.Logistics
     /// that crossing was dispatched before the cutoff and its cargo is in the loaded world, so it
     /// would be delivered twice. So each kept route then takes its loop position back
     /// from the loaded save's own route copy (loop anchor, route and per-stop cursors, window
-    /// anchor, partner alternation cursor, cycle counters; <see cref="RestoreLoopPositionFromSave"/>). An in-session
+    /// anchor, partner alternation cursor, cycle counters; <see cref="RestoreLoopPositionFromSave"/>),
+    /// and with it whether the route ran and which vessels it served
+    /// (<see cref="RestorePlayerStateFromSave"/>, <see cref="RestoreEndpointIdentitiesFromSave"/>). An in-session
     /// load reads that copy from its OnLoad node; the two rewind exits run the same restore
     /// through <see cref="RestoreLoopPositionAtRewindExit"/>.</para>
     ///
@@ -60,7 +63,7 @@ namespace Parsek.Logistics
     /// <c>RouteEventLog.Add</c>, so it runs inside <c>ParsekScenario.OnLoad</c>, as the
     /// go-back exit does.</para>
     /// </summary>
-    internal static class RouteLoadReconcile
+    internal static partial class RouteLoadReconcile
     {
         internal const string LogTag = "LoadPolicy";
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
@@ -324,6 +327,12 @@ namespace Parsek.Logistics
             {
                 return false;
             }
+            return StopsMatch(live, saved);
+        }
+
+        /// <summary>Same number of stops, each with the same recorded dock UT.</summary>
+        private static bool StopsMatch(Route live, Route saved)
+        {
             int liveStops = live.Stops?.Count ?? 0;
             int savedStops = saved.Stops?.Count ?? 0;
             if (liveStops != savedStops)
@@ -355,16 +364,24 @@ namespace Parsek.Logistics
         /// interval keys, source refs, creation members) change only with the loop start, which
         /// <see cref="ClockDefinitionMatches"/> compares, so when it matches the live copy already
         /// equals the save's.
+        /// The player state and the endpoint vessels come back whether or not the clock definition
+        /// matches (<see cref="RestorePlayerStateFromSave"/>,
+        /// <see cref="RestoreEndpointIdentitiesFromSave"/>): a route edited after the save still ran,
+        /// or did not, as the save says. <paramref name="newerPlayerStateRows"/>
+        /// (<see cref="SelectPlayerStateRowsNewerThanTheSave"/>) names the kept pause / resume rows
+        /// that win over the save. The route's cargo escrow, which belongs to the abandoned run, is
+        /// dropped; the tick rebuilds it for a run under way at the save.
         /// Restores nothing when the save is newer than the cutoff (its position is not the
         /// position at the cutoff) or unknown. A route missing from the save keeps the reset.
-        /// Pure over the Route instances handed in (<paramref name="logTag"/> only tags its log
-        /// lines with the calling exit). Returns the loop positions restored.
+        /// Touches the Route instances handed in and the escrow only (<paramref name="logTag"/>
+        /// only tags its log lines with the calling exit). Returns the loop positions restored.
         /// </summary>
         internal static int RestoreLoopPositionFromSave(
             IReadOnlyList<Route> keptRoutes, IReadOnlyList<Route> savedRoutes,
             double cutoffUT, double loadedSaveUT,
             out int definitionChanged, out int missingFromSave,
-            string logTag = LogTag, ICollection<string> keepRebuiltCountersRouteIds = null)
+            string logTag = LogTag, ICollection<string> keepRebuiltCountersRouteIds = null,
+            IReadOnlyDictionary<string, RouteEvent> newerPlayerStateRows = null)
         {
             definitionChanged = 0;
             missingFromSave = 0;
@@ -386,6 +403,8 @@ namespace Parsek.Logistics
             int partnerCursorsRestored = 0;
             int countersRestored = 0;
             int countersKeptRebuilt = 0;
+            int playerStateRestored = 0;
+            var changes = new StringBuilder();
             for (int i = 0; i < keptRoutes.Count; i++)
             {
                 Route kept = keptRoutes[i];
@@ -421,7 +440,33 @@ namespace Parsek.Logistics
                     partnerCursorsRestored++;
                 }
 
-                if (!ClockDefinitionMatches(kept, saved))
+                bool clockMatches = ClockDefinitionMatches(kept, saved);
+                RouteEvent newerRow = null;
+                newerPlayerStateRows?.TryGetValue(kept.Id, out newerRow);
+                changes.Length = 0;
+                RestorePlayerStateFromSave(kept, saved, newerRow, clockMatches, changes);
+                RestoreEndpointIdentitiesFromSave(kept, saved, changes);
+                if (changes.Length > 0)
+                {
+                    playerStateRestored++;
+                    ParsekLog.Info(logTag,
+                        $"Route reconcile: route {RouteIds.Short(kept.Id)} back to the loaded save:{changes}" +
+                        (newerRow != null
+                            ? $" (status from the kept {newerRow.Type} row at ut={newerRow.UT.ToString("R", IC)}, newer than the save)"
+                            : string.Empty));
+                }
+                if (RouteStore.HasEscrow(kept.Id))
+                    RouteStore.DropRouteEscrow(kept.Id);
+
+                // The kept resume restarted the loop clock at its press, after the save's cursors
+                // were counted: on the save's older anchor the route would owe every run since.
+                if (kept.IsLoopRoute && newerRow != null && newerRow.Type == RouteEventType.RouteResumed)
+                {
+                    RouteOrchestrator.RestartLoopObservation(kept, newerRow.UT);
+                    continue;
+                }
+
+                if (!clockMatches)
                 {
                     definitionChanged++;
                     ParsekLog.Verbose(logTag,
@@ -463,6 +508,7 @@ namespace Parsek.Logistics
                 $"Route reconcile: restored from the save cursors={restored.ToString(IC)} " +
                 $"anchors={anchorsRestored.ToString(IC)} partnerCursors={partnerCursorsRestored.ToString(IC)} " +
                 $"counters={countersRestored.ToString(IC)} countersKeptRebuilt={countersKeptRebuilt.ToString(IC)} " +
+                $"playerState={playerStateRestored.ToString(IC)} " +
                 $"clockChanged={definitionChanged.ToString(IC)} " +
                 $"missingFromSave={missingFromSave.ToString(IC)}");
             return restored;
@@ -555,7 +601,8 @@ namespace Parsek.Logistics
         /// </summary>
         internal static int RestoreLoopPositionAtRewindExit(
             IReadOnlyList<Route> savedRoutes, double cutoffUT, double loadedSaveUT,
-            string logTag, string logPrefix, ICollection<string> keepRebuiltCountersRouteIds = null)
+            string logTag, string logPrefix, ICollection<string> keepRebuiltCountersRouteIds = null,
+            IReadOnlyDictionary<string, RouteEvent> newerPlayerStateRows = null)
         {
             int keptCount = RouteStore.CommittedRoutes.Count;
             string cutoffText = cutoffUT.ToString("R", IC);
@@ -577,7 +624,7 @@ namespace Parsek.Logistics
             int restored = RestoreLoopPositionFromSave(
                 RouteStore.CommittedRoutes, savedRoutes, cutoffUT, loadedSaveUT,
                 out int definitionChanged, out int missingFromSave,
-                logTag, keepRebuiltCountersRouteIds);
+                logTag, keepRebuiltCountersRouteIds, newerPlayerStateRows);
             ParsekLog.Info(logTag,
                 logPrefix + ": loop position restored from the loaded save at cutoff=" + cutoffText +
                 $" loadedSaveUT={saveText} keptRoutes={keptCount.ToString(IC)} " +
@@ -685,7 +732,9 @@ namespace Parsek.Logistics
                 rewindSaveRoutes, cutoffUT, rewindSaveUT,
                 logTag: "Rewind",
                 logPrefix: "OnLoad go-back",
-                keepRebuiltCountersRouteIds: keepRebuiltCounters);
+                keepRebuiltCountersRouteIds: keepRebuiltCounters,
+                newerPlayerStateRows: SelectPlayerStateRowsNewerThanTheSave(
+                    keptEvents, rewindSaveOwnClockUT, cutoffUT, rewindSaveEvents));
             return cutoffUT;
         }
 

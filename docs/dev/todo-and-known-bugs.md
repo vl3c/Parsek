@@ -21,6 +21,25 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~ROUTE-STATE-KEPT-WHEN-GOING-BACK~~: after a revert or a rewind a supply route kept what the player did to it after the save [FILED and FIXED 2026-12-22 from the project review of 2026-12-22 (LOG2-1, LOG2-2, LOG2-3); branch `claude/route-revert-local`; xUnit `RouteBackToSaveStateTests`; not flown; routes, high]
+
+- What the player saw: create a route, leave it off, launch, press Activate (or Send) in that flight, then revert to launch. The route stayed on and flew one run for every interval since its recorded flight, all at once. The mirror: a route that was running at launch and paused in the flight stayed off after the revert. And a route that had switched to another craft parked near its lost depot kept serving that craft after going back to when the depot stood.
+- The same on Parsek's go-back rewind, a Re-Fly start and Discard Re-Fly. F9 and the pause menu's Load read the whole route from the save and were right.
+- Cause: these loads keep the routes in memory and put back only the loop position from the save. On or off was rebuilt from the kept pause / resume rows, which cannot tell for a route that was never paused before the save (a route is created off without a row). The endpoint vessels were not put back at all.
+- Fix: `RouteLoadReconcile.RestoreLoopPositionFromSave` also takes the status, the pre-missing baseline, the Send and pause-after-run arms and the endpoint vessels (origin and stops) from the save's own copy of the route (`RouteLoadReconcile.SavedState.cs`), whether or not the route was edited after the save. The arms come back with the status, so a Send armed at the save flies its one run. Exceptions: a pause or resume row that was kept and is newer than the save wins, and a kept resume restarts the loop at its press; a missing or changed source flight keeps its live status and takes the save's as its baseline; endpoints come back only for the same recorded place and the same stops, so a trimmed route keeps its own; adopted docked modules stay (by design). A stale cargo reservation of the abandoned run is dropped. One log line per changed route: `back to the loaded save: status=Active->Paused ...`.
+- Proof: every cell runs on the revert, the go-back rewind and the Re-Fly start, and fails with its part of the fix taken out.
+- Left open (code reading only): a load whose save clock is later than the reconcile's cutoff restores nothing from the save, so the row rebuild still decides there. The code names one such load, a revert to the VAB / SPH that hands over the revert-moment clock.
+
+---
+
+## ~~ROUTE-SEND-CANCELLED-MID-RUN~~: Cancel took back a sent supply run that had already loaded its cargo [FILED and FIXED 2026-12-22 from the project review of 2026-12-22 (LOG2-4); branch `claude/route-revert-local`; xUnit `RouteOrchestratorTests` (`TryCancelSendOnce_RunBetweenItsStops_IsRefused`), `LogisticsRoutePresentationTests`; not flown; routes, low]
+
+- What the player saw: press Send on a route with two or more stops, wait until it has loaded at the first stop, press Cancel ("nothing is spent"). The cargo had left the depot and did not arrive; a later Send finished the run, a later Activate lost the cargo.
+- Cause: the button and the cancel read only the status, and a run between two stops of a looped route keeps the status Active.
+- Fix: both read `RouteOrchestrator.IsSendRunLaunched`. Such a run shows the existing greyed `Delivering...` and the cancel is refused, as the ruling "runs finish" asks. A route broken in the middle of a run (a depot gone) flies nothing, so its Send can still be cancelled; otherwise nothing could disarm it.
+
+---
+
 ## B17L-PARK-ON-RAILS: the Duna landing lane waits its parking orbit out at 4x physics warp instead of on rails [FILED 2026-12-21 from the owner watching run `2026-12-21_2208` ("i think it wanted to go in on-rails warp"); low; harness; OPEN]
 
 - The B5 mission machine's PARK phase holds its dwell under physics warp by policy (`park_physics_warp`): the dwell reads the angular velocity, and the physics frames are the recorded parked coverage. `B17L-duna-direct-landing` declares `parkDwellSeconds = 5700`, so the dwell is about 24 minutes of wall time.

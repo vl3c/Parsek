@@ -390,10 +390,14 @@ namespace Parsek
                 route.CreatedUT, nextUT, originLost, formatDate);
             // A Send-armed run in flight: the greyed Delivering... and the Status hover
             // date the launch (the cycle's start) and the arrival (the countdown target).
-            if (sendingOnce && route.Status == RouteStatus.InTransit)
+            // A multi-stop loop run keeps no launch stamp and its countdown is the next run's,
+            // so its sentence goes without dates.
+            if (sendingOnce && RouteOrchestrator.IsSendRunLaunched(route))
             {
+                bool dated = route.Status == RouteStatus.InTransit;
                 leg.DeliveringTooltip = LogisticsRoutePresentation.FormatDeliveringTooltip(
-                    route.CurrentCycleStartUT ?? double.NaN, nextUT, formatDate);
+                    dated ? route.CurrentCycleStartUT ?? double.NaN : double.NaN,
+                    dated ? nextUT : double.NaN, formatDate);
                 leg.StatusTooltip = "Sending one run. " + leg.DeliveringTooltip;
             }
             leg.UpdatePartsTooltip = LogisticsRoutePresentation.FormatUpdatePartsTooltip(

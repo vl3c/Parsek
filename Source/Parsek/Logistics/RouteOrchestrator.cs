@@ -308,7 +308,7 @@ namespace Parsek.Logistics
         /// it was stopped are rebased away rather than fired as a backlog. No-op for a
         /// non-loop route.
         /// </summary>
-        private static void RestartLoopObservation(Route route, double currentUT)
+        internal static void RestartLoopObservation(Route route, double currentUT)
         {
             if (!route.IsLoopRoute)
                 return;
@@ -546,6 +546,19 @@ namespace Parsek.Logistics
         internal const string SendOnceCancelledReason = "send-once-cancelled";
 
         /// <summary>
+        /// True when the run a Send armed has left: some of its cargo is taken and still to be
+        /// delivered (<see cref="IsRunUnderWay"/>, which a multi-stop loop run is with status
+        /// Active). Cancel and the button that offers it both read this. A hard-broken route
+        /// (<see cref="RouteStatusPolicy.Broken"/>) is flying nothing, so its arm can still be
+        /// taken back; otherwise a run stopped by a lost stop would leave the player no way to
+        /// disarm the route. Pure.
+        /// </summary>
+        internal static bool IsSendRunLaunched(Route route)
+        {
+            return IsRunUnderWay(route) && !RouteStatusPolicy.Broken(route.Status);
+        }
+
+        /// <summary>
         /// Player "Cancel" on a Send-armed route whose run has not launched: undoes the
         /// arm and returns the route to Paused, writing NO route event. Arming wrote none
         /// either (<see cref="TrySendOneCycleNow"/> only flips fields; the dispatch row is
@@ -553,8 +566,8 @@ namespace Parsek.Logistics
         /// Route History built from it, exactly as before the arm. The Logistics window
         /// offers Send only on a Paused route, so Paused is the state the arm left.
         /// Refuses (false, Info-logged) a null route, a route with no pending Send arm,
-        /// and a route whose run is in flight (InTransit: a launched run cannot be
-        /// called back) or already Paused. Drops any escrow the arm could have reserved
+        /// a route whose run has left (<see cref="IsSendRunLaunched"/>: a launched run cannot
+        /// be called back) and one already Paused. Drops any escrow the arm could have reserved
         /// (idempotent no-op when none is held).
         /// </summary>
         internal static bool TryCancelSendOnce(Route route)
@@ -570,10 +583,11 @@ namespace Parsek.Logistics
                     $"TryCancelSendOnce: route={ShortIdForLog(route)} status={route.Status} has no pending Send arm");
                 return false;
             }
-            if (route.Status == RouteStatus.InTransit || route.Status == RouteStatus.Paused)
+            if (IsSendRunLaunched(route) || route.Status == RouteStatus.Paused)
             {
                 ParsekLog.Info(Tag,
-                    $"TryCancelSendOnce: route={ShortIdForLog(route)} status={route.Status} - not cancellable " +
+                    $"TryCancelSendOnce: route={ShortIdForLog(route)} status={route.Status} " +
+                    $"runUnderWay={(IsRunUnderWay(route) ? "1" : "0")} - not cancellable " +
                     "(only an armed run that has not launched can be taken back)");
                 return false;
             }

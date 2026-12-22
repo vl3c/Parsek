@@ -1017,7 +1017,7 @@ namespace Parsek
                         "ParsekScenario.HandleRewindOnLoad -> RouteLoadReconcile.ReconcileAtGoBackRewind: "
                         + "RouteEventLog.RetireFutureRouteActionsAtRewind + RouteRewindClassifier.ReconcileStoreAtRewind at "
                         + "the rewind save's own UT (before the lead-time windback; RewindAdjustedUT when no route copy "
-                        + "was read), then each kept route takes its loop position back from that save's route copy "
+                        + "was read), then each kept route takes its loop position, status, arms and endpoint vessels back from that save's route copy "
                         + "(read from the parsed save in RecordingStore.ExecuteRewindSaveLoad; the OnLoad node is "
                         + "persistent.sfs); a cutoff ahead of the clock becomes the route state floor "
                         + "(RouteStore.StateFloorUT) that saves carry until the clock passes it");
@@ -1026,7 +1026,7 @@ namespace Parsek
                         BundleRestores + ", retires the captured route events after the loaded UT, and reconciles routes there "
                         + "(RouteRewindClassifier.ReconcileStoreAtRewind), "
                         + "raised to the route state floor the RP quicksave carries, then each kept route takes its "
-                        + "loop position back from the RP quicksave's own route copy (the OnLoad node)");
+                        + "loop position, status, arms and endpoint vessels back from the RP quicksave's own route copy (the OnLoad node)");
                 case LoadKind.DiscardReFly:
                 case LoadKind.StockRevert:
                     return Today(LoadReconcileAction.ReconcileAtCutoff, InSessionRouteReconcile);
@@ -1049,7 +1049,7 @@ namespace Parsek
             + "window, the outgoing node of a scene change in it included; such a save's load also retires the route "
             + "events in (its clock, floor] its own log does not hold and sends the routes its copy does not hold, "
             + "created after its clock, dormant), then each kept route takes its loop "
-            + "position back from the loaded save's own route copy";
+            + "position, status, arms and endpoint vessels back from the loaded save's own route copy";
 
         private const string CrewAndSlotsFromNode =
             "ParsekScenario.LoadCrewAndGroupState reads the loaded node";

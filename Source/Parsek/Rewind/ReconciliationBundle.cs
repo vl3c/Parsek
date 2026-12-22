@@ -402,7 +402,9 @@ namespace Parsek
                     loadedSaveUT,
                     logTag: "ReconciliationBundle",
                     logPrefix: "Restore",
-                    keepRebuiltCountersRouteIds: keepRebuiltCounters);
+                    keepRebuiltCountersRouteIds: keepRebuiltCounters,
+                    newerPlayerStateRows: Logistics.RouteLoadReconcile.SelectPlayerStateRowsNewerThanTheSave(
+                        keptRouteEvents, loadedSaveClockUT, routeCutoffUT, loadedSaveEvents));
             }
 
             // Pending science subjects: replace the live list's contents with the
