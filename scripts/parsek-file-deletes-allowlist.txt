@@ -75,13 +75,15 @@ Source/Parsek/TestCommands/ParsekTestCommandAddon.CaptureScreenshot.cs 1
 Source/Parsek/TestCommands/ParsekTestCommandAddon.NewGame.cs 4
 # Mission Rewatch's return point (design-mission-rewatch.md 5.2, 6.2): the marker's own
 # temp + rename and the copy / point directory under GameData/Parsek/PluginData/Rewatch
-# (4 hits), and the restore that puts a WHOLE save folder back as it was before the visit
+# (3 hits; its own staging folder Parsek/RewatchStaging goes the same way), and the restore that puts a WHOLE save folder back as it was before the visit
 # (6.2: a file the marker does not list is deleted, sidecars included). Like NewGame, every
 # save that could name a deleted sidecar is the visit's own and is replaced with the folder,
 # so the collector's rule has nothing left to protect there.
 # The marker itself is written by FileIOUtils.SafeWriteConfigNode; the one File.Move here puts
 # back a marker an interrupted write left under its temp name.
-Source/Parsek/Controllers/RewatchReturnPoint.cs 5
+# And two small ones: an older give-up's note (Parsek/rewatch-skipped.txt) when a new visit starts,
+# and the marker of a finished put-back whose own rewrite a full disk refused.
+Source/Parsek/Controllers/RewatchReturnPoint.cs 6
 # Part parity sweep (automation / in-game test only): op=reset removes its own label directory
 # under <KSP root>/parsek-partparity/<label>/, and the sweep deletes its own inflight.txt there
 # (once when a stale one is resolved at step start, once after each case) and its own

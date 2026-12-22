@@ -289,6 +289,10 @@ namespace Parsek.TestCommands
             return false;
         }
 
+        /// <summary>Reject reason for a main-menu load of a save that a crashed rewatch left and that
+        /// is not put back yet (design-mission-rewatch.md 6.4): the player's own Load is refused too.</summary>
+        internal const string RewatchPutBackWaitingReason = "rewatch-put-back-waiting";
+
         /// <summary>The optional <c>loadFault=</c> arg (todo COLD-LOAD-FAULT-SAVES-EMPTY-CAREER):
         /// arms a one-shot fault that makes the next <c>ParsekScenario.OnLoad</c> throw as it
         /// enters the named Cold-load phase, so the load-fault hold can be driven live.

@@ -473,6 +473,59 @@ namespace Parsek
         }
 
         /// <summary>
+        /// One pass's budget for waiting out files another program holds: every step gets up to
+        /// <see cref="InPlaceSaveMaxAttempts"/> tries, <see cref="InPlaceSaveRetryMs"/> ms apart, and
+        /// the whole pass at most <see cref="MaxWaits"/> waits (about 2 s), so a folder full of held
+        /// files cannot freeze the game.
+        /// </summary>
+        internal sealed class HeldFileBudget
+        {
+            internal const int MaxWaits = 80;
+            internal int WaitsLeft = MaxWaits;
+        }
+
+        /// <summary>
+        /// Runs one file step again while another program holds the file (<see cref="IsHeldFile"/>);
+        /// every other exception, and a hold that outlives the tries or the budget, is thrown
+        /// unchanged. The step is told whether this is its last try. Blocks the calling thread.
+        /// </summary>
+        internal static void RetryWhileHeld(Action<bool> step, HeldFileBudget budget)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                bool last = attempt >= InPlaceSaveMaxAttempts || budget.WaitsLeft <= 0;
+                try
+                {
+                    step(last);
+                    return;
+                }
+                catch (Exception ex) when (!last && IsHeldFile(ex))
+                {
+                    budget.WaitsLeft--;
+                    System.Threading.Thread.Sleep(InPlaceSaveRetryMs);
+                }
+            }
+        }
+
+        /// <summary>A sharing or lock violation, or a refused access (what a file being deleted by
+        /// another program, or a read-only one, gives).</summary>
+        internal static bool IsHeldFile(Exception ex)
+        {
+            return ex is UnauthorizedAccessException || IsSharingViolation(ex as IOException);
+        }
+
+        /// <summary>Clears a file's read-only attribute, as stock does before it deletes a save's
+        /// files (<c>MainMenu.DeleteDirectory</c>). A missing file is a no-op.</summary>
+        internal static void ClearReadOnly(string path)
+        {
+            if (!File.Exists(path))
+                return;
+            FileAttributes attributes = File.GetAttributes(path);
+            if ((attributes & FileAttributes.ReadOnly) != 0)
+                File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+        }
+
+        /// <summary>
         /// TEST SEAM ONLY - null in the game. Called with the path after each successful
         /// <see cref="TryFlushFileToDisk"/>, so a test can see which files were made durable and
         /// in what order relative to the swap. Tests must reset it in their Dispose.

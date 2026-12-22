@@ -2142,6 +2142,12 @@ namespace Parsek
             return successor != null;
         }
 
+        /// <summary><see cref="TryResolveStructuralSuccessor"/> over the committed list.</summary>
+        internal static bool TryResolveNextRecordingOfVessel(Recording rec, out Recording next)
+        {
+            return TryResolveStructuralSuccessor(rec, RecordingStore.CommittedRecordings, out next, out double _);
+        }
+
         /// <summary>
         /// <see cref="RecordingChainQueries.IsChainMidSegment"/> over a given list: a branch-0
         /// chain member with a later branch-0 member of the same chain. Pure.

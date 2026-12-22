@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # IR-14: AFTER GOING BACK IN TIME A SUPPLY ROUTE IS ON OR OFF AS IN THAT SAVE, both ways.
 # Todo ROUTE-STATE-KEPT-WHEN-GOING-BACK (fixed 2026-12-22, xUnit only until this lane;
-# branch claude/project-thread-3n1blr, PR 3424). AUTHORED 2026-12-22, NEVER FLOWN.
+# branch claude/project-thread-3n1blr, PR 3424). LIVE-PROVEN on its first flight, 2026-12-22_0917 (PASS attempt 1, 95 s).
 #
 # THE PLAYER'S STORY, ACT 1 (stock Revert to Launch). A route is created and never switched
 # on. The player launches Kerbal X, presses Activate in that flight, lets twelve runs come
@@ -51,7 +51,7 @@ tier = "operator"
 #     1640 is before any dock an activation at or after 1600.0 can have (1645.04), and 1675
 #     is about 26 s past the first and 24 s short of the second.
 #
-# PREDICTIONS (not measured; read a first red against these):
+# PREDICTIONS of the authoring, every one confirmed by that flight:
 #   * the two `back to the loaded save:` lines and playerState=1 (new code, never seen in a
 #     KSP.log); the status field is pinned first in the line because it is appended first;
 #   * act 1's skipped=11 cursor=11: IR-2 measured them with the activation just before the
@@ -68,10 +68,10 @@ tier = "operator"
 # no coast. Not merged into IR-2: IR-2 needs the route ON in the launch state, this lane
 # needs it never switched on. Operator until its first flights measure it.
 # =====================================================================================
-description = "IR-14, NEVER FLOWN: on rover-route-recorded, going back in time puts a supply route back on or off as in the save, both ways. Act 1: create the rover route and leave it off, launch Kerbal X, activate the route in that flight, TimeJump to 1600 (one delivery, 297.6 -> 395.2 LiquidFuel, the later runs held), Revert to Launch: the route is Paused again with no row left, the tank reads 297.6, and a second jump to 1600 flies no run. Act 2: activate the route, record and commit Kerbal X on the pad, pause the route, jump over three docks, Rewind-to-Launch: the route is Active again, no missed run is flown before its first dock, and that dock delivers exactly once. Live proof of the ROUTE-STATE-KEPT-WHEN-GOING-BACK fix."
+description = "IR-14: on rover-route-recorded, going back in time puts a supply route back on or off as in the save, both ways. Act 1: create the rover route and leave it off, launch Kerbal X, activate the route in that flight, TimeJump to 1600 (one delivery, 297.6 -> 395.2 LiquidFuel, the later runs held), Revert to Launch: the route is Paused again with no row left, the tank reads 297.6, and a second jump to 1600 flies no run. Act 2: activate the route, record and commit Kerbal X on the pad, pause the route, jump over three docks, Rewind-to-Launch: the route is Active again, no missed run is flown before its first dock, and that dock delivers exactly once. Live proof of the ROUTE-STATE-KEPT-WHEN-GOING-BACK fix."
 instanceProfile = "stock-minimal"
 tags = ["IR-14", "logistics", "route", "revert", "rewind-to-launch", "timeline-ops",
-        "recorded-fixture", "pending-flight"]
+        "recorded-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-route-recorded"

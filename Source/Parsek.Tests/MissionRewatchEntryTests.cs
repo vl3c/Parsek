@@ -90,7 +90,7 @@ namespace Parsek.Tests
         // catches: the entry still hashing every file (the 6.8 s freeze), or a marker that loses
         // the size and time the restore's prefilter needs.
         [Fact]
-        public void Prepare_RecordsSizeAndTimeButNoDigestAndLogsTheSplit()
+        public void Prepare_RecordsSizeAndTime_ADigestForTheCareerFileOnly_AndLogsTheSplit()
         {
             DateTime old = DateTime.UtcNow.AddHours(-2);
             string save = MakeFolder("e1", 12, 300, old);
@@ -99,13 +99,14 @@ namespace Parsek.Tests
 
             RewatchMarker m = RewatchReturnPoint.ReadMarker(point);
             Assert.Equal(RewatchMarkerPhase.Ready, m.Phase);
-            Assert.All(m.Files, f => Assert.Null(f.Sha1));
+            Assert.All(m.Files.Where(f => f.Path != "persistent.sfs"), f => Assert.Null(f.Sha1));
+            Assert.False(string.IsNullOrEmpty(m.Files.Single(f => f.Path == "persistent.sfs").Sha1));
             RewatchFileEntry r0 = m.Files.Single(f => f.Path == "Parsek/Recordings/00/r0000.prec");
             Assert.Equal(300, r0.Size);
             Assert.Equal(new FileInfo(Rec(save, 0)).LastWriteTimeUtc.Ticks, r0.MTimeUtcTicks);
-            // The file on disk carries no sha1 key at all (an empty one would read as a digest of "").
+            // Only that entry carries a sha1 key (an empty one would read as a digest of "").
             string text = File.ReadAllText(Path.Combine(point, RewatchReturnPoint.MarkerFileName));
-            Assert.DoesNotContain("sha1", text);
+            Assert.Equal(1, text.Split(new[] { "sha1" }, StringSplitOptions.None).Length - 1);
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Return point saved folder=e1 files=13 ")
                 && l.Contains(" saveMs=") && l.Contains(" copyMs=") && l.Contains(" reference=copy digest="));
         }
@@ -181,11 +182,12 @@ namespace Parsek.Tests
             Assert.Equal(original, File.ReadAllBytes(Rec(save, 4)));
             Assert.True(File.Exists(Rec(save, 9)));
             Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
-            Assert.Equal(0, o.HashedFiles);
+            // The career file alone carries a digest: read once for the copy check, once in place.
+            Assert.Equal(2, o.HashedFiles);
             Assert.True(o.ComparedFiles >= 2, "compared=" + o.ComparedFiles);
             Assert.Equal(28, o.StatOnly);
             Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Return restore folder=e2 restored=3 deleted=1 ")
-                && l.Contains("verified=True statOnly=28 hashed=0 hashedBytes=0 compared="));
+                && l.Contains("verified=True statOnly=28 hashed=2 hashedBytes=30 compared="));
         }
 
         // catches: a copied-back file vouched for by its size and time (File.Copy keeps the
@@ -204,28 +206,32 @@ namespace Parsek.Tests
             Assert.Empty(RewatchRestorePlan.Compute(marker, after, trust, (m, c) => true, required).Restore);
         }
 
-        // catches: a damaged copy (resized or gone) restored as if whole and read verified.
-        [Fact]
-        public void Restore_ADamagedCopyKeepsTheMarker()
+        // catches: a damaged copy (resized or gone) restored as if whole. Its file stays as it is and
+        // is named, the rest is put back, and the point is closed: no later try could do better.
+        [Theory]
+        [InlineData(true, "return point copy resized path=Parsek/Recordings/02/r0002.prec")]
+        [InlineData(false, "return point copy missing path=Parsek/Recordings/02/r0002.prec")]
+        public void Restore_ADamagedCopyIsNeverPutInPlace_TheRestIs(bool resized, string warned)
         {
             DateTime old = DateTime.UtcNow.AddHours(-2);
             string save = MakeFolder("e3", 6, 200, old);
             string point = Path.Combine(tempDir, "Rewatch", "e3");
             Assert.Null(RewatchReturnPoint.Prepare(save, point, NewMarker("e3", "p", DateTime.UtcNow), null));
             Rewrite(Rec(save, 2));
-            File.WriteAllBytes(Copy(point, 2), new byte[150]);
+            byte[] visits = File.ReadAllBytes(Rec(save, 2));
+            File.WriteAllText(Path.Combine(save, "persistent.sfs"), "GAME { UT = 2 }");
+            if (resized)
+                File.WriteAllBytes(Copy(point, 2), new byte[150]);
+            else
+                File.Delete(Copy(point, 2));
 
             RewatchReturnPoint.RestoreOutcome o = RewatchReturnPoint.Restore(save, point, "Return restore", false);
-            Assert.False(o.Ok);
-            Assert.Equal("restore-threw", o.Problem);
-            Assert.Equal(RewatchMarkerPhase.Restoring, RewatchReturnPoint.ReadMarker(point).Phase);
-            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Return restore failed folder=e3")
-                && l.Contains("return point copy resized path=Parsek/Recordings/02/r0002.prec"));
-
-            File.Delete(Copy(point, 2));
-            o = RewatchReturnPoint.Restore(save, point, "Return restore", false);
-            Assert.False(o.Ok);
-            Assert.Contains(logLines, l => l.Contains("return point copy missing path=Parsek/Recordings/02/r0002.prec"));
+            Assert.True(o.Ok, o.Problem);
+            Assert.Equal(1, o.Damaged);
+            Assert.Equal(visits, File.ReadAllBytes(Rec(save, 2)));
+            Assert.Equal("GAME { UT = 1 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.Equal(RewatchMarkerPhase.Restored, RewatchReturnPoint.ReadMarker(point).Phase);
+            Assert.Contains(logLines, l => l.Contains("[WARN][Rewatch]") && l.Contains(warned) && l.Contains("the rest is put back"));
         }
 
         // An older marker (step 1's entry): every file carried its SHA-1, the copy was made the same way.
@@ -283,27 +289,35 @@ namespace Parsek.Tests
             int restored = RewatchRecoveryAddon.RunRecovery(root, "this-process", false, f => Path.Combine(tempDir, "saves", f));
             Assert.Equal(1, restored);
             Assert.Equal(original, File.ReadAllBytes(Rec(save, 3)));
-            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("recovery: compared folder=e5 differing=1 hashed=0 compared=")
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("recovery: compared folder=e5 differing=1 hashed=1 compared=")
                 && l.Contains("stillTheVisits=True"));
         }
 
-        // catches: the recovery trusting size and time (its decision keeps the full compare): a
-        // same-size change whose time was set back before the visit is seen, and the folder
-        // reads as changed outside the visit, so nothing is restored over it.
-        [Fact]
-        public void Recovery_KeepsTheFullCompareForItsDecision()
+        // The recovery's decision reads every file. Other bytes under a date before the visit that
+        // is not the recorded one: somebody put another file there, nothing is restored over it.
+        // Other bytes under exactly the recorded size and date: what a power loss leaves (the
+        // file system kept the entry, not the data). Nobody plays or copies a file and gets its
+        // old date to the tick, and the restore would leave the file alone anyway, so it is
+        // counted as damaged and does not cost the player the rest of his career.
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(-60, 0)]
+        public void Recovery_KeepsTheFullCompareForItsDecision(int secondsFromTheRecordedDate, int expected)
         {
             DateTime old = DateTime.UtcNow.AddHours(-2);
             string save = MakeFolder("e6", 8, 128, old);
             string root = Path.Combine(tempDir, "Rewatch");
             Assert.Null(RewatchReturnPoint.Prepare(save, Path.Combine(root, "e6"),
                 NewMarker("e6", "crashed", DateTime.UtcNow.AddMinutes(-1)), null));
+            File.WriteAllText(Path.Combine(save, "persistent.sfs"), "GAME { UT = 8 }");
             Rewrite(Rec(save, 5));
-            File.SetLastWriteTimeUtc(Rec(save, 5), old);
+            File.SetLastWriteTimeUtc(Rec(save, 5), old.AddSeconds(secondsFromTheRecordedDate));
             byte[] edited = File.ReadAllBytes(Rec(save, 5));
-            Assert.Equal(0, RewatchRecoveryAddon.RunRecovery(root, "this-process", false, f => Path.Combine(tempDir, "saves", f)));
+            Assert.Equal(expected, RewatchRecoveryAddon.RunRecovery(root, "this-process", false, f => Path.Combine(tempDir, "saves", f)));
             Assert.Equal(edited, File.ReadAllBytes(Rec(save, 5)));
-            Assert.Contains(logLines, l => l.Contains("recovery: folder=e6 changed before the visit started"));
+            Assert.Equal(expected == 1 ? "GAME { UT = 1 }" : "GAME { UT = 8 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.Contains(logLines, l => l.Contains("recovery: compared folder=e6") && l.Contains(" damagedCopies=" + expected));
+            Assert.Equal(expected == 0, logLines.Exists(l => l.Contains("recovery: folder=e6 changed before the visit started")));
         }
 
         [Fact]
@@ -319,10 +333,10 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("recovery: compared folder=e7 differing=1 hashed=") && l.Contains(" compared=0 "));
         }
 
-        // catches: a damaged copy found by the recovery's compare thrown out of the main menu's
-        // Awake (aborting every other return point) or restored from.
+        // catches: a damaged copy of the career file thrown out of the main menu's Awake (aborting
+        // every other return point) or restored from. Nothing is touched and the copy is kept.
         [Fact]
-        public void Recovery_ADamagedCopyIsKeptAndNothingRestored()
+        public void Recovery_ADamagedCareerCopyIsKeptAndNothingRestored()
         {
             DateTime old = DateTime.UtcNow.AddHours(-2);
             string save = MakeFolder("e8", 6, 128, old);
@@ -330,15 +344,18 @@ namespace Parsek.Tests
             string point = Path.Combine(root, "e8");
             RewatchMarker entry = NewMarker("e8", "crashed", DateTime.UtcNow.AddMinutes(-1));
             Assert.Null(RewatchReturnPoint.Prepare(save, point, entry, null));
-            File.Delete(Copy(point, 1));
+            File.Delete(Path.Combine(point, "copy", "persistent.sfs"));
+            File.WriteAllText(Path.Combine(save, "persistent.sfs"), "GAME { UT = 8 }");
             Rewrite(Rec(save, 1));
+            byte[] visits = File.ReadAllBytes(Rec(save, 1));
             Assert.Equal(0, RewatchRecoveryAddon.RunRecovery(root, "this-process", false, f => Path.Combine(tempDir, "saves", f)));
+            Assert.Equal("GAME { UT = 8 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
+            Assert.Equal(visits, File.ReadAllBytes(Rec(save, 1)));
             // Final like every skip (6.4).
             string kept = Path.Combine(tempDir, RewatchReturnPoint.KeptDirName, RewatchReturnPoint.KeptNameFor("e8", entry.StartedUtcTicks));
             Assert.Equal(RewatchMarkerPhase.Skipped, RewatchReturnPoint.ReadMarker(kept).Phase);
             Assert.True(File.Exists(Copy(kept, 2)));
-            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("recovery: folder=e8 compare failed")
-                && l.Contains("the copy is kept and nothing is restored"));
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("folder=e8 problem=career-copy-damaged; nothing was changed"));
             Assert.Contains(logLines, l => l.Contains("skip is final folder=e8 reason=copy-damaged recorded=marker"));
         }
 
