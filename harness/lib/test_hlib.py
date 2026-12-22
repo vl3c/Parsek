@@ -22054,7 +22054,8 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                 self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
                 sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
                 self.assertEqual({"label": label, "op": "reset"}, sweeps[0]["args"])
-                self.assertEqual(3, len(sweeps[1:]))
+                # PP-23 has 110 cases; PP-20 has 1625 and needed more than three steps.
+                self.assertEqual(3 if number == 23 else 5, len(sweeps[1:]))
                 for step in sweeps[1:]:
                     # Identical arguments: a changed one is another selection, not a resume.
                     self.assertEqual({"label": label, "op": "run", "source": source, axis: "all",

@@ -26,10 +26,10 @@ tier = "operator"
 # parts are another lane's.
 #
 # SIZING. The number of cases is NOT known: the packs were read from their configs, never
-# swept. So the lane is resumable, not sized: three run steps on one label, each stopping
+# swept. So the lane is resumable, not sized: five run steps on one label, each stopping
 # itself after 480 s inside a 540 s budget and resuming where the last one stopped; a step
 # after the sweep is done answers at once. Measured on modded-compat: about 2.2 s per state
-# case, so three steps hold about 650 cases; a wave of sun trackers may wait up to 25 s.
+# case, so five steps hold about 1100 cases; a wave of sun trackers may wait up to 25 s.
 # If the last step answers `done=false` the run reads INVALID(parity-incomplete): add run
 # steps (and 540 s each to the budget), never a longer step.
 #
@@ -47,7 +47,7 @@ tier = "operator"
 # (8)/(9) after the first flight: tier by measured p50 and a flight_efficiency.py check.
 #
 # AUTHORED 2026-12-22, NEVER FLOWN.
-description = "AUTHORED 2026-12-22 (todo PART-MOD-SUPPORT-PRIORITY), NEVER FLOWN: part ghost parity of Near Future Construction 1.3.3, Launch Vehicles 2.2.2 and Spacecraft 1.4.6 on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "AUTHORED 2026-12-22 (todo PART-MOD-SUPPORT-PRIORITY), NEVER FLOWN: part ghost parity of Near Future Construction 1.3.3, Launch Vehicles 2.2.2 and Spacecraft 1.4.6 on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over five resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-parts"
 tags = ["part-parity", "ghost-visual", "modded-parts", "PP-24"]
 
@@ -70,7 +70,9 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
   # Clear the label directory so no earlier run's files mix in.
   { cmd = "PartParitySweep", args = { label = "pp24", op = "reset" }, expect = "OK", budget = 120 },
-  # Three time-boxed steps over one selection; each resumes, a finished sweep answers at once.
+  # Five time-boxed steps over one selection; each resumes, a finished sweep answers at once.
+  { cmd = "PartParitySweep", args = { label = "pp24", op = "run", source = "NearFutureConstruction,NearFutureLaunchVehicles,NearFutureSpacecraft", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp24", op = "run", source = "NearFutureConstruction,NearFutureLaunchVehicles,NearFutureSpacecraft", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp24", op = "run", source = "NearFutureConstruction,NearFutureLaunchVehicles,NearFutureSpacecraft", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp24", op = "run", source = "NearFutureConstruction,NearFutureLaunchVehicles,NearFutureSpacecraft", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp24", op = "run", source = "NearFutureConstruction,NearFutureLaunchVehicles,NearFutureSpacecraft", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
@@ -105,9 +107,9 @@ forbidden = [
 ]
 
 [runtime]
-# The step budgets: LoadGame 300, the warp 120, the reset 120, three 540 s run steps
-# (2160 s), plus the slower boot of the modded install.
-budgetSeconds = 2400
+# The step budgets: LoadGame 300, the warp 120, the reset 120, five 540 s run steps
+# (3240 s), plus the slower boot of the modded install.
+budgetSeconds = 3480
 
 [retry]
 policy = "none"
