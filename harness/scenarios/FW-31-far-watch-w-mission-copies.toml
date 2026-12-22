@@ -21,7 +21,7 @@ id = "FW-31-far-watch-w-mission-copies"
 # period shorter than the span overlaps.
 #
 # HOST AND THE MISSION (built in the lane, FW-22's prefix): `eva2-lko-crewed`, the crewed
-# Kerbal X Probe (pid 2614652043, the active vessel) ORBITING Kerbin at SMA 699708.5 m,
+# Kerbal X (pid 3620499050, the active vessel) ORBITING Kerbin at SMA 699708.5 m,
 # period T = 1956.9 s (2 pi sqrt(a^3 / mu), mu 3.5316e12). Recorded from UT 424: 10 s at 1x,
 # on rails at 50x to UT 1202, then 1x again, the DTS-M1 dish (`mediumDishAntenna`, EXTENDED
 # in the fixture) retracted through its own part-menu button at UT 1212, and the recording
