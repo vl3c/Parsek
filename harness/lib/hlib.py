@@ -18167,9 +18167,12 @@ def flake_attempt_entries(result: Dict) -> List[Dict]:
 # primary inputs) and drops the middle with an explicit marker line, because the
 # verdict-bearing lines cluster at both ends while the middle of a runaway log is
 # almost always the same per-frame spam repeated.
-ARTIFACT_LOG_CAP_BYTES = 64 * 1024 * 1024
+# The cap clears the longest verbose lanes whole (MRW-9: 699k lines, about 116 MB);
+# the archive keeps this copy gzipped, about 10-20x smaller, and
+# ARTIFACT_SHOTS_MAX_TOTAL_BYTES still bounds the raw copies across runs.
+ARTIFACT_LOG_CAP_BYTES = 256 * 1024 * 1024
 ARTIFACT_LOG_HEAD_BYTES = 8 * 1024 * 1024
-ARTIFACT_LOG_TAIL_BYTES = 56 * 1024 * 1024
+ARTIFACT_LOG_TAIL_BYTES = 248 * 1024 * 1024
 
 # Shots-dir selection. The instance's Screenshots/ dir accumulates across runs,
 # so only files stamped inside THIS run's wall-clock window are collected (with a
@@ -18237,8 +18240,8 @@ def plan_artifact_log_copy(size_bytes: int,
     The cap parameters default to None and resolve to the module constants AT
     CALL TIME (adversarial review NIT 6): def-time defaults would freeze the
     constants, making a rebound ``hlib.ARTIFACT_LOG_CAP_BYTES`` inert -- and a
-    test could then only exercise the truncation path by writing a real 64 MiB
-    file.
+    test could then only exercise the truncation path by writing a real file of
+    the cap's size.
     """
     if cap_bytes is None:
         cap_bytes = ARTIFACT_LOG_CAP_BYTES
