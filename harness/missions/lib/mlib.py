@@ -909,7 +909,8 @@ ACTION_MJ_PLAN_PARK_TRIM = "mj_plan_park_trim"              # value = None
 # MechJeb SmartASS. WARP_TO carries an ABSOLUTE target UT; the runner implements
 # it with sc.warp_to(ut) (blocking RAILS warp -- permitted, the B4 spec sets
 # allow_rails_warp).
-ACTION_AP_POINT_RETROGRADE = "ap_point_retrograde"         # value = None
+ACTION_AP_POINT_RETROGRADE = "ap_point_retrograde"         # value = None, or the kRPC
+                                                           # AutoPilot stopping_time (s)
 ACTION_AP_DISENGAGE = "ap_disengage"                       # value = None
 # The prograde sibling of AP_POINT_RETROGRADE (SOI-1): kRPC's native AutoPilot in
 # vessel.orbital_reference_frame, target_direction (0, 1, 0). That frame is rebuilt
@@ -1087,6 +1088,9 @@ ACTION_MJ_KILL_REL_VEL = "mj_kill_rel_vel"                 # value = None
 # BDOCK_DOCKED_TARGET_DIST_EPS. `Docked` alone is not enough - _read_docking_state
 # answers "any port on the active vessel reads docked" (MINOR-5).
 ACTION_MJ_ENABLE_DOCKING = "mj_enable_docking"             # value = speed m/s
+# Change the running docking autopilot's speed_limit (value = m/s): the drop from the
+# far-leg speed to the contact speed (dockFarSpeedMetersPerSec).
+ACTION_MJ_SET_DOCKING_SPEED = "mj_set_docking_speed"       # value = speed m/s
 # Disable the docking autopilot (give-up cleanup: stall / monoprop-out / bounce).
 ACTION_MJ_DISABLE_DOCKING = "mj_disable_docking"           # value = None
 # Abort any pending MechJeb node execution + clear the maneuver nodes (runner:
@@ -2177,6 +2181,15 @@ def corrected_available_thrust(raw_available_thrust: float,
 # + burn cannot complete closer in; past that, the impact-certain terminal
 # owns a bad arrival). NaN next_pe / wrong next_body never fire the gate.
 ARRIVAL_BAD_DEBOUNCE_FRAMES = 3
+# THE ARRIVAL LOOK (an armed soiNativeLeadSeconds only). KSP's conic goes blind on
+# rails on several lanes (B33 / B45: tts=nan from the first rails frame to the
+# boundary), so an approach that rails-warps on the first frame of the window gives
+# this gate one or two readings, short of its debounce. The coast therefore stays at 1x
+# until the arrival has read good, or bad, on ARRIVAL_BAD_DEBOUNCE_FRAMES consecutive
+# frames. Good settles the window (no extra round is owed) and the native warp resumes
+# to the armed lead, instead of holding the approach cap across the whole window. An
+# arrival that never settles stops holding after ARRIVAL_LOOK_MAX_FRAMES.
+ARRIVAL_LOOK_MAX_FRAMES = 12
 MAX_ARRIVAL_EXTRA_ROUNDS = 2
 ARRIVAL_RECORRECT_MIN_TTS_SECONDS = 600.0
 # High-precision window UPPER bound (twenty-fourth flight): an extra round
@@ -4957,6 +4970,10 @@ class B4Params:
     ascent_timeout: float
     circularize_timeout: float
     deorbit_periapsis: float = 25000.0     # burn until periapsis <= this (metres)
+    # kRPC AutoPilot stopping_time (s) for the retrograde slew; None leaves kRPC's own
+    # 0.5, which caps the slew at half a second's worth of torque: 0.49 deg/s on the
+    # Kerbal X orbiter, 350 s for the half turn. Spec key retroStoppingTimeSeconds.
+    retro_stopping_time: Optional[float] = None
     retro_settle_seconds: float = 10.0     # MINIMUM game-time settle before throttle-up
     max_attitude_error_deg: float = 5.0    # AND-gate: AutoPilot error must be at/below
                                            # this before the burn starts. The first live
@@ -5158,6 +5175,9 @@ def b4_params_from_dict(params: Dict) -> B4Params:
         ascent_timeout=float(params.get("ascentTimeoutSeconds", 420)),
         circularize_timeout=float(params.get("circularizeTimeoutSeconds", 300)),
         deorbit_periapsis=float(params.get("deorbitPeriapsisMeters", 25000)),
+        retro_stopping_time=(float(params["retroStoppingTimeSeconds"])
+                             if params.get("retroStoppingTimeSeconds") is not None
+                             else None),
         retro_settle_seconds=float(params.get("retroSettleSeconds", 10)),
         max_attitude_error_deg=float(params.get("maxAttitudeErrorDeg", 5.0)),
         stage_settle_seconds=float(params.get("stageSettleSeconds", 2.0)),
@@ -12575,7 +12595,7 @@ def b4_decide(state: B4State, snapshot: TelemetrySnapshot) -> Tuple[B4State, Lis
         # ORBIT is a one-frame waypoint (phase evidence for the reachedOrbit
         # assertion): immediately point retrograde and enter DEORBIT.
         return (_b4_enter(state, B4_DEORBIT, snapshot.ut, peak),
-                [Action(ACTION_AP_POINT_RETROGRADE)])
+                [Action(ACTION_AP_POINT_RETROGRADE, state.params.retro_stopping_time)])
 
     if state.phase == B4_DEORBIT:
         if _is_finite(snapshot.periapsis) and snapshot.periapsis <= state.params.deorbit_periapsis:
@@ -12960,6 +12980,10 @@ class B5State:
     # the predicted target-body arrival periapsis read below the flyby
     # floor, and extra (non-altitude-triggered) rounds granted so far.
     arrival_bad_streak: int = 0
+    # The arrival look: consecutive in-window frames the arrival read at or above
+    # the floor (latched once it reaches the debounce), and 1x frames spent looking.
+    arrival_good_streak: int = 0
+    arrival_look_frames: int = 0
     extra_rounds_done: int = 0
     # No-encounter early trigger (finding 18): consecutive time-mode via-
     # body coast frames with NO target encounter on the trajectory.
@@ -15034,6 +15058,7 @@ def _b5_enter_relay_transfer(state: B5State, snapshot: TelemetrySnapshot,
         entered_warp_cmd = state.warp_cmd
     staged = replace(state, relay_stage=RELAY_STAGE_TRANSFER,
                      no_encounter_streak=0, arrival_bad_streak=0,
+                     arrival_good_streak=0, arrival_look_frames=0,
                      body_blank_count=0, approach_latched=False,
                      warp_cmd=entered_warp_cmd, warp_to_cmd=None)
     entered, actions = _b5_enter_plan_transfer(staged, snapshot, peak)
@@ -17224,7 +17249,7 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
         # PREDICTED arrival periapsis at the target body grants a bounded
         # extra round, while enough coast remains to fly it. Every term
         # fails closed: NaN next_pe / blank next_body / NaN tts never fire.
-        arrival_bad = (not rounds_pending
+        arrival_read = (not rounds_pending
                        and state.params.course_correct_periapsis > 0.0
                        and stayed.extra_rounds_done < MAX_ARRIVAL_EXTRA_ROUNDS
                        # Body domain: home for B5/B6 ((home,) == the pre-B7
@@ -17235,17 +17260,25 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
                        and snapshot.node_count == 0
                        and snapshot.next_body == state.params.target_body
                        and _is_finite(snapshot.next_pe)
-                       and snapshot.next_pe < state.params.target_periapsis_floor
                        and _is_finite(snapshot.time_to_soi)
                        and snapshot.time_to_soi > ARRIVAL_RECORRECT_MIN_TTS_SECONDS
                        # High-precision window (twenty-fourth flight): far-out
                        # extras moved the arrival only ~2-4 km each; the
                        # extras HOLD until the coast is inside the bound.
                        and snapshot.time_to_soi < ARRIVAL_RECORRECT_MAX_TTS_SECONDS)
+        arrival_bad = (arrival_read
+                       and snapshot.next_pe < state.params.target_periapsis_floor)
+        if (state.params.soi_native_lead > 0.0
+                and stayed.arrival_good_streak < ARRIVAL_BAD_DEBOUNCE_FRAMES):
+            good = (stayed.arrival_good_streak + 1
+                    if arrival_read and not arrival_bad else 0)
+            if good != stayed.arrival_good_streak:
+                stayed = replace(stayed, arrival_good_streak=good)
         if arrival_bad:
             streak = stayed.arrival_bad_streak + 1
             if streak >= ARRIVAL_BAD_DEBOUNCE_FRAMES:
-                granted = replace(stayed, arrival_bad_streak=0,
+                granted = replace(stayed, arrival_bad_streak=0, arrival_good_streak=0,
+                                  arrival_look_frames=0,
                                   extra_rounds_done=stayed.extra_rounds_done + 1)
                 return _b5_enter_plan_correction(granted, snapshot, peak)
             stayed = replace(stayed, arrival_bad_streak=streak)
@@ -17315,8 +17348,9 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
         # disagreement between them.
         soi_native_lead, soi_native_reason = coast_soi_arrival_lead(
             state.params, soi_native_lead, soi_native_reason,
-            arrival_recorrect_open(state.params, rounds_pending,
-                                   stayed.extra_rounds_done, snapshot.next_body))
+            stayed.arrival_good_streak < ARRIVAL_BAD_DEBOUNCE_FRAMES
+            and arrival_recorrect_open(state.params, rounds_pending,
+                                       stayed.extra_rounds_done, snapshot.next_body))
         lead_tag = (":" + soi_native_reason
                     if soi_native_reason == "arrival-window" else "")
         if snapshot.node_count != 0:
@@ -17460,6 +17494,13 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
                     "lead=%s (%s) tts=%s inside the native lead; rails last-mile"
                     % (_obs_fmt(soi_native_lead), soi_native_reason,
                        _obs_fmt(snapshot.time_to_soi)))
+                if (lead_tag and target_clock
+                        and snapshot.time_to_soi > ARRIVAL_RECORRECT_MIN_TTS_SECONDS
+                        and stayed.arrival_look_frames < ARRIVAL_LOOK_MAX_FRAMES):
+                    # THE ARRIVAL LOOK: hold 1x until the arrival verdict settles.
+                    stayed = replace(stayed,
+                                     arrival_look_frames=stayed.arrival_look_frames + 1)
+                    desired = 0
         # TARGET-SOI APPROACH CLAMP (B19 flight 4). Applied HERE, at the single
         # point every branch above converges on, rather than inside each branch:
         # the overshoot frame was the hand-off itself, so the clamp has to see
@@ -18782,6 +18823,11 @@ class BDockParams:
     match_speed: float = 1.0                   # MATCH-VELOCITY rel-speed floor (m/s)
     match_timeout: float = 600.0               # MATCH-VELOCITY give-up (GAME s; flight-5)
     dock_speed: float = 0.5                    # docking AP speed_limit (m/s)
+    # Far leg (0 = off): while the target port is farther than dock_far_distance the
+    # speed_limit is dock_far_speed; it drops to dock_speed once, for good, inside it,
+    # so the last metres and the contact are flown exactly as without the key.
+    dock_far_speed: float = 0.0
+    dock_far_distance: float = 30.0
     transfer_amount_lf: float = 40.0           # LiquidFuel deliver (transport->station)
     transfer_amount_mp: float = 15.0           # MonoPropellant pickup (station->transport)
     # Give-up budgets (GAME time; section 5.4). Phasing legs advance game time
@@ -18827,6 +18873,8 @@ def bdock_params_from_dict(params: Dict) -> BDockParams:
         match_speed=float(params.get("matchSpeedMetersPerSec", 1.0)),
         match_timeout=float(params.get("matchTimeoutSeconds", 600)),
         dock_speed=float(params.get("dockSpeedMetersPerSec", 0.5)),
+        dock_far_speed=float(params.get("dockFarSpeedMetersPerSec", 0)),
+        dock_far_distance=float(params.get("dockFarDistanceMeters", 30)),
         transfer_amount_lf=float(params.get("transferAmountLf", 40)),
         transfer_amount_mp=float(params.get("transferAmountMp", 15)),
         station_commit_timeout=float(params.get("stationCommitTimeoutSeconds", 300)),
@@ -18913,6 +18961,8 @@ class BDockState:
     # budget). Entry/retarget SET the port target and arm this flag; the
     # enable is emitted on the NEXT poll (~0.5 s, plenty of Unity frames).
     dock_enable_pending: bool = False
+    # The far-leg docking speed is the one the autopilot was last given.
+    dock_far_leg: bool = False
     # TRANSFER sequencing (T1 LiquidFuel deliver, T2 MonoPropellant pickup).
     current_transfer_started: bool = False
     transfers_done: int = 0
@@ -19192,6 +19242,16 @@ def _bdock_attitude_hold_actions() -> List[Action]:
     DOCK entry (hand the docking AP a stabilized, RCS-ready ship). SET_RCS value
     1.0 = on."""
     return [Action(ACTION_SET_SAS), Action(ACTION_SET_RCS, value=1.0)]
+
+
+def _bdock_dock_speed(params: BDockParams,
+                      snapshot: TelemetrySnapshot) -> Tuple[float, bool]:
+    """The docking autopilot's speed_limit now, and whether it is the far leg's. An
+    unread distance is never far."""
+    d = snapshot.target_distance
+    if params.dock_far_speed > 0 and _is_finite(d) and d > params.dock_far_distance:
+        return params.dock_far_speed, True
+    return params.dock_speed, False
 
 
 def _bdock_dock_progress(state: BDockState, snapshot: TelemetrySnapshot,
@@ -19889,9 +19949,10 @@ def bdock_decide(state: BDockState,
         # away - deliberately DOES reach here, so the AP has to actually close on
         # the target instead of the phase completing on a stale internal mate.)
         if st.dock_enable_pending:
+            speed, far = _bdock_dock_speed(p, snapshot)
             return (replace(st, dock_enable_pending=False,
-                            dock_enable_wait_streak=0),
-                    [Action(ACTION_MJ_ENABLE_DOCKING, value=p.dock_speed)])
+                            dock_enable_wait_streak=0, dock_far_leg=far),
+                    [Action(ACTION_MJ_ENABLE_DOCKING, value=speed)])
 
         ap_on = snapshot.mj_docking_enabled
         if ap_on:
@@ -19941,6 +20002,9 @@ def bdock_decide(state: BDockState,
                             "phase %s: docking did not complete within budget"
                             % st.phase)),
                         [Action(ACTION_MJ_DISABLE_DOCKING)])
+            if st.dock_far_leg and not _bdock_dock_speed(p, snapshot)[1]:
+                return (replace(st, dock_far_leg=False),
+                        [Action(ACTION_MJ_SET_DOCKING_SPEED, value=p.dock_speed)])
             return st, []
 
         # ---- AP NOT running (not the deferred-enable frame, not docked). ----
@@ -19951,9 +20015,10 @@ def bdock_decide(state: BDockState,
             st = replace(st, dock_enable_wait_streak=streak)
             if streak >= BDOCK_DOCK_LIVENESS_K:
                 if not st.dock_enable_reissued:
+                    speed, far = _bdock_dock_speed(p, snapshot)
                     return (replace(st, dock_enable_reissued=True,
-                                    dock_enable_wait_streak=0),
-                            [Action(ACTION_MJ_ENABLE_DOCKING, value=p.dock_speed)])
+                                    dock_enable_wait_streak=0, dock_far_leg=far),
+                            [Action(ACTION_MJ_ENABLE_DOCKING, value=speed)])
                 return (replace(_bdock_flake(st), flake_reason=(
                             "phase %s: docking AP enable did not take" % st.phase)),
                         [Action(ACTION_MJ_DISABLE_DOCKING)])
@@ -20813,6 +20878,9 @@ KLAW_START = "KG-START"
 KLAW_ARM = "KG-ARM"
 KLAW_TARGET = "KG-TARGET"
 KLAW_APPROACH = "KG-APPROACH"
+# Frames in a row inside miss_distance_meters before the grab is called missed (the
+# capture shows as a part-count rise on the frame after contact).
+KLAW_MISS_FRAMES = 3
 KLAW_HOLD = "KG-HOLD"
 KLAW_DRILL = "KG-DRILL"
 KLAW_RELEASE = "KG-RELEASE"
@@ -20914,6 +20982,12 @@ class KlawParams:
     # Give up when the target is this many metres FARTHER than at KG-TARGET (the
     # probe is flying away, never closing).
     approach_abort_extra_meters: float = 30.0
+    # Give up once the target has been closer than this for KLAW_MISS_FRAMES frames
+    # with nothing captured (0 = off). The Klaw grabs on contact, so a rock whose
+    # centre comes nearer than every contact distance slid past the claw: the
+    # archive's 31 grabs of the class-A rock captured at 3.76-4.41 m and its 6
+    # misses all went on to 2.72-2.77 m, and none of those ever captured.
+    miss_distance_meters: float = 0.0
     hold_seconds: float = 15.0
     # KG-DRILL (0 = no drill phase).
     drill_seconds: float = 0.0
@@ -20952,6 +21026,7 @@ def klaw_params_from_dict(params: Dict) -> KlawParams:
         translation_deadband=float(params.get("translationDeadband", 0.02)),
         approach_timeout=float(params.get("approachTimeoutSeconds", 300)),
         approach_abort_extra_meters=float(params.get("approachAbortExtraMeters", 30)),
+        miss_distance_meters=float(params.get("missDistanceMeters", 0)),
         hold_seconds=float(params.get("holdSeconds", 15)),
         drill_seconds=float(params.get("drillSeconds", 0)),
         drill_part=str(params.get("drillPart", "MiniDrill")),
@@ -21026,6 +21101,7 @@ class KlawState:
     # Evidence for the assertions.
     approach_start_distance: float = float("nan")
     closest_distance: float = float("nan")
+    miss_frames: int = 0
     baseline_part_count: int = 0
     held_part_count: int = 0
     grabbed: bool = False
@@ -21135,6 +21211,16 @@ def klaw_decide(state: KlawState,
         closest = state.closest_distance
         if _is_finite(dist) and (not _is_finite(closest) or dist < closest):
             state = replace(state, closest_distance=dist)
+        if p.miss_distance_meters > 0 and _is_finite(dist):
+            state = replace(state, miss_frames=(
+                state.miss_frames + 1 if dist < p.miss_distance_meters else 0))
+            if state.miss_frames >= KLAW_MISS_FRAMES:
+                return _klaw_flake(state, (
+                    "the Klaw missed the rock (distance=%s, under %.1f m for %d frames "
+                    "with nothing captured, start=%s part_count=%d baseline=%d)"
+                    % (_obs_fmt(dist), p.miss_distance_meters, state.miss_frames,
+                       _obs_fmt(state.approach_start_distance), snapshot.part_count,
+                       state.baseline_part_count))), [_klaw_stop_translation()]
         if _klaw_elapsed(state, snapshot) > p.approach_timeout:
             return _klaw_flake(state, (
                 "no capture within %.0f s (distance=%s closest=%s start=%s "
@@ -35134,6 +35220,7 @@ class MorParams:
     depart_plan_timeout: float = 300.0
     depart_plan_retry: float = 10.0
     depart_burn_timeout: float = 20000.0
+    node_wait_phases: Tuple[str, ...] = ()
     depart_coast_timeout: float = 100000.0
     depart_soi_lead: float = 30.0
 
@@ -35167,6 +35254,8 @@ def mor_params_from_dict(params: Dict) -> MorParams:
         depart_plan_timeout=float(params.get("departPlanTimeoutSeconds", 300)),
         depart_plan_retry=float(params.get("departPlanRetrySeconds", 10)),
         depart_burn_timeout=float(params.get("departBurnTimeoutSeconds", 20000)),
+        node_wait_phases=return_node_wait_phases(
+            params, (MOR_DEPART_BURN,)),
         depart_coast_timeout=float(params.get("departCoastTimeoutSeconds", 100000)),
         depart_soi_lead=float(params.get("departSoiLeadSeconds", 30)),
     )
@@ -35206,6 +35295,9 @@ class MorState:
     depart_node_ut: float = float("nan")
     depart_node_dv: float = float("nan")
     depart_exec_down_frames: int = 0
+    node_hold_ut: Optional[float] = None
+    node_hold_issues: int = 0
+    node_hold_stall_frames: int = 0
     depart_exec_reissues: int = 0
     depart_underburn_frames: int = 0
     depart_burn_end_ut: Optional[float] = None
@@ -35321,6 +35413,90 @@ def _mor_over(state: MorState, snapshot: TelemetrySnapshot, budget: float) -> bo
     return _is_finite(snapshot.ut) and snapshot.ut - state.phase_entry_ut > budget
 
 
+def return_node_wait_phases(params: Dict, legal: Tuple[str, ...]) -> Tuple[str, ...]:
+    """The spec key ``returnNodeWaitWarpPhases``: the burn phases whose executor
+    hand-off is held (``_return_node_hold_begin``). A phase the mission does not fly
+    is refused, so a typo cannot read as "armed". Pure."""
+    names = tuple(params.get("returnNodeWaitWarpPhases") or ())
+    bad = [n for n in names if n not in legal]
+    if bad:
+        raise ValueError("returnNodeWaitWarpPhases: %r is not one of %r" % (bad, legal))
+    return names
+
+
+def _return_node_hold_begin(state, snapshot: TelemetrySnapshot) -> Tuple[object, List[Action]]:
+    """The executor hand-off of a node-consuming burn phase, or the node-wait hold in
+    front of it (mission warp policy: the b5 machine's hold, for the lunar return
+    composers). ``state`` is already in its burn phase.
+
+    MechJeb's executor warps to 600 s before ignition and then aligns at 1x until the
+    craft settles; a craft that never settles idles all of it (CS-6c's two lowering
+    burns, CS-7's departure). On a phase the lane names, the machine rails-warps to
+    ``node_wait_warp_plan``'s target first. A decline is named on the hand-off."""
+    engage = Action(ACTION_MJ_EXECUTE_NODES)
+    if state.phase not in state.params.node_wait_phases:
+        return state, [engage]
+    target = None
+    if snapshot.node_executor_enabled != 0:
+        # An engaged executor owns the warp; an unread one (-1) fails closed.
+        why = "executor not observed idle (nodeExec=%d)" % snapshot.node_executor_enabled
+    else:
+        legal, why = node_wait_rails_legal(snapshot.body, snapshot.altitude,
+                                           snapshot.periapsis)
+        if not legal:
+            why = "rails-illegal " + why
+        else:
+            target, why = node_wait_warp_plan(
+                snapshot.ut, snapshot.node_ut, snapshot.node_dv,
+                snapshot.available_thrust, snapshot.vessel_mass, snapshot.time_to_soi,
+                snapshot.altitude, snapshot.periapsis, snapshot.atmosphere_depth)
+    if target is None:
+        return state, [replace(engage, text="node-wait declined: %s" % why)]
+    return (replace(state, node_hold_ut=target, node_hold_issues=1,
+                    node_hold_stall_frames=0, warp_to_cmd=target),
+            [Action(ACTION_WARP_TO_UT, target, text=why)])
+
+
+def _return_node_hold_step(state, snapshot: TelemetrySnapshot, budget: float
+                           ) -> Optional[Tuple[object, List[Action]]]:
+    """One frame of a held hand-off, or None when none is held. It owns the frame: the
+    burn phase's supervision reads an executor that was never engaged. Released (cancel
+    a live warp, then engage) on arrival, a spent budget or a warp that does not take;
+    a node gone releases with no hand-off and the phase judges the empty list."""
+    target = state.node_hold_ut
+    if target is None:
+        return None
+    release = ""
+    if snapshot.node_count < 1:
+        release = "node gone"
+    elif (_is_finite(snapshot.ut)
+          and snapshot.ut >= target - NODE_WAIT_ARRIVAL_TOLERANCE_SECONDS):
+        release = "arrived ut=%.1f target=%.1f" % (snapshot.ut, target)
+    elif _is_finite(snapshot.ut) and snapshot.ut - state.phase_entry_ut > budget:
+        release = "phase budget expired"
+    warping = _is_finite(snapshot.warping_to)
+    if not release:
+        if warping:
+            return replace(state, node_hold_stall_frames=0), []
+        stalls = state.node_hold_stall_frames + 1
+        if stalls < MOR_COAST_STALL_FRAMES:
+            return replace(state, node_hold_stall_frames=stalls), []
+        if state.node_hold_issues < MOR_COAST_REISSUE_LIMIT:
+            return (replace(state, node_hold_stall_frames=0,
+                            node_hold_issues=state.node_hold_issues + 1),
+                    [Action(ACTION_WARP_TO_UT, target,
+                            text="node-wait re-issue toward %.1f" % target)])
+        release = "warp not taking after %d issues" % state.node_hold_issues
+    actions: List[Action] = []
+    if warping:
+        actions.append(Action(ACTION_CANCEL_WARP, text="node-wait release: %s" % release))
+    if snapshot.node_count >= 1:
+        actions.append(Action(ACTION_MJ_EXECUTE_NODES,
+                              text="node-wait released: %s" % release))
+    return (replace(state, node_hold_ut=None, node_hold_stall_frames=0,
+                    warp_to_cmd=None), actions)
+
+
 def _mor_depart_plan(state: MorState, snapshot: TelemetrySnapshot
                      ) -> Tuple[MorState, List[Action]]:
     p = state.params
@@ -35343,7 +35519,7 @@ def _mor_depart_plan(state: MorState, snapshot: TelemetrySnapshot
             burn = _mfr_enter(st, MOR_DEPART, MOR_DEPART_BURN, snapshot.ut,
                               depart_node_ut=float(snapshot.node_ut),
                               depart_node_dv=float(snapshot.node_dv))
-            return burn, [Action(ACTION_MJ_EXECUTE_NODES)]
+            return _return_node_hold_begin(burn, snapshot)
     if _mor_over(st, snapshot, p.depart_plan_timeout):
         return (_mfr_flake(st, "%s: no flyable departure node after %d plan(s) in %.0f "
                                "game s" % (MOR_PLAN_REFUSED_GIVEUP,
@@ -35370,9 +35546,14 @@ def _mor_depart_burn(state: MorState, snapshot: TelemetrySnapshot
     p = state.params
     stop = [Action(ACTION_MJ_ABORT_AND_CLEAR_NODES), Action(ACTION_CUT_THROTTLE, 0.0)]
     if snapshot.vessel_lost:
-        return _mfr_fail(state, "vessel-lost (unreadable after repeated telemetry "
-                                "failures) in phase %s" % state.phase), []
+        return (_mfr_fail(replace(state, warp_to_cmd=None),
+                          "vessel-lost (unreadable after repeated telemetry "
+                          "failures) in phase %s" % state.phase),
+                [Action(ACTION_CANCEL_WARP)] if state.node_hold_ut is not None else [])
     st = replace(state, phase_frames=state.phase_frames + 1)
+    held = _return_node_hold_step(st, snapshot, p.depart_burn_timeout)
+    if held is not None:
+        return held
     escaped = mor_depart_escaped(snapshot, p)
     if snapshot.node_count == 0:
         if escaped:
@@ -35712,6 +35893,7 @@ class MlrParams:
     depart_plan_timeout: float = 300.0
     depart_plan_retry: float = 10.0
     depart_burn_timeout: float = 20000.0
+    node_wait_phases: Tuple[str, ...] = ()
     depart_coast_timeout: float = 100000.0
     depart_soi_lead: float = 30.0
     # The surface visit.
@@ -35778,6 +35960,8 @@ def mlr_params_from_dict(params: Dict) -> MlrParams:
         depart_plan_timeout=float(params.get("departPlanTimeoutSeconds", 300)),
         depart_plan_retry=float(params.get("departPlanRetrySeconds", 10)),
         depart_burn_timeout=float(params.get("departBurnTimeoutSeconds", 20000)),
+        node_wait_phases=return_node_wait_phases(
+            params, (MOR_DEPART_BURN,)),
         depart_coast_timeout=float(params.get("departCoastTimeoutSeconds", 100000)),
         depart_soi_lead=float(params.get("departSoiLeadSeconds", 30)),
         eva_kerbal=str(params.get("evaKerbalName", "") or ""),
@@ -35906,6 +36090,9 @@ class MlrState:
     depart_node_ut: float = float("nan")
     depart_node_dv: float = float("nan")
     depart_exec_down_frames: int = 0
+    node_hold_ut: Optional[float] = None
+    node_hold_issues: int = 0
+    node_hold_stall_frames: int = 0
     depart_exec_reissues: int = 0
     depart_underburn_frames: int = 0
     depart_burn_end_ut: Optional[float] = None
@@ -36708,6 +36895,7 @@ class MscParams:
     depart_plan_timeout: float = 300.0
     depart_plan_retry: float = 10.0
     depart_burn_timeout: float = 20000.0
+    node_wait_phases: Tuple[str, ...] = ()
     depart_coast_timeout: float = 100000.0
     depart_soi_lead: float = 30.0
     # The readings.
@@ -36776,6 +36964,8 @@ def msc_params_from_dict(params: Dict) -> MscParams:
         depart_plan_timeout=float(params.get("departPlanTimeoutSeconds", 300)),
         depart_plan_retry=float(params.get("departPlanRetrySeconds", 10)),
         depart_burn_timeout=float(params.get("departBurnTimeoutSeconds", 20000)),
+        node_wait_phases=return_node_wait_phases(
+            params, (MSC_LOWER_BURN_PE, MSC_LOWER_BURN_AP, MOR_DEPART_BURN)),
         depart_coast_timeout=float(params.get("departCoastTimeoutSeconds", 100000)),
         depart_soi_lead=float(params.get("departSoiLeadSeconds", 30)),
         sci_high_experiments=_msc_names(params.get("sciHighExperiments"),
@@ -36908,6 +37098,9 @@ class MscState:
     depart_node_ut: float = float("nan")
     depart_node_dv: float = float("nan")
     depart_exec_down_frames: int = 0
+    node_hold_ut: Optional[float] = None
+    node_hold_issues: int = 0
+    node_hold_stall_frames: int = 0
     depart_exec_reissues: int = 0
     depart_underburn_frames: int = 0
     depart_burn_end_ut: Optional[float] = None
@@ -37291,7 +37484,7 @@ def _msc_lower_plan(state: MscState, snapshot: TelemetrySnapshot
         burn = MSC_LOWER_BURN_PE if leg == "PE" else MSC_LOWER_BURN_AP
         st = _mfr_enter(state, MSC_LOWER, burn, snapshot.ut, lower_free_frames=0,
                         lower_done_streak=0)
-        return st, [Action(ACTION_MJ_EXECUTE_NODES)]
+        return _return_node_hold_begin(st, snapshot)
     if state.lower_plan_attempts == 0 and msc_lower_leg_met(snapshot, p, leg):
         # Already there (a capture that came in low): this leg needs no burn.
         st = replace(state, lower_skipped=state.lower_skipped + (leg,))
@@ -37333,6 +37526,9 @@ def _msc_lower_burn(state: MscState, snapshot: TelemetrySnapshot
     p = state.params
     leg = _msc_lower_leg(state)
     stop = [Action(ACTION_MJ_ABORT_AND_CLEAR_NODES), Action(ACTION_CUT_THROTTLE, 0.0)]
+    held = _return_node_hold_step(state, snapshot, p.sci_lower_burn_timeout)
+    if held is not None:
+        return held
     if snapshot.node_count == 0:
         free = state.lower_free_frames + 1
         if msc_lower_leg_met(snapshot, p, leg):
@@ -37380,13 +37576,16 @@ def _msc_lower_burn(state: MscState, snapshot: TelemetrySnapshot
 def _msc_lower(state: MscState, snapshot: TelemetrySnapshot
                ) -> Tuple[MscState, List[Action]]:
     p = state.params
+    drop = [Action(ACTION_CANCEL_WARP)] if state.node_hold_ut is not None else []
     if snapshot.vessel_lost:
-        return _mfr_fail(state, "vessel-lost (unreadable after repeated telemetry "
-                                "failures) in phase %s" % state.phase), []
+        return (_mfr_fail(replace(state, warp_to_cmd=None),
+                          "vessel-lost (unreadable after repeated telemetry "
+                          "failures) in phase %s" % state.phase), drop)
     st = replace(state, phase_frames=state.phase_frames + 1)
     if snapshot.body not in ("", p.orbit.target_body):
-        return _mfr_fail(st, "left the %s SOI while lowering: body=%r"
-                             % (p.orbit.target_body, snapshot.body)), []
+        return (_mfr_fail(replace(st, warp_to_cmd=None),
+                          "left the %s SOI while lowering: body=%r"
+                          % (p.orbit.target_body, snapshot.body)), drop)
     if state.phase in (MSC_LOWER_PLAN_PE, MSC_LOWER_PLAN_AP):
         return _msc_lower_plan(st, snapshot)
     if state.phase in (MSC_LOWER_BURN_PE, MSC_LOWER_BURN_AP):

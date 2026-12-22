@@ -112,6 +112,9 @@ targetTimeoutSeconds   = 30
 # floor, under stock's 0.3 m/s capture limit.
 standoffMeters         = 2
 approachTimeoutSeconds = 300
+# Every archived grab captured at 3.76-4.41 m and every miss went on to 2.72-2.77 m, so the
+# miss is called at contact instead of riding out the give-up above.
+missDistanceMeters     = 3.2
 holdSeconds            = 15
 settleSeconds          = 5
 

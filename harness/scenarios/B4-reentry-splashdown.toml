@@ -52,6 +52,11 @@ ascentTimeoutSeconds      = 420
 circularizeTimeoutSeconds = 300
 deorbitPeriapsisMeters    = 25000
 retroSettleSeconds        = 10
+# The slew to retrograde ran at 0.49 deg/s (kRPC's stopping_time default caps the rate),
+# 348 s of 1x for the half turn (2026-12-13_0752). 3 s turns it at about 2.9 deg/s; the
+# attitude gate below still decides when the burn starts. ARMED 2026-12-21. The burn
+# starts about 280 s earlier, so the pod comes down about 50 degrees of longitude west.
+retroStoppingTimeSeconds  = 3
 warpAboveAltMeters        = 70000
 warpHopSeconds            = 120
 # 12000, not 3000 (2026-09-24). This is the ARM altitude, and the fixture's

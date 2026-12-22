@@ -619,7 +619,10 @@ class TransferNodeWaitTests(unittest.TestCase):
         self.assertTrue(mlib.b5_params_from_dict(
             {"transferNodeWaitWarp": True}).transfer_node_wait_warp)
 
-    def test_only_b24_b29_b30_and_b24s_continuation_opt_in(self):
+    def test_the_armed_transfer_lanes(self):
+        """Every lane whose transfer (or escape) burn idled about 600 s at 1x on this
+        policy's owner ruling, and no other. B47 arms its third leg only: legs 1 and 2
+        settle in 5 to 18 s, so a hold there would cost its own 120 s lead."""
         here = os.path.dirname(os.path.abspath(__file__))
         scen = os.path.join(os.path.dirname(os.path.dirname(here)), "scenarios")
         armed = []
@@ -631,11 +634,20 @@ class TransferNodeWaitTests(unittest.TestCase):
             mp = spec.get("driver", {}).get("missionParams", {})
             if "transferNodeWaitWarp" in mp:
                 armed.append((name, mp["transferNodeWaitWarp"]))
+            legs = mp.get("legs", [])
+            held = [i for i, leg in enumerate(legs, 1) if leg.get("transferNodeWaitWarp")]
+            if held:
+                armed.append((name, held))
         self.assertEqual([("B24-gilly-orbit.toml", True),
                           ("B29-jool-kerbin-return.toml", True),
                           ("B30-mun-minmus-transfer.toml", True),
                           # B24's machine verbatim, flown from the unstripped harvest.
-                          ("B37-eve-gilly-continuation.toml", True)], armed)
+                          ("B37-eve-gilly-continuation.toml", True),
+                          ("B43-vall-tylo-transfer.toml", True),
+                          ("B46-minmus-mun-transfer.toml", True),
+                          ("B47-jool-moon-tour.toml", [3]),
+                          ("B48-jool-laythe-bop-continuation.toml", True),
+                          ("RF-21-refly-sibling-crosses-mun-soi.toml", True)], armed)
 
     def test_a_rails_illegal_orbit_declines_to_the_executor(self):
         """Rails only: below the Mun's factor-1 limit WarpTo would physics-warp.

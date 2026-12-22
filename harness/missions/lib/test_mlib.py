@@ -6864,6 +6864,66 @@ class BDockDockTests(unittest.TestCase):
         self.assertFalse(state.dock_enable_pending)
         return state
 
+    # ---- the far-leg speed (dockFarSpeedMetersPerSec) ----
+
+    def _far_dock(self, distance):
+        state, _ = _bdock_walk_to(mlib.BDOCK_DOCK)
+        state = replace(state, params=replace(state.params, dock_far_speed=1.0))
+        return mlib.bdock_decide(state, snap(ut=502.0, target_distance=distance))
+
+    def test_far_leg_enables_fast_then_drops_once_for_good(self):
+        state, actions = self._far_dock(90.0)
+        self.assertEqual([Action(mlib.ACTION_MJ_ENABLE_DOCKING, value=1.0)], actions)
+        drop = Action(mlib.ACTION_MJ_SET_DOCKING_SPEED, value=0.5)
+        seen = []
+        for i, d in enumerate((60.0, 30.1, 30.0, 20.0, 35.0, 5.0)):
+            state, actions = mlib.bdock_decide(state, snap(
+                ut=503.0 + i, target_distance=d, mj_docking_enabled=True,
+                docking_state="Ready"))
+            seen.append(actions)
+        self.assertEqual([[], [], [drop], [], [], []], seen)
+
+    def test_far_leg_drops_on_an_unread_distance(self):
+        state, _ = self._far_dock(90.0)
+        _state, actions = mlib.bdock_decide(state, snap(
+            ut=503.0, target_distance=float("nan"), mj_docking_enabled=True,
+            docking_state="Ready"))
+        self.assertEqual([Action(mlib.ACTION_MJ_SET_DOCKING_SPEED, value=0.5)], actions)
+
+    def test_far_leg_starting_near_or_blind_uses_the_contact_speed(self):
+        for d in (30.0, 12.0, float("nan")):
+            _state, actions = self._far_dock(d)
+            self.assertEqual([Action(mlib.ACTION_MJ_ENABLE_DOCKING, value=0.5)],
+                             actions, d)
+
+    def test_without_the_far_key_the_speed_never_changes(self):
+        state = self._at_dock()
+        for i, d in enumerate((60.0, 29.0, 5.0)):
+            state, actions = mlib.bdock_decide(state, snap(
+                ut=503.0 + i, target_distance=d, mj_docking_enabled=True,
+                docking_state="Ready"))
+            self.assertEqual([], actions)
+
+    def test_the_lanes_that_arm_the_far_leg_keep_the_contact_speed(self):
+        # Not armed: AST-3, LSD-5, RDK-0 (each has run its dock out of monopropellant
+        # or budget), nor the lanes that dock from inside the far distance.
+        found = []
+        root = os.path.join(HARNESS_ROOT, "scenarios")
+        for name in sorted(os.listdir(root)):
+            if not name.endswith(".toml"):
+                continue
+            with open(os.path.join(root, name), "rb") as fh:
+                p = (tomllib.load(fh).get("driver") or {}).get("missionParams") or {}
+            if "dockFarSpeedMetersPerSec" in p:
+                found.append(name)
+                self.assertEqual((1.0, 0.5), (p["dockFarSpeedMetersPerSec"],
+                                              p["dockSpeedMetersPerSec"]), name)
+        self.assertEqual(["BDOCK-1-station-interceptor.toml",
+                          "BDOCK-2-second-dock-harvest.toml",
+                          "CI-9-chain-tip-dock.toml",
+                          "VN-10-dock-undock-dominant-rename.toml",
+                          "VN-4-dock-undock-rename.toml"], found)
+
     def test_docked_and_latch_advances_to_transfer_with_t1(self):
         state = self._at_dock()
         state, _ = mlib.bdock_decide(state, snap(
@@ -11801,9 +11861,11 @@ class ArrivalWindowLeadTests(unittest.TestCase):
                          out[0][0])
         self.assertIn("soi:native:Jool:arrival-window lead=3000.000 (arrival-window)",
                       out[0][1].coast_lead_decision)
-        # Inside the window: the capped rails last-mile, and the debounced
-        # sub-floor arrival grants the extra round on the third frame.
-        self.assertEqual([Action(mlib.ACTION_SET_RAILS_WARP, 3.0)], out[1][0])
+        # Inside the window: the arrival look holds 1x (B33's conic goes blind on the
+        # first rails frame), and the debounced sub-floor arrival grants the extra
+        # round on the third frame.
+        self.assertEqual([], out[1][0])
+        self.assertEqual(1, out[1][1].arrival_look_frames)
         self.assertEqual(mlib.B5_COAST_TO_TARGET, out[2][1].phase)
         self.assertEqual(mlib.B5_PLAN_CORRECTION, out[3][1].phase)
         self.assertEqual(1, out[3][1].extra_rounds_done)
@@ -11844,7 +11906,71 @@ class ArrivalWindowLeadTests(unittest.TestCase):
         self.assertEqual([], out[1][0])
         self.assertEqual([], out[2][0])
         self.assertEqual(target, out[2][1].warp_to_cmd)
-        self.assertEqual([Action(mlib.ACTION_SET_RAILS_WARP, 3.0)], out[3][0])
+        self.assertEqual([], out[3][0])
+
+    # --- the arrival look ---------------------------------------------------
+
+    def _landed_in_the_window(self, frames, lead=400.0):
+        """Frames at 1x from tts 3,000 on, after the window warp landed."""
+        ut0 = self.UT0 + self.TTS - 3000.0
+        return ut0, self._drive(self._state(self._params(lead)), [
+            (self.UT0, self.TTS, {})] + [
+            # The altitude moves, or the frozen-telemetry detector ends the walk.
+            (ut0 + 0.5 * i, 3000.0 - 0.5 * i, dict(altitude=2.0e7 + 900.0 * i, **kw))
+            for i, kw in enumerate(frames)])[1:]
+
+    def test_a_good_arrival_settles_the_window_and_the_warp_resumes_to_the_lead(self):
+        """MUTATION: drop the good-streak term from the open test and the approach
+        rides the x50 cap for the whole window again."""
+        good = dict(next_pe=114_095.5)
+        ut0, out = self._landed_in_the_window([good] * 3)
+        self.assertEqual([], out[0][0])
+        self.assertEqual([], out[1][0])
+        self.assertEqual([Action(mlib.ACTION_WARP_TO_UT, ut0 + 3000.0 - 400.0)], out[2][0])
+        self.assertIn("soi:native:Jool lead=400.000 (soi-native)",
+                      out[2][1].coast_lead_decision)
+
+    def test_a_blind_conic_under_the_resumed_warp_is_held(self):
+        good = dict(next_pe=114_095.5)
+        ut0, out = self._landed_in_the_window([good] * 3)
+        st = out[2][1]
+        target = ut0 + 2600.0
+        for ut in (ut0 + 100.0, ut0 + 1500.0, target - 5.0):
+            st, actions = mlib.b5_decide(st, self._snap(
+                ut, float("nan"), next_body="", warping_to=target, warp_mode="RAILS",
+                warp_rate=100.0))
+            self.assertEqual([], actions)
+            self.assertEqual(mlib.ARRIVAL_BAD_DEBOUNCE_FRAMES, st.arrival_good_streak)
+        # Landed 400 s out: the capped rails last mile.
+        st, actions = mlib.b5_decide(st, self._snap(target, 400.0, next_pe=114_095.5))
+        self.assertEqual(mlib.ACTION_SET_RAILS_WARP, actions[0].kind)
+        self.assertGreater(actions[0].value, 0.0)
+
+    def test_two_good_frames_and_a_bad_one_start_the_look_again(self):
+        good, bad = dict(next_pe=114_095.5), dict(next_pe=-152_320.5)
+        _ut0, out = self._landed_in_the_window([good, good, bad, good, good])
+        self.assertEqual([[]] * 5, [a for a, _ in out])
+        self.assertEqual(2, out[4][1].arrival_good_streak)
+
+    def test_an_arrival_that_never_settles_stops_holding(self):
+        """MUTATION: drop the ARRIVAL_LOOK_MAX_FRAMES bound and the coast sits at 1x
+        for the whole window."""
+        n = mlib.ARRIVAL_LOOK_MAX_FRAMES
+        _ut0, out = self._landed_in_the_window([{}] * (n + 1))
+        self.assertEqual([[]] * n, [a for a, _ in out[:n]])
+        self.assertEqual([Action(mlib.ACTION_SET_RAILS_WARP, 3.0)], out[n][0])
+
+    def test_a_bad_arrival_after_the_settle_still_fires_the_extra_round(self):
+        good, bad = dict(next_pe=114_095.5), dict(next_pe=-152_320.5)
+        _ut0, out = self._landed_in_the_window([good] * 3 + [bad] * 3)
+        self.assertEqual(mlib.B5_PLAN_CORRECTION, out[5][1].phase)
+        self.assertEqual((0, 0), (out[5][1].arrival_good_streak,
+                                  out[5][1].arrival_look_frames))
+
+    def test_an_unarmed_lane_never_looks(self):
+        _ut0, out = self._landed_in_the_window([dict(next_pe=114_095.5)] * 3, lead=0.0)
+        self.assertEqual([Action(mlib.ACTION_SET_RAILS_WARP, 3.0)], out[0][0])
+        self.assertEqual(0, out[2][1].arrival_good_streak)
 
 
 class ApproachLatchNativeWarpTests(unittest.TestCase):
@@ -11948,13 +12074,22 @@ class ApproachLatchNativeWarpTests(unittest.TestCase):
         # carry it too, one level down (`legs`), which this top-level read skips.
         # The moon-pair forges
         # (2026-11-14) copy their relay source's coast leads verbatim: B43 / B44 /
-        # B45 B26's (400 s plus the 30 s trigger lead), B46 B30's (400 s). A relay
-        # lane crosses the home SOI exit before the target approach, so unlike the
-        # DROPPED start-at-parent lanes below the lead has a crossing to save on.
+        # B45 B26's (400 s plus the 30 s trigger lead), B46 B30's (400 s). The lanes that
+        # start in the target parent's orbit (B24 / B25 and the lanes that fly their
+        # machines) joined on 2026-12-21, once the arrival look let the warp resume on
+        # the target approach, their only crossing (TARGET_APPROACH_ONLY).
         self.assertEqual(["B20-moho-orbit.toml", "B21-eeloo-orbit.toml",
-                          "B22-jool-orbit.toml", "B26-laythe-vall-transfer.toml",
+                          "B22-jool-orbit.toml", "B24-gilly-orbit.toml",
+                          "B25-laythe-orbit.toml", "B26-laythe-vall-transfer.toml",
                           "B28-laythe-jool-return.toml",
                           "B30-mun-minmus-transfer.toml",
+                          "B33-tylo-orbit.toml", "B34-bop-orbit.toml",
+                          "B35-pol-orbit.toml", "B37-eve-gilly-continuation.toml",
+                          "B38-jool-laythe-continuation.toml",
+                          "B39-jool-vall-continuation.toml",
+                          "B40-jool-tylo-continuation.toml",
+                          "B41-jool-bop-continuation.toml",
+                          "B42-jool-pol-continuation.toml",
                           "B43-vall-tylo-transfer.toml", "B44-laythe-tylo-transfer.toml",
                           "B45-tylo-bop-transfer.toml",
                           "B46-minmus-mun-transfer.toml",
@@ -11978,22 +12113,22 @@ class ApproachLatchNativeWarpTests(unittest.TestCase):
         "B46-minmus-mun-transfer.toml": (400.0, 320.0, 3000.0),
     }
 
-    # Lanes the ruling named but the arrival-window rule leaves nothing to save
-    # on: they start in orbit of the target's parent, so their ONLY crossing is
-    # the target approach, where the window lifts the lead back to
-    # soiLeadSeconds. Flown red with the key on B25 (2026-10-14_1726).
-    DROPPED_2026_10_14 = {
-        "B23-ike-orbit.toml": 600.0,
+    # Lanes that start in orbit of the target's parent, so their ONLY crossing is the
+    # target approach. The 2026-10-14 ruling dropped them: the window lifted the lead
+    # back to soiLeadSeconds and left nothing to save. Since the arrival look
+    # (2026-12-21) the warp resumes to the armed lead once the arrival reads good.
+    TARGET_APPROACH_ONLY = {
         "B24-gilly-orbit.toml": 200.0,
         "B25-laythe-orbit.toml": 400.0,
         "B33-tylo-orbit.toml": 400.0,
         "B34-bop-orbit.toml": 400.0,
         "B35-pol-orbit.toml": 400.0,
-        # The moon flight-test program's continuation forges fly B23 / B24 / B25's
-        # machines from the unstripped harvests; their only crossing is the same.
-        "B36-duna-ike-continuation.toml": 600.0,
         "B37-eve-gilly-continuation.toml": 200.0,
         "B38-jool-laythe-continuation.toml": 400.0,
+        "B39-jool-vall-continuation.toml": 400.0,
+        "B40-jool-tylo-continuation.toml": 400.0,
+        "B41-jool-bop-continuation.toml": 400.0,
+        "B42-jool-pol-continuation.toml": 400.0,
     }
 
     # continuation forge -> the source lane whose machine it flies unchanged
@@ -12023,15 +12158,20 @@ class ApproachLatchNativeWarpTests(unittest.TestCase):
             self.assertNotIn("StopRecording", cmds, spec)
             self.assertIn("StartRecording", cmds, spec)
 
-    def test_the_dropped_lanes_would_gain_nothing_on_their_only_crossing(self):
-        for spec, lead in self.DROPPED_2026_10_14.items():
-            mp = _scenario_mission_params(spec)
-            self.assertTrue(mp.get("startInOrbit"), spec)
-            self.assertGreater(mp["courseCorrectPeriapsisMeters"], 0, spec)
-            mp["soiNativeLeadSeconds"] = lead
-            p = mlib.b5_params_from_dict(mp)
-            self.assertEqual((p.soi_lead, "arrival-window"), mlib.coast_soi_arrival_lead(
-                p, *mlib.coast_soi_native_lead(p), True), spec)
+    def test_the_target_approach_lanes_look_first_then_warp_to_the_lead(self):
+        for spec, lead in self.TARGET_APPROACH_ONLY.items():
+            p = mlib.b5_params_from_dict(_scenario_mission_params(spec))
+            self.assertTrue(p.start_in_orbit, spec)
+            self.assertGreater(p.course_correct_periapsis, 0, spec)
+            armed = mlib.coast_soi_native_lead(p)
+            self.assertEqual((lead, "soi-native"), armed, spec)
+            # The arrival still open: the warp stops at soi_lead, inside the window.
+            self.assertEqual((p.soi_lead, "arrival-window"),
+                             mlib.coast_soi_arrival_lead(p, *armed, True), spec)
+            self.assertGreater(p.soi_lead, mlib.ARRIVAL_RECORRECT_MIN_TTS_SECONDS)
+            self.assertLess(p.soi_lead, mlib.ARRIVAL_RECORRECT_MAX_TTS_SECONDS)
+            # Settled: the armed lead.
+            self.assertEqual(armed, mlib.coast_soi_arrival_lead(p, *armed, False), spec)
 
     def test_the_ruling_lanes_arm_only_the_soi_lead_between_floor_and_soi_lead(self):
         for spec, (lead, floor, target_lead) in self.RULING_2026_10_14.items():

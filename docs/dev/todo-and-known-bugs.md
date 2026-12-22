@@ -40,6 +40,20 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 The same class passes alone on that head (78 of 78, mono). PR 3386 touches no route, station or Logistics code, so it reads as order-dependent: some static the test's clock seams or route store read was left set by a class that ran before it in that shard. Fix: find the leaking static (run the shard's class order up to this class) and reset it in the test's constructor or the leaking class's Dispose.
 
+## ~~B5-ARRIVAL-RECORRECT-BLIND-ON-RAILS~~: on the lanes whose predicted encounter goes blank on rails, the arrival re-correction could never fire [FILED and FIXED 2026-12-21, found while cutting mission wall time; mission library only, no Parsek change; unit tested, first flights owed; low]
+
+- Seen: archived mission telemetry of B33, B45 and other moon-orbit lanes reads the next encounter (`tts`, `nextPe`) for one or two frames after the warp stops at the top of the arrival window (3,600 s before the target's sphere), then `nan` for the rest of the rails coast.
+- Cause: the re-correction of a bad arrival (`mlib.b5_decide`, COAST-TO-TARGET) needs `ARRIVAL_BAD_DEBOUNCE_FRAMES` (3) bad readings in a row, and the coast resumed rails warp at once. A blank reading resets the count, so a predicted crash into the target went uncorrected on those lanes. None was observed to need it.
+- Fix: a lane with `soiNativeLeadSeconds` armed holds 1x in the window until three good readings in a row, at most `ARRIVAL_LOOK_MAX_FRAMES` (12) frames, and only then warps on to its lead. Armed on the 22 lanes `test_the_specs_that_arm_a_soi_native_lead` lists and on B47's legs.
+- Left: B19, B23, B29, B36 and the lanes with a 30 s `soiLeadSeconds` keep the old behaviour. B23 and B36 would gain about 18 s each; B19 and B29 had the lead dropped by an earlier ruling (their arrival moved about 17 km).
+- Tests: `test_mlib.ArrivalWindowLeadTests`.
+
+## KLAW-GRAB-MISSES-THE-ROCK: about a quarter of the Klaw lanes' first grabs miss the asteroid and cost a second attempt [FILED 2026-12-21 from the results archive; mission library, not a Parsek defect; low]
+
+- Seen: since 2026-11-23 the AST-1 to AST-4 lanes flew 24 approaches: 18 grabbed, 6 missed (`2026-11-23_1307` AST-4, `_1331` and `_1337_a2` AST-1, `2026-12-01_1722` AST-2, `2026-12-12_1535` AST-3, `2026-12-13_0302` AST-4). Every grab in the archive captured with the rock's centre 3.76 to 4.41 m away; every miss went on to 2.72 to 2.77 m, then drifted off at 0.3 to 0.8 m/s with the RCS no longer changing the speed, until the 300 or 400 s give-up.
+- Done 2026-12-21: `missDistanceMeters = 3.2` on the four lanes calls the miss at contact, which saves about 120 to 220 s per miss.
+- Left: the miss itself. Not established: why the Klaw slides past (its angle to the rock's surface at contact is not in the telemetry), and whether a back-off and a second try inside the flight would grab.
+
 ## ~~MAP-FORWARD-LINE-OF-LIVE-VESSEL~~: map view drew ghost lines around Jool for the player's own flying probes while at the tip of the timeline [FILED and FIXED 2026-12-21 from the owner's Steam play session of 2026-12-21 12:16-15:20 (mission "Jool 2 - Fly-By", save 46 of "Parsek C1", build bdb9950443; collected `logs/2026-12-21_1522_steam-mission-46`, analysis `analysis/map-lines.md` on the owner's PC); branch `fix/map-forward-live` (1.0.6); xUnit `MapLineGhostVisibilityTests`, `PolylineDriverWalkDeleteGateTests`; lane MFL-1 LIVE-PROVEN `2026-12-21_1454`, RF-7M re-pinned; map, Tracking Station, medium]
 
 - What the owner saw: lines in map view around Jool that should not have been there, with no rewind (at the tip of the timeline).

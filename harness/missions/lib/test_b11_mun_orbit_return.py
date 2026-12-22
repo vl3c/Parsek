@@ -122,6 +122,21 @@ def _at(phase, params=None, **over):
     return dataclasses.replace(st, **over)
 
 
+# Fields added after the trace digests were taken, at the inert value they hold with their
+# key absent. Dropping exactly that text keeps the pinned digests comparable; any other
+# value stays in the trace and reds them.
+INERT_ADDED_FIELDS = (", node_wait_phases=()", ", node_hold_ut=None", ", node_hold_issues=0",
+                      ", node_hold_stall_frames=0", ", retro_stopping_time=None",
+                      ", arrival_good_streak=0", ", arrival_look_frames=0")
+
+
+def state_text(state):
+    text = repr(state)
+    for inert in INERT_ADDED_FIELDS:
+        text = text.replace(inert, "")
+    return text
+
+
 def _mfr_trace_digest():
     """sha256 over every (actions, state) mfr_decide returns across a scripted
     CS-5-shaped flight, the params builds and refusals, and the evaluated rows."""
@@ -131,14 +146,14 @@ def _mfr_trace_digest():
         for f in frames:
             st, acts = mlib.mfr_decide(st, f)
             out.append(repr(acts))
-            out.append(repr(st))
+            out.append(state_text(st))
         return st
 
     for over in ({}, {"returnPeriapsisMinMeters": 35000},
                  {"returnPeriapsisMaxMeters": 80000}, {"returnTrimFineThrottle": 0.5},
                  {"captureEnabled": True}, {"returnBodyName": "Sun"}):
         try:
-            out.append(repr(mlib.mfr_params_from_dict(dict(MFR_PARAMS, **over))))
+            out.append(state_text(mlib.mfr_params_from_dict(dict(MFR_PARAMS, **over))))
         except ValueError as exc:
             out.append("ValueError: %s" % exc)
     try:
@@ -638,7 +653,8 @@ class SchemaAndSpecTests(unittest.TestCase):
         for source in (b11, mfr):
             for key, decl in source.items():
                 self.assertEqual(decl, mine.get(key), key)
-        self.assertEqual(set(DEPART_PARAMS), set(mine) - set(b11) - set(mfr))
+        self.assertEqual(set(DEPART_PARAMS) | {"returnNodeWaitWarpPhases"},
+                         set(mine) - set(b11) - set(mfr))
 
     def test_the_cs6_params_validate_and_build(self):
         import hlib

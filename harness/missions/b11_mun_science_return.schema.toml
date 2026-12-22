@@ -564,6 +564,14 @@ required = false
 type = "number"
 min = 1.0
 
+# The burn phases whose hand-off to MechJeb's executor is held (rails warp to node UT -
+# half burn - NODE_WAIT_ORIENT_LEAD_SECONDS first; README "The mission warp policy").
+# Name a phase only when its burn idles about 600 s waiting for the craft to settle; a
+# craft that settles pays the 120 s lead for nothing. Legal: LOWER-BURN-PE, LOWER-BURN-AP and DEPART-BURN.
+[params.returnNodeWaitWarpPhases]
+required = false
+type = "list"
+
 # DEPART-COAST budget (GAME s): the coast out of the target SOI.
 [params.departCoastTimeoutSeconds]
 required = false

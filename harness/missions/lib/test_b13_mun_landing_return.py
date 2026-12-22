@@ -52,7 +52,7 @@ from mlib import Action            # noqa: E402
 from test_shells import (B13_PARAMS, B13LandingShellTests,  # noqa: E402
                          FakeMissionControl, run, snap)
 from test_b11_mun_orbit_return import (CAREER_PARAMS, DEPART_PARAMS,  # noqa: E402
-                                       _return_tail_frames)
+                                       _return_tail_frames, state_text)
 from test_b5_mun_flyby_return import RETURN_PARAMS  # noqa: E402
 
 CS7_SPEC = "CS-7-career-mun-landing"
@@ -1419,7 +1419,7 @@ def _trace_digest(decide, state, frames, evaluate):
     for f in frames:
         state, acts = decide(state, f)
         out.append(repr(acts))
-        out.append(repr(state))
+        out.append(state_text(state))
     out.append(repr(evaluate([], state.params, state)))
     return hashlib.sha256("\n".join(out).encode("utf-8")).hexdigest()
 

@@ -90,6 +90,8 @@ coastWarpFactor            = 5
 soiLeadSeconds             = 1200
 approachWindowSeconds      = 8000
 approachMaxWarpFactor      = 2
+# Coast native lead: B24-gilly-orbit.toml has the reason and the numbers.
+soiNativeLeadSeconds       = 200
 flybyWarpFactor            = 1
 flybyMaxWarpFactor         = 2
 nodeArrivalMarginSeconds   = 15

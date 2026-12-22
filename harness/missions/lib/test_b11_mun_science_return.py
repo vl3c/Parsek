@@ -49,7 +49,8 @@ from test_shells import FakeMissionControl, run, snap  # noqa: E402
 import test_b11_mun_orbit_return as t11  # noqa: E402
 from test_b11_mun_orbit_return import (CAREER_PARAMS, DEPART_PARAMS,  # noqa: E402
                                        PLAIN_PARAMS as MOR_PLAIN_PARAMS,
-                                       _orbit_frames, _return_tail_frames)
+                                       _orbit_frames, _return_tail_frames,
+                                       state_text)
 
 CS6C_SPEC = "CS-6c-career-mun-science"
 
@@ -258,7 +259,7 @@ def _trace_digest(decide, state, frames, evaluate):
     for f in frames:
         state, acts = decide(state, f)
         out.append(repr(acts))
-        out.append(repr(state))
+        out.append(state_text(state))
     out.append(repr(evaluate([], state.params, state)))
     return hashlib.sha256("\n".join(out).encode("utf-8")).hexdigest(), state
 

@@ -114,6 +114,7 @@ maxPhasingOrbits            = 5
 matchSpeedMetersPerSec      = 1.0
 matchTimeoutSeconds         = 600
 dockSpeedMetersPerSec       = 0.5
+dockFarSpeedMetersPerSec    = 1.0
 rendezvousTimeoutSeconds    = 30000
 dockTimeoutSeconds          = 1800
 dockNoProgressSeconds       = 120

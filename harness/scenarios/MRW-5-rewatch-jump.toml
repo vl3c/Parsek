@@ -148,6 +148,8 @@ ascentTimeoutSeconds      = 420
 circularizeTimeoutSeconds = 300
 deorbitPeriapsisMeters    = 25000
 retroSettleSeconds        = 10
+# B4's faster retrograde slew (B4-reentry-splashdown.toml has the measurement).
+retroStoppingTimeSeconds  = 3
 warpAboveAltMeters        = 70000
 warpHopSeconds            = 120
 chuteDeployAltMeters      = 12000
