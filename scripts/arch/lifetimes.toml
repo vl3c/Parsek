@@ -1336,6 +1336,16 @@ reason = "the multiplayer race gate: one answer for the whole process, about whi
 current = "process: the race gate's decision; recomputed at every scene request and again after the load, cleared at every main menu return, never owned by a load"
 
 [[type]]
+name = "Parsek.RaceFreeze"
+reason = "the multiplayer race freeze: the rewatch's answer, the leftover return point's, and the freeze as last logged"
+[type.fields]
+rewatchRunning = "process: installed once by the race host at the game's start"
+readReturnPoint = "process: the reader of the return point on disk, installed once beside it"
+returnPointOpen = "process: that reader's answer; forgotten at every scene request and after every load, so it never outlives the save it was read for"
+loggedReason = "process: the freeze's reason in the log's last line; it follows the race gate and the rewatch, which outlive a load"
+frozenSince = "process: when that freeze began, a stopwatch reading"
+
+[[type]]
 name = "Parsek.RaceSession"
 reason = "the race of the loaded save, one session per scene"
 [type.fields]
@@ -1346,11 +1356,3 @@ name = "Parsek.ParsekTimeFormat"
 reason = "the calendar is read live on every call; only the log latch is kept"
 [type.fields]
 loggedModLengths = "process: the mod formatter's lengths last written to the log, so each calendar is logged once"
-
-[[type]]
-name = "Parsek.RaceFreeze"
-reason = "the multiplayer race freeze: the rewatch's answer, and the freeze as last logged"
-[type.fields]
-rewatchRunning = "process: installed once by the race host at the game's start"
-loggedReason = "process: the freeze's reason in the log's last line; it follows the race gate and the rewatch, which outlive a load"
-frozenSince = "process: when that freeze began, a stopwatch reading"

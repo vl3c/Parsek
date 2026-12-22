@@ -633,8 +633,7 @@ namespace Parsek
         ZoneRenderingResult IGhostPositioner.ApplyZoneRendering(int index, GhostPlaybackState state,
             IPlaybackTrajectory traj, double distance, double playbackUT, int protectedIndex)
         {
-            // Delegates to the private ApplyZoneRendering which has the same signature
-            return host.ApplyZoneRenderingImpl(index, state, traj, distance, playbackUT, protectedIndex);
+            return lane.Watch.ApplyZoneRendering(index, state, traj, distance, playbackUT, protectedIndex);
         }
 
         // The body lookups below run per frame for every ghost. Each matcher is the predicate of
@@ -734,9 +733,7 @@ namespace Parsek
         /// </summary>
         Vector3d? ResolveCameraAnchorWorldPosition()
         {
-            if (host.watchMode != null
-                && host.watchMode.IsWatchingGhost
-                && host.watchMode.TryGetWatchedGhostAnchorWorldPosition(out Vector3d watchedAnchor)
+            if (lane.Watch.TryGetWatchedGhostAnchorWorldPosition(out Vector3d watchedAnchor)
                 && ParsekFlight.IsFiniteVector3d(watchedAnchor))
             {
                 return watchedAnchor;

@@ -59,15 +59,60 @@ namespace Parsek.Tests
 
         [Theory]
         // No race mark: the main menu, where a race is created, and a single-player game.
-        [InlineData(false, false, false, "none")]
-        [InlineData(false, true, true, "none")]
-        [InlineData(false, true, false, "inert")]
-        [InlineData(true, false, false, "rewatch")]
-        [InlineData(true, true, true, "rewatch")]
-        [InlineData(true, true, false, "rewatch")]
-        public void Decide_Table(bool rewatch, bool hasMark, bool active, string reason)
+        [InlineData(false, false, false, false, "none")]
+        [InlineData(false, false, true, true, "none")]
+        [InlineData(false, false, true, false, "inert")]
+        [InlineData(false, true, true, true, "return-point")]
+        [InlineData(false, true, true, false, "return-point")]
+        [InlineData(true, false, false, false, "rewatch")]
+        [InlineData(true, false, true, true, "rewatch")]
+        [InlineData(true, true, true, false, "rewatch")]
+        public void Decide_Table(bool rewatch, bool returnPoint, bool hasMark, bool active, string reason)
         {
-            Assert.Equal(reason, RaceFreeze.Decide(rewatch, hasMark, active));
+            Assert.Equal(reason, RaceFreeze.Decide(rewatch, returnPoint, hasMark, active));
+        }
+
+        [Fact]
+        public void TheReturnPoint_IsReadOncePerSceneAndInARaceSaveOnly()
+        {
+            int reads = 0;
+            bool open = true;
+            RaceFreeze.InstallReturnPoint(() => { reads++; return open; });
+            Assert.Equal("none", Ask());
+            Assert.Equal(0, reads);
+
+            EnterRace(inert: false);
+            rewatching = true;
+            Assert.Equal("rewatch", Ask());
+            Assert.Equal(0, reads);
+
+            rewatching = false;
+            Assert.Equal("return-point", Ask());
+            open = false;
+            Assert.Equal("return-point", Ask());
+            Assert.Equal(1, reads);
+            Assert.EndsWith("[Race] Freeze: on reason=return-point", FreezeLines().Last());
+
+            RaceFreeze.ForgetReturnPoint();
+            Assert.Equal("none", Ask());
+            Assert.Equal("none", Ask());
+            Assert.Equal(2, reads);
+        }
+
+        [Fact]
+        public void ARewatchHeldAtTheMenu_IsNotLoggedAsOver()
+        {
+            EnterRace(inert: false);
+            rewatching = true;
+            Assert.Equal("rewatch", Ask());
+            // The save could not be put back: the session holds, and no game is loaded any more.
+            RaceGate.Clear(out _);
+            Assert.Equal("rewatch", Ask());
+            Assert.EndsWith("[Race] Freeze: on reason=rewatch", Assert.Single(FreezeLines()));
+            rewatching = false;
+            Assert.Equal("none", Ask());
+            Assert.Equal(2, FreezeLines().Length);
+            Assert.Contains("Freeze: off after=", FreezeLines().Last());
         }
 
         [Fact]
@@ -138,9 +183,15 @@ namespace Parsek.Tests
         {
             string boot = Source("ParsekRaceBoot.cs");
             Assert.Contains("RaceFreeze.Install(RewatchHooks.CallIsRunning);", boot);
-            Assert.Equal(2, Regex.Matches(boot, @"RaceFreeze\.WritesAllowed\(out _\);").Count);
+            Assert.Contains("RaceFreeze.InstallReturnPoint(ReadReturnPointOpen);", boot);
+            Assert.Contains("return RewatchHooks.CallReturnPointPending(HighLogic.SaveFolder);", boot);
+            // At the request and after the load the return point is read again; the main menu only asks.
+            Assert.Equal(3, Regex.Matches(boot, @"RaceFreeze\.WritesAllowed\(out _\);").Count);
+            Assert.Equal(2, Regex.Matches(boot,
+                @"RaceFreeze\.ForgetReturnPoint\(\);\s*RaceFreeze\.WritesAllowed\(out _\);").Count);
 
             string session = Source("RewatchSession.cs");
+            Assert.Contains("RewatchHooks.InstallReturnPoint(folder => RewatchReturnPoint.WillBePutBack(", session);
             int preparing = session.IndexOf("SetState(RewatchState.Preparing", StringComparison.Ordinal);
             int copy = session.IndexOf("RewatchReturnPoint.Prepare(", StringComparison.Ordinal);
             Assert.InRange(preparing, 0, copy);
@@ -160,6 +211,61 @@ namespace Parsek.Tests
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(path, text);
             return path;
+        }
+
+        [Fact]
+        public void AFailedRecovery_KeepsTheRaceFrozen_UntilALaterStartPutsTheSaveBack()
+        {
+            string root = Path.Combine(tempDir, "Rewatch");
+            string save = Path.Combine(tempDir, "save");
+            string point = Path.Combine(root, "save");
+            Write(save, "persistent.sfs", "GAME { }");
+            string standing = Write(save, "Parsek/Race/own/standing.cfg", "seq = 7");
+            RaceFreeze.InstallReturnPoint(() => RewatchReturnPoint.WillBePutBack(root, "save", save));
+            EnterRace(inert: false);
+            Assert.Equal("none", Ask());
+
+            // Start A dies in the visit. In start B a folder stands where a file has to go back.
+            var marker = new RewatchMarker { SaveFolder = "save", ProcessSessionId = "A", StartedUtcTicks = DateTime.UtcNow.Ticks };
+            Assert.Null(RewatchReturnPoint.Prepare(save, point, marker, () => "persistent"));
+            string blocked = Path.Combine(save, "persistent.sfs");
+            File.Delete(blocked);
+            Directory.CreateDirectory(blocked);
+            Assert.Equal(0, RewatchRecoveryAddon.RunRecovery(root, "B", false, f => save));
+            Assert.Equal(RewatchMarkerPhase.Restoring, RewatchReturnPoint.ReadMarker(point).Phase);
+            RaceFreeze.ForgetReturnPoint();
+            Assert.Equal("return-point", Ask());
+
+            // What the freeze is for: start C puts the old file back over a write of start B.
+            File.WriteAllText(standing, "seq = 8");
+            Directory.Delete(blocked, true);
+            Assert.Equal(1, RewatchRecoveryAddon.RunRecovery(root, "C", false, f => save));
+            Assert.Equal("seq = 7", File.ReadAllText(standing));
+            RaceFreeze.ForgetReturnPoint();
+            Assert.Equal("none", Ask());
+        }
+
+        [Theory]
+        [InlineData("Copying", false, false)]
+        [InlineData("Ready", false, true)]
+        [InlineData("Restoring", false, true)]
+        [InlineData("Restored", false, false)]
+        [InlineData("Skipped", false, false)]
+        [InlineData("ANewerPhase", false, false)]
+        // Given up, with only the note in the save folder to say so.
+        [InlineData("Ready", true, false)]
+        public void OnlyAReturnPointALaterStartPutsBack_Freezes(string phase, bool skipNote, bool expected)
+        {
+            string save = Path.Combine(tempDir, "save");
+            string point = Path.Combine(tempDir, "Rewatch", "save");
+            var marker = new RewatchMarker { SaveFolder = "save", ProcessSessionId = "A", StartedUtcTicks = 5, Phase = RewatchMarkerPhase.Ready };
+            RewatchReturnPoint.WriteMarker(point, marker);
+            string file = Path.Combine(point, RewatchReturnPoint.MarkerFileName);
+            File.WriteAllText(file, File.ReadAllText(file).Replace("phase = Ready", "phase = " + phase));
+            if (skipNote)
+                Write(save, "Parsek/" + Path.GetFileName(RewatchReturnPoint.SkipNotePath(save, 5)), "x");
+            Assert.Equal(expected, RewatchReturnPoint.WillBePutBack(Path.Combine(tempDir, "Rewatch"), "save", save));
+            Assert.False(RewatchReturnPoint.WillBePutBack(Path.Combine(tempDir, "Rewatch"), "other", save));
         }
 
         [Fact]

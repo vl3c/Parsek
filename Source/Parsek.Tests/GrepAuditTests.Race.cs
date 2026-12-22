@@ -1903,14 +1903,14 @@ namespace Parsek.Tests
 
         /// <summary>A write of a file: a write member of a race folder port through any receiver
         /// (<c>IRaceFolder</c>, the shared folder's), <c>FileIOUtils</c>, and the raw System.IO
-        /// writers. A node's own <c>.Save(</c> is not on it (the scenario's children save into
-        /// memory), so a race file is written through <c>FileIOUtils</c>, never by
+        /// writers; a stream opened with <c>FileAccess.Read</c> is a read. A node's own
+        /// <c>.Save(</c> is not on it (the scenario's children save into memory), so a race file is written through <c>FileIOUtils</c>, never by
         /// <c>ConfigNode.Save(path)</c>.</summary>
         private static readonly Regex RaceFileWrite = new Regex(
             @"\.\s*@?(?:SafeWrite\w*|SafeMove|Move|Delete|CreateDirectory)\s*\("
             + @"|(?<![A-Za-z0-9_])FileIOUtils\s*\.\s*[A-Za-z_]\w*"
             + @"|(?<![A-Za-z0-9_])File\s*\.\s*(?:Write|Append|Create|Copy|Replace|Open)\w*\s*\("
-            + @"|(?<![A-Za-z0-9_])new\s+(?:[A-Za-z_.]*\.)?(?:StreamWriter|FileStream|BinaryWriter)\s*\(",
+            + @"|(?<![A-Za-z0-9_])new\s+(?:[A-Za-z_.]*\.)?(?:StreamWriter|BinaryWriter|FileStream(?!\s*\([^()]*FileAccess\s*\.\s*Read\s*[,)]))\s*\(",
             RegexOptions.CultureInvariant);
 
         /// <summary>The ask: a call whose answer is used. The host's bare statement, which only logs
@@ -1972,6 +1972,9 @@ namespace Parsek.Tests
         [InlineData("System.IO.File.WriteAllText(p, t);", 1)]
         [InlineData("File.Open(p, FileMode.Create); Directory.CreateDirectory(p);", 2)]
         [InlineData("using (var w = new System.IO.StreamWriter(p)) { }", 1)]
+        [InlineData("using (var s = new FileStream(p, FileMode.Open, FileAccess.ReadWrite, FileShare.Read)) { }", 1)]
+        [InlineData("using (var s = new FileStream(p, FileMode.Create)) { } int a = (int)FileAccess.Read;", 1)]
+        [InlineData("using (var s = new FileStream(p, FileMode.Open, FileAccess.Read,\n FileShare.ReadWrite | FileShare.Delete)) { }", 0)]
         [InlineData("port.SafeWrite(a, b); RaceFreeze.WritesAllowed(out _);", 1)]
         [InlineData("port.SafeWrite(a, b); string s = \"!RaceFreeze.WritesAllowed(\"; // !RaceFreeze.WritesAllowed(", 1)]
         [InlineData("if (!RaceFreeze.WritesAllowed(out r)) return; port.SafeWrite(a, b);", 0)]
