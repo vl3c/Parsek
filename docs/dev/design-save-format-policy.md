@@ -180,8 +180,8 @@ data a crash or another program damaged, so a load never saves a half-read store
   restores against the committed original. A missing trajectory sidecar still loads empty.
   A recording of a flight in progress (an active or pending tree) whose file cannot be read is
   kept in its tree with the epoch and hashes its save named and is not written over: once
-  something is recorded into it, its write first reads the named bytes again and keeps them under
-  the new data. The next save names the same files and a later load reads them (todo
+  something is recorded into it, its write first reads the named bytes again and keeps them, cut
+  where the new data starts, under the new data. The next save names the same files and a later load reads them (todo
   LOAD-UNREADABLE-FILE-DROPS-RECORDING); the tree's root still drops the whole flight. A save
   writes an active or pending tree even when one of its recordings' files cannot be written,
   naming that recording by its last good files (todo SAVE-LOCKED-FILE-DROPS-FLIGHT).
