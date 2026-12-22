@@ -382,6 +382,11 @@ Timing
 - T3 Inter-body routes starting in a parking orbit: the re-aim path (`BuildLaunchSideKeepOneCuts`,
   arrival hold) must not assume a launch member. If the unit cannot be built for a choice, the
   preview refuses it (dry-build the loop unit in `Preview` for non-Default choices only).
+  BUILT 2026-12-21 (`Logistics/RouteTrimService.LoopProbe.cs`): the unit of a parking-orbit
+  start does build (re-aimed, or on the flat interval when the transfer cannot be, as the
+  untrimmed route does), so it stays offered. Refused, `trim-loop-not-buildable`: a loop with no
+  member, and a loop that ends before a stop's dock (the builder accepts an end up to 1 s short,
+  `RouteLoopClock.IsDockUTInSpan` does not, so that stop would never be delivered to).
 - T4 Cadence: N x TransitDuration of the trimmed span; the stepper only lengthens.
 - T5 Mining time, pauses and hops are inside the loop (R3). No waiting cuts in this build.
 - T6 A window straddling an optimizer cut: stays whole on the half holding its StartUT (step A).

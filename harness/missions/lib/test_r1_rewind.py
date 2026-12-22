@@ -582,11 +582,11 @@ class R1SeamPhaseTests(unittest.TestCase):
 
     def test_a_percent_encoded_reason_is_decoded_in_the_giveup(self):
         st = drive_to_rewind()
-        encoded = "refly-gate%20Rewind%20point%20is%20marked%20corrupted"
+        encoded = "refly-gate%20The%20save%20for%20this%20separation%20is%20damaged."
         out, _ = mlib.r1_decide(
             st, seam(mlib.R1_TAG_REWIND, result="ERROR",
                      payload=(("msg", encoded),), ut=913.0))
-        self.assertIn("refly-gate Rewind point is marked corrupted", out.flake_reason)
+        self.assertIn("refly-gate The save for this separation is damaged.", out.flake_reason)
 
     def test_a_reasonless_rejection_admits_it_rather_than_guessing(self):
         st = drive_to_rewind()
@@ -1112,8 +1112,8 @@ class R1SeamValueDecodeTests(unittest.TestCase):
 
     def test_decodes_percent_escapes(self):
         self.assertEqual(
-            mlib.decode_seam_value("refly-gate%20Rewind%20point%20is%20marked%20corrupted"),
-            "refly-gate Rewind point is marked corrupted")
+            mlib.decode_seam_value("refly-gate%20The%20save%20for%20this%20separation%20is%20damaged."),
+            "refly-gate The save for this separation is damaged.")
 
     def test_literal_values_pass_through(self):
         self.assertEqual(mlib.decode_seam_value("recording-active"), "recording-active")

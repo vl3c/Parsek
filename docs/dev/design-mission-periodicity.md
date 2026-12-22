@@ -1041,7 +1041,7 @@ implementation plan that consumes this design.
 `P` is set by which bodies and frames the LOOPED replay actually depends on, and
 that depends on the mission CONFIGURATION - which composition intervals are checked
 (`Mission.ExcludedIntervalKeys`). So `P` is derived from the trimmed member set
-(`MissionLoopUnitBuilder.ComputeTrimmedMemberWindows`, the same source of truth the
+(`MissionMemberWindows.ComputeTrimmedMemberWindows`, the same source of truth the
 span + cadence already use), NOT from the full recorded tree. All periods are read
 from the live universe at build time (never hardcoded - planet packs like RSS change
 them).

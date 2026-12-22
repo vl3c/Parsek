@@ -152,7 +152,11 @@ Open:
 - `ROUTE-VISIT-ORIGIN-REDOCK-SPAN`: a depot origin docked to twice before leaving builds no route
   (`origin-span-mismatch`); filed with #3296. Its lane needs a fixture whose transport docks twice
   at its depot origin (none committed).
-- `ROUTE-VISIT-EARLY-DOCK-RENDER`: a skipped dock before the first stop, or on a one-stop route, may not render like a middle stop; filed with #3296.
+- ~~`ROUTE-VISIT-EARLY-DOCK-RENDER`~~: fixed 2026-12-21, the second docked stretch kept 2026-12-22.
+- `ROUTE-REDOCK-STATION-LEG-DRAWN`: the station's leg between two docks at it is drawn over the real
+  station when the station is the dominant vessel.
+- `ROUTE-TRIM-REDOCK-STATION-LINE-CUT`: a trimmed start still loses the second docked stretch there.
+- `ROUTE-LAST-LEG-CUT-BY-NEAREST-UNDOCK`: a last leg shorter than the docked stay after it may be cut.
 - ~~`REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`~~: fixed 2026-12-19 on branch
   `claude/reaim-turn-provider-1797695123` (the re-aim resolver builds an undrawn window's answer on
   demand); the warp catch-up's descent-trigger refusal is lifted there.

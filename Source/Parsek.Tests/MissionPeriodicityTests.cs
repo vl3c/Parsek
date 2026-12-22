@@ -3699,7 +3699,7 @@ namespace Parsek.Tests
 
             ConstraintExtraction viaBuilder = MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
                 view, compRoots, committed, excluded, StockFake());
-            var windows = MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+            var windows = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, compRoots, committed, excluded, null, out _, out _);
             ConstraintExtraction direct = MissionPeriodicity.ExtractConstraints(
                 view, windows, committed, StockFake());

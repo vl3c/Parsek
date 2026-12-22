@@ -1716,6 +1716,7 @@ namespace Parsek.Display
             private IReadOnlyList<Recording> mapLineHideCommitted;
             private GhostPlaybackLogic.LoopUnitSet mapLineHideLoopUnits;
             private double mapLineHideUT;
+            private readonly HashSet<string> mapLineLoopingChainIds = new HashSet<string>(StringComparer.Ordinal);
             private readonly Dictionary<string, MapLineGhostHideReason> mapLineHideLogged =
                 new Dictionary<string, MapLineGhostHideReason>(StringComparer.Ordinal);
             // The first walk frame of a scene collects its answers into one summary line instead of
@@ -1761,6 +1762,13 @@ namespace Parsek.Display
             // The line-run line's (LogLineRun) composed rate-limit key per recording id.
             private readonly Dictionary<string, string> lineRunLogKeys =
                 new Dictionary<string, string>(StringComparer.Ordinal);
+            // The not-started line's (LogRunNotStarted) composed rate-limit key per recording id.
+            private readonly Dictionary<string, string> notStartedLogKeys =
+                new Dictionary<string, string>(StringComparer.Ordinal);
+            // Every chain's data start, taken at most once per walk, by the first recording that asks.
+            private readonly Dictionary<string, ChainDataStart> chainDataStarts =
+                new Dictionary<string, ChainDataStart>(StringComparer.Ordinal);
+            private bool chainDataStartsTaken;
             // The Leg clipped: line's composed rate-limit key per recording id (the Render run:
             // pattern above), so a steady clip allocates nothing.
             private readonly Dictionary<string, string> legClipLogKeys =
@@ -2088,6 +2096,8 @@ namespace Parsek.Display
                 // MAP-FORWARD-LINE-OF-LIVE-VESSEL: recordings whose ghost the player cannot see now
                 // (historical, its vessel live on the predicted tail, external-vessel suppressed).
                 int frameSkippedGhostHidden = 0;
+                int frameSkippedNotStarted = 0;
+                chainDataStartsTaken = false;
                 BeginMapLineHideFrame(committed, loopUnits, currentUT);
                 loopTurnBackCache.BeginFrame();
                 for (int recordingIndex = 0; recordingIndex < committed.Count; recordingIndex++)
@@ -2197,6 +2207,28 @@ namespace Parsek.Display
                         else
                             frameSkippedHidden++;
                         continue;
+                    }
+
+                    // A run the head has not reached draws nothing: every leg and the forward pass
+                    // below end at the same test. Once its legs are built, neither its content hash
+                    // nor its run is worked out again until it starts (todo
+                    // PER-FRAME-COSTS-2026-12-22). A loop's member keeps the whole path: its legs
+                    // may gate on another head.
+                    if (!hasSecondaryHead && polylineCache.ContainsKey(rec.RecordingId)
+                        && (loopUnits == null || !loopUnits.IsMember(recordingIndex)))
+                    {
+                        if (!chainDataStartsTaken)
+                        {
+                            CollectChainDataStarts(committed, chainDataStarts);
+                            chainDataStartsTaken = true;
+                        }
+                        if (IsRunNotStarted(rec, headUT, chainDataStarts, out ChainDataStart notStarted))
+                        {
+                            frameSkippedNotStarted++;
+                            LogRunNotStarted(rec.RecordingId,
+                                GhostMapPresence.GetGhostVesselPidForRecording(recordingIndex), headUT, notStarted);
+                            continue;
+                        }
                     }
 
                     RefreshForRecording(rec, surface, liveGapSampler);
@@ -2673,13 +2705,13 @@ namespace Parsek.Display
 
                 ParsekLog.VerboseRateLimited(DriverTag, "polyline.frame.summary",
                     string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Polyline frame: scene={0} drawn={1} warp={10:F0}x suppressed={2} hidden={3} staticSkip={4} noLegs={5} noBody={6} headUtGated={7} deactivated={8} cached={9} fwdLegs={11} fwdArcs={12} fwdGapHold={13} fwdCached={14} ghostHidden={15}",
+                        "Polyline frame: scene={0} drawn={1} warp={10:F0}x suppressed={2} hidden={3} staticSkip={4} noLegs={5} noBody={6} headUtGated={7} deactivated={8} cached={9} fwdLegs={11} fwdArcs={12} fwdGapHold={13} fwdCached={14} ghostHidden={15} notStarted={16}",
                         scene, frameDrawn, frameSkippedSuppressed, frameSkippedHidden,
                         frameSkippedStatic, frameSkippedNoLegs, frameSkippedNoBody,
                         frameLegsHeadUtGated, frameDeactivated, polylineCache.Count,
                         TimeWarp.CurrentRate,
                         frameForwardLegs, frameForwardArcs, frameForwardSkippedGapHold,
-                        forwardArcCache.Count, frameSkippedGhostHidden),
+                        forwardArcCache.Count, frameSkippedGhostHidden, frameSkippedNotStarted),
                     5.0);
 
                 // DOUBLE-DRAW PIN (Bug 3): the 5 s rate-limited summary hides transient drawn>=2 frames
@@ -3566,6 +3598,7 @@ namespace Parsek.Display
                 mapLineHideCommitted = committed;
                 mapLineHideLoopUnits = loopUnits;
                 mapLineHideUT = currentUT;
+                GhostPlaybackLogic.CollectLoopingChainIds(committed, mapLineLoopingChainIds);
             }
 
             /// <summary>
@@ -3599,7 +3632,8 @@ namespace Parsek.Display
                     return mapLineHideByIndex[index];
                 MapLineGhostHideReason reason =
                     GhostMapPresence.ResolveMapLineGhostHideReasonNow(
-                        rec, index, mapLineHideCommitted, mapLineHideLoopUnits, mapLineHideUT);
+                        rec, index, mapLineHideCommitted, mapLineHideLoopUnits, mapLineHideUT,
+                        mapLineLoopingChainIds);
                 mapLineHideByIndex[index] = reason;
                 mapLineHideResolved[index] = true;
                 LogMapLineHideChange(rec, reason);
@@ -3846,13 +3880,10 @@ namespace Parsek.Display
                 // paths, before the group lookup (design-map-lines-by-section.md 3.1).
                 if (window.Reason == ForwardRenderWindow.ForwardStopReason.BeforeDataStart)
                 {
-                    ParsekLog.VerboseRateLimited(DriverTag, "fwd-notstarted." + rec.RecordingId,
-                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                            "Forward pass skipped (recording not started): rec={0} pid={1} headUT={2:F1} " +
-                            "dataStart={3:F1} members={4}",
-                            rec.RecordingId, ghostPid, headUT, chainDataStartUT,
-                            chainRunMemberScratch.Count),
-                        5.0);
+                    LogRunNotStarted(rec.RecordingId, ghostPid, headUT, new ChainDataStart
+                    {
+                        StartUT = chainDataStartUT, Members = chainRunMemberScratch.Count,
+                    });
                     return;
                 }
 
@@ -4489,6 +4520,29 @@ namespace Parsek.Display
                 => ParsekLog.VerboseRateLimitedComposed(DriverTag, CurrentArcOnHiddenLineKey,
                     new CurrentArcLogState { Scene = scene, Shown = shown, LeftToStock = leftToStock },
                     CurrentArcOnHiddenLineFormatter, 5.0);
+
+            private struct NotStartedLogState
+            {
+                public string RecordingId;
+                public uint GhostPid;
+                public double HeadUT;
+                public ChainDataStart Run;
+            }
+
+            private static readonly Func<NotStartedLogState, string> NotStartedFormatter = st => string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                "Forward pass skipped (recording not started): rec={0} pid={1} headUT={2:F1} dataStart={3:F1} members={4}",
+                st.RecordingId, st.GhostPid, st.HeadUT, st.Run.StartUT, st.Run.Members);
+
+            /// <summary>The run draws nothing because the head has not reached its data. Asked every
+            /// frame for every recording ahead of the clock, so built only when it prints.</summary>
+            private void LogRunNotStarted(string recordingId, uint ghostPid, double headUT, ChainDataStart run)
+                => ParsekLog.VerboseRateLimitedComposed(DriverTag,
+                    CachedKey(notStartedLogKeys, "fwd-notstarted.", recordingId),
+                    new NotStartedLogState
+                    {
+                        RecordingId = recordingId, GhostPid = ghostPid, HeadUT = headUT, Run = run,
+                    }, NotStartedFormatter, 5.0);
 
             private struct LineRunLogState
             {

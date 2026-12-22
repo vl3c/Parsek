@@ -7,8 +7,42 @@ namespace Parsek
     internal partial class WatchModeController
     {
         internal static Func<float> RealtimeNow = GetRealtimeSafe;
+        internal static Func<float> UnpausedFrameSecondsNow = GetUnpausedFrameSecondsSafe;
         internal static Func<double> CurrentUTNow = GetCurrentUTSafe;
         internal static Func<float> CurrentWarpRateNow = GetCurrentWarpRateSafe;
+
+        /// <summary>
+        /// Pure: a control lock a watch still counts on is gone from KSP's lock list. Stock
+        /// empties the whole list when docking mode is picked on the map.
+        /// </summary>
+        internal static bool ShouldReassertControlLock(bool watchHoldsIt, bool inLockList)
+            => watchHoldsIt && !inLockList;
+
+        // Called each frame of a watch, past the exits: the lock set at entry and at a transfer
+        // is put back when something else emptied KSP's lock list.
+        internal static void ReassertWatchModeControlLock()
+        {
+            try
+            {
+                if (!ShouldReassertControlLock(true, InputLockManager.lockStack.ContainsKey(WatchModeLockId)))
+                    return;
+                InputLockManager.SetControlLock(WatchModeLockMask, WatchModeLockId);
+                ParsekLog.InfoRateLimited("CameraFollow", "watch-lock-reasserted",
+                    $"InputLockManager control lock \"{WatchModeLockId}\" was cleared by something else during the watch: set again");
+            }
+            catch (System.Security.SecurityException)
+            {
+                // Unit-test host does not provide the real KSP input manager.
+            }
+            catch (MethodAccessException)
+            {
+                // Same fallback for non-Unity unit-test environments.
+            }
+            catch (MissingMethodException)
+            {
+                // Same fallback for non-Unity unit-test environments.
+            }
+        }
 
         private static void RemoveWatchModeControlLockSafe()
         {
@@ -172,6 +206,42 @@ namespace Parsek
             try
             {
                 return ReadUnityTimeCore();
+            }
+            catch (System.Security.SecurityException)
+            {
+                return 0f;
+            }
+            catch (MethodAccessException)
+            {
+                return 0f;
+            }
+            catch (MissingMethodException)
+            {
+                return 0f;
+            }
+        }
+
+        /// <summary>
+        /// Pure: the real seconds one frame adds to a wait the player watches. Unity's scaled clock runs
+        /// at the physics warp rate, so the unscaled frame is read; none in the pause menu (time scale 0);
+        /// and at most a second, so a game that stood still in the background does not run the wait out.
+        /// </summary>
+        internal static float UnpausedFrameSeconds(float timeScale, float unscaledFrameSeconds)
+        {
+            return timeScale > 0f ? Math.Min(unscaledFrameSeconds, 1f) : 0f;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float ReadUnpausedFrameSecondsCore()
+        {
+            return UnpausedFrameSeconds(Time.timeScale, Time.unscaledDeltaTime);
+        }
+
+        private static float GetUnpausedFrameSecondsSafe()
+        {
+            try
+            {
+                return ReadUnpausedFrameSecondsCore();
             }
             catch (System.Security.SecurityException)
             {

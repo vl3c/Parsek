@@ -183,7 +183,7 @@ namespace Parsek.Tests
                 l.Contains("[WARN]") &&
                 l.Contains("[Rewind]") &&
                 l.Contains("precondition failed after dialog confirm") &&
-                l.Contains("corrupted") &&
+                l.Contains("The save for this separation is damaged") &&
                 l.Contains(rp.RewindPointId));
         }
 

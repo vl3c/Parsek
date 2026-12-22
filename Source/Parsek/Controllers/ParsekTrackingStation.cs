@@ -59,9 +59,17 @@ namespace Parsek
         private readonly GhostMarkerPopup ghostPopup =
             new GhostMarkerPopup(Tag, "Tracking Station ghost popup");
         private string currentGhostPopupKey;
+        internal const string GhostPopupDialogName = "ParsekTrackingStationGhostMenu";
         private MapObject atmosphericFocusTarget;
         private string atmosphericFocusRecordingId;
         private int atmosphericFocusCachedIndex = -1;
+        // The marker the camera follows (its draw key, cycle included) and where it was last drawn,
+        // held relative to the body whose space it is in: world and scaled origins move between frames.
+        private string atmosphericFocusMarkerKey;
+        private bool atmosphericFocusOnLiveClock;
+        private int atmosphericFocusDrawnFrame = int.MinValue;
+        private CelestialBody atmosphericFocusBody;
+        private Vector3d atmosphericFocusBodyOffset;
         // DisplayNames.Version the focus target's name was built against (vessel names design 7.11).
         private int atmosphericFocusNameVersion = int.MinValue;
         private int ghostActionCacheFrame = -1;
@@ -85,6 +93,8 @@ namespace Parsek
         private readonly GhostMapPlacementResolver placementResolver =
             new GhostMapPlacementResolver(Tag, "TS marker", "ts-marker-", null);
 
+        private readonly HashSet<string> markerLoopingChainIds =
+            new HashSet<string>(System.StringComparer.Ordinal);
         // Loop turn-back bodies per committed index (todo LOOP-BODY-FIXED-PHASE-MISMATCH).
         private readonly LoopTurnBackBodiesCache markerLoopTurnBackCache =
             new LoopTurnBackBodiesCache();
@@ -797,6 +807,7 @@ namespace Parsek
             // Update, never rebuilt here). Empty => the substitution below is inert.
             var loopUnits = cachedLoopUnits;
             markerLoopTurnBackCache.BeginFrame();
+            GhostPlaybackLogic.CollectLoopingChainIds(committed, markerLoopingChainIds);
 
             bool traceOn = MapRenderTrace.IsEnabled;
             for (int i = 0; i < committed.Count; i++)
@@ -945,7 +956,7 @@ namespace Parsek
                 }
 
                 MapLineGhostHideReason ghostHide = GhostMapPresence.ResolveMapLineGhostHideReasonNow(
-                    rec, i, committed, loopUnits, currentUT);
+                    rec, i, committed, loopUnits, currentUT, markerLoopingChainIds);
                 AtmosphericMarkerSkipReason skipReason =
                     ClassifyAtmosphericMarkerSkip(rec, i, effUT, suppressed, ghostHide);
                 if (skipReason != AtmosphericMarkerSkipReason.None)
@@ -1067,13 +1078,18 @@ namespace Parsek
                 Color markerColor = MapMarkerRenderer.GetColorForType(vtype);
                 int recordingIndex = i;
                 Recording markerRecording = rec;
+                Vector3d drawnPos = worldPos;
+                bool onLiveClock = IsMarkerOnLiveClock(effUT, currentUT);
                 MapMarkerRenderer.DrawMarker(
-                    worldPos,
+                    drawnPos,
                     rec.RecordingId,
                     rec.VesselName ?? "(unknown)",
                     markerColor,
                     vtype,
-                    context => OnAtmosphericMarkerClicked(recordingIndex, markerRecording, context));
+                    context => OnAtmosphericMarkerClicked(
+                        recordingIndex, markerRecording, markerRecording.RecordingId,
+                        drawnPos, onLiveClock, context));
+                FollowDrawnMarker(rec.RecordingId, drawnPos);
                 summary.Drawn++;
 
                 // Tracer: the atmospheric (non-proto) marker drew.
@@ -1394,6 +1410,9 @@ namespace Parsek
         private bool OnAtmosphericMarkerClicked(
             int recordingIndex,
             Recording recording,
+            string markerKey,
+            Vector3d drawnPos,
+            bool onLiveClock,
             MapMarkerRenderer.MarkerClickContext context)
         {
             if (recording == null)
@@ -1405,7 +1424,8 @@ namespace Parsek
                 "atmospheric marker");
             LockStockActionsForAtmosphericGhostSelection("atmospheric marker");
             if (GhostTrackingStationSelection.HasSelectedGhost)
-                FocusSelectedGhost(GhostTrackingStationSelection.SelectedGhost);
+                FocusSelectedGhost(
+                    GhostTrackingStationSelection.SelectedGhost, markerKey, drawnPos, onLiveClock);
             ParsekLog.Info(Tag,
                 string.Format(
                     CultureInfo.InvariantCulture,
@@ -1507,7 +1527,10 @@ namespace Parsek
                 label,
                 markerColor,
                 vtype,
-                context => OnAtmosphericMarkerClicked(recordingIndexForClick, markerRecording, context));
+                context => OnAtmosphericMarkerClicked(
+                    recordingIndexForClick, markerRecording, markerKey,
+                    onLinePos, false, context));
+            FollowDrawnMarker(markerKey, onLinePos);
 
             // GAP-1: per-INSTANCE marker-decision line, keyed by the SAME per-instance markerKey
             // (recId#cycle) the EmitMarker call below uses - NOT the bare recordingId. The overlap path
@@ -1617,6 +1640,13 @@ namespace Parsek
                 return;
             }
 
+            if (WasGhostPopupClosedByStock(currentGhostPopupKey, ghostPopup.IsOpen))
+            {
+                ParsekLog.Info(Tag, "Tracking Station ghost popup closed with Esc: selection cleared");
+                DismissCurrentGhostPopup("closed-by-escape", clearSelection: true);
+                return;
+            }
+
             TrackingStationGhostSelectionInfo selection = GhostTrackingStationSelection.SelectedGhost;
             if (GhostTrackingStationSelection.TryResolveRecording(
                     selection,
@@ -1645,6 +1675,13 @@ namespace Parsek
 
             CheckGhostPopupOutsideClick();
         }
+
+        /// <summary>
+        /// Pure: the popup this window opened is gone and nothing here closed it (every close of
+        /// ours clears the key first), so stock closed it: the player pressed Esc.
+        /// </summary>
+        internal static bool WasGhostPopupClosedByStock(string openPopupKey, bool popupOpen)
+            => openPopupKey != null && !popupOpen;
 
         internal static bool ShouldOpenSelectedGhostPopup(TrackingStationGhostSelectionInfo selection)
         {
@@ -1742,7 +1779,7 @@ namespace Parsek
 
             ghostPopup.Show(
                 new MultiOptionDialog(
-                    "ParsekTrackingStationGhostMenu",
+                    GhostPopupDialogName,
                     BuildGhostPopupText(selection, currentUT),
                     "Ghost",
                     HighLogic.UISkin,
@@ -1857,7 +1894,11 @@ namespace Parsek
                 : "endpoint reached";
         }
 
-        private void FocusSelectedGhost(TrackingStationGhostSelectionInfo selection)
+        private void FocusSelectedGhost(
+            TrackingStationGhostSelectionInfo selection,
+            string markerKey,
+            Vector3d drawnPos,
+            bool onLiveClock)
         {
             Vessel vessel = FindGhostVessel(selection.GhostPid);
             if (vessel != null && PlanetariumCamera.fetch != null && vessel.mapObject != null)
@@ -1873,7 +1914,7 @@ namespace Parsek
                 return;
             }
 
-            if (TryFocusAtmosphericGhost(selection, Planetarium.GetUniversalTime()))
+            if (TryFocusAtmosphericGhost(selection, markerKey, drawnPos, onLiveClock))
                 return;
 
             ParsekLog.Warn(Tag,
@@ -1887,35 +1928,21 @@ namespace Parsek
                     vessel != null && vessel.mapObject != null));
         }
 
+        /// <summary>
+        /// Points the camera at the clicked plain marker. <paramref name="drawnPos"/> is where the
+        /// marker was drawn: a replayed flight's marker is drawn at its replay time, so asking the
+        /// recording for its place at the live time finds nothing outside the original flight.
+        /// </summary>
         private bool TryFocusAtmosphericGhost(
             TrackingStationGhostSelectionInfo selection,
-            double currentUT)
+            string markerKey,
+            Vector3d drawnPos,
+            bool onLiveClock)
         {
             if (PlanetariumCamera.fetch == null || !selection.HasRecording)
                 return false;
 
-            int cached = atmosphericFocusRecordingId == selection.RecordingId
-                ? atmosphericFocusCachedIndex
-                : -1;
-            if (!TryResolveSelectionWorldPosition(
-                    selection,
-                    currentUT,
-                    ref cached,
-                    out Vector3d worldPos,
-                    out CelestialBody body,
-                    out _,
-                    out string reason))
-            {
-                ParsekLog.Warn(Tag,
-                    string.Format(
-                        CultureInfo.InvariantCulture,
-                        "Focus atmospheric Tracking Station ghost failed: recId={0} reason={1}",
-                        selection.RecordingId ?? "(none)",
-                        reason ?? "(none)"));
-                return false;
-            }
-
-            atmosphericFocusCachedIndex = cached;
+            CelestialBody body = FlightGlobals.getMainBody(drawnPos);
             if (atmosphericFocusTarget == null
                 || atmosphericFocusRecordingId != selection.RecordingId)
             {
@@ -1930,16 +1957,65 @@ namespace Parsek
                 atmosphericFocusNameVersion = DisplayNames.Version;
             }
 
-            UpdateAtmosphericFocusTransform(atmosphericFocusTarget, worldPos);
+            atmosphericFocusCachedIndex = -1;
+            atmosphericFocusMarkerKey = markerKey;
+            atmosphericFocusOnLiveClock = onLiveClock;
+            HoldAtmosphericFocusAt(body, drawnPos);
+            UpdateAtmosphericFocusTransform(atmosphericFocusTarget, drawnPos);
             PlanetariumCamera.fetch.SetTarget(atmosphericFocusTarget);
             ParsekLog.Info(Tag,
                 string.Format(
                     CultureInfo.InvariantCulture,
-                    "Focused atmospheric Tracking Station ghost '{0}' recId={1} ut={2:F1}",
+                    "Focused atmospheric Tracking Station ghost '{0}' recId={1} marker={2} body={3} liveClock={4}",
                     selection.VesselName ?? "(ghost)",
                     selection.RecordingId ?? "(none)",
-                    currentUT));
+                    markerKey ?? "(none)",
+                    body != null ? body.bodyName : "(none)",
+                    onLiveClock));
             return true;
+        }
+
+        /// <summary>Where the camera target of a clicked plain marker takes its position from.</summary>
+        internal enum MarkerFocusSource
+        {
+            /// <summary>The marker drew this or the last frame: follow its drawn position.</summary>
+            DrawnMarker,
+            /// <summary>Not drawn, and the marker runs on the live clock: ask the recording at the live time.</summary>
+            RecordingAtLiveTime,
+            /// <summary>Not drawn, and the marker is a replay: stay where it was last drawn.</summary>
+            HoldLastDrawn
+        }
+
+        internal static MarkerFocusSource DecideMarkerFocusSource(
+            int currentFrame, int lastDrawnFrame, bool onLiveClock)
+        {
+            if (lastDrawnFrame >= currentFrame - 1)
+                return MarkerFocusSource.DrawnMarker;
+            return onLiveClock ? MarkerFocusSource.RecordingAtLiveTime : MarkerFocusSource.HoldLastDrawn;
+        }
+
+        /// <summary>True when a marker is drawn at the live time, false when it replays another one.</summary>
+        internal static bool IsMarkerOnLiveClock(double sampleUT, double currentUT)
+        {
+            return System.Math.Abs(sampleUT - currentUT) < 1e-3;
+        }
+
+        private void HoldAtmosphericFocusAt(CelestialBody body, Vector3d worldPos)
+        {
+            atmosphericFocusBody = body;
+            atmosphericFocusBodyOffset = body != null ? worldPos - body.position : worldPos;
+            atmosphericFocusDrawnFrame = Time.frameCount;
+        }
+
+        /// <summary>Keeps the camera target on the followed marker as that marker draws.</summary>
+        private void FollowDrawnMarker(string markerKey, Vector3d drawnPos)
+        {
+            if (atmosphericFocusTarget == null
+                || string.IsNullOrEmpty(markerKey)
+                || !string.Equals(markerKey, atmosphericFocusMarkerKey, System.StringComparison.Ordinal))
+                return;
+
+            HoldAtmosphericFocusAt(FlightGlobals.getMainBody(drawnPos), drawnPos);
         }
 
         private void UpdateAtmosphericFocusTarget()
@@ -1989,8 +2065,12 @@ namespace Parsek
                 return;
             }
 
+            MarkerFocusSource focusSource = DecideMarkerFocusSource(
+                Time.frameCount, atmosphericFocusDrawnFrame, atmosphericFocusOnLiveClock);
             int cached = atmosphericFocusCachedIndex;
-            if (TryResolveRecordingWorldPosition(
+            string reason = "marker-not-drawn";
+            if (focusSource == MarkerFocusSource.RecordingAtLiveTime
+                && TryResolveRecordingWorldPosition(
                     recording,
                     -1,
                     Planetarium.GetUniversalTime(),
@@ -1998,55 +2078,29 @@ namespace Parsek
                     out Vector3d worldPos,
                     out _,
                     out _,
-                    out string reason))
+                    out reason))
             {
                 atmosphericFocusCachedIndex = cached;
                 UpdateAtmosphericFocusTransform(atmosphericFocusTarget, worldPos);
                 return;
             }
 
+            UpdateAtmosphericFocusTransform(
+                atmosphericFocusTarget,
+                atmosphericFocusBody != null
+                    ? atmosphericFocusBody.position + atmosphericFocusBodyOffset
+                    : atmosphericFocusBodyOffset);
+            if (focusSource == MarkerFocusSource.DrawnMarker)
+                return;
+
             ParsekLog.VerboseRateLimited(Tag,
                 "atmospheric-focus-update-failed|" + atmosphericFocusRecordingId,
                 string.Format(
                     CultureInfo.InvariantCulture,
-                    "Atmospheric focus target update failed: recId={0} reason={1}",
+                    "Atmospheric focus target holds its last drawn place: recId={0} reason={1}",
                     atmosphericFocusRecordingId,
                     reason ?? "(none)"),
                 5.0);
-        }
-
-        private bool TryResolveSelectionWorldPosition(
-            TrackingStationGhostSelectionInfo selection,
-            double currentUT,
-            ref int cachedIndex,
-            out Vector3d worldPos,
-            out CelestialBody body,
-            out TrajectoryPoint sampledPoint,
-            out string reason)
-        {
-            worldPos = default(Vector3d);
-            body = null;
-            sampledPoint = default(TrajectoryPoint);
-            reason = null;
-
-            if (!GhostTrackingStationSelection.TryResolveRecording(
-                    selection,
-                    out Recording recording,
-                    out _))
-            {
-                reason = "recording-missing";
-                return false;
-            }
-
-            return TryResolveRecordingWorldPosition(
-                recording,
-                -1,
-                currentUT,
-                ref cachedIndex,
-                out worldPos,
-                out body,
-                out sampledPoint,
-                out reason);
         }
 
         /// <summary>
@@ -2121,6 +2175,9 @@ namespace Parsek
             atmosphericFocusTarget = null;
             atmosphericFocusRecordingId = null;
             atmosphericFocusCachedIndex = -1;
+            atmosphericFocusMarkerKey = null;
+            atmosphericFocusBody = null;
+            atmosphericFocusDrawnFrame = int.MinValue;
 
             try
             {
