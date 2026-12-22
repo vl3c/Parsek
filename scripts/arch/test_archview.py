@@ -4245,12 +4245,15 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The attached meshes (GhostAttachedMeshes, KPBS-BASE-MODULES), which read the ghost
         # state and the visual builder's snapshot helpers and which the ghost logic's strut
         # check asks, join: 498.
+        # The one routine that moves recorded data into a recording (RecordedDataAppend), which
+        # reads the recording and the recorder and which the flight controller and the parked
+        # split call in place of their own four copies, joins: 499.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [498, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [499, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4516,10 +4519,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The trim offer's search and cache sit on the uncut side of all four (497 -> 461,
         # 461 -> 432).
         # The attached meshes (see above) sit there too (498 -> 462, 462 -> 433).
+        # The recorded-data append (see above) sits on the uncut side of the first two and goes
+        # with the scenario cut, which then drops as many types as the route cut and is third
+        # (499 -> 463, 463 -> 434, 434 -> 412); the route is fourth (412 -> 390).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 498)
-        self.assertEqual(first["sizeAfter"], 462)
+        self.assertEqual(first["sizeBefore"], 499)
+        self.assertEqual(first["sizeAfter"], 463)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4527,8 +4533,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 462)
-        self.assertEqual(second["sizeAfter"], 433)
+        self.assertEqual(second["sizeBefore"], 463)
+        self.assertEqual(second["sizeAfter"], 434)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
@@ -4557,16 +4563,16 @@ class RealTreeSmokeTests(unittest.TestCase):
         # with it and is third again (404 -> 385); the route is fourth (385 -> 367).
         # The Route Trim window (see above) puts the route third (419 -> 399) and the
         # scenario module fourth (399 -> 380).
-        self.assertEqual(third["sink"], "Route")
-        self.assertEqual(third["sizeBefore"], 433)
-        self.assertEqual(third["sizeAfter"], 411)
-        self.assertEqual(
-            third["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
+        self.assertEqual(third["sink"], "ParsekScenario")
+        self.assertEqual(third["sizeBefore"], 434)
+        self.assertEqual(third["sizeAfter"], 412)
+        self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         fourth = self.model["knots"][0]["cuts"][3]
-        self.assertEqual(fourth["sink"], "ParsekScenario")
-        self.assertEqual(fourth["sizeBefore"], 411)
+        self.assertEqual(fourth["sink"], "Route")
+        self.assertEqual(fourth["sizeBefore"], 412)
         self.assertEqual(fourth["sizeAfter"], 390)
-        self.assertIn("CommittedListOptimizer", fourth["droppedReferences"])
+        self.assertEqual(
+            fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
 
     def test_cut_sequence_halves_the_largest_knot(self):
         # It did halve it until 2026-09-25. On 2026-11-01 the greedy cuts leave
