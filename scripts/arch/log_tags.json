@@ -2792,12 +2792,12 @@
   },
   "RaceSetupMenuInGame": {
    "levels": {
-    "INFO": 3
+    "INFO": 6
    },
    "modules": {
-    "InGameTests": 3
+    "InGameTests": 6
    },
-   "sites": 3
+   "sites": 6
   },
   "ReFlySession": {
    "levels": {
@@ -3648,16 +3648,16 @@
   },
   "StartNew": {
    "levels": {
-    "ERROR": 1,
-    "INFO": 2,
+    "ERROR": 2,
+    "INFO": 4,
     "VERBOSE": 1,
-    "WARN": 1
+    "WARN": 2
    },
    "modules": {
-    "Controllers": 2,
-    "UI": 3
+    "Controllers": 4,
+    "UI": 5
    },
-   "sites": 5
+   "sites": 9
   },
   "StationApproach": {
    "levels": {
@@ -4256,7 +4256,7 @@
  "totals": {
   "forwarders": 75,
   "nonLiteralSites": 235,
-  "sites": 12644,
+  "sites": 12651,
   "tags": 362
  }
 }
