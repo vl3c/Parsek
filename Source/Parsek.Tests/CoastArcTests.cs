@@ -343,10 +343,10 @@ namespace Parsek.Tests
             }
         }
 
-        private static ParsekFlight.GhostPosEntry Entry(CelestialBody body, TrajectoryPoint before,
+        private static ParsekFlightPlaybackLane.GhostPosEntry Entry(CelestialBody body, TrajectoryPoint before,
             TrajectoryPoint after, float t)
         {
-            return new ParsekFlight.GhostPosEntry
+            return new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 bodyBefore = body,
                 bodyAfter = body,
@@ -363,10 +363,10 @@ namespace Parsek.Tests
             CelestialBody mun = InstallMun();
             List<TrajectoryPoint> frames = Coast();
             CoastArcScope scope = CoastArcScope.ForSection(Section(frames));
-            var positioner = new ParsekFlightGhostPositioner(null);
+            var positioner = new ParsekFlightGhostPositioner(null, null);
             for (float t = 0.125f; t < 1f; t += 0.125f)
             {
-                ParsekFlight.GhostPosEntry entry = Entry(mun, frames[3], frames[4], t);
+                ParsekFlightPlaybackLane.GhostPosEntry entry = Entry(mun, frames[3], frames[4], t);
                 Vector3d line = Vector3d.Lerp(World(frames[3]), World(frames[4]), t);
                 Assert.False(positioner.TryPlaceOnCoastArc(ref entry, default(CoastArcScope), 3,
                     frames[3], frames[4], out _));
@@ -388,7 +388,7 @@ namespace Parsek.Tests
             // The far watch, the distance LOD and the explosion anchor read this one.
             InstallMun();
             List<TrajectoryPoint> frames = Coast();
-            var positioner = new ParsekFlightGhostPositioner(null);
+            var positioner = new ParsekFlightGhostPositioner(null, null);
             double ut = frames[3].ut + 0.5 * Step;
             int cachedIndex = 0;
             Assert.True(positioner.TryResolvePointWorldPosition(frames, ref cachedIndex, ut, out Vector3d drawn,
@@ -570,7 +570,7 @@ namespace Parsek.Tests
             Vector3d truth = World(OnOrbit(ut, lift: 20.0));
 
             // Flight: the drawn lander.
-            Assert.True(new ParsekFlightGhostPositioner(null).TryResolveRecordedRelativeAnchorPose(
+            Assert.True(new ParsekFlightGhostPositioner(null, null).TryResolveRecordedRelativeAnchorPose(
                 "lander", "mothership", 1, ut, out ParsekFlight.RelativeAnchorPose flight));
             Assert.InRange((flight.worldPos + d - truth).magnitude, 0.0, 0.005);
 
@@ -622,7 +622,7 @@ namespace Parsek.Tests
             TrackSection section = lander.TrackSections[0];
             RecordingTree tree = TreeOf(lander);
             RecordingStore.AddCommittedTreeForTesting(tree);
-            var positioner = new ParsekFlightGhostPositioner(null);
+            var positioner = new ParsekFlightGhostPositioner(null, null);
             double ut = frames[3].ut + 0.5 * Step;
             TrajectoryPoint offset = section.frames.Single(p => Math.Abs(p.ut - ut) < 1e-9);
             var d = new Vector3d(offset.latitude, offset.longitude, offset.altitude);
@@ -686,7 +686,7 @@ namespace Parsek.Tests
             // The player's default is verbose logging on; nothing prints again inside its interval.
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.ClockOverrideForTesting = () => 1024.0;
-            var positioner = new ParsekFlightGhostPositioner(null);
+            var positioner = new ParsekFlightGhostPositioner(null, null);
             double ut = frames[3].ut + 0.5 * Step;
             bool resolved = true;
             for (int i = 0; i < 10; i++)
@@ -728,7 +728,7 @@ namespace Parsek.Tests
         [InlineData("ParsekFlightGhostPositioner.Points.cs", "&& TryPlaceOnCoastArc(ref entry, coastScope,", 1)]
         [InlineData("ParsekFlightGhostPositioner.Points.cs", "interpolatedPos = arcPos;", 1)]
         [InlineData("ParsekFlightGhostPositioner.Points.cs", "coastArc = ", 1)]
-        [InlineData("ParsekFlightGhostPositioner.Points.cs", "host.AddOrReplaceGhostPosEntry(entry);", 1)]
+        [InlineData("ParsekFlightGhostPositioner.Points.cs", "lane.AddOrReplaceGhostPosEntry(entry);", 1)]
         [InlineData("ParsekFlightPlaybackHost.cs", "pos = ParsekFlightGhostPositioner.ResolvePointPairPosition(e);", 1)]
         [InlineData("ParsekFlightPlaybackHost.cs", "oastArc = ", 0)]
         [InlineData("ParsekFlightPlaybackHost.cs", "drawCoastArc: false", 1)]

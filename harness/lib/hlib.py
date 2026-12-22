@@ -1185,6 +1185,11 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     op=phase dDeg=<deg> keeps the orbit and moves the vessel along it (mean anomaly at
     #     now + dDeg; restore undoes it too).
     "SetVesselOrbit",
+    # ADDITIVE (76 -> 77 implemented, reserved unchanged at 4), multiplayer plan R1-08 / R1-09:
+    #   RaceCommand action=status, any scene with a loaded game, SINGLE-PHASE and read-only:
+    #     the race gate (`mark= active= reason=`), the race session and the seats of the
+    #     race's shared folder. OK also in a save that is no race (`mark=false`).
+    "RaceCommand",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1877,6 +1882,9 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "MenusKey": TAIL_ROLE_WORLD_MUTATING,
     # SetVesselOrbit moves a non-active vessel onto another orbit (stock state a save captures).
     "SetVesselOrbit": TAIL_ROLE_WORLD_MUTATING,
+    # RaceCommand has only `status`, which reads the race's files and logs one line. The first
+    # action that changes anything (set-folder) turns this row world-mutating.
+    "RaceCommand": TAIL_ROLE_INERT,
     # CycleVessel switches the active vessel (stock state a save captures).
     "CycleVessel": TAIL_ROLE_WORLD_MUTATING,
     # The seat pair couples / undocks a kerbal's part (stock state a save captures).
@@ -2150,6 +2158,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # SetVesselOrbit is `recording` for DriveVessel's reason: it sets up the subject a Parsek
     # claim is about (a station off the orbit a route recorded), never a mission outcome.
     "SetVesselOrbit": POST_MISSION_ROLE_RECORDING,
+    # RaceCommand is `recording` for MemoryProbe's reason: its OK says what Parsek knows of the
+    # race, never a mission outcome.
+    "RaceCommand": POST_MISSION_ROLE_RECORDING,
     # CycleVessel is `recording`: its OK is a statement about Parsek's cycle filter (which
     # candidates it dropped, where the press landed), a Parsek claim, never a kerbal's state.
     "CycleVessel": POST_MISSION_ROLE_RECORDING,
@@ -6475,6 +6486,30 @@ SETVESSELORBIT_REASONS: Tuple[str, ...] = (
     "setvesselorbit-phase-arg-missing",
 )
 
+# RaceCommand: mirrored from TestCommands/TestCommandRaceCommand.cs (RaceCommandSourceSyncTests).
+# `action` is not a closed-arg row (RouteCommand and KscAction own the key too).
+RACECOMMAND_VERB = "RaceCommand"
+RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status",)
+
+
+def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``RaceCommand`` step: ``action=`` REQUIRED and one the seam
+    knows, no other key."""
+    errors: List[str] = []
+    action = step_args.get("action")
+    if action is None or str(action) == "":
+        errors.append("driver.steps[%d].args.action: %s REQUIRES it; the seam answers REJECTED "
+                      "missing-arg" % (index, RACECOMMAND_VERB))
+    elif action not in RACECOMMAND_ACTIONS:
+        errors.append("driver.steps[%d].args.action: %r must be one of %s; the seam answers "
+                      "REJECTED unknown-action"
+                      % (index, action, " or ".join(repr(v) for v in RACECOMMAND_ACTIONS)))
+    for key in sorted(step_args):
+        if key != "action":
+            errors.append("driver.steps[%d].args.%s: %s does not read it"
+                          % (index, key, RACECOMMAND_VERB))
+    return errors
+
 
 def _set_vessel_orbit_delta(raw, max_abs: float) -> Optional[float]:
     """The parsed delta, 0.0 for an absent one, None when the seam would refuse it."""
@@ -10694,6 +10729,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_menus_key_step(i, step_args))
         elif cmd == SETVESSELORBIT_VERB:
             errors.extend(validate_set_vessel_orbit_step(i, step_args))
+        elif cmd == RACECOMMAND_VERB:
+            errors.extend(validate_race_command_step(i, step_args))
         elif cmd in (EVASEAT_BOARD_VERB, EVASEAT_LEAVE_VERB):
             errors.extend(validate_eva_seat_step(i, cmd, step_args))
         elif cmd == PICKUPFLAG_VERB:

@@ -1309,7 +1309,9 @@ class SpecValidationRejectTests(unittest.TestCase):
         # key, rebound and read (KEY-1 / KEY-2).
         # 76 / 4 after SetVesselOrbit, an ADDITION by one: a non-active orbiting vessel moved
         # off its orbit on rails and back (LSD-5, todo LSD5-SEPRATRON-NO-PUSH).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 76)
+        # 77 / 4 after RaceCommand, an ADDITION by one: the multiplayer race of the loaded save
+        # (action=status, plan R1-08 / R1-09).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 77)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -4288,8 +4290,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H14-corpus-data-health":    ("DataHealth", 4, "FLIGHT"),
         # 2026-12-13: a fifth cell (ghost flag decals, GHOST-FLAG-DECAL-BLACK).
         # On the multiplayer branch a sixth (R5-01, the EVA unknown-part substitute) and a seventh
-        # (R5-02, the material override).
-        "H15-corpus-ghost-visuals":  ("GhostVisuals", 7, "FLIGHT"),
+        # (R5-02, the material override); an eighth (R5-07, the race look parts against stock).
+        "H15-corpus-ghost-visuals":  ("GhostVisuals", 8, "FLIGHT"),
         "H16-corpus-spawn-health":   ("SpawnHealth", 3, "FLIGHT"),
         # 2026-12-08: a fifth cell (the EVA construction pick-up scope), interim until flown.
         "H17-flight-integration":    ("FlightIntegration", 5, "FLIGHT"),
@@ -11318,6 +11320,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "SCI-1-science-reearned-after-rewind.toml": "tier=operator by the calibration discipline, NOT debt: science re-earned after a Rewind-to-Launch in the stock Science game cs-science-new (CS-1's VAB hop with one pad Goo committed, rewound, a fresh CS Flea's three Goo units re-read unrecorded on the pad, then the LedgerGroundTruth batch); authored 2026-10-25 on career-science-pad, whose first flight was INVALID (ProbesBeforeCrew locked the Flea's parts in the VAB), re-cut 2026-10-26; its reading run red the pre-ruling pins as predicted, and it was RE-PINNED 2026-10-27 to the owner ruling (earliest recovery wins: the re-run paid in full, the committed flight capped, nothing taken back; todo SCIENCE-REEARN-AFTER-REWIND-TAKES-FULL-CREDIT closed by design). LIVE-PROVEN 2026-10-27 (`2026-10-27_1710`) after one premise-pin re-cut; owed: the ordinary promotion call (stock-tree is not in the nightly set)",
         "CTW-1-contract-goal-twin-withdrawn.toml": "tier=operator by MECHANISM, NOT debt: its host `career-new-goal-twin` derives from `cs-career-new`, which needs the stock-tree instance (not in the nightly instance set). Seam-only: a committed pad launch, the original 'reach space' offer accepted at the Space Center, Rewind-to-Launch, the Offered copy withdrawn by its goal key and its Accept refused (todo CONTRACT-TWIN-GUID-SEEDED-TYPES). AUTHORED 2026-11-06, NEVER FLOWN; owed: its first flight",
         "RACE-0-stock-sites-baseline.toml": "tier=operator by MECHANISM, NOT debt: a race lane (multiplayer plan test-and-harness section 4: every race lane is operator-tier and flies with `--tag race`), seam-only on `fresh-career`: `ListHandles kind=sites` reads the stock site baseline SITES-2 compares against (T-07). AUTHORED 2026-11-16; LIVE-PROVEN 2026-11-17 (`2026-11-17_0035`, first flight, PASS attempt 1, 46 s) and its measured values re-pinned from that flight's KSP.log; the confirming flight `2026-11-17_0317` red on a one-flight altitude pin, the windows were re-sized from both flights and `2026-11-17_0340` read PASS attempt 1 (52 s; flight_efficiency.py total 45 s)",
+        "RACE-20-single-player-hosts.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `b1-pad-craft`: a save with no race mark from the pad to the Space Center to the Tracking Station logs the race gate's idle line per scene and no other race line (multiplayer T-44). AUTHORED 2026-12-22, NEVER FLOWN; owed: its first flight",
         "GFR-1-ghost-fire-reach-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (the full ghost reentry fire at the old 300 m reach and at trial reaches up to the near ghost range, 1 and 4 burning ghosts, todo REENTRY-FIRE-300M-REACH); it lifts the frame cap and wants the PC quiet. AUTHORED 2026-12-16, LIVE-PROVEN on its first flight 2026-12-17_1943 (102 s wall, 1 / 0 pinned whole); owed: nothing, it is flown when the reach is weighed again",
         "GWF-1-ghost-plume-under-warp.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's loop setup on refly-a-recorded, the new GhostWarpFx cell watching the Kerbal X ascent ghost through its burn at 1x, 50x and 100x rails warp with one picture per rate (owner ruling 2026-12-02, steady ghost FX at every warp). AUTHORED 2026-12-02, LIVE-PROVEN on its first flight `2026-12-02_2147` (PASS attempt 1); the operator -> nightly promotion is a cadence call, not a debt.",
         "PVS-1-poodle-bells-after-staging.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's loop setup on refly-a-recorded watched at 15 m through EnterWatchMode's framing args, proving PR #2876 in game (the Poodle's TwoBell resolves to DoubleBell, the Shroud1 skirt leaves with the decoupled stage) with pictures before and after staging. AUTHORED 2026-11-29, LIVE-PROVEN on its first flight `2026-11-29_1129` (PASS attempt 1); the operator -> nightly promotion is a cadence call, not a debt.",
@@ -20448,6 +20451,41 @@ class TrackingStationRouteSourceSyncTests(unittest.TestCase):
         for reason in hlib.TSROUTE_POST_ACT_REASONS:
             self.assertNotIn(reason, hlib._SEAM_REFUSAL_SUBKINDS)
             self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+
+class RaceCommandSourceSyncTests(unittest.TestCase):
+    """`RaceCommand`. Reads OUTSIDE harness/: the verb and the action table of the
+    comment-stripped TestCommands/TestCommandRaceCommand.cs. Nothing else would catch a spec
+    naming an action the seam does not know: `action` has no single owner verb."""
+
+    PATH = os.path.join(PARSEK_SOURCE_DIR, "TestCommands", "TestCommandRaceCommand.cs")
+
+    def test_the_verb_and_the_actions_mirror_the_c_sharp(self):
+        self.assertTrue(os.path.isfile(self.PATH), "the C# RaceCommand half moved: %s" % self.PATH)
+        with open(self.PATH, encoding="utf-8-sig") as fh:
+            text = _strip_cs_comment_lines(fh.read())
+        consts = dict(re.findall(r'internal const string (\w+) = "([^"]*)";', text))
+        self.assertEqual(consts["Verb"], hlib.RACECOMMAND_VERB)
+        self.assertIn(hlib.RACECOMMAND_VERB, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertEqual("action", consts["ActionKey"])
+        table = re.search(r"KnownActions = \{([^}]*)\}", text).group(1)
+        self.assertEqual([consts[n.strip()] for n in table.split(",")],
+                         list(hlib.RACECOMMAND_ACTIONS))
+        for name in ("MissingArgReason", "UnknownActionReason"):
+            self.assertEqual("driver-arg", hlib.classify_seam_refusal_subkind(consts[name]))
+
+    def test_roles_follow_the_read_only_action(self):
+        self.assertEqual(("status",), hlib.RACECOMMAND_ACTIONS,
+                         "an action that changes anything makes RaceCommand world-mutating")
+        self.assertEqual(hlib.TAIL_ROLE_INERT, hlib.SEAM_VERB_TAIL_ROLE["RaceCommand"])
+        self.assertFalse(hlib.post_mission_step_gates("RaceCommand"))
+
+    def test_the_step_check(self):
+        check = hlib.validate_race_command_step
+        self.assertEqual([], check(3, {"action": "status"}))
+        self.assertIn("missing-arg", check(3, {})[0])
+        self.assertIn("unknown-action", check(3, {"action": "Status"})[0])
+        self.assertIn("args.folder", check(3, {"action": "status", "folder": "x"})[0])
 
 
 class MemoryProbeSourceSyncTests(unittest.TestCase):

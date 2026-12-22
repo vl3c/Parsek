@@ -354,7 +354,8 @@ namespace Parsek.InGameTests
             }
         }
 
-        private sealed class FixedPositioner : IGhostPositioner
+        // Also the positioner of the RaceRivalLane cells.
+        internal sealed class FixedPositioner : IGhostPositioner
         {
             private static void Place(GhostPlaybackState state)
             {

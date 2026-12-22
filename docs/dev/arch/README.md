@@ -859,15 +859,15 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 24 | 0% | 0% | 0% | 1,087 | 0% | 0% | 0 |
-| RaceWorld | 49 | 0% | 0% | 0% | 949 | 0% | 0% |  |
+| RaceCore * | 80 | 0% | 0% | 0% | 3,361 | 0% | 0% | 0 |
 | Core * | 313 | 5% | 2% | 3% | 15,711 | 6% | 2% | 14 |
+| RaceWorld | 88 | 6% | 1% | 5% | 2,595 | 7% | 1% |  |
 | LogIO | 294 | 9% | 6% | 3% | 10,759 | 14% | 9% |  |
 | Trajectory * | 370 | 17% | 14% | 3% | 26,716 | 19% | 8% | 80 |
-| Missions * | 1,369 | 10% | 4% | 6% | 123,648 | 20% | 4% | 174 |
+| Missions * | 1,371 | 10% | 4% | 6% | 123,664 | 20% | 4% | 174 |
 | Timeline * | 121 | 9% | 0% | 9% | 9,286 | 26% | 0% | 5 |
 | GameActions | 2,726 | 19% | 9% | 10% | 193,931 | 30% | 16% |  |
-| Recording | 4,495 | 21% | 14% | 7% | 354,072 | 31% | 19% |  |
+| Recording | 4,495 | 21% | 14% | 7% | 354,095 | 31% | 19% |  |
 | Logistics | 1,469 | 17% | 7% | 10% | 134,714 | 31% | 11% |  |
 | SwitchIntent | 74 | 22% | 3% | 19% | 8,383 | 32% | 1% |  |
 | MapRender | 753 | 15% | 7% | 8% | 30,993 | 34% | 20% |  |
@@ -876,9 +876,9 @@ for instructions, and the leaks of the headless ones (`*`):
 | Crew | 358 | 22% | 15% | 6% | 29,117 | 36% | 19% |  |
 | Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
 | Display | 372 | 24% | 19% | 5% | 33,216 | 48% | 42% |  |
-| Ghost | 4,294 | 33% | 25% | 9% | 331,790 | 56% | 46% |  |
+| Ghost | 4,295 | 33% | 25% | 9% | 331,790 | 56% | 46% |  |
 | UI | 2,430 | 35% | 23% | 13% | 136,258 | 56% | 41% |  |
-| Controllers | 5,028 | 42% | 29% | 13% | 374,087 | 64% | 48% |  |
+| Controllers | 5,041 | 42% | 29% | 13% | 374,379 | 64% | 48% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,254 | 66% | 49% | 17% | 56,455 | 80% | 65% |  |
 At the pin: 315 leaks in 141 methods, 36 seam calls.
@@ -912,8 +912,9 @@ rules is headless however long its leak list.
   hold), rules over recorded data; its live reads of bodies and orbits are its
   leaks.
 - **RaceCore**: the race-mode rules (multiplayer): the race mark's value,
-  its read codec over ConfigNode, the race format constants, the child
-  handler contract and the race gate's decision. It names no game type and has no leaks. Only the floor,
+  the read codecs of the mark and of the race files over ConfigNode, the race
+  format constants, the seat rules, the folder ports, the child handler
+  contract, the race gate's decision and the look table. It names no game type and has no leaks. Only the floor,
   the UI and the entry layer may name it, and it names nothing above the
   floor (the `[forbidden]` edges in `modules.toml`, design 15.4).
 

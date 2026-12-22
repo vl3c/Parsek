@@ -1067,8 +1067,8 @@ Fix (row emitter only, `MissionProfileBuilder.Rows.cs`; lines, plans and logs un
 ## ~~REAIM-STALE-ORBIT-CACHE-SEAM-JUMP~~: a looped re-aimed interplanetary ghost drew the first window's transfer in every later window, 11 to 26 million km off both planets [FILED and FIXED 2026-12-20 from the owner's Eve 3 - PL loop (direct landing, Kerbin -> Sun -> Eve) checked for PR 3350, same on main before it; branch `claude/eve3-seam-jump-1797739611`; xUnit `OrbitCacheElementsTests`; flown 2026-12-20 on the owner's Eve 3 loop (steam-mirror copy): seams 69,000 to 112,000 km in windows 0 to 3, one cache rebuild per window; M2 V24W V10 V11A V12A V13A V3C green; re-aim, loops, flight playback, medium]
 
 - What happened: in the looped Eve 3 the flight ghost's heliocentric leg was right in window 0 and placed 25.9 / 15.5 / 16.6 million km off Kerbin at departure and 18.7 / 11.4 / 11.9 million km off Eve at arrival in windows 1 / 2 / 3 (`[ReaimSeam] SEAM member=400 seg#1->2` and `seg#2->3`). Those are exactly the chords Kerbin and Eve sweep in k cadences (14,696,708 s: 215, 70 and 285 degrees), so the ghost flew window 0's conic while the planets had moved on. The map line was right in every window (its `map orbit applied ... segSma=` follows each window's synthesis), which is why the map seam census raised nothing.
-- Cause: `ParsekFlightGhostPositioner` caches each playback `Orbit` in `ParsekFlight.orbitCache` under `index * 10000 + segmentIndex` and reused an entry whenever the key was present. The re-aim resolver substitutes a new heliocentric segment every window at the same member index and segment index, so window 1 on read window 0's orbit; nothing cleared the cache between windows.
-- Fix: every positioner orbit build goes through `TryGetOrBuildCachedOrbit`, which reuses an entry only while `ParsekFlight.orbitCacheSources` holds the same elements, body and epoch for the key (`OrbitCacheElements`), and rebuilds otherwise (Verbose `Orbit cache entry rebuilt:` once per change). A source gate in `OrbitCacheElementsTests` keeps it the only `new Orbit(` and cache write in the positioner. The resolve-only readers that share those keys (the far watch's three follow / end / mission-copy resolves and the ghost CommNet position) now resolve the trajectory the engine plays (`ParsekFlightPlaybackHost.PlaybackTrajectoryFor`: a re-aim member's window transfer), so the far watch drone stays on the drawn ghost and the two readers never rebuild each other's conic every tick (review of PR 3352).
+- Cause: `ParsekFlightGhostPositioner` caches each playback `Orbit` in `ParsekFlightPlaybackLane.orbitCache` under `index * 10000 + segmentIndex` and reused an entry whenever the key was present. The re-aim resolver substitutes a new heliocentric segment every window at the same member index and segment index, so window 1 on read window 0's orbit; nothing cleared the cache between windows.
+- Fix: every positioner orbit build goes through `TryGetOrBuildCachedOrbit`, which reuses an entry only while `ParsekFlightPlaybackLane.orbitCacheSources` holds the same elements, body and epoch for the key (`OrbitCacheElements`), and rebuilds otherwise (Verbose `Orbit cache entry rebuilt:` once per change). A source gate in `OrbitCacheElementsTests` keeps it the only `new Orbit(` and cache write in the positioner. The resolve-only readers that share those keys (the far watch's three follow / end / mission-copy resolves and the ghost CommNet position) now resolve the trajectory the engine plays (`ParsekFlightPlaybackHost.PlaybackTrajectoryFor`: a re-aim member's window transfer), so the far watch drone stays on the drawn ghost and the two readers never rebuild each other's conic every tick (review of PR 3352).
 - Not this: the one-frame map line blink at the Kerbin departure of window 0 (the line decision reads `below-atmosphere` from the previous chain piece's orbit on the frame the ghost's ProtoVessel hands over, before its orbit is updated; `GhostOrbitLinePatch.ClassifyLineBranch`), and the Eve terminal `director-terminal-suppress` blink; both are separate and still open (todo MAP-LINE-BLINK-CHAIN-HANDOFF-PREVIOUS-ORBIT).
 
 ---
@@ -4694,6 +4694,42 @@ fake-catalog cells in `ProductionAnchorWorldFrameResolverTests` (a tree only the
 resolves; a tree only the store holds fails `focus-tree-missing`). Owed on the PC: in-game
 `MapRender` and `GhostMap`, lanes S1.6, S1.7 and H44.
 
+## MP-P2B-PLAYBACK-LANE: the per-engine ghost playback state moves off `ParsekFlight`, so a second engine for rivals can run beside the player's own [FILED 2026-12-22 for the multiplayer prerefactor P2b (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2b-01 to P2b-10). IN PROGRESS: P2b-02 to P2b-06 done on branch `mp/p2b-02-playback-lane`, P2b-07 and P2b-08 on `mp/p2b-07-lane-late-update`; P2b-09 and P2b-10 open; refactor, no product change]
+
+`ParsekFlightPlaybackLane` (`Source/Parsek/Controllers/`, reached as `ParsekFlight.Lane`) holds what
+one playback engine positions its ghosts with:
+
+- P2b-02: the seven log-once sets (`loggedOrbitSegments`, `loggedOrbitRotationSegments`,
+  `loggedRelativeStart`, `loggedRecordedRelativeStart`, `loggedRelativeBodyFixedPrimaryStart`,
+  `loggedAnchorNotFound`, `unknownFrameTagWarned`).
+- P2b-03: the orbit cache and its twin `orbitCacheSources` (same keys), which move together: a cache
+  entry is only reused while its own source elements match.
+- P2b-04: `GhostPosEntry`, the entry list, `AddOrReplaceGhostPosEntry`, the two re-apply frame stamps,
+  and `ShortRecordingId` from the positioner. The compiled lane then names neither `ParsekFlight`
+  nor the positioner, which keeps it out of the semantic residue (`scripts/arch/test_semantic.py`).
+  `GhostPosMode` and `RelativeAnchorPoseSnapshot` stay nested in `ParsekFlight`.
+- P2b-05: `cachedLoopUnits`, the one set the engine, the positioner and the map readers share
+  (`ParsekFlight.CurrentCachedLoopUnits` forwards it). `builtLoopUnits` stays on the playback host.
+- P2b-06: `ParsekFlightGhostPositioner(host, lane, catalog)` holds its lane as a field, and every
+  `host.Lane.` read in it became `lane.`; the proof adds
+  `--alias-field Parsek.ParsekFlightGhostPositioner::lane=host`.
+- P2b-07: the late-update re-apply and the terrain clamp take the lane, and the re-apply also the
+  positioner built on that lane (its attitude seams, catalog and log-once sets decide the pose, so
+  another engine's entries must not go through `ParsekFlight.Positioner`). The attitude seam ease
+  (`AttitudeSeams`, was on the playback host) moves to the lane: it follows one watched ghost and
+  caches coast plans by recording id. The two late-update in-game categories (`GhostReapplyFrame`,
+  `ChainTipBlockedGhost`) already fly in LT-5.
+- P2b-08: the positioner's watch and ghost reads go through the lane: `Watch` (`IGhostLaneWatch`: the
+  watched ghost's anchor for the render distance, the watched ghost object for the attitude hand-off,
+  and the zone rendering with its watch cutoff and protection) and `GhostWorlds`
+  (`IGhostWorldLookup`: a ghost's position by recording id, for the trace). `ParsekFlight` implements
+  both for its own lane. The positioner now reads nothing but `Log` from its host.
+
+Proof per step: `scripts/refactor/il_compare.py --fold Parsek.ParsekFlight=Parsek.ParsekFlightPlaybackLane`
+reports no moved-body difference; P2b-07 replaces field reads with parameters, which no fold covers,
+so its bodies are compared with those reads normalized to one token. The clears stay where they were until P2b-10. Lanes are owed after
+P2b-07 with P2b-08 and after P2b-10 (section 6.4 of the plan), none before.
+
 ## MP-P2A-PLAYBACK-CATALOG: playback looks recordings up by id through one port, so a second playback lane can answer from its own data [FILED 2026-11-16 for the multiplayer prerefactor P2a (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2a-01 to P2a-07). DONE 2026-12-22, all six tasks built: P2a-05 (branch `mp/p2a-05-anchor-resolver-catalog`), P2a-03 done (branch `mp/p2a-03-positioner-catalog`), P2a-04 done (branch `mp/p2a-04-tail-lift-catalog`), P2a-06 done (branch `mp/p2a-06-anchor-world-frame-catalog`), P2a-07 done (branch `mp/p2a-07-map-state-vectors-catalog`), P2a-02 done (branch `mp/p2a-02-engine-catalog`); refactor, no product change]
 
 `IPlaybackCatalog` and its own-timeline `RecordingPlaybackCatalog.Own` (both in
@@ -4746,6 +4782,20 @@ Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the de
 `PlaybackCatalogEngineTests` (an IL gate that no engine or positioner call leaves the catalog out,
 and the no-tree answer of the three reads). Owed on the PC: in-game `GhostPlayback` and
 `Pipeline-Anchor`, lanes S1.4 and H11.
+
+## MP-RACE-LOOK-TABLE, R5-07 as built: the four race looks as data [BUILT 2026-12-22, branch `mp/r5-07-look-table`; no player-visible change; H15 at `total=8` owed on the PC, colors wait for spike S3]
+
+`RaceCore/RaceLookTable.cs` holds the four looks (design 7.4): the suit, the expansion it needs, the
+kerbal part per gender, the id of Parsek's replacement set and the player's color, with the part
+name rules. The part names are the ones stock's `ProtoCrewMember.GetKerbalEVAPartName()` returns.
+Placeholders, all in the one block marked PLACEHOLDERS in that file: the four colors (S3a) and the
+suit a replacement set is built on (S3b, today the base suit). A look number outside the table reads
+as look 0 with a `[RaceLooks]` warning.
+
+Nothing in the mod reads it yet. It lands on its in-game cell (README rule 2), `GhostVisuals`
+`RaceLookPartsMatchStock` on lane H15: the table's part is the one stock picks for each suit and
+gender, the base-game parts are loaded, and the name rules match exactly the loaded parts that carry
+a `KerbalEVA` module. First readers: R5-08 (parts), R4-10 and R5-09 (colors), R3W-21 (the part rule).
 
 ## MP-A5-TRAJECTORY-STYLE, R5-03 as built: the ghost playback engine takes build options and a style per trajectory [DONE 2026-12-22, branch `mp/r5-03-engine-build-options`; seam only, no product change]
 
@@ -4854,6 +4904,20 @@ picks the final ones; the runway's east end and half width are estimates until S
 read into the table. Owed on the PC: `RaceMode` (RACE-9), and one look at the log of a race save and of a
 single-player save.
 
+## MP-SNAPSHOT-UNPACK-LIMIT: a snapshot file cannot unpack to more than its header says [DONE 2026-12-22, multiplayer R3E-30, branch `mp/r3e-30-unpack-limit`; no player-visible change]
+
+`SnapshotSidecarCodec` checked a `.craft` sidecar's length only after the whole stream was in
+memory, so a small file that declared 1 KB could unpack to gigabytes. In a race such a file comes
+from another player. `TryInflate` now fills one buffer of the declared length (16 MiB at most, the
+cap the header and the writer already had) and reads one byte more; a stream with fewer or more
+bytes is refused with the same reason as before, `uncompressed length mismatch`. No limit was
+lowered: a file loads exactly when its declared length is its real one, which was the rule already.
+`TrajectorySidecarV2` stops the same way and is unchanged. Proof: `SnapshotSidecarCodecTests` (a
+64 MiB bomb behind 1 KB, a length off by one, a cut file, a stream of short reads, a payload of
+exactly 16 MiB, and every
+snapshot of the committed fixture saves equal to an unbounded read). The rival loader (plan R3W-04)
+turns the refusal into an unplayable flight.
+
 ## MP-RIVAL-FLIGHT: a rival's flight as the ghost engine reads it, `RivalFlight` [BUILT 2026-12-22, branch `mp/r3w-02-rival-flight`; multiplayer R3W-02, design 15.5; no player-visible change, nothing plays it until R3W-09]
 
 What: `RaceWorld/RivalFlight.cs` (first file of the module `RaceWorld`) implements
@@ -4882,6 +4946,75 @@ Gates: `RivalFlightTests`; `TrajectoryRecordingCastGateTests` lists every produc
 `Recording` with what a rival gets there (accepted losses: a part held in hand, nozzle glow carried
 over from an earlier piece of the flight, a placed ground part before its first sample). In-game
 cell `RaceRivalLane.RivalFlightFromOwnRecording`, never flown.
+
+## MP-RIVAL-POLICY: what happens when a rival's flight is over, `RivalPlaybackPolicy` [BUILT 2026-12-22, branch `mp/r3w-06-rival-policy-and-frame`; multiplayer R3W-06, design 7.7; no player-visible change, nothing constructs it in play until R3W-09]
+
+`RaceWorld/RivalPlaybackPolicy.cs` listens to its engine's created, destroyed and completed events. A
+completion destroys the ghost; nothing is spawned, held, handed to a next piece or looped, so
+`IsGhostHeld` and `ResolveChainNextIndex` are null, which the engine reads as "nothing" and "none".
+Each of the three events writes one `[RivalLane]` Verbose line with the player and the recording.
+
+There is no watch query: rival ghosts cannot be watched in the first build. R3W-26 adds the query
+together with the exit from the watch, which has to come before the destroy.
+
+Gate: `RivalPlaybackPolicyTests`. In-game cell `RaceRivalLane.RivalPolicyOnTestEngine`, never flown.
+
+## MP-RIVAL-LANE-FRAME: which rival flights a frame plays, leaves out and opens, `RivalLaneFrame` [BUILT 2026-12-22, branch `mp/r3w-06-rival-policy-and-frame`; multiplayer R3W-07; no player-visible change, nothing calls it in play until R3W-09]
+
+`RaceWorld/RivalLaneFrame.cs`, pure. One verdict per flight: play, unplayable, hidden, window, pending or
+not-drawn (`RivalFlight.IsNotDrawnAt`). Every verdict but play is `HostFiltered` for the engine; the cause
+is logged by this file, one line when a flight's verdict changes and one summary for flights judged the
+first time. `SelectOpens` picks the pending ones, flights under way first, then the soonest to start.
+
+An opened flight past its end is NOT skipped. A `HostFiltered` skip destroys the ghost with no ending and
+no completion, so a rival that crashed would vanish without its explosion and the policy would never run.
+
+A flight the rival flew on from keeps its predicted crash in the tree file. `RivalFlightHeader.EndIsLinkedOldTip`
+carries that to the engine (`endIsLinkedOldTip`), which then plays no explosion there. The reason for every
+other flag of the own lane that stays at its default is in `ComputeFlags`. Two of them are losses: at a cut
+between two pieces of one flight, and where a kerbal leaves a seat, the next rival ghost appears after a
+short blank, because the header names no previous piece.
+
+Owed: R3W-03 must fill `EndIsLinkedOldTip` from the loaded tree with `LinkedOldTip.Is(row, the tree's rows)`;
+left false, a rival blows up in mid-flight where a flight was flown on.
+
+Owed: a payload that fails to load must make its flight unplayable (R3W-04, R3W-10). `RivalFlight`'s
+header is fixed at construction today, so a failed flight would stay pending and, at one open a frame,
+keep every flight behind it closed.
+
+Gate: `RivalLaneFrameTests`. In-game cell `RaceRivalLane.RivalFrameFlagsAndOpens`, never flown.
+
+## MP-RACE-READ-SIDE: Parsek reads a race's files and its four seats [BUILT 2026-12-22, branch `mp/r1-08-race-read-side`; multiplayer R1-08 and R1-09, design 6.1, 7.3, 7.4, 15.3, 15.7; no player-visible change, nothing writes a race file until R1-10]
+
+What: a save with an active race mark gets a `RaceSession` per scene (`RaceWorld/RaceSession.cs`),
+attached by `ParsekRaceScenario.OnLoad` and detached in its `OnDestroy`. It reads this PC's
+`local.cfg`, the local `race.cfg` copy and, when `local.cfg` does not read, this player's own
+`own/player.cfg` for the name and look. `RaceRuntime` is the facade; its one reader is the seam
+verb `RaceCommand action=status`, which also reads the shared folder's seats (`RaceSlots`,
+`RacePlayerFolders`). A single-player save opens no session and reads no file.
+
+Decided in it:
+
+- **The session follows the gate.** The race host's correction after the load
+  (`ParsekRaceBoot.ReconcileSession`) opens or drops the session too, because Parsek can turn
+  itself off or on after the race module loaded.
+- **Stock's cfg parser never sees a raw file.** `RaceCfgText` checks size, text, layout and depth
+  first: stock takes half a file for a whole one, cuts a value at `//`, splits it at a brace and
+  recurses once per brace. Every refusal has a reason and is logged once per scene.
+- **No name from a file reaches a path unchecked** (`RacePathRules`, `RaceIds`, both on
+  `SafeFileId`), and only a folder named exactly like a player id is opened.
+  A shared folder path with a brace is refused where it is typed, because the `local.cfg` that
+  holds it would not read again.
+- **No path is logged or sent over the seam.**
+
+Owed by the writers (R1-10, R1-15): refuse braces, `//`, control characters and more than 64
+characters in a race or display name, and `//` in the shared folder's path (a network share is
+written with backslashes); end every file with a line end, as `ConfigNode.Save` does. By R1-11: a
+refused player folder may be a record still arriving, so its site and look are not free yet.
+
+Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `RaceSlotsTests`,
+`RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
+`RaceCommandSourceSyncTests`. The in-game proof rides on lane RACE-1 (T-13).
 
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 

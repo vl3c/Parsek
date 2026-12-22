@@ -56,9 +56,9 @@ namespace Parsek.Tests
 
             // One build site: the signature-gated DriveMissionLoopUnits pushes the cached set into the
             // engine every frame...
-            Assert.Contains("host.engine.SetLoopUnits(host.cachedLoopUnits);", source);
+            Assert.Contains("host.engine.SetLoopUnits(host.Lane.cachedLoopUnits);", source);
             // ...and the flight map readers (polyline Driver) get the SAME field back.
-            Assert.Contains("internal GhostPlaybackLogic.LoopUnitSet CurrentCachedLoopUnits => cachedLoopUnits;", source);
+            Assert.Contains("internal GhostPlaybackLogic.LoopUnitSet CurrentCachedLoopUnits => Lane.cachedLoopUnits;", source);
         }
 
         [Fact]
