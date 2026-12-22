@@ -443,6 +443,68 @@ namespace Parsek.Tests
             Assert.Equal(GameScenes.LOADING, SceneExitInterceptor.s_AllowNextLoadSceneDestination);
         }
 
+        // ---------- KSP's vessel id tables after a refused exit -----------
+
+        [Theory]
+        [InlineData(false, GameScenes.FLIGHT, true)]
+        [InlineData(true, GameScenes.FLIGHT, false)]
+        [InlineData(false, GameScenes.SPACECENTER, false)]
+        [InlineData(false, GameScenes.TRACKSTATION, false)]
+        public void IdTables_AreRefilledOnlyWhenALoadOutOfFlightDidNotRun(
+            bool loadRan, GameScenes loadedScene, bool expected)
+        {
+            Assert.Equal(expected, SceneExitInterceptor.ShouldRefillVesselIdTables(loadRan, loadedScene));
+        }
+
+        [Fact]
+        public void RunPostChoice_RefillsTheIdTablesOnlyWhenTheSaveFailed()
+        {
+            // The save step clears the tables itself, so a failed one keeps the player in a
+            // flight whose tables are empty.
+            var refills = new List<string>();
+            SceneExitInterceptor.RefillVesselIdTablesForTesting = refills.Add;
+
+            SceneExitInterceptor.SafeWritePersistentForTesting = _ => true;
+            SceneExitInterceptor.RunPostChoice(GameScenes.MAINMENU, _ => { });
+            Assert.Empty(refills);
+
+            SceneExitInterceptor.SafeWritePersistentForTesting = _ => false;
+            SceneExitInterceptor.RunPostChoice(GameScenes.MAINMENU, _ => { });
+            Assert.Equal(new[] { "save-failed" }, refills);
+        }
+
+        [Fact]
+        public void LoadScenePostfix_RefillsAfterARefusedLoadAndNotAfterOneThatRan()
+        {
+            var refills = new List<string>();
+            SceneExitInterceptor.RefillVesselIdTablesForTesting = refills.Add;
+            GameScenes priorScene = HighLogic.LoadedScene;
+            HighLogic.LoadedScene = GameScenes.FLIGHT;
+            try
+            {
+                HighLogic_LoadScene_Patch.Postfix(GameScenes.SPACECENTER, __runOriginal: true);
+                Assert.Empty(refills);
+
+                HighLogic_LoadScene_Patch.Postfix(GameScenes.SPACECENTER, __runOriginal: false);
+                Assert.Equal(new[] { "scene-load-refused dest=SPACECENTER" }, refills);
+            }
+            finally
+            {
+                HighLogic.LoadedScene = priorScene;
+            }
+        }
+
+        [Fact]
+        public void AddIfMissing_KeepsARowThatIsThereAndSkipsIdZero()
+        {
+            var table = new DictionaryValueList<uint, string>();
+            Assert.True(SceneExitInterceptor.AddIfMissing(table, 7u, "first"));
+            Assert.False(SceneExitInterceptor.AddIfMissing(table, 7u, "second"));
+            Assert.False(SceneExitInterceptor.AddIfMissing(table, 0u, "none"));
+            Assert.Equal(1, table.Count);
+            Assert.Equal("first", table[7u]);
+        }
+
         // ---------- SafeWritePersistent test seam -----------------------
 
         [Fact]

@@ -123,6 +123,10 @@ Not released yet.
   to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
 
 ### Installing Parsek into a running career
+- **Esc on a Re-Fly's revert question, or on the Seal question, no longer locks every control,**
+  and Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
+- **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**
+  for the rest of that flight. (MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS)
 
 - **Installing Parsek mid-career keeps what you had:** accepted contracts, building levels,
   researched tech and the science from each experiment, also after a rewind. (MID-CAREER-INSTALL)
