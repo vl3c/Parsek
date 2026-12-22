@@ -155,6 +155,8 @@ Not released yet.
   lost funds on the way, for example to a contract penalty. (SPLIT-FILES-FALSE-VESSEL-BUILD)
 - **When several kerbals die at different moments of a flight, each loss of reputation is kept,**
   and a Re-Fly that saves them all gives all of it back. (ONE-DEATH-PENALTY-PER-FLIGHT)
+- **An experiment you had already cashed in before installing Parsek no longer pays a little extra**
+  when you repeat it after a rewind. (PRE-PARSEK-SCIENCE-FORGOTTEN)
 
 ### Rewind
 

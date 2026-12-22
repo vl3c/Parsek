@@ -249,10 +249,10 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## PRE-PARSEK-SCIENCE-FORGOTTEN: science a subject had before Parsek can be left out, so a repeat pays a little too much [FILED 2026-12-22 from the project review, finding LED1-3; career, low]
+## ~~PRE-PARSEK-SCIENCE-FORGOTTEN: science a subject had before Parsek can be left out, so a repeat pays a little too much~~ DONE 2026-12-22 (FILED 2026-12-22 from the project review, finding LED1-3; career, low)
 
-- Cause: after a rewind, once the clock passes a committed row, `LedgerOrchestrator.BuildCommittedScienceSubjectCredits` starts the subject at 0.
-- Proof: test `LED1-3`. Fix (S): start from `PreLedgerSubjectSeed.ResolveStart`.
+- Built: the live mirror (`CommittedMilestoneReach.Apply`) starts a subject's committed credit at `Ledger.SubjectSeed`, as the walk does. The credits written into the save keep their old meaning (rows only).
+- Proof: `SubjectMirrorSeedTests`. Mod-only, no flight owed.
 
 ---
 
