@@ -156,6 +156,7 @@ namespace Parsek.Tests
             { "wheelGroundContact", Decision.Reset },
             { "lastValidHorizonForward", Decision.Carry },
             { "currentZone", Decision.Reset },
+            { "hiddenByZone", Decision.Reset },
             { "lastDistance", Decision.Reset },
             { "lastRenderDistance", Decision.Reset },
             { "flagEventIndex", Decision.Reset },
