@@ -10,8 +10,8 @@ namespace Parsek
     /// scene is built, and nothing else changes the sites. A scene that is already built cannot
     /// take a move (spike S4b: the camera stays behind), so there is no other moment for it.
     ///
-    /// <para>Every race save has the flat ground of all sites, whoever plays it, and its working space
-    /// center at the player's own. The scenery (R2-07) joins <see cref="RaceSitesSequence"/>.</para>
+    /// <para>Every race save has the flat ground of all sites, whoever plays it, its working space
+    /// center at the player's own, and scenery at the others (<see cref="RaceSitesSequence"/>).</para>
     ///
     /// <para>Only the Space Center's camera waits for the scene, which brings its own
     /// (<see cref="LowerCamera"/>).</para>

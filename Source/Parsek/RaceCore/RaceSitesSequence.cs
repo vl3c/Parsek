@@ -19,6 +19,11 @@ namespace Parsek
         string MoveHome(SiteRow home);
         void MoveHomeBack();
 
+        /// <summary>Stands scenery at every given site, the space center being at
+        /// <paramref name="home"/>.</summary>
+        string BuildCopies(SiteRow home, IReadOnlyList<SiteRow> sites);
+        void DestroyCopies();
+
         /// <summary>Lowers the Space Center's camera; false while there is none to lower.</summary>
         bool LowerCamera(double meters);
     }
@@ -50,6 +55,8 @@ namespace Parsek
         internal const string StepRemoveGround = "remove-ground";
         internal const string StepMoveHome = "move-home";
         internal const string StepMoveHomeBack = "move-home-back";
+        internal const string StepBuildCopies = "build-copies";
+        internal const string StepDestroyCopies = "destroy-copies";
 
         internal static SitesOutcome Run(SitesDecision decision, IRaceSitesWorld world)
         {
@@ -64,19 +71,29 @@ namespace Parsek
         private static SitesOutcome Apply(SitesState wanted, IRaceSitesWorld world)
         {
             IReadOnlyList<SiteRow> rows = SiteTable.Get(wanted.SiteTableId);
+            SiteRow home = rows[wanted.HomeSlot];
             var sites = new List<SiteRow>();
+            var others = new List<SiteRow>();
             foreach (SiteRow row in rows)
+            {
                 // Site 0 stands on stock's own ground, which is never touched.
                 if (row.Slot != 0)
                     sites.Add(row);
+                if (row != home)
+                    others.Add(row);
+            }
 
             string step = StepAddGround;
             string reason = Try(() => world.AddGround(sites));
-            SiteRow home = rows[wanted.HomeSlot];
             if (reason == null && home.Slot != 0)
             {
                 step = StepMoveHome;
                 reason = Try(() => world.MoveHome(home));
+            }
+            if (reason == null)
+            {
+                step = StepBuildCopies;
+                reason = Try(() => world.BuildCopies(home, others));
             }
             if (reason == null)
                 return new SitesOutcome(wanted, null, null);
@@ -86,11 +103,13 @@ namespace Parsek
 
         private static SitesOutcome Restore(IRaceSitesWorld world)
         {
-            // The space center leaves before the ground it stands on does. Both run whatever the other did.
+            // What stands on the ground leaves before the ground does. Each step runs whatever the others did.
+            string copies = Try(() => { world.DestroyCopies(); return null; });
             string back = Try(() => { world.MoveHomeBack(); return null; });
             string ground = Try(() => { world.RemoveGround(); return null; });
             return new SitesOutcome(SitesState.Stock,
-                back != null ? StepMoveHomeBack : ground != null ? StepRemoveGround : null, back ?? ground);
+                copies != null ? StepDestroyCopies : back != null ? StepMoveHomeBack : ground != null ? StepRemoveGround : null,
+                copies ?? back ?? ground);
         }
 
         // A throw here would end the scene request's handler, and the race gate's work after it.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
@@ -6,10 +7,11 @@ using UnityEngine;
 namespace Parsek.InGameTests
 {
     /// <summary>
-    /// Live proof of the race's space centers (multiplayer R2-03, R2-04, design 7.3): the flat ground of
-    /// the four sites and the working space center in a race save, and stock Kerbin in a single-player save after one. The xUnit suite
-    /// proves the decision, the order of the steps and the placement numbers; only the real terrain
-    /// proves the ground. <c>RaceSites</c> is hosted by RACE-9, <c>RaceSitesStock</c> by SITES-2.
+    /// Live proof of the race's space centers (multiplayer R2-03 to R2-07, design 7.3): the flat ground of
+    /// the four sites, the working space center and the scenery copies in a race save, and stock Kerbin in a
+    /// single-player save after one. The xUnit suite proves the decision, the order of the steps and the
+    /// placement numbers; only the real game proves the ground and the buildings. <c>RaceSites</c> is hosted
+    /// by RACE-9, <c>RaceSitesFlight</c> by RACE-10, <c>RaceSitesStock</c> by SITES-2.
     /// </summary>
     public class RaceSitesInGameTests
     {
@@ -219,6 +221,177 @@ namespace Parsek.InGameTests
                 + " " + city.reorientFinalAngle);
         }
 
+        [InGameTest(Category = "RaceSites", Scene = GameScenes.SPACECENTER,
+            Description = "In a race save a scenery copy of the space center stands at every site but the player's: "
+                + "shapes and no behaviour of stock's, its launch pad at the table's place, and a ray at the ground "
+                + "finds the pad's surface as it finds the real one's.")]
+        public void CopiesPresent()
+        {
+            if (!RaceGate.HasRaceMark)
+            {
+                InGameAssert.Skip("requires a race save");
+                return;
+            }
+            CheckCopies();
+        }
+
+        [InGameTest(Category = "RaceSitesFlight", Scene = GameScenes.FLIGHT,
+            Description = "The same in flight.")]
+        public void CopiesPresentInFlight()
+        {
+            if (!RaceGate.HasRaceMark)
+            {
+                InGameAssert.Skip("requires a race save");
+                return;
+            }
+            CheckCopies();
+        }
+
+        private static SiteRow HomeSite => Rows[RaceGate.CurrentLink.SiteSlot];
+
+        private static PSystemSetup.SpaceCenterFacility LaunchPad => PSystemSetup.Instance.SpaceCenterFacilityLaunchSites
+            .Find(f => f.facilityName == "LaunchPad");
+
+        private static GameObject Copy(int slot)
+        {
+            // Kerbin's terrain is the parent of the copies as of the real one.
+            Transform copy = Terrain().transform.Find(RaceScenery.NamePrefix + slot);
+            return copy != null ? copy.gameObject : null;
+        }
+
+        private static Transform CopyLaunchPoint(GameObject copy)
+        {
+            PSystemSetup.SpaceCenterFacility pad = LaunchPad;
+            Transform copyPad = copy.transform.Find(PathUnder(pad.facilityTransform,
+                SpaceCenter.Instance.GetComponentInParent<PQSCity>().transform));
+            Transform point = copyPad != null ? copyPad.Find(pad.spawnPoints[0].spawnTransformURL) : null;
+            InGameAssert.IsTrue(point != null, copy.name + "'s launch point");
+            return point;
+        }
+
+        private static void CheckCopies()
+        {
+            CelestialBody world = FlightGlobals.GetHomeBody();
+            SiteRow home = HomeSite;
+            InGameAssert.AreEqual(3, Terrain().GetComponentsInChildren<RaceSceneryCopy>(true).Length, "scenery copies");
+            InGameAssert.IsTrue(Copy(home.Slot) == null, "a copy stands where the working space center does");
+            Vector2d real = CheckPadSurface(world, null, LaunchPad.spawnPoints[0].GetSpawnPointTransform(), home);
+            foreach (SiteRow site in Rows)
+            {
+                if (site == home)
+                    continue;
+                GameObject copy = Copy(site.Slot);
+                InGameAssert.IsTrue(copy != null && copy.activeInHierarchy, "the copy at site " + site.Slot);
+                foreach (Component c in copy.GetComponentsInChildren<Component>(true))
+                {
+                    var solid = c as Collider;
+                    InGameAssert.IsTrue(c is RaceSceneryCopy
+                        || SceneryStripPolicy.Keeps(c.GetType().Name, solid != null && solid.isTrigger),
+                        "the copy kept a " + c.GetType().Name + " on " + c.name);
+                    InGameAssert.IsTrue(c.CompareTag("Untagged"), c.name + " is tagged " + c.tag);
+                }
+                InGameAssert.IsTrue(copy.GetComponent<RaceSceneryCopy>().RendererCount > 100
+                    && copy.GetComponentsInChildren<Collider>().Length > 100, "the copy has the space center's shapes");
+
+                Vector2d copied = CheckPadSurface(world, copy.transform, CopyLaunchPoint(copy), site);
+                double off = LaunchAreaGeometry.SurfaceDistanceMeters(copied.x, copied.y, real.x,
+                    SitePlacementMath.LongitudeEast(real.y, site.LongitudeShift - home.LongitudeShift), world.Radius);
+                ParsekLog.Info(Tag, "Copies: " + copy.name + "'s launch point is " + F(off) + " m from the real one's, turned");
+                InGameAssert.IsTrue(off < 1.0, copy.name + "'s launch point is " + F(off) + " m from the real one's, turned");
+            }
+        }
+
+        [InGameTest(Category = "RaceSitesFlight", Scene = GameScenes.FLIGHT,
+            Description = "The active craft, put onto the launch pad of each copy in turn by stock's own Set Position, "
+                + "stands there whole, sees the copy drawn, and is not at the space center.")]
+        public IEnumerator CraftStandsOnEachCopy()
+        {
+            if (!RaceGate.HasRaceMark)
+            {
+                InGameAssert.Skip("requires a race save");
+                yield break;
+            }
+            CelestialBody world = FlightGlobals.GetHomeBody();
+            float deadline = Time.realtimeSinceStartup + 60f;
+            while ((FlightGlobals.ActiveVessel == null || FlightGlobals.ActiveVessel.packed) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Vessel craft = FlightGlobals.ActiveVessel;
+            InGameAssert.IsTrue(craft != null && !craft.packed && craft.LandedOrSplashed, "a craft on the launch pad");
+            int parts = craft.parts.Count;
+            double stands = craft.altitude - world.GetAltitude(LaunchPad.spawnPoints[0].GetSpawnPointTransform().position);
+            foreach (SiteRow site in Rows)
+            {
+                if (site == HomeSite)
+                    continue;
+                GameObject copy = Copy(site.Slot);
+                InGameAssert.IsTrue(copy != null, "the copy at site " + site.Slot);
+                world.GetLatLonAlt(CopyLaunchPoint(copy).position, out double latitude, out double longitude, out double altitude);
+                // Stock adds the height of its own ground to the one it is given. Eased down at a tenth of the
+                // weight: a small rocket dropped from a metre tips over and loses a fin (spike S5).
+                double ground = Height(Terrain(), world.GetRelSurfaceNVector(latitude, longitude));
+                FlightGlobals.fetch.SetVesselPosition(world.flightGlobalsIndex, latitude, longitude,
+                    Math.Max(0.1, altitude + stands + 0.3 - ground), 0.0, 90.0, true, true);
+                // The craft is packed at first, and still lands from its last pose for a few frames.
+                yield return new WaitForSecondsRealtime(3f);
+                deadline = Time.realtimeSinceStartup + 60f;
+                while (craft != null && (craft.packed || !craft.LandedOrSplashed || craft.srfSpeed > 0.3)
+                    && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                yield return new WaitForSecondsRealtime(4f);
+                InGameAssert.IsTrue(craft != null && craft.state != Vessel.State.DEAD, "the craft survives the copy at site " + site.Slot);
+                double over = craft.altitude - altitude - stands;
+                bool drawn = false;
+                foreach (Renderer r in copy.GetComponentsInChildren<Renderer>())
+                    drawn |= r.enabled;
+                ParsekLog.Info(Tag, "CraftStandsOnEachCopy: slot=" + site.Slot + " situation=" + craft.situation + " overPad=" + F(over)
+                    + " parts=" + craft.parts.Count + "/" + parts + " landedAt='" + craft.landedAt + "' drawn=" + drawn
+                    + " biome=" + ScienceUtil.GetExperimentBiome(world, craft.latitude, craft.longitude));
+                InGameAssert.IsTrue(craft.LandedOrSplashed && Math.Abs(over) < 3.0 && craft.parts.Count == parts,
+                    "the craft stands whole on the copy at site " + site.Slot + ": " + F(over) + " m over the pad, "
+                    + craft.parts.Count + " of " + parts + " parts");
+                InGameAssert.IsTrue(string.IsNullOrEmpty(craft.landedAt), "the craft is at '" + craft.landedAt + "' on a copy");
+                InGameAssert.IsTrue(drawn, "the copy at site " + site.Slot + " is not drawn from its own pad");
+            }
+        }
+
+        private static string PathUnder(Transform t, Transform root)
+        {
+            string path = t.name;
+            for (t = t.parent; t != null && t != root; t = t.parent)
+                path = t.name + "/" + path;
+            return path;
+        }
+
+        /// <summary>The launch point of a copy (null: of the real space center) at its site's pad, and the surface under it as a ray at
+        /// the ground layer sees it, which is how Parsek finds the ground for a spawn or a dust cloud.</summary>
+        private static Vector2d CheckPadSurface(CelestialBody world, Transform copy, Transform point, SiteRow site)
+        {
+            world.GetLatLonAlt(point.position, out double latitude, out double longitude, out double altitude);
+            double beside = LaunchAreaGeometry.SurfaceDistanceMeters(latitude, longitude,
+                site.PadLatitude, site.PadLongitude, world.Radius);
+            Vector3 up = ((Vector3)(point.position - world.position)).normalized;
+            string whose = copy != null ? copy.name : "stock";
+            double surface = double.NaN;
+            string hitName = "nothing";
+            float nearest = float.MaxValue;
+            foreach (RaycastHit hit in Physics.RaycastAll(point.position + up * 30f, -up, 100f, 1 << 15))
+                if (hit.distance < nearest && (copy == null || hit.collider.transform.IsChildOf(copy)))
+                {
+                    nearest = hit.distance;
+                    hitName = hit.collider.name;
+                    surface = world.GetAltitude(hit.point);
+                }
+            ParsekLog.Info(Tag, "Copies: " + whose + " slot=" + site.Slot + " launchPointBeside=" + F(beside)
+                + " altitude=" + F(altitude) + " surface=" + F(surface) + " hit=" + hitName);
+            InGameAssert.IsTrue(beside < LaunchPointBesideMeters, whose + "'s launch point is " + F(beside) + " m from the pad of site " + site.Slot);
+            InGameAssert.IsTrue(Math.Abs(surface - altitude) < 5.0, whose + "'s pad surface lies at " + F(surface)
+                + " m, its launch point at " + F(altitude));
+            InGameAssert.IsTrue(altitude > site.GroundHeightMeters
+                && altitude < site.GroundHeightMeters + LaunchPointAboveGround,
+                whose + "'s launch point is not on the ground at " + F(site.GroundHeightMeters) + " m: " + F(altitude));
+            return new Vector2d(latitude, longitude);
+        }
+
         // The point stock's own test would also take for the footprint's centre: the same sideways
         // offset from the patch's axis, on the far side. Shrinking the patch to a metre shows the
         // ground without it.
@@ -245,6 +418,18 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(nearWith != nearWithout, patch.name + " must be what shapes its own site");
             InGameAssert.IsTrue(farWith == farWithout, patch.name + " also answers on the far side of Kerbin: "
                 + F(farWith) + " m against " + F(farWithout) + " m");
+        }
+
+        [InGameTest(Category = "RaceSitesStock", Scene = GameScenes.SPACECENTER,
+            Description = "A single-player save has no scenery copy of the space center, whatever was played before it.")]
+        public void NoCopiesWhenStock()
+        {
+            if (RaceGate.HasRaceMark)
+            {
+                InGameAssert.Skip("requires a single-player save");
+                return;
+            }
+            InGameAssert.AreEqual(0, Terrain().GetComponentsInChildren<RaceSceneryCopy>(true).Length, "scenery copies of a race");
         }
 
         [InGameTest(Category = "RaceSitesStock", Scene = GameScenes.SPACECENTER,

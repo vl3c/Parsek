@@ -687,6 +687,18 @@ Logging (tag `RaceSites`, design section 10):
   layer 15 (`VesselSpawner.EndOfRecording`, `FarWatchController`,
   `GhostPlaybackEngine.LaunchDust`), so the test also casts one onto the copy's pad and records
   what it hits: a copy's surface must read as ground at its true height, as the stock pad does.
+- **As built** (todo id `MP-RACE-SITES`):
+  - Every building is put to its top level's prefab, also one that stands there already, so a copy looks the
+    same whatever the player has built or lost. A prefab's ruins are switched off by hand: stock does that
+    in `DestructibleBuilding.Start`, which never runs on a copy.
+  - Stock switches the KSC's drawn parts off while the view is far from it, and a copy taken then would
+    inherit that. The copy is switched on as from near (`RaceScenery.DrawAsFromNear`).
+  - One behaviour of our own is on the copy, `RaceSceneryCopy`, a terrain part without work per vertex: it
+    draws the copy only within the range stock draws the KSC in. Without it a copy on the far side of Kerbin
+    would show through the planet from orbit, where no terrain is drawn.
+  - Stock's launch point lies 1.8 m from the table's pad, so the 2 m above would test nothing but luck: the
+    test compares the copy's launch point with the real one's, turned, within 1 m.
+  - `Build` takes the site the real space center stands at, so it can run before or after the move.
 - **Registers:** headless pins; `scripts/grep-audit-*` none.
 - **Size:** M. **Depends on:** R2-04 (shares `SitePlacementMath` angle correction).
   **Spike:** S5, done: the inactive clone with the prefab swap gives the full look, with 0 scripts,
@@ -712,6 +724,13 @@ Logging (tag `RaceSites`, design section 10):
   R2-06 for each; `RaceSitesStock.NoCopiesWhenStock` (single-player save, SITES-2). The
   `Sites applied` line reports copy count and milliseconds (S5's numbers, pinned loosely in
   SITES-1's logContract).
+- **As built** (todo id `MP-RACE-SITES`):
+  - Steps `build-copies` (last of apply) and `destroy-copies` (first of restore), in
+    `RaceWorld/RaceSitesWorld.Scenery.cs`. No terrain restart: stock starts the terrain after the request.
+  - Each copy logs its own `Scenery copy built:` line with its cost; the `Sites applied` line has the total ms.
+  - `CopiesPresent` took over R2-06's `CopyIsInert`: apply is the caller now, and what is checked is what stands.
+  - `RaceSitesFlight.CraftStandsOnEachCopy` puts the craft on every copy's pad. No flight into a copy's building:
+    stock's damage goes to a `DestructibleBuilding`, and `CopiesPresent` finds none on a copy.
 - **Registers:** lifetimes; CLAUDE.md entry (copies, the allowlist and why).
 - **Size:** M (S in code). **Depends on:** R2-06. **Spike:** S5, done.
 - **Checks S5 leaves to it:** the copies beside a MOVED space center, one of them at site 0 on the

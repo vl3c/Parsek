@@ -11,6 +11,8 @@ namespace Parsek.Tests
         internal readonly List<string> Steps = new List<string>();
         internal readonly List<int> Ground = new List<int>();
 
+        internal readonly List<int> Copies = new List<int>();
+
         /// <summary>Where the working space center stands.</summary>
         internal int Home;
         internal readonly List<double> Lowered = new List<double>();
@@ -33,6 +35,7 @@ namespace Parsek.Tests
         {
             Steps.Add("remove-ground");
             Assert.True(Home == 0 || Fails == "move-home-back", "the space center lost its ground");
+            Assert.True(Copies.Count == 0 || Fails == "destroy-copies", "a copy lost its ground");
             Ground.Clear();
             Outcome("remove-ground");
         }
@@ -53,6 +56,22 @@ namespace Parsek.Tests
             Steps.Add("move-home-back");
             Outcome("move-home-back");
             Home = 0;
+        }
+
+        public string BuildCopies(SiteRow home, IReadOnlyList<SiteRow> sites)
+        {
+            Steps.Add("build-copies");
+            Assert.Equal(Home, home.Slot);
+            Assert.Empty(Copies);
+            Copies.AddRange(sites.Take(Fails == "build-copies" ? 1 : 3).Select(s => s.Slot));
+            return Outcome("build-copies");
+        }
+
+        public void DestroyCopies()
+        {
+            Steps.Add("destroy-copies");
+            Outcome("destroy-copies");
+            Copies.Clear();
         }
 
         public bool LowerCamera(double meters)
@@ -89,8 +108,8 @@ namespace Parsek.Tests
         /// <summary>Every race save gets all three grounds, the one at the stock KSC included in
         /// none: that one is stock's own.</summary>
         [Theory]
-        [InlineData(0, "add-ground", "remove-ground")]
-        [InlineData(2, "add-ground,move-home", "move-home-back,remove-ground")]
+        [InlineData(0, "add-ground,build-copies", "destroy-copies,remove-ground")]
+        [InlineData(2, "add-ground,move-home,build-copies", "destroy-copies,move-home-back,remove-ground")]
         public void Apply_ThenRestore_LeavesNothing(int home, string apply, string restore)
         {
             SitesOutcome o = Run(Stock, Race(home));
@@ -98,6 +117,7 @@ namespace Parsek.Tests
             Assert.Null(o.FailedStep);
             Assert.Equal(new[] { 1, 2, 3 }, kerbin.Ground);
             Assert.Equal(home, kerbin.Home);
+            Assert.Equal(new[] { 0, 1, 2, 3 }.Where(s => s != home), kerbin.Copies);
             Assert.Equal(apply, string.Join(",", kerbin.Steps));
 
             o = Run(Race(home), Stock);
@@ -105,6 +125,7 @@ namespace Parsek.Tests
             Assert.Null(o.FailedStep);
             Assert.Empty(kerbin.Ground);
             Assert.Equal(0, kerbin.Home);
+            Assert.Empty(kerbin.Copies);
             Assert.Equal(restore, string.Join(",", kerbin.Steps));
         }
 
@@ -113,7 +134,7 @@ namespace Parsek.Tests
         {
             Run(Stock, Race(2));
             Assert.True(Run(Race(2), Race(1)).Standing.SameAs(Race(1)));
-            Assert.Equal("move-home-back,remove-ground,add-ground,move-home", string.Join(",", kerbin.Steps));
+            Assert.Equal("destroy-copies,move-home-back,remove-ground,add-ground,move-home,build-copies", string.Join(",", kerbin.Steps));
             Assert.Equal(new[] { 1, 2, 3 }, kerbin.Ground);
             Assert.Equal(1, kerbin.Home);
         }
@@ -123,6 +144,8 @@ namespace Parsek.Tests
         [InlineData("add-ground", true, "InvalidOperationException: broke add-ground")]
         [InlineData("move-home", false, "refused move-home")]
         [InlineData("move-home", true, "InvalidOperationException: broke move-home")]
+        [InlineData("build-copies", false, "refused build-copies")]
+        [InlineData("build-copies", true, "InvalidOperationException: broke build-copies")]
         public void AFailedApply_TakesBackWhatItLeft(string step, bool throws, string reason)
         {
             kerbin.Fails = step;
@@ -132,12 +155,14 @@ namespace Parsek.Tests
             Assert.Equal(step, o.FailedStep);
             Assert.Equal(reason, o.Reason);
             Assert.Empty(kerbin.Ground);
+            Assert.Empty(kerbin.Copies);
             Assert.Equal(0, kerbin.Home);
         }
 
         /// <summary>A restore that breaks is reported and does not go on to build another race on
         /// top of what is left.</summary>
         [Theory]
+        [InlineData("destroy-copies")]
         [InlineData("move-home-back")]
         [InlineData("remove-ground")]
         public void AFailedRestore_IsReported_AndNothingIsBuiltOnIt(string step)
@@ -148,7 +173,7 @@ namespace Parsek.Tests
             SitesOutcome o = Run(Race(2), Race(1));
             Assert.True(o.Standing.IsStock);
             Assert.Equal(step, o.FailedStep);
-            Assert.Equal("move-home-back,remove-ground", string.Join(",", kerbin.Steps));
+            Assert.Equal("destroy-copies,move-home-back,remove-ground", string.Join(",", kerbin.Steps));
             Assert.Empty(kerbin.Ground);
         }
     }
@@ -207,6 +232,33 @@ namespace Parsek.Tests
             SitePlacementMath.LatLonOf(x, -3000.0, z, out double lat, out double lon);
             Assert.Equal(lat0, lat, 9);
             Assert.Equal(lon0 - SiteRow.StockCentreLongitude, lon - s.CentreLongitude, 9);
+        }
+
+        /// <summary>A copy's place is the one stock gives the real space center at that site, whichever
+        /// site the space center it is taken from stands at.</summary>
+        [Theory]
+        [InlineData(0, 2)]
+        [InlineData(1, 0)]
+        [InlineData(2, 3)]
+        [InlineData(3, 1)]
+        public void ACopysPlace_IsTheSpaceCentersAtThatSite(int from, int to)
+        {
+            StandAt(Site(from), out double x, out double y, out double z);
+            SitePlacementMath.ToSite(x, y, z, Site(from), Site(to), out x, out y, out z);
+            StandAt(Site(to), out double wantedX, out double wantedY, out double wantedZ);
+            Assert.InRange(x, wantedX - 0.01, wantedX + 0.01);
+            Assert.InRange(y, wantedY - 0.01, wantedY + 0.01);
+            Assert.InRange(z, wantedZ - 0.01, wantedZ + 0.01);
+        }
+
+        // PQSCity.Orientate over the numbers RaceSitesWorld.Move writes.
+        private static void StandAt(SiteRow site, out double x, out double y, out double z)
+        {
+            SitePlacementMath.TurnEast(157000.0, -570000.0, site.LongitudeShift, out x, out z);
+            double scale = (600000.0 + 42.7 + site.HeightAboveStockMeters) / System.Math.Sqrt(x * x + 1e6 + z * z);
+            x *= scale;
+            y = -1000.0 * scale;
+            z *= scale;
         }
 
         [Fact]

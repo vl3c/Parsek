@@ -105,5 +105,7 @@ deny type Ledger save lifetime (lifetimes.toml)
 
 # --- allowed ---
 allow Source/Parsek/Controllers/ParsekRaceBoot.cs .scenarios reads the race mark's node of the game being entered, before its scenario modules exist; writes nothing
+allow Source/Parsek/RaceWorld/RaceScenery.cs PQSCity read only: the object a scenery copy is taken from
 allow Source/Parsek/RaceWorld/RaceSitesWorld.Move.cs PQSCity the stock space center object stood at the race site and back (design 15.4)
 allow Source/Parsek/RaceWorld/RaceSitesWorld.Move.cs SpaceCenter the same, the space center's cached position
+allow Source/Parsek/RaceWorld/RaceSitesWorld.Scenery.cs PQSCity read only: handed to RaceScenery as what the copies are taken from

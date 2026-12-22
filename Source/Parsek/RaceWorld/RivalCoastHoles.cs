@@ -22,6 +22,9 @@ namespace Parsek
         /// </summary>
         internal const double MaxLineDipMeters = 1000.0;
 
+        // Both ends of a line are turned into places, each with four sines and cosines.
+        private const int LineUnits = 10;
+
         internal struct Result
         {
             public int HoleCount;
@@ -29,80 +32,86 @@ namespace Parsek
             public List<RivalUtWindow> NotDrawn;
         }
 
+        /// <param name="points">In order of time, as every loaded flat list is.</param>
+        /// <param name="budget">Null where the content is this install's own.</param>
         internal static Result Resolve(
             List<TrackSection> sections, List<OrbitSegment> recordedSegments, List<TrajectoryPoint> points,
-            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, RivalWorkBudget budget = null)
         {
+            var spans = new List<RivalUtWindow>(sections.Count + (recordedSegments?.Count ?? 0));
+            for (int i = 0; i < sections.Count; i++)
+                spans.Add(new RivalUtWindow { StartUT = sections[i].startUT, EndUT = sections[i].endUT });
+            for (int i = 0; recordedSegments != null && i < recordedSegments.Count; i++)
+                spans.Add(new RivalUtWindow { StartUT = recordedSegments[i].startUT, EndUT = recordedSegments[i].endUT });
+            var cover = new RivalSpanCover(spans);
+
+            // The sections beside a hole end and start at its two ends, so neither reaches into it.
             List<UnrecordedCoastBridge.HoleResult> holes =
-                UnrecordedCoastBridge.Scan(sections, recordedSegments, bodies);
+                UnrecordedCoastBridge.Scan(sections, recordedSegments, bodies, cover.Overlaps);
             var result = new Result
             {
                 HoleCount = holes.Count,
                 Bridges = new List<OrbitSegment>(),
                 NotDrawn = new List<RivalUtWindow>()
             };
+            var open = new List<RivalUtWindow>();
             for (int i = 0; i < holes.Count; i++)
             {
                 if (holes[i].Built)
                     result.Bridges.Add(holes[i].Segment);
                 else
-                    AddUndrawable(holes[i], sections, recordedSegments, points, bodies, result.NotDrawn);
+                    open.Add(new RivalUtWindow { StartUT = holes[i].StartUT, EndUT = holes[i].EndUT });
             }
+            // Sections out of order leave holes that repeat and overlap; joined, a stretch is looked at
+            // once. Two that touch have a sample of the section between them where they meet.
+            open = RivalSpanCover.SortAndMerge(open, joinTouching: false);
+            for (int i = 0; i < open.Count; i++)
+                AddUndrawable(open[i], cover, points, bodies, result.NotDrawn, budget);
             return result;
         }
 
         // Every straight line the flat points would draw inside the hole, less what a recorded
         // segment or another section places there.
         private static void AddUndrawable(
-            UnrecordedCoastBridge.HoleResult hole, List<TrackSection> sections, List<OrbitSegment> recordedSegments,
-            List<TrajectoryPoint> points, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies,
-            List<RivalUtWindow> notDrawn)
+            RivalUtWindow hole, RivalSpanCover cover, List<TrajectoryPoint> points,
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, List<RivalUtWindow> notDrawn, RivalWorkBudget budget)
         {
-            for (int i = 0; i + 1 < points.Count; i++)
+            for (int i = Math.Max(1, FirstAfter(points, hole.StartUT)); i < points.Count && points[i - 1].ut < hole.EndUT; i++)
             {
-                TrajectoryPoint a = points[i];
-                TrajectoryPoint b = points[i + 1];
-                if (!(b.ut > hole.StartUT) || !(a.ut < hole.EndUT) || LineStaysOutOfBody(a, b, bodies))
+                budget?.Charge(LineUnits);
+                TrajectoryPoint a = points[i - 1];
+                TrajectoryPoint b = points[i];
+                if (LineStaysOutOfBody(a, b, bodies))
                     continue;
-                var open = new List<RivalUtWindow>
-                {
+                cover.AddOpenParts(
                     new RivalUtWindow
                     {
                         StartUT = Math.Max(a.ut, hole.StartUT),
                         EndUT = Math.Min(b.ut, hole.EndUT)
-                    }
-                };
-                for (int k = 0; recordedSegments != null && k < recordedSegments.Count; k++)
-                    open = Subtract(open, recordedSegments[k].startUT, recordedSegments[k].endUT);
-                for (int k = 0; k < sections.Count; k++)
-                    open = Subtract(open, sections[k].startUT, sections[k].endUT);
-                notDrawn.AddRange(open);
+                    },
+                    notDrawn, budget);
             }
         }
 
-        private static List<RivalUtWindow> Subtract(List<RivalUtWindow> windows, double startUT, double endUT)
+        private static int FirstAfter(List<TrajectoryPoint> points, double ut)
         {
-            var left = new List<RivalUtWindow>(windows.Count);
-            for (int i = 0; i < windows.Count; i++)
+            int low = 0;
+            int high = points.Count;
+            while (low < high)
             {
-                RivalUtWindow w = windows[i];
-                if (!(startUT < w.EndUT) || !(endUT > w.StartUT))
-                {
-                    left.Add(w);
-                    continue;
-                }
-                if (startUT > w.StartUT)
-                    left.Add(new RivalUtWindow { StartUT = w.StartUT, EndUT = startUT });
-                if (endUT < w.EndUT)
-                    left.Add(new RivalUtWindow { StartUT = endUT, EndUT = w.EndUT });
+                int middle = (low + high) / 2;
+                if (points[middle].ut > ut)
+                    high = middle;
+                else
+                    low = middle + 1;
             }
-            return left;
+            return low;
         }
 
         // The line is drawn between the two samples' body-fixed places, so its nearest approach to
         // the body's centre is that of a straight segment in body-fixed axes. False when it cannot
         // be measured: two bodies, or a body this install does not have.
-        private static bool LineStaysOutOfBody(
+        internal static bool LineStaysOutOfBody(
             TrajectoryPoint a, TrajectoryPoint b, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
         {
             if (string.IsNullOrEmpty(a.bodyName) || !string.Equals(a.bodyName, b.bodyName, StringComparison.Ordinal))
