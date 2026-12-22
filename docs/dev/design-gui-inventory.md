@@ -22,8 +22,9 @@ CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI): one screen message joins (3.14, **108** produ
 bodies of three existing confirm dialogs (3.12: `ParsekWarpToTimeConfirm` for a forward warp,
 `ParsekFastForwardConfirm`, `ParsekMissionWarpToWindowConfirm`) start with `Will be lost on the way:
 <ship> (hits <body>).` when the jump would lose one (`TimeJumpManager.LossWarningBeforeJump`).
-Warp to Time leaves the flight first, so from flight it counts the ship you fly too and names it first:
-`<ship> with its crew (your ship, hits <body> on its present course)`. No new
+Warp to Time saves and leaves the flight first, so from flight it counts the ship you fly too and names it first:
+`<ship> with its crew (your ship, hits <body> on its present course)`. When that save fails it stays in flight and says
+`Warp to Time cancelled: the flight could not be saved` (todo WARP-TO-TIME-LEAVES-FLIGHT-UNSAVED). No new
 window, dialog, overlay or control.
 
 SURFACE CHANGE 2026-12-22, player words (todo PLAYER-TEXTS-DEVELOPER-WORDS): wording only. No

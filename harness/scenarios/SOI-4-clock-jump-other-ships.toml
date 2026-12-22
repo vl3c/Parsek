@@ -3,8 +3,15 @@ id = "SOI-4-clock-jump-other-ships"
 tier = "operator"
 # =====================================================================================
 # SOI-4: A CLOCK JUMP PAST AN UNLOADED SHIP'S SPHERE CHANGE MUST LEAVE THE SHIP WHERE A
-# RAILS WARP LEAVES IT. AUTHORED 2026-12-22, NEVER FLOWN.
+# RAILS WARP LEAVES IT. AUTHORED 2026-12-22, FLOWN 2026-12-22, NOT YET GREEN.
 # =====================================================================================
+#
+# FLOWN 2026-12-22 (build 1130ec69b): cells 1 to 6 all passed. The four position gaps are 0.0 m;
+# `cell=impact goneByWarp=True goneByJump=True`, so stock's own rails warp at the Space Center does
+# destroy the ship (`crashed through terrain on Mun`); the held and the landed ship lived. Red on
+# cell 7 alone, from the cell's wrong expectation of one death report: stock sends two for one
+# kerbal, in warp and in the jump alike (`killedByWarp=2 killedByJump=2`). The cell now compares
+# the two. Owed: the re-flight with that cell.
 #
 # WHAT IT PROVES (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI, project review finding WAT-1).
 # Warp to time, Fast-Forward, a mission's Warp to and Real Spawn Control set the clock in one
@@ -34,9 +41,10 @@ tier = "operator"
 #       answer supplied by the cell); one stands on the ground. Both must live.
 # Then the category `ClockJumpCrewLoss`, one cell:
 #   (7) `crew`: a pod with one kerbal hits the Mun, once under rails warp and then, on the same
-#       clock, in a forward jump of 20000 s each. One kerbal killed and Dead in both. This game is a
-#       sandbox, so there is no reputation to compare (`repCharged...=none`): lane SOI-5 flies
-#       the same cell in a career.
+#       clock, in a forward jump of 20000 s each. As many death reports in both (stock: two, one
+#       from `Vessel.CheckKill`'s `MurderCrew` and one from `Vessel.Die`'s) and Dead in both. This
+#       game is a sandbox, so there is no reputation to compare (`repCharged...=none`): lane SOI-5
+#       flies the same cell in a career.
 #
 # THE SAME LANE FLIES THE UNFIXED AND THE FIXED CODE. It ships as its own commit before the fix.
 #   (A) On the commit BEFORE the fix, expected RED: `total=3 passed=0 failed=3`, with
@@ -113,7 +121,7 @@ required = [
   "\\[ClockJumpOtherShips\\] clock jump keeps: cell=kept kind=forward jump=20000 heldAlive=True landedAlive=True",
   "\\[TimeJump\\] Time jump \\(forward\\): ship pid=[0-9]+ name=ClockJump held jump body=Kerbin left on its old orbit verdict=EndsInAirOrGround fate=KeptHeld",
   "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=ClockJumpCrewLoss scene=SPACECENTER",
-  "\\[ClockJumpOtherShips\\] crew loss, clock jump against warp: jump=20000 goneByWarp=True goneByJump=True killedByWarp=1 killedByJump=1 statusAfterWarp=Dead statusAfterJump=Dead repChargedByWarp=none repChargedByJump=none",
+  "\\[ClockJumpOtherShips\\] crew loss, clock jump against warp: jump=20000 goneByWarp=True goneByJump=True killedByWarp=([1-9][0-9]*) killedByJump=\\1 statusAfterWarp=Dead statusAfterJump=Dead repChargedByWarp=none repChargedByJump=none",
   "\\[TimeJump\\] Time jump \\(forward\\): ship pid=[0-9]+ name=ClockJump crew jump type=Ship crew=1 lost at UT=[0-9.]+ body=Mun cause=ground gone=True",
   "\\[TimeJump\\] Time jump \\(forward\\): ship pid=[0-9]+ name=ClockJump impact jump type=Probe crew=0 lost at UT=[0-9.]+ body=Mun cause=ground gone=True",
 ]

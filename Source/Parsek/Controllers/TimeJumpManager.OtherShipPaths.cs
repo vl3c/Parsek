@@ -362,8 +362,9 @@ namespace Parsek
         /// The unloaded real ships in space whose sphere may change or whose path may end before
         /// <paramref name="targetUT"/>, in the order the search budget is spent.
         /// <paramref name="includeLoaded"/> adds the loaded ones, the flown ship first, for a
-        /// jump that runs once the flight is left: the exit save writes them all, so the jump
-        /// finds each as an ordinary unloaded ship. The three skips in front of a deletion (a
+        /// jump that runs once the flight is left: <c>WarpToTimeController.LeaveFlightForWarp</c>
+        /// writes persistent.sfs before the load, so the jump finds each as an ordinary unloaded
+        /// ship on the orbit judged here. The three skips in front of a deletion (a
         /// ghost map vessel or the camera drone, a ship on the ground, and the held ship in
         /// <see cref="PlanOtherShips"/>) are pinned by <c>TimeJumpOtherShipPathTests</c>.
         /// </summary>

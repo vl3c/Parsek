@@ -243,6 +243,8 @@ Not released yet.
   ships carry on along their orbits. (FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS)
 - **A time jump treats your other ships like time warp:** they no longer miss a planet or moon, and
   one that hits it is lost, with a warning and a message. (CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI)
+- **Warp to Time pressed in flight keeps your flight as it is** instead of going back to the last
+  autosave. (WARP-TO-TIME-LEAVES-FLIGHT-UNSAVED)
 
 ### Supply routes
 
