@@ -1615,7 +1615,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | GUI-30-census-stock-screens-sandbox | operator | fresh-sandbox | seam | Kerbin | - | - | RE-FLOWN PASS 2026-09-29 on the post-main... |
 | GUI-4-census-missions-docked | operator | bdock-recorded | seam | Kerbin | - | - | SECTION HEADERS LINE ADDED AND FLOWN GREE... |
 | GUI-5-census-career-ksc | operator | career-earned-ksc | seam | Kerbin | - | - | RE-FLOWN PASS 2026-09-27 for the Career w... |
-| GUI-6-census-flight-playback | operator | gloops-airshow +inj part-showcase | seam | - | time-jump | - | RE-PINNED 2026-12-22, RE-FLIGHT OWED: |
+| GUI-6-census-flight-playback | operator | gloops-airshow +inj part-showcase | seam | - | time-jump | - | RE-PINNED AND RE-FLOWN GREEN 2026-12-22:... |
 | GUI-7-census-flight-recording | operator | b1-pad-craft | seam | Kerbin | - | - | RE-FLOWN PASS 2026-10-04 |
 | GUI-8-census-empty-states | operator | fresh-science | seam | Kerbin | - | - | RE-FLOWN PASS 2026-09-24 for the Career s... |
 | GUI-9-playback-toggle-map-scope | operator | gloops-airshow +inj part-showcase | seam | - | time-jump | - | LIVE-PROVEN 2026-12-08 |
