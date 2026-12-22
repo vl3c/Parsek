@@ -31,6 +31,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Discard Re-Fly, game stopped before the next save: that persistent.sfs held the rewind point's world with the session's routes, so the next start kept what the session did to them (a route it switched on kept running, the runs it flew were not flown again). The file now also carries the copy (`SAVED_ROUTE_STATE`) and the cold load runs the same reconcile on it (`RouteLoadReconcile.ReconcileColdLoadAfterDiscard`), so it lands where the discard does, routes made since included. The next save drops the copy.
 - Stock revert cutoff: the loaded save's clock, which is the pre-launch clock on both revert buttons (read in the stock IL: Revert to Launch loads the game captured at the flight's start; Revert to VAB / SPH writes the pre-launch game to persistent.sfs and the editor's start loads it). It was the earlier of that and the ledger prune's launch boundary, which can fall back to an older launch; then rows the loaded world holds were retired and nothing was restored. The boundary now stands in only when the save's clock is unreadable.
 - Proof: the cells run on the revert, the go-back rewind, the Re-Fly start and Discard Re-Fly (through the real persistent.sfs splice), and fail with their part of the fix taken out.
+- Lane: `IR-14-route-on-off-back-to-save` (authored 2026-12-22, never flown) plays both directions in the game: switched on after the launch then reverted, and paused after the launch then rewound.
 
 ---
 
