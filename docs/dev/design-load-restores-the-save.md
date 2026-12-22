@@ -475,8 +475,9 @@ trajectory failure), marked `Recording.SidecarUnreadableKept`: while nothing is 
 no sidecar write replaces its files and the optimizer holds it whole, so the next save names the
 same files and a later load reads them again. Its first write after something was recorded into
 it (the player flies that vessel, the background recorder samples it, a finalize appends a tail)
-reads the named bytes again, from the head or the retained version that holds them: read, they go
-under what memory gathered and both are written; still held, the write waits for a later save;
+reads the named bytes again, from the head or the retained version that holds them: read, they are
+cut where what memory recorded since starts (the quickload trim, so no predicted ending a takeover
+dropped comes back) and go under it, and both are written; still held, the write waits for a later save;
 gone (no file holds them readably), what memory holds is written and the unreadable head is kept
 as a retained version. Not kept, as before: the tree's root
 (still drops the whole tree, an open owner decision) and active recording, a never-committed

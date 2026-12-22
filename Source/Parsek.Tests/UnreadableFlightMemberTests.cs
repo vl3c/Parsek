@@ -309,6 +309,42 @@ namespace Parsek.Tests
             Assert.Single(back.OrbitSegments);
         }
 
+        // The files' data is cut where what memory recorded since starts: a predicted ending the
+        // takeover drop could not reach (memory was empty) never runs over the live points.
+        [Fact]
+        public void KeptRecording_FilesPredictedEnding_IsCutWhereTheNewDataStarts()
+        {
+            RecordingTree flight = UnwritableFlightMemberTests.Flight();
+            flight.Recordings["rec_fairing"].OrbitSegments.Add(new OrbitSegment
+            {
+                startUT = 130.0, endUT = 1000.0, bodyName = "Kerbin", isPredicted = true,
+            });
+            PendingTreeSlot.StashPendingTree(flight, PendingTreeState.Limbo);
+            ConfigNode saved = Save();
+            string path = TrajectoryPath("rec_fairing");
+            byte[] good = File.ReadAllBytes(path);
+
+            FreshStore();
+            File.WriteAllBytes(path, new byte[] { 1, 2, 3 });
+            Assert.True(ParsekScenario.TryRestoreActiveTreeNode(saved));
+            Recording fairing = PendingTreeSlot.PendingTree.Recordings["rec_fairing"];
+            Assert.True(fairing.SidecarUnreadableKept);
+            File.WriteAllBytes(path, good);
+
+            fairing.Points.Add(new TrajectoryPoint
+            {
+                ut = 200.0, altitude = 5000.0, bodyName = "Kerbin", rotation = new UnityEngine.Quaternion(0, 0, 0, 1),
+            });
+            fairing.MarkFilesDirty();
+            Save();
+
+            Assert.Equal(5, fairing.Points.Count);
+            Assert.Equal(200.0, fairing.Points[4].ut);
+            Assert.All(fairing.OrbitSegments, s => Assert.True(s.endUT <= 200.0, "segment ends past the live data"));
+            for (int i = 1; i < fairing.Points.Count; i++)
+                Assert.True(fairing.Points[i].ut > fairing.Points[i - 1].ut);
+        }
+
         // A load of an older save whose head was rewritten since (stale-sidecar-epoch): the kept
         // recording's save-named bytes sit in a retained version, and that is what goes under
         // the new data, not the newer head.

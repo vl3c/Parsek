@@ -300,6 +300,16 @@ namespace Parsek
                 int fromFiles = 0;
                 if (!snapshotKeep)
                 {
+                    // Memory holds only what was recorded since the keep. Whatever the files hold
+                    // from where that starts on (a predicted ending a takeover would have dropped,
+                    // a tail a quickload would have cut) is cut first, as the session would have
+                    // cut it had the files been in memory.
+                    double memoryStartUT = EarliestPayloadUT(rec);
+                    if (!double.IsNaN(memoryStartUT))
+                    {
+                        ParsekScenario.TrimRecordingPastUT(scratch, memoryStartUT);
+                        scratch.Points.RemoveAll(p => p.ut >= memoryStartUT);
+                    }
                     fromFiles = PayloadSizeForUnreadableKeep(scratch);
                     rec.Points.InsertRange(0, scratch.Points);
                     rec.OrbitSegments.InsertRange(0, scratch.OrbitSegments);
@@ -350,6 +360,30 @@ namespace Parsek
             }
             ClearSidecarLoadFailure(rec);
             return true;
+        }
+
+        /// <summary>
+        /// Pure: the earliest UT any recorded item of <paramref name="rec"/> holds (points, orbit
+        /// segment and track section starts, part, flag and segment events), or NaN when it
+        /// holds none.
+        /// </summary>
+        internal static double EarliestPayloadUT(Recording rec)
+        {
+            double earliest = double.NaN;
+            void Take(double ut)
+            {
+                if (!double.IsNaN(ut) && !double.IsInfinity(ut) && (double.IsNaN(earliest) || ut < earliest))
+                    earliest = ut;
+            }
+            if (rec == null)
+                return earliest;
+            if (rec.Points != null) for (int i = 0; i < rec.Points.Count; i++) Take(rec.Points[i].ut);
+            if (rec.OrbitSegments != null) for (int i = 0; i < rec.OrbitSegments.Count; i++) Take(rec.OrbitSegments[i].startUT);
+            if (rec.TrackSections != null) for (int i = 0; i < rec.TrackSections.Count; i++) Take(rec.TrackSections[i].startUT);
+            if (rec.PartEvents != null) for (int i = 0; i < rec.PartEvents.Count; i++) Take(rec.PartEvents[i].ut);
+            if (rec.FlagEvents != null) for (int i = 0; i < rec.FlagEvents.Count; i++) Take(rec.FlagEvents[i].ut);
+            if (rec.SegmentEvents != null) for (int i = 0; i < rec.SegmentEvents.Count; i++) Take(rec.SegmentEvents[i].ut);
+            return earliest;
         }
 
         /// <summary>
