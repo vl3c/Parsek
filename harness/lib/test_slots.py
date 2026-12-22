@@ -86,7 +86,9 @@ class PathTests(unittest.TestCase):
         self.assertEqual(os.path.basename(lock), ".ksp-slot-stock-minimal-2.lock")
         self.assertEqual(slots.slot_from_lock_name(os.path.basename(lock)), "stock-minimal-2")
         self.assertIsNone(slots.slot_from_lock_name(".ksp-machine.lock"))
-        self.assertIsNone(slots.slot_from_lock_name(".ksp-slot-bogus.lock"))
+        # A profile only a newer checkout knows keeps its name: the lock is real.
+        self.assertEqual(slots.slot_from_lock_name(".ksp-slot-future-pack-2.lock"), "future-pack-2")
+        self.assertIsNone(slots.slot_from_lock_name(".ksp-slot-.lock"))
 
     def test_prefix_is_not_the_same_instance(self):
         with tempfile.TemporaryDirectory() as tmp:

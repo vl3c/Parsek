@@ -80,6 +80,48 @@ namespace Parsek.Tests
             Assert.Empty(raw);
         }
 
+        // catches: a rename committing on the press's own pass, whose controls Unity has
+        // already laid out (the GUIClip error).
+        [Fact]
+        public void TakeCommitOnLayout_AnswersOnTheNextLayoutPassOnly_Once()
+        {
+            string queued = null;
+            Assert.False(EditFieldClickAway.TakeCommitOnLayout(ref queued, "r1", EventType.MouseDown, true));
+            Assert.False(EditFieldClickAway.TakeCommitOnLayout(ref queued, "r1", EventType.Repaint, false));
+            Assert.True(EditFieldClickAway.TakeCommitOnLayout(ref queued, "r1", EventType.Layout, false));
+            Assert.False(EditFieldClickAway.TakeCommitOnLayout(ref queued, "r1", EventType.Layout, false));
+        }
+
+        [Theory]
+        [InlineData("r1", false)]  // a press inside the field
+        [InlineData("r2", true)]   // another edit opened by the same press
+        [InlineData(null, true)]   // the edit already ended
+        public void TakeCommitOnLayout_CommitsOnlyTheEditThatWasLeft(string openAtLayout, bool pressedOutside)
+        {
+            string queued = null;
+            EditFieldClickAway.TakeCommitOnLayout(ref queued, "r1", EventType.MouseDown, pressedOutside);
+            Assert.False(EditFieldClickAway.TakeCommitOnLayout(ref queued, openAtLayout, EventType.Layout, false));
+            Assert.Null(queued);
+        }
+
+        /// <summary>The renames change what their window draws, so none of them commits on the
+        /// press itself.</summary>
+        [Fact]
+        public void EveryRename_CommitsThroughTheLayoutPass()
+        {
+            string all = SourceScanText.StripCSharpComments(
+                LogisticsWindowUISourceFiles.ReadAll(UiFolder)
+                + RecordingsTableUISourceFiles.ReadAll(UiFolder)
+                + MissionsWindowUISourceFiles.ReadAll(UiFolder));
+            Assert.Equal(4, System.Text.RegularExpressions.Regex.Matches(
+                all, @"EditFieldClickAway\.TakeCommitOnLayout\(").Count);
+            Assert.DoesNotMatch(@"IsPressOutside\((renamingRouteRect|active\w*RenameRect)\)", all);
+            Assert.Contains("renamingRouteId), releaseKeyboard: false);", all);
+        }
+
+        private static string UiFolder => Path.GetFullPath(Path.Combine(
+            AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "UI"));
+
         [Theory]
         [InlineData(45.0, LoopTimeUnit.Sec)]
         [InlineData(45.0, LoopTimeUnit.Min)]    // shown as 0.8 min, which is 48 s

@@ -25,6 +25,7 @@ Contract (plan: project file harness/parallel-runs-plan-2026-11-14.md):
 """
 
 import os
+import re
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 AUTOMATION_DIR = "automation"
@@ -99,6 +100,31 @@ def parse_slot_name(name: str) -> Tuple[str, int]:
     raise SlotError("not a slot name: %r" % name)
 
 
+# What a slot name looks like, known profile or not (``<profile>`` / ``<profile>-<k>``).
+_SLOT_NAME_SHAPE = re.compile(r"[A-Za-z0-9]+(?:[-_.][A-Za-z0-9]+)*\Z")
+
+
+def is_known_slot(name: Optional[str]) -> bool:
+    """True when this checkout's profile table can parse ``name``."""
+    try:
+        parse_slot_name(name)
+    except SlotError:
+        return False
+    return True
+
+
+def slot_from_file_name(filename: str, prefix: str, suffix: str) -> Optional[str]:
+    """The slot a per-slot file (lock, lease) in ``automation/`` belongs to, or None.
+
+    A name this checkout cannot parse is still returned: the PC is shared by
+    worktrees on different commits, and a profile only a newer one knows holds a
+    real copy all the same. Ask ``is_known_slot`` before deriving ports or paths."""
+    if not (filename.startswith(prefix) and filename.endswith(suffix)):
+        return None
+    slot = filename[len(prefix):-len(suffix)]
+    return slot if _SLOT_NAME_SHAPE.match(slot) else None
+
+
 def instance_relpath(profile: str, copy: int = 1) -> Tuple[str, str]:
     """Path parts of the slot's install dir, relative to the umbrella root."""
     return (AUTOMATION_DIR, slot_name(profile, copy))
@@ -133,15 +159,9 @@ def slot_lock_path(umbrella_root: str, slot: str) -> str:
 
 
 def slot_from_lock_name(filename: str) -> Optional[str]:
-    """The slot a lock file name belongs to, or None when it is not a slot lock."""
-    if not (filename.startswith(SLOT_LOCK_PREFIX) and filename.endswith(SLOT_LOCK_SUFFIX)):
-        return None
-    slot = filename[len(SLOT_LOCK_PREFIX):-len(SLOT_LOCK_SUFFIX)]
-    try:
-        parse_slot_name(slot)
-    except SlotError:
-        return None
-    return slot
+    """The slot a lock file name belongs to, or None when it is not a slot lock
+    (``slot_from_file_name``: an unknown profile's lock counts)."""
+    return slot_from_file_name(filename, SLOT_LOCK_PREFIX, SLOT_LOCK_SUFFIX)
 
 
 def launch_stamp_path(umbrella_root: str) -> str:

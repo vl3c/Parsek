@@ -15,7 +15,7 @@ namespace Parsek.Tests
     /// (v1 todo 167), which no other scene does. Also the in-flight swap's stand-in roster gate.
     /// </summary>
     [Collection("Sequential")]
-    public class KscCrewSwapTests : IDisposable
+    public partial class KscCrewSwapTests : IDisposable
     {
         private const string Jeb = "Jebediah Kerman";
         private const string Bill = "Bill Kerman";

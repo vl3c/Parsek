@@ -25,7 +25,8 @@ namespace Parsek
     ///     Paused route's Trim... button: Apply / Cancel; Apply runs
     ///     <see cref="RouteTrimService.Apply(Route, RouteTrimChoice, double, Game.Modes, Func{RouteEndpoint, string})"/>.</description></item>
     ///   <item><description>Create (<c>"Parsek - Create Route: &lt;name&gt;"</c>), opened from a
-    ///     candidate's Create route button: every section ticked but the tail, Create Paused /
+    ///     candidate's Create route button: every section ticked but the tail (only the part
+    ///     that can be a route when the whole flight cannot), Create Paused /
     ///     Create and Activate / Cancel; it replaces the Create Supply Route confirm
     ///     dialog.</description></item>
     /// </list>
@@ -234,7 +235,8 @@ namespace Parsek
 
         /// <summary>
         /// Opens the create form on a candidate (its Create route button and the seam's
-        /// <c>op=target window=routetrim mission=</c>): every section ticked but the tail.
+        /// <c>op=target window=routetrim mission=</c>): every section ticked but the tail, or,
+        /// for a flight only a part of which can be a route, that part.
         /// Refuses with the sections' refusal token; returns null when it opened.
         /// </summary>
         internal string OpenForCandidate(RouteCandidate target)
@@ -244,7 +246,10 @@ namespace Parsek
                 ParsekLog.Warn("UI", "Route Trim window open refused: null candidate/analysis/tree");
                 return RouteTrimRefusals.SourceMissing;
             }
-            RouteTrimSectionSet built = RouteTrimService.BuildSections(target.Tree, target.Analysis, null);
+            RouteAnalysisResult whole = target.OfferedTrim == null
+                ? target.Analysis
+                : RouteAnalysisEngine.AnalyzeTree(target.Tree, RouteAnalysisLogMode.Quiet);
+            RouteTrimSectionSet built = RouteTrimService.BuildSections(target.Tree, whole, target.OfferedTrim);
             if (built.Refusal != null)
             {
                 ParsekLog.Info("UI", $"Route Trim window open refused: tree={target.Tree.Id} reason={built.Refusal}");
@@ -260,7 +265,8 @@ namespace Parsek
             Recompute();
             MarkOpen();
             ParsekLog.Info("UI", $"Route Trim window opened: mode=create tree={tree.Id} name='{name}' " +
-                $"rows={sections.Rows.Count} ticks={RouteTrimPresentation.TicksToken(ticks)}");
+                $"rows={sections.Rows.Count} ticks={RouteTrimPresentation.TicksToken(ticks)} " +
+                $"offered=[{(target.OfferedTrim == null ? "whole" : RouteTrimChoice.Describe(target.OfferedTrim))}]");
             return null;
         }
 
