@@ -188,6 +188,8 @@ namespace Parsek
         private HashSet<ulong> deployedAeroSurfaceModules = new HashSet<ulong>();
         private HashSet<ulong> deployedControlSurfaceModules = new HashSet<ulong>();
         private HashSet<ulong> deployedRobotArmScannerModules = new HashSet<ulong>();
+        private HashSet<uint> spinningParts = new HashSet<uint>();
+        private Dictionary<ulong, float> modClipLevels = new Dictionary<ulong, float>();
         private Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
 
         /// <summary>
@@ -295,6 +297,8 @@ namespace Parsek
         private Dictionary<ulong, RcsNozzleMaskState> rcsNozzleStates = new Dictionary<ulong, RcsNozzleMaskState>();
         // Robotics state tracking (Breaking Ground; sparse sampling to limit event volume)
         private List<(Part part, PartModule module, int moduleIndex, string moduleName)> cachedRoboticModules;
+        // Null when the vessel carries no module of ModPartModuleTable (every stock install).
+        private List<ModPartModuleEntry> cachedModPartModules;
         private HashSet<ulong> activeRoboticKeys;
         private Dictionary<ulong, float> lastRoboticPosition;
         private Dictionary<ulong, double> lastRoboticSampleUT;

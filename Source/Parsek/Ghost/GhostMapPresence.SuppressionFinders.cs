@@ -56,7 +56,8 @@ namespace Parsek
         /// Tracking Station visibility suppression is time-aware: a recording is hidden only
         /// after one of its child recordings has actually started by the current UT. This keeps
         /// the current atmospheric continuation visible even when a later future leg already
-        /// exists in the committed chain.
+        /// exists in the committed chain. A kerbal who left a ship is no continuation of it
+        /// (<see cref="IsKerbalOutOfParent"/>): the ship stays visible beside him.
         /// </summary>
         internal static HashSet<string> FindTrackingStationSuppressedRecordingIds(
             IReadOnlyList<Recording> recordings, double currentUT)
@@ -98,13 +99,33 @@ namespace Parsek
                 if (string.IsNullOrEmpty(parentId))
                     continue;
 
-                if (HasTrackingStationChildStarted(child, currentUT))
+                if (HasTrackingStationChildStarted(child, currentUT)
+                    && !IsKerbalOutOfParent(child, recordings))
                     suppressed.Add(parentId);
             }
 
             AddSupersedeRelationSuppressedRecordingIds(suppressed, recordings, supersedes);
             AddRewindRetiredSuppressedRecordingIds(suppressed, recordings, retirements);
             return suppressed;
+        }
+
+        /// <summary>
+        /// Pure: is this child an EVA kerbal whose parent is the ship he left? The EVA branch links
+        /// him to the ship's own recording from the same instant (<c>ParsekFlight.SplitBranching</c>),
+        /// so both fly on side by side and his start does not end the ship's line or icon (todo
+        /// TS-EVA-HIDES-SHIP). A child of a recording of the same kerbal continues him, and hides it.
+        /// </summary>
+        internal static bool IsKerbalOutOfParent(Recording child, IReadOnlyList<Recording> recordings)
+        {
+            if (child == null || string.IsNullOrEmpty(child.EvaCrewName) || recordings == null)
+                return false;
+            for (int i = 0; i < recordings.Count; i++)
+            {
+                Recording parent = recordings[i];
+                if (parent != null && string.Equals(parent.RecordingId, child.ParentRecordingId, StringComparison.Ordinal))
+                    return !string.Equals(parent.EvaCrewName, child.EvaCrewName, StringComparison.Ordinal);
+            }
+            return false;
         }
 
         private static void AddSupersedeRelationSuppressedRecordingIds(
@@ -150,7 +171,7 @@ namespace Parsek
 
         /// <summary>
         /// The whole map suppression set at <paramref name="currentUT"/>: the Tracking Station
-        /// finder (a parent whose child started, superseded and rewind-retired recordings) plus
+        /// finder (a parent whose continuation started, superseded and rewind-retired recordings) plus
         /// the recordings the active Re-Fly session suppresses. The Tracking Station lifecycle
         /// caches it; the flight scene's polyline walk computes its own from the same call.
         /// </summary>
@@ -171,7 +192,7 @@ namespace Parsek
         /// the engine's own call) and, while a Re-Fly session is active, its suppressed recordings
         /// except the origin's companion debris the engine still renders. It never holds a parent
         /// whose child started: that hide is the Tracking Station's alone (in flight the parent's
-        /// ghost replays past its children, an EVA kerbal left behind included). The per-recording
+        /// ghost replays past its children). The per-recording
         /// ghost gates (historical, external vessel, predicted tail) are the walk's own decision.
         /// </summary>
         internal static HashSet<string> ComputeFlightMapSuppressedRecordingIds(

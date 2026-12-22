@@ -272,6 +272,8 @@ namespace Parsek.Tests
             "Parsek.Patches.ContractEarlyFailPatch.Prefix",
             "Parsek.Patches.ContractOfferExpiredCapturePatch.Prefix",
             "Parsek.Patches.ContractParameterRewardCapturePatch.Prefix",
+            "Parsek.Patches.ClawGrabKerbalScopePatch.Prefix",
+            "Parsek.Patches.ClawGrabScopePatch.Prefix",
             "Parsek.Patches.CrewAutoAssignPatch.Prefix",
             "Parsek.Patches.CrewRespawnTimerPatch.Prefix",
             "Parsek.Patches.AllowNegativeCurrencyLockDialogPatch.Prefix",

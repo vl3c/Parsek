@@ -863,9 +863,9 @@ namespace Parsek.Logistics
         /// <summary>
         /// The direct instant of cycle <paramref name="cycle"/>'s dock on a station ladder unit:
         /// the cycle's ladder launch plus <c>recordedDockUT - SpanStartUT</c> (the scheduled span
-        /// clock runs one game second per second from a launch). False when the chain has no
-        /// launch for the cycle or the launch flies extra laps (rung 2 is not built: its run is
-        /// longer by the laps, so the bisection reads it). Pure.
+        /// clock runs one game second per second from a launch), plus the launch's extra laps of
+        /// the coast for a dock after it (rung 2). False when the chain has no launch for the
+        /// cycle. Pure.
         /// </summary>
         internal static bool TryComputeLadderDockInstant(
             GhostPlaybackLogic.LoopUnit unit, double recordedDockUT, long cycle, out double instant)
@@ -873,9 +873,10 @@ namespace Parsek.Logistics
             instant = double.NaN;
             MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
             if (schedule == null || !schedule.IsStationLadder
-                || !schedule.TryGetLadderLaunch(cycle, out LadderLaunch launch) || launch.Laps != 0)
+                || !schedule.TryGetLadderLaunch(cycle, out LadderLaunch launch))
                 return false;
-            instant = launch.LaunchUT + (recordedDockUT - unit.SpanStartUT);
+            instant = launch.LaunchUT + (recordedDockUT - unit.SpanStartUT)
+                + schedule.LadderEventShiftSeconds(launch, recordedDockUT);
             return !double.IsNaN(instant) && !double.IsInfinity(instant);
         }
 

@@ -172,14 +172,14 @@ namespace Parsek.Tests
         public void RunCycle_RoutesThroughTheSharedPreSwitchHandling()
         {
             string root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-            string cycle = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Patches", "VesselCycleReFlySwitchPatch.cs"));
+            string cycle = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Patches", "VesselCycleReFlySwitchPatch.cs")));
             int run = cycle.IndexOf("internal static bool RunCycle(", StringComparison.Ordinal);
             Assert.True(run >= 0);
             string body = cycle.Substring(run);
             Assert.Contains("RouteCycle(", body);
             Assert.Contains("MapFocusObjectOnSelectPatch.TryTakePreSwitch(", body);
 
-            string map = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Patches", "MapFocusObjectOnSelectPatch.cs"));
+            string map = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Patches", "MapFocusObjectOnSelectPatch.cs")));
             int arm = map.IndexOf("private static void ArmIntentAndSwitchTo(", StringComparison.Ordinal);
             Assert.True(arm >= 0);
             string armBody = map.Substring(arm, map.IndexOf("static void Postfix(", arm, StringComparison.Ordinal) - arm);
@@ -209,7 +209,7 @@ namespace Parsek.Tests
         public void TryTakePreSwitch_RefusesTheCyclePressBeforeItsPlainPath()
         {
             string root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-            string map = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Patches", "MapFocusObjectOnSelectPatch.cs"));
+            string map = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Patches", "MapFocusObjectOnSelectPatch.cs")));
             int take = map.IndexOf("internal static PreSwitchTake TryTakePreSwitch(", StringComparison.Ordinal);
             Assert.True(take >= 0);
             int branch = map.IndexOf("if (autoResolution == PreSwitchAutoResolution.StockWillRefuse)", take, StringComparison.Ordinal);

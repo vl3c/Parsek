@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Parsek.InGameTests
 {
     /// <summary>
-    /// Live proof of the race mark and the race gate (multiplayer R1-03, R1-04, R1-24). The xUnit
+    /// Live proof of the race mark and the race gate (multiplayer R1-03, R1-04, R1-24, R1-25). The xUnit
     /// suite proves the codec, the module's verbatim round trip and the gate's decision table; only
     /// the real game proves what stock does with the proto, and what the live game hands the gate.
     /// Hosted by RACE-9 (a race save); the cells that need no race run in any save that has a
@@ -151,6 +151,48 @@ namespace Parsek.InGameTests
             }
             InGameAssert.IsTrue(RaceGate.IsRaceActive, "the race must be active again after the inert state");
             ParsekLog.Info(Tag, "InertKeepsTheMark: mark held while inert, active again after");
+        }
+
+        [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
+            Description = "In a race save the race host has wired the race freeze to the live rewatch "
+                + "answer and writes are allowed; with that answer forced to yes a write is refused and "
+                + "logged once, and it is allowed again after.")]
+        public void FrozenWhileRewatching()
+        {
+            if (RequireRunningRace() == null)
+                return;
+            string reason;
+            InGameAssert.IsTrue(RaceFreeze.WritesAllowed(out reason), "writes before the forced rewatch: " + reason);
+
+            var freezeLines = new List<string>();
+            System.Action<string> previousObserver = ParsekLog.TestObserverForTesting;
+            System.Func<bool> live = RaceFreeze.Install(() => true);
+            try
+            {
+                InGameAssert.IsNotNull(live, "the race host must have wired the rewatch answer");
+                ParsekLog.TestObserverForTesting = line =>
+                {
+                    if (line != null && line.Contains("[Race] Freeze:"))
+                        freezeLines.Add(line);
+                    if (previousObserver != null)
+                        previousObserver(line);
+                };
+                InGameAssert.IsFalse(RaceFreeze.WritesAllowed(out reason), "a write during a rewatch must be refused");
+                InGameAssert.AreEqual(RaceFreeze.ReasonRewatch, reason, "the refusal's reason");
+                InGameAssert.IsFalse(RaceFreeze.WritesAllowed(out reason), "a second write must be refused too");
+                RaceFreeze.Install(live);
+                InGameAssert.IsTrue(RaceFreeze.WritesAllowed(out reason), "writes after the rewatch: " + reason);
+            }
+            finally
+            {
+                RaceFreeze.Install(live);
+                RaceFreeze.WritesAllowed(out reason);
+                ParsekLog.TestObserverForTesting = previousObserver;
+            }
+            InGameAssert.AreEqual(2, freezeLines.Count, "one log line when the freeze begins and one when it ends");
+            InGameAssert.IsTrue(freezeLines[0].Contains("Freeze: on reason=rewatch"), freezeLines[0]);
+            InGameAssert.IsTrue(freezeLines[1].Contains("Freeze: off after="), freezeLines[1]);
+            ParsekLog.Info(Tag, "FrozenWhileRewatching: refused while rewatching, allowed after");
         }
 
         [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,

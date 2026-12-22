@@ -47,23 +47,106 @@ namespace Parsek
         /// Converts a KSP-calendar date (Year 1 / Day 1 = game start, UT 0) to UT seconds.
         /// Year/Day are 1-based; values of 0 or below are treated as 1 (game start).
         /// Hour/Minute are added arithmetically (overflow rolls over, e.g. Hour 30 = +1d 6h),
-        /// matching the rest of the codebase, which has no exposed hours-per-day constant.
-        /// Respects the Kerbin (6h day / 426 d yr) vs Earth (24h / 365 d) calendar setting.
+        /// so a caller need not know how many hours the day has.
+        /// Follows the game's current calendar (<see cref="ParsekTimeFormat.Calendar"/>). On a
+        /// stock calendar this is the exact inverse of the date the game prints; on a mod's it
+        /// is made so by <see cref="MatchPrintedDate"/>.
         /// </summary>
         internal static double ComputeTargetUT(int year, int day, int hour, int minute)
         {
-            ParsekTimeFormat.GetDayAndYearConstants(out int secsPerDay, out int daysPerYear);
-            long secsPerYear = (long)daysPerYear * secsPerDay;
+            GameCalendar cal = ParsekTimeFormat.Calendar;
+            double ut = ComputeCalendarUT(cal, year, day, hour, minute);
+            if (!cal.FromMod)
+                return ut;
 
+            double matched = MatchPrintedDate(ut, cal, ParsekTimeFormat.PrintGameDate);
+            if (matched != ut)
+                ParsekLog.VerboseRateLimited("WarpTime", "modded-date-match", string.Format(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    "Modded calendar date Y{0} D{1} {2}:{3:00} moved to the UT the game prints it for: {4:R} -> {5:R}",
+                    year, day, hour, minute, ut, matched));
+            return matched;
+        }
+
+        /// <summary>The date by whole unit lengths, counted from Year 1 / Day 1 at UT 0. Pure.</summary>
+        internal static double ComputeCalendarUT(GameCalendar cal, int year, int day, int hour, int minute)
+        {
             int y = year < 1 ? 1 : year;
             int d = day < 1 ? 1 : day;
             int h = hour < 0 ? 0 : hour;
             int m = minute < 0 ? 0 : minute;
 
-            return (y - 1) * (double)secsPerYear
-                 + (d - 1) * (double)secsPerDay
-                 + h * 3600.0
-                 + m * 60.0;
+            return (y - 1) * (double)cal.Year
+                 + (d - 1) * (double)cal.Day
+                 + h * (double)cal.Hour
+                 + m * (double)cal.Minute;
+        }
+
+        // Each round removes the whole difference between the printed and the wanted date, so a
+        // date the calendar has is met in two or three; the rest is slack for an odd year end.
+        private const int MatchPrintedDateRounds = 8;
+
+        /// <summary>
+        /// Moves <paramref name="calendarUT"/> to a UT the game prints as the date it stands for.
+        /// A mod's formatter hands out its lengths as whole seconds while it may count in
+        /// fractions, and may number its first year otherwise, so the whole-length sum can
+        /// print as another minute or another year. Returns the input when it already prints
+        /// right, when the print is not a year, day, hour and minute (a calendar with months),
+        /// or when no UT from the game's start on prints that date. Pure over
+        /// <paramref name="printDate"/>.
+        /// </summary>
+        internal static double MatchPrintedDate(double calendarUT, GameCalendar cal, Func<double, string> printDate)
+        {
+            // Split again, so an overflowing hour or day is compared as the date it rolls to.
+            cal.Split((long)calendarUT, out long years, out long days, out long hours, out long minutes, out _);
+            double ut = calendarUT;
+            for (int i = 0; i < MatchPrintedDateRounds; i++)
+            {
+                if (ut < 0.0 || !TryReadPrintedDate(printDate(ut),
+                        out int year, out int day, out int hour, out int minute))
+                    return calendarUT;
+                if (year == years + 1 && day == days + 1 && hour == hours && minute == minutes)
+                    return ut;
+                ut += (years + 1 - year) * (double)cal.Year
+                    + (days + 1 - day) * (double)cal.Day
+                    + (hours - hour) * (double)cal.Hour
+                    + (minutes - minute) * (double)cal.Minute;
+            }
+            return calendarUT;
+        }
+
+        /// <summary>
+        /// Reads a printed date holding exactly four numbers as year, day, hour, minute (stock's
+        /// "Y1, D05, 2:14" in any language). False on any other count. Pure.
+        /// </summary>
+        internal static bool TryReadPrintedDate(string text,
+            out int year, out int day, out int hour, out int minute)
+        {
+            year = day = hour = minute = 0;
+            if (string.IsNullOrEmpty(text))
+                return false;
+            var numbers = new int[4];
+            int count = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] < '0' || text[i] > '9')
+                    continue;
+                int start = i;
+                while (i < text.Length && text[i] >= '0' && text[i] <= '9')
+                    i++;
+                if (count == numbers.Length || !int.TryParse(text.Substring(start, i - start),
+                        System.Globalization.NumberStyles.None,
+                        System.Globalization.CultureInfo.InvariantCulture, out numbers[count]))
+                    return false;
+                count++;
+            }
+            if (count != numbers.Length)
+                return false;
+            year = numbers[0];
+            day = numbers[1];
+            hour = numbers[2];
+            minute = numbers[3];
+            return true;
         }
 
         /// <summary>

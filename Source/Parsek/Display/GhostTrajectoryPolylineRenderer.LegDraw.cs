@@ -220,7 +220,8 @@ namespace Parsek.Display
             double turnBackSeconds = 0.0,
             LoopTurnBack turnBack = default(LoopTurnBack),
             double seamSpinSeconds = 0.0,
-            List<OrbitSegment> anchorSegments = null)
+            List<OrbitSegment> anchorSegments = null,
+            double inSpaceHeadUT = double.NaN)
         {
             int m = leg.PointCount;
             if (m < 2) return false;
@@ -299,7 +300,7 @@ namespace Parsek.Display
                         leg.lats[i],
                         SeamTurnedLongitude(
                             LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body),
-                            seamSpinSeconds, rotationPeriod),
+                            LegPointSpinSeconds(leg, i, seamSpinSeconds, inSpaceHeadUT), rotationPeriod),
                         leg.alts[i]);
                     Vector3d rel = world - bodyPos;
                     leg.scratchScaledSpace[i] = bodyCentreScaled + (Vector3)(rel * invScale);
@@ -329,7 +330,7 @@ namespace Parsek.Display
                         leg.lats[i],
                         SeamTurnedLongitude(
                             LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body),
-                            seamSpinSeconds, rotationPeriod),
+                            LegPointSpinSeconds(leg, i, seamSpinSeconds, inSpaceHeadUT), rotationPeriod),
                         leg.alts[i]);
                     leg.scratchScaledSpace[i] =
                         (Vector3)ScaledSpace.LocalToScaledSpace(world);

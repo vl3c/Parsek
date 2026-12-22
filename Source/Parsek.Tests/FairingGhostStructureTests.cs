@@ -121,6 +121,7 @@ namespace Parsek.Tests
             List<FairingStructureNodeGhostInfo> nodes = GhostVisualBuilder.ParseFairingStructureNodes(
                 StockLikeConfig(), Snapshot(false, "interstage02b, 2"));
 
+            Assert.Equal(4, nodes.Count);
             foreach (var node in nodes)
             {
                 Assert.False(node.visibilityState);

@@ -133,7 +133,9 @@ report; headline values only here.
 - **D19 Competitive multiplayer race** (`docs/dev/design-competitive-multiplayer.md`;
   values arrive with the race lanes): the stock site baseline read through
   `ListHandles kind=sites` in a single-player save (RACE-0, multiplayer T-07), the
-  values a restored stock Kerbin is compared against after a race save.
+  values a restored stock Kerbin is compared against after a race save. RACE-20
+  (T-44) claims no value: a save with no race mark logs only the race gate's idle
+  line in flight, at the Space Center and in the Tracking Station.
 
 The existing 68 in-game test categories are the canary layer over these
 dimensions; the full list is in the mining report and in

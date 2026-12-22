@@ -17,7 +17,6 @@ import math
 import os
 import sys
 import tempfile
-import tomllib
 import unittest
 from types import SimpleNamespace
 
@@ -33,6 +32,7 @@ import mlib  # noqa: E402
 import mutlib  # noqa: E402
 import mutmission  # noqa: E402
 from test_mutsave import Patched  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 MISSION = "fake_orbit"
 
@@ -202,8 +202,7 @@ class EditTests(unittest.TestCase):
 
     def test_the_real_b1_shell_blind_replay_reads_every_row_unmet(self):
         import b1_pad_hop
-        with open(os.path.join(_HARNESS, "scenarios", "B1-pad-hop.toml"), "rb") as fh:
-            spec = tomllib.load(fh)
+        spec = load_toml(os.path.join(_HARNESS, "scenarios", "B1-pad-hop.toml"))
         params = spec["driver"]["missionParams"]
         state = b1_pad_hop.SPEC.build_state(params)
         for frames in ([], [mutmission.blind_snapshot()] * mutmission.BLIND_FRAMES):

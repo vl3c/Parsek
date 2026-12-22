@@ -760,7 +760,7 @@ namespace Parsek.Tests
         {
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string src = ParsekFlightSourceFiles.ReadAll(System.IO.Path.Combine(root, "Source", "Parsek"));
+            string src = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadAll(System.IO.Path.Combine(root, "Source", "Parsek")));
             int at = src.IndexOf("internal void UpdateTimelinePlaybackViaEngine()", StringComparison.Ordinal);
             Assert.True(at >= 0, "UpdateTimelinePlaybackViaEngine not found");
             int next = src.IndexOf("host.policy.RunSpawnDeathChecks();", at, StringComparison.Ordinal);

@@ -1,0 +1,217 @@
+schema = 1
+id = "LSD-11-route-extra-laps"
+tier = "operator"
+# =====================================================================================
+# LSD-11: A ROUTE BETWEEN TWO ORBITING STATIONS FLIES ONE EXTRA LAP OF THE COAST IT RECORDED,
+# rung 2 of the station ladder (todo ROUTES-FINISH-1-0-6 C3,
+# docs/dev/plans/plan-route-destination-lock.md step 4, plan-routes-1-0-6.md T2.4).
+#
+# Authored 2026-12-21 on branch `claude/project-thread-3n1blr`; LIVE-PROVEN 2026-12-22 on its second
+# flight, `2026-12-22_0045` (PASS attempt 1, 303 s).
+#
+# THE FIXTURE: `station-phasing-recorded` (lane PHC-0). A tug left Station A (pid 2710512000)
+# at UT 2952.55 with 75 Ore, coasted 2.45 laps of a 1925.43 s orbit on rails (3067.13 to
+# 7788.39) and docked with Station B (pid 2710513000) at 8394.93. Save UT 13100.21, A 150 Ore,
+# B 75 Ore; one committed, unsealed tree of 7 recordings, no route.
+#
+# THE DRIVE:
+#   1. LoadGame focused on Station A (the seam's SetVesselOrbit refuses the active vessel).
+#   2. Seal the tree, `RouteCommand create` ("LSD11 Ore Run", Paused).
+#   3. `SetVesselOrbit op=phase dDeg=-78` on Station B: 78 degrees back along its own orbit.
+#      As saved, the first launch with a fitting lap count is at 32309 with 30 extra laps, a
+#      27-minute warp; from the new place the first A lap inside the lookahead meets B after
+#      ONE extra lap.
+#   4. `activate` (about UT 13103), rails warp at 50x to UT 19800: the run launched at 14695.34
+#      and is inside its extra lap (17606 to 21457). SaveGame `lsd11-mid`, a player's load of
+#      it focused on Station B (`playerLoad=true`), StopRecording + DiscardTree (LSD-7's
+#      pattern): the run must keep its lap count through the load.
+#   5. Rails warp at 50x to UT 22061 (`lsd11-near`), 1x to UT 22067: the ship docks at
+#      22063.15 next to the player.
+#   6. Ore read-back: A 75, B 150.
+#
+# THE NUMBERS, derived (the headless cell
+# `RouteStationLadderCoastFixtureTests.LaneLsd11_StationMovedBack_FirstRunFliesOneExtraLap`
+# builds the same route on the same fixture and prints the ladder lines pinned here; none
+# measured in flight):
+#   The move: B's period 1894.12 s (sma 684611.9), so -78 degrees is 410.39 s back
+#        (`ahead=-410.39s`); every other element stays.
+#   The ladder: A's period 1957.13 s, B's 1894.12 s (`biasD=-410.6`), B's tolerance 15.78 s,
+#        the coast lap 1925.43 s with 2 recorded laps, so -1 to 30 extra. The first A lap at or
+#        after the floor (the activation, about 13103) is 14695.34; there B is met 1.24 s off
+#        after one extra lap: `rung=2 extraLaps=1 destErr=-1.24`. A is loaded at the
+#        activation, so its reading can move by a fraction of a second: launch pins +-3 s,
+#        the error under 9.99 s (tolerance 15.78 s; a neighbouring lap count is 31 s away).
+#   The run: 5442.38 s as recorded plus 1925.43 s: docks at 14695.34 + 7367.81 = 22063.15
+#        (`runUT=2206x`). Without the extra lap it would dock at 20137.72, where B is not:
+#        no run may fire before `lsd11-near`.
+#   The load: the route's stored base (`base=[cycle=0 rung=2 laps=1 ut=14695.3]`) carries the
+#        launch and its lap count; the chain keeps it (`kept=1`).
+#   The approach: the tug's last sections are Relative to Station B's own recording, so the
+#        plan is LiveApproach with no re-anchor (meeting 7916.21, hand-over to 7936.21, dock
+#        8394.93); at the dock the ghost stands at B's port (`ghostToStation=` under 10 m).
+#   Cycle 1: after the first launch the chain announces rung 2 with 29 extra laps at 46009.37,
+#        long after this lane.
+#   Ore: 75 a run: A 150 -> 75, B 75 -> 150.
+#   Recordings: the fixture's 7; this lane records nothing.
+#
+#   Drawing: no stretch of the approach starts 100 m or more from the last one (`seamJump=` on
+#        the stretch lines, `maxSeamJump=` on the dock line). The first flight (`2026-12-21_2251`)
+#        read 1341778.88m: the ship jumped 196 deg of Kerbin's turn away for the 20 s hand-over
+#        (todo LOOPED-DOCK-APPROACH-BODY-FIXED-JUMP, fixed); `2026-12-22_0045` read 0.03m / 2.35m.
+#
+# WATCH ITEM (not verified here): the ship drawn on its coast during the extra lap (no log
+# line witnesses its place; the clock is pinned by the headless cells).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: PHC-0's recorded flight is the host; no flight here.
+#   2 explicit-UT waits only (WarpToUT 19800 / 22061 / 22067).
+#   3 minimal dwells: 6 s at 1x around the dock (the route tick runs at 1 Hz game time).
+#   4 about 8960 game s of rails warp at 50x, stock's limit at this altitude (about 180 s
+#     wall); the moved station keeps it from being 19000.
+#   5 no coast lead needed (no burn).
+#   6 fail fast: a seam lane; retry once.
+#   7 tight windows: recordings 7..7, Ore pinned by `expect` reads, the lap count exact.
+#   8 tier operator.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "LSD-11 extra laps (todo ROUTES-FINISH-1-0-6 C3, lock plan step 4): on station-phasing-recorded the route from Station A to Station B is created with Station B moved 78 degrees back along its own orbit, so its first run launches at 14695.34 on rung 2 with one extra lap of the recorded coast; a save and a player's load inside that extra lap keep the run and its lap count; the ship docks at 22063.15 (1925 s later than as recorded) at Station B's port next to the player, one FIRED run, A 75, B 150."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "station-ladder", "destination-station", "phasing", "dock",
+        "save-load", "LSD-11", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/station-phasing-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # As recorded: A 150, B 75.
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd11-create" },                       expect = "OK" },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "LSD11 Ore Run" }, expect = "OK", budget = 120 },
+  # 3: Station B 78 degrees back on its own orbit.
+  { cmd = "MissionMark",         args = { label = "lsd11-phase" },                        expect = "OK" },
+  { cmd = "SetVesselOrbit",      args = { pid = "2710513000", op = "phase", dDeg = "-78" }, label = "ph", expect = "OK" },
+  { cmd = "RouteCommand",        args = { action = "activate", route = "LSD11 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd11-active" },                       expect = "OK" },
+  # 4: into the extra lap, then a save and a player's load focused on Station B.
+  { cmd = "WarpToUT",            args = { ut = "19800", maxRate = "50" },                 expect = "OK", budget = 400 },
+  { cmd = "MissionMark",         args = { label = "lsd11-save" },                         expect = "OK" },
+  { cmd = "SaveGame",            args = { name = "lsd11-mid" },                           expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "lsd11-mid", focusPid = "2710513000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  # The load restores the committed tree for the focused Station B as a new segment: drop it.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "lsd11-loaded" },                       expect = "OK" },
+  # 5: past the recorded run length (20137.72) to the dock one lap later.
+  { cmd = "WarpToUT",            args = { ut = "22061", maxRate = "50" },                 expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "lsd11-near" },                         expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "22067", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd11-ran" },                          expect = "OK" },
+  # 6: one run of 75.
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "rra", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "rrb", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# PHC-0's committed tree; this lane records nothing.
+count = { min = 7, max = 7 }
+
+[expectations.routes]
+# REPORT-ONLY, derived: one route of one DockingPort stop at Station B, Active, one run.
+gating                = false
+count                 = { min = 1, max = 1 }
+dormant               = { max = 0 }
+stops                 = { min = 1, max = 1 }
+completedCycles       = { min = 1, max = 1 }
+skippedCycles         = { min = 0, max = 0 }
+statuses              = { Active = { min = 1, max = 1 } }
+connectionKinds       = { DockingPort = { min = 1, max = 1 } }
+destinationVesselPids = ["2710513000"]
+
+[expectations.logContracts]
+required = [
+  "sealslot complete mode=tree tree=[0-9a-f]{32} ",
+  "Built route id=[^ \\r\\n]+ origin=midtree:pid=2710512000 originSurface=0 [^\\r\\n]* stops=1 stop-resources=1 ",
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='LSD11 Ore Run' status=Paused ",
+  "BuildMission: id=[^ \\r\\n]+ tree=[0-9a-f]{32} [^\\r\\n]*originStation=2710512000 destinationStation=2710513000 destinationStop=0 dockUT=8394\\.93[0-9]* returnDockUT=NaN ",
+  "Route destination lock: mission='[^'\\r\\n]*' tree=[0-9a-f]{32} focus pid=2710513000 dockUT=8394\\.93 ignoredAnchors=[0-9]+ unresolvedAnchors=0 ignoredDocks=0 lock=Locked source=relative bp=[^ \\r\\n]+ meetingUT=7916\\.2[0-9]",
+  # 3. THE MOVE: 78 degrees back along the same orbit.
+  "(?s)MISSIONMARK label=lsd11-phase (?:(?!MISSIONMARK label=lsd11-active ).)*?setvesselorbit applied: op=phase pid=2710513000 vessel='Station B' body=Kerbin ut=131[0-9]{2}\\.[0-9] loaded=(?:true|false) packedBefore=(?:true|false) dSma=0\\.0 dInc=0\\.000 [^\\r\\n]*memory=new dDeg=-78\\.000 ahead=-410\\.(?:3[5-9]|4[0-3])s",
+  "Station route reading seeded: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=false class=Match [^\\r\\n]* lock=Locked -> the route runs",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD11 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # 4. THE LADDER: the tug's coast found with its two laps, the first launch on rung 2 with
+  # one extra lap.
+  "(?s)MISSIONMARK label=lsd11-active (?:(?!MISSIONMARK label=lsd11-save ).)*?station ladder schedule: mission=[^ \\r\\n]+ origin=2710512000 T_S=195[67]\\.[0-9]{2}s biasS=-?[0-9]+\\.[0-9]{2}s dest=2710513000 T_D=1894\\.1[0-9]s biasD=-41[01]\\.[0-9]{2}s tolD=15\\.7[0-9]s strict=1 coast=\\[3067\\.13\\.\\.7788\\.39 lap=1925\\.4[0-9]s recorded=2 extra=-1\\.\\.30\\] cap=43200s floor=131[0-9]{2}\\.[0-9]{2} minSpacing=5442\\.38s base=\\[none\\] firstCycle=0 firstLaunch=1469[2-8]\\.[0-9]{2} firstRung=2 firstLaps=1 ",
+  "(?s)MISSIONMARK label=lsd11-phase (?:(?!MISSIONMARK label=lsd11-save ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=0 due=131[0-9]{2}\\.[0-9]{2} rung=2 extraLaps=1 destErr=-?[0-9]\\.[0-9]{2} tol=15\\.7[0-9] wait=[0-9]+\\.[0-9]{2} cap=43200 launchUT=1469[2-8]\\.[0-9]{2} from=scan",
+  "station approach plan: mode=LiveApproach station=2710513000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=bb1348c6f8c54dc48471d47b4fe550af rampStart=6022\\.[01][0-9] meeting=7916\\.2[0-9] handOverEnd=7936\\.2[0-9] dock=8394\\.93 ",
+  # The run launched: the route stores it with its lap count.
+  "(?s)MISSIONMARK label=lsd11-active (?:(?!MISSIONMARK label=lsd11-save ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=0 rung=2 laps=1 ut=1469[2-8]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=1 rung=[24] ",
+  # 4b. THE LOAD inside the extra lap keeps the run and its lap count.
+  "loadgame focus pid=2710513000 idx=[0-9]+ name='Station B' ",
+  "(?s)loadgame player-load: firing onGameStatePostLoad save=[^ \\r\\n]* name=lsd11-mid (?:(?!MISSIONMARK label=lsd11-near ).)*?station ladder schedule: [^\\r\\n]* coast=\\[3067\\.13\\.\\.7788\\.39 lap=1925\\.4[0-9]s recorded=2 extra=-1\\.\\.30\\] [^\\r\\n]* base=\\[cycle=0 rung=2 laps=1 ut=1469[2-8]\\.[0-9]+\\] firstCycle=0 firstLaunch=1469[2-8]\\.[0-9]{2} firstRung=2 firstLaps=1 ",
+  # 5. THE DOCK one coast lap later than the recorded run length, at Station B's port, next to
+  # the player; the cargo in the same run on the loaded path.
+  "(?s)MISSIONMARK label=lsd11-near (?:(?!MISSIONMARK label=lsd11-ran ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=LiveApproach origin=(?:skewed-clock|window-end) dockUT=8394\\.93 [^\\r\\n]*? ghostToStation=[0-9]\\.[0-9]{2}m [^\\r\\n]*maxSeamJump=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=lsd11-near (?:(?!MISSIONMARK label=lsd11-ran ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=2206[1-6]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd11-near (?:(?!MISSIONMARK label=lsd11-ran ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:75|74\\.9[0-9]*|75\\.0[0-9]*) written=(?:75|74\\.9[0-9]*|75\\.0[0-9]*) [^\\r\\n]* path=loaded ",
+  # 6. Ore conserved: A 75, B 150.
+  "(?s)MISSIONMARK label=lsd11-ran (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=75\\.0000 actual=7[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=150\\.0000 actual=1(?:49|50)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "(?s)MISSIONMARK label=lsd11-ran (?:(?!MISSIONMARK label=).)*?listhandles route index=0 id=\\S+ name='LSD11 Ore Run' status=Active completed=1 skipped=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # No stretch of the approach may start 100 m or more from where the last one drew the ship.
+  # The dock line's maxSeamJump alone can miss it: a loop rebuild may restart that counter.
+  "\\[StationApproach\\] stretch [^\\r\\n]* seamJump=[0-9]{3,}\\.",
+  "station approach plan: mode=TimingOnly station=2710513000 ",
+  "setvesselorbit rejected",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "RouteHeld: route ",
+  "station-off-orbit",
+  "Station route reading changed: [^\\r\\n]* notMatched=true ",
+  "Route destination lock: [^\\r\\n]* lock=MultipleStations ",
+  # The lap count must never be dropped, and the drawn clock must agree with the dock instant.
+  "its coast cannot fly",
+  "the coast cannot fly extraLaps=",
+  "disagrees with the drawn clock",
+  "sched-mutex-violation|INV-3 contract violation",
+  # Nothing fires at the recorded run length (20137.72).
+  "(?s)MISSIONMARK label=lsd11-active (?:(?!MISSIONMARK label=lsd11-near ).)*?FIRED full cycle",
+  "dock reached: [^\\r\\n]* ghostToStation=n/a ",
+  "(?s)MISSIONMARK label=lsd11-near (?:(?!MISSIONMARK label=lsd11-ran ).)*?Zone transition: ghost=#[0-9]+ \"LSD5 Tug\" [A-Za-z]+->Beyond ",
+  # Cycle 1 launches at 46009, after this lane.
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED",
+]
+
+[runtime]
+# Two LoadGames (300 s each), a seal, a route create, one seam move, about 8960 game s of
+# rails warp at 50x (180 s), 6 s at 1x, five reads and two saves.
+budgetSeconds = 1500
+
+[retry]
+policy = "once"

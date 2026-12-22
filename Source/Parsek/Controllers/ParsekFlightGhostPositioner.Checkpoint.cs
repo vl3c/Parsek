@@ -205,7 +205,7 @@ namespace Parsek
                         "checkpoint-rider-planet-turn|" + (recordingId ?? "<no-rec>"),
                         string.Format(CultureInfo.InvariantCulture,
                             "Checkpoint conic turned with the planet: rec={0} ut={1:F2} section={2} shiftSeconds={3:F2} turnDeg={4:F4} body={5} rider=landing-turn (replaces the loop turn)",
-                            ShortRecordingId(recordingId), playbackUT, sectionIdx, turnSeconds,
+                            ParsekFlightPlaybackLane.ShortRecordingId(recordingId), playbackUT, sectionIdx, turnSeconds,
                             planetTurn.AngleRad * (180.0 / Math.PI), orbitBody.bodyName ?? "<none>"),
                         5.0);
                 else
@@ -475,7 +475,7 @@ namespace Parsek
                 Quaternion pointRot = orbitBody.bodyTransform != null
                     ? Quaternion.Inverse(orbitBody.bodyTransform.rotation) * ghostRot
                     : ghostRot;
-                host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+                lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
                 {
                     ghost = ghost,
                     mode = ParsekFlight.GhostPosMode.CheckpointPoint,

@@ -323,7 +323,7 @@ namespace Parsek.Tests
             string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 dir, "..", "..", "..", "..", "..", "Source", "Parsek", fileName));
             Assert.True(System.IO.File.Exists(path), $"source not found: {path}");
-            return System.IO.File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
     }
 }

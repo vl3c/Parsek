@@ -48,8 +48,10 @@ $injectFilterByPreset = @{
     "passed-segments-map"   = "InjectPassedSegmentsMap"
     "profile-sections-map"  = "InjectProfileSectionsMap"
     "measured-stay-map"     = "InjectMeasuredStayMap"
+    "eva-coast-map"         = "InjectEvaCoastMap"
     "placed-part-hold"      = "InjectPlacedPartHold"
     "placed-part-spawn"     = "InjectPlacedPartSpawn"
+    "outer-planets"         = "InjectOuterPlanets"
 }
 
 # Per-preset default save name, applied only when -SaveName is not given. Keeps a
@@ -90,8 +92,10 @@ $defaultSaveByPreset = @{
     "passed-segments-map"   = "passed-segments-map-fixture"
     "profile-sections-map"  = "profile-sections-map-fixture"
     "measured-stay-map"     = "measured-stay-map-fixture"
+    "eva-coast-map"         = "eva-coast-map-fixture"
     "placed-part-hold"      = "placed-part-hold-fixture"
     "placed-part-spawn"     = "placed-part-spawn-fixture"
+    "outer-planets"         = "outer-planets-fixture"
 }
 
 $ErrorActionPreference = "Stop"
@@ -216,8 +220,18 @@ if (-not $Build) {
     # Default: avoid rebuilding/copying plugin dll while KSP is running.
     $testArgs += "--no-build"
 }
+# A filter that matches nothing exits 0 having injected nothing.
+$testArgs += @("--", "RunConfiguration.TreatNoTestsAsError=true")
 
-dotnet @testArgs
+# Every preset's injector lives in this class: discover it instead of the whole suite
+# (TestShardFramework.cs). Set after the diagnostics tests, which span other classes.
+$env:PARSEK_TEST_ONLY_CLASS = "Parsek.Tests.SyntheticRecordingTests"
+try {
+    dotnet @testArgs
+}
+finally {
+    Remove-Item Env:\PARSEK_TEST_ONLY_CLASS -ErrorAction SilentlyContinue
+}
 
 if ($LASTEXITCODE -ne 0) {
     if (-not $Build) {
