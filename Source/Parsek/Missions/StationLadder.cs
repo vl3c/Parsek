@@ -10,10 +10,13 @@ namespace Parsek
     // recorded undock phase (S is the exact anchor, launches on S's grid UT0 - biasS + k * T_S)
     // and docks at the live destination D; rung 1 takes the earliest S-grid launch in
     // [due, due + cap] at which every strict station is inside its tolerance (D, and on a
-    // round trip the start station at the return, R-3); with none, rung 4 flies at once on D's
-    // own grid (UT0 - biasD + k * T_D, D exact, S drawn where the recording had it). Rung 2 (free
-    // extra laps on a recorded coast, step 4) and rung 3 (a solver near-copy, after 1.0.6) are
-    // not built: the chain records the laps of every launch (0 here) so they slot in.
+    // round trip the start station at the return, R-3). Rung 2 (step 4) needs a coast recorded on
+    // rails with at least one whole lap before the destination dock: a launch may fly n whole laps
+    // of it more or fewer than the recording did, which moves every later dock by n laps of the
+    // coast. The earliest S-grid launch of rungs 1 and 2 is taken, on it the fewest changed laps
+    // (rung 1 on a tie, R-2). With none in the cap, rung 4 flies at once on D's own grid
+    // (UT0 - biasD + k * T_D, D exact, S drawn where the recording had it). Rung 3 (a solver
+    // near-copy) is not built.
     //
     // Pure: no Unity, no live reads, no shared state. The route builder marks the constraint
     // set with station roles (TryApplyLadderRoles); MissionPeriodicity.TryBuildRelaunchSchedule
@@ -44,8 +47,9 @@ namespace Parsek
     /// <summary>One strict station of a ladder: every rung-1 (and rung-2) launch has it inside
     /// its tolerance. Scored in the schedule's convention: at a launch on a grid with origin
     /// bias <c>b_g</c> and period <c>T_g</c>, step k, the station's error is
-    /// <c>SignedPhaseWrap(k * T_g + (Bias - b_g), Period)</c>, positive = the ship reaches the
-    /// meeting point after the live station passed it.</summary>
+    /// <c>SignedPhaseWrap(k * T_g + n * T_c + (Bias - b_g), Period)</c> with n extra laps of the
+    /// coast (<see cref="StationLadderCoast"/>; every strict dock is after it), positive = the
+    /// ship reaches the meeting point after the live station passed it.</summary>
     internal struct StationLadderStrict
     {
         public StationRole Role;
@@ -53,6 +57,62 @@ namespace Parsek
         public double PeriodSeconds;
         public double BiasSeconds;
         public double ToleranceSeconds;
+    }
+
+    /// <summary>
+    /// The coast rung 2 changes the laps of: the ship's last on-rails coast of at least one whole
+    /// lap that ends before the destination dock. A run flies <c>RecordedLaps + n</c> whole laps
+    /// of it, n in [<see cref="MinExtraLaps"/>, <see cref="MaxExtraLaps"/>] (at least one lap is
+    /// kept), and lasts <c>n * PeriodSeconds</c> longer; no burn changes.
+    /// </summary>
+    internal sealed class StationLadderCoast
+    {
+        public double StartUT;
+        public double EndUT;
+        public double PeriodSeconds;
+        public long RecordedLaps;
+        /// <summary>The recorded run's length (the spacing after a run with extra laps).</summary>
+        public double SpanSeconds;
+
+        public long MinExtraLaps => 1 - RecordedLaps;
+        public long MaxExtraLaps => StationLadder.MaxExtraLaps;
+
+        /// <summary>
+        /// The coast of a detected phasing run (<paramref name="run"/>, the loop builder's reading
+        /// of the ship's own on-rails laps): null when there is none, when it holds no whole lap,
+        /// when it starts before <paramref name="undockUT"/> (the ship was still on the start
+        /// station) or when a value is unusable. Its static cuts of earlier runs are not used: a
+        /// ladder run flies every other coast as recorded. Pure.
+        /// </summary>
+        internal static StationLadderCoast From(PhasingKnobInput run, double undockUT)
+        {
+            if (run == null || run.RecordedRevs < 1)
+                return null;
+            if (!Finite(run.RunStartUT) || !Finite(run.RunEndUT) || !Finite(run.PeriodSeconds)
+                || !Finite(run.SpanSeconds) || run.PeriodSeconds <= 0.0 || run.SpanSeconds <= 0.0
+                || run.RunEndUT - run.RunStartUT < run.RecordedRevs * run.PeriodSeconds - 1e-3)
+                return null;
+            if (Finite(undockUT) && run.RunStartUT < undockUT - 1e-6)
+                return null;
+            return new StationLadderCoast
+            {
+                StartUT = run.RunStartUT,
+                EndUT = run.RunEndUT,
+                PeriodSeconds = run.PeriodSeconds,
+                RecordedLaps = run.RecordedRevs,
+                SpanSeconds = run.SpanSeconds,
+            };
+        }
+
+        private static bool Finite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
+
+        public override string ToString()
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return StartUT.ToString("F2", ic) + ".." + EndUT.ToString("F2", ic)
+                + " lap=" + PeriodSeconds.ToString("F2", ic) + "s recorded=" + RecordedLaps.ToString(ic)
+                + " extra=" + MinExtraLaps.ToString(ic) + ".." + MaxExtraLaps.ToString(ic);
+        }
     }
 
     /// <summary>
@@ -70,6 +130,9 @@ namespace Parsek
         public double DestinationPeriodSeconds;
         public double DestinationBiasSeconds;
         public StationLadderStrict[] Strict;
+        /// <summary>The coast rung 2 adds laps to; null when the run has none (rungs 1 and 4
+        /// only).</summary>
+        public StationLadderCoast Coast;
         public double CapSeconds;
         public string Tag;
 
@@ -125,7 +188,8 @@ namespace Parsek
         public double DueUT;
         /// <summary>1 (as recorded), 2 (free laps) or 4 (timed to the destination only).</summary>
         public byte Rung;
-        /// <summary>Extra laps of the recorded coast (rung 2); 0 on rungs 1 and 4.</summary>
+        /// <summary>Extra laps of the recorded coast (rung 2; negative = fewer than recorded);
+        /// 0 on rungs 1 and 4. The run docks and ends this many coast laps later.</summary>
         public long Laps;
         public StationLadderGrid Grid;
         public long GridK;
@@ -145,6 +209,10 @@ namespace Parsek
         /// the calendar setting (lock plan 4.3; R-1: a lookahead, the run flies at once on rung 4
         /// when no earlier rung has a launch in it).</summary>
         internal const double WaitCapSeconds = 43200.0;
+
+        /// <summary>The most whole laps rung 2 adds to the recorded coast (lock plan 4.3: n in
+        /// [1 - R, +30]).</summary>
+        internal const long MaxExtraLaps = 30;
 
         /// <summary>The route's base token changes every this many cycles (lock plan 4.6 item 5),
         /// so the unit is rebuilt from near now and no chain grows with the route's age.</summary>
@@ -230,7 +298,7 @@ namespace Parsek
         /// </summary>
         internal static bool TryBuildInput(
             IReadOnlyList<PhaseConstraint> constraints, double ut0, string tag,
-            out StationLadderInput input)
+            out StationLadderInput input, StationLadderCoast coast = null)
         {
             input = null;
             if (!IsLadderConstraintSet(constraints) || double.IsNaN(ut0) || double.IsInfinity(ut0))
@@ -267,6 +335,7 @@ namespace Parsek
                 DestinationPeriodSeconds = d.PeriodSeconds,
                 DestinationBiasSeconds = d.LivePhaseBiasSeconds,
                 Strict = strict.ToArray(),
+                Coast = coast,
                 CapSeconds = WaitCapSeconds,
                 Tag = string.IsNullOrEmpty(tag) ? "?" : tag,
             };
@@ -296,12 +365,12 @@ namespace Parsek
             IReadOnlyList<PhaseConstraint> constraints, double ut0, double floorUT,
             out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             IReadOnlyList<StationCommittedLaunch> committedLaunches,
-            StationLadderBase ladderBase, string tag)
+            StationLadderBase ladderBase, string tag, StationLadderCoast coast = null)
         {
             schedule = null;
             if (double.IsNaN(floorUT) || double.IsInfinity(floorUT))
                 return false;
-            if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input))
+            if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, coast))
                 return false;
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches);
@@ -318,10 +387,11 @@ namespace Parsek
                     $"dest={input.DestinationPid.ToString(ic)} T_D={input.DestinationPeriodSeconds.ToString("F2", ic)}s " +
                     $"biasD={input.DestinationBiasSeconds.ToString("F2", ic)}s " +
                     $"tolD={input.Strict[0].ToleranceSeconds.ToString("F2", ic)}s strict={input.Strict.Length.ToString(ic)} " +
+                    $"coast=[{(coast != null ? coast.ToString() : "none")}] " +
                     $"cap={input.CapSeconds.ToString("F0", ic)}s floor={floorUT.ToString("F2", ic)} " +
                     $"minSpacing={candidate.MinSpacingSeconds.ToString("F2", ic)}s base=[{ladderBase}] " +
                     $"firstCycle={first.Cycle.ToString(ic)} firstLaunch={first.LaunchUT.ToString("F2", ic)} " +
-                    $"firstRung={first.Rung.ToString(ic)} kept={candidate.CommittedLaunchesKept.ToString(ic)}");
+                    $"firstRung={first.Rung.ToString(ic)} firstLaps={first.Laps.ToString(ic)} kept={candidate.CommittedLaunchesKept.ToString(ic)}");
             }
             return true;
         }
@@ -336,30 +406,54 @@ namespace Parsek
         internal static bool TryBuildOriginConstraint(
             in StationLockResult originLock, double ut0, out PhaseConstraint origin)
         {
-            origin = default;
-            if (!originLock.LiveRead || originLock.Match.Class != StationOrbitClass.Match)
+            return TryBuildStartStationConstraint(originLock, ut0, StationRole.Origin, out origin);
+        }
+
+        /// <summary>
+        /// Appends a round trip's return dock to a ladder set as a second strict station (lock plan
+        /// 5.4, R-3): the start station with its live period, its bias at the return dock
+        /// (<see cref="StationOriginLock.ReadReturn"/>) and its own tolerance, scored on rungs 1
+        /// and 2. False, the set untouched, when the route does not come back or the reading does
+        /// not match (the return dock is then drawn where the recording had it). Pure.
+        /// </summary>
+        internal static bool TryAppendReturnConstraint(
+            ref ConstraintExtraction extraction, in StationLockResult returnLock)
+        {
+            if (!IsLadderConstraintSet(extraction.Constraints)
+                || !TryBuildStartStationConstraint(
+                    returnLock, extraction.UT0, StationRole.Return, out PhaseConstraint back))
+                return false;
+            extraction.Constraints.Add(back);
+            return true;
+        }
+
+        private static bool TryBuildStartStationConstraint(
+            in StationLockResult reading, double ut0, StationRole role, out PhaseConstraint constraint)
+        {
+            constraint = default;
+            if (!reading.LiveRead || reading.Match.Class != StationOrbitClass.Match)
                 return false;
             if (double.IsNaN(ut0) || double.IsInfinity(ut0))
                 return false;
-            double period = originLock.Match.PeriodSeconds;
-            double bias = originLock.Match.BiasSeconds;
-            double undockUT = originLock.Candidate.UT;
+            double period = reading.Match.PeriodSeconds;
+            double bias = reading.Match.BiasSeconds;
+            double eventUT = reading.Candidate.UT;
             if (double.IsNaN(period) || double.IsInfinity(period) || period <= 0.0
                 || double.IsNaN(bias) || double.IsInfinity(bias)
-                || double.IsNaN(undockUT) || double.IsInfinity(undockUT))
+                || double.IsNaN(eventUT) || double.IsInfinity(eventUT))
                 return false;
-            origin = new PhaseConstraint
+            constraint = new PhaseConstraint
             {
                 Kind = ConstraintKind.VesselOrbital,
-                BodyName = originLock.HaveMeeting ? originLock.Meeting.BodyName : null,
+                BodyName = reading.HaveMeeting ? reading.Meeting.BodyName : null,
                 PeriodSeconds = period,
-                PhaseOffsetSeconds = undockUT - ut0,
+                PhaseOffsetSeconds = eventUT - ut0,
                 RelativeToParent = false,
-                AnchorVesselPid = originLock.Candidate.StationPid,
+                AnchorVesselPid = reading.Candidate.StationPid,
                 LivePhaseBiasSeconds = bias,
                 StationLocked = true,
                 StationToleranceSeconds = MissionPeriodicity.ComputeStationToleranceSeconds(period, double.NaN),
-                Role = StationRole.Origin,
+                Role = role,
             };
             return true;
         }
