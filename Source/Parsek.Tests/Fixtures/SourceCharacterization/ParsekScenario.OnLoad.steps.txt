@@ -146,6 +146,7 @@ call ParsekScenario.TakeLoadDroppedRecordingIds
 call LedgerOrchestrator.OnKspLoad
 phase routes
 call RouteStore.LoadRoutesFrom
+call RouteLoadReconcile.ReconcileColdLoadAfterDiscard
 call RouteStore.RevalidateSources
 phase route-loop-reconcile
 call RouteTreeGuard.BoundTreeIds
@@ -422,6 +423,7 @@ phase pending-outside-flight
 phase route-load-reconcile
 call KerbalsModule.ReadLoadedSaveUT
 call RouteLoadReconcile.ResolveCutoffUT
+call RouteLoadReconcile.ResolveSavedRouteNode
 call RouteLoadReconcile.ReconcileAtInSessionLoad
 call RouteEventLog.LogWalkSummary
 phase ledger-recalculate
@@ -601,6 +603,7 @@ call ParsekScenario.AutoCommitPendingTreeOutsideFlight
 phase route-load-reconcile
 call KerbalsModule.ReadLoadedSaveUT
 call RouteLoadReconcile.ResolveCutoffUT
+call RouteLoadReconcile.ResolveSavedRouteNode
 call RouteLoadReconcile.ReconcileAtInSessionLoad
 call RouteEventLog.LogWalkSummary
 phase ledger-recalculate
@@ -791,6 +794,7 @@ phase pending-outside-flight
 phase route-load-reconcile
 call KerbalsModule.ReadLoadedSaveUT
 call RouteLoadReconcile.ResolveCutoffUT
+call RouteLoadReconcile.ResolveSavedRouteNode
 call RouteLoadReconcile.ReconcileAtInSessionLoad
 call RouteEventLog.LogWalkSummary
 phase ledger-recalculate
@@ -964,6 +968,7 @@ phase pending-outside-flight
 phase route-load-reconcile
 call KerbalsModule.ReadLoadedSaveUT
 call RouteLoadReconcile.ResolveCutoffUT
+call RouteLoadReconcile.ResolveSavedRouteNode
 call RouteLoadReconcile.ReconcileAtInSessionLoad
 call RouteEventLog.LogWalkSummary
 phase ledger-recalculate
@@ -1137,6 +1142,7 @@ call ParsekScenario.AutoCommitPendingTreeOutsideFlight
 phase route-load-reconcile
 call KerbalsModule.ReadLoadedSaveUT
 call RouteLoadReconcile.ResolveCutoffUT
+call RouteLoadReconcile.ResolveSavedRouteNode
 call RouteLoadReconcile.ReconcileAtInSessionLoad
 call RouteEventLog.LogWalkSummary
 phase ledger-recalculate
