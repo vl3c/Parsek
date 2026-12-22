@@ -255,7 +255,7 @@ namespace Parsek
 
             if (info.visualMode == RoboticVisualMode.Linear)
             {
-                info.servoTransform.localPosition = info.stowedPos + (axis * (value * info.linearTravelFactor));
+                info.servoTransform.localPosition = info.stowedPos + (axis * value);
                 if (info.pistonSlaves != null)
                     ApplyPistonSlaves(info);
             }

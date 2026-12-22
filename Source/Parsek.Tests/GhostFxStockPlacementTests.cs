@@ -129,8 +129,8 @@ namespace Parsek.Tests
             Assert.Contains("LegacyFxLocalPosition(child.name, child.localPosition, legacyFxOffset);", engine);
             Assert.Contains("fxClone.transform.localPosition = legacyLocalPos;", engine);
             string rcs = Source("GhostVisualBuilder.RcsFx.cs");
-            Assert.Contains("FxMountLossyScale(allFxTransforms[0], modelRoot, partScale, follows),", rcs);
-            Assert.Contains("FxMountLossyScale(srcFxTransform, modelRoot, partScale, follows),", rcs);
+            Assert.Contains("FxMountLossyScale(allFxTransforms[0], modelRoot, partSize.Factor),", rcs);
+            Assert.Contains("FxMountLossyScale(srcFxTransform, modelRoot, partSize.Factor),", rcs);
             Assert.Contains("srcFxTransform == allFxTransforms[0], fxDefinitions[f].localScale)", rcs);
             // Stock's EFFECTS prefabs sit on identity, whatever the ghost's world attitude.
             Assert.Contains("if (isRapierOwnTrail || (isStockAsset && !reanchored))", engine);

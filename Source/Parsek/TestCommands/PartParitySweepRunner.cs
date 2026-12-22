@@ -344,6 +344,16 @@ namespace Parsek.TestCommands
             if (!motionRun && TestCommandPartParitySweep.IsStateRun(ctx.Args)) stateKeys = EnumerateStates(ctx);
             // An FX run (design Appendix E.5) plans ONLY its FX keys.
             List<PartParityCaseKey> fxKeys = !motionRun && TestCommandPartParitySweep.IsFxRun(ctx.Args) ? EnumerateFx(ctx) : null;
+            if (ctx.Args.Skins == PartParitySkinSelection.Scaled)
+            {
+                Func<string, PartParityPartEntry> entryOf = name => ctx.EntriesByName.TryGetValue(name, out PartParityPartEntry e) ? e : null;
+                if (motionKeys != null) motionKeys = PartParitySkinRules.AtScaledSizes(motionKeys, entryOf);
+                if (stateKeys != null) stateKeys = PartParitySkinRules.AtScaledSizes(stateKeys, entryOf);
+                // A burst or dust case authors its own vessels: none is offered at a size.
+                if (fxKeys != null)
+                    fxKeys = PartParitySkinRules.AtScaledSizes(TestCommandPartParitySweep.IsBurstDustRun(ctx.Args)
+                        ? new List<PartParityCaseKey>() : fxKeys, entryOf);
+            }
             ctx.Planned = motionKeys != null
                 ? TestCommandPartParitySweep.PlanCases(keys, stateKeys, ctx.Args, fxKeys, motionKeys)
                 : TestCommandPartParitySweep.PlanCases(keys, stateKeys, ctx.Args, fxKeys);
@@ -930,9 +940,6 @@ namespace Parsek.TestCommands
             if (wc.SkinOption != null && wc.SkinOption.Module == PartParityCaseRules.B9ModuleName)
                 ParsekLog.Verbose(Tag, $"case {wc.CaseId}: authored B9 {PartParitySkinRules.B9SubtypeKey}={wc.SkinOption.Value} " +
                     $"moduleID={wc.SkinOption.ModuleId ?? "<none>"} b9Index={wc.SkinOption.ModuleIndex.ToString(Ic)} " +
-                    $"written={(optionAuthored ? "true" : "false")}");
-            else if (wc.SkinOption != null && wc.SkinOption.IsScale)
-                ParsekLog.Verbose(Tag, $"case {wc.CaseId}: authored size factor={wc.SkinOption.Value} " +
                     $"written={(optionAuthored ? "true" : "false")}");
             wc.Pid = GhostCoOrbitalRig.SpawnCoOrbital(node, ctx.Host, wc.AlongTrackM, wc.CaseId, Tag);
             wc.SpawnRealtime = Time.realtimeSinceStartup;

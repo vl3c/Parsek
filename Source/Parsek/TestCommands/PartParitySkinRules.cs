@@ -206,14 +206,12 @@ namespace Parsek.TestCommands
         /// <summary>
         /// The scaled cases of a part whose config carries the resize module, every other module at
         /// its base, ordinals from <paramref name="firstOrdinal"/>. Only <c>skins=scaled</c> selects
-        /// them: a resize mod patches nearly every part, so <c>skins=all</c> would triple. None while
-        /// <paramref name="fieldsKnown"/> is false (the saved fields cannot be authored yet).
+        /// them: a resize mod patches nearly every part, so <c>skins=all</c> would triple.
         /// </summary>
-        internal static List<PartParitySkinOption> EnumerateScaleOptions(
-            ConfigNode partConfig, int firstOrdinal, bool fieldsKnown)
+        internal static List<PartParitySkinOption> EnumerateScaleOptions(ConfigNode partConfig, int firstOrdinal)
         {
             var options = new List<PartParitySkinOption>();
-            if (!fieldsKnown || GhostPartScale.FindModule(partConfig, GhostPartScaleFields.ModuleName) == null)
+            if (GhostPartScale.FindModule(partConfig, GhostPartScaleFields.ModuleName) == null)
                 return options;
             for (int i = 0; i < ScaleFactors.Length; i++)
             {
@@ -227,16 +225,35 @@ namespace Parsek.TestCommands
             return options;
         }
 
+        /// <summary>
+        /// The state, FX or motion cases of a <c>skins=scaled</c> run: each base-skin key once per size
+        /// of its part (<paramref name="entryOf"/>), a part that cannot be resized left out. A fairing
+        /// configuration (<c>fgv</c>) authors its own vessel and is left out too.
+        /// </summary>
+        internal static List<PartParityCaseKey> AtScaledSizes(
+            IEnumerable<PartParityCaseKey> baseKeys, Func<string, PartParityPartEntry> entryOf)
+        {
+            var keys = new List<PartParityCaseKey>();
+            foreach (PartParityCaseKey k in baseKeys)
+            {
+                List<PartParitySkinOption> options = entryOf(k.Part)?.SkinOptions;
+                if (options == null || k.StateOption?.Fgv != null) continue;
+                foreach (PartParitySkinOption o in options)
+                    if (o.IsScale) keys.Add(k.WithSkin(o));
+            }
+            return keys;
+        }
+
         /// <summary>Whether a case key passes the <c>skins=</c> selection, which chooses among a part's
-        /// skins (state, FX and motion keys are at the base skin, so <c>scaled</c> leaves them).</summary>
+        /// skins (state, FX and motion keys are at the base skin except in a <c>scaled</c> run,
+        /// <see cref="AtScaledSizes"/>).</summary>
         internal static bool Selected(PartParityCaseKey key, PartParitySkinSelection skins)
         {
             bool scale = key.SkinOption != null && key.SkinOption.IsScale;
             switch (skins)
             {
                 case PartParitySkinSelection.All: return !scale;
-                case PartParitySkinSelection.Scaled:
-                    return scale || key.StateOption != null || key.FxOption != null || key.MotionOption != null;
+                case PartParitySkinSelection.Scaled: return scale;
                 default: return key.SkinOrdinal == 0;
             }
         }
@@ -322,16 +339,15 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// Writes a scale option into the authored PART node's resize MODULE node through
-        /// <see cref="GhostPartScaleFields.TryAuthor"/> (<paramref name="author"/> is for tests). False
-        /// for any other option, or when the node has no such MODULE.
+        /// <see cref="GhostPartScaleFields.TryAuthor"/>. False for any other option, when the node has no
+        /// such MODULE, or when the mod's own default size is needed and not known.
         /// </summary>
-        internal static bool AuthorScale(ConfigNode partNode, ConfigNode partConfig, PartParitySkinOption option,
-            Func<ConfigNode, ConfigNode, float, bool> author = null)
+        internal static bool AuthorScale(ConfigNode partNode, PartParitySkinOption option,
+            GhostPartScaleFork installed, double defaultSize)
         {
             if (option == null || !option.IsScale) return false;
             ConfigNode module = GhostPartScale.FindModule(partNode, GhostPartScaleFields.ModuleName);
-            return module != null && (author ?? GhostPartScaleFields.TryAuthor)(
-                module, GhostPartScale.FindModule(partConfig, GhostPartScaleFields.ModuleName), option.ScaleFactor);
+            return module != null && GhostPartScaleFields.TryAuthor(module, installed, defaultSize, option.ScaleFactor);
         }
 
         // ----- skin proof -----
@@ -374,7 +390,7 @@ namespace Parsek.TestCommands
         {
             if (snapshotPart == null || proof == null || proof.Module == null) return null;
             if (proof.Module == GhostPartScaleFields.ModuleName)
-                return FormatScale(GhostPartScale.ResolveSnapshotFactor(snapshotPart));
+                return FormatScale(GhostPartScale.ResolveFactor(snapshotPart));
             if (proof.Module == VariantsModule) return snapshotPart.GetValue("moduleVariantName");
             if (proof.Module != B9Module) return null;
             ConfigNode node = FindB9Node(ModuleNodes(snapshotPart, B9Module), proof.ModuleId);

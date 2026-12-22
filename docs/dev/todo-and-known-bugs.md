@@ -152,6 +152,18 @@ The same class passes alone on that head (78 of 78, mono). PR 3386 touches no ro
 
 ---
 
+## TWEAKSCALE-SUPPORT: replays drew every part resized with TweakScale at its default size [FILED and BUILT 2026-12-22, rank 1 of PART-MOD-SUPPORT-PRIORITY, branch `mods-tweakscale`; xUnit `GhostPartScaleTests`, `PartParitySkinRulesTests`; part parity lane PP-18 AUTHORED 2026-12-22, NOT FLOWN (needs the `modded-parts` install, built on its own branch); mods, ghosts, medium; OPEN until flown]
+
+What: both TweakScale mods (Lisias' TweakScale and TweakScale Rescaled) resize a part by scaling its `model` transform at runtime. The ghost is built from the part's prefab, so a resized part replayed at its default size.
+
+Fix: `GhostPartScaleFields.ReadSaved` reads the size from the first saved `TweakScale` module: `currentScaleFactor` when it is above 0, else `currentScale / defaultScale` when both are, else no resize. `GhostVisualBuilder.ApplyPartScale` multiplies the ghost's model node by it (never sets it, so a mirrored part keeps its negative axis); variants, B9 subtypes, bones, effect mounts and moving parts hang under that node and follow. The spawn overlap box and the splash size use the same number. Plume rules differ per fork and are applied per fork; a node either fork could have written gets its size and leaves its plumes alone. No recording or save format change: the size is in the snapshot already, so old recordings show it too. Facts, rules and assumptions: `docs/dev/mod-compatibility-notes.md`, "TweakScale - resized parts".
+
+Tests: the sweep's `skins=scaled` cases are live and also cover `states=`, `fx=` and `motion=` at sizes 0.5 and 2. PP-18-part-parity-tweakscale: seven labels on `modded-parts` (tanks, a radial tank, a strut end, lights, a solar panel, rover wheels, one engine's plume). One flight covers the one fork that install carries.
+
+Owed: PP-18's first flight; then the other fork on its own install.
+
+Open items, none answered from code yet: whether either mod changes `Part.scaleFactor` or a live strut or fuel line (the ghost assumes not, and draws the line as stock's formula then would); the real wheel radius and piston travel (the ghost follows stock's code); a RealChute part resized by both mods; parts held by a kerbal or stored in an inventory; the slower animations of Lisias' version on large parts; its scaling of procedural fairings; SmokeScreen plumes under Rescaled.
+
 ## ~~REALCHUTE-SUPPORT~~: RealChute canopies never opened on replays [FILED and FIXED 2026-12-20 from the owner's request ("lets make sure we support it", card "Core plus VAB looks", step 1 of 2; rank 3 of PART-MOD-SUPPORT-PRIORITY); xUnit `RealChuteSupportTests`; in-game category `RealChuteGhostVisual` (5 tests, 7 with REALCHUTE-VAB-LOOKS, skip without RealChute); harness install `modded-realchute` and part parity lanes PP-16 (air, plus the in-game category) / PP-17 (stowed) AUTHORED 2026-12-20, NOT FLOWN; mods, ghosts, recording, medium]
 
 What: a RealChute part (`RealChuteModule`, no `ModuleParachute`) recorded no parachute event, so its ghost flew with the canopy packed (or the prefab's open canopy) all the way down; a two-canopy part could not show its canopies apart, and the case kept the default size whatever the player picked in the VAB (`ProceduralChute`).
@@ -1312,7 +1324,7 @@ All six questions this entry opened with are answered. Nothing here waits on the
 
 Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checked in the game, C3 is built, every item of B has a green lane, the two C5 items have landed, section D is done, and the owner has flown routes at stations, between moons and to another planet in his career without filing a new route bug.
 
-## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS), the rest not built; mods, ghosts, medium]
+## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); rank 1 built 2026-12-22 (TWEAKSCALE-SUPPORT, not flown), the rest not built here; mods, ghosts, medium]
 
 What: the ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. Order: 1 TweakScale, 2 KAS check, 3 RealChute canopies on replays, 4 DMagic Orbital Science and Station Science, 5 the Near Future family with Nertea's other packs, 6 part packs (measure only), 7 Kerbal Planetary Base Systems, 8 Waterfall-style engine plumes on replays, 9 SCANsat, 10 Infernal Robotics Next, 11 skin and recolour switchers, 12 procedural parts (only if players ask). KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 

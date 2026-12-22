@@ -244,16 +244,15 @@ namespace Parsek.Tests
         {
             ConfigNode config = ScalablePart();
             PartParityPartEntry e = Entry(config, "Orange");
-            e.SkinOptions.AddRange(PartParitySkinRules.EnumerateScaleOptions(config, e.SkinOptions.Count + 1, fieldsKnown: true));
+            e.SkinOptions.AddRange(PartParitySkinRules.EnumerateScaleOptions(config, e.SkinOptions.Count + 1));
             return e;
         }
 
         [Fact]
-        public void ScaleOptions_OnlyForAResizablePartWhoseFieldsCanBeAuthored()
+        public void ScaleOptions_OnlyForAResizablePart()
         {
-            Assert.Empty(PartParitySkinRules.EnumerateScaleOptions(ScalablePart(), 1, fieldsKnown: false));
-            Assert.Empty(PartParitySkinRules.EnumerateScaleOptions(VariantPart("Orange"), 1, fieldsKnown: true));
-            List<PartParitySkinOption> o = PartParitySkinRules.EnumerateScaleOptions(ScalablePart(), 3, fieldsKnown: true);
+            Assert.Empty(PartParitySkinRules.EnumerateScaleOptions(VariantPart("Orange"), 1));
+            List<PartParitySkinOption> o = PartParitySkinRules.EnumerateScaleOptions(ScalablePart(), 3);
             Assert.Equal(new[] { "scale=0.5", "scale=2" }, o.Select(x => x.Skin));
             Assert.Equal(new[] { 3, 4 }, o.Select(x => x.Ordinal));
             Assert.Equal(new[] { 0.5f, 2f }, o.Select(x => x.ScaleFactor));
@@ -279,25 +278,47 @@ namespace Parsek.Tests
         [Fact]
         public void AuthorScale_WritesTheResizeModuleOnly()
         {
-            PartParitySkinOption option = PartParitySkinRules.EnumerateScaleOptions(ScalablePart(), 1, true)[1];
+            PartParitySkinOption option = PartParitySkinRules.EnumerateScaleOptions(ScalablePart(), 1)[1];
             ConfigNode part = ScalablePart();
-            bool Author(ConfigNode saved, ConfigNode config, float f)
-            {
-                Assert.Equal(GhostPartScaleFields.ModuleName, config.GetValue("name"));
-                saved.AddValue("written", PartParitySkinRules.FormatScale(f));
-                return true;
-            }
-            Assert.True(PartParitySkinRules.AuthorScale(part, ScalablePart(), option, Author));
-            Assert.Equal("2", GhostPartScale.FindModule(part, GhostPartScaleFields.ModuleName).GetValue("written"));
-            Assert.False(PartParitySkinRules.AuthorScale(VariantPart("Orange"), ScalablePart(), option, Author));
-            Assert.False(PartParitySkinRules.AuthorScale(part, ScalablePart(), new PartParitySkinOption(), Author));
+            Assert.False(PartParitySkinRules.AuthorScale(part, option, GhostPartScaleFork.Lisias, -1.0));
+            Assert.False(PartParitySkinRules.AuthorScale(VariantPart("Orange"), option, GhostPartScaleFork.Rescaled, 1.25));
+            Assert.False(PartParitySkinRules.AuthorScale(part, new PartParitySkinOption(), GhostPartScaleFork.Rescaled, 1.25));
+            Assert.Equal(1f, GhostPartScale.ResolveFactor(part));
+            Assert.True(PartParitySkinRules.AuthorScale(part, option, GhostPartScaleFork.Lisias, 1.25));
+            Assert.Equal(2f, GhostPartScale.ResolveFactor(part));
             Assert.False(PartParitySkinRules.AuthorB9Subtype(part, option));
+        }
+
+        /// <summary>A skins=scaled plume, state or motion run offers each of the part's base-skin cases
+        /// once per size, with an id of its own.</summary>
+        [Fact]
+        public void AtScaledSizes_GivesEachCaseOncePerSizeOfItsPart()
+        {
+            PartParityPartEntry entry = ScalableEntry();
+            PartParityCaseKey Fx(string part, string state) => new PartParityCaseKey
+            { Part = part, Skin = "Orange", State = state, FxOption = new PartParityFxOption { State = state } };
+            var fgv = new PartParityCaseKey
+            {
+                Part = entry.Name, State = "deployed",
+                StateOption = new PartParityStateOption { Fgv = new PartParityFgvContext() },
+            };
+            List<PartParityCaseKey> keys = PartParitySkinRules.AtScaledSizes(
+                new[] { Fx(entry.Name, "burn-full"), Fx("notResizable", "burn-full"), fgv, Fx(entry.Name, "burn-low") },
+                name => name == entry.Name ? entry : null);
+            Assert.Equal(new[] { "burn-full/scale=0.5", "burn-full/scale=2", "burn-low/scale=0.5", "burn-low/scale=2" },
+                keys.Select(k => k.State + "/" + k.Skin));
+            Assert.Equal(4, keys.Select(TestCommandPartParitySweep.CaseId).Distinct().Count());
+            Assert.All(keys, k => Assert.True(k.SkinOption.IsScale && k.FxOption != null && k.SkinOrdinal == k.SkinOption.Ordinal));
+            Assert.Equal(4, TestCommandPartParitySweep.SelectCases(keys, new PartParitySweepArgs { Skins = PartParitySkinSelection.Scaled }).Count);
+            Assert.Empty(TestCommandPartParitySweep.SelectCases(keys, new PartParitySweepArgs { Skins = PartParitySkinSelection.All }));
+            Assert.Empty(TestCommandPartParitySweep.SelectCases(new[] { Fx(entry.Name, "burn-full") },
+                new PartParitySweepArgs { Skins = PartParitySkinSelection.Scaled }));
         }
 
         [Fact]
         public void ScaleProof_ComparesTheMeasuredSizeWithTheOneTheGhostWasBuiltAt()
         {
-            PartParitySkinOption option = PartParitySkinRules.EnumerateScaleOptions(ScalablePart(), 1, true)[1];
+            PartParitySkinOption option = PartParitySkinRules.EnumerateScaleOptions(ScalablePart(), 1)[1];
             Assert.Equal("Orange", PartParitySkinRules.RealVariant(option, "Orange"));
             PartParitySkinProof proof = PartParitySkinRules.NewProof(option, "Orange", null);
             Assert.Equal("2", proof.Requested);

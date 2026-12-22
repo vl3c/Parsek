@@ -132,9 +132,13 @@ the part's `partConfig`; `skins=default` is the base case of each part only, exa
   `GhostPartScaleFields.ReadSaved`, the one place that knows the mod's saved fields. Its proof
   compares numbers of three decimals: `real` is MEASURED (the live `model` child's local scale over
   the prefab's, so it does not trust the mod's own fields), `snapshot` is the factor the builder
-  reads and `ghost` the factor it applied (`GhostAppliedSkin.partScale`). PENDING: the saved fields
-  of both TweakScale mods are not known yet, so `FieldsKnown` is false, no scaled case is planned
-  and no ghost changes size.
+  reads and `ghost` the factor it applied (`GhostAppliedSkin.partScale`). The two TweakScale mods
+  save different fields, so the case asks the installed module's own fields which one it is and
+  authors the size that mod's way (`PartParityCaseAuthoring.AuthorScale`, one Verbose
+  `authored size factor=` line). A `skins=scaled` run with `states=`, `fx=` or `motion=` plans those
+  cases once per size (`PartParitySkinRules.AtScaledSizes`) instead of at the base skin; burst, dust
+  and fairing configurations author their own vessels and get none. Lane PP-18 (`modded-parts`),
+  authored 2026-12-22, not flown.
 - Other switchers: enumerated only through a known adapter; otherwise tagged and captured in the
   default skin.
 

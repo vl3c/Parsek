@@ -325,7 +325,7 @@ namespace Parsek.TestCommands
             e.B9Modules = PartParitySkinRules.B9Modules(info.partConfig);
             e.SkinOptions = PartParitySkinRules.EnumerateSkinOptions(info.partConfig, e.BaseVariant);
             e.SkinOptions.AddRange(PartParitySkinRules.EnumerateScaleOptions(
-                info.partConfig, e.SkinOptions.Count + 1, GhostPartScaleFields.FieldsKnown));
+                info.partConfig, e.SkinOptions.Count + 1));
             e.SizeMeters = PrefabSizeMeters(prefab);
             return e;
         }
@@ -372,7 +372,7 @@ namespace Parsek.TestCommands
             uint flightId = GhostCoOrbitalRig.UniqueFlightIds(1)[0];
             ConfigNode part = GhostCoOrbitalRig.AuthorPartNode(info, flightId, 0, Vector3.zero, null, variantName, null);
             optionAuthored = PartParitySkinRules.AuthorB9Subtype(part, skin)
-                || PartParitySkinRules.AuthorScale(part, info.partConfig, skin);
+                || AuthorScale(part, info.partPrefab, skin, caseId);
             List<string> pose = AuthorStowedPose(part, info.partPrefab, -1);
             if (pose.Count > 0)
                 ParsekLog.Verbose(PartParitySweepRunner.Tag, $"case {caseId}: authored stowed pose {string.Join("; ", pose.ToArray())}");
@@ -381,6 +381,29 @@ namespace Parsek.TestCommands
                 src.argumentOfPeriapsis, src.meanAnomalyAtEpoch, src.epoch, src.referenceBody);
             return ProtoVessel.CreateVesselNode(
                 PartParityCaseRules.VesselName(caseId), VesselType.Probe, placeholder, 0, new[] { part });
+        }
+
+        /// <summary>
+        /// <see cref="PartParitySkinRules.AuthorScale"/> with what the prefab's own resize module says:
+        /// which mod is installed (only Rescaled's module has
+        /// <see cref="GhostPartScaleFields.FactorKey"/>) and the part's default size. False, and nothing
+        /// written, for any other option.
+        /// </summary>
+        internal static bool AuthorScale(ConfigNode partNode, Part prefab, PartParitySkinOption option, string caseId)
+        {
+            if (option == null || !option.IsScale || prefab == null || prefab.Modules == null) return false;
+            PartModule resize = null;
+            foreach (PartModule m in prefab.Modules)
+                if (resize == null && m != null && m.moduleName == GhostPartScaleFields.ModuleName) resize = m;
+            if (resize == null) return false;
+            GhostPartScaleFork fork = resize.Fields[GhostPartScaleFields.FactorKey] != null
+                ? GhostPartScaleFork.Rescaled : GhostPartScaleFork.Lisias;
+            object size = resize.Fields[GhostPartScaleFields.DefaultSizeKey]?.GetValue(resize);
+            double defaultSize = size is float || size is double ? Convert.ToDouble(size, Ic) : 0.0;
+            bool written = PartParitySkinRules.AuthorScale(partNode, option, fork, defaultSize);
+            ParsekLog.Verbose(PartParitySweepRunner.Tag, $"case {caseId}: authored size factor={option.Value} by={fork} " +
+                $"defaultSize={defaultSize.ToString("0.###", Ic)} written={(written ? "true" : "false")}");
+            return written;
         }
 
         /// <summary>

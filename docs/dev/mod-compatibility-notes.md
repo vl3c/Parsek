@@ -117,6 +117,67 @@ Known gaps. Nyan mode is not reproduced. Live RealChute reparents a library mode
 
 **Status:** Field and clip semantics read from RealChute's source (v1.4.10.1: `Parachute.cs`, `RealChuteModule.cs`, `ProceduralChute.cs`, `ChuteTemplate.cs`, `RCUtils.cs`). xUnit-proven (`RealChuteSupportTests`). xUnit-proven library looks (`RealChuteLibraryLooksTests`). In-game cells `RealChuteGhostVisual` (7, FLIGHT, every cell skips without RealChute; two of them pick non-default case, canopy and model ids and check the swapped canopy, its scale and the textures) are written but never flown. The harness install `modded-realchute` (modded-restock plus RealChute 1.4.10.1 with its stock patch) carries it, with two never-flown part parity lanes: PP-16-part-parity-realchute-air runs the in-game cells and photographs every canopy at semi and full in the air beside its ghosts (the sweep presses a canopy through RealChute's own `Parachute.PreDeploy()` by reflection, with the module staged past its arming and charge wait, and a full case raises that canopy's `deploymentAlt` so RealChute's own update deploys it; `PartParityRealChute`), PP-17-part-parity-realchute-stowed photographs the parts stowed in every skin. A real case part is authored with the canopy nodes of its part config, because RealChute loads no canopy from a bare module node, and each RealChute part whose `ProceduralChute` has SIZE nodes or a texture library (RealChute's own case parts and the stock chutes its patch converts) is authored the way the VAB saves a freshly placed one (`RealChuteEditorDefaults`: `initiated`, `originalSize` = the prefab model root scale, the config's `size`, the editor's default `caseId` and `CHUTE` `chuteID` / `modelID` / `typeID`), so the pictures compare its library looks and case size; authored bare, its case was scaled to zero in flight and the real side of every picture was empty (first flights at 9920ae7). The editor fills those ids by RealChute's own rules: `caseId` is `currentCase`'s index among ALL the library's cases (flight then reads it among the cases of the part's type), `chuteID` the texture named by `currentCanopies` (else 0), `modelID` the model named by `currentCanopyModels`, else the model one of whose `PARAMETERS` names the canopy's `parachuteName` (else 0), and `typeID` an ordinal match of `currentTypes` against `MAIN` / `DROGUE` / `DRAG` (so the shipped `Main, Drogue` reads 0).
 
+## TweakScale - resized parts
+Two mods carry the name and cannot be installed together: Lisias' TweakScale (facts from 2.4.8.9)
+and TweakScale Rescaled (3.3.2.1). Both save a PartModule `TweakScale`, set `part.rescaleFactor` to
+the prefab's times the size f, and set the local scale of the part's direct child `model` to f times
+its own, each axis keeping its sign. The part root is not scaled, and child part positions in a
+snapshot already include the size. Todo TWEAKSCALE-SUPPORT.
+
+**What each saves.** Lisias: `type`, `active`, `available`, `currentScale` (-1 when unset),
+`defaultScale` (-1), `defaultTransformScale`, `DryCost`, `OriginalCrewCapacity`; the node of a part
+never resized can be empty, and a duplicate module is renamed `TweakScaleRogueDuplicate`. Rescaled:
+`currentScaleFactor` (already the factor), `defaultTransformScale`, `extraCost`, `extraMass`, plus
+`type`, `defaultScale`, `currentScale`.
+
+**Reading it** (`Ghost/GhostPartScale.cs`, pure). First `TweakScale` module only;
+`currentScaleFactor` when above 0, else `currentScale / defaultScale` when both are, else 1. A
+number that is not finite counts as absent. The fork is Rescaled when `currentScaleFactor` is there,
+Lisias when one of `active`, `available`, `DryCost`, `OriginalCrewCapacity` is, else Unknown (a node
+either could have written). An Unknown node still gets its size; its plumes are left alone.
+
+**On the ghost** (`GhostVisualBuilder.PartScale.cs`). The model node's local scale is multiplied by
+f, on top of variants and B9 subtypes, which act on its children. The spawn overlap box and the
+splash size read the same f. Lights keep range and intensity (neither mod scales them).
+
+| Plume | Lisias | Rescaled (only emitters with `scalingMode` Local) |
+| --- | --- | --- |
+| `ModelMultiParticleFX` | emitter min/max size, shape, local velocity, force x f | emitter x f |
+| `ModelParticleFX` | the same | not changed |
+| `PrefabParticleFX` | not changed | emitter x f squared |
+| legacy `fx_*` groups | not changed | emitter x f |
+| Waterfall | not changed | template scale x f, position offset kept |
+
+**From stock's decompiled code (1.12.5), not assumptions.** `Part.Start` starts the modules before
+`InitializeEffects`, whose instances keep their world scale, so an EFFECTS plume never inherits the
+part's size in either fork. A servo piston writes its extension as the moving transform's local
+position under the scaled model, so the travel follows the size with no correction. A wheel's
+collider radius is `radius * part.rescaleFactor`. A strut or fuel line's drawn length is
+`distance * part.scaleFactor` under the model.
+
+**Assumptions, not seen in game.**
+- `Part.scaleFactor` is not changed by either mod, and neither touches a live strut or fuel line. The
+  ghost then draws a resized strut's line at the wrong length exactly as stock would.
+- The wheel module has read `rescaleFactor` after the resize, so the radius is x f.
+- Rescaled's "x f" lands on the local scale of the emitter's own transform, on the emitter stock
+  drives (the first) for an EFFECTS plume and on every system of a legacy group. The f squared of
+  `PrefabParticleFX` fits stock nesting the emitter itself.
+- Rescaled resizes in `OnStart`, so a legacy `fx_*` group inherits the size only when the engine module
+  stands before the `TweakScale` module in the part.
+- Lisias leaves legacy `fx_*` groups alone (its facts name only the two EFFECTS types).
+- A part with RealChute's `ProceduralChute` and case sizes shows RealChute's own size: its flight
+  `Update` writes the same model scale.
+- `active` and `available` say nothing about the saved size and are ignored.
+
+**Open.** Parts held by a kerbal or stored in an inventory. Lisias' slower throttle, chute, wheel
+and spool animations on large parts and its procedural fairing radii (not reproduced). SmokeScreen's
+`specialScale` under Rescaled (not reproduced). Waterfall effects that scale with their parent could
+come out at f squared. The ghost builder never reads the snapshot's `mirror`, with or without this mod.
+
+**Status:** xUnit-proven (`GhostPartScaleTests`, `PartParitySkinRulesTests`). NOT FLOWN: lane PP-18
+(`skins=scaled`) on the `modded-parts` install is owed, and the fork that install does not carry
+needs an install of its own.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 

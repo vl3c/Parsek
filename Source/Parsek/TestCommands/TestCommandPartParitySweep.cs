@@ -150,6 +150,16 @@ namespace Parsek.TestCommands
         /// <summary>What a motion case presses and reads (Appendix H.1); null for every other
         /// case. Not part of the identity, like <see cref="StateOption"/>.</summary>
         internal PartParityMotionOption MotionOption;
+
+        /// <summary>The same case at another skin of its part.</summary>
+        internal PartParityCaseKey WithSkin(PartParitySkinOption option)
+        {
+            var key = (PartParityCaseKey)MemberwiseClone();
+            key.Skin = option.Skin;
+            key.SkinOrdinal = option.Ordinal;
+            key.SkinOption = option;
+            return key;
+        }
     }
 
     /// <summary>One case a step will consider, with its stable index and id.</summary>
@@ -1173,7 +1183,8 @@ namespace Parsek.TestCommands
         /// matched by <see cref="PartParityStateRules.ContextClass"/>, so <c>fgv</c> selects
         /// every FGV context), never a <c>stowed</c> / <c>alone</c> case, then the same filter / source / shard /
         /// limit selection. <c>skins=</c> governs stowed cases only (state cases are at the
-        /// base skin, ruling R2). An FX run (design E.5) plans ONLY the FX keys of its
+        /// base skin, ruling R2), except <c>scaled</c>, whose keys the runner made with
+        /// <see cref="PartParitySkinRules.AtScaledSizes"/>. An FX run (design E.5) plans ONLY the FX keys of its
         /// <c>fx=</c> families, the air cases for <c>contexts=air</c> and the orbit ones
         /// otherwise (<see cref="PartParityFxRules.KeySelected"/>), then the same selection. A
         /// motion run (Appendix H.1) plans ONLY the motion keys of its <c>motion=</c> families

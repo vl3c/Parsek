@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using UnityEngine;
 using Xunit;
@@ -8,16 +7,12 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The size of a part resized with TweakScale (<see cref="GhostPartScale"/>): which saved values
-    /// give a factor, which are refused and logged once, and the sizes that do not follow from the
-    /// scaled model node. The readers here use a made-up key (<see cref="FakeKey"/>): the mod's real
-    /// fields are read in <see cref="GhostPartScaleFields"/> only.
+    /// The size of a part resized with TweakScale (<see cref="GhostPartScale"/>), read from saved
+    /// modules of the shape each of the two mods writes, and what each mod does to the part's plumes.
     /// </summary>
     [Collection("Sequential")]
     public class GhostPartScaleTests : IDisposable
     {
-        private const string FakeKey = "parsekTestFactor";
-        private static readonly CultureInfo Ic = CultureInfo.InvariantCulture;
         private readonly List<string> logLines = new List<string>();
 
         public GhostPartScaleTests()
@@ -28,169 +23,239 @@ namespace Parsek.Tests
 
         public void Dispose() => ParsekLog.ResetTestOverrides();
 
-        private static GhostPartScaleRead Read(double factor)
-            => new GhostPartScaleRead { HasFactor = true, Factor = factor };
-
-        private static GhostPartScaleRead FakeReader(ConfigNode saved, ConfigNode config)
+        private static ConfigNode Module(params string[] keysAndValues)
         {
-            string raw = saved.GetValue(FakeKey);
-            if (raw == null) return GhostPartScaleRead.Nothing;
-            if (!double.TryParse(raw, NumberStyles.Float, Ic, out double v)) return new GhostPartScaleRead { Problem = "not-a-number" };
-            string byDefault = config?.GetValue(FakeKey);
-            return Read(byDefault != null ? v / double.Parse(byDefault, Ic) : v);
+            var m = new ConfigNode("MODULE");
+            m.AddValue("name", "TweakScale");
+            m.AddValue("isEnabled", "True");
+            for (int i = 0; i < keysAndValues.Length; i += 2) m.AddValue(keysAndValues[i], keysAndValues[i + 1]);
+            return m;
         }
 
-        private static ConfigNode Part(string factor, bool withModule = true, string pid = "4242")
+        // Every key TweakScale 2.4.8.9 (Lisias) saves.
+        private static ConfigNode Lisias(string size, string byDefault, string transformScale = "1.25,1.25,1.25")
+            => Module("type", "stack", "active", "True", "available", "True", "currentScale", size, "defaultScale", byDefault,
+                "defaultTransformScale", transformScale, "DryCost", "150", "OriginalCrewCapacity", "0");
+
+        // Every key TweakScale Rescaled 3.3.2.1 saves.
+        private static ConfigNode Rescaled(string factor, string size = "2.5", string byDefault = "1.25",
+            string transformScale = "1.25,1.25,1.25")
+            => Module("currentScaleFactor", factor, "defaultTransformScale", transformScale, "extraCost", "0", "extraMass", "0",
+                "type", "stack", "defaultScale", byDefault, "currentScale", size);
+
+        private static ConfigNode Part(params ConfigNode[] modules)
         {
             var part = new ConfigNode("PART");
             part.AddValue("name", "fuelTankSmall");
-            part.AddValue("persistentId", pid);
+            part.AddValue("persistentId", "4242");
             part.AddValue("position", "0,1,0");
             part.AddNode("MODULE").AddValue("name", "ModuleOther");
-            if (withModule)
-            {
-                ConfigNode m = part.AddNode("MODULE");
-                m.AddValue("name", GhostPartScaleFields.ModuleName);
-                if (factor != null) m.AddValue(FakeKey, factor);
-            }
+            foreach (ConfigNode m in modules) part.AddNode(m);
             return part;
         }
 
-        private static float Factor(ConfigNode part, ConfigNode config = null)
-            => GhostPartScale.ResolveFactor(config, part, "fuelTankSmall", 4242, FakeReader);
+        private static void AssertSize(ConfigNode module, GhostPartScaleStatus status, float factor, GhostPartScaleFork fork)
+        {
+            GhostPartScaleResult r = GhostPartScale.Resolve(Part(module));
+            Assert.Equal(status, r.Status);
+            Assert.Equal(factor, r.Factor, 1e-6f);
+            Assert.Equal(fork, r.Fork);
+        }
+
+        [Theory]
+        [InlineData("2.5", "1.25", 2f)]
+        [InlineData("0.625", "1.25", 0.5f)]
+        [InlineData("50", "100", 0.5f)]
+        [InlineData("3.75", "2.5", 1.5f)]
+        public void Lisias_TheFactorIsTheSizeOverTheDefaultSize(string size, string byDefault, float expected)
+        {
+            AssertSize(Lisias(size, byDefault), GhostPartScaleStatus.Applied, expected, GhostPartScaleFork.Lisias);
+            Assert.Empty(logLines);
+        }
 
         [Theory]
         [InlineData("2", 2f)]
         [InlineData("0.5", 0.5f)]
-        [InlineData("1.25", 1.25f)]
-        public void AUsableFactorIsApplied(string saved, float expected)
+        public void Rescaled_TheFactorIsSavedAndWinsOverTheSizes(string factor, float expected)
         {
-            GhostPartScaleResult r = GhostPartScale.Resolve(null, Part(saved), FakeReader);
-            Assert.Equal(GhostPartScaleStatus.Applied, r.Status);
-            Assert.Equal(expected, r.Factor);
-            Assert.Null(r.Reason);
-            Assert.Equal(expected, Factor(Part(saved)));
+            AssertSize(Rescaled(factor), GhostPartScaleStatus.Applied, expected, GhostPartScaleFork.Rescaled);
+            AssertSize(Rescaled(factor, size: "10", byDefault: "1"), GhostPartScaleStatus.Applied, expected, GhostPartScaleFork.Rescaled);
             Assert.Empty(logLines);
         }
 
         [Fact]
-        public void TheReaderGetsThePartConfigsModuleOfTheSameName()
+        public void OnlyTheOldFields_GiveTheSizeButNotWhichModWroteThem()
         {
-            Assert.Equal(2f, Factor(Part("2.5"), Part("1.25")));
-            Assert.Equal(2.5f, Factor(Part("2.5"), Part(null, withModule: false)));
+            AssertSize(Module("type", "stack", "currentScale", "2.5", "defaultScale", "1.25"),
+                GhostPartScaleStatus.Applied, 2f, GhostPartScaleFork.Unknown);
+            Assert.Empty(logLines);
         }
 
         [Fact]
-        public void NoModuleNoValueOrThePrefabSizeLeavesTheGhostAsItIs()
+        public void AnUnscaledPartKeepsThePrefabSizeWithoutALine()
         {
-            foreach (ConfigNode part in new[]
-                { null, new ConfigNode("PART"), Part("3", withModule: false), Part(null), Part("1"), Part("1.000001") })
-            {
-                GhostPartScaleResult r = GhostPartScale.Resolve(null, part, FakeReader);
-                Assert.Equal(GhostPartScaleStatus.None, r.Status);
-                Assert.Equal(1f, r.Factor);
-            }
+            AssertSize(Module(), GhostPartScaleStatus.None, 1f, GhostPartScaleFork.Unknown);
+            AssertSize(Lisias("-1", "-1"), GhostPartScaleStatus.None, 1f, GhostPartScaleFork.Lisias);
+            AssertSize(Lisias("-1", "1.25"), GhostPartScaleStatus.None, 1f, GhostPartScaleFork.Lisias);
+            AssertSize(Lisias("1.25", "1.25"), GhostPartScaleStatus.None, 1f, GhostPartScaleFork.Lisias);
+            AssertSize(Rescaled("1", "1.25"), GhostPartScaleStatus.None, 1f, GhostPartScaleFork.Rescaled);
+            AssertSize(Rescaled("1.000001", "1.25"), GhostPartScaleStatus.None, 1f, GhostPartScaleFork.Rescaled);
+            foreach (ConfigNode part in new[] { null, new ConfigNode("PART"), Part() })
+                Assert.Equal(1f, GhostPartScale.ResolveFactor(part));
             Assert.Empty(logLines);
         }
 
         [Theory]
-        [InlineData(double.NaN, "non-finite")]
-        [InlineData(double.PositiveInfinity, "non-finite")]
-        [InlineData(double.NegativeInfinity, "non-finite")]
-        [InlineData(1e300, "non-finite")]
-        [InlineData(0.0, "non-positive")]
-        [InlineData(1e-300, "non-positive")]
-        [InlineData(-2.0, "non-positive")]
-        public void AValueNoPartCanHaveIsRejected(double value, string reason)
+        [InlineData("0")]
+        [InlineData("-2")]
+        [InlineData("NaN")]
+        [InlineData("Infinity")]
+        [InlineData("")]
+        [InlineData("bogus")]
+        public void ABadValueIsNeverApplied(string bad)
         {
-            GhostPartScaleResult r = GhostPartScale.Classify(Read(value));
-            Assert.Equal(GhostPartScaleStatus.Rejected, r.Status);
-            Assert.Equal(1f, r.Factor);
-            Assert.Equal(reason, r.Reason);
-        }
-
-        [Fact]
-        public void ARejectedValueLogsOncePerPart()
-        {
-            for (int i = 0; i < 5; i++)
-                Assert.Equal(1f, Factor(Part("-3")));
-            Assert.Equal(1f, Factor(Part("bogus")));
+            // A bad factor falls back to the sizes beside it.
+            AssertSize(Rescaled(bad), GhostPartScaleStatus.Applied, 2f, GhostPartScaleFork.Rescaled);
+            Assert.Empty(logLines);
+            AssertSize(Rescaled(bad, size: bad), GhostPartScaleStatus.Rejected, 1f, GhostPartScaleFork.Rescaled);
+            AssertSize(Lisias(bad, "1.25"), GhostPartScaleStatus.Rejected, 1f, GhostPartScaleFork.Lisias);
+            AssertSize(Lisias("2.5", bad), GhostPartScaleStatus.Rejected, 1f, GhostPartScaleFork.Lisias);
+            // One line per part, whichever value was bad first.
             string line = Assert.Single(logLines);
             Assert.Contains("[GhostVisual]", line);
-            Assert.Contains("'fuelTankSmall' pid=4242", line);
-            Assert.Contains("rejected (non-positive)", line);
+            Assert.Contains("Part 'fuelTankSmall' pid=4242: saved TweakScale size rejected (unusable currentScaleFactor='"
+                + bad + "' currentScale='" + bad + "' defaultScale='1.25'); the ghost keeps the prefab size", line);
+        }
 
-            // Another part, and the snapshot-only entry point, share the rule.
-            Assert.Equal(1f, GhostPartScale.ResolveSnapshotFactor(Part("bogus", pid: "77"), FakeReader));
-            Assert.Equal(1f, GhostPartScale.ResolveSnapshotFactor(Part("bogus", pid: "77"), FakeReader));
-            Assert.Equal(2, logLines.Count);
-            Assert.Contains("pid=77", logLines[1]);
-            Assert.Contains("rejected (not-a-number)", logLines[1]);
+        [Theory]
+        [InlineData("1E+300", "non-finite")]
+        [InlineData("1E-300", "non-positive")]
+        public void AFactorTheTransformCannotHoldIsRejected(string factor, string reason)
+        {
+            AssertSize(Rescaled(factor), GhostPartScaleStatus.Rejected, 1f, GhostPartScaleFork.Rescaled);
+            Assert.Contains("rejected (" + reason + ")", Assert.Single(logLines));
         }
 
         [Fact]
-        public void ResolveSnapshotFactor_ReadsAPartNodeAlone()
+        public void OfTwoModulesTheFirstCounts()
         {
-            Assert.Equal(2f, GhostPartScale.ResolveSnapshotFactor(Part("2"), FakeReader));
-            Assert.Equal(1f, GhostPartScale.ResolveSnapshotFactor(Part("2", withModule: false), FakeReader));
-            Assert.Equal(1f, GhostPartScale.ResolveSnapshotFactor(null, FakeReader));
+            Assert.Equal(2f, GhostPartScale.ResolveFactor(Part(Rescaled("2"), Rescaled("0.5"))));
+            // Lisias renames a duplicate, so it is not a TweakScale module at all.
+            ConfigNode rogue = Lisias("0.625", "1.25");
+            rogue.SetValue("name", "TweakScaleRogueDuplicate");
+            Assert.Equal(2f, GhostPartScale.ResolveFactor(Part(rogue, Lisias("2.5", "1.25"))));
+            Assert.Equal(1f, GhostPartScale.ResolveFactor(Part(rogue)));
         }
 
-        /// <summary>Fails when the pending fields are filled in: replace it with tests over real
-        /// saved modules of both mods, and the exact inverse check of TryAuthor.</summary>
         [Fact]
-        public void WhileTheFieldsArePending_NoGhostChangesSizeAndNoScaledCaseIsPlanned()
+        public void AMirroredPartKeepsItsAxisSigns()
         {
-            Assert.False(GhostPartScaleFields.FieldsKnown);
-            Assert.Equal(1f, GhostPartScale.ResolveFactor(Part("2"), Part("2"), "fuelTankSmall", 4242));
-            Assert.False(GhostPartScaleFields.TryAuthor(new ConfigNode("MODULE"), null, 2f));
-            Assert.Empty(logLines);
+            var mirrored = new Vector3(-1.25f, 1.25f, 1.25f);
+            foreach (ConfigNode module in new[]
+                { Lisias("2.5", "1.25", "-1.25,1.25,1.25"), Rescaled("2", transformScale: "-1.25,1.25,1.25") })
+            {
+                ConfigNode part = Part(module);
+                part.AddValue("mirror", "-1,1,1");
+                Assert.Equal(new Vector3(-2.5f, 2.5f, 2.5f),
+                    GhostVisualBuilder.ScaledModelScale(mirrored, GhostPartScale.ResolveFactor(part)));
+            }
         }
+
+        [Theory]
+        [InlineData((int)GhostPartScaleFork.Lisias, 0.5f)]
+        [InlineData((int)GhostPartScaleFork.Lisias, 2f)]
+        [InlineData((int)GhostPartScaleFork.Rescaled, 0.5f)]
+        [InlineData((int)GhostPartScaleFork.Rescaled, 2f)]
+        public void TryAuthorIsTheInverseOfReadSaved(int forkValue, float factor)
+        {
+            var fork = (GhostPartScaleFork)forkValue;
+            ConfigNode m = Module();
+            Assert.True(GhostPartScaleFields.TryAuthor(m, fork, 1.25, factor));
+            Assert.Equal((double)factor, GhostPartScaleFields.ReadSaved(m).Factor);
+            Assert.Equal(fork == GhostPartScaleFork.Rescaled, m.HasValue("currentScaleFactor"));
+            Assert.Equal("1.25", m.GetValue("defaultScale"));
+            // Lisias has no factor of its own: without the part's default size there is no answer.
+            ConfigNode bare = Module();
+            Assert.Equal(fork == GhostPartScaleFork.Rescaled, GhostPartScaleFields.TryAuthor(bare, fork, -1.0, factor));
+            Assert.Equal(fork == GhostPartScaleFork.Rescaled ? factor : 1f, GhostPartScale.ResolveFactor(Part(bare)));
+            foreach (float bad in new[] { 0f, -2f, float.NaN, float.PositiveInfinity })
+                Assert.False(GhostPartScaleFields.TryAuthor(Module(), fork, 1.25, bad));
+        }
+
+        [Fact]
+        public void PlumeRulesOfEachMod()
+        {
+            const float f = 2f;
+            float Local(GhostPartScaleFork fork, GhostPartScalePlume p) => GhostPartScaleFields.LocalEmitterScale(fork, p, f);
+            float Values(GhostPartScaleFork fork, GhostPartScalePlume p) => GhostPartScaleFields.EmitterValueScale(fork, p, f);
+            Assert.Equal(f, Local(GhostPartScaleFork.Rescaled, GhostPartScalePlume.ModelMultiParticle));
+            Assert.Equal(f, Local(GhostPartScaleFork.Rescaled, GhostPartScalePlume.LegacyGroup));
+            Assert.Equal(f * f, Local(GhostPartScaleFork.Rescaled, GhostPartScalePlume.PrefabParticle));
+            Assert.Equal(1f, Local(GhostPartScaleFork.Rescaled, GhostPartScalePlume.ModelParticle));
+            Assert.Equal(f, Values(GhostPartScaleFork.Lisias, GhostPartScalePlume.ModelMultiParticle));
+            Assert.Equal(f, Values(GhostPartScaleFork.Lisias, GhostPartScalePlume.ModelParticle));
+            Assert.Equal(1f, Values(GhostPartScaleFork.Lisias, GhostPartScalePlume.PrefabParticle));
+            Assert.Equal(1f, Values(GhostPartScaleFork.Lisias, GhostPartScalePlume.LegacyGroup));
+            Assert.Equal(f, GhostPartScaleFields.WaterfallScale(GhostPartScaleFork.Rescaled, f));
+            Assert.Equal(1f, GhostPartScaleFields.WaterfallScale(GhostPartScaleFork.Lisias, f));
+            foreach (GhostPartScalePlume p in Enum.GetValues(typeof(GhostPartScalePlume)))
+            {
+                Assert.Equal(1f, Local(GhostPartScaleFork.Lisias, p));
+                Assert.Equal(1f, Values(GhostPartScaleFork.Rescaled, p));
+                // Neither mod's rule is applied to a part whose saved module does not name the mod.
+                Assert.Equal(1f, Local(GhostPartScaleFork.Unknown, p));
+                Assert.Equal(1f, Values(GhostPartScaleFork.Unknown, p));
+            }
+            Assert.Equal(1f, Local(GhostPartScaleFork.Rescaled, GhostPartScalePlume.SmokeScreen));
+            Assert.Equal(1f, Values(GhostPartScaleFork.Lisias, GhostPartScalePlume.SmokeScreen));
+            Assert.Equal(1f, GhostPartScaleFields.WaterfallScale(GhostPartScaleFork.Unknown, f));
+        }
+
+        [Fact]
+        public void ALegacyPlumeInheritsTheSizeOnlyWhenItWasParentedBeforeTheResize()
+        {
+            Assert.True(GhostPartScaleFields.LegacyPlumeInherits(GhostPartScaleFork.Rescaled, 0, 5));
+            Assert.False(GhostPartScaleFields.LegacyPlumeInherits(GhostPartScaleFork.Rescaled, 5, 0));
+            Assert.False(GhostPartScaleFields.LegacyPlumeInherits(GhostPartScaleFork.Rescaled, 0, -1));
+            Assert.False(GhostPartScaleFields.LegacyPlumeInherits(GhostPartScaleFork.Lisias, 0, 5));
+            Assert.False(GhostPartScaleFields.LegacyPlumeInherits(GhostPartScaleFork.Unknown, 0, 5));
+        }
+
+        [Theory]
+        [InlineData("MODEL_MULTI_PARTICLE", (int)GhostPartScalePlume.ModelMultiParticle)]
+        [InlineData("MODEL_PARTICLE", (int)GhostPartScalePlume.ModelParticle)]
+        [InlineData("MODEL_MULTI_PARTICLE_PERSIST", (int)GhostPartScalePlume.SmokeScreen)]
+        public void AnEffectNodeNamesItsPlumeRule(string node, int plume)
+            => Assert.Equal((GhostPartScalePlume)plume, EngineFxBuilder.PlumeOfNodeType(node));
 
         [Theory]
         [InlineData(0.5f)]
         [InlineData(2f)]
-        public void AnEffectEndsAtItsLiveSizeHoweverItWasParented(float f)
+        public void AnEffectIsNestedAtItsLiveScaleHoweverItWasParented(float f)
         {
-            // World size under the scaled model node: the nest scale times the node's factor when
+            // World scale under the scaled model node: the nest scale times the node's factor when
             // the local scale was kept, the nest scale alone when the world scale was.
-            Assert.Equal(1f, GhostPartScale.FxNestFactor(f, worldScaleKept: true, follows: false));
-            Assert.Equal(f, GhostPartScale.FxNestFactor(f, worldScaleKept: true, follows: true));
-            Assert.Equal(1f, f * GhostPartScale.FxNestFactor(f, worldScaleKept: false, follows: false), 1e-5f);
-            Assert.Equal(f, f * GhostPartScale.FxNestFactor(f, worldScaleKept: false, follows: true), 1e-5f);
+            Assert.Equal(1f, GhostPartScale.FxNestFactor(f, worldScaleKept: true, inherits: false));
+            Assert.Equal(f, GhostPartScale.FxNestFactor(f, worldScaleKept: true, inherits: true));
+            Assert.Equal(1f, f * GhostPartScale.FxNestFactor(f, worldScaleKept: false, inherits: false), 1e-5f);
+            Assert.Equal(f, f * GhostPartScale.FxNestFactor(f, worldScaleKept: false, inherits: true), 1e-5f);
+            // Stock nests a model plume under the already resized mount, keeping its world scale.
+            Vector3 mount = Vector3.one * (1.25f * f);
+            Vector3 nested = GhostVisualBuilder.NestedModelFxScale(Vector3.one * 1.6f, mount, mount, true, Vector3.one);
+            Assert.Equal(1.6f, nested.x * mount.x, 1e-4f);
         }
 
-        [Theory]
-        [InlineData(0.5f)]
-        [InlineData(2f)]
-        public void AModelPlumeNestsAsStockNestsItUnderTheResizedMount(float f)
+        /// <summary>Stock's own code decides these (GhostPartScale): the line and the piston take no
+        /// factor of their own under the scaled model, the wheel radius takes it.</summary>
+        [Fact]
+        public void StrutPistonAndWheelFollowStocksOwnRules()
         {
-            var asset = new Vector3(1.6f, 1.6f, 1.6f);
-            Vector3 mount = Vector3.one * 1.25f;
-            Vector3 kept = GhostVisualBuilder.NestedModelFxScale(asset, mount * GhostPartScale.FxMountFactor(f, false),
-                mount * GhostPartScale.FxMountFactor(f, false), true, Vector3.one);
-            Assert.Equal(asset.x, kept.x * mount.x * f, 1e-4f);
-            Vector3 follows = GhostVisualBuilder.NestedModelFxScale(asset, mount * GhostPartScale.FxMountFactor(f, true),
-                mount * GhostPartScale.FxMountFactor(f, true), true, Vector3.one);
-            Assert.Equal(asset.x * f, follows.x * mount.x * f, 1e-4f);
+            string Source(string file) => SourceTextCache.ReadAllText(Path.Combine(AppContext.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", file));
+            Assert.Contains("distance * prefab.scaleFactor);", Source("GhostVisualBuilder.cs"));
+            Assert.Contains("info.stowedPos + (axis * value);", Source("GhostPlaybackLogic.Robotics.cs"));
+            Assert.Contains("ResolveWheelRadius(prefab, module, partName) * partScale", Source("GhostVisualBuilder.SynthesizedMotion.cs"));
         }
-
-        [Theory]
-        [InlineData(0.5f)]
-        [InlineData(1f)]
-        [InlineData(2f)]
-        public void ALinkedMeshLineReachesItsTargetUnderAScaledModel(float f)
-        {
-            const float rescale = 1.25f;
-            float z = GhostPartScale.LinkedMeshLineScaleZ(7f, 1f / rescale, f);
-            Assert.Equal(7f, z * rescale * f, 1e-4f);
-        }
-
-        [Theory]
-        [InlineData(0.5f)]
-        [InlineData(2f)]
-        public void APistonTravelsItsRecordedMetresUnderAScaledModel(float f)
-            => Assert.Equal(1.6f, 1.6f * GhostPartScale.LinearTravelFactor(f) * f, 1e-5f);
 
         [Fact]
         public void TheSplashBoxGrowsWithThePartAndTheDefaultBoxDoesNot()
@@ -221,7 +286,7 @@ namespace Parsek.Tests
             string text = SourceTextCache.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Ghost", "GhostVisualBuilder.cs"));
             int body = text.IndexOf("private static bool AddPartVisuals(", StringComparison.Ordinal);
-            int at = text.IndexOf("ApplyPartScale(modelNode.transform, partScale", body, StringComparison.Ordinal);
+            int at = text.IndexOf("ApplyPartScale(modelNode.transform, partSize", body, StringComparison.Ordinal);
             Assert.True(body > 0 && at > body);
             foreach (string reader in new[]
             {

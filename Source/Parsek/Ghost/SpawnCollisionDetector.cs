@@ -248,7 +248,7 @@ namespace Parsek
             {
                 source = PartExtentSourceDefault;
                 return GhostPartScale.SpawnHalfExtent(
-                    DefaultPartHalfExtent, GhostPartScale.ResolveSnapshotFactor(partNode));
+                    DefaultPartHalfExtent, GhostPartScale.ResolveFactor(partNode));
             }
 
             int sizeClass;

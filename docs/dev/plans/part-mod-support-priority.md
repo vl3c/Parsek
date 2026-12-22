@@ -30,7 +30,8 @@ any resource by name, so Community Resource Pack resources need nothing.
 What a mod's own code changes after the part loads is not in the loaded model, so it replays as
 the default. Four kinds of gap:
 
-- Looks: size, shape or colour set at runtime (TweakScale, procedural parts, texture switchers).
+- Looks: size, shape or colour set at runtime (procedural parts, texture switchers; TweakScale
+  sizes are read, rank 1).
 - Motion: a mod's own deploy, spin or servo module (DMagic experiments, station centrifuges,
   Infernal Robotics, RealChute canopies).
 - Effects: engine plumes from Waterfall or SmokeScreen. On a Waterfall install a replayed engine
@@ -42,7 +43,7 @@ the default. Four kinds of gap:
 Already supported and tested: B9PartSwitch, ReStock and ReStock+, Waterfall with Stock
 Waterfall Effects, Utility Weight, PicoPort, PersistentRotation, Community Tech Tree. Handled in
 code but not flown: RealChute landings of abandoned stages and RealChute canopies on replays
-(rank 3, built 2026-12-20), StageRecovery, Firefly.
+(rank 3, built 2026-12-20), TweakScale (rank 1, built 2026-12-22), StageRecovery, Firefly.
 
 ## 3. The ranked list
 
@@ -50,7 +51,7 @@ Downloads are CKAN lifetime totals (section 6).
 
 | Rank | Mod or family | CKAN downloads | What a player sees wrong today | Work |
 | --- | --- | --- | --- | --- |
-| 1 | TweakScale (classic and Rescaled) | 1.53M + 1.09M | Replays draw every resized part at its default size | Small |
+| 1 | TweakScale (classic and Rescaled) | 1.53M + 1.09M | Built 2026-12-22 (size on replays, plumes per version); not flown | Small |
 | 2 | KAS | 0.61M | Risk to check: a winch or pipe link may read as a dock, or be missed | Small to check; large if links read as docks |
 | 3 | RealChute | 0.99M | Built 2026-12-20 (canopies replay per canopy, case size, VAB looks); not flown | Small |
 | 4 | DMagic Orbital Science, Station Science | 0.76M / 0.19M + 0.14M | Deploy animations not replayed; science pay path unchecked | Small to medium |
@@ -65,12 +66,11 @@ Downloads are CKAN lifetime totals (section 6).
 
 ## 4. What each one needs
 
-1. TweakScale. The player's chosen scale is saved on the part, so the replay can scale the
-   part model from the recording, the way ghosts already apply B9 shape offsets
-   (`Ghost/GhostB9Subtypes.cs`). Both forks are in use, so read both. The part parity sweep
-   lists `TweakScale` in `PartParityCaseAuthoring.InertModules` (no visual effect); that tag
-   goes when this is built. Then pin it on the modded test install and photograph scaled parts
-   beside their replays.
+1. TweakScale. Built 2026-12-22 (todo TWEAKSCALE-SUPPORT), not flown. The replay reads the
+   size both versions save on the part and scales the part model by it
+   (`Ghost/GhostPartScale.cs`; rules and assumptions in `docs/dev/mod-compatibility-notes.md`,
+   "TweakScale - resized parts"). Lane PP-18 photographs resized parts beside their replays on
+   the `modded-parts` install; that flight is owed, and the other version needs its own install.
 2. KAS. One test flight first: whether a KAS winch or pipe link fires KSP's docking events
    (`onPartCouple`), which Parsek would read as a dock. If it does, the fix runs through
    docking, undocking and supply route logic.

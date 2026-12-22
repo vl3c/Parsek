@@ -954,10 +954,7 @@ namespace Parsek
                     active = false,
                     wheelRadius = visualMode == RoboticVisualMode.WheelGroundSpeed
                         ? ResolveWheelRadius(prefab, module, partName) * partScale
-                        : 0f,
-                    linearTravelFactor = visualMode == RoboticVisualMode.Linear
-                        ? GhostPartScale.LinearTravelFactor(partScale)
-                        : 1f
+                        : 0f
                 };
 
                 if (visualMode == RoboticVisualMode.Linear

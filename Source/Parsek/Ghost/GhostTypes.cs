@@ -1001,11 +1001,6 @@ namespace Parsek
         /// </summary>
         public float poseAngleOffsetDegrees;
         /// <summary>
-        /// Linear servos: local travel per recorded metre, below 1 on a part made larger with a
-        /// resize mod (<see cref="GhostPartScale.LinearTravelFactor"/>).
-        /// </summary>
-        public float linearTravelFactor = 1f;
-        /// <summary>
         /// The pose this servo starts every playback cycle from: the M1 snapshot value
         /// when one was read, else the prefab pose, which the builder sets to
         /// <see cref="poseAngleOffsetDegrees"/> for a Rotational servo and 0 otherwise

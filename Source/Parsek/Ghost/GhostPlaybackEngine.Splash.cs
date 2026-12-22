@@ -358,7 +358,7 @@ namespace Parsek
                     continue;
                 names[pid] = GhostVisualBuilder.TryExtractPartName(
                     partNodes[i].GetValue("name") ?? partNodes[i].GetValue("part"));
-                float partScale = GhostPartScale.ResolveSnapshotFactor(partNodes[i]);
+                float partScale = GhostPartScale.ResolveFactor(partNodes[i]);
                 if (partScale != 1f) partScales[pid] = partScale;
             }
             return names;

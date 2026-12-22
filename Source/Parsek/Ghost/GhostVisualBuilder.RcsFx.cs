@@ -156,7 +156,7 @@ namespace Parsek
             Transform modelRoot, Transform ghostModelNode,
             Dictionary<Transform, Transform> cloneMap,
             bool raiseRcsVisualOnly,
-            Dictionary<string, bool> selectedVariantGameObjects, float partScale)
+            Dictionary<string, bool> selectedVariantGameObjects, GhostPartScaleResult partSize)
         {
             // Find all ModuleRCS on the part (catches both ModuleRCS and ModuleRCSFX)
             int midx = 0;
@@ -313,20 +313,21 @@ namespace Parsek
                                 fxInstance.transform.SetParent(ghostFxParent, false);
                                 fxInstance.transform.localPosition = fxDefinitions[f].localOffset;
                                 fxInstance.transform.localRotation = fxDefinitions[f].localRotation;
-                                bool follows = GhostPartScaleFields.EffectsPlumesFollow;
                                 if (fxDefinitions[f].stockNested)
                                 {
                                     fxInstance.transform.localScale = NestedModelFxScale(fxPrefab.transform.localScale,
-                                        FxMountLossyScale(allFxTransforms[0], modelRoot, partScale, follows),
-                                        FxMountLossyScale(srcFxTransform, modelRoot, partScale, follows),
+                                        FxMountLossyScale(allFxTransforms[0], modelRoot, partSize.Factor),
+                                        FxMountLossyScale(srcFxTransform, modelRoot, partSize.Factor),
                                         srcFxTransform == allFxTransforms[0], fxDefinitions[f].localScale);
                                 }
                                 else
                                 {
                                     fxInstance.transform.localScale = fxDefinitions[f].localScale;
                                     ApplyFxNestScale(fxInstance.transform, ghostFxParent, ghostModelNode,
-                                        partScale, false, follows);
+                                        partSize.Factor, false, false);
                                 }
+                                ApplyPlumeScale(fxInstance, fxDefinitions[f].stockNested
+                                    ? GhostPartScalePlume.ModelMultiParticle : GhostPartScalePlume.SmokeScreen, partSize);
 
                                 int nozzleIndex = allFxTransforms.IndexOf(srcFxTransform);
                                 int emittersBefore = info.kspEmitters.Count;
