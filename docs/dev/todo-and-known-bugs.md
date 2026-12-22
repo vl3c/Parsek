@@ -5080,7 +5080,8 @@ blank the parts this install lacks, attach. `RaceWorld/RivalRelativeSections.cs`
   few hundred kilobytes of blank lines, shared brace lines or values in one node.
   `SnapshotSidecarCodec.TryLoadUntrusted` measures the text first; an own file is read as before.
 - **Missing parts** keep their place in the list (the others name their parent by position) and lose name
-  and modules. A kerbal on EVA always stays.
+  and modules. A kerbal on EVA always stays. The flight keeps their names (`RivalFlight.MissingParts`, R3W-21) and
+  one `[RivalLane] Missing parts:` line lists them.
 
 Cost (mono, cloud machine, main thread): 40 to 60 ms for the largest committed flight (92 parts, 171
 sections), 30 ms of it stock's parse of the ghost, which an own ghost pays too; 14 to 20 ms for a 14-part

@@ -324,7 +324,7 @@ went.
 | R3W-18 | `RivalMapPresence` | M | R3W-09, R3W-11, R3W-15, R3W-17, P3-04, P3-05, R5-04, R3W-33 | - | - | r3w Q2 (assumed a) | in-game | - | 9 |
 | R3W-19 | "Whose ghost" answers for rivals | S | R3W-18, P3-05 | - | - | - | in-game | - | 10 |
 | R3W-20 | Tracking Station composition | S | R3W-18, R3W-19, T-17, T-19, T-48 | - | adds the Tracking Station step to RACE-2 (T-24) | - | in-game | - | 11 |
-| R3W-21 | Missing parts | S | R3W-04 | - | - | - | in-game | - | 1 |
+| R3W-21 | Missing parts | S | R3W-04 | - | - | - | in-game | - | 1 (in review) |
 | R3W-22 | Removal and replacement at scene load | S | R3W-09, R3E-18 | - | - | - | no | - | 8 |
 | R3W-23 | Rival flag records | S | R3W-05, R3W-12, R3E-14 | - | - | - | in-game | - | 10 |
 | R3W-24 | Plaque replicas in flight | M | R3W-23 | S7 | - | - | in-game | - | 11 |
@@ -1317,7 +1317,7 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | R3E-06 | The capture switch for race-only facts | 0 |
 | R5-04 | Ghost map vessels carry the style (A5) | 0 |
 | R3E-13 | Record a vessel's end outside a recording (... | 1 |
-| R3W-21 | Missing parts | 1 |
+| R3W-21 | Missing parts | 1 (in review) |
 | R3E-14 | The stand query (A2) and the LEFTOVERS block | 4 |
 | T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | 5 |
 | T-47 | Rival fixture content for hosted cells | 5 |

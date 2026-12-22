@@ -137,6 +137,7 @@ namespace Parsek
                 out int parts, out List<string> missing, ref detail);
             if (reason != null)
                 return reason;
+            payload.MissingParts = missing;
             double ghostMs = clock.Elapsed.TotalMilliseconds - decodeMs - flattenMs;
             int notDrawn = flat.NotDrawn.Count;
             if (!flight.AttachPayload(payload, bodies, out reason, budget))
@@ -145,10 +146,13 @@ namespace Parsek
             ParsekLog.Info(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
                 "Payload loaded: player={0} rec={1} format={2} sections={3} flattened={4} unplaced={5} repaired={6} "
                 + "notDrawn={7} points={8} parts={9} missingParts={10} work={11} ms={12:F1} (decode={13:F1} "
-                + "flatten={14:F1} ghost={15:F1}){16}",
+                + "flatten={14:F1} ghost={15:F1})",
                 flight.Header.PlayerId, flight.Header.RecordingId, decoded.FormatVersion, flat.Sections.Count,
                 flat.FlattenedCount, flat.UnplacedCount, flat.RepairedCount, notDrawn, payload.Points.Count, parts, missing.Count,
-                budget.Spent, clock.Elapsed.TotalMilliseconds, decodeMs, flattenMs, ghostMs, DescribeMissing(missing)));
+                budget.Spent, clock.Elapsed.TotalMilliseconds, decodeMs, flattenMs, ghostMs));
+            if (flight.MissingParts.Count > 0)
+                ParsekLog.Info(RivalFlight.LogTag, "Missing parts: player=" + flight.Header.PlayerId
+                    + " rec=" + flight.Header.RecordingId + DescribeMissing(flight.MissingParts));
             return null;
         }
 
@@ -657,12 +661,14 @@ namespace Parsek
             return left;
         }
 
-        private static string DescribeMissing(List<string> missing)
+        private static string DescribeMissing(IReadOnlyList<string> missing)
         {
             const int MaxNamed = 10;
-            if (missing.Count == 0)
-                return "";
-            return " missing=" + ForLog(string.Join(",", missing.GetRange(0, Math.Min(MaxNamed, missing.Count)).ToArray()))
+            var named = new string[Math.Min(MaxNamed, missing.Count)];
+            for (int i = 0; i < named.Length; i++)
+                named[i] = missing[i];
+            return " count=" + missing.Count.ToString(CultureInfo.InvariantCulture)
+                + " names=" + ForLog(string.Join(",", named))
                 + (missing.Count > MaxNamed ? ",..." : "");
         }
 
