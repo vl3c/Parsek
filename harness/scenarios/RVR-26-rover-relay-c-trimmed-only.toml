@@ -8,7 +8,7 @@ tier = "nightly"
 # ROUTES-FINISH-1-0-6 C5, plan `docs/dev/plans/plan-routes-1-0-6.md` T4.2). It is also the
 # first lane that PRESSES a button of the Trim window (todo ROUTES-FINISH-1-0-6 B4, create half).
 #
-# NEVER FLOWN (authored 2026-12-22). The amounts, rows and offered part are held by
+# LIVE-PROVEN 2026-12-22 (run 2026-12-22_1815, PASS attempt 1). The amounts, rows and offered part are held by
 # `RoverRelayCTrimmedOnlyFixtureTests` on this fixture's bytes; the log patterns shared with
 # RVR-24 are lines RVR-24 measured, the others are built from their C# format strings.
 #
@@ -50,7 +50,7 @@ tier = "nightly"
 #   8 tier: nightly with RVR-24 (same cost, about 1 min).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "RVR-26 (todo ROUTES-FINISH-1-0-6 C5): on rover-relay-c-trimmed-only (the rover C relay with one unfinished dock edited into its drive to B, not flown) the whole flight is refused as a supply route, the Logistics window still offers it, its Create Route window opens with only the leg from B ticked, Create Paused is pressed, and one cycle debits B 154.4 LiquidFuel and three stored parts and credits A the same. NEVER FLOWN."
+description = "RVR-26 (todo ROUTES-FINISH-1-0-6 C5): on rover-relay-c-trimmed-only (the rover C relay with one unfinished dock edited into its drive to B, not flown) the whole flight is refused as a supply route, the Logistics window still offers it, its Create Route window opens with only the leg from B ticked, Create Paused is pressed, and one cycle debits B 154.4 LiquidFuel and three stored parts and credits A the same."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery",
         "gui", "RVR-26"]
