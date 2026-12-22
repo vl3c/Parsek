@@ -241,7 +241,7 @@ namespace Parsek.Tests
 
                 Regex regex = new Regex(check.Pattern, RegexOptions.IgnoreCase);
                 int lineNumber = 0;
-                foreach (string line in File.ReadLines(path))
+                foreach (string line in SourceTextCache.ReadAllLines(path))
                 {
                     lineNumber++;
                     if (regex.IsMatch(line))
@@ -267,7 +267,7 @@ namespace Parsek.Tests
 
                 Regex regex = new Regex(check.Pattern, RegexOptions.IgnoreCase);
                 bool found = false;
-                foreach (string line in File.ReadLines(path))
+                foreach (string line in SourceTextCache.ReadAllLines(path))
                 {
                     if (regex.IsMatch(line))
                     {

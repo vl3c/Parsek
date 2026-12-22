@@ -260,7 +260,7 @@ namespace Parsek.Tests
             // ClickThroughBlocker's hit test reads the raw mouse against the returned
             // rect, which is wrong under a UI scale; ParsekUiScale.Window owns the only
             // direct call so the scaled path can take over.
-            var offenders = ScanProduction(@"\bClickThruBlocker\s*\.\s*GUILayoutWindow\s*\(")
+            var offenders = ScanProduction(@"\bClickThruBlocker\s*\.\s*GUILayoutWindow\s*\(", "GUILayoutWindow")
                 .Where(f => f != "UI/ParsekUiScale.cs").ToList();
             Assert.True(offenders.Count == 0,
                 "draw Parsek windows with ParsekUiScale.Window, not ClickThruBlocker directly: "
@@ -273,7 +273,7 @@ namespace Parsek.Tests
             // ParsekUiScale.Window (its scaled path) and the global test runner, which
             // opens its own host scope. In-game test probes are not production windows.
             var allowed = new HashSet<string> { "UI/ParsekUiScale.cs", "InGameTests/TestRunnerShortcut.cs" };
-            var offenders = ScanProduction(@"\bGUILayout\s*\.\s*Window\s*\(")
+            var offenders = ScanProduction(@"\bGUILayout\s*\.\s*Window\s*\(", "GUILayout")
                 .Where(f => !allowed.Contains(f) && !IsInGameTestProbe(f)).ToList();
             Assert.True(offenders.Count == 0,
                 "a GUILayout.Window outside a UI-scale host scope ignores KSP's UI Scale: "
@@ -287,7 +287,8 @@ namespace Parsek.Tests
             // in-game UiScale geometry cell measures it), so the seam is the plain call, and a
             // future Unity that changes that is fixed in one place.
             var offenders = ScanProduction(
-                    @"GUIUtility\s*\.\s*GUIToScreenPoint\s*\(\s*Event\s*\.\s*current\s*\.\s*mousePosition\s*\)")
+                    @"GUIUtility\s*\.\s*GUIToScreenPoint\s*\(\s*Event\s*\.\s*current\s*\.\s*mousePosition\s*\)",
+                    "GUIToScreenPoint")
                 .Where(f => f != "UI/ParsekUiScale.cs").ToList();
             Assert.True(offenders.Count == 0,
                 "anchor popups with ParsekUiScale.GuiPointToScaledRoot: " + string.Join(", ", offenders));
@@ -327,7 +328,8 @@ namespace Parsek.Tests
                 && relative.EndsWith("Test.cs", StringComparison.Ordinal);
         }
 
-        private static List<string> ScanProduction(string pattern)
+        // literal: a whitespace-free text every match of the pattern holds.
+        private static List<string> ScanProduction(string pattern, string literal)
         {
             string root = SourceRoot();
             var rx = new Regex(pattern);
@@ -338,7 +340,9 @@ namespace Parsek.Tests
                 if (rel.StartsWith("obj/", StringComparison.Ordinal)
                     || rel.StartsWith("bin/", StringComparison.Ordinal))
                     continue;
-                string src = SourceScanText.StripCommentsAndMaskLiterals(ParsekFlightSourceFiles.ReadText(path));
+                string raw = ParsekFlightSourceFiles.ReadText(path);
+                if (!SourceScanText.HoldsAny(raw, literal)) continue;
+                string src = SourceScanText.StripCommentsAndMaskLiterals(raw);
                 if (rx.IsMatch(src)) hits.Add(rel);
             }
             Assert.True(Directory.Exists(root), "source root moved, this gate is vacuous: " + root);

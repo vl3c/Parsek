@@ -755,7 +755,9 @@ namespace Parsek.Tests
             foreach (string file in Directory.EnumerateFiles(
                          ParsekSourceRoot(), "*.cs", SearchOption.AllDirectories))
             {
-                string src = StripLineComments(File.ReadAllText(file));
+                string raw = SourceTextCache.ReadAllText(file);
+                if (!SourceScanText.HoldsAny(raw, "invalidateSectionAnnotations")) continue;
+                string src = StripLineComments(raw);
                 int occurrences = CountOccurrences(src, OptOutToken);
                 if (occurrences == 0) continue;
                 total += occurrences;

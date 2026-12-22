@@ -225,7 +225,7 @@ namespace Parsek.Tests
             var cells = new List<string>();
             foreach (string file in Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
             {
-                string src = File.ReadAllText(file);
+                string src = SourceTextCache.ReadAllText(file);
                 if (!src.Contains("Category = \"LedgerGroundTruth\"")) continue;
                 cells.Add(Path.GetFileName(file));
                 Assert.False(src.Contains("LedgerOrchestrator.RecalculateAndPatch();"),

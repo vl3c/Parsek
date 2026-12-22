@@ -1581,8 +1581,9 @@ namespace Parsek.Tests
             {
                 if (file.StartsWith(inGameTests, StringComparison.OrdinalIgnoreCase))
                     continue;
-                string text = ParsekDialogNamePrefixSourceGateTests.StripComments(
-                    File.ReadAllText(file).Replace("\r\n", "\n"));
+                string raw = SourceTextCache.ReadAllText(file);
+                if (!SourceScanText.HoldsAny(raw, "RespawnVessel", "SpawnAtPosition")) continue;
+                string text = ParsekDialogNamePrefixSourceGateTests.StripComments(raw.Replace("\r\n", "\n"));
                 int count = call.Matches(text).Count - declaration.Matches(text).Count;
                 string key = spawnerFiles.Contains(Path.GetFullPath(file))
                     ? "VesselSpawner.cs" : Path.GetFileName(file);

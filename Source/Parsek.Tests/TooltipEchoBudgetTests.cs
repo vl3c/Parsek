@@ -1221,7 +1221,7 @@ namespace Parsek.Tests
                 return ReadParsekSource(relPath);
             var texts = new List<string>();
             foreach (string path in paths)
-                texts.Add(File.ReadAllText(path));
+                texts.Add(SourceTextCache.ReadAllText(path));
             return string.Join("\n", texts);
         }
 
@@ -1237,7 +1237,7 @@ namespace Parsek.Tests
             int start = 1;
             foreach (string path in paths)
             {
-                int lines = File.ReadAllText(path).Split('\n').Length;
+                int lines = SourceTextCache.ReadAllText(path).Split('\n').Length;
                 if (line < start + lines)
                 {
                     file = "UI/" + Path.GetFileName(path);

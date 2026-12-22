@@ -286,7 +286,7 @@ namespace Parsek.Tests
         public void SeamArmsTheFault_OnlyAfterEveryRefusal()
         {
             string path = Path.Combine(RepoRoot(), "Source", "Parsek", "TestCommands", "ParsekTestCommandAddon.cs");
-            string prepared = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            string prepared = SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
             int arm = prepared.IndexOf("PreParsekBackup.ArmAutomationFaultForNextAttempt(", StringComparison.Ordinal);
             int routeFailed = prepared.IndexOf("route == LoadRoute.Failed", StringComparison.Ordinal);
             int focusRefusal = prepared.IndexOf("TestCommandLoadGame.DecideFocus(", StringComparison.Ordinal);
