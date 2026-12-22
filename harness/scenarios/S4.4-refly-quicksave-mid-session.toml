@@ -238,7 +238,9 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # S4.2's floor: the merged fork leaves at least the surviving tree visible.
-count = { min = 1 }
+# RE-PINNED 2026-12-22 (lane review) from {1, none}: the last archived PASS
+# `2026-11-24_0650` read 4; this window holds on its last 6 PASS runs.
+count = { min = 4 }
 
 [expectations.logContracts]
 required  = [

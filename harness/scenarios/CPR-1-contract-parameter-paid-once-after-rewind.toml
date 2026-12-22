@@ -32,11 +32,11 @@ id = "CPR-1-contract-parameter-paid-once-after-rewind"
 #   boot      LoadGame persistent at the Space Center (the host holds stock's asteroid, CS-1's
 #             first-flight trap); accept the contract; warp to 100.
 #   F         the Flea on the pad, recorded; warp on the pad to 300; activate: the parameter and
-#             the contract complete at ~301; the hop lands by 490. Commit, recover.
+#             the contract complete at ~301; the hop lands 143.5 s after the light (443.8 measured), so by 455. Commit, recover.
 #   rewind    Rewind-to-Launch onto F: the clock lands near F's launch (~85-100), with the
 #             contract Active again. Warp to 110 to fix the clock.
 #   G         the Flea again, recorded: activate at ~111, so the parameter completes at ~112,
-#             before F's row; stock pays live. Land by 300, commit, recover at the Space Center
+#             before F's row; stock pays live. Land by 267, commit, recover at the Space Center
 #             marker (a flight Recover's stock summary holds warp).
 #   crossing  warp to 600: the walk credits G's rows and zeroes F's.
 #   check     an unrecorded Flea onto the pad, the default save, LedgerGroundTruth.
@@ -91,7 +91,7 @@ steps = [
   { cmd = "WarpToUT",       args = { ut = "347", maxRate = "1" },                          expect = "OK", budget = 240 },
   { cmd = "MissionMark",    args = { label = "cpr1-f-flown" },                             expect = "OK" },
   { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },         expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "490", maxRate = "1" },                          expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",       args = { ut = "455", maxRate = "1" },                          expect = "OK", budget = 240 },
   { cmd = "RecordingState",                                                                expect = "OK" },
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
@@ -115,7 +115,7 @@ steps = [
   { cmd = "WarpToUT",       args = { ut = "158", maxRate = "1" },                          expect = "OK", budget = 240 },
   { cmd = "MissionMark",    args = { label = "cpr1-g-flown" },                             expect = "OK" },
   { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },         expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "300", maxRate = "1" },                          expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",       args = { ut = "267", maxRate = "1" },                          expect = "OK", budget = 240 },
   { cmd = "RecordingState",                                                                expect = "OK" },
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },

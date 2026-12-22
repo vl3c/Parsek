@@ -98,7 +98,9 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The fixture's 45, as V26T windows them.
-count = { min = 43, max = 60 }
+# RE-PINNED 2026-12-22 (lane review) from {43, 60}: the last archived PASS
+# `2026-12-19_2340` read 45; this window holds on its last 6 PASS runs.
+count = { min = 45, max = 45 }
 
 [expectations.logContracts]
 required = [
@@ -123,7 +125,9 @@ forbidden = [
 ]
 
 [expectations.routes]
-# Report-only (no `gating` key) until a reading run matches every window.
+# Report-only until 2026-12-22.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-19_2340`; every bound inverted reds.
+gating          = true
 count           = { min = 2, max = 2 }
 dormant         = { min = 0, max = 0 }
 stops           = { min = 2, max = 2 }

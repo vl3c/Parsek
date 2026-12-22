@@ -262,7 +262,9 @@ allowedAnomalies = []
 [expectations.recordings]
 # RF-1's window widened at the top by the re-fly's provisional and whatever the sealed
 # fork's own tail leaves. A first reading measures the real count.
-count = { min = 2, max = 12 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 12}: the last archived PASS
+# `2026-11-24_0525` read 3; this window holds on its last 6 PASS runs.
+count = { min = 3, max = 12 }
 
 [expectations.logContracts]
 # ORDERED AS THE MECHANISM RUNS: the flight authors a point, the re-fly forks it, the seal

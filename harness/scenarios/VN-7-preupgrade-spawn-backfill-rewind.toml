@@ -83,12 +83,15 @@ allowedAnomalies = []
 [expectations.recordings]
 # The fixture's ten (RF-7T's pin) plus the committed pad recording (a near-instant
 # start/stop keeps one, MC-3). The ceiling absorbs an optimizer split.
-count = { min = 11, max = 13 }
+# RE-PINNED 2026-12-22 (lane review) from {11, 13}: the last archived PASS
+# `2026-12-13_0614` read 11; this window holds on its last 6 PASS runs.
+count = { min = 11, max = 11 }
 
-# REPORT-ONLY until a reading run. One live probe under the last name, none under an
+# Report-only until 2026-12-22. One live probe under the last name, none under an
 # earlier one; the spawning leg carries the last name.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0614`; every bound inverted reds.
+gating         = true
 recordingNames = { "VN7 Relay Final" = { min = 1 }, "VN7 Relay" = { max = 0 } }
 vesselNames    = { "VN7 Relay Final" = { min = 1, max = 1 }, "VN7 Relay" = { max = 0 }, "Kerbal X With Probe" = { max = 0 } }
 

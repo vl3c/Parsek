@@ -1128,7 +1128,7 @@ required  = [
   "Recording stopped",
   "SOI change boundary suppressed in tree mode: Laythe to Jool",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Jool",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Jool",
 ]
 # THE ERROR FLOOR PLUS EIGHT NAMED-POISON FORMS, and they are NOT equal -- see the header's
 # moon-shell audit. Vall's four and Tylo's four are LIVE gates: the delivered apoapsis band

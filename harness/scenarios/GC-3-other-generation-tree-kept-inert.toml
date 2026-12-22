@@ -97,7 +97,9 @@ allowedAnomalies = []
 count = { min = 2, max = 2 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY until a reading run matches (saveparse arming discipline).
+# Report-only until 2026-12-22.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0657`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 recordings     = { min = 2, max = 2 }

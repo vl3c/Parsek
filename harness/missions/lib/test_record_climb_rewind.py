@@ -775,11 +775,12 @@ class SeamWireTests(unittest.TestCase):
 
 class ShellWiringTests(unittest.TestCase):
 
-    def test_the_spec_wires_the_machine_with_no_warp_and_no_settle_tail(self):
+    def test_the_spec_wires_the_machine_with_canopy_warp_only_and_no_settle_tail(self):
         spec = record_climb_rewind.SPEC
         self.assertEqual("record_climb_rewind", spec.name)
         self.assertIs(False, spec.allow_rails_warp)
-        self.assertEqual(0.0, spec.max_physics_warp)
+        # Callable per state: 0.0 (any physics warp is a flake) except under a canopy.
+        self.assertIs(mlib.chute_descent_max_physics_warp, spec.max_physics_warp)
         self.assertEqual(0, spec.settle_frames)
         self.assertEqual(science_bench_recover.SPEC.allow_rails_warp, spec.allow_rails_warp)
         self.assertEqual(science_bench_recover.SPEC.max_physics_warp, spec.max_physics_warp)
