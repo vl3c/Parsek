@@ -3,7 +3,9 @@ id = "KSW-1-ksc-switcher-moved-pad"
 # =====================================================================================
 # KSW-1: AFTER KSC SWITCHER MOVED THE SPACE CENTER, A SHIP PARKED ON THE MOVED LAUNCH PAD IS PUT
 # AWAY LIKE ONE ON THE STOCK PAD. Todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY (owner go 2026-12-22), plan
-# docs/dev/plans/launch-site-mod-support-priority.md rank 2. Never flown.
+# docs/dev/plans/launch-site-mod-support-priority.md rank 2.
+# LIVE-PROVEN 2026-12-22 (`2026-12-22_2303`, PASS attempt 1, 121 s). Red on main plus the 100 m
+# kerbal step (`2026-12-22_2202`): the ship came back as a real vessel on the moved pad.
 #
 # THE GAP. The pad and runway circles were constants at the stock spot, so on a moved space center
 # a ship left on the pad came back after a rewind and blocked it, and ships near the old spot were
@@ -17,8 +19,7 @@ id = "KSW-1-ksc-switcher-moved-pad"
 # kerbal set 60 m off, Space Center, the ModdedLaunchSites cells (Parsek's pad and runway against
 # the game's own spawn points), rewind to the launch, 1x past the flight's end.
 #
-# UNPROVEN UNTIL THE FIRST FLIGHT: which scene first shows the moved position (KSC Switcher moves
-# the scenery when the Space Center scene creates the game state) and the committed count.
+# The kerbal, 60 m off and so outside the 50 m circle, comes back as a real one, as at the KSC.
 #
 # FAST-LANE CHECKLIST (harness/README.md): one boot for every claim; explicit-UT 1x waits only;
 # no burns or coasts; seam-only; `[retry] policy = "none"`; operator tier (mod install).
@@ -27,7 +28,7 @@ tier = "operator"
 description = "KSC Switcher (owner go 2026-12-22): on a save whose space center stands half a degree north of stock's, a Jumping Flea left on the launch pad is recognised as parked on the pad: Parsek's pad and runway positions match the game's own spawn points, the ship's replay stays hidden and after a rewind it is put away instead of coming back. Flies on modded-sites only."
 instanceProfile = "modded-sites"
 tags = ["KSW-1", "ksc-switcher", "launch-site", "modded-sites", "editor-route", "eva",
-        "rewind-to-launch", "end-of-flight-retirement", "ingame-batch", "never-flown"]
+        "rewind-to-launch", "end-of-flight-retirement", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/sandbox-ksc-moved"
@@ -82,7 +83,7 @@ required = [
   "ModdedLaunchSites site: name='Parsek Test Duna Pad' body=Duna kind=Pad ",
   "ModdedLaunchSites home: facility=LaunchPad version=1 live=0\\.4[0-9]+,",
   "ModdedLaunchSites home: facility=Runway version=1 live=0\\.4[0-9]+,",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ModdedLaunchSites scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=ModdedLaunchSites scene=SPACECENTER",
   "MISSIONMARK label=ksw1-rewound[\\s\\S]*\\[Spawner\\] Spawn RETIRED for #[0-9]+ \\(Jumping Flea\\): flight ended within KSC exclusion zone \\(pad\\) - no vessel lat=0\\.4[0-9]+ [^\\r\\n]*body=Kerbin terminal=Landed ",
 ]
 forbidden = [

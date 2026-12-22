@@ -25,8 +25,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 183 |
 | seam-only lanes | 729 |
-| LIVE-PROVEN date in status row | 794 |
-| no LIVE-PROVEN date | 118 |
+| LIVE-PROVEN date in status row | 795 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -103,7 +103,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | KEY | 2 | - | - | 2 | - | 1 | 2 |
 | KKS | 1 | - | - | 1 | - | - | 1 |
 | KSS | 2 | - | - | 2 | - | 1 | 2 |
-| KSW | 1 | - | - | 1 | - | - | - |
+| KSW | 1 | - | - | 1 | - | - | 1 |
 | L | 23 | 6 | 14 | 3 | - | 6 | 15 |
 | LAB | 18 | - | 1 | 17 | - | 1 | 18 |
 | LABX | 1 | - | - | 1 | - | 1 | 1 |
@@ -455,7 +455,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 618 | 149 | 547 | FW 29, RF 29, RW 28, PP 27, QL 26, B 25, V 25, EVA 23 +133 |
+| Kerbin | 618 | 149 | 548 | FW 29, RF 29, RW 28, PP 27, QL 26, B 25, V 25, EVA 23 +133 |
 | Mun | 102 | 15 | 92 | RW 24, FW 8, V 8, B 5, CS 5, MRW 5, RSQ 5, SOI 5, CT 4 +26 |
 | Minmus | 16 | 5 | 12 | V 6, B 5, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -1782,7 +1782,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| KSW-1-ksc-switcher-moved-pad | operator | sandbox-ksc-moved | seam | Kerbin | rewind-to-launch, warp, scene-change | ModdedLaunchSites | AUTHORED 2026-12-22, NEVER FLOWN |
+| KSW-1-ksc-switcher-moved-pad | operator | sandbox-ksc-moved | seam | Kerbin | rewind-to-launch, warp, scene-change | ModdedLaunchSites | LIVE-PROVEN 2026-12-22 |
 
 ### L (23)
 

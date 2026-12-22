@@ -66,7 +66,7 @@ and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1). 
 - **Never use the position a spawn point stores.** Stock reads it off the world position, which is a
   float from the floating origin: at Duna's distance one step is 1 to 2 km. The mod registers its sites at
   the main menu, with the origin at the KSC, so a site on another planet is stored tens to hundreds of metres off
-  (62 m for the test pad on Duna in KKS-1, past the 50 m circle; the Mun's 0.1 m).
+  (62 m and 138 m for the test pad on Duna in two runs, past the 50 m circle; the Mun's 0.1 m).
   Parsek adds up the transforms on the planet instead (`LiveHomeSpaceCenter.TryReadSpawnPoint`).
 - **Stock's last site name is not cleared.** `FlightDriver.LaunchSiteName` keeps the last launch's site,
   so Parsek records a site's name only for a ship standing on that site's body.
