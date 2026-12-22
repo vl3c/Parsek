@@ -135,6 +135,7 @@ namespace Parsek.Tests
 
             Walk(later, earlier);
 
+            Assert.Equal(10.0, earlier.EffectiveScience, 3);
             Assert.Equal(0.0, later.EffectiveScience, 3);
         }
 

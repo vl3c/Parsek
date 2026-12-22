@@ -100,9 +100,9 @@ namespace Parsek.Tests
         [Fact]
         public void PlaceNextToClick_KeepsTheWholePickerOnScreenOnANarrowScreen()
         {
-            // 1280x720, a click near the left: right side fits.
-            Rect r = PickerWindowLayout.PlaceNextToClick(new Vector2(5f, 700f), 320f, 360f, 1280f, 720f);
-            Assert.True(r.x >= 0f && r.xMax <= 1280f && r.y >= 0f && r.yMax <= 720f, r.ToString());
+            // 500 px holds the 320 px picker on neither side of the click: it sits at the left edge.
+            Rect r = PickerWindowLayout.PlaceNextToClick(new Vector2(200f, 700f), 320f, 360f, 500f, 720f);
+            Assert.Equal(new Rect(0f, 360f, 320f, 360f), r);
         }
 
         // ----- CenterOver -----

@@ -94,7 +94,8 @@ namespace Parsek.Tests
             string runner = Read("TestCommands", "PartParitySweepRunner.cs");
             Assert.Contains("PartParityFxDriver.Release(wc);", Body(runner, "internal static void DestroyCase(WaveCase wc)"));
             string cleanup = Body(runner, "internal string Cleanup()");
-            Assert.True(cleanup.IndexOf("DestroyCase(wc)", StringComparison.Ordinal)
+            int destroyCase = cleanup.IndexOf("DestroyCase(wc)", StringComparison.Ordinal);
+            Assert.True(destroyCase >= 0 && destroyCase
                         < cleanup.IndexOf("PartParityFxDriver.DescribeMainThrottles(this)", StringComparison.Ordinal));
             // The engine is handed stock's own value, and only where stock would not hand it on.
             Assert.Contains("if (e != null && e.EngineIgnited && !e.part.isControllable)", arm);

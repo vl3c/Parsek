@@ -302,7 +302,7 @@ namespace Parsek.Tests
         [InlineData("Controllers/ParsekFlight.cs", "BeginHost(\"WatchOverlay\")")]
         public void EachDrawHostOpensAScaleScope(string file, string needle)
         {
-            string raw = ParsekFlightSourceFiles.ReadText(Path.Combine(SourceRoot(), file));
+            string raw = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(Path.Combine(SourceRoot(), file)));
             Assert.Contains("ParsekUiScale." + needle, raw);
         }
 

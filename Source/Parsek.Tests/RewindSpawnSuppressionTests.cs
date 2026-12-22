@@ -268,8 +268,7 @@ namespace Parsek.Tests
             Assert.True(rec.SpawnSuppressedByRewind);
             Assert.Null(rec.SpawnSuppressedByRewindReason);
             Assert.DoesNotContain(logLines, l =>
-                l.Contains("SpawnSuppressedByRewind cleared")
-                || l.Contains("Spawn allowed despite same-tree rewind"));
+                l.Contains("SpawnSuppressedByRewind"));
         }
 
         [Fact]

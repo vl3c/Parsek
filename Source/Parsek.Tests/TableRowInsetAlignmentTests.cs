@@ -916,6 +916,7 @@ namespace Parsek.Tests
             string row = MethodBody(prepared, "DrawCandidateRow", file);
             Assert.Contains("routeNameStyle", row);
             Assert.Contains("routeFromToStyle", row);
+            Assert.Contains("GUILayout.Width(ColW_WouldDeliver)", row);
             Assert.True(
                 row.IndexOf("GUILayout.Width(ColW_WouldDeliver)", StringComparison.Ordinal)
                 < row.IndexOf("GUILayout.Width(ColW_Interval)", StringComparison.Ordinal)

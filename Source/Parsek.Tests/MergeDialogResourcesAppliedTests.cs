@@ -1705,7 +1705,7 @@ namespace Parsek.Tests
                 projectRoot, "Source", "Parsek", "Rewind", "MergeDialog.cs");
             Assert.True(System.IO.File.Exists(mergeDialogPath),
                 $"MergeDialog.cs not found at {mergeDialogPath}");
-            string source = System.IO.File.ReadAllText(mergeDialogPath);
+            string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(mergeDialogPath));
 
             // The pre-switch dialog body must reference the re-spawn log
             // line that fires when OnDismiss runs without a button click.

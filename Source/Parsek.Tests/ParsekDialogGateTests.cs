@@ -161,7 +161,7 @@ namespace Parsek.Tests
             string root = Path.Combine(
                 ParsekDialogNamePrefixSourceGateTests.ResolveRepoRoot(), "Source", "Parsek", "Controllers");
 
-            string flight = OnGuiBody(SourceTextCache.ReadAllText(Path.Combine(root, "ParsekFlight.cs")));
+            string flight = OnGuiBody(SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "ParsekFlight.cs"))));
             int gate = flight.IndexOf("bool parsekDialogOpen = ParsekDialogGate.IsParsekDialogOpen();", StringComparison.Ordinal);
             int overlay = flight.IndexOf("if (watchMode.IsWatchingGhost && !parsekDialogOpen)", StringComparison.Ordinal);
             int release = flight.IndexOf("ReleaseWatchOverlayInput(\"parsek-dialog\")", StringComparison.Ordinal);

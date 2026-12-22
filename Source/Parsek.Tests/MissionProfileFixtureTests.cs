@@ -726,6 +726,10 @@ namespace Parsek.Tests
                 "fixtures={0} missions={1} burns={2} dvEstimated={3} inferred={4} unclassified={5} quietParts={6} lonePhases={7}",
                 fixtures, missions, burns, estimated, inferred, unclassified, quietParts, lonePhases));
             foreach (string p in problems) output.WriteLine(p);
+            // quietParts is 0 today: no committed fixture has a quiet placed part, so that rule is
+            // proven by MissionProfileBuilderTests.PlacedGroundPart_QuietPart_IsOneEventRow only.
+            Assert.True(fixtures >= 50 && missions >= fixtures && burns > 0 && lonePhases > 0,
+                "the sweep must reach the committed fixtures and every rule it checks");
             Assert.Empty(problems);
         }
     }

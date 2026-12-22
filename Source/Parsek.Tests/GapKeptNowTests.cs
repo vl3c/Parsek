@@ -381,7 +381,7 @@ namespace Parsek.Tests
             Assert.Equal(0f, later.EffectiveRep);
             Assert.False(FundsModule.TryGetRowDelta(later, out _));
             Assert.False(ScienceModule.TryGetRowDelta(later, out _));
-            Assert.DoesNotContain(logLines, l => l.Contains("[WRN]") && l.Contains("already active"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]") && l.Contains("already active"));
         }
 
         // catches: the timeline's later deactivation of a strategy the gap already ended
@@ -400,7 +400,7 @@ namespace Parsek.Tests
 
             RecalculationEngine.Recalculate(modules, rows.ToList(), TimelineUT + 10);
             Assert.False(strategies.IsStrategyActive("PatentsLicensing"));
-            Assert.DoesNotContain(logLines, l => l.Contains("[WRN]") && l.Contains("PatentsLicensing"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]") && l.Contains("PatentsLicensing"));
             Assert.Contains(logLines, l => l.Contains("[Strategies]") && l.Contains("repeats the deactivation"));
         }
 

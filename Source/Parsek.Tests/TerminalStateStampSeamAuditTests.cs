@@ -52,7 +52,7 @@ namespace Parsek.Tests
                 bool fileAllowed = IsUnderAllowedPrefix(rel, allowedPrefixes);
 
                 if (!SourceScanText.HoldsAny(SourceTextCache.ReadAllText(file), "TerminalStateValue")) continue;
-                string[] lines = SourceTextCache.ReadAllLines(file);
+                string[] lines = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(file)).Split('\n');
                 for (int i = 0; i < lines.Length; i++)
                 {
                     string code = StripComment(lines[i]);
@@ -109,7 +109,7 @@ namespace Parsek.Tests
             {
                 string rel = Relative(repoRoot, file);
                 if (!SourceScanText.HoldsAny(SourceTextCache.ReadAllText(file), "TerminalStateValue")) continue;
-                foreach (string line in SourceTextCache.ReadAllLines(file))
+                foreach (string line in SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(file)).Split('\n'))
                 {
                     if (!RawAssignment.IsMatch(StripComment(line))) continue;
                     seen.Add(rel + " | " + line.Trim());
