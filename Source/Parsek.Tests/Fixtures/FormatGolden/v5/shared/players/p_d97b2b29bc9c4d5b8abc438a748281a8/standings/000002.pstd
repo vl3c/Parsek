@@ -1,0 +1,155 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 2
+	playerId = p_d97b2b29bc9c4d5b8abc438a748281a8
+	exportedRealTime = 2026-12-22T19:30:00Z
+	prevSeq = 1
+	prevHash = b992fa132e92cfa74b04656473aed2ca8808a59736706d1b936622f1f8f9631f
+	frontierUT = 736
+	LOOK
+	{
+		displayName = Vera
+		look = 2
+		siteSlot = 0
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = a10e0000000000000000000000000011
+			tree = a10e0000000000000000000000000001
+			startUT = 100
+			endUT = 160
+			prec = 9cb9aa248051818e
+			ghost = 018716f93ad14582
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = a10e0000000000000000000000000013
+			tree = a10e0000000000000000000000000001
+			startUT = 160
+			endUT = 170
+			prec = bd8c4cd4693aabd3
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = a10e0000000000000000000000000014
+			tree = a10e0000000000000000000000000001
+			startUT = 160
+			endUT = 420
+			prec = d68c4876e312cf60
+			ghost = 72b4834b53ce4202
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = b20f0000000000000000000000000021
+			tree = b20f0000000000000000000000000002
+			startUT = 500
+			endUT = 560
+			prec = 819a310589b81880
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = c50d0000000000000000000000000051
+			tree = c50d0000000000000000000000000001
+			startUT = 700
+			endUT = 736
+			prec = 494466eb99533411
+			ghost = 72b4834b53ce4202
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = c50d0000000000000000000000000052
+			tree = c50d0000000000000000000000000001
+			startUT = 724
+			endUT = 736
+			prec = d4a6ddd4537f7ed9
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = a10e0000000000000000000000000001
+			hash = 2f0df7643f4c2864
+			proof = 6afe6597dcbe46a62cf26594c29ff68bf12ba326e08243841ccb451fe7821d11
+		}
+		TREE
+		{
+			id = b20f0000000000000000000000000002
+			hash = 358be6a3e7763cef
+			proof = 45b3366173b328812491a0a2ceece08588755857a0a1a01341e55f760dda8e1b
+		}
+		TREE
+		{
+			id = c50d0000000000000000000000000001
+			hash = 3dfbcc83d41b31e8
+			proof = c385c113bae2de49bf6ca55e27382b88e7ac56404f8c832d7054a4d08f89e9d8
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = a10e0000000000000000000000000011
+			name = Golden Lander
+		}
+		VESSEL
+		{
+			id = a10e0000000000000000000000000013
+			name = Golden Lander Debris
+		}
+		VESSEL
+		{
+			id = a10e0000000000000000000000000014
+			name = Golden Lander
+		}
+		VESSEL
+		{
+			id = b20f0000000000000000000000000021
+			name = Golden Rover Mk2
+		}
+		VESSEL
+		{
+			id = c50d0000000000000000000000000051
+			name = Golden Layout Probe
+		}
+		VESSEL
+		{
+			id = c50d0000000000000000000000000052
+			name = Golden Layout Probe Probe
+		}
+		MISSION
+		{
+			id = a10e0000000000000000000000000001
+			name = Golden Mun Mission
+		}
+		MISSION
+		{
+			id = b20f0000000000000000000000000002
+			name = Golden Rover
+		}
+		MISSION
+		{
+			id = c50d0000000000000000000000000001
+			name = Golden Layout Probe
+		}
+	}
+}
+// parsek-proof 3081 f15475a8cd87ddf4c6730677455cabf19f860453c423cb9dcdcc636c2620304c

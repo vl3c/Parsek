@@ -39,7 +39,7 @@ namespace Parsek.Tests
             Directory.Delete(temp, true);
         }
 
-        private static RivalFlightHeader HeaderOf(Recording rec)
+        internal static RivalFlightHeader HeaderOf(Recording rec)
         {
             RivalFlightHeader header = RivalFlightFlattenTests.HeaderOf(rec);
             header.TerminalOrbitBody = rec.TerminalOrbitBody;
@@ -53,7 +53,7 @@ namespace Parsek.Tests
             return header;
         }
 
-        private static string Load(RivalFlight flight, RivalPayloadPaths paths)
+        internal static string Load(RivalFlight flight, RivalPayloadPaths paths)
         {
             string reason;
             return RivalFlightLoader.TryLoadPayload(flight, paths, RivalFlightFlattenTests.Body, name => true, out reason)
