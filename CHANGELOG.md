@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **A looped flight to another planet no longer jumps where it leaves home:** it lifts off up to a
+  day earlier and waits at the edge of that planet's space. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **A looped flight to another planet now keeps its ship in view above the air and in the burns**
   that follow, on every run. (REAIM-LOOP-CLIMB-NOT-IN-WINDOW)
 - **A looped flight to another planet burns on its parking orbit,** not hundreds of km off it, when
