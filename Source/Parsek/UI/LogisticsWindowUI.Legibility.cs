@@ -31,7 +31,10 @@ namespace Parsek
                 || now - lastCandidateComputeRealtime >= CandidateRecomputeIntervalSeconds
                 || candidateDisplayNamesVersion != DisplayNames.Version))
             {
-                RouteCandidateFinder.DeriveCandidatesAndNearMisses(out cachedCandidates, out cachedNearMisses);
+                trimOffers.BeginSweep(RecordingStore.StateVersion);
+                RouteCandidateFinder.DeriveCandidatesAndNearMisses(
+                    out cachedCandidates, out cachedNearMisses, trimOffers.Offer);
+                trimOffers.EndSweep();
                 cachedNearMissGroups = BuildNearMissGroups(cachedNearMisses);
                 lastCandidateComputeRealtime = now;
                 candidateDisplayNamesVersion = DisplayNames.Version;

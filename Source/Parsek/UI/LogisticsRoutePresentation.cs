@@ -931,6 +931,13 @@ namespace Parsek
         internal const string CandidateTransitTooltip =
             "How long one run takes, from launch to undock.";
 
+        /// <summary>The Would deliver hover of a candidate only a part of which can be a route.</summary>
+        internal const string PartOfFlightTooltip =
+            "Only part of this flight can be a route. Create route opens with that part ticked.";
+
+        /// <summary>The Transit hover of such a candidate.</summary>
+        internal const string PartOfFlightTransitTooltip = "How long one run of that part of the flight takes.";
+
         /// <summary>What an armed route's Interact line 1 draws. All three are ONE 100 px
         /// button in the same control slot, so a phase change never changes the control
         /// count.</summary>

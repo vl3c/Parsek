@@ -1,0 +1,114 @@
+version = 0
+recordingSchemaGeneration = 4
+takeBackFromCseq = 1
+allowNegativeLocked = 0
+GAME_ACTION
+{
+	ut = 355.85153320304431
+	type = 43
+	actionId = act_cc1a9d1bf77149c0b0076a7d96585a19
+	seq = 1
+	cseq = 1
+	milestoneId = Kerbin/Orbit
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 355.85153320304431
+	type = 4
+	actionId = act_7f06107faadc4c58a3b8ac975378059a
+	seq = 2
+	cseq = 2
+	insideRepSeed = True
+	milestoneId = Kerbin/Rendezvous
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+}
+GAME_ACTION
+{
+	ut = 355.85153320304431
+	type = 43
+	actionId = act_8e9742f0bdef4d568896addb3e403050
+	seq = 3
+	cseq = 3
+	milestoneId = Kerbin/Rendezvous
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 1038.5284637068175
+	type = 4
+	actionId = act_1c76b25bae3246559ef5e5df8ce520dc
+	recordingId = e6c11e6cd03545399e7608354c127c08
+	seq = 1
+	cseq = 4
+	insideRepSeed = True
+	milestoneId = Kerbin/StationConstruction
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+	milestoneVesselName = Station A
+	milestoneVesselFlag = 
+}
+GAME_ACTION
+{
+	ut = 1038.5284637068175
+	type = 43
+	actionId = act_6b7200c56ee241bfb74312909f116f28
+	recordingId = e6c11e6cd03545399e7608354c127c08
+	seq = 2
+	cseq = 5
+	milestoneId = Kerbin/StationConstruction
+	milestoneKind = unmanned
+}
+GAME_ACTION
+{
+	ut = 1038.5284637068175
+	type = 4
+	actionId = act_2dee10fdb61b40e582a25768062844cd
+	recordingId = e6c11e6cd03545399e7608354c127c08
+	seq = 3
+	cseq = 6
+	insideRepSeed = True
+	milestoneId = Kerbin/Docking
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = unmanned
+}
+GAME_ACTION
+{
+	ut = 1038.5284637068175
+	type = 43
+	actionId = act_348c507219e44723b58d99cf91588a84
+	recordingId = e6c11e6cd03545399e7608354c127c08
+	seq = 4
+	cseq = 7
+	milestoneId = Kerbin/Docking
+	milestoneKind = unmanned
+}
+PROGRESS_SEED
+{
+	captured = True
+	node = FirstLaunch
+	node = Kerbin/Orbit
+	node = ReachedSpace
+	RECORD
+	{
+		id = RecordsAltitude
+		paidCount = 5
+	}
+	RECORD
+	{
+		id = RecordsDistance
+		paidCount = 5
+	}
+	RECORD
+	{
+		id = RecordsSpeed
+		paidCount = 4
+	}
+}

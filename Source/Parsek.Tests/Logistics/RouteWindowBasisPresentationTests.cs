@@ -111,6 +111,45 @@ namespace Parsek.Tests.Logistics
                 && l.Contains("basis=ReaimWindows"));
         }
 
+        // catches: a re-aimed ship that leaves the pad before its window (up to one turn of the
+        // launch body) counted down to the window, so the row named a launch already under way.
+        [Theory]
+        [InlineData(2000.0, 1, -1L, 1)]      // before the early launch of window 1
+        [InlineData(3900.0, 1, -1L, 2)]      // window 1 (4000) launched at 3800: window 2 is next
+        [InlineData(3900.0, 2, 0L, 2)]
+        [InlineData(3900.0, 2, 1L, 3)]
+        [InlineData(500.0, 1, -1L, 0)]       // the first launch
+        public void CountdownPresentation_ReaimWindows_CountsToTheEarlyLaunch(
+            double now, int multiplier, long windowAnchor, long window)
+        {
+            // Turn 700 s, launch 0 at the recorded UT 0: window k (1000 + 3000 k) launches
+            // (1000 + 3000 k) mod 700 early. The span ends at 300, so window 0 has room too.
+            var plain = RouteWindowBasisTests.BuildReaimUnit(
+                spanStartUT: 0.0, spanEndUT: 300.0, synodicCadence: 3000.0, phaseAnchorUT: 1000.0);
+            var unit = new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: 0, memberIndices: new[] { 0 },
+                spanStartUT: 0.0, spanEndUT: 300.0,
+                cadenceSeconds: 3000.0, phaseAnchorUT: 1000.0, overlapCadenceSeconds: 3000.0,
+                memberWindows: null, relaunchSchedule: null,
+                reaimPlan: plain.ReaimPlan, reaimSchedule: plain.ReaimSchedule,
+                launchBodyRotationPeriodSeconds: 700.0, launchHoldEngaged: true, recordedSoiExitUT: 200.0);
+            RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => unit;
+            var route = BuildRoute(cadenceMultiplier: multiplier, windowAnchor: windowAnchor);
+            RouteStore.AddRoute(route);
+            double windowUT = 1000.0 + 3000.0 * window;
+            double launchUT = windowUT - windowUT % 700.0;
+
+            Assert.True(RouteOrchestrator.TryComputeSecondsToNextDispatchWindow(
+                route, now, out double seconds, out _, out _));
+
+            Assert.Equal(launchUT, now + seconds, 6);
+            if (multiplier == 1)
+                Assert.Equal(MissionsWindowUI.ComputeNextRelaunchUT(unit, now), now + seconds, 6);
+            // The early part is waited out on the way: the arrival keeps its date.
+            Assert.Equal(windowUT + route.TransitDuration,
+                launchUT + RouteOrchestrator.NextRunTransitSeconds(route, now), 6);
+        }
+
         // catches: the zero-drift countdown approximating with the uniform
         // formula instead of resolving through the schedule's non-uniform
         // launch list.

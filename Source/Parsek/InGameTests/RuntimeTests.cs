@@ -3731,6 +3731,9 @@ namespace Parsek.InGameTests
             public double Longitude => vessel.longitude;
             public double Altitude => vessel.altitude;
             public double HeightFromTerrain => vessel.heightFromTerrain;
+            public double GroundAltitude => vessel.mainBody != null && vessel.mainBody.pqsController != null
+                ? LiveGround.ReadAltitude(vessel.mainBody, vessel.latitude, vessel.longitude)
+                : double.NaN;
             // Forced ballistic: never read as an EVA on the ground.
             public bool IsEva => false;
             public Quaternion SurfaceRelativeRotation => vessel.srfRelRotation;
@@ -15617,6 +15620,19 @@ namespace Parsek.InGameTests
                 "Re-anchored engine audio host should re-enable with the part");
             InGameAssert.IsTrue(engineSource.isPlaying,
                 "Re-anchored engine audio should resume when the part becomes visible again");
+
+            // The loop part mask: a part it hid comes back when the mask drops it, but not once an
+            // event took the part off the ghost.
+            var mask = new HashSet<uint> { 100u };
+            state.logicalPartIds = new HashSet<uint> { 100u };
+            GhostPlaybackLogic.HideGhostParts(state, mask);
+            InGameAssert.IsFalse(partRoot.activeSelf, "The loop part mask should hide the part");
+            GhostPlaybackLogic.ShowGhostPartsNoLongerMasked(state, null);
+            InGameAssert.IsTrue(partRoot.activeSelf, "A part the mask no longer names should show again");
+            GhostPlaybackLogic.HideGhostParts(state, mask);
+            state.logicalPartIds.Remove(100u);
+            GhostPlaybackLogic.ShowGhostPartsNoLongerMasked(state, null);
+            InGameAssert.IsFalse(partRoot.activeSelf, "A part gone by an event should stay hidden");
         }
 
         [InGameTest(Category = "GhostAudio", Scene = GameScenes.FLIGHT,
