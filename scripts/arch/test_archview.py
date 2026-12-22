@@ -4269,7 +4269,9 @@ class RealTreeSmokeTests(unittest.TestCase):
         # by Missions' live lock and the Ghost / Controllers live approach): 11.
         # The modded calendars add GameCalendar.cs (the lengths the game counts time in, a pure
         # value read by Missions, Controllers and UI): 12.
-        self.assertEqual(self.by_name["Core"]["files"], 12)
+        # HomeSpaceCenter.cs (the KSC pad / runway position in effect) and LaunchArea.cs (the
+        # launch-area shape test) are read by Ghost and Controllers: 14.
+        self.assertEqual(self.by_name["Core"]["files"], 14)
 
     def test_kernel_files_resolve_to_core(self):
         kernel = [
@@ -4285,6 +4287,8 @@ class RealTreeSmokeTests(unittest.TestCase):
             "Core/InventoryManifest.cs",
             "Core/PlaybackTrajectoryBoundsResolver.cs",
             "Core/LiveStationIdentity.cs",
+            "Core/HomeSpaceCenter.cs",
+            "Core/LaunchArea.cs",
         ]
         for name in kernel:
             self.assertEqual(self.model["fileModules"][name], "Core")

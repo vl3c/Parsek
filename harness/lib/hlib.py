@@ -124,10 +124,14 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science and Kerbal Planetary
-# Base Systems, the host of the mod part parity lanes PP-20 to PP-29 (todo PART-MOD-SUPPORT-PRIORITY).
+# Base Systems, the host of the mod part parity lanes PP-20 to PP-29 (todo PART-MOD-SUPPORT-PRIORITY);
+# modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
+# sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
+# LAUNCH-SITE-MOD-SUPPORT-PRIORITY).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
-                                      "modded-realchute", "modded-parts", "modded-planets")
+                                      "modded-realchute", "modded-parts", "modded-planets",
+                                      "modded-sites")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -4236,7 +4240,7 @@ STOCKSCREEN_REASONS: Tuple[str, ...] = (
 # byte-equal). `facility` is closed but CANNOT ride VERB_SCOPED_CLOSED_ARGS: that table
 # keys one verb per arg name and KscAction already owns `facility` (a facility id), so
 # validate_go_to_editor_step checks its spelling. `craft` (a bare craft file stem) and
-# LaunchFromEditor's `site` (a stock launch-site name) are open.
+# LaunchFromEditor's `site` (a launch site's name, stock's or a mod's) are open.
 EDITORROUTE_GO_VERB = "GoToEditor"
 EDITORROUTE_LAUNCH_VERB = "LaunchFromEditor"
 EDITORROUTE_FACILITY_KEY = "facility"
@@ -4286,6 +4290,17 @@ def validate_go_to_editor_step(index: int, step_args: Dict) -> List[str]:
             "driver.steps[%d].args.%s: %r must be a bare craft file stem; the seam answers "
             "REJECTED goeditor-craft-arg-invalid" % (index, EDITORROUTE_CRAFT_KEY, craft))
     return errors
+
+
+def validate_launch_from_editor_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``LaunchFromEditor`` step: ``site=``, when present, is
+    a non-blank name (the seam answers REJECTED launchfromeditor-site-invalid for a name the
+    editor does not offer, which only the running game knows)."""
+    site = step_args.get(EDITORROUTE_SITE_KEY)
+    if site is None or (isinstance(site, str) and site.strip()):
+        return []
+    return ["driver.steps[%d].args.%s: %r must be a launch site's name; the seam answers "
+            "REJECTED launchfromeditor-site-invalid" % (index, EDITORROUTE_SITE_KEY, site)]
 
 
 def stockscreen_needs_item(screen: str, act: str, has_part: bool) -> bool:
@@ -10651,6 +10666,11 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # CheatTeleport reads its own `op=` (orbit); validate_cheat_teleport_step checks it.
             if cmd == CHEATTELEPORT_VERB and arg_key in CHEATTELEPORT_ARG_KEYS:
                 continue
+            # LaunchFromEditor reads its own `site=` (a launch site's name, open: a mod's site
+            # is legal; SimulateStockSwitchClick owns the table row for map/ts/ksc);
+            # validate_launch_from_editor_step checks it.
+            if cmd == EDITORROUTE_LAUNCH_VERB and arg_key == EDITORROUTE_SITE_KEY:
+                continue
             # MenusKey reads its own `op=` (press|bind|status); validate_menus_key_step checks it.
             if cmd == MENUSKEY_VERB and arg_key in MENUSKEY_ARG_KEYS:
                 continue
@@ -10705,6 +10725,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_stock_screen_step(i, step_args))
         elif cmd == EDITORROUTE_GO_VERB:
             errors.extend(validate_go_to_editor_step(i, step_args))
+        elif cmd == EDITORROUTE_LAUNCH_VERB:
+            errors.extend(validate_launch_from_editor_step(i, step_args))
         elif cmd == SAFEWRITECRASH_VERB:
             errors.extend(validate_safe_write_crash_step(i, step_args))
         elif cmd in (REALSPAWN_VERB, RECOVER_VERB):
@@ -11342,6 +11364,12 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     warnings.extend(ghostlife.ghost_lifecycle_expectation_warnings(
         expectations, steps))
 
+    # Flight-scene ghost census spec surface: [expectations.flightCensus].
+    if flightcensus.FLIGHT_CENSUS_BLOCK in expectations:
+        errors.extend(flightcensus.validate_flight_census_expectations(
+            expectations.get(flightcensus.FLIGHT_CENSUS_BLOCK)))
+    warnings.extend(flightcensus.flight_census_expectation_warnings(expectations, steps))
+
     # Career-compare verifier spec surface: [expectations.careerCompare]
     # (careercmp.py). A malformed pair, an unknown facet in `known` / `minCompared`
     # or an unknown tolerance key is a pre-launch rejection; a pair file no
@@ -11614,6 +11642,7 @@ import saveparse  # noqa: E402  (the M-C2/R9 pure sibling; save-parse spec-surfa
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]]; same rule - the module that APPLIES the block validates its spec surface)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling; same reason - the render-composition spec surface is validated by the module that evaluates it)
 import ghostlife  # noqa: E402  (the ghost-lifecycle pure sibling; same reason - the [expectations.ghostLifecycle] surface is validated by the module that evaluates it)
+import flightcensus  # noqa: E402  (the flight-scene ghost census pure sibling; same reason)
 import careercmp  # noqa: E402  (the career-compare pure sibling; the [expectations.careerCompare] surface is validated by the module that evaluates it)
 import soakcheck  # noqa: E402  (the leak-soak pure sibling; the [expectations.soak] surface is validated by the module that evaluates it)
 import partparity  # noqa: E402  (the part ghost parity pure sibling; same reason - the [expectations.partParity] surface is validated by the module that evaluates it)
@@ -14888,6 +14917,11 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
     # Ships REPORT-ONLY with NO committed spec arming it; the GHOSTLIFE_ARMED_SPECS
     # sweep in test_hlib.py keeps that set deliberate.
     "ghost-lifecycle",
+    # A GATING-armed [expectations.flightCensus] mismatch (flightcensus.evaluate_flight_census):
+    # a recording a clock puts on screen was never drawn, was drawn without its parts, or was
+    # left out for a reason the lane does not allow. The FLIGHTCENSUS_ARMED_SPECS sweep in
+    # test_flightcensus.py keeps the armed set deliberate.
+    "flight-census",
     # A GATING-armed [expectations.partParity] block with a failing part case
     # (partparity.evaluate_sweep). Its own class: a red names a part whose ghost looks
     # different from the real part, which no log line states. Ships REPORT-ONLY with
@@ -16442,6 +16476,13 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
                 # career ledger.
                 base = V(VERDICT_PARSEK_FAIL, "ghost-lifecycle",
                          "gating ghost-lifecycle expectations mismatch")
+            elif verifiers.get("flight_census_mismatch", False):
+                # Only reachable for a scenario that DECLARED [expectations.flightCensus]
+                # with gating = true (the FLIGHTCENSUS_ARMED_SPECS sweep). After
+                # ghost-lifecycle: that row names a mesh that came or stayed wrongly, this
+                # one a ghost that should have been there.
+                base = V(VERDICT_PARSEK_FAIL, "flight-census",
+                         "gating flight-census expectations mismatch")
             elif verifiers.get("part_parity_mismatch", False):
                 # Only reachable for a scenario that DECLARED [expectations.partParity]
                 # with gating = true; the part verdicts are report-only otherwise (the

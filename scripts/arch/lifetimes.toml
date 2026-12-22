@@ -553,7 +553,25 @@ reason = "index cache keyed on the ERS / ELS list identity, a generation and Dis
 [[type]]
 name = "Parsek.LaunchSiteOnlyGhost"
 default = "process"
-reason = "hidden-id cache keyed on RecordingStore.StateVersion and the tree count"
+reason = "hidden-id cache keyed on RecordingStore.StateVersion, the tree count, the home center's version and the launch site list's version"
+
+[[type]]
+name = "Parsek.LaunchSiteExclusionZones"
+reason = "the runtime read of the game's launch sites and its cache"
+[type.fields]
+cachedRuntimeCircles = "process: a cache of site positions keyed on the home center's version and the site list's version, dropped at the main menu"
+cachedRuntimeCirclesHomeVersion = "process: a version key of cachedRuntimeCircles, dropped with it"
+cachedRuntimeCirclesListVersion = "process: a version key of cachedRuntimeCircles, dropped with it"
+
+[[type]]
+name = "Parsek.LaunchSiteRegistry"
+default = "process"
+reason = "a cache of the game's launch site list keyed on the identity and length of the game's own lists, and the version number other caches key on"
+
+[[type]]
+name = "Parsek.LiveHomeSpaceCenter"
+default = "process"
+reason = "the last read of the space center's position, re-read from the game every frame it is asked for, and the version number caches key on"
 
 [[type]]
 name = "Parsek.RewindPointDiskUsage"

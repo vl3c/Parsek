@@ -36,6 +36,7 @@ namespace Parsek.Tests
             // The staleness dispatch, the positioning-free resolver, and the loop-mapped UT the
             // resolver has to be asked at. Any one of the three missing is the pre-change shape.
             Assert.Contains("IsWatchBodyReadingCurrent(", body);
+            Assert.Contains("state.hiddenByZone", body);
             Assert.Contains("GhostPlaybackEngine.TryResolvePendingPlaybackInterpolation(", body);
             Assert.Contains("ResolveWatchPlaybackUT(", body);
 
