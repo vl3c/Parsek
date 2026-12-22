@@ -534,6 +534,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # No RP. Consumer:
                                         # FRM-4-measured-stay-ellipse.
                                         "measured-stay-map",
+                                        # eva-coast-map: ONE committed,
+                                        # NON-looped tree of four recordings
+                                        # opening 60 s after the save's
+                                        # clock: profile-sections-map's Mun
+                                        # flight with a kerbal out and back
+                                        # in during the Kerbin transfer (the
+                                        # ship before, during and after the
+                                        # EVA, and the kerbal).
+                                        # `--filter InjectEvaCoastMap`.
+                                        # No RP. Consumer:
+                                        # FRM-5-map-line-across-eva.
+                                        "eva-coast-map",
                                         # placed-part-hold: ONE committed
                                         # tree, an EVA kerbal and the
                                         # DeployedSeismicSensor he places

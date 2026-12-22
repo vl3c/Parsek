@@ -314,16 +314,25 @@ namespace Parsek.Tests
             string firstArg = body.Substring(argStart, body.IndexOf(',', argStart) - argStart).Trim();
             Assert.Equal("windowSegs", firstArg);
 
-            // 2. windowSegs is assigned exactly once, and from the scratch lists only - no
-            //    recorded-segment read anywhere in that assignment.
-            const string decl = "List<OrbitSegment> windowSegs =";
+            // 2. windowSegs comes from the member collector, here and where the run is extended along
+            //    its line, and the collector returns the scratch lists only - no recorded-segment read
+            //    in either.
+            const string decl = "List<OrbitSegment> windowSegs = CollectRunMemberSegments(";
             int declIdx = body.IndexOf(decl, StringComparison.Ordinal);
-            Assert.True(declIdx >= 0, "windowSegs is no longer declared in the chain-run method");
+            Assert.True(declIdx >= 0, "windowSegs no longer comes from CollectRunMemberSegments");
             Assert.Equal(declIdx, body.LastIndexOf(decl, StringComparison.Ordinal));
-            string assignment = body.Substring(declIdx, body.IndexOf(';', declIdx) - declIdx);
-            Assert.DoesNotContain(".OrbitSegments", assignment);
-            Assert.Contains("chainRunMemberSegsScratch", assignment);
-            Assert.Contains("chainRunConcatScratch", assignment);
+            Assert.DoesNotContain("windowSegs =", body.Remove(declIdx, decl.Length));
+
+            string extend = MethodBody(prepared, "private bool TakeLinePieces(");
+            Assert.Contains("segs = CollectRunMemberSegments(", extend);
+            Assert.DoesNotContain(".OrbitSegments", extend);
+
+            body = MethodBody(prepared, "private List<OrbitSegment> CollectRunMemberSegments(");
+            int returnIdx = body.LastIndexOf("return ", StringComparison.Ordinal);
+            string returned = body.Substring(returnIdx, body.IndexOf(';', returnIdx) - returnIdx);
+            Assert.DoesNotContain(".OrbitSegments", returned);
+            Assert.Contains("chainRunMemberSegsScratch", returned);
+            Assert.Contains("chainRunConcatScratch", returned);
 
             // 3. Both scratch lists carry the COALESCED EFFECTIVE member list.
             Assert.Contains("chainRunMemberSegsScratch.Add(memberCoalesced)", body);
@@ -342,6 +351,13 @@ namespace Parsek.Tests
             Assert.Contains("GhostMapPresence.ResolveEffectiveMapOrbitSegments(", effective);
         }
 
+
+        private static string MethodBody(string prepared, string signature)
+        {
+            int at = prepared.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(at >= 0, signature + " is gone");
+            return SourceScanText.BraceMatchedBlock(prepared, prepared.IndexOf('{', at));
+        }
 
         private static string LocatePolylineRendererSource()
         {
@@ -474,6 +490,19 @@ namespace Parsek.Tests
             Assert.Equal(-1, w.CurrentIndex);
             Assert.Equal(ForwardRenderWindow.ForwardStopReason.BeforeDataStart, w.Reason);
             Assert.False(w.HasForwardRange);
+        }
+
+        // A piece with no conic at all (a short EVA piece) has not begun either: it read "no element"
+        // before, which a line group turns into a run drawn long before its ghost exists.
+        [Fact]
+        public void ComputeForwardWindow_BeforeDataStart_NoConics_NoRun()
+        {
+            var w = ForwardRenderWindow.ComputeForwardWindow(
+                new List<OrbitSegment>(), currentUT: 58165.5, Mu(), dataEndUT: 60969.2, dataStartUT: 60949.4);
+            Assert.Equal(ForwardRenderWindow.ForwardStopReason.BeforeDataStart, w.Reason);
+            w = ForwardRenderWindow.ComputeForwardWindow(
+                new List<OrbitSegment>(), currentUT: 60950, Mu(), dataEndUT: 60969.2, dataStartUT: 60949.4);
+            Assert.Equal(ForwardRenderWindow.ForwardStopReason.NoCurrentElement, w.Reason);
         }
 
         // Inside the 1 s slack, at the start, and without the guard (NaN) the leading-edge gap-before
