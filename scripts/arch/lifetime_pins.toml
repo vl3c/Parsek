@@ -7,7 +7,7 @@
 # `bound`; a swap inside the bound passes, and slack after a fall is not enforced until
 # a re-pin, so re-pin in the PR that lowers a count and raise one only for a change
 # the PR explains.
-# Pinned from Parsek.dll 2026-12-21
+# Pinned from Parsek.dll 2026-12-22
 
 [untagged]
 keys = [

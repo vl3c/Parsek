@@ -2732,6 +2732,25 @@
    },
    "sites": 7
   },
+  "Race": {
+   "levels": {
+    "INFO": 2,
+    "VERBOSE": 1
+   },
+   "modules": {
+    "Controllers": 3
+   },
+   "sites": 3
+  },
+  "RaceModeInGame": {
+   "levels": {
+    "INFO": 3
+   },
+   "modules": {
+    "InGameTests": 3
+   },
+   "sites": 3
+  },
   "ReFlySession": {
    "levels": {
     "ERROR": 3,
@@ -4165,7 +4184,7 @@
  "totals": {
   "forwarders": 70,
   "nonLiteralSites": 232,
-  "sites": 12498,
-  "tags": 354
+  "sites": 12504,
+  "tags": 356
  }
 }

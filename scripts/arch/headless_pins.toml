@@ -8,8 +8,8 @@
 # [coupling] records the facts.toml lists the leaks were measured under, and the
 # DLL-free suite reds when facts.toml differs or the declared modules change without
 # a re-pin, so widening the inert list is a deliberate diff here.
-# 314 leaks in 5 modules.
-# Pinned from Parsek.dll 2026-12-21
+# 314 leaks in 6 modules.
+# Pinned from Parsek.dll 2026-12-22
 
 # The measure at this pin, which the README section prints (not gated against a build).
 [measured]
@@ -29,6 +29,7 @@ top_things = [
     { thing = "game:UnityEngine.UI.Button", count = 6 },
 ]
 modules = [
+    { name = "RaceCore", headless = true, methods = 13, reachMethods = 0, directMethods = 0, instructions = 754, reachInstructions = 0, directInstructions = 0, leaks = 0 },
     { name = "Core", headless = true, methods = 297, reachMethods = 16, directMethods = 6, instructions = 15137, reachInstructions = 911, directInstructions = 264, leaks = 14 },
     { name = "LogIO", headless = false, methods = 293, reachMethods = 27, directMethods = 17, instructions = 10756, reachInstructions = 1528, directInstructions = 981 },
     { name = "Missions", headless = true, methods = 1337, reachMethods = 127, directMethods = 58, instructions = 122088, reachInstructions = 23161, directInstructions = 4870, leaks = 173 },
@@ -46,7 +47,7 @@ modules = [
     { name = "Display", headless = false, methods = 356, reachMethods = 86, directMethods = 71, instructions = 31922, reachInstructions = 15637, directInstructions = 14087 },
     { name = "UI", headless = false, methods = 2396, reachMethods = 829, directMethods = 551, instructions = 134363, reachInstructions = 74910, directInstructions = 55890 },
     { name = "Ghost", headless = false, methods = 4111, reachMethods = 1368, directMethods = 1007, instructions = 318035, reachInstructions = 177853, directInstructions = 144556 },
-    { name = "Controllers", headless = false, methods = 4939, reachMethods = 2045, directMethods = 1402, instructions = 369341, reachInstructions = 234370, directInstructions = 177202 },
+    { name = "Controllers", headless = false, methods = 4946, reachMethods = 2048, directMethods = 1403, instructions = 369557, reachInstructions = 234542, directInstructions = 177209 },
     { name = "Config", headless = false, methods = 122, reachMethods = 45, directMethods = 20, instructions = 4018, reachInstructions = 2643, directInstructions = 510 },
     { name = "Patches", headless = false, methods = 1238, reachMethods = 821, directMethods = 607, instructions = 55691, reachInstructions = 44525, directInstructions = 36244 },
 ]
@@ -345,6 +346,11 @@ leaks = [
     "Parsek.VesselRenameWriter::UpdateProtoPriorityNamingType -> game:ProtoPartSnapshot",
     "Parsek.VesselRenameWriter::UpdateProtoPriorityNamingType -> game:ProtoVessel",
     "Parsek.VesselRenameWriter::UpdateProtoPriorityNamingType -> game:VesselNaming",
+]
+
+[[module]]
+name = "RaceCore"
+leaks = [
 ]
 
 [[module]]

@@ -743,7 +743,7 @@ lower layers.
 | Layer | Modules | What it is |
 | --- | --- | --- |
 | floor | LogIO, Config, Core, Trajectory | the vocabulary every module leans on: logging and file I/O, settings, the Core kernel files, the trajectory math and data |
-| model | Recording, GameActions, Crew | the persistent model: recordings and their store, the ledger, the kerbal state the ledger books (`KerbalsModule`) |
+| model | Recording, GameActions, Crew, RaceCore | the persistent model: recordings and their store, the ledger, the kerbal state the ledger books (`KerbalsModule`), the race mark and its formats (`RaceLink`) |
 | features | Ghost, Rewind, Missions, Logistics, MapRender, SwitchIntent, Reaim, Rendering, Display | what the mod does with the model |
 | presentation | UI, Timeline | the windows and the timeline rows they show |
 | entry | Controllers, Patches | what KSP calls: the scene controllers (the composition roots that build the windows) and the Harmony patches |
@@ -847,6 +847,7 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| RaceCore * | 13 | 0% | 0% | 0% | 754 | 0% | 0% | 0 |
 | Core * | 297 | 5% | 2% | 3% | 15,137 | 6% | 2% | 14 |
 | LogIO | 293 | 9% | 6% | 3% | 10,756 | 14% | 9% |  |
 | Missions * | 1,337 | 9% | 4% | 5% | 122,088 | 19% | 4% | 173 |
@@ -864,7 +865,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Display | 356 | 24% | 20% | 4% | 31,922 | 49% | 44% |  |
 | UI | 2,396 | 35% | 23% | 12% | 134,363 | 56% | 42% |  |
 | Ghost | 4,111 | 33% | 24% | 9% | 318,035 | 56% | 45% |  |
-| Controllers | 4,939 | 41% | 28% | 13% | 369,341 | 63% | 48% |  |
+| Controllers | 4,946 | 41% | 28% | 13% | 369,557 | 63% | 48% |  |
 | Config | 122 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,238 | 66% | 49% | 17% | 55,691 | 80% | 65% |  |
 At the pin: 314 leaks in 140 methods, 36 seam calls.
@@ -897,6 +898,11 @@ rules is headless however long its leak list.
 - **Reaim**: re-aim planning (descent triggers, loiter compression, arrival
   hold), rules over recorded data; its live reads of bodies and orbits are its
   leaks.
+- **RaceCore**: the race-mode rules (multiplayer): the race mark's value,
+  its read codec over ConfigNode, the race format constants and the child
+  handler contract. It names no game type and has no leaks. Only the floor,
+  the UI and the entry layer may name it, and it names nothing above the
+  floor (the `[forbidden]` edges in `modules.toml`, design 15.4).
 
 Left out, with the reason: **Rendering** (its share of methods is close to
 Reaim's, but its job is anchoring drawn trajectories to the live world:
