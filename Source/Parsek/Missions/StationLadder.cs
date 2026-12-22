@@ -13,8 +13,9 @@ namespace Parsek
     // round trip the start station at the return, R-3). Rung 2 (step 4) needs a coast recorded on
     // rails with at least one whole lap before the destination dock: a launch may fly n whole laps
     // of it more or fewer than the recording did, which moves every later dock by n laps of the
-    // coast. The earliest S-grid launch of rungs 1 and 2 is taken, on it the fewest changed laps
-    // (rung 1 on a tie, R-2). With none in the cap, rung 4 flies at once on D's own grid
+    // coast. When the cap holds a launch of rungs 1 and 2, the ship waits for the one that docks
+    // soonest, a lap left out counted like a lap added (LadderLaunchRule), wherever that launch
+    // is. With none in the cap, rung 4 flies at once on D's own grid
     // (UT0 - biasD + k * T_D, D exact, S drawn where the recording had it). Rung 3 (a solver
     // near-copy) is not built.
     //
@@ -219,10 +220,13 @@ namespace Parsek
     /// <summary>Which launch wins when several meet every strict station (rungs 1 and 2).</summary>
     internal enum LadderLaunchRule : byte
     {
-        /// <summary>The earliest launch, then the fewest changed laps (owner ruling R-2).</summary>
+        /// <summary>The earliest launch, then the fewest changed laps (owner ruling R-2 of
+        /// 2026-12-19).</summary>
         EarliestLaunch = 0,
-        /// <summary>The earliest arrival, then as above.</summary>
-        EarliestArrival = 1,
+        /// <summary>The smallest launch plus changed laps times the coast lap, a lap left out
+        /// counted like a lap added (so the run stays as close to the recorded flight as it can);
+        /// then as above.</summary>
+        DocksSoonest = 1,
     }
 
     /// <summary>One launch that could be taken: its UT, its changed laps and the seconds they
@@ -237,8 +241,8 @@ namespace Parsek
     internal static class StationLadder
     {
         /// <summary>The rule every ladder is built with. <see cref="IsPreferred"/> is the one
-        /// place it is read.</summary>
-        internal const LadderLaunchRule LaunchRule = LadderLaunchRule.EarliestLaunch;
+        /// place it is read, so this line is the whole choice between the two.</summary>
+        internal const LadderLaunchRule LaunchRule = LadderLaunchRule.DocksSoonest;
 
         /// <summary>
         /// Whether a direct hop's coast under one lap may fly extra laps. Off until flight, map,
@@ -254,11 +258,12 @@ namespace Parsek
         /// </summary>
         internal static bool IsPreferred(LadderLaunchRule rule, in LadderCandidate a, in LadderCandidate b)
         {
-            if (rule == LadderLaunchRule.EarliestArrival)
+            if (rule == LadderLaunchRule.DocksSoonest)
             {
-                double arrivalA = a.LaunchUT + a.ExtraSeconds, arrivalB = b.LaunchUT + b.ExtraSeconds;
-                if (arrivalA != arrivalB)
-                    return arrivalA < arrivalB;
+                double dockA = a.LaunchUT + Math.Abs(a.ExtraSeconds);
+                double dockB = b.LaunchUT + Math.Abs(b.ExtraSeconds);
+                if (dockA != dockB)
+                    return dockA < dockB;
             }
             if (a.LaunchUT != b.LaunchUT)
                 return a.LaunchUT < b.LaunchUT;

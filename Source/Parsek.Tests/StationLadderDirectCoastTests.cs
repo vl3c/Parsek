@@ -127,6 +127,14 @@ namespace Parsek.Tests
             return s;
         }
 
+        // A run already under way with 29 extra laps (a base keeps the laps it was saved with): no
+        // orbit pair here gives a new launch more than two.
+        private static MissionRelaunchSchedule LongRun()
+            => Build(Pair(0.0), Direct(), ladderBase: new StationLadderBase
+            {
+                Set = true, Cycle = 0, LaunchUT = UndockUT + 16 * TA, Rung = 2, Laps = 29,
+            });
+
         private static LadderLaunch Get(MissionRelaunchSchedule s, long cycle)
         {
             Assert.True(s.TryGetLadderLaunch(cycle, out LadderLaunch l), "cycle " + cycle + " resolves");
@@ -334,7 +342,7 @@ namespace Parsek.Tests
         // The plan's flight, Station B as saved and put 53 degrees back; without laps both fly at
         // once, timed to B alone.
         [Theory]
-        [InlineData(0.0, 32370.68, 29, -2.3, 89851.51, 8635.80, 10272.2)]
+        [InlineData(0.0, 59770.50, 1, 6.0, 63332.57, 8635.80, 10272.2)]
         [InlineData(53.0, 8885.12, 1, 1.2, 12447.19, 8914.76, 10551.2)]
         public void WorkedFlight(double degreesBack, double launch, long laps, double error, double dock,
             double rung4Launch, double rung4Dock)
@@ -391,22 +399,25 @@ namespace Parsek.Tests
         {
             LadderCandidate C(double ut, long laps, double lap = 100.0)
                 => new LadderCandidate { LaunchUT = ut, Laps = laps, ExtraSeconds = laps * lap };
-            const LadderLaunchRule launch = LadderLaunchRule.EarliestLaunch, arrival = LadderLaunchRule.EarliestArrival;
-            Assert.Equal(launch, StationLadder.LaunchRule); // owner ruling R-2 as it stands
+            const LadderLaunchRule launch = LadderLaunchRule.EarliestLaunch, soonest = LadderLaunchRule.DocksSoonest;
+            Assert.Equal(soonest, StationLadder.LaunchRule);
             Assert.True(StationLadder.IsPreferred(launch, C(10, 9), C(20, 0)));
-            Assert.False(StationLadder.IsPreferred(arrival, C(10, 9), C(20, 0)));
-            Assert.True(StationLadder.IsPreferred(arrival, C(20, 0), C(10, 9)));
+            Assert.False(StationLadder.IsPreferred(soonest, C(10, 9), C(20, 0)));
+            Assert.True(StationLadder.IsPreferred(soonest, C(20, 0), C(10, 9)));
             Assert.True(StationLadder.IsPreferred(launch, C(10, 0), C(10, -1)));
-            Assert.False(StationLadder.IsPreferred(arrival, C(10, 0), C(10, -1)));
+            // A lap left out counts like a lap added, though that run docks a lap sooner.
+            Assert.True(StationLadder.IsPreferred(soonest, C(10, 0), C(10, -1)));
+            Assert.True(StationLadder.IsPreferred(soonest, C(20, 0), C(10, -1)));
+            Assert.True(StationLadder.IsPreferred(soonest, C(10, -1), C(10, 1)));
             Assert.True(StationLadder.IsPreferred(launch, C(10, -1), C(10, 1)));
             Assert.True(StationLadder.IsPreferred(launch, C(10, 1), C(10, -2)));
-            Assert.True(StationLadder.IsPreferred(arrival, C(10, 1, 10.0), C(20, 0)));         // both at 20: launch
-            foreach (LadderLaunchRule rule in new[] { launch, arrival })
+            Assert.True(StationLadder.IsPreferred(soonest, C(10, 1, 10.0), C(20, 0)));         // both at 20: launch
+            foreach (LadderLaunchRule rule in new[] { launch, soonest })
                 Assert.False(StationLadder.IsPreferred(rule, C(10, 1), C(10, 1)));
         }
 
-        // Both rules against an exhaustive search of the same window; the scan's early stop must
-        // not cost the earliest arrival.
+        // Both rules against an exhaustive search: the cap must hold a good launch, the best one may
+        // stand after it, and the scan's early stop must not cost it.
         [Theory]
         [InlineData(0, 0.0)]
         [InlineData(1, 0.0)]
@@ -422,21 +433,25 @@ namespace Parsek.Tests
                 StationLadderCoast coast = Direct();
                 coast.RecordedLaps = recorded;
                 Assert.True(StationLadder.TryBuildInput(Pair(bias), UndockUT, "m", out StationLadderInput input, coast));
-                Assert.Equal(LadderLaunchRule.EarliestLaunch, input.Rule);
+                Assert.Equal(StationLadder.LaunchRule, input.Rule);
                 input.Rule = rule;
                 LadderLaunch got = Get(new MissionRelaunchSchedule(input, 7360.0, SpanS, default, null), 0);
 
                 LadderCandidate? best = null;
-                for (long k = 4; UndockUT + k * TA <= 7360.0 + 43200.0; k++)
+                bool goodInCap = false;
+                for (long k = 4; UndockUT + k * TA <= 7360.0 + 43200.0 + 30 * 1925.67; k++)
                     for (long n = recorded > 0 ? 1 - recorded : 0; n <= 30; n++)
                     {
                         double e = (k * TA + n * 1925.67 + bias) % TB;
                         if (e < 0) e += TB;
                         var c = new LadderCandidate { LaunchUT = UndockUT + k * TA, Laps = n, ExtraSeconds = n * 1925.67 };
-                        if (Math.Min(e, TB - e) <= TolB && (!best.HasValue || StationLadder.IsPreferred(rule, c, best.Value)))
+                        if (Math.Min(e, TB - e) > TolB)
+                            continue;
+                        goodInCap |= c.LaunchUT <= 7360.0 + 43200.0;
+                        if (!best.HasValue || StationLadder.IsPreferred(rule, c, best.Value))
                             best = c;
                     }
-                Assert.True(best.HasValue);
+                Assert.True(goodInCap);
                 Assert.Equal(best.Value.Laps == 0 ? 1 : 2, got.Rung);
                 Assert.Equal(best.Value.LaunchUT, got.LaunchUT, 6);
                 Assert.Equal(best.Value.Laps, got.Laps);
@@ -451,7 +466,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheTimingEntry_CarriesTheHeldInstant()
         {
-            var s = Build(Pair(0.0), Direct());
+            var s = LongRun();
             Assert.True(s.TryGetLaunchTiming(0, out LaunchTimingEntry t));
             Assert.Equal(1607.0, t.HoldUT);
             Assert.True(double.IsNaN(t.ExtensionWrapStartUT));
@@ -493,12 +508,13 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(0.0)]
-        [InlineData(-278.96)]
-        public void TheClock_NeverRunsBack_AndLoopTimePlusLeadCoversEveryLaunchSecond(double bias)
+        [InlineData(29L)]
+        [InlineData(1L)]
+        public void TheClock_NeverRunsBack_AndLoopTimePlusLeadCoversEveryLaunchSecond(long laps)
         {
-            var s = Build(Pair(bias), Direct());
+            var s = laps == 29 ? LongRun() : Build(Pair(-278.96), Direct());
             LadderLaunch l = Get(s, 0);
+            Assert.Equal(laps, l.Laps);
             double ext = s.LadderExtraSeconds(0), last = double.MinValue;
             for (double phase = 0.0; phase < SpanS + ext + 50.0; phase += 0.37)
             {
@@ -544,7 +560,7 @@ namespace Parsek.Tests
         [Fact]
         public void AnEventMovesOnlyAfterTheHeldInstant()
         {
-            var s = Build(Pair(0.0), Direct());
+            var s = LongRun();
             double Shift(double ut) { Assert.True(s.TryGetLaunchEventShiftSeconds(0, ut, out double v)); return v; }
             Assert.Equal(0.0, Shift(1171.0));
             Assert.Equal(0.0, Shift(1606.0));
@@ -593,7 +609,7 @@ namespace Parsek.Tests
         [Fact]
         public void AnAnnouncedRun_IsReleasedWhenTheCoastsLapChanged()
         {
-            double bias = -278.96;
+            double bias = -270.0; // one extra lap on both of the first two runs
             var a = Build(Pair(bias), Direct());
             LadderLaunch first = Get(a, 0), second = Get(a, 1);
             Assert.NotEqual(0, second.Laps);

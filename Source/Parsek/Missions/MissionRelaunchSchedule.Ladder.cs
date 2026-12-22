@@ -208,12 +208,13 @@ namespace Parsek
             return true;
         }
 
-        // Rungs 1 and 2 (R-1, R-2): of the launches on the start station's grid in
-        // [due, due + cap], both ends inclusive, with every strict station inside its tolerance,
-        // flown as recorded or with changed laps of the coast, the one the ladder's rule prefers
-        // (StationLadder.IsPreferred: the earliest, then the fewest changed laps); with none,
-        // rung 4 at once: the destination's first window at or after due. On either grid the scan
-        // starts no earlier than the first step strictly after `afterUT`.
+        // Rungs 1 and 2: a good launch is one on the start station's grid at or after due with
+        // every strict station inside its tolerance, flown as recorded or with changed laps of the
+        // coast. The cap decides only whether to wait at all (R-1): with a good launch in
+        // [due, due + cap], both ends inclusive, the one the ladder's rule prefers
+        // (StationLadder.IsPreferred) is taken, inside the cap or after it; with none, rung 4 at
+        // once: the destination's first window at or after due. On either grid the scan starts no
+        // earlier than the first step strictly after `afterUT`.
         private LadderLaunch LadderScan(long cycle, double due, double afterUT)
         {
             double ut0S = ladder.OriginGridUT0;
@@ -222,13 +223,13 @@ namespace Parsek
             long k1 = StationLadder.GridFloor(due + ladder.CapSeconds, ut0S, tS);
             LadderCandidate? best = null;
             long bestK = 0;
-            double leastExtra = ladder.Coast != null ? LadderLapSeconds(ladder.Coast.MinExtraLaps) : 0.0;
-            for (long k = k0; k <= k1; k++)
+            for (long k = k0; best.HasValue || k <= k1; k++)
             {
                 double launchUT = ut0S + k * tS;
-                // No later step can win once a step's best case does not.
+                // A step's best case is the recorded flight, and it worsens with every step: once
+                // it does not win, no later one can.
                 if (best.HasValue && !StationLadder.IsPreferred(ladder.Rule,
-                        new LadderCandidate { LaunchUT = launchUT, ExtraSeconds = leastExtra }, best.Value))
+                        new LadderCandidate { LaunchUT = launchUT }, best.Value))
                     break;
                 if (LadderFindLaps(k, launchUT, ref best))
                     bestK = k;

@@ -18,9 +18,8 @@ tier = "operator"
 #   1. LoadGame focused on Station A (the seam's SetVesselOrbit refuses the active vessel).
 #   2. Seal the tree, `RouteCommand create` ("LSD11 Ore Run", Paused).
 #   3. `SetVesselOrbit op=phase dDeg=-78` on Station B: 78 degrees back along its own orbit.
-#      As saved, the first launch with a fitting lap count is at 32309 with 30 extra laps, a
-#      27-minute warp; from the new place the first A lap inside the lookahead meets B after
-#      ONE extra lap.
+#      As saved, the first run leaves at 61666 as recorded, with no extra lap; from the new
+#      place the first A lap meets B after ONE extra lap.
 #   4. `activate` (about UT 13103), rails warp at 50x to UT 19800: the run launched at 14695.34
 #      and is inside its extra lap (17606 to 21457). SaveGame `lsd11-mid`, a player's load of
 #      it focused on Station B (`playerLoad=true`), StopRecording + DiscardTree (LSD-7's
@@ -49,7 +48,7 @@ tier = "operator"
 #   The approach: the tug's last sections are Relative to Station B's own recording, so the
 #        plan is LiveApproach with no re-anchor (meeting 7916.21, hand-over to 7936.21, dock
 #        8394.93); at the dock the ghost stands at B's port (`ghostToStation=` under 10 m).
-#   Cycle 1: after the first launch the chain announces rung 2 with 29 extra laps at 46009.37,
+#   Cycle 1: after the first launch the chain announces rung 2 with one extra lap at 73409.14,
 #        long after this lane.
 #   Ore: 75 a run: A 150 -> 75, B 75 -> 150.
 #   Recordings: the fixture's 7; this lane records nothing.
@@ -204,7 +203,7 @@ forbidden = [
   "(?s)MISSIONMARK label=lsd11-active (?:(?!MISSIONMARK label=lsd11-near ).)*?FIRED full cycle",
   "dock reached: [^\\r\\n]* ghostToStation=n/a ",
   "(?s)MISSIONMARK label=lsd11-near (?:(?!MISSIONMARK label=lsd11-ran ).)*?Zone transition: ghost=#[0-9]+ \"LSD5 Tug\" [A-Za-z]+->Beyond ",
-  # Cycle 1 launches at 46009, after this lane.
+  # Cycle 1 launches at 73409, after this lane.
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED",
 ]
 

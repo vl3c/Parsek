@@ -80,6 +80,7 @@ recorded orbit) still holds the route until it is back.
 | 2026-12-19 | The earlier Q4 card (accept a ship leaving from where the start was recorded) is superseded by the ladder: that look is rung 4, only as the last rung. "Option A is not acceptable." | words, card |
 | 2026-12-19 | R-1: the ~2 Kerbin day cap is a LOOKAHEAD, not a wait: when no rung 1 or rung 2 launch exists within the next ~2 Kd, the run flies at once on rung 4. | card "Lookahead, fly at once", 23:33Z |
 | 2026-12-19 | R-2: when rungs 1 and 2 both have launches inside the cap, the EARLIEST of the two is taken, not strict rung order (fewest extra laps on a tie, so rung 1 wins at the same launch). | card "Earliest of the two", 23:33Z |
+| 2026-12-22 | R-2 asked again with its cost (extra laps do not add deliveries, they turn waiting at A into circling): PENDING. Built meanwhile as recommended, "docks soonest": when `[due, due + cap]` holds a good launch, the smallest launch + changed laps x coast lap over ALL start-station laps from `due` on, a lap left out counted like a lap added; ties to the earlier launch, then the fewer laps. R-1 and rung 4 stay. | `StationLadder.LaunchRule` (`EarliestLaunch` is the 2026-12-19 ruling) |
 | 2026-12-20 | Q1: a route A to B to C waits docked at B: the ship leaves A when B lines up (leg 1 on its ladder), stays docked at B whole B laps until C lines up, then flies the recorded B to C leg (its own ladder). Each leg waits for its own station, so the waits add instead of multiplying. | card "Wait docked at B", 14:43Z |
 | 2026-12-20 | Every remaining step of this plan is in 1.0.6, steps 6 (A to B to C) and 7 (rung 3) included. | words, 14:45Z |
 | 2026-12-20 | F3: rung 3a may fly a solver-made (Lambert) transfer between two stations round ONE planet; inside moon systems the "no per-leg Lambert" ruling still holds. | card "Yes, at one planet only", 14:57Z |
@@ -116,6 +117,11 @@ decisions.
   same burns and fuel and differs only in laps on the map, and earliest-then-fewest is the phasing
   knob's existing rule, one search. Strict rung order (rung 1 anywhere in the cap first) is not
   built: no `StationLadderStrictRungOrder` flag.
+  ASKED AGAIN 2026-12-22, answer pending; the code runs "docks soonest" (section 2's last row).
+  Measured on a model that reproduces the code's own cells (120 station phases x 40 runs): on
+  `station-phasing-recorded` both rules deliver 3.7 times per 10 Kerbin days, the earliest launch
+  with 26.9 changed laps on average, docks soonest with 0.5 (at most 2); on orbits 200 km apart
+  docks soonest delivers more.
 - R-3, DECIDED (technical, per the review). A round trip A to B to A: a rung-2 run's extra laps
   delay the return, so A is off unless the delay is whole A laps; and even on rung 1 the return
   lines up only to A's live period error times the trip (0.4 m/s is about 1 s per lap in low Kerbin
@@ -186,10 +192,12 @@ A run comes DUE at `due = max(previous launch + minSpacing, floor)`: minSpacing 
 interval floored at the run's span (today's throttle), floor is the activation, resume or
 first-play floor the builder already passes (`referenceUT`). The cap is measured from `due`:
 `cap = 2 Kerbin days = 43200 s` (2 x 6 h, a constant `StationLadderWaitCapSeconds`, independent of
-the 24 h calendar setting) `[proposal]`. Per run (R-1 and R-2 as ruled 2026-12-19): the
-earliest S-grid launch in `[due, due + cap]` (both ends inclusive) at which some n puts every
-strict station inside its tolerance is taken, with the fewest |n| at that launch (n = 0 is rung
-1, n != 0 rung 2); with none, rung 4 at once. The window is always the whole cap, in S laps from
+the 24 h calendar setting) `[proposal]`. Per run (R-1 as ruled 2026-12-19, R-2 as built
+2026-12-22, section 2): a good launch is an S-grid launch at or after `due` at which some n puts
+every strict station inside its tolerance. With a good launch in `[due, due + cap]` (both ends
+inclusive) the run takes, over all of them, inside the cap or after it, the smallest
+`launch + |n| * T_c`, ties to the earlier launch, then the fewest |n| (n = 0 is rung 1, n != 0
+rung 2); with none in the cap, rung 4 at once. The window is always the whole cap, in S laps from
 `ceil((due - ut0S) / T_S)`, never clipped by the queried UT or a horizon (4.6, item 6).
 
 1. Rung 1, as recorded: n = 0, S exact, D within tolD (and A at the return, 5.4).
@@ -433,7 +441,7 @@ window days wide, so the solver thread can add it as one more small wait after i
    (`MissionLoopUnitBuilder.cs:2772`, rules 2 and 5) and rules 3 / 4 in `TryBuildRelaunchSchedule`
    (`:1590-1630`): rule 3 needs the anchor's event before the coast, which the S undock is.
    `MaxExtraLoiterRevs = 10` (`:817`). Change: a route-only limit of 30 and one search, the
-   knob's own rule (earliest launch, then fewest |n|: R-2 as ruled); no strict rung order is
+   ladder's rule (R-2, section 2); no strict rung order is
    built. Read, not run: whether the knob engages with S as the anchor is step 4's first cell.
 9. The approach plan takes the first FOREIGN dock on the station
    (`Missions/StationApproachPlanBuilder.cs:52-61`), blind to an in-tree destination dock. Change
@@ -703,7 +711,7 @@ For 1.0.6 (rungs 1, 2, 4):
   never flown, so the whole orbit is checked), `OtherBody`, `LapsDoNotHelp` (30 laps move the
   arrival by less than the tolerance), `StartsBeforeUndock`, `EndsAfterMeeting`, `DockInside`,
   `WholeLapRecorded`, `UnusableInput`. Which good launch wins is one comparison,
-  `StationLadder.IsPreferred`, set to the earliest launch (R-2) by `StationLadder.LaunchRule`.
+  `StationLadder.IsPreferred`, its rule set by `StationLadder.LaunchRule` (section 2, R-2).
   Owed: every draw path reads the lead, then the switch; the lane.
 
 Also in 1.0.6 (owner, 2026-12-20 14:45Z; until then these were after 1.0.6):
