@@ -21,7 +21,13 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ~~MOD-PART-MODULE-REPLAY~~: parts that move on their mod's own module stood still on replays [FILED 2026-12-21 from the owner's request (rank 5 of PART-MOD-SUPPORT-PRIORITY); FIXED 2026-12-22 on branch `mods-partmodules`; xUnit `ModPartModuleTests`; in-game category `ModPartModules` (6 tests, skip without the mods); NOT FLOWN; mods, ghosts, recording, medium]
+## SECOND-ANIMATION-OF-A-PART: a part with two animations replays only the first [FILED 2026-12-22 from lane PP-23, run `2026-12-22_0108`; ghosts, low; OPEN]
+
+A ghost part holds one deploy clip (`DeployableGhostInfo`, keyed by part), built from the part's first standalone `ModuleAnimateGeneric`, and `DeployableExtended` / `DeployableRetracted` move it whatever `moduleIndex` they carry. The recorder writes the right index. So opening the second door of `sspx-core-5-1` (modules 4 and 5, `Door1Open` / `Door2Open`) opens the first door on the ghost, and retracting `sspx-extendable-tube-125-1` / `-25-1` (module 1 `ArmTube`, module 2 `ExtendTube`) moves the arm instead of the tube, which stays extended.
+
+Fix: a list of clips per part, each bound to its module's index, in the build, the event and seed paths and the per-frame drive.
+
+## MOD-PART-MODULE-REPLAY: parts that move on their mod's own module stood still on replays [FILED 2026-12-21 from the owner's request (rank 5 of PART-MOD-SUPPORT-PRIORITY); BUILT 2026-12-22, PR 3394; xUnit `ModPartModuleTests`; in-game category `ModPartModules` (6 tests, skip without the mods), lane PP-23; NOT FLOWN; mods, ghosts, recording, medium; OPEN until flown]
 
 Station Parts Expansion Redux habitats and centrifuges, Near Future's curved solar panels, engine shrouds, mode clips, propellers, reactor panels and cabin light, and the glow SystemHeat gives radiators all run on PartModules of the mods, which no poller matched and no ghost builder read.
 
@@ -29,7 +35,9 @@ Fix: one table, `ModPartModuleTable` (`Source/Parsek/Recording/`), names each mo
 
 What a replayed stock radiator lost with SystemHeat: nothing in its motion. SystemHeat renames `ModuleActiveRadiator`, which Parsek never read; the panels fold through stock's `ModuleDeployableRadiator`, which it leaves alone. Only the glow its own colour animator paints was missing.
 
-Owed: one flight on an install with Station Parts Expansion Redux, the Near Future packs and SystemHeat (`modded-parts`, lane PP-23): the `ModPartModules` category, then a station with a centrifuge deployed, started and stopped, and a hot radiator. Known gaps and the facts still missing: `docs/dev/mod-compatibility-notes.md`, "Part modules of Station Parts Expansion Redux, Near Future and SystemHeat".
+First flight 2026-12-22 (PP-23, 110 parts, run `2026-12-22_0108`, PARSEK-FAIL on one in-game cell): deploys, centrifuges, lights and shrouds match. Fixed from its pictures and from the mods' code: B9 surface textures were not drawn (every Station Parts part whose default surface is a texture; `GhostVisualBuilder.ApplyB9MaterialRules`), adjustable legs stood up to 6 cm off or at the wrong length (`PoseAdjustableLegs`), propellers turned about a guessed axis and kept their blades under the disc (`BuildPropSpin`), radiators glowed orange. The red cell `HabitatInflatesOnItsEvent` measured a skinned mesh by bounds that do not follow its bones; it bakes the mesh now.
+
+Owed: one flight of the fixes on an install with Station Parts Expansion Redux, the Near Future packs and SystemHeat (`modded-parts`, lane PP-23): the `ModPartModules` category, then a station with a centrifuge deployed, started and stopped, and a hot radiator. Known gaps and the facts still missing: `docs/dev/mod-compatibility-notes.md`, "Part modules of Station Parts Expansion Redux, Near Future and SystemHeat".
 
 ## B17L-PARK-ON-RAILS: the Duna landing lane waits its parking orbit out at 4x physics warp instead of on rails [FILED 2026-12-21 from the owner watching run `2026-12-21_2208` ("i think it wanted to go in on-rails warp"); low; harness; OPEN]
 
@@ -162,17 +170,17 @@ The same class passes alone on that head (78 of 78, mono). PR 3386 touches no ro
 
 ---
 
-## TWEAKSCALE-SUPPORT: replays drew every part resized with TweakScale at its default size [FILED and BUILT 2026-12-22, rank 1 of PART-MOD-SUPPORT-PRIORITY, branch `mods-tweakscale`; xUnit `GhostPartScaleTests`, `PartParitySkinRulesTests`; part parity lane PP-18 AUTHORED 2026-12-22, NOT FLOWN (needs the `modded-parts` install, built on its own branch); mods, ghosts, medium; OPEN until flown]
+## TWEAKSCALE-SUPPORT: replays drew every part resized with TweakScale at its default size [FILED and BUILT 2026-12-22, rank 1 of PART-MOD-SUPPORT-PRIORITY, branch `mods-tweakscale`; xUnit `GhostPartScaleTests`, `PartParitySkinRulesTests`; part parity lane PP-18 AUTHORED 2026-12-22, NOT FLOWN; mods, ghosts, medium; OPEN until flown]
 
 What: both TweakScale mods (Lisias' TweakScale and TweakScale Rescaled) resize a part by scaling its `model` transform at runtime. The ghost is built from the part's prefab, so a resized part replayed at its default size.
 
 Fix: `GhostPartScaleFields.ReadSaved` reads the size from the first saved `TweakScale` module: `currentScaleFactor` when it is above 0, else `currentScale / defaultScale` when both are, else no resize. `GhostVisualBuilder.ApplyPartScale` multiplies the ghost's model node by it (never sets it, so a mirrored part keeps its negative axis); variants, B9 subtypes, bones, effect mounts and moving parts hang under that node and follow. The spawn overlap box and the splash size use the same number. Plume rules differ per fork and are applied per fork; a node either fork could have written gets its size and leaves its plumes alone. No recording or save format change: the size is in the snapshot already, so old recordings show it too. Facts, rules and assumptions: `docs/dev/mod-compatibility-notes.md`, "TweakScale - resized parts".
 
-Tests: the sweep's `skins=scaled` cases are live and also cover `states=`, `fx=` and `motion=` at sizes 0.5 and 2. PP-18-part-parity-tweakscale: seven labels on `modded-parts` (tanks, a radial tank, a strut end, lights, a solar panel, rover wheels, one engine's plume). One flight covers the one fork that install carries.
+Tests: the sweep's `skins=scaled` cases are live and also cover `states=`, `fx=` and `motion=` at sizes 0.5 and 2. PP-18-part-parity-tweakscale: ten labels on `modded-parts` (tanks, a radial tank, a strut end, lights off and lit, a solar panel folded and open, rover wheels as placed and deployed, one engine's plume). One flight covers the one fork that install carries.
 
 Owed: PP-18's first flight; then the other fork on its own install.
 
-Open items, none answered from code yet: whether either mod changes `Part.scaleFactor` or a live strut or fuel line (the ghost assumes not, and draws the line as stock's formula then would); the real wheel radius and piston travel (the ghost follows stock's code); a RealChute part resized by both mods; parts held by a kerbal or stored in an inventory; the slower animations of Lisias' version on large parts; its scaling of procedural fairings; SmokeScreen plumes under Rescaled.
+Open items, none answered from code yet: whether either mod changes `Part.scaleFactor` or a live strut or fuel line (the ghost assumes not, and draws the line as stock's formula then would); the real wheel radius and piston travel (the ghost follows stock's code); a RealChute part resized by both mods; parts held by a kerbal or stored in an inventory; the decouple burst of a resized decoupler, whose emitter still takes the unscaled place and size (`GhostVisualBuilder.TransientFx.cs`); the slower animations of Lisias' version on large parts; its scaling of procedural fairings; SmokeScreen plumes under Rescaled.
 
 ## ~~REALCHUTE-SUPPORT~~: RealChute canopies never opened on replays [FILED and FIXED 2026-12-20 from the owner's request ("lets make sure we support it", card "Core plus VAB looks", step 1 of 2; rank 3 of PART-MOD-SUPPORT-PRIORITY); xUnit `RealChuteSupportTests`; in-game category `RealChuteGhostVisual` (5 tests, 7 with REALCHUTE-VAB-LOOKS, skip without RealChute); harness install `modded-realchute` and part parity lanes PP-16 (air, plus the in-game category) / PP-17 (stowed) AUTHORED 2026-12-20, NOT FLOWN; mods, ghosts, recording, medium]
 

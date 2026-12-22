@@ -697,6 +697,24 @@ namespace Parsek.Tests
             Assert.Equal((double)travel, actual, 5);
         }
 
+        [Fact]
+        public void ThePropellersFlags_AreReadFromTheSavedPart_PerSpinner()
+        {
+            var part = new ConfigNode("PART");
+            Assert.Null(GhostVisualBuilder.ReadSavedPropField(null, 0, "mirrorRotation"));
+            Assert.Null(GhostVisualBuilder.ReadSavedPropField(part, 0, "mirrorRotation"));
+            part.AddNode("MODULE").AddValue("name", "ModuleEngines");
+            ConfigNode first = part.AddNode("MODULE");
+            first.AddValue("name", "WBIPropSpinner");
+            first.AddValue("mirrorRotation", "False");
+            ConfigNode second = part.AddNode("MODULE");
+            second.AddValue("name", "WBIPropSpinner");
+            second.AddValue("mirrorRotation", "True");
+            Assert.Equal("False", GhostVisualBuilder.ReadSavedPropField(part, 0, "mirrorRotation"));
+            Assert.Equal("True", GhostVisualBuilder.ReadSavedPropField(part, 1, "mirrorRotation"));
+            Assert.Null(GhostVisualBuilder.ReadSavedPropField(part, 2, "mirrorRotation"));
+        }
+
         [Theory]
         [InlineData("ModuleDeployableHabitat", true)]
         [InlineData("ModuleDeployableEngine", true)]

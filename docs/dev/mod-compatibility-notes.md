@@ -153,12 +153,18 @@ splash size read the same f. Lights keep range and intensity (neither mod scales
 part's size in either fork. A servo piston writes its extension as the moving transform's local
 position under the scaled model, so the travel follows the size with no correction. A wheel's
 collider radius is `radius * part.rescaleFactor`. A strut or fuel line's drawn length is
-`distance * part.scaleFactor` under the model.
+`distance * part.scaleFactor` under the model. Neither mod writes `Part.scaleFactor`, so a resized
+strut's own line is f times too long, live and on the ghost. `ModuleWheelBase` sizes its collider only
+once the part has started and unpacked, after the resize in both forks, so the rolling radius is x f.
+By default neither fork resizes the stock strut, the fuel line or any robotic part (Lisias offers the
+strut and fuel line under `TweakScaleExperimental`). The wheel exponents change forces, torque and
+tolerances, not the look.
 
 **Assumptions, not seen in game.**
-- `Part.scaleFactor` is not changed by either mod, and neither touches a live strut or fuel line. The
-  ghost then draws a resized strut's line at the wrong length exactly as stock would.
-- The wheel module has read `rescaleFactor` after the resize, so the radius is x f.
+- A strut or fuel line fixed to a resized part: Rescaled patches `CompoundPart.UpdateWorldValues` and
+  `UpdateTargetCoords` so the far end follows the target's size in the editor; Lisias does not. Stock
+  saves the result as `PARTDATA pos` in the strut's own frame, which is what the ghost draws, so both
+  come out right.
 - Rescaled's "x f" lands on the local scale of the emitter's own transform, on the emitter stock
   drives (the first) for an EFFECTS plume and on every system of a legacy group. The f squared of
   `PrefabParticleFX` fits stock nesting the emitter itself.
@@ -188,10 +194,11 @@ Parts whose motion or glow runs on the mod's own PartModule (todo MOD-PART-MODUL
 | `ModuleCurvedSolarPanel` | `SavedState` EXTENDED / RETRACTED: the deploy events | clip `PanelsExtend` |
 | `ModuleMultiJettison` | `isJettisoned` or not `fairingEnabled`: ShroudJettisoned | every `AeroshellPanel` hidden |
 | `ModuleAdvancedColorChanger` | `animState`: LightOn / LightOff | the cabin material white or black |
-| `ModuleSystemHeatColorAnimator` on a part with `ModuleSystemHeatRadiator` | its scalar, in three levels: ThermalAnimationHot / Medium / Cold | the radiator's emissive materials, on the ramp stock heat animations use |
+| `ModuleSystemHeatColorAnimator` on a part with `ModuleSystemHeatRadiator` | its scalar, in three levels: ThermalAnimationHot / Medium / Cold | the radiator's emissive materials, white with the mod's rising alpha |
 | `ModuleDeployableEngine` | nothing | clip `ShroudOpen` opens on the recorded ignition, closes on the shutdown |
 | `ModuleMultiStateEngine` | nothing | clip `OpenJet` / `ReverseThrust` moves when the other engine mode starts |
-| `WBIPropSpinner` | nothing | the rotor turns while the engine runs; blurred disc from 30% recorded power |
+| `WBIPropSpinner` | nothing | rotor and disc turn while the engine runs; the disc replaces the blades from 30% recorded power |
+| `ModuleAdjustableLeg` | nothing | each leg stands at its saved `LegExtension` |
 
 Recording. Both recorders cache the table's modules where they cache engines (`ModPartModulePoll.Cache`) and poll them each physics frame; a vessel without one has no cache and pays one null check, so stock recordings are unchanged. A state between the two ends (EXTENDING, BROKEN) writes nothing. The first module of a family on a part owns it, and only when no stock module of the family is on the part. A habitat's own state replaces a `ModuleAnimateGeneric` on the same part. A module without the expected field logs `Mod part module <name> on '<part>' ... has no <field>` once (Warn, rate-limited) and is not recorded.
 
@@ -201,9 +208,17 @@ SystemHeat and stock radiators. SystemHeat renames `ModuleActiveRadiator` on sto
 
 Adding a module: a mod part that deploys on its own module is one Deploy row in `ModPartModuleTable.Rows` (module name, state field, the state texts when they are not True / False, clip field or clip name, which end is deployed). The recorders, seeds and ghost builder need no change.
 
-Known gaps. Adjustable base legs (`ModuleAdjustableLeg`) replay at the part's default length: how `LegExtension` and `ExtenderMin` / `ExtenderMax` place the leg is not known, and the foot follows the terrain. Values that change continuously are not recorded: storage fill colours, capacitor charge, the hologram, RCS nozzle glow (`ModuleRCSEmissive`), gimbal actuators (`ModuleAdvancedLookAtConstraint`), the old reactor glow, the small lights of heat sinks and exchangers, fuel lights painted by SystemHeat, and lights linked to another module (`ModuleScalarLinkedLight`). A broken curved panel keeps its last pose. The cabin light is plain white. A propeller's spin axis is taken from the thin side of its blurred disc (a disc of another shape logs a line and the rotor stands), it starts and stops at once, and a hovering rotor under 30% is not blurred. A centrifuge part not in the list of six deploys and does not turn. Ghosts drawn in the Space Center scene deploy and glow and do not turn, like running drills.
+Propellers. `WBIPropSpinner` turns `rotorTransformName` about `rotorRotationAxis` (default 0,0,1, the rotor's own frame) at `rotorRPM` * 60 degrees per second. `mirrorRotation` and `reverseThrust` are saved per part and each turn it round. `standardBladesName` is a comma list (propfan and turboprop name eight blades each). The disc shows from `minThrustRotorBlur` percent of maximum thrust, 30 on every Near Future part, and turns itself at `blurredRotorRPM` * 60. Parsek's 30% reads the recorded throttle, so the switch can come slightly earlier or later than live.
 
-**Status:** xUnit-proven (`ModPartModuleTests`, both recorders over stand-in modules). In-game cells `ModPartModules` (6, FLIGHT, each skips without its mod) are written. Not flown: the `modded-parts` install carries these mods and lane PP-23 runs the cells. To check in the first flight: that the colour animator's scalar is its 0 to 1 glow, and that the deploy clips run at speed 1.
+Adjustable legs (`ModuleAdjustableLeg`, the ten `sspx-adjusting-base` parts). Only `LegExtension` (0 to 100) is saved, and the saved modules match the prefab's by order. The extender's local position is the base transform's minus Z times (`ExtenderMax` - `ExtenderMin`) * `LegExtension` / 100 + `ExtenderMin`, in the frame of their shared parent; mesh and foot are its children. At 0 the leg stands up to 6 cm from the model's own pose. `sspx-adjusting-base-25-1` names four legs and its model has two.
+
+SystemHeat glow. The animator's scalar is its 0 to 1 glow: (loop temperature - 650) / (`maxTempAnimation` - 650) while the radiator cools, at most 0.1 per second, never saved. Medium and Hot fall at 950 K and 1250 K on Heat Control's radiators (1030 K and 1410 K on microchannel). The stock radiators' value runs backwards (`maxTempAnimation` 500 is below 650), but their models have no emissive material, so nothing glows live or on the ghost. The mod ramps only the alpha of a white emissive colour, and so does the ghost.
+
+Engine modes. `ModuleMultiStateEngine` (`nfa-turbofan-25-2`, `nfa-multimodal-25-1`) stands at time 0 in stock `MultiModeEngine`'s primary mode and at time 1 in the secondary, following the selected mode even with the engine off. The ghost moves on the next ignition of that mode's engine.
+
+Known gaps. A leg moved during the recording keeps the length it started with, and its foot's tilt is not saved. A part with two animation modules replays only the first (todo SECOND-ANIMATION-OF-A-PART): the second door of `sspx-core-5-1`, the extension of the `sspx-extendable-tube` pair. Values that change continuously are not recorded: storage fill colours, capacitor charge, the hologram, RCS nozzle glow (`ModuleRCSEmissive`), gimbal actuators (`ModuleAdvancedLookAtConstraint`), the old reactor glow, the small lights of heat sinks and exchangers, fuel lights painted by SystemHeat, and lights linked to another module (`ModuleScalarLinkedLight`). A broken curved panel keeps its last pose. The cabin light is plain white. A propeller starts and stops at once, and a hovering rotor under 30% is not blurred. A centrifuge part not in the list of six deploys and does not turn. Ghosts drawn in the Space Center scene deploy and glow and do not turn, like running drills.
+
+**Status:** xUnit-proven (`ModPartModuleTests`, both recorders over stand-in modules). In-game cells `ModPartModules` (6, FLIGHT, each skips without its mod) are written. Not flown: the `modded-parts` install carries these mods and lane PP-23 runs the cells. First flight 2026-12-22 (PP-23, 110 cases): the deploy clips, centrifuges, cabin lights and domes match the real parts; it found the untextured B9 skins, the leg lengths and the second animations. To check: that the deploy clips run at speed 1.
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
@@ -288,7 +303,7 @@ below was moved here from `.claude/CLAUDE.md` on 2026-09-01; it is the authority
 - Lamp patterns: `ModuleRestockEnhancedLight.cookiePath` is applied to the Lights the part's
   ModuleLight drives, as its `OnStart` does. Read by module and field name, no compile-time reference.
 
-## B9PartSwitch subtypes on ghosts (Utility Weight, PicoPort)
+## B9PartSwitch subtypes on ghosts (Station Parts Expansion Redux, Utility Weight, PicoPort)
 
 The ghost builder clones a part's prefab, which B9PartSwitch never switches (its `OnLoadPrefab`
 only validates; subtypes are applied in `OnStart`; decompiled B9PartSwitch 2.21.0.4). So the
@@ -297,10 +312,14 @@ ghost applies each `ModuleB9PartSwitch` module's shown subtype itself (`Ghost/Gh
 value: the first subtype with the highest `defaultSubtypePriority`), its `TRANSFORM` offsets
 (position added, rotation multiplied in, scale multiplied per axis) and the `transform` enable
 lists (a transform is shown when, for every B9 module, the shown subtype lists it or no other
-subtype does). B9 reads no compile-time reference: everything comes from the part config and the
-snapshot. Not modelled: `TEXTURE`, `MATERIAL` and `MODULE` subtype rules (a subtype carrying any
-is flagged `skin-not-modelled:b9` by the parity sweep), and B9's tank / resource switching, which
-changes nothing visible.
+subtype does). Its `TEXTURE` nodes and its `MATERIAL` nodes' `FLOAT` and `TEXTURE` go on the first
+material of the renderers they pick (`transform` = on the transform, `baseTransform` = on and below
+it, neither = the whole model); `currentTexture` is compared with the prefab's texture, and a property
+belongs to the first module that changes it. Station Parts' default surface (Insulated) and its white,
+metal and foil surfaces are such textures. B9 reads no compile-time reference: everything comes from
+the part config and the snapshot. Not modelled: `MODULE` rules and a `MATERIAL`'s `COLOR` (no mod of
+the harness installs uses one on a part; a subtype carrying either is flagged `skin-not-modelled:b9`
+by the parity sweep), and B9's tank / resource switching, which changes nothing visible.
 
 - **Utility Weight 2.0.0** (`UtilityWeight.OsmiumTank`): a probe-cored mass dummy with two NO_FLOW,
   non-transferable resources (`Tons`, `Kilograms`) setting its mass, and, with B9 installed, mass,

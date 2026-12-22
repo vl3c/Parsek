@@ -101,12 +101,29 @@ namespace Parsek.InGameTests
             foreach (Renderer r in state.ghost.GetComponentsInChildren<Renderer>(false))
             {
                 if (!(r is MeshRenderer) && !(r is SkinnedMeshRenderer)) continue;
-                if (all == null) all = r.bounds;
+                Bounds drawn = r is SkinnedMeshRenderer skinned ? SkinnedBounds(skinned) : r.bounds;
+                if (all == null) all = drawn;
                 Bounds b = all.Value;
-                b.Encapsulate(r.bounds);
+                b.Encapsulate(drawn);
                 all = b;
             }
             return all.HasValue ? all.Value.size.magnitude : 0f;
+        }
+
+        /// <summary>The bounds of the mesh as its bones pose it now; the renderer's own bounds are the
+        /// bind pose's and do not grow with a scaled bone.</summary>
+        private static Bounds SkinnedBounds(SkinnedMeshRenderer skinned)
+        {
+            var baked = new Mesh();
+            skinned.BakeMesh(baked);
+            // The baked mesh carries the transform's scale already.
+            Matrix4x4 toWorld = Matrix4x4.TRS(skinned.transform.position, skinned.transform.rotation, Vector3.one);
+            Vector3[] vertices = baked.vertices;
+            Bounds bounds = vertices.Length > 0
+                ? new Bounds(toWorld.MultiplyPoint3x4(vertices[0]), Vector3.zero) : skinned.bounds;
+            for (int i = 1; i < vertices.Length; i++) bounds.Encapsulate(toWorld.MultiplyPoint3x4(vertices[i]));
+            UnityEngine.Object.Destroy(baked);
+            return bounds;
         }
 
         private static void Play(Recording rec, GhostPlaybackState state, double ut)
@@ -244,6 +261,17 @@ namespace Parsek.InGameTests
                 foreach (Transform blade in spins[0].standardBlades)
                     InGameAssert.IsFalse(blade.gameObject.activeSelf, "fast: " + blade.name + " hides");
             });
+
+            float plain = PropRate(Fixture(prefab, t0, (ModPartModuleTable.PropSpinnerModuleName, "mirrorRotation", "False")));
+            float mirrored = PropRate(Fixture(prefab, t0, (ModPartModuleTable.PropSpinnerModuleName, "mirrorRotation", "True")));
+            InGameAssert.IsTrue(plain != 0f && mirrored == -plain, "a mirrored propeller turns the other way");
+        }
+
+        private static float PropRate(Recording rec)
+        {
+            float rate = 0f;
+            WithGhost(rec, state => rate = state.synthesizedMotionInfos.modSpins[0].bodies[0].degreesPerSecond);
+            return rate;
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,

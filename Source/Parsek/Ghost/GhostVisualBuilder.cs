@@ -1343,6 +1343,7 @@ namespace Parsek
                 added = true;
 
             ApplyB9TransformModifiers(b9Selections, modelRoot, cloneMap, partName, persistentId);
+            ApplyB9MaterialRules(b9Selections, modelRoot, cloneMap, partName, persistentId);
 
             LogPartCloneSummary(meshCount, skinnedCloned, partName, persistentId,
                 nullMeshSkipped, damagedSkipped, depthMaskSkipped);
