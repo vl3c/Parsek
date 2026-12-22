@@ -181,9 +181,9 @@ namespace Parsek.Tests
         [Fact]
         public void Prefix_RefusesTheDroneWithNoChange()
         {
-            string src = File.ReadAllText(Path.Combine(Path.GetFullPath(Path.Combine(
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek")),
-                "Patches", "GhostOrbitDominantBodyPatch.cs"));
+                "Patches", "GhostOrbitDominantBodyPatch.cs")));
             int prefix = src.IndexOf("static bool Prefix(", StringComparison.Ordinal);
             int stock = src.IndexOf("if (route == DominantBodyCheckRoute.RunStock)", prefix, StringComparison.Ordinal);
             int noChange = src.IndexOf("__result = false;", stock, StringComparison.Ordinal);
@@ -379,7 +379,7 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek"));
-            return File.ReadAllText(Path.Combine(root, rel));
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, rel)));
         }
 
         // catches: the step-3 "ghost left the ship's body" end coming back, or the hop

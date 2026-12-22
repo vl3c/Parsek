@@ -1,7 +1,9 @@
 # Plan: which popular part mods to support next (todo PART-MOD-SUPPORT-PRIORITY)
 
 Status: PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later").
-Rank 3 (RealChute) built 2026-12-20 on request; the rest not built. The ranking below is the owner's order of 2026-12-16 (13:46Z to 13:56Z);
+RESUMED by the owner 2026-12-21 for ranks 1, 4 (DMagic) and 5. Rank 3 (RealChute) built
+2026-12-20; ranks 1 and 5 built 2026-12-22 with the test install of section 6 (`modded-parts`) and its
+parity lanes, and DMagic of rank 4 the same day, none flown; the rest not built. The ranking below is the owner's order of 2026-12-16 (13:46Z to 13:56Z);
 the per-mod gaps are read from Parsek's code and notes plus the mods' public pages, and are
 not yet checked in the mods' source or in game. Working copy of the same list:
 https://claude.ai/artifact/CzNgq5CMoBiUfzQ3iweqVF
@@ -30,7 +32,8 @@ any resource by name, so Community Resource Pack resources need nothing.
 What a mod's own code changes after the part loads is not in the loaded model, so it replays as
 the default. Four kinds of gap:
 
-- Looks: size, shape or colour set at runtime (TweakScale, procedural parts, texture switchers).
+- Looks: size, shape or colour set at runtime (procedural parts, texture switchers; TweakScale
+  sizes are read, rank 1).
 - Motion: a mod's own deploy, spin or servo module (DMagic experiments, station centrifuges,
   Infernal Robotics, RealChute canopies).
 - Effects: engine plumes from Waterfall or SmokeScreen. On a Waterfall install a replayed engine
@@ -40,9 +43,11 @@ the default. Four kinds of gap:
   to the rewind point, and links between vessels that are not docking ports.
 
 Already supported and tested: B9PartSwitch, ReStock and ReStock+, Waterfall with Stock
-Waterfall Effects, Utility Weight, PicoPort, PersistentRotation, Community Tech Tree. Handled in
+Waterfall Effects, Utility Weight, PicoPort, PersistentRotation, Community Tech Tree, TweakScale
+Rescaled, Station Parts Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital
+Science. Handled in
 code but not flown: RealChute landings of abandoned stages and RealChute canopies on replays
-(rank 3, built 2026-12-20), StageRecovery, Firefly.
+(rank 3, built 2026-12-20), the classic TweakScale, StageRecovery, Firefly.
 
 ## 3. The ranked list
 
@@ -50,11 +55,11 @@ Downloads are CKAN lifetime totals (section 6).
 
 | Rank | Mod or family | CKAN downloads | What a player sees wrong today | Work |
 | --- | --- | --- | --- | --- |
-| 1 | TweakScale (classic and Rescaled) | 1.53M + 1.09M | Replays draw every resized part at its default size | Small |
+| 1 | TweakScale (classic and Rescaled) | 1.53M + 1.09M | Built 2026-12-22 (size on replays, plumes per version); Rescaled flown green, the classic version not flown | Small |
 | 2 | KAS | 0.61M | Risk to check: a winch or pipe link may read as a dock, or be missed | Small to check; large if links read as docks |
 | 3 | RealChute | 0.99M | Built 2026-12-20 (canopies replay per canopy, case size, VAB looks); not flown | Small |
-| 4 | DMagic Orbital Science, Station Science | 0.76M / 0.19M + 0.14M | Deploy animations not replayed; science pay path unchecked | Small to medium |
-| 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | Mostly fine; to measure: station centrifuges that never spin or inflate, reactor and engine glow | Medium, measure first |
+| 4 | DMagic Orbital Science, Station Science | 0.76M / 0.19M + 0.14M | DMagic built and flown green 2026-12-22; Station Science deploys not replayed, its science pay path unchecked | Small to medium |
+| 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | Built 2026-12-22 (habitats, centrifuges, curved panels, radiator glow, engine shrouds, propellers, reactor panels, cabin light) and flown green; gaps in the compatibility notes | Medium |
 | 6 | Spaceplane and rocket part packs (Mk2 and Mk3 Expansion, OPT, AirplanePlus, Mk IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra) | 0.23M to 0.51M each | Probably fine: stock modules plus B9 and Waterfall; to measure | Small, measure only |
 | 7 | Kerbal Planetary Base Systems | 0.95M | Base modules replay folded or as the wrong variant; matters for supply route depots | Medium |
 | 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | A replayed engine shows its original particle plume, not the Waterfall plume the real engine shows | Large; covers every Waterfall user |
@@ -65,12 +70,11 @@ Downloads are CKAN lifetime totals (section 6).
 
 ## 4. What each one needs
 
-1. TweakScale. The player's chosen scale is saved on the part, so the replay can scale the
-   part model from the recording, the way ghosts already apply B9 shape offsets
-   (`Ghost/GhostB9Subtypes.cs`). Both forks are in use, so read both. The part parity sweep
-   lists `TweakScale` in `PartParityCaseAuthoring.InertModules` (no visual effect); that tag
-   goes when this is built. Then pin it on the modded test install and photograph scaled parts
-   beside their replays.
+1. TweakScale. Built 2026-12-22 (todo TWEAKSCALE-SUPPORT), flown green. The replay reads the
+   size both versions save on the part and scales the part model by it
+   (`Ghost/GhostPartScale.cs`; rules and assumptions in `docs/dev/mod-compatibility-notes.md`,
+   "TweakScale - resized parts"). Lane PP-18 photographs resized parts beside their replays on
+   the `modded-parts` install (green 2026-12-22); the other version needs its own install.
 2. KAS. One test flight first: whether a KAS winch or pipe link fires KSP's docking events
    (`onPartCouple`), which Parsek would read as a dock. If it does, the fix runs through
    docking, undocking and supply route logic.
@@ -82,7 +86,10 @@ Downloads are CKAN lifetime totals (section 6).
 4. DMagic and Station Science. Their experiments deploy through their own modules
    (`DMModuleScienceAnimate` derives from the stock science experiment, not from
    `ModuleAnimateGeneric`), so replays never unfold them. Science paid through KSP's normal
-   path should already reach the timeline; a unit test per mod confirms it.
+   path should already reach the timeline; a unit test per mod confirms it. DMagic built
+   2026-12-22 (todo DMAGIC-SCIENCE-REPLAY): its modules are rows of `ModPartModuleTable`; its
+   asteroid science correction is booked but owned by no flight (todo
+   DMAGIC-ASTEROID-CORRECTION-UNTAGGED). Station Science is not started.
 5. Near Future family. The largest pack (Solar, Electrical, Propulsion, Spacecraft,
    Construction, Launch Vehicles, Aeronautics, Exploration) is mostly stock modules plus B9 and
    Waterfall, so most of it should already replay. Pin it, run the existing part parity sweeps,
@@ -90,7 +97,10 @@ Downloads are CKAN lifetime totals (section 6).
    inflatable habitats (`ModuleDeployableCentrifuge`, `ModuleDeployableHabitat`) and reactor
    glow. SystemHeat keeps its state inside the parts and runs only on the flown ship, so it does
    not overlap Parsek; its own glow module is the one likely visual gap. Supply routes carrying
-   xenon, lithium, liquid hydrogen or uranium need only a check.
+   xenon, lithium, liquid hydrogen or uranium need only a check. Built 2026-12-22 (todo
+   MOD-PART-MODULE-REPLAY): the packs' own moving modules record and replay through one table,
+   `ModPartModuleTable`; a deploying part module of another mod is one more row there. The
+   measuring sweep on a test install is still owed.
 6. Part packs. Pin a few on a test install and run the parity sweep. Expect little to fix
    beyond what ranks 5 and 11 cover.
 7. Kerbal Planetary Base Systems. Inflatable and folding modules and model switches use their

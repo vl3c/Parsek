@@ -671,7 +671,10 @@ section records only how it hangs off the station lock.
   design 7.10.1),
   so it runs once per cycle on the pass that meets the station, not once per wrapped rev.
   Every lane or tool that predicts a looped dock instant adds `d * T_park` for a plan instant
-  at or after the wrapped rev's start.
+  at or after the wrapped rev's start. A route between two orbiting stations flies extra laps
+  the same way (rung 2 of its station ladder, `parsek-logistics-supply-routes-design.md` 7.2):
+  each launch carries its own lap count, so the span end and the dock move by `laps * lap` for
+  that run alone.
 - **Rebuilds keep the approach.** `SetLoopUnits` with a new unit set keeps each carrier's
   stretch runtime when the new set's plan for that carrier draws the same approach
   (`LoopStationApproachPlan.IsSameApproach`), and drops the rest; a kept runtime whose cycle

@@ -52,6 +52,7 @@ namespace Parsek.Tests
             var hits = new List<string>();
             foreach (string path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
             {
+                if (!SourceScanText.HoldsAny(SourceTextCache.ReadAllText(path), "OrbitRendererBase.DrawIcons.")) continue;
                 string[] lines = SourceTextCache.ReadAllLines(path);
                 for (int i = 0; i < lines.Length; i++)
                 {

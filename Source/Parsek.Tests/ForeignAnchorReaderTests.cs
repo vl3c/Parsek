@@ -352,7 +352,7 @@ namespace Parsek.Tests
             const string undockedShipId = "4af6cfd725d646ccbac9ef2f7749667e";
             const string stationPieceId = "37d0dc074351408ba0374230793abb1c";
             string dir = BdockFixtureDir();
-            if (dir == null) { output.WriteLine("SKIP: bdock-recorded fixture not found"); return; }
+            Assert.True(dir != null, "the committed bdock-recorded fixture is missing");
 
             var model = Parsek.Tests.Analyzer.SaveDirectoryLoader.Load(dir, _ => null);
             Recording chaser = model.Recordings.FirstOrDefault(r => r?.RecordingId == chaserId);

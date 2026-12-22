@@ -215,7 +215,6 @@ namespace Parsek.Tests
         public void KerbinCalendar_6hDays_426dYears()
         {
             Assert.Equal(21600, ParsekTimeFormat.SecsPerDay);
-            Assert.Equal(426, ParsekTimeFormat.DaysPerYear);
             Assert.Equal(9201600, ParsekTimeFormat.SecsPerYear);
         }
 
@@ -224,7 +223,6 @@ namespace Parsek.Tests
         {
             ParsekTimeFormat.KerbinTimeOverrideForTesting = false;
             Assert.Equal(86400, ParsekTimeFormat.SecsPerDay);
-            Assert.Equal(365, ParsekTimeFormat.DaysPerYear);
             Assert.Equal(31536000, ParsekTimeFormat.SecsPerYear);
         }
     }

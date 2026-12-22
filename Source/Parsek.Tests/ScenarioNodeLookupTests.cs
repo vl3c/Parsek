@@ -182,7 +182,7 @@ namespace Parsek.Tests
             new RouteEvent { Type = RouteEventType.RouteDispatched, UT = 3000.0, RouteId = "r" }
                 .SerializeInto(withLog.AddNode(RouteEventLog.NodeName));
 
-            List<RouteEvent> read = RouteLoadReconcile.ReadSavedEventsFromScenarios(
+            IReadOnlyList<RouteEvent> read = RouteLoadReconcile.ReadSavedEventsFromScenarios(
                 new List<ProtoScenarioModule> { Proto(withoutLog), Proto(withLog) });
             Assert.NotNull(read);
             Assert.Empty(read);

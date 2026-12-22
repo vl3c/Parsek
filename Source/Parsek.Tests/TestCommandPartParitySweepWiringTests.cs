@@ -116,7 +116,7 @@ namespace Parsek.Tests
             string path = Path.Combine(root, "Source", "Parsek", "TestCommands",
                 "ParsekTestCommandAddon.PartParitySweep.cs");
             Assert.True(File.Exists(path), path);
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         [Fact]

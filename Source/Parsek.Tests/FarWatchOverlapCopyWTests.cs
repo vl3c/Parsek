@@ -147,7 +147,7 @@ namespace Parsek.Tests
         public void CycleToNextWatchable_RunsTheStepAfterTheMissionStepBeforeTheList()
         {
             string root = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "..", "..", "..", ".."));
-            string src = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers", "WatchModeController.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers", "WatchModeController.cs")));
             int body = src.IndexOf("internal void CycleToNextWatchable()", System.StringComparison.Ordinal);
             Assert.True(body >= 0);
             int mission = src.IndexOf("TryCycleToNewerMissionCopyInFarWatch()", body, System.StringComparison.Ordinal);
@@ -166,13 +166,13 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "..", "..", "..", ".."));
             string dir = Path.Combine(root, "Source", "Parsek", "Controllers");
-            string gaps = File.ReadAllText(Path.Combine(dir, "FarWatchController.Gaps.cs"));
+            string gaps = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(dir, "FarWatchController.Gaps.cs")));
             int rekey = gaps.IndexOf("follow re-keyed to another loop copy", System.StringComparison.Ordinal);
             int arm = gaps.IndexOf("loopCopyRekeyWritePending = true;", System.StringComparison.Ordinal);
             int close = gaps.IndexOf("if (cycle != FarWatchGapDecisions.HoldCycle)", System.StringComparison.Ordinal);
             Assert.True(rekey >= 0 && arm > rekey && close > arm, $"rekey={rekey} arm={arm} close={close}");
 
-            string main = File.ReadAllText(Path.Combine(dir, "FarWatchController.cs"));
+            string main = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(dir, "FarWatchController.cs")));
             int write = main.IndexOf("drone first follow write at the ghost jumpM=", System.StringComparison.Ordinal);
             int open = main.IndexOf("if (loopCopyRekeyWritePending)", write, System.StringComparison.Ordinal);
             int call = main.IndexOf("OpenRekeySampleWindow(index);", write, System.StringComparison.Ordinal);

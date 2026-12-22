@@ -39,6 +39,10 @@ namespace Parsek
                 case PartEventType.EvaJetpackThrustStopped:
                 case PartEventType.EvaRagdollStarted:
                 case PartEventType.EvaRagdollEnded:
+                // A mod part's own spin or clip moves transforms the ghost already has.
+                case PartEventType.ModuleSpinStarted:
+                case PartEventType.ModuleSpinStopped:
+                case PartEventType.ModuleClipPlayed:
                 // A science run is a Log entry; nothing on the ghost changes.
                 case PartEventType.ScienceExperimentRun:
                     return false;

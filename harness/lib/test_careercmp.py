@@ -367,8 +367,10 @@ class CompareCareersTests(unittest.TestCase):
     def test_report_lines_are_ascii(self):
         cand = [_kerbal("Jebediah Kerman", career_flight=0)]
         cmp = _cmp(cand_kwargs={"kerbals": cand, "progress": "", "funds": 1.0})
-        for line in careercmp.format_comparison(cmp):
-            line.encode("ascii")
+        lines = careercmp.format_comparison(cmp)
+        self.assertTrue(lines)
+        for line in lines:
+            self.assertTrue(line.isascii(), line)
 
 
 def _block(**over):

@@ -57,6 +57,10 @@ namespace Parsek.TestCommands
         internal const string TagHidden = "hidden";
         internal const string TagContextDependent = "context-dependent";
         internal const string TagB9PartSwitch = "b9partswitch";
+
+        /// <summary>The part can be resized (<see cref="GhostPartScaleFields.ModuleName"/>); its
+        /// scaled looks are the <c>skins=scaled</c> cases.</summary>
+        internal const string TagPartScale = "part-scale";
         internal const string TagRestockModulePrefix = "restock-module:";
         internal const string TagTextureSwitchPrefix = "texture-switch:";
         internal const string TagFxModulePrefix = "fx-module:";
@@ -81,7 +85,7 @@ namespace Parsek.TestCommands
         internal static readonly string[] InertModules =
         {
             "MechJebCore", "MechJebAR202", "ModuleKrpc", "KRPCPartModule", "ModuleScienceAlert",
-            "TweakScale", "ModuleKerbalEngineer", "FlightEngineerModule", "EngineerChipFlight",
+            "ModuleKerbalEngineer", "FlightEngineerModule", "EngineerChipFlight",
             "ModuleB9AssignUiGroups",
         };
 
@@ -219,6 +223,7 @@ namespace Parsek.TestCommands
             if (string.IsNullOrEmpty(module)) return null;
             if (module.StartsWith(RestockModulePrefix, StringComparison.Ordinal)) return TagRestockModulePrefix + module;
             if (module == B9ModuleName) return TagB9PartSwitch;
+            if (module == GhostPartScaleFields.ModuleName) return TagPartScale;
             if (Array.IndexOf(TextureSwitchModules, module) >= 0) return TagTextureSwitchPrefix + module;
             if (Array.IndexOf(FxModules, module) >= 0) return TagFxModulePrefix + module;
             if (isStock || Array.IndexOf(InertModules, module) >= 0) return null;
@@ -319,6 +324,8 @@ namespace Parsek.TestCommands
                 e.BaseVariant = prefab.baseVariant.Name;
             e.B9Modules = PartParitySkinRules.B9Modules(info.partConfig);
             e.SkinOptions = PartParitySkinRules.EnumerateSkinOptions(info.partConfig, e.BaseVariant);
+            e.SkinOptions.AddRange(PartParitySkinRules.EnumerateScaleOptions(
+                info.partConfig, e.SkinOptions.Count + 1));
             e.SizeMeters = PrefabSizeMeters(prefab);
             return e;
         }
@@ -357,14 +364,15 @@ namespace Parsek.TestCommands
         /// <summary>The one-part vessel node of a case: every prefab module in prefab order,
         /// the variant written in both keys KSP reads and a B9 option's subtype into its
         /// module's MODULE node (design 3.2), on a placeholder orbit (the co-orbital spawn
-        /// replaces it). <paramref name="b9Authored"/> is false when a B9 option found no MODULE
-        /// node to write into (the skin proof then reads it as not applied).</summary>
+        /// replaces it). <paramref name="optionAuthored"/> is false when a B9 or scale option found no
+        /// MODULE node to write into (the skin proof then reads it as not applied).</summary>
         internal static ConfigNode AuthorVesselNode(AvailablePart info, string variantName, PartParitySkinOption skin,
-            string caseId, Vessel anchor, out bool b9Authored)
+            string caseId, Vessel anchor, out bool optionAuthored)
         {
             uint flightId = GhostCoOrbitalRig.UniqueFlightIds(1)[0];
             ConfigNode part = GhostCoOrbitalRig.AuthorPartNode(info, flightId, 0, Vector3.zero, null, variantName, null);
-            b9Authored = PartParitySkinRules.AuthorB9Subtype(part, skin);
+            optionAuthored = PartParitySkinRules.AuthorB9Subtype(part, skin)
+                || AuthorScale(part, info.partPrefab, skin, caseId);
             List<string> pose = AuthorStowedPose(part, info.partPrefab, -1);
             if (pose.Count > 0)
                 ParsekLog.Verbose(PartParitySweepRunner.Tag, $"case {caseId}: authored stowed pose {string.Join("; ", pose.ToArray())}");
@@ -373,6 +381,29 @@ namespace Parsek.TestCommands
                 src.argumentOfPeriapsis, src.meanAnomalyAtEpoch, src.epoch, src.referenceBody);
             return ProtoVessel.CreateVesselNode(
                 PartParityCaseRules.VesselName(caseId), VesselType.Probe, placeholder, 0, new[] { part });
+        }
+
+        /// <summary>
+        /// <see cref="PartParitySkinRules.AuthorScale"/> with what the prefab's own resize module says:
+        /// which mod is installed (only Rescaled's module has
+        /// <see cref="GhostPartScaleFields.FactorKey"/>) and the part's default size. False, and nothing
+        /// written, for any other option.
+        /// </summary>
+        internal static bool AuthorScale(ConfigNode partNode, Part prefab, PartParitySkinOption option, string caseId)
+        {
+            if (option == null || !option.IsScale || prefab == null || prefab.Modules == null) return false;
+            PartModule resize = null;
+            foreach (PartModule m in prefab.Modules)
+                if (resize == null && m != null && m.moduleName == GhostPartScaleFields.ModuleName) resize = m;
+            if (resize == null) return false;
+            GhostPartScaleFork fork = resize.Fields[GhostPartScaleFields.FactorKey] != null
+                ? GhostPartScaleFork.Rescaled : GhostPartScaleFork.Lisias;
+            object size = resize.Fields[GhostPartScaleFields.DefaultSizeKey]?.GetValue(resize);
+            double defaultSize = size is float || size is double ? Convert.ToDouble(size, Ic) : 0.0;
+            bool written = PartParitySkinRules.AuthorScale(partNode, option, fork, defaultSize);
+            ParsekLog.Verbose(PartParitySweepRunner.Tag, $"case {caseId}: authored size factor={option.Value} by={fork} " +
+                $"defaultSize={defaultSize.ToString("0.###", Ic)} written={(written ? "true" : "false")}");
+            return written;
         }
 
         /// <summary>
@@ -442,6 +473,11 @@ namespace Parsek.TestCommands
                 member = "ModulePartVariants.SelectedVariant";
                 return LiveVariantName(part);
             }
+            if (proof.Module == GhostPartScaleFields.ModuleName)
+            {
+                member = "model.localScale over the prefab's";
+                return LiveModelScale(part);
+            }
             member = "no-module";
             if (proof.Module != PartParityCaseRules.B9ModuleName) return null;
             foreach (PartModule m in part.Modules)
@@ -452,6 +488,20 @@ namespace Parsek.TestCommands
                 return PartParitySkinRules.ReadB9Subtype(m, out member);
             }
             return null;
+        }
+
+        /// <summary>
+        /// The live part's size over its prefab's, measured on the model child the ghost builder
+        /// scales, so it proves the resize itself and not the module's own fields. Absolute: a
+        /// mirrored part has a negative axis. Null when a model child is missing or flat.
+        /// </summary>
+        private static string LiveModelScale(Part part)
+        {
+            Transform live = part.transform.Find("model");
+            Part prefab = part.partInfo != null ? part.partInfo.partPrefab : null;
+            Transform source = prefab != null ? prefab.transform.Find("model") : null;
+            if (live == null || source == null || source.localScale.x == 0f) return null;
+            return PartParitySkinRules.FormatScale(Math.Abs(live.localScale.x / source.localScale.x));
         }
 
         /// <summary>Formats a size for a log line, metres.</summary>

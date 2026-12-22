@@ -133,7 +133,7 @@ namespace Parsek.Tests
             string path = Path.Combine(
                 root, "Source", "Parsek", relPath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(path), "Source file not found at " + path);
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
     }
 
@@ -344,7 +344,7 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string src = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "InGameTests", "InGameTestRunner.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "InGameTests", "InGameTestRunner.cs")));
             int call = src.IndexOf("EndForTestRunnerReset(reason)", StringComparison.Ordinal);
             Assert.True(call >= 0, "the runner no longer ends the far watch through EndForTestRunnerReset");
             int guard = src.IndexOf("if (ended)", call, StringComparison.Ordinal);

@@ -675,7 +675,7 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", "Parsek"));
             // RecordingsTableUI is a partial class: this whole-file scan reads every file
             // of the class (RecordingsTableUISourceFiles).
-            string uiSrc = RecordingsTableUISourceFiles.ReadAll(System.IO.Path.Combine(srcRoot, "UI"));
+            string uiSrc = SourceScanText.StripCSharpComments(RecordingsTableUISourceFiles.ReadAll(System.IO.Path.Combine(srcRoot, "UI")));
 
             // Per-row guard: the watchKey local must be routed through
             // UpdateWatchButtonTransitionCache, which guards null/empty keys
@@ -706,24 +706,25 @@ namespace Parsek.Tests
             string srcRoot = System.IO.Path.GetFullPath(
                 System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,
                     "..", "..", "..", "..", "Parsek"));
+            // The spans are cut at section comments, then searched with the comments blanked.
             // RecordingsTableUI is a partial class: each anchored span is read from the file
             // that holds its method, the whole-file needles from every file of the class.
-            string uiSrc = RecordingsTableUISourceFiles.ReadAll(System.IO.Path.Combine(srcRoot, "UI"));
-            string rowsSrc = System.IO.File.ReadAllText(
+            string uiSrc = SourceScanText.StripCSharpComments(RecordingsTableUISourceFiles.ReadAll(System.IO.Path.Combine(srcRoot, "UI")));
+            string rowsSrc = SourceTextCache.ReadAllText(
                 System.IO.Path.Combine(srcRoot, "UI", RecordingsTableUISourceFiles.TableRows));
-            string rewindSrc = System.IO.File.ReadAllText(
+            string rewindSrc = SourceTextCache.ReadAllText(
                 System.IO.Path.Combine(srcRoot, "UI", RecordingsTableUISourceFiles.RewindColumns));
 
             int rowStart = rowsSrc.IndexOf("DrawLegacyRewindForwardCell(rec, ri, now, flight);", StringComparison.Ordinal);
             int rowEnd = rowsSrc.IndexOf("// Hide checkbox", rowStart, StringComparison.Ordinal);
-            string rowBlock = rowsSrc.Substring(rowStart, rowEnd - rowStart);
+            string rowBlock = SourceScanText.StripCSharpComments(rowsSrc).Substring(rowStart, rowEnd - rowStart);
 
             Assert.Contains("DrawLegacyRewindForwardCell(rec, ri, now, flight);", rowBlock);
             Assert.Contains("DrawReFlyColumnCell(rec, ri, now);", rowBlock);
 
             int resolverStart = rewindSrc.IndexOf("internal static ReFlyColumnAction ResolveReFlyColumnAction", StringComparison.Ordinal);
             int resolverEnd = rewindSrc.IndexOf("/// <summary>", resolverStart, StringComparison.Ordinal);
-            string resolverBlock = rewindSrc.Substring(resolverStart, resolverEnd - resolverStart);
+            string resolverBlock = SourceScanText.StripCSharpComments(rewindSrc).Substring(resolverStart, resolverEnd - resolverStart);
 
             int rpRoute = resolverBlock.IndexOf("ResolveUnfinishedFlightRewindRoute(", StringComparison.Ordinal);
             int stashRoute = resolverBlock.IndexOf("TryResolveStashableUnfinishedFlightRewindPoint(", StringComparison.Ordinal);
@@ -745,18 +746,19 @@ namespace Parsek.Tests
             string srcRoot = System.IO.Path.GetFullPath(
                 System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,
                     "..", "..", "..", "..", "Parsek"));
+            // The spans are cut at section comments, then searched with the comments blanked.
             // RecordingsTableUI is a partial class: each anchored span is read from the file
             // that holds its method.
-            string rowsSrc = System.IO.File.ReadAllText(
+            string rowsSrc = SourceTextCache.ReadAllText(
                 System.IO.Path.Combine(srcRoot, "UI", RecordingsTableUISourceFiles.TableRows));
-            string rewindSrc = System.IO.File.ReadAllText(
+            string rewindSrc = SourceTextCache.ReadAllText(
                 System.IO.Path.Combine(srcRoot, "UI", RecordingsTableUISourceFiles.RewindColumns));
-            string groupSrc = System.IO.File.ReadAllText(
+            string groupSrc = SourceTextCache.ReadAllText(
                 System.IO.Path.Combine(srcRoot, "UI", RecordingsTableUISourceFiles.GroupTree));
 
             int rowStart = rowsSrc.IndexOf("DrawLegacyRewindForwardCell(rec, ri, now, flight);", StringComparison.Ordinal);
             int rowEnd = rowsSrc.IndexOf("// Hide checkbox", rowStart, StringComparison.Ordinal);
-            string rowBlock = rowsSrc.Substring(rowStart, rowEnd - rowStart);
+            string rowBlock = SourceScanText.StripCSharpComments(rowsSrc).Substring(rowStart, rowEnd - rowStart);
 
             Assert.Contains("DrawLegacyRewindForwardCell(rec, ri, now, flight);", rowBlock);
             Assert.Contains("DrawReFlyColumnCell(rec, ri, now);", rowBlock);
@@ -764,7 +766,7 @@ namespace Parsek.Tests
             // internal (not private): the Missions tab reuses these cells for its vessel rows.
             int helperStart = rewindSrc.IndexOf("internal void DrawLegacyRewindForwardCell", StringComparison.Ordinal);
             int helperEnd = rewindSrc.IndexOf("internal void DrawReFlyColumnCell", helperStart, StringComparison.Ordinal);
-            string helperBlock = rewindSrc.Substring(helperStart, helperEnd - helperStart);
+            string helperBlock = SourceScanText.StripCSharpComments(rewindSrc).Substring(helperStart, helperEnd - helperStart);
 
             Assert.Contains("RewindLauncher.CanFastForward(", helperBlock);
             Assert.Contains("RewindLauncher.CanRewind(", helperBlock);
@@ -779,7 +781,7 @@ namespace Parsek.Tests
 
             int groupStart = groupSrc.IndexOf("// Rewind / Forward button. Forward still targets", StringComparison.Ordinal);
             int groupEnd = groupSrc.IndexOf("// Hide group checkbox", groupStart, StringComparison.Ordinal);
-            string groupBlock = groupSrc.Substring(groupStart, groupEnd - groupStart);
+            string groupBlock = SourceScanText.StripCSharpComments(groupSrc).Substring(groupStart, groupEnd - groupStart);
 
             Assert.Contains("RewindLauncher.CanFastForward(mainRec, out ffReason, isRecording: isRecording)", groupBlock);
             Assert.Contains("FindGroupLegacyRewindRecordingIndex(descendants, committed, now)", groupBlock);
@@ -792,7 +794,7 @@ namespace Parsek.Tests
 
             int blockStart = rowsSrc.IndexOf("// Rewind / Forward button for chain and grouped recording blocks.", StringComparison.Ordinal);
             int blockEnd = rowsSrc.IndexOf("GUILayout.Label(\"\", bodyCellLabel, GUILayout.Width(ColW_ReFly));", blockStart, StringComparison.Ordinal);
-            string blockTemporal = rowsSrc.Substring(blockStart, blockEnd - blockStart);
+            string blockTemporal = SourceScanText.StripCSharpComments(rowsSrc).Substring(blockStart, blockEnd - blockStart);
 
             Assert.Contains("FindAggregateForwardRecordingIndex(members, committed, now)", blockTemporal);
             Assert.Contains("RewindLauncher.CanFastForward(forwardRec, out ffReason, isRecording: isRecording)", blockTemporal);
@@ -883,7 +885,7 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", "Parsek"));
             // RecordingsTableUI is a partial class: this whole-file scan reads every file
             // of the class (RecordingsTableUISourceFiles).
-            string uiSrc = RecordingsTableUISourceFiles.ReadAll(System.IO.Path.Combine(srcRoot, "UI"));
+            string uiSrc = SourceScanText.StripCSharpComments(RecordingsTableUISourceFiles.ReadAll(System.IO.Path.Combine(srcRoot, "UI")));
 
             // Per-row site still uses (flight, ri).
             Assert.Contains("BuildWatchObservabilitySuffix(flight, ri)", uiSrc);
@@ -908,22 +910,23 @@ namespace Parsek.Tests
             string srcRoot = System.IO.Path.GetFullPath(
                 System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,
                     "..", "..", "..", "..", "Parsek"));
+            // The spans are cut at section comments, then searched with the comments blanked.
             // RecordingsTableUI is a partial class: each anchored span is read from the file
             // that holds its method.
-            string rowsSrc = System.IO.File.ReadAllText(
+            string rowsSrc = SourceTextCache.ReadAllText(
                 System.IO.Path.Combine(srcRoot, "UI", RecordingsTableUISourceFiles.TableRows));
-            string groupSrc = System.IO.File.ReadAllText(
+            string groupSrc = SourceTextCache.ReadAllText(
                 System.IO.Path.Combine(srcRoot, "UI", RecordingsTableUISourceFiles.GroupTree));
 
             int rowWatchStart = rowsSrc.IndexOf("// Watch button (flight only)", StringComparison.Ordinal);
             int rowWatchEnd = rowsSrc.IndexOf("// Rewind / Forward button", rowWatchStart, StringComparison.Ordinal);
-            string rowWatchBlock = rowsSrc.Substring(rowWatchStart, rowWatchEnd - rowWatchStart);
+            string rowWatchBlock = SourceScanText.StripCSharpComments(rowsSrc).Substring(rowWatchStart, rowWatchEnd - rowWatchStart);
 
             Assert.Contains("flight.WatchedRecordingIndex == ri", rowWatchBlock);
 
             int groupWatchStart = groupSrc.IndexOf("// Watch button (flight only) — Bug #382", StringComparison.Ordinal);
             int groupWatchEnd = groupSrc.IndexOf("// Rewind / Forward button. Forward still targets", groupWatchStart, StringComparison.Ordinal);
-            string groupWatchShell = groupSrc.Substring(groupWatchStart, groupWatchEnd - groupWatchStart);
+            string groupWatchShell = SourceScanText.StripCSharpComments(groupSrc).Substring(groupWatchStart, groupWatchEnd - groupWatchStart);
             // The rotation step lives in ResolveGroupWatchRotation, which the folder's Watch
             // block dispatches to: read the block and that helper's body as one span.
             Assert.Contains("ResolveGroupWatchRotation(", groupWatchShell);
@@ -933,7 +936,7 @@ namespace Parsek.Tests
             Assert.True(rotationStart >= 0, "ResolveGroupWatchRotation not found");
             int rotationEnd = groupSrc.IndexOf("/// <summary>", rotationStart, StringComparison.Ordinal);
             string groupWatchBlock = groupWatchShell + "\n"
-                + groupSrc.Substring(rotationStart, rotationEnd - rotationStart);
+                + SourceScanText.StripCSharpComments(groupSrc).Substring(rotationStart, rotationEnd - rotationStart);
 
             Assert.Contains("GhostPlaybackLogic.AdvanceGroupWatchCursor", groupWatchBlock);
             Assert.Contains("groupWatchCursorByGroupName", groupWatchBlock);

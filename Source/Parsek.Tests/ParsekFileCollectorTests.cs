@@ -1100,8 +1100,8 @@ namespace Parsek.Tests
         [Fact]
         public void Wiring_OnLoadPassesTheRewatchStateAfterTheReturnEndedIt()
         {
-            string src = ParsekScenarioSourceFiles.ReadText(Path.GetFullPath(Path.Combine(
-                AppContext.BaseDirectory, "..", "..", "..", "..", "Parsek", "ParsekScenario.cs")));
+            string src = SourceScanText.StripCSharpComments(ParsekScenarioSourceFiles.ReadText(Path.GetFullPath(Path.Combine(
+                AppContext.BaseDirectory, "..", "..", "..", "..", "Parsek", "ParsekScenario.cs"))));
             int ended = src.IndexOf("RewatchSession.OnScenarioLoad(", StringComparison.Ordinal);
             int collect = src.IndexOf("rewatchActive: RewatchSession.IsActive", StringComparison.Ordinal);
             Assert.True(ended > 0 && collect > ended, "ended=" + ended + " collect=" + collect);

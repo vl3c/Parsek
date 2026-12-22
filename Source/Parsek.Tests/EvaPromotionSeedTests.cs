@@ -349,9 +349,9 @@ namespace Parsek.Tests
         [Fact]
         public void ResetPartEventTrackingState_EmitsTheSeedsOnTheEvaPromotionBranchOnly()
         {
-            string text = File.ReadAllText(Path.GetFullPath(Path.Combine(
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(
                 System.AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
-                "Source", "Parsek", "Recording", "FlightRecorder.PartEvents.cs"))).Replace("\r\n", "\n");
+                "Source", "Parsek", "Recording", "FlightRecorder.PartEvents.cs")))).Replace("\r\n", "\n");
             int branch = text.IndexOf("if (!emitSeedEvents)\n", System.StringComparison.Ordinal);
             int call = text.IndexOf(
                 "if (v.isEVA)\n                    EmitEvaStateSeedEventsForPromotion(v, activeRec, activeRecId);\n"
