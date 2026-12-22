@@ -2760,8 +2760,8 @@
   },
   "Race": {
    "levels": {
-    "ERROR": 5,
-    "INFO": 13,
+    "ERROR": 6,
+    "INFO": 16,
     "VERBOSE": 3,
     "WARN": 5
    },
@@ -2770,7 +2770,7 @@
     "RaceCore": 2,
     "RaceWorld": 9
    },
-   "sites": 24
+   "sites": 30
   },
   "RaceLooks": {
    "levels": {
@@ -4256,7 +4256,7 @@
  "totals": {
   "forwarders": 75,
   "nonLiteralSites": 235,
-  "sites": 12630,
-  "tags": 360
+  "sites": 12644,
+  "tags": 362
  }
 }
