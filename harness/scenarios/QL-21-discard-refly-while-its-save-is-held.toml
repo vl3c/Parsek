@@ -16,7 +16,7 @@ id = "QL-21-discard-refly-while-its-save-is-held"
 #   2. The same step with the file free: the SAME session is still there to discard, and the
 #      discard lands at the Space Center on the rewind point, the booster still listed.
 #
-# RED ON THE CODE BEFORE THE FIX: step 1 ended the session before it found the file held
+# FLOWN 2026-12-22: green on 752b90320, red on the code before the fix (ab5a25e09): step 1 ended the session before it found the file held
 # (`DiscardReFly: copy-to-root threw`, `End reason=discardReFly ... dispatched=false`) and left
 # the player in flight without it, so step 2 is REJECTED `reflyrevert-no-session` (INVALID; the
 # missing `stopped before any change` line is the reading).
