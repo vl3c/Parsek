@@ -166,9 +166,6 @@ dockTargetName         = "AST Depot"
 dockSpeedMetersPerSec  = 0.5
 dockTimeoutSeconds     = 900
 dockNoProgressSeconds  = 120
-# The magnets close the dock, not the autopilot: in 7 of 11 archived docks it kept pushing the
-# touching ports for 60 to 120 s and spun both ships, up to 7 degrees per second.
-dockMagnetWaitSeconds  = 30
 settleSeconds          = 5
 # The later warp needs the docked pair above the atmosphere. On `2026-12-22_1623` the dock took
 # 457 s, pushed the periapsis from 85 km to 11 km, and both ships broke up in the warp: a

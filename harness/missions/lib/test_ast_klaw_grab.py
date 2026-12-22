@@ -196,7 +196,7 @@ class KlawParamsTests(unittest.TestCase):
              "releaseTimeoutSeconds": 25, "backoffSeconds": 8, "backoffTranslation": 0.2,
              "coastSeconds": 12, "dockTargetName": "AST Depot",
              "dockTimeoutSeconds": 700, "settleSeconds": 6,
-             "minPeriapsisMeters": 70000, "dockMagnetWaitSeconds": 30}
+             "minPeriapsisMeters": 70000}
         p = mlib.klaw_params_from_dict(d)
         self.assertEqual(
             (p.rock_name, p.arm_event, p.release_event, p.start_settle_seconds,
@@ -207,10 +207,10 @@ class KlawParamsTests(unittest.TestCase):
              p.drill_deploy_seconds, p.seam_timeout, p.release, p.release_timeout,
              p.backoff_seconds, p.backoff_translation, p.coast_seconds,
              p.dock_target_name, p.bdock.dock_timeout, p.settle_seconds,
-             p.min_periapsis_meters, p.bdock.dock_magnet_wait),
+             p.min_periapsis_meters),
             ("UnknownComet", "A|B|C", "D|E|F", 1.0, 2.0, 3.0, 44.0, 0.1, 0.1, 0.5, 0.7,
              0.2, 0.3, 0.01, 400.0, 20.0, 3.3, 9.0, 30.0, "RadialDrill", 4.0, 50.0, True,
-             25.0, 8.0, 0.2, 12.0, "AST Depot", 700.0, 6.0, 70000.0, 30.0))
+             25.0, 8.0, 0.2, 12.0, "AST Depot", 700.0, 6.0, 70000.0))
 
 
 class KlawMachineTests(unittest.TestCase):
@@ -568,113 +568,6 @@ class KlawDockTests(unittest.TestCase):
 
     def test_without_the_key_the_orbit_is_not_judged(self):
         self.assertIsNone(self._docked_then(DOCK_PARAMS, periapsis=11000.0).verdict)
-
-    # --- hands off at the magnets (dockMagnetWaitSeconds) ---
-
-    def _at_the_ports(self, wait=30.0):
-        params = replace(DOCK_PARAMS, bdock=replace(DOCK_PARAMS.bdock, dock_magnet_wait=wait))
-        st = self._coasting_done()
-        st = replace(st, params=params, inner=replace(st.inner, params=params.bdock))
-        for ut in (207.0, 208.0):
-            st, _a = mlib.klaw_decide(st, _k(ut, docking_state="Ready", target_set=True,
-                                             target_distance=20.0, monopropellant=50.0))
-        self.assertEqual(st.phase, mlib.BDOCK_DOCK)
-        return st
-
-    @staticmethod
-    def _contact(ut, state="Docking", ap=True, **kw):
-        return _k(ut, docking_state=state, target_set=True, target_distance=0.4,
-                  monopropellant=50.0, mj_docking_enabled=ap,
-                  altitude=100000.0 + ut, **kw)
-
-    def _hands_off(self, st, ut):
-        for i in range(mlib.DEFAULT_DEBOUNCE_K - 1):
-            st, a = mlib.klaw_decide(st, self._contact(ut - 2.0 + i))
-            self.assertEqual(a, [])
-        st, a = mlib.klaw_decide(st, self._contact(ut))
-        self.assertEqual([(x.kind, x.value) for x in a], [
-            (mlib.ACTION_MJ_DISABLE_DOCKING, None), (mlib.ACTION_SET_RCS, 0.0),
-            (mlib.ACTION_SET_SAS, 0.0)])
-        return st
-
-    def test_the_magnets_close_the_dock_with_the_hands_off(self):
-        st = self._hands_off(self._at_the_ports(), 300.0)
-        for ut in range(301, 325):
-            st, a = mlib.klaw_decide(st, self._contact(float(ut), ap=False))
-            self.assertEqual((a, st.phase), ([], mlib.BDOCK_DOCK))
-        st, a = mlib.klaw_decide(st, self._contact(325.0, state="Ready", ap=False))
-        self.assertEqual(a, [])
-        st, a = mlib.klaw_decide(st, self._contact(326.0, state="Docked", ap=False))
-        self.assertEqual(st.phase, mlib.KLAW_SETTLE)
-        self.assertEqual([(x.kind, x.value) for x in a], [
-            (mlib.ACTION_MJ_DISABLE_DOCKING, None), (mlib.ACTION_SET_SAS, None),
-            (mlib.ACTION_SET_TRANSLATION, None)])
-        self.assertEqual(a[2].translation, mlib.ZERO_TRANSLATION)
-
-    def _back_off(self, st, frame):
-        st, a = mlib.klaw_decide(st, frame)
-        self.assertEqual([x.kind for x in a], [
-            mlib.ACTION_SET_SAS, mlib.ACTION_SET_RCS, mlib.ACTION_SET_TRANSLATION])
-        self.assertLess(a[2].translation[1], 0.0)
-        return st
-
-    def test_a_pair_the_magnets_do_not_close_is_held_and_let_go_again_then_given_up(self):
-        st = self._hands_off(self._at_the_ports(), 300.0)
-        ut = 300.0
-        for n in range(1, mlib.BDOCK_DOCK_MAX_MAGNET_TRIES + 1):
-            self.assertEqual(st.inner.dock_magnet_tries, n)
-            st, a = mlib.klaw_decide(st, self._contact(ut + 29.0, ap=False))
-            self.assertEqual(a, [])
-            st, a = mlib.klaw_decide(st, self._contact(ut + 30.0, ap=False))
-            if n == mlib.BDOCK_DOCK_MAX_MAGNET_TRIES:
-                break
-            self.assertEqual([(x.kind, x.value) for x in a], [(mlib.ACTION_SET_SAS, None)])
-            st, a = mlib.klaw_decide(st, self._contact(ut + 34.0, ap=False))
-            self.assertEqual(a, [])
-            st, a = mlib.klaw_decide(st, self._contact(ut + 35.0, ap=False))
-            self.assertEqual([(x.kind, x.value) for x in a], [(mlib.ACTION_SET_SAS, 0.0)])
-            ut += 35.0
-        self.assertTrue(st.done)
-        self.assertEqual(st.verdict, mlib.MISSION_FLAKE)
-        self.assertIn("magnets did not close", st.flake_reason)
-
-    def _let_go(self):
-        st = self._hands_off(self._at_the_ports(), 300.0)
-        for i in range(1, mlib.BDOCK_DOCK_MAGNET_GONE_FRAMES):
-            st, a = mlib.klaw_decide(st, self._contact(300.0 + i, state="Ready", ap=False))
-            self.assertEqual(a, [])
-        return self._back_off(st, self._contact(306.0, state="Ready", ap=False))
-
-    def test_ports_that_let_go_back_off_and_hand_back_to_the_autopilot(self):
-        st = self._let_go()
-        st, a = mlib.klaw_decide(st, self._contact(310.0, state="Ready", ap=False))
-        self.assertEqual(a, [])
-        st, a = mlib.klaw_decide(st, self._contact(311.0, state="Ready", ap=False))
-        self.assertEqual([x.kind for x in a], [
-            mlib.ACTION_SET_TRANSLATION, mlib.ACTION_SET_TARGET_DOCKING_PORT])
-        self.assertEqual(a[0].translation, mlib.ZERO_TRANSLATION)
-        st, a = mlib.klaw_decide(st, self._contact(312.0, state="Ready", ap=False))
-        self.assertEqual([x.kind for x in a], [mlib.ACTION_MJ_ENABLE_DOCKING])
-        st = self._hands_off(st, 330.0)
-        self.assertEqual(st.inner.dock_magnet_tries, 2)
-
-    def test_a_dock_during_the_back_off_stops_its_thrust(self):
-        st, a = mlib.klaw_decide(self._let_go(),
-                                 self._contact(307.0, state="Docked", ap=False))
-        self.assertEqual(st.phase, mlib.KLAW_SETTLE)
-        self.assertEqual(a[-1].translation, mlib.ZERO_TRANSLATION)
-
-    def test_a_blink_of_docking_leaves_the_autopilot_on(self):
-        st = self._at_the_ports()
-        for i, state in enumerate(("Docking", "Docking", "Ready", "Docking", "Docking")):
-            st, a = mlib.klaw_decide(st, self._contact(300.0 + i, state=state))
-            self.assertEqual(a, [])
-
-    def test_without_the_key_the_autopilot_stays_on_at_the_ports(self):
-        st = self._at_the_ports(wait=0.0)
-        for i in range(20):
-            st, a = mlib.klaw_decide(st, self._contact(300.0 + i))
-            self.assertEqual(a, [])
 
     def test_no_dock_target_flakes_named(self):
         st = self._coasting_done()

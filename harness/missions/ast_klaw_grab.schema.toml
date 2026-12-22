@@ -168,13 +168,6 @@ required = false
 type = "number"
 min = 0.0
 
-# B-DOCK's hands off at the magnets: seconds the docking autopilot and RCS stay off once
-# the ports pull; absent or 0 = the autopilot flies to the end.
-[params.dockMagnetWaitSeconds]
-required = false
-type = "number"
-min = 0.0
-
 [params.settleSeconds]
 required = false
 type = "number"
