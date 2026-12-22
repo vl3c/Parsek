@@ -18361,7 +18361,7 @@ class EditorRouteSourceSyncTests(unittest.TestCase):
     def test_launch_from_editor_reads_its_own_site(self):
         # SimulateStockSwitchClick owns the `site` row (map / ts / ksc); here it is the open
         # name of a launch site, a mod's included.
-        spec = load_spec("PADG-1-pad-rocket-ghost-hidden.toml")
+        spec = load_spec("KSW-1-ksc-switcher-moved-pad.toml")
         reg = load_registry()
         steps = spec["driver"]["steps"]
         launch = next(s for s in steps if s["cmd"] == "LaunchFromEditor")
