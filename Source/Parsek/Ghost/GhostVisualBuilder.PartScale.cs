@@ -15,7 +15,8 @@ namespace Parsek
         {
             if (partSize.Factor == 1f) return;
             modelNode.localScale = ScaledModelScale(modelNode.localScale, partSize.Factor);
-            ParsekLog.VerboseRateLimited("GhostVisual", $"part-scale-{partName}",
+            ParsekLog.VerboseRateLimited("GhostVisual",
+                $"part-scale-{partName}-{partSize.Factor.ToString("R", CultureInfo.InvariantCulture)}",
                 $"  Part '{partName}' pid={persistentId.ToString(CultureInfo.InvariantCulture)}: resized x" +
                 $"{partSize.Factor.ToString("0.####", CultureInfo.InvariantCulture)} by={partSize.Fork}, model node scale " +
                 $"{modelNode.localScale.x.ToString("0.####", CultureInfo.InvariantCulture)}", 60.0);
