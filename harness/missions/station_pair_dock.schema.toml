@@ -127,10 +127,10 @@ required = false
 type = "number"
 min = 0.0
 
-# The phasing transfer (lane PHC-0): after the first undock the tug flies a two-burn RCS
+# The phasing transfer (lanes PHC-0 and PHC-1): after the first undock the tug flies a two-burn RCS
 # transfer down from the first station's orbit to arrivalSmaMeters, coasting
-# phasingCoastLaps whole laps (plus the half lap between the burns) of the
-# phasingSmaMeters orbit on rails, and the seam lowers the second station (pid
+# phasingCoastLaps whole laps (plus the half lap between the burns; 0 = the half lap
+# alone, a direct transfer) of the phasingSmaMeters orbit on rails, and the seam lowers the second station (pid
 # secondStationPid, semi-major axis secondStationSmaMeters) onto the tug's orbit at the
 # closest approach, meetRadialOffsetMeters above the tug. Absent or false: leg 1's coast
 # targets the second station at once, as LSD-5 flies it. Lengths in metres, angles in

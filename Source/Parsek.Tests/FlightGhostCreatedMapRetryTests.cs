@@ -35,7 +35,7 @@ namespace Parsek.Tests
                 "..", "..", "..", "..", ".."));
             string path = Path.Combine(root, "Source", "Parsek", "Ghost", "GhostMapPresence.FlightMapLifecycle.cs");
             Assert.True(File.Exists(path), "source not found at " + path);
-            string src = File.ReadAllText(path).Replace("\r\n", "\n");
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)).Replace("\r\n", "\n");
             int start = src.IndexOf("internal static void HandleFlightGhostCreatedMapPresence(", StringComparison.Ordinal);
             int end = src.IndexOf("internal static InitialMapCreateOutcome ClassifyInitialMapCreate(", StringComparison.Ordinal);
             Assert.True(start >= 0 && end > start, "handler body not found");

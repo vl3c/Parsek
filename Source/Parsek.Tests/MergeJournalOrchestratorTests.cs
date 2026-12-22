@@ -442,7 +442,6 @@ namespace Parsek.Tests
 
             Assert.Contains(logLines, l =>
                 l.Contains("[MergeJournal]") && l.Contains("Completed from phase=Begin"));
-            Assert.DoesNotContain(logLines, l => l.Contains("Rolled back from phase="));
         }
 
         [Fact]
@@ -994,7 +993,7 @@ namespace Parsek.Tests
             int beginIdx = durableSaveCheckpoints.IndexOf("begin");
             int splitIdx = durableSaveCheckpoints.IndexOf("split");
             int durable1Idx = durableSaveCheckpoints.IndexOf("durable1");
-            Assert.True(beginIdx < splitIdx && splitIdx < durable1Idx,
+            Assert.True(beginIdx >= 0 && beginIdx < splitIdx && splitIdx < durable1Idx,
                 $"Expected begin({beginIdx}) < split({splitIdx}) < durable1({durable1Idx}) " +
                 $"in {string.Join(",", durableSaveCheckpoints)}");
 

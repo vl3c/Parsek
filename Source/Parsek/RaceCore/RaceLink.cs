@@ -130,7 +130,8 @@ namespace Parsek
             return true;
         }
 
-        private static bool TryReadString(ConfigNode node, string key, out string value, out string reason)
+        /// <summary>A required key: false with <c>missing:&lt;key&gt;</c> when absent or blank. The race's other codecs read through these three too.</summary>
+        internal static bool TryReadString(ConfigNode node, string key, out string value, out string reason)
         {
             value = node.GetValue(key);
             if (string.IsNullOrEmpty(value) || value.Trim().Length == 0)
@@ -143,7 +144,7 @@ namespace Parsek
             return true;
         }
 
-        private static bool TryReadInt(ConfigNode node, string key, out int value, out string reason)
+        internal static bool TryReadInt(ConfigNode node, string key, out int value, out string reason)
         {
             value = 0;
             string text;
@@ -157,7 +158,7 @@ namespace Parsek
             return true;
         }
 
-        private static bool TryReadBool(ConfigNode node, string key, out bool value, out string reason)
+        internal static bool TryReadBool(ConfigNode node, string key, out bool value, out string reason)
         {
             value = false;
             string text;

@@ -755,7 +755,9 @@ namespace Parsek.Tests
             foreach (string file in Directory.EnumerateFiles(
                          ParsekSourceRoot(), "*.cs", SearchOption.AllDirectories))
             {
-                string src = StripLineComments(File.ReadAllText(file));
+                string raw = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(file));
+                if (!SourceScanText.HoldsAny(raw, "invalidateSectionAnnotations")) continue;
+                string src = StripLineComments(raw);
                 int occurrences = CountOccurrences(src, OptOutToken);
                 if (occurrences == 0) continue;
                 total += occurrences;
@@ -797,7 +799,7 @@ namespace Parsek.Tests
             string path = Path.Combine(
                 ParsekSourceRoot(), relPath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(path), "Source file not found at " + path);
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         // Strip line comments so the doc-comments that NAME the opt-out on purpose

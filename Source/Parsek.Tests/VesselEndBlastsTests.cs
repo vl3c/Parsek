@@ -147,8 +147,8 @@ namespace Parsek.Tests
                 root, "Source", "Parsek", "Ghost", "StockExplosionPrefabCache.cs")));
             string spawn = PartParityStateRulesTests.MethodBody(cache, "internal static GameObject TrySpawn(");
             Assert.True(spawn != null, "TrySpawn moved; this cell is vacuous");
-            Assert.True(spawn.IndexOf("frameBlasts.Offer(", StringComparison.Ordinal)
-                < spawn.IndexOf("ResolvePrefabIndex(", StringComparison.Ordinal));
+            int offer = spawn.IndexOf("frameBlasts.Offer(", StringComparison.Ordinal);
+            Assert.True(offer >= 0 && offer < spawn.IndexOf("ResolvePrefabIndex(", StringComparison.Ordinal));
             Assert.Contains("frameBlasts.Add(frameNumber, worldPosition, power, blast);", spawn);
             string fx = PartParityStateRulesTests.StripComments(File.ReadAllText(Path.Combine(
                 root, "Source", "Parsek", "Ghost", "GhostVisualBuilder.TransientFx.cs")));
@@ -166,12 +166,13 @@ namespace Parsek.Tests
             Assert.True(capture != null && spawn != null, "the cache moved; this cell is vacuous");
             string captureCatch = capture.Substring(capture.LastIndexOf("catch (Exception", StringComparison.Ordinal));
             Assert.Contains("DestroyQuietly(keep,", captureCatch);
-            Assert.True(capture.IndexOf("GameObject keep = null;", StringComparison.Ordinal)
-                < capture.IndexOf("try", StringComparison.Ordinal));
+            int keepDeclared = capture.IndexOf("GameObject keep = null;", StringComparison.Ordinal);
+            Assert.True(keepDeclared >= 0 && keepDeclared < capture.IndexOf("try", StringComparison.Ordinal));
             string spawnCatch = spawn.Substring(spawn.LastIndexOf("catch (Exception", StringComparison.Ordinal));
             Assert.Contains("DestroyQuietly(blast,", spawnCatch);
-            Assert.True(spawn.IndexOf("GameObject blast = null;", StringComparison.Ordinal)
-                < spawn.IndexOf("blast = UnityEngine.Object.Instantiate(", StringComparison.Ordinal));
+            int blastDeclared = spawn.IndexOf("GameObject blast = null;", StringComparison.Ordinal);
+            Assert.True(blastDeclared >= 0
+                && blastDeclared < spawn.IndexOf("blast = UnityEngine.Object.Instantiate(", StringComparison.Ordinal));
         }
 
         #endregion
@@ -368,7 +369,8 @@ namespace Parsek.Tests
             int single = body.IndexOf("double power = TerminalExplosionPower(vesselLength);", StringComparison.Ordinal);
             Assert.True(perPart >= 0 && single > perPart);
             // The anchor is written to the root before the parts are read.
-            Assert.True(body.IndexOf("state.ghost.transform.position = worldPos;", StringComparison.Ordinal) < perPart);
+            int placed = body.IndexOf("state.ghost.transform.position = worldPos;", StringComparison.Ordinal);
+            Assert.True(placed >= 0 && placed < perPart);
         }
 
         [Fact]

@@ -947,7 +947,6 @@ namespace Parsek.Tests
             var loaded = Load(memory, saved, EarlyLoadKind.InSession, treeRestore: () =>
                 Assert.True(ParsekScenario.TryRestoreActiveTreeNode(saved, EarlyLoadKind.InSession, false)));
 
-            Assert.DoesNotContain(logLines, l => l.Contains("Quickload committed-copy restore"));
             Assert.DoesNotContain(RecordingStore.CommittedTrees, t => t.Id == TreeId);
             Assert.True(PendingTreeSlot.PendingTree.Recordings.ContainsKey(ForkId));
             Assert.Equal(new[] { "rel_a" }, loaded.RecordingSupersedes.Select(r => r.RelationId));

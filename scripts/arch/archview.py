@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import bisect
 import datetime
+import functools
 import html
 import json
 import re
@@ -114,17 +115,13 @@ def _count_quotes(source, i):
     return j - i
 
 
+# The rest of a char literal, from after its opening quote.
+CHAR_LITERAL_REST_RE = re.compile(r"[^'\\]*(?:\\.[^'\\]*)*'", re.DOTALL)
+
+
 def _skip_char_literal(source, i):
-    n = len(source)
-    while i < n:
-        c = source[i]
-        if c == "\\":
-            i += 2
-            continue
-        if c == "'":
-            return i + 1
-        i += 1
-    return n
+    match = CHAR_LITERAL_REST_RE.match(source, i)
+    return match.end() if match else len(source)
 
 
 def _starts_string_at(source, i):
@@ -208,9 +205,23 @@ def _skip_raw_string(source, i, quote_count, interpolated, out):
     return n
 
 
+# The characters a string body's scan stops at, by (verbatim, interpolated).
+STRING_STOPS = {
+    (False, False): re.compile(r'["\\]'),
+    (False, True): re.compile(r'["\\{}]'),
+    (True, False): re.compile(r'"'),
+    (True, True): re.compile(r'["{}]'),
+}
+
+
 def _skip_regular_body(source, i, verbatim, interpolated, out):
     n = len(source)
+    next_stop = STRING_STOPS[(verbatim, interpolated)].search
     while i < n:
+        stop = next_stop(source, i)
+        if stop is None:
+            return n
+        i = stop.start()
         c = source[i]
         if not verbatim and c == "\\":
             i += 2
@@ -256,6 +267,14 @@ def _skip_string_literal(source, i, out):
     return _skip_regular_body(source, i + 1, verbatim, interpolated, out)
 
 
+# A preprocessor line: only blanks before the `#`.
+DIRECTIVE_RE = re.compile(r"([ \t\r]*)#[^\n]*")
+# The next thing in C# code that is not code: a preprocessor line (group 1 is the
+# newline and blanks before it), a `//` comment (group 2), a block comment, a char
+# literal or a string literal with its `$` / `@` prefixes.
+NOT_CODE_RE = re.compile(r"""(\n[ \t\r]*)\#[^\n]*|(//[^\n]*)|/\*|'|(?:\$@?|@\$?)?["]""")
+
+
 def strip_comments_and_strings(source, newline_drops=None):
     """Remove // and /* */ comments and string / char literals.
 
@@ -274,55 +293,49 @@ def strip_comments_and_strings(source, newline_drops=None):
     ignores the argument is affected.
     """
     out = []
+    position = 0  # offset in the returned text
     i = 0
     n = len(source)
-    at_line_start = True
     track = newline_drops is not None
-
-    def record_drop(start, end, appended_before):
-        dropped = source.count("\n", start, end)
-        if appended_before is not None:
-            dropped -= "".join(out[appended_before:]).count("\n")
-        if dropped > 0:
-            newline_drops.append((len(out), dropped))
-
+    match = DIRECTIVE_RE.match(source)
+    if match:
+        i = match.end(1)
+        out.append(source[:i])
+        position = i
+        i = match.end()
     while i < n:
-        c = source[i]
-        nxt = source[i + 1] if i + 1 < n else ""
-        if at_line_start and c == "#":
+        match = NOT_CODE_RE.search(source, i)
+        if match is None:
+            out.append(source[i:])
+            break
+        start = match.start()
+        if match.group(1) is not None:
             # Preprocessor directive: `#region Spawn Decision` and `#if X` carry
             # free text, not code, and a region label matching a type name is a
             # phantom reference.
-            j = source.find("\n", i)
-            i = n if j == -1 else j
+            start = match.end(1)
+        out.append(source[i:start])
+        position += start - i
+        opening = source[start]
+        if opening == "#" or match.group(2) is not None:
+            i = match.end()
             continue
-        if c == "\n":
-            at_line_start = True
-        elif c not in (" ", "\t", "\r"):
-            at_line_start = False
-        if c == "/" and nxt == "/":
-            j = source.find("\n", i)
-            i = n if j == -1 else j
+        if opening == "'":
+            i = _skip_char_literal(source, start + 1)
             continue
-        if c == "/" and nxt == "*":
-            j = source.find("*/", i + 2)
-            end = n if j == -1 else j + 2
-            if track:
-                record_drop(i, end, None)
-            i = end
-            continue
-        if _starts_string_at(source, i):
-            before = len(out)
-            end = _skip_string_literal(source, i, out)
-            if track:
-                record_drop(i, end, before)
-            i = end
-            continue
-        if c == "'":
-            i = _skip_char_literal(source, i + 1)
-            continue
-        out.append(c)
-        i += 1
+        kept = []
+        if opening == "/":
+            j = source.find("*/", start + 2)
+            i = n if j == -1 else j + 2
+        else:
+            i = _skip_string_literal(source, start, kept)
+        code = "".join(kept)
+        if track:
+            dropped = source.count("\n", start, i) - code.count("\n")
+            if dropped > 0:
+                newline_drops.append((position + len(code), dropped))
+        out.append(code)
+        position += len(code)
     return "".join(out)
 
 
@@ -608,6 +621,23 @@ def _base_names(text):
     return names
 
 
+BRACE_RE = re.compile(r"[{}]")
+
+
+def closing_braces(source):
+    """{offset of a `{`: offset of the `}` that closes it} over stripped source.
+
+    An unclosed `{` has no entry; a stray `}` closes nothing."""
+    closing = {}
+    opened = []
+    for match in BRACE_RE.finditer(source):
+        if match.group() == "{":
+            opened.append(match.start())
+        elif opened:
+            closing[opened.pop()] = match.start()
+    return closing
+
+
 def type_declarations(source):
     """Return one dict per type declaration in already-stripped source.
 
@@ -623,6 +653,7 @@ def type_declarations(source):
     declarations = []
     stack = []
     n = len(source)
+    closing = closing_braces(source)
     for match in TYPE_HEADER_RE.finditer(source):
         name = match.group("name")
         kind = match.group("kind")
@@ -659,17 +690,7 @@ def type_declarations(source):
         open_brace = source.find("{", j)
         if open_brace == -1:
             continue
-        depth = 0
-        k = open_brace
-        while k < n:
-            if source[k] == "{":
-                depth += 1
-            elif source[k] == "}":
-                depth -= 1
-                if depth == 0:
-                    break
-            k += 1
-        end = k + 1 if k < n else n
+        end = closing.get(open_brace, n - 1) + 1
         modifiers = set(re.findall(r"[a-z]+", match.group(0)[: match.start("kind") - start]))
         modifiers &= set(TYPE_MODIFIERS)
         declaration = {
@@ -689,6 +710,18 @@ def type_declarations(source):
         stack.append(len(declarations))
         declarations.append(declaration)
     return declarations
+
+
+@functools.lru_cache(maxsize=None)
+def scan_source(text):
+    """(stripped text, its newline drops, its type declarations) of one C# file's text.
+
+    The model, the IL facts' type table and the edge report each read every
+    source file; keyed by the text itself, one process scans a file once.
+    Callers must not change the result."""
+    drops = []
+    stripped = strip_comments_and_strings(text, drops)
+    return stripped, drops, type_declarations(stripped)
 
 
 # Words that can precede a member name in a declaration-shaped match but are
@@ -2193,12 +2226,11 @@ def build_model(source_root, rules, tooling, measure_sizes=True):
 
     stripped = {}
     newline_drops = {}
+    file_declarations = {}
     raw_lines = {}
     for rel_path, _module in assignments:
         text = (source_root / rel_path).read_text(encoding="utf-8-sig", errors="replace")
-        drops = []
-        stripped[rel_path] = strip_comments_and_strings(text, drops)
-        newline_drops[rel_path] = drops
+        stripped[rel_path], newline_drops[rel_path], file_declarations[rel_path] = scan_source(text)
         raw_lines[rel_path] = len(text.splitlines())
 
     declaring_modules = defaultdict(set)
@@ -2298,7 +2330,7 @@ def build_model(source_root, rules, tooling, measure_sizes=True):
     for rel_path, module in assignments:
         if module in tooling:
             continue
-        declarations = type_declarations(stripped[rel_path])
+        declarations = file_declarations[rel_path]
         declared_counts[rel_path] = len(declarations)
         file_references[rel_path] = file_type_references(stripped[rel_path], graph_names)
         line_at = line_index(stripped[rel_path], newline_drops[rel_path])
@@ -4950,11 +4982,24 @@ def growth_git_args(since, rev="HEAD"):
     ]
 
 
+FULL_SHA_RE = re.compile(r"[0-9a-f]{40}")
+_NUMSTAT_TEXT = {}  # (repository, since, full sha) -> the text, which can never change
+
+
 def git_numstat_lines(repo_root, since=None, rev="HEAD"):
-    """Return raw `git log --numstat` text for Source/Parsek, or "" on failure."""
+    """Return raw `git log --numstat` text for Source/Parsek, or "" on failure.
+
+    The slowest git call here (about 12 s), so a process that reads the same
+    commit's history twice runs it once when `rev` is a full sha."""
     if since is None:
         since = default_since()
-    return _git_text(repo_root, growth_git_args(since, rev), "git log --numstat") or ""
+    key = (str(Path(repo_root).resolve()), since, rev)
+    text = _NUMSTAT_TEXT.get(key)
+    if text is None:
+        text = _git_text(repo_root, growth_git_args(since, rev), "git log --numstat") or ""
+        if text and FULL_SHA_RE.fullmatch(rev):
+            _NUMSTAT_TEXT[key] = text
+    return text
 
 
 _GIT_PATH_ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
@@ -6198,7 +6243,7 @@ def read_history(repo_root, model, rules, rev="HEAD", growth=True):
         return history, None
     if growth:
         growth = parse_growth(
-            git_numstat_lines(repo_root, history["since"], rev), commit_history["parsed"]["resolution"]
+            git_numstat_lines(repo_root, history["since"], commit_history["head"]), commit_history["parsed"]["resolution"]
         )
     else:
         growth = None

@@ -279,6 +279,9 @@ namespace Parsek.Tests
             string label = MissionControlStockAnnotation.ComposeRowLabel("", "T", d);
             string detail = MissionControlStockAnnotation.ComposeDetailText("stock", d);
 
+            // Both texts carry Parsek's words, not stock's alone.
+            Assert.Contains("Accepted on", label);
+            Assert.True(detail.Length > "stock".Length);
             Assert.All(label + detail, ch => Assert.True(ch < 128, "non-ASCII char " + (int)ch));
         }
 

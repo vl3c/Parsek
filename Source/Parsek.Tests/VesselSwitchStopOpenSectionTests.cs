@@ -294,7 +294,7 @@ namespace Parsek.Tests
             string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 dir, "..", "..", "..", "..", "..", "Source", "Parsek", fileName));
             Assert.True(System.IO.File.Exists(path), $"source not found: {path}");
-            string source = StripLineComments(System.IO.File.ReadAllText(path));
+            string source = StripLineComments(SourceTextCache.ReadAllText(path));
             int start = source.IndexOf(signature, StringComparison.Ordinal);
             Assert.True(start >= 0, $"method not found: {signature}");
             int open = source.IndexOf('{', start);
@@ -309,14 +309,6 @@ namespace Parsek.Tests
         }
 
         private static string StripLineComments(string source)
-        {
-            var sb = new System.Text.StringBuilder(source.Length);
-            foreach (string line in source.Split('\n'))
-            {
-                int idx = line.IndexOf("//", StringComparison.Ordinal);
-                sb.Append(idx >= 0 ? line.Substring(0, idx) : line).Append('\n');
-            }
-            return sb.ToString();
-        }
+            => SourceScanText.StripCSharpComments(source);
     }
 }

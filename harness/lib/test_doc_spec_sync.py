@@ -23,8 +23,9 @@ Stdlib only; no KSP, no network. ASCII only.
 
 import os
 import re
-import tomllib
 import unittest
+
+from _fixture_corpus import load_toml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HARNESS_ROOT = os.path.dirname(HERE)
@@ -33,8 +34,7 @@ DOCS = os.path.join(REPO_ROOT, "docs", "dev")
 
 
 def _spec(name):
-    with open(os.path.join(HARNESS_ROOT, "scenarios", name), "rb") as fh:
-        return tomllib.load(fh)
+    return load_toml(os.path.join(HARNESS_ROOT, "scenarios", name))
 
 
 def _mission_step_budget(spec):

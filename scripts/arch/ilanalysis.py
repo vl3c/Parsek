@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import functools
 import json
 import re
 import sys
@@ -156,6 +157,7 @@ def _strip_generics(text):
     return "".join(out)
 
 
+@functools.lru_cache(maxsize=None)
 def explicit_parts(name):
     """(interface text, member) for an explicit implementation name, else None."""
     if not name or name.startswith((".", "<")) or "." not in name:
@@ -165,6 +167,19 @@ def explicit_parts(name):
         return None
     interface, member = plain.rsplit(".", 1)
     return interface, member
+
+
+@functools.lru_cache(maxsize=None)
+def accessor_names(name):
+    """Every name an accessor of the property or event `name` belongs to can have, () for no accessor."""
+    explicit = explicit_parts(name)
+    prefix_name = explicit[1] if explicit else name
+    for prefix in ACCESSOR_PREFIXES:
+        if prefix_name.startswith(prefix):
+            member = prefix_name[len(prefix):]
+            head = name[: len(name) - len(prefix_name)]
+            return tuple(head + p + member for p in ACCESSOR_PREFIXES)
+    return ()
 
 
 def complexity(entry):
@@ -186,15 +201,10 @@ class Index:
         self.fields = facts["fields"]
         self.tooling = set(tooling)
         self.by_type = defaultdict(list)
+        self.by_type_and_name = defaultdict(list)
         for key, entry in self.methods.items():
             self.by_type[entry["type"]].append(key)
-        self.callers = defaultdict(set)
-        for key, entry in self.methods.items():
-            for callee in entry["calls"]:
-                self.callers[callee].add(key)
-        for path, entry in self.types.items():
-            for callee in entry["unattributed"].get("calls", ()):
-                self.callers[callee].add(path + "::" + ilfacts.UNATTRIBUTED)
+            self.by_type_and_name[(entry["type"], entry["name"])].append(key)
         self.dotted_interfaces = {
             path.replace("/", "."): path for path, entry in self.types.items() if entry["kind"] == "interface"
         }
@@ -206,6 +216,18 @@ class Index:
         self.implementers = defaultdict(set)
         for key in self.methods:
             self._resolve_slots(key)
+
+    @functools.cached_property
+    def callers(self):
+        """{method key: the methods (and `Type::<unattributed>` rows) that call it}."""
+        callers = defaultdict(set)
+        for key, entry in self.methods.items():
+            for callee in entry["calls"]:
+                callers[callee].add(key)
+        for path, entry in self.types.items():
+            for callee in entry["unattributed"].get("calls", ()):
+                callers[callee].add(path + "::" + ilfacts.UNATTRIBUTED)
+        return callers
 
     # --- scope ---------------------------------------------------------------
 
@@ -275,10 +297,8 @@ class Index:
         name = entry["name"]
         tail = _tail(key, name)
         for ancestor in self.ancestors(path)[1:]:
-            for other in self.by_type.get(ancestor, ()):
-                candidate = self.methods[other]
-                if candidate["name"] == name and "virtual" in candidate["flags"] and _same_slot(
-                        _tail(other, name), tail):
+            for other in self.by_type_and_name.get((ancestor, name), ()):
+                if "virtual" in self.methods[other]["flags"] and _same_slot(_tail(other, name), tail):
                     found.add(other)
         overrides_inside = bool(found)
         explicit = explicit_parts(name)
@@ -287,15 +307,14 @@ class Index:
             if interface is None:
                 self.outside_interface.add(key)
             else:
-                for other in self.by_type.get(interface, ()):
-                    if self.methods[other]["name"] == explicit[1] and _same_slot(
-                            _tail(other, explicit[1]), tail):
+                for other in self.by_type_and_name.get((interface, explicit[1]), ()):
+                    if _same_slot(_tail(other, explicit[1]), tail):
                         found.add(other)
         elif self.types[path]["kind"] != "interface":
             inside, outside = self.interfaces(path)
             for interface in inside:
-                for other in self.by_type.get(interface, ()):
-                    if self.methods[other]["name"] == name and _same_slot(_tail(other, name), tail):
+                for other in self.by_type_and_name.get((interface, name), ()):
+                    if _same_slot(_tail(other, name), tail):
                         found.add(other)
             if "newslot" not in flags and not overrides_inside:
                 self.outside_override.add(key)
@@ -308,17 +327,8 @@ class Index:
     def accessor_siblings(self, key):
         """The other accessors of the property or event an accessor belongs to."""
         entry = self.methods[key]
-        name = entry["name"]
-        explicit = explicit_parts(name)
-        prefix_name = explicit[1] if explicit else name
-        for prefix in ACCESSOR_PREFIXES:
-            if prefix_name.startswith(prefix):
-                member = prefix_name[len(prefix):]
-                head = name[: len(name) - len(prefix_name)]
-                wanted = {head + p + member for p in ACCESSOR_PREFIXES}
-                return [k for k in self.by_type.get(entry["type"], ())
-                        if k != key and self.methods[k]["name"] in wanted]
-        return None
+        return [k for name in accessor_names(entry["name"])
+                for k in self.by_type_and_name.get((entry["type"], name), ()) if k != key]
 
 
 # --- a. static state -----------------------------------------------------------
@@ -593,17 +603,18 @@ def _type_attributes(index, path, ignored):
     return found
 
 
-def _string_names(entry):
+@functools.lru_cache(maxsize=None)
+def _string_names(method_name):
     """The names a string literal can match a method by: its own, and its property's."""
-    name = (explicit_parts(entry["name"]) or (None, entry["name"]))[1]
+    name = (explicit_parts(method_name) or (None, method_name))[1]
     member = name
     for prefix in ACCESSOR_PREFIXES:
         if name.startswith(prefix):
             member = name[len(prefix):]
-    return {name, member}
+    return frozenset((name, member))
 
 
-def uncalled(index, config, test_calls=None):
+def uncalled(index, config, test_calls=None, rooted_by=True):
     """Production methods no root reaches: the dead code of the assembly.
 
     Live is a fixpoint. It starts from every non-production method (tooling
@@ -623,7 +634,8 @@ def uncalled(index, config, test_calls=None):
     `test_calls` (production keys a test calls, dispatch already expanded) is
     given, "noCaller" and "testOnly"}. A live method is counted under the
     first rule that keeps it only when no other live method calls it, so each
-    rule's list is what that rule alone keeps.
+    rule's list is what that rule alone keeps. `rooted_by` False leaves those
+    lists out, for a caller that only wants the dead keys.
     """
     rules = config["uncalled"]
     ignored = rules["ignored_attributes"]
@@ -677,7 +689,7 @@ def uncalled(index, config, test_calls=None):
 
     by_string_name = defaultdict(set)
     for key in production:
-        for name in _string_names(methods[key]):
+        for name in _string_names(methods[key]["name"]):
             by_string_name[name].add(key)
 
     live, invoked, pending = set(), set(), []
@@ -685,11 +697,10 @@ def uncalled(index, config, test_calls=None):
     def mark(key, calls_it):
         if key not in methods:
             return
-        if calls_it and key not in invoked:
-            invoked.add(key)
-            pending.append(key)
-        if key not in live:
+        if key not in (invoked if calls_it else live):
             live.add(key)
+            if calls_it:
+                invoked.add(key)
             pending.append(key)
 
     first = {}
@@ -710,23 +721,26 @@ def uncalled(index, config, test_calls=None):
         key = pending.pop()
         entry = methods[key]
         for callee in entry["calls"]:
-            mark(callee, True)
+            if callee not in invoked:
+                mark(callee, True)
         if key in invoked:
             for impl in index.implementers.get(key, ()):
                 mark(impl, True)
         for slot in index.slots.get(key, ()):
             if slot_like(slot):
                 mark(slot, False)
-        for sibling in index.accessor_siblings(key) or ():
+        for sibling in index.accessor_siblings(key):
             mark(sibling, False)
         if entry["name"] != ".ctor":
-            for other in index.by_type.get(entry["type"], ()):
-                if methods[other]["name"] == ".ctor":
-                    mark(other, False)
+            for other in index.by_type_and_name.get((entry["type"], ".ctor"), ()):
+                mark(other, False)
         for text in entry.get("strings", ()):
             for named in by_string_name.get(text, ()):
                 mark(named, False)
 
+    left = sorted(production - live)
+    if not rooted_by:
+        return {"uncalled": left}
     strings_by_outer = defaultdict(set)
     every_string = set()
     for key in live:
@@ -744,12 +758,12 @@ def uncalled(index, config, test_calls=None):
             return "dispatch from a used slot"
         if slot_like(key) and any(impl in live for impl in index.implementers.get(key, ())):
             return "slot with a used implementation"
-        if any(s in live for s in index.accessor_siblings(key) or ()):
+        if any(s in live for s in index.accessor_siblings(key)):
             return "accessor of a used property"
         if entry["name"] == ".ctor" and (created_outside(path) or any(
                 k in live for k in index.by_type.get(path, ()) if methods[k]["name"] != ".ctor")):
             return "constructor of a used type"
-        names = _string_names(entry)
+        names = _string_names(entry["name"])
         if names & strings_by_outer[ilfacts.outermost(path)]:
             return "named in a string of its own type"
         if names & every_string:
@@ -765,7 +779,6 @@ def uncalled(index, config, test_calls=None):
         rule = kept_by(key)
         if rule:
             by_rule[rule].append(key)
-    left = sorted(production - live)
     out = {"rootedBy": {rule: sorted(keys) for rule, keys in by_rule.items()}, "uncalled": left}
     if test_calls is not None:
         out["testOnly"] = [key for key in left if key in test_calls]

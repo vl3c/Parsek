@@ -1,0 +1,130 @@
+using System.Collections.Generic;
+using System.Linq;
+using Parsek.TestCommands;
+using Parsek.Tests.Generators;
+using Xunit;
+using static Parsek.Tests.Generators.InMemoryRaceFolder;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// The pure half of the <c>RaceCommand</c> seam verb (<see cref="TestCommandRaceCommand"/>): the
+    /// action parse and the payload and log line of <c>action=status</c>.
+    /// </summary>
+    [Collection("Sequential")]
+    public class TestCommandRaceCommandTests : System.IDisposable
+    {
+        public TestCommandRaceCommandTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = line => { };
+        }
+
+        public void Dispose()
+        {
+            ParsekLog.ResetTestOverrides();
+        }
+
+        [Theory]
+        [InlineData("status", null)]
+        [InlineData(null, "missing-arg")]
+        [InlineData("", "missing-arg")]
+        [InlineData("Status", "unknown-action")]
+        [InlineData("sync", "unknown-action")]
+        public void ParseAction(string action, string reason)
+        {
+            Assert.Equal(reason, TestCommandRaceCommand.ParseAction(action));
+        }
+
+        private static string Line(bool mark, bool active, string reason, RaceLink link, RaceSession session,
+            RaceStatus status)
+        {
+            List<KeyValuePair<string, string>> payload =
+                TestCommandRaceCommand.BuildStatusPayload(mark, active, reason, link, session, status);
+            Assert.Equal("status", payload[0].Value);
+            Assert.All(payload, f => Assert.False(string.IsNullOrEmpty(f.Value), f.Key));
+            Assert.Equal(payload.Count, payload.Select(f => f.Key).Distinct().Count());
+            return TestCommandRaceCommand.FormatStatusLine(payload);
+        }
+
+        private static RaceSession Session(ConfigNode local)
+        {
+            return RaceSession.Open(RaceSessionTests.Link(),
+                new InMemoryRaceFolder().With("local.cfg", local).With("race.cfg", RaceCfg()));
+        }
+
+        private const string Marked = "racecommand status: mark=true active=true reason=race raceId=" + RaceId
+            + " playerId=" + LocalPlayerId + " slot=2 session=true race=Mun or Bust name=Vera look=1 ";
+
+        [Fact]
+        public void ASinglePlayerSave()
+        {
+            Assert.Equal("racecommand status: mark=false active=false reason=no-mark session=false",
+                Line(false, false, "no-mark", null, null, null));
+        }
+
+        [Fact]
+        public void APausedRace()
+        {
+            Assert.Equal("racecommand status: mark=true active=false reason=inert raceId=" + RaceId + " playerId="
+                + LocalPlayerId + " slot=2 session=false",
+                Line(true, false, "inert", RaceSessionTests.Link(), null, null));
+        }
+
+        [Fact]
+        public void ARaceWithNoFolder()
+        {
+            RaceSession session = Session(LocalCfg(sharedFolder: null));
+            Assert.Equal(Marked + "lastSync=none folder=missing",
+                Line(true, true, "race", session.Link, session, session.Runtime.ReadStatus(null)));
+        }
+
+        [Fact]
+        public void ARaceWithNoFilesAtAll()
+        {
+            RaceSession session = RaceSession.Open(RaceSessionTests.Link(), new InMemoryRaceFolder());
+            Assert.EndsWith("session=true race=none name=none look=-1 lastSync=none folder=missing",
+                Line(true, true, "race", session.Link, session, session.Runtime.ReadStatus(null)));
+        }
+
+        [Fact]
+        public void TheSeats()
+        {
+            ConfigNode local = LocalCfg();
+            local.AddValue("lastSyncRealTime", "2026-12-22T19:00:00Z");
+            RaceSession session = Session(local);
+            InMemoryRaceFolder shared = new InMemoryRaceFolder().With("race.cfg", RaceCfg())
+                .WithPlayer(PlayerCfg(PlayerId('a'), "Bob, Jr", 1, 2, "2026-12-22T18:00:00Z"))
+                .WithPlayer(PlayerCfg())
+                .With("players/" + PlayerId('b') + "/player.cfg", "");
+            string line = Line(true, true, "race", session.Link, session, session.Runtime.ReadStatus(shared));
+            Assert.Equal(Marked + "lastSync=2026-12-22T19:00:00Z folder=ok seats=2"
+                + " seat1=" + PlayerId('a') + ",2,1,Bob, Jr seat2=" + LocalPlayerId + ",2,1,Vera"
+                + " ignored=none refused=1 firstRefused=" + PlayerId('b') + ":empty freeSlot=0 freeLooks=0,2,3"
+                + " seated=true sameSiteAs=" + PlayerId('a') + " laterAtSite=true settledLook=0 lookChanged=true"
+                + " nameTaken=false", line);
+        }
+
+        [Fact]
+        public void AFolderWithNoPlayers_AndAnotherRacesFolder()
+        {
+            RaceSession session = Session(LocalCfg());
+            InMemoryRaceFolder shared = new InMemoryRaceFolder().With("race.cfg", RaceCfg());
+            Assert.EndsWith("folder=ok players=not-found",
+                Line(true, true, "race", session.Link, session, session.Runtime.ReadStatus(shared)));
+            shared.With("race.cfg", RaceCfg("race_ffffffffffffffffffffffffffffffff"));
+            Assert.EndsWith("folder=other-race",
+                Line(true, true, "race", session.Link, session, session.Runtime.ReadStatus(shared)));
+        }
+
+        [Fact]
+        public void ASeatedPlayersRace_WithoutThisPlayer()
+        {
+            RaceSession session = Session(LocalCfg());
+            InMemoryRaceFolder shared = new InMemoryRaceFolder().With("race.cfg", RaceCfg())
+                .WithPlayer(PlayerCfg(PlayerId('a'), "Bob", 1, 0));
+            string line = Line(true, true, "race", session.Link, session, session.Runtime.ReadStatus(shared));
+            Assert.Contains("seated=false nameTaken=false", line);
+        }
+    }
+}

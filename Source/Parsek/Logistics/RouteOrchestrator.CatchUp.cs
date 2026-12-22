@@ -34,6 +34,19 @@ namespace Parsek.Logistics
         /// </summary>
         internal const double NoLoopUnitSeedGraceSeconds = 60.0;
 
+        /// <summary>
+        /// The game clock's rate (1 = real time), handed in by the scenario before every tick: the
+        /// runs flown while it is above 1 belong to one catch-up
+        /// (<see cref="RouteEventLog.BeginCatchUp"/>). 1 in a test that does not set it.
+        /// </summary>
+        private static double clockRate = 1.0;
+
+        /// <summary>Hands in the game clock's rate for the next tick.</summary>
+        internal static void SetClockRate(double rate)
+        {
+            clockRate = rate;
+        }
+
         // The pooled per-route run states of the tick (one per loop route; reused every tick).
         private static readonly List<LoopRouteRun> loopRunPool = new List<LoopRouteRun>();
 
@@ -119,6 +132,7 @@ namespace Parsek.Logistics
         /// </summary>
         internal static void CloseCatchUpBacklogWithNoRoutes(double currentUT)
         {
+            RouteEventLog.EndCatchUp("no routes");
             if (!catchUpBacklogOpen && !timeJumpDrainPending)
                 return;
             bool hadBacklog = catchUpBacklogOpen;
@@ -136,6 +150,7 @@ namespace Parsek.Logistics
         /// </summary>
         internal static void ResetCatchUpStateForTesting()
         {
+            clockRate = 1.0;
             noLoopUnitSinceUT.Clear();
             catchUpBacklogOpen = false;
             timeJumpDrainPending = false;
@@ -282,6 +297,12 @@ namespace Parsek.Logistics
             int runCount, double currentUT, IRouteRuntimeEnvironment env,
             ref int dispatched, ref int transitioned, ref int skipped, ref int errored)
         {
+            // Time ran faster than 1x up to this tick (a warp, a time jump, or runs a budget carried
+            // over): its runs belong to one catch-up. The first tick at 1x that leaves nothing
+            // owed still flies the warp's last runs, so the catch-up closes after it.
+            bool clockFast = clockRate > 1.0 || timeJumpDrainPending || catchUpBacklogOpen;
+            if (clockFast)
+                RouteEventLog.BeginCatchUp(currentUT);
             bool jumpDrain = timeJumpDrainPending;
             int maxWindows = jumpDrain ? CatchUpJumpMaxWindowsPerTick : CatchUpMaxWindowsPerTick;
             double budgetMs = jumpDrain ? CatchUpJumpTimeBudgetMs : CatchUpTimeBudgetMs;
@@ -350,6 +371,9 @@ namespace Parsek.Logistics
                 {
                     RouteEventLog.EndRunStamp();
                 }
+                if (RouteEventLog.IsCatchUpOpen)
+                    RouteEventLog.FoldFinishedRun(route.Id,
+                        "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC));
 
                 flown++;
                 if (best.Flown == 0)
@@ -391,6 +415,8 @@ namespace Parsek.Logistics
             }
 
             catchUpBacklogOpen = carried > 0;
+            if (!clockFast && carried == 0)
+                RouteEventLog.EndCatchUp("clock at 1x");
             if (jumpDrain && carried == 0)
             {
                 timeJumpDrainPending = false;

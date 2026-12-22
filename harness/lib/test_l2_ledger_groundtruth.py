@@ -27,7 +27,6 @@ NO KSP, no network, no krpc. Import path matches the sibling suites in this pack
 import os
 import re
 import sys
-import tomllib
 import unittest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -36,6 +35,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 import hlib  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 SPEC_PATH = os.path.join(_HARNESS, "scenarios", "L2-ledger-groundtruth-career.toml")
 REGISTRY_PATH = os.path.join(_HARNESS, "coverage", "registry.toml")
@@ -47,8 +47,7 @@ CLAIMED_D8 = "ground-truth-harness"
 
 
 def _load(path):
-    with open(path, "rb") as fh:
-        return tomllib.load(fh)
+    return load_toml(path)
 
 
 class L2CoverageClaimTests(unittest.TestCase):
@@ -261,9 +260,11 @@ class L2LogContractHygieneTests(unittest.TestCase):
         cls.contracts = _load(SPEC_PATH)["expectations"]["logContracts"]
 
     def test_every_pattern_compiles_and_is_ascii(self):
+        self.assertTrue(self.contracts["required"])
+        self.assertTrue(self.contracts["forbidden"])
         for pattern in self.contracts["required"] + self.contracts["forbidden"]:
             re.compile(pattern)
-            pattern.encode("ascii")
+            self.assertTrue(pattern.isascii(), pattern)
 
     def test_the_required_tokens_carry_no_unescaped_regex_metacharacters(self):
         # Both required tokens are meant as LITERALS. A stray metacharacter would make

@@ -389,7 +389,7 @@ namespace Parsek.Tests
         {
             string dir = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers"));
-            string terminal = File.ReadAllText(Path.Combine(dir, "ParsekFlight.TerminalEvents.cs"));
+            string terminal = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(dir, "ParsekFlight.TerminalEvents.cs")));
             int decide = terminal.IndexOf("StageRecoveryCompat.DecideEnding(", StringComparison.Ordinal);
             int cache = terminal.IndexOf("isPhantomCrash, pending.disassembled, stageRecovered, backgroundRecorder != null", StringComparison.Ordinal);
             int stamp = terminal.IndexOf("isPhantomCrash, pending.disassembled, stageRecovered, cacheApplied", StringComparison.Ordinal);
@@ -401,7 +401,7 @@ namespace Parsek.Tests
             int loaded = terminal.IndexOf("StageRecoveryCompat.IsStageRecoveryLoaded()", StringComparison.Ordinal);
             Assert.True(member > 0 && loaded > member, "the mod must be read only after the membership test");
 
-            string lifecycle = File.ReadAllText(Path.Combine(dir, "ParsekScenario.VesselLifecycle.cs"));
+            string lifecycle = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(dir, "ParsekScenario.VesselLifecycle.cs")));
             int gate = lifecycle.IndexOf(
                 "if (!GameStateRecorder.SuppressCrewEvents && HighLogic.LoadedScene == GameScenes.FLIGHT)",
                 StringComparison.Ordinal);
