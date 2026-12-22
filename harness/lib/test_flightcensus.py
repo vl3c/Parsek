@@ -174,13 +174,16 @@ class SpecSurfaceTests(unittest.TestCase):
 class WiringTests(unittest.TestCase):
     #: Specs that arm ``gating = true``: only after a report-only reading run whose facets
     #: match, with the run id cited here. Empty as shipped.
-    FLIGHTCENSUS_ARMED_SPECS = frozenset()
+    FLIGHTCENSUS_ARMED_SPECS = frozenset({
+        # Authored for the census: its red run is the bug it was written for.
+        "SLE-1-standalone-loop-shows-every-pass.toml"})
 
     #: Specs that declare the block (plan section 4).
     FLIGHTCENSUS_DECLARER_SPECS = frozenset({
         "GS-8-kerbalx-zone-round-trip.toml", "GS-9-kerbalx-repeat-rewind.toml",
         "GS-12-kerbalx-loop-cycles.toml", "GS-13-mun-v3-chain-loop-replay.toml",
-        "LDL-1-looped-debris-no-rewind.toml", "V12-eeloo-player-loop.toml",
+        "LDL-1-looped-debris-no-rewind.toml",
+        "SLE-1-standalone-loop-shows-every-pass.toml", "V12-eeloo-player-loop.toml",
         "V22M-kerbin-splashdown-player-loop.toml", "V23M-mun-landing-player-loop.toml"})
 
     def test_rosters(self):
