@@ -114,7 +114,7 @@ namespace Parsek
                             traj.RecordingId,
                             sectionIdx,
                             section);
-                        LoopTurnBack relativeTurnBack = WorldPositionLoopTurnBack(state, playbackUT);
+                        LoopTurnBack relativeTurnBack = WorldPositionLoopTurnBack(state, playbackUT, unstampedCut);
                         // A foreign-anchored section names no recording to compose against:
                         // its body-fixed frames below are its world position.
                         if (!skipRecordedRelativeResolverForAuthoredFrameGap
@@ -142,12 +142,9 @@ namespace Parsek
                                 out worldPos,
                                 coastScope: CoastArcScope.ForSection(section));
                             if (bodyFixedResolved && section.bodyFixedFrames.Count > 0)
-                                worldPos = TurnWorldPositionAboutBody(section.bodyFixedFrames[0].bodyName,
-                                    relativeTurnBack.AnchoredShiftFor(
-                                        GhostPlaybackLogic.TurnBackAnchorKey(section),
-                                        section.bodyFixedFrames[0].bodyName,
-                                        RelativeShadowReadKnob(traj, section, knobShift, relativeTurnBack, state)),
-                                    worldPos);
+                                worldPos = TurnLoopWorldPositionBack(relativeTurnBack,
+                                    section.bodyFixedFrames[0].bodyName, worldPos,
+                                    GhostPlaybackLogic.TurnBackAnchorKey(section));
                             if (!bodyFixedResolved && skipRecordedRelativeResolverForAuthoredFrameGap)
                             {
                                 LogPlaybackWorldPositionParentAnchoredDebrisBodyFixedFailClosed(
@@ -312,31 +309,28 @@ namespace Parsek
         /// The world position of a body-fixed sample turned about the body's spin axis by the shift
         /// the positioner draws it with (ResolveBodyFixedShiftSeconds, the same rule over the same
         /// stamps): the loop's whole replay offset on an orbit-only body, else
-        /// <paramref name="knobShift"/> (<see cref="GhostPlaybackLogic.ResolveReadKnobShiftSeconds"/>).
+        /// <paramref name="knobShiftSeconds"/> (<see cref="GhostPlaybackLogic.ResolveReadKnobShiftSeconds"/>).
         /// </summary>
         private static Vector3d TurnLoopWorldPositionBack(GhostPlaybackState state, double playbackUT,
-            string bodyName, Vector3d worldPos, double knobShift)
+            string bodyName, Vector3d worldPos, double knobShiftSeconds)
         {
             double offset = state != null ? state.loopTurnBackLiveUT - playbackUT : 0.0;
             double shift = GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds(
-                bodyName, knobShift, offset, state?.loopTurnBackBodies);
+                bodyName, knobShiftSeconds, offset, state?.loopTurnBackBodies);
             return TurnWorldPositionAboutBody(bodyName, shift, worldPos);
         }
 
         /// <summary>
-        /// The knob shift the draw gives a Relative section's body-fixed shadow. The body-fixed primary
-        /// (TryPositionFromBodyFixedPrimary: a parent-anchored or foreign-anchored section) takes the
-        /// whole knob; the fallback of a section drawn beside a recorded anchor takes the launch cut's
-        /// shift alone, as InterpolateAndPositionRelative opens it.
+        /// The world position of a Relative section's body-fixed sample turned back as the
+        /// positioner draws it: by the replay offset when the section's anchor
+        /// <paramref name="anchorRecordingId"/> is drawn turned on <paramref name="bodyName"/>,
+        /// else by the phasing knob's shift (LoopTurnBack.AnchoredBodyFixedShiftFor).
         /// </summary>
-        private static double RelativeShadowReadKnob(IPlaybackTrajectory traj, TrackSection section,
-            double knobShift, LoopTurnBack turnBack, GhostPlaybackState state)
+        private static Vector3d TurnLoopWorldPositionBack(LoopTurnBack turnBack, string bodyName,
+            Vector3d worldPos, string anchorRecordingId)
         {
-            return state == null
-                || GhostPlaybackEngine.IsParentAnchoredBodyFixedPrimaryCandidate(traj)
-                || GhostPlaybackEngine.IsForeignAnchoredRelativeDraw(traj, section)
-                ? knobShift
-                : turnBack.LaunchCutShiftSeconds;
+            return TurnWorldPositionAboutBody(
+                bodyName, turnBack.AnchoredBodyFixedShiftFor(anchorRecordingId, bodyName), worldPos);
         }
 
         /// <summary>The loop turn-back a world-position read of <paramref name="state"/> at
@@ -344,18 +338,22 @@ namespace Parsek
         /// does not write the state's placement offset. It carries the station ladder carrier's
         /// start station like the draw does (<see cref="GhostPlaybackLogic.BeginLoopTurnBackPlacement"/>),
         /// so the zone distance, the far-watch follow and the playback position read judge the
-        /// ghost where it is drawn, not beside the live start station.</summary>
-        internal static LoopTurnBack WorldPositionLoopTurnBack(GhostPlaybackState state, double playbackUT)
+        /// ghost where it is drawn, not beside the live start station. The knob shift is the one of
+        /// the UT read (<see cref="GhostPlaybackLogic.ResolveReadKnobShiftSeconds"/>); a null state
+        /// has only that of <paramref name="unstampedCut"/>.</summary>
+        internal static LoopTurnBack WorldPositionLoopTurnBack(
+            GhostPlaybackState state, double playbackUT, LaunchCutClock unstampedCut = null)
         {
+            double knobShift = GhostPlaybackLogic.ResolveReadKnobShiftSeconds(state, unstampedCut, playbackUT);
             if (state == null)
-                return default(LoopTurnBack);
+                return new LoopTurnBack { KnobShiftSeconds = knobShift };
             LoopTurnBack turnBack = state.loopTurnBackBodies == null
                 || double.IsNaN(playbackUT) || double.IsInfinity(playbackUT)
                 ? default(LoopTurnBack)
                 : new LoopTurnBack(state.loopTurnBackLiveUT - playbackUT, state.loopTurnBackBodies);
+            turnBack.KnobShiftSeconds = knobShift;
             turnBack.StartStation = state.startStationPhase;
             turnBack.TurnedConicBody = state.turnedConicBody;
-            turnBack.LaunchCutShiftSeconds = state.launchCut != null ? state.launchCut.ShiftAt(playbackUT) : 0.0;
             return turnBack;
         }
 

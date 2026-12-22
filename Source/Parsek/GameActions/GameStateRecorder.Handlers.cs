@@ -1180,6 +1180,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The kerbal the next VesselLoss reputation hit is for. Stock's
+        /// <c>ProtoCrewMember.Die</c> (decompiled KSP 1.12.5) sets the roster status, which
+        /// fires <c>onKerbalStatusChange</c>, and then fires <c>onCrewKilled</c>, on which
+        /// <c>Reputation.OnCrewKilled</c> charges the loss: one call, one kerbal, in that order.
+        /// </summary>
+        private string lastKilledKerbal;
+        private double lastKilledKerbalUT = double.NaN;
+
+        /// <summary>The detail a captured reputation change carries: for a VesselLoss hit the
+        /// kerbal killed at <paramref name="ut"/> (consumed), else null.</summary>
+        internal string TakeReputationEventDetail(string reasonKey, double ut)
+        {
+            if (!string.Equals(reasonKey, KerbalDeathRepPenalty.VesselLossEventKey, StringComparison.Ordinal))
+                return null;
+            string name = lastKilledKerbalUT == ut ? lastKilledKerbal : null;
+            lastKilledKerbal = null;
+            lastKilledKerbalUT = double.NaN;
+            return KerbalDeathRepPenalty.DetailForKilledKerbal(name);
+        }
+
+        /// <summary>
         /// The <c>onKerbalStatusChange</c> decision and capture for one kerbal, with the
         /// clock passed in so a test drives it without KSP. Returns true when an event was
         /// stored.
@@ -1188,6 +1209,14 @@ namespace Parsek
             ProtoCrewMember.RosterStatus oldStatus, ProtoCrewMember.RosterStatus newStatus,
             Func<double> utNow)
         {
+            // Ahead of every filter below: a managed kerbal's status is not recorded, his
+            // reputation loss is, and stock reports a kerbal it kills twice as Dead -> Dead.
+            if (newStatus == ProtoCrewMember.RosterStatus.Dead)
+            {
+                lastKilledKerbal = crewName;
+                lastKilledKerbalUT = utNow();
+            }
+
             if (IsStockRandomPoolKerbal(kerbalType))
             {
                 // One shared key: a cycle's batch of offer kerbals folds into one line with a

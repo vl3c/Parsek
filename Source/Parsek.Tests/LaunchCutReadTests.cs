@@ -184,9 +184,8 @@ namespace Parsek.Tests
             // No ghost: the cut the caller names, else the recorded place.
             Reads(340, null, cut, -2500.0, "no state");
             Reads(340, null, null, 0.0, "the real flight");
-            // The arrival's phasing knob: whole on what the draw gives it to, none beside an anchor
-            // whose recorded pose does not take it (InterpolateAndPositionRelative).
-            Reads(340, Stamped(null, -900.0), null, kind == "beside-an-anchor" ? 0.0 : -900.0, "knob");
+            // The phasing knob of a scheduled loop, on every kind of section.
+            Reads(340, Stamped(null, -900.0), null, -900.0, "knob");
             Reads(340, Stamped(null, 0.0), null, 0.0, "nothing stamped");
         }
 
@@ -206,21 +205,32 @@ namespace Parsek.Tests
             Assert.InRange((world - Place(kerbin, Samples()[1], 5000.0)).magnitude, 0.0, 0.01);
         }
 
-        // A pose built from another recording of the loop moves as that recording is drawn; one drawn
-        // on the live clock stays.
+        // A pose built from recorded samples moves with the ship placed beside it, once, whichever
+        // recording it came from; the read works the cut out for its own time, with a ghost or without.
         [Fact]
         public void AnAnchorPose_TurnsWithItsShip()
         {
+            var cut = new LaunchCutClock(new[] { 100.0 }, new[] { 2000.0 }, 390.0);
             var state = new GhostPlaybackState
             {
-                launchCut = new LaunchCutClock(new[] { 100.0 }, new[] { 2000.0 }, 390.0),
+                launchCut = cut, bodyFixedShiftSeconds = -2000.0,
                 loopTurnBackBodies = Loop, loopTurnBackLiveUT = 90000.0,
             };
-            LoopTurnBack turn = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, 340.0);
-            Assert.Equal(-2000.0, turn.AnchorPoseTurnFor("ship", "Kerbin"));
-            Assert.Equal(0.0, turn.AnchorPoseTurnFor("a-real-station", "Kerbin"));
-            Assert.Equal(90000.0 - 340.0, turn.AnchorPoseTurnFor("ship", "Mun")); // the turn-back wins
-            Assert.Equal(0.0, GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, 395.0).AnchorPoseTurnFor("ship", "Kerbin"));
+            double Turn(LoopTurnBack turn, string id, string body = "Kerbin")
+                => ParsekFlightGhostPositioner.RecordedAnchorTurnSeconds(turn,
+                    new AnchorPose(Vector3d.zero, Quaternion.identity, 0, id, id, body));
+            LoopTurnBack drawn = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, 340.0);
+            LoopTurnBack read = ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, 340.0);
+            foreach (LoopTurnBack turn in new[] { drawn, read })
+            {
+                Assert.Equal(-2000.0, Turn(turn, "ship"));
+                Assert.Equal(-2000.0, Turn(turn, "a-recorded-station"));
+                Assert.Equal(90000.0 - 340.0, Turn(turn, "ship", "Mun")); // the turn-back wins, alone
+                Assert.Equal(0.0, Turn(turn, null)); // a live or inertial pose
+            }
+            Assert.Equal(0.0, Turn(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, 395.0), "ship"));
+            Assert.Equal(-2000.0, Turn(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(null, 340.0, cut), "ship"));
+            Assert.Equal(0.0, Turn(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(null, 340.0), "ship"));
         }
 
         [Fact]
@@ -235,7 +245,7 @@ namespace Parsek.Tests
             var state = new GhostPlaybackState
             {
                 ghost = GhostSeamHandoverTests.Uninitialized<GameObject>(),
-                launchCut = new LaunchCutClock(new[] { 100.0 }, new[] { 2000.0 }, 390.0),
+                launchCut = new LaunchCutClock(new[] { 100.0 }, new[] { 2000.0 }, 390.0), bodyFixedShiftSeconds = -2000.0,
                 loopTurnBackBodies = Loop, loopTurnBackLiveUT = 90000.0,
             };
             Recording rec = Drawn("beside-an-anchor");

@@ -138,6 +138,11 @@ namespace Parsek
     {
         public double ReplayOffsetSeconds;
         public LoopTurnBackBodies Bodies;
+        /// <summary>The phasing knob's shift (seconds) of the placement: how much later than
+        /// recorded a retimed coast (extra laps, a cut) makes it, the flight engine's
+        /// GhostPlaybackState.bodyFixedShiftSeconds; the launch cut's of a re-aimed loop
+        /// (<see cref="LaunchCutClock"/>) is one. 0 without a retimed coast.</summary>
+        public double KnobShiftSeconds;
         /// <summary>The station ladder's start station of the placement's carrier (unset for
         /// every other placement): a Relative section anchored to it is drawn where the
         /// recording had the station, not where the live one is (<see cref="StartStationPhase"/>).</summary>
@@ -145,9 +150,6 @@ namespace Parsek
         /// <summary>The body whose conics the placement's trajectory hands out already turned (a
         /// turned later piece of a re-aimed arrival; null for every other placement).</summary>
         public string TurnedConicBody;
-        /// <summary>The launch cut's shift of the drawn UT (<see cref="LaunchCutClock"/>; 0 for every
-        /// other placement), for a pose built from another recording of the same loop.</summary>
-        public double LaunchCutShiftSeconds;
 
         internal LoopTurnBack(double replayOffsetSeconds, LoopTurnBackBodies bodies)
         {
@@ -240,32 +242,19 @@ namespace Parsek
                 anchorRecordingId, bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies);
         }
 
-        /// <summary>The anchored turn-back alone (no knob): the replay offset when
-        /// <paramref name="anchorRecordingId"/> is drawn turned on <paramref name="bodyName"/>,
-        /// else 0. Pure.</summary>
-        internal double AnchoredTurnBackFor(string anchorRecordingId, string bodyName)
-        {
-            return ResolveAnchoredShiftSeconds(anchorRecordingId, bodyName, 0.0, ReplayOffsetSeconds, Bodies);
-        }
+        /// <summary><see cref="ShiftFor(string, double)"/> with this placement's own
+        /// <see cref="KnobShiftSeconds"/>. Pure.</summary>
+        internal double BodyFixedShiftFor(string bodyName) => ShiftFor(bodyName, KnobShiftSeconds);
 
-        /// <summary>
-        /// The turn of a recorded anchor pose built from <paramref name="anchorRecordingId"/>'s
-        /// body-fixed samples: <see cref="AnchoredTurnBackFor"/>, or, past a launch cut, the cut's
-        /// shift when that recording replays in this same loop (it is drawn with the shift itself, so
-        /// what is placed beside it moves with it). Pure.
-        /// </summary>
-        internal double AnchorPoseTurnFor(string anchorRecordingId, string bodyName)
-        {
-            double turnBack = AnchoredTurnBackFor(anchorRecordingId, bodyName);
-            if (turnBack != 0.0 || LaunchCutShiftSeconds == 0.0 || !IsActive)
-                return turnBack;
-            return ReferenceEquals(Bodies.DrawnBodiesFor(anchorRecordingId), Bodies) ? LaunchCutShiftSeconds : 0.0;
-        }
+        /// <summary><see cref="AnchoredShiftFor(string, string, double)"/> with this placement's
+        /// own <see cref="KnobShiftSeconds"/>. Pure.</summary>
+        internal double AnchoredBodyFixedShiftFor(string anchorRecordingId, string bodyName)
+            => AnchoredShiftFor(anchorRecordingId, bodyName, KnobShiftSeconds);
 
         /// <summary>
         /// The turn-back alone (no knob): the replay offset for an orbit-only body, else 0.
-        /// For placements the phasing knob never shifted (checkpoint frames, a tail's
-        /// continuity anchor), so knob loops keep today's behaviour there. Pure.
+        /// For the one placement drawn without the phasing knob, a checkpoint section's (todo
+        /// LOOP-KNOB-CHECKPOINT-CONIC-UNSHIFTED). Pure.
         /// </summary>
         internal double TurnBackOnlyFor(string bodyName)
         {

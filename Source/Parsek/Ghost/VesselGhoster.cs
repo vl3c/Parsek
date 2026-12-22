@@ -343,7 +343,10 @@ namespace Parsek
             // Collision check: an orbital tip at its propagated position; otherwise the
             // snapshot lat/lon/alt (where RespawnVessel actually places the vessel), falling
             // back to trajectory/terminal position (#127).
-            Bounds spawnBounds = SpawnCollisionDetector.ComputeVesselBounds(vesselSnapshot);
+            SpawnBox spawnBox = VesselSpawner.ResolveSpawnBox(
+                tipRecording, vesselSnapshot, tipPoint,
+                tipPoint.HasValue ? spawnBody : VesselSpawner.ResolveSpawnBody(tipRecording, tipPoint, spawnUT),
+                haveOrbitalSpawnState);
             Vector3d spawnPos = haveOrbitalSpawnState
                 ? spawnBody.GetWorldSurfacePosition(orbitLat, orbitLon, orbitAlt)
                 : ResolveSpawnPosition(tipRecording, vesselSnapshot);
@@ -354,7 +357,7 @@ namespace Parsek
                     haveOrbitalSpawnState ? "propagated-orbit" : "snapshot",
                     spawnUT.ToString("F2", ic)));
             var (overlap, distance, blockerName, _) = ResolveChainTipSpawnOverlap(
-                tipRecording, spawnBody, spawnUT, spawnBounds, spawnPos, haveOrbitalSpawnState,
+                tipRecording, spawnBody, spawnUT, spawnBox, spawnPos, haveOrbitalSpawnState,
                 ref orbitalSpawnOrbit, ref orbitalSpawnVelocity, ref orbitLat, ref orbitLon, ref orbitAlt);
 
             if (overlap)
@@ -538,10 +541,12 @@ namespace Parsek
             Vector3d propagatedPos = ComputePropagatedPosition(tipRecording, currentUT);
 
             // Recheck overlap at propagated position
-            Bounds spawnBounds = SpawnCollisionDetector.ComputeVesselBounds(vesselSnapshot);
+            SpawnBox spawnBox = VesselSpawner.ResolveSpawnBox(
+                tipRecording, vesselSnapshot, tipPoint,
+                VesselSpawner.ResolveSpawnBody(tipRecording, tipPoint, currentUT), placedByOrbit: false);
             var (overlap, distance, blockerName, _) =
                 SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                    propagatedPos, spawnBounds, SpawnCollisionPadding,
+                    propagatedPos, spawnBox, SpawnCollisionPadding,
                     spawningRecording: tipRecording, site: "chain-tip-blocked");
 
             if (overlap)
@@ -561,7 +566,7 @@ namespace Parsek
                         chain,
                         tipRecording,
                         vesselSnapshot,
-                        spawnBounds,
+                        spawnBox,
                         blockerName,
                         allowExistingSourceDuplicate);
                     if (walkbackResult != 0)
@@ -780,14 +785,14 @@ namespace Parsek
         /// 2026-11-21), and only a tip with no clear spot within the bound reads as overlapping.
         /// </summary>
         private static (bool overlap, float distance, string blockerName, Vessel blocker) ResolveChainTipSpawnOverlap(
-            Recording tip, CelestialBody body, double spawnUT, Bounds spawnBounds, Vector3d spawnPos,
+            Recording tip, CelestialBody body, double spawnUT, SpawnBox spawnBox, Vector3d spawnPos,
             bool orbital, ref Orbit orbit, ref Vector3d velocity, ref double lat, ref double lon, ref double alt)
         {
             if (!orbital)
                 return SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                    spawnPos, spawnBounds, SpawnCollisionPadding,
+                    spawnPos, spawnBox, SpawnCollisionPadding,
                     spawningRecording: tip, site: "chain-tip");
-            bool clear = ApplyChainTipOrbitClearance(tip, body, spawnUT, spawnBounds, "chain-tip",
+            bool clear = ApplyChainTipOrbitClearance(tip, body, spawnUT, spawnBox, "chain-tip",
                 ref orbit, ref velocity, ref lat, ref lon, ref alt, out string orbitBlocker);
             return clear
                 ? (false, float.MaxValue, (string)null, (Vessel)null)
@@ -804,14 +809,14 @@ namespace Parsek
         /// spot exists within the bound: the caller keeps the tip blocked and retries it.
         /// </summary>
         private static bool ApplyChainTipOrbitClearance(
-            Recording tip, CelestialBody body, double spawnUT, Bounds spawnBounds, string site,
+            Recording tip, CelestialBody body, double spawnUT, SpawnBox spawnBox, string site,
             ref Orbit orbit, ref Vector3d velocity, ref double lat, ref double lon, ref double alt,
             out string blockerName)
         {
             string context = string.Format(ic, "tip '{0}' ({1})",
                 tip?.RecordingId ?? "(null)", tip?.VesselName ?? "(unknown)");
             OrbitSpawnClearanceResult clearance = SpawnCollisionDetector.ResolveOrbitSpawnClearance(
-                orbit, body, spawnUT, spawnBounds, SpawnCollisionPadding, 0u, tip, site, context);
+                orbit, body, spawnUT, spawnBox, SpawnCollisionPadding, 0u, tip, site, context);
             blockerName = clearance.BlockerName;
             if (!clearance.CanSpawn)
                 return false;
@@ -859,9 +864,10 @@ namespace Parsek
                     chain, tipRecording, spawnBody, true, resolved, currentUT, "chain-tip-blocked"))
                 return true;
 
-            Bounds spawnBounds = SpawnCollisionDetector.ComputeVesselBounds(vesselSnapshot);
+            SpawnBox spawnBox = VesselSpawner.ResolveSpawnBox(
+                tipRecording, vesselSnapshot, tipPoint, spawnBody, placedByOrbit: true);
             if (!ApplyChainTipOrbitClearance(
-                    tipRecording, spawnBody, currentUT, spawnBounds, "chain-tip-blocked",
+                    tipRecording, spawnBody, currentUT, spawnBox, "chain-tip-blocked",
                     ref orbit, ref velocity, ref lat, ref lon, ref alt, out string blockerName))
             {
                 ParsekLog.VerboseRateLimited("SpawnCollision", "blocked-recheck-" + chain.OriginalVesselPid,
@@ -1089,7 +1095,8 @@ namespace Parsek
             Vector3d spawnVelocity,
             TrajectoryPoint? rotationPoint,
             CelestialBody body,
-            Orbit orbitOverride = null)
+            Orbit orbitOverride = null,
+            bool walkedBack = false)
         {
             if (tipRecording == null || vesselSnapshot == null)
                 return 0;
@@ -1123,7 +1130,9 @@ namespace Parsek
                 -1,
                 logContext);
 
-            if (TerrainCorrector.ShouldCorrectTerrain(
+            // The correction reads the ground under the recorded END. A tip that walked back is
+            // not there, and the walkback already chose the height its spot was tested at.
+            if (!walkedBack && TerrainCorrector.ShouldCorrectTerrain(
                     tipRecording.TerminalStateValue, tipRecording.TerrainHeightAtEnd))
             {
                 ApplyTerrainCorrection(tipRecording, spawnSnapshot);
@@ -1280,7 +1289,7 @@ namespace Parsek
         private uint TryWalkbackSpawn(
             GhostChain chain, Recording tipRecording,
             ConfigNode vesselSnapshot,
-            Bounds spawnBounds,
+            SpawnBox spawnBox,
             string blockerName,
             bool allowExistingSourceDuplicate)
         {
@@ -1300,19 +1309,35 @@ namespace Parsek
 
             if (walkbackBody != null)
             {
+                // The tip spawns with the attitude recorded at the point it walked back to unless its
+                // end pose names one, and at the altitude the shared rule gives there.
+                Func<Quaternion, Quaternion?> attitudeAt = candidateRotation =>
+                    VesselSpawner.ResolveSpawnWorldRotation(
+                        tipRecording,
+                        vesselSnapshot,
+                        new TrajectoryPoint { bodyName = walkbackBody.name, rotation = candidateRotation },
+                        walkbackBody);
+                Func<double, double, double, Quaternion?, WalkbackSpot> spotAt =
+                    VesselSpawner.BuildWalkbackAltitudeRule(
+                        tipRecording, -1, walkbackBody, walkPoints, "chain-tip-walkback");
+                // The walk stops at the first clear spot, so the last one asked for is the one it returns.
+                WalkbackSpot spot = default(WalkbackSpot);
                 var walkResult = SpawnCollisionDetector.WalkbackAlongTrajectorySubdividedDetailed(
                     walkPoints,
                     walkbackBody.Radius,
                     SpawnCollisionDetector.DefaultWalkbackStepMeters,
                     (lat, lon, alt) => walkbackBody.GetWorldSurfacePosition(lat, lon, alt),
-                    (pos, candidateUT) =>
+                    (pos, candidateUT, candidateRotation) =>
                     {
+                        var candidateBox = new SpawnBox(spawnBox.Local, attitudeAt(candidateRotation));
                         var (ov, _, _, _) = SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                            pos, spawnBounds, SpawnCollisionPadding,
+                            pos, candidateBox, SpawnCollisionPadding,
                             spawningRecording: tipRecording, site: "chain-tip-walkback",
                             candidateUT: candidateUT);
                         return ov;
-                    });
+                    },
+                    (lat, lon, alt, candidateRotation) =>
+                        (spot = spotAt(lat, lon, alt, attitudeAt(candidateRotation))).Altitude);
 
                 if (!walkResult.found)
                 {
@@ -1326,6 +1351,8 @@ namespace Parsek
                 }
 
                 walkPt = walkResult.point;
+                spot.LogChosen(tipRecording, -1, "chain-tip-walkback",
+                    walkPt.latitude, walkPt.longitude);
                 ParsekLog.Info("SpawnCollision",
                     string.Format(ic,
                         "Trajectory walkback: vessel={0} — found clear sub-step at UT={1} lat={2} lon={3} alt={4}",
@@ -1339,7 +1366,7 @@ namespace Parsek
             {
                 int validIdx = SpawnCollisionDetector.WalkbackAlongTrajectory(
                     walkPoints,
-                    spawnBounds,
+                    spawnBox.Local,
                     SpawnCollisionPadding,
                     pt =>
                     {
@@ -1353,7 +1380,7 @@ namespace Parsek
                     (pos, candidateUT) =>
                     {
                         var (ov, _, _, _) = SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                            pos, spawnBounds, SpawnCollisionPadding,
+                            pos, spawnBox, SpawnCollisionPadding,
                             spawningRecording: tipRecording, site: "chain-tip-walkback",
                             candidateUT: candidateUT);
                         return ov;
@@ -1405,7 +1432,8 @@ namespace Parsek
                 walkPt.altitude,
                 spawnVelocity,
                 walkPt,
-                walkbackSpawnBody);
+                walkbackSpawnBody,
+                walkedBack: true);
             if (walkbackPid != 0)
             {
                 MarkChainTipRecordingSpawned(

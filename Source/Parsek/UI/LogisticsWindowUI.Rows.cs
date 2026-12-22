@@ -674,15 +674,18 @@ namespace Parsek
                 ?? LogisticsDeliveryPresentation.FormatWouldDeliver(
                     candidate.Analysis.ResourceDeliveryManifest,
                     candidate.Analysis.InventoryDeliveryManifest);
-            string wouldDeliverTip =
-                "A finished supply run: what it would deliver each run. Create route makes it a Paused route you can Send or Activate.";
+            string wouldDeliverTip = candidate.OfferedTrim != null
+                ? LogisticsRoutePresentation.PartOfFlightTooltip
+                : "A finished supply run: what it would deliver each run. Create route makes it a Paused route you can Send or Activate.";
             GUILayout.Label(
                 new GUIContent(wouldDeliverText, wouldDeliverTip),
                 wrapCellStyle, GUILayout.Width(ColW_WouldDeliver));
 
             // Transit: read-only, under the route tables' Every column.
             GUILayout.Label(new GUIContent(FormatDuration(CandidateTransit(candidate)),
-                    LogisticsRoutePresentation.CandidateTransitTooltip),
+                    candidate.OfferedTrim != null
+                        ? LogisticsRoutePresentation.PartOfFlightTransitTooltip
+                        : LogisticsRoutePresentation.CandidateTransitTooltip),
                 GUILayout.Width(ColW_Interval));
 
             DrawCandidateInteractCell(candidate, name);

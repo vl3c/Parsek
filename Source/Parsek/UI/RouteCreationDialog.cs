@@ -37,6 +37,14 @@ namespace Parsek
             // combined vessel is not rendered). So this returns the [root .. DOCK]
             // span = the route's TransitDuration. The method name is retained for
             // call-site stability; "Undock" is historical.
+            // A part of a flight (a later start or an earlier end) spans what the builder
+            // builds for it, not launch to first stop.
+            if (result != null && (result.StartKind != RouteStartKind.Default || !string.IsNullOrEmpty(result.EndWindowId)))
+            {
+                double partSpan = RouteAnalysisEngine.ResolveRunSpanSeconds(result, tree);
+                if (partSpan > 0.0)
+                    return partSpan;
+            }
             Recording source = result?.SourceRecording;
             double leafSpan = source != null
                 ? Math.Max(1.0, source.EndUT - source.StartUT)

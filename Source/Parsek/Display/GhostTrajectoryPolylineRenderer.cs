@@ -1542,10 +1542,12 @@ namespace Parsek.Display
                 public double clipHeadUT;
                 // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH): seconds of the leg body's
                 // spin the body-fixed points are turned back by, so an off-rails stretch near an
-                // orbit-only body draws with its orbit in a looped replay. 0 for every other leg.
+                // orbit-only body draws with its orbit in a looped replay, and any body-fixed leg of
+                // a retimed coast (the phasing knob) where the flight ghost flies it. 0 for every
+                // other leg.
                 public double turnBackSeconds;
                 // The same placement's turn-back inputs: a Relative-shadow sample of the leg turns
-                // iff its section's anchor is drawn turned (LoopTurnBack.AnchoredTurnBackFor).
+                // iff its section's anchor is drawn turned (LoopTurnBack.AnchoredBodyFixedShiftFor).
                 public LoopTurnBack turnBack;
                 // The segment list the conic anchor and the head publish bracket the leg with: a
                 // landing-turned re-aim window's turned list for a leg on its target body (todo
@@ -1566,9 +1568,10 @@ namespace Parsek.Display
             /// <summary>
             /// The seconds of <paramref name="bodyName"/>'s spin a leg drawn for the replay head at
             /// <paramref name="headUT"/> is turned back by: the replay offset (live minus head) for an
-            /// orbit-only body of a looped recording's replayed set, 0 otherwise (a non-loop head is
-            /// the live UT, so the offset is 0 and the leg draws byte-identically). Logs the turn-back
-            /// once per recording and body, rate-limited.
+            /// orbit-only body of a looped recording's replayed set, the phasing knob's shift for any
+            /// other body of a loop whose coast was retimed, 0 otherwise (a non-loop head is the live
+            /// UT, so the offset is 0 and the leg draws byte-identically). Logs the turn-back once per
+            /// recording and body, rate-limited.
             /// </summary>
             private double ResolveLegTurnBackSeconds(
                 int recordingIndex, string recordingId, string bodyName, CelestialBody body,

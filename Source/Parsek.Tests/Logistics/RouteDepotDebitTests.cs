@@ -387,9 +387,18 @@ namespace Parsek.Tests.Logistics
         // (one stop, net Ore 70); it docks at depot C and moves nothing (not a
         // stop); depot D receives the Ore 30. Over the visits the depot pays
         // Ore 100 (all it loaded, all delivered) and LiquidFuel 50; over the raw
-        // docks it paid Ore 60 against the 100 the stations gain.
-        [Fact]
-        public void Default_MidTreeDepotOrigin_RepeatedDocks_DrawReadsVisits()
+        // docks it paid Ore 60 against the 100 the stations gain. The docked
+        // recordings keep the ship's identity or the depot's. With flippedRedocks the player
+        // flew both re-docks from the station's half (owner ruling 2026-12-20 "Same station
+        // stop"): the same stops, and the depot pays the same in both directions (the origin's
+        // load and the stop's take-back).
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        public void Default_MidTreeDepotOrigin_RepeatedDocks_DrawReadsVisits(
+            bool dockedKeepsDepotIdentity, bool flippedRedocks)
         {
             const uint depotDPid = 9200;
             RouteConnectionWindow b1 = At(Window("w-b", 1000.0, 1500.0, F.DepotBPid,
@@ -405,11 +414,19 @@ namespace Parsek.Tests.Logistics
             RouteConnectionWindow d = At(Window("w-d", 4000.0, 4100.0, depotDPid,
                 (30.0, 30.0), (0.0, 30.0), 0.0, 30.0), 9201, 9202);
 
+            if (flippedRedocks)
+            {
+                F.FlownFromTheStation(b2, 7770, 5000);
+                F.FlownFromTheStation(a2, 7770, 5000);
+            }
+
             RecordingTree tree = BuildRepeatedDockTree(b1, b2, a1, a2, c, d);
             RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Diagnostic);
 
             Assert.True(analysis.IsEligible, $"got {analysis.Status} detail={analysis.RejectDetail}");
             Assert.True(analysis.IsMidTreeDockedOrigin);
+            Assert.Equal(F.DepotBPid, analysis.OriginConnectionWindow.TransferTargetVesselPid);
+            Assert.Equal(2, analysis.OriginVisitWindows.Count);
             Assert.Equal(2, analysis.Stops.Count);
             Assert.Equal("w-a", analysis.Stops[0].ConnectionWindow.WindowId);
             Assert.Equal("w-d", analysis.Stops[1].ConnectionWindow.WindowId);
@@ -432,13 +449,67 @@ namespace Parsek.Tests.Logistics
                 && l.Contains("depot draw over stops") && l.Contains("firstStopWindow=w-a ")
                 && l.Contains("firstStopDocks=2"));
 
-            // The build of this shape is refused today (fail closed, no route): the
-            // re-dock merges the depot's own leg, whose composition line then runs
-            // past the origin's last undock (todo ROUTE-VISIT-ORIGIN-REDOCK-SPAN).
+            // The re-dock merges the depot's own leg, whose composition line then runs past
+            // the origin's last undock. With no vessel ids at the re-dock the two sides
+            // cannot be told apart, so the build is refused.
+            Assert.Equal("origin-span-mismatch", RouteBuilder.BuildRoute(
+                analysis, tree, F.Inputs(5000.0), Game.Modes.SANDBOX).RejectReason);
+
+            // With the ids a recorded dock carries that line is cut. Catches (todo
+            // ROUTE-VISIT-ORIGIN-REDOCK-SPAN) it left in the loop, which refused this build too.
+            foreach (string id in new[] { "root", "transit1", "transit2", "transit3", "transit4", "transit5" })
+                tree.Recordings[id].VesselPersistentId = 7770;
+            foreach (string id in new[] { "depotB1", "depotB2" })
+                tree.Recordings[id].VesselPersistentId = F.DepotBPid;
+            foreach (string id in new[] { "depotA1", "depotA2" })
+                tree.Recordings[id].VesselPersistentId = F.DepotAPid;
+            foreach (string id in new[] { "dockedB1", "dockedB2" })
+                tree.Recordings[id].VesselPersistentId = dockedKeepsDepotIdentity ? F.DepotBPid : 7770u;
+            foreach (string id in new[] { "dockedA1", "dockedA2" })
+                tree.Recordings[id].VesselPersistentId = dockedKeepsDepotIdentity ? F.DepotAPid : 7770u;
+            foreach (BranchPoint bp in tree.BranchPoints)
+            {
+                if (bp.Id == "dockB2-bp") bp.TargetVesselPersistentId = flippedRedocks ? 7770u : F.DepotBPid;
+                if (bp.Id == "dockA2-bp") bp.TargetVesselPersistentId = flippedRedocks ? 7770u : F.DepotAPid;
+            }
             RouteBuilder.RouteBuildOutcome outcome = RouteBuilder.BuildRoute(
                 analysis, tree, F.Inputs(5000.0), Game.Modes.SANDBOX);
-            Assert.Null(outcome.Route);
-            Assert.Equal("origin-span-mismatch", outcome.RejectReason);
+            Assert.True(outcome.Route != null, $"rejected {outcome.RejectReason}");
+            Route route = outcome.Route;
+            Assert.Equal(100.0, route.CostManifest["Ore"], 6);
+
+            // Catches the origin recording's window naming the ship as its target read as "this
+            // recording is a depot's leg", which would let the endpoint search pick the ship.
+            foreach (string id in new[] { "root", "transit1", "transit2", "transit3", "transit4", "transit5" })
+                tree.Recordings[id].RecordedVesselGuid = "11111111111111111111111111111111";
+            if (!dockedKeepsDepotIdentity)
+                foreach (string id in new[] { "dockedB1", "dockedB2", "dockedA1", "dockedA2" })
+                    tree.Recordings[id].RecordedVesselGuid = "11111111111111111111111111111111";
+            Assert.Contains(RouteEndpointTransfer.CollectTransportIdentities(route,
+                id => tree.Recordings.TryGetValue(id, out Recording r) ? r : null, out _,
+                RouteAnalysisEngine.CollectFlippedWindowIds(tree)), t => t.Pid == 7770u);
+            Assert.True(RouteBackingMission.TryComputeSelectionSpan(
+                tree, route.ExcludedIntervalKeys, out double startUT, out double endUT));
+            Assert.Equal(1900.0, startUT, 3);
+            Assert.Equal(4000.0, endUT, 3);
+
+            // No depot is drawn: what stays is the transport's own line from the last undock.
+            var kept = new List<string>();
+            var walk = new Stack<MissionCompositionNode>(
+                MissionCompositionBuilder.Build(MissionStructureBuilder.Build(tree)));
+            while (walk.Count > 0)
+            {
+                MissionCompositionNode node = walk.Pop();
+                foreach (MissionCompositionNode child in node.Children) walk.Push(child);
+                if (node.IsSelectable && !string.IsNullOrEmpty(node.HeadLegId)
+                    && !route.ExcludedIntervalKeys.Contains(node.HeadLegId))
+                    kept.Add(node.HeadLegId);
+            }
+            Assert.NotEmpty(kept);
+            Assert.DoesNotContain(kept, k => k.StartsWith("depot"));
+
+            // The saved route keeps its loop: the re-derivation adds nothing to it.
+            Assert.Empty(RouteBackingMission.ComputeAutoExcludedNewIntervalKeys(tree, route));
         }
 
         private static Dictionary<string, ResourceAmount> OreMetal(double ore, double metal)

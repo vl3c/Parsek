@@ -35,7 +35,7 @@ id = "LH-1-reaim-first-launch-on-pad"
 # its Info line is forbidden too.
 #
 # THE SECOND LOOP, ADDED 2026-12-22 (todo REAIM-LOOP-CLIMB-NOT-IN-WINDOW, step P4 of
-# docs/dev/plans/plan-reaim-departure-restitch.md), NOT FLOWN YET. On load the optimizer cuts this
+# docs/dev/plans/plan-reaim-departure-restitch.md); flown green 2026-12-22_2054. On load the optimizer cuts this
 # ship's recording at the top of the air, 159.818 s after liftoff, and the next row's re-aimed
 # window held orbits only, the first of them 273.560 s after liftoff: on every later loop the ship
 # vanished for 113.7 s of its climb, from 70 km to 152 km up. The added steps watch loop 1's
@@ -59,6 +59,16 @@ id = "LH-1-reaim-first-launch-on-pad"
 # 0.0 and 4.2 s, 70,064 then 72,397 m, and ended before a third. The pattern takes 1 to 8 s.
 # The end is before 190 km (T+172), where a far watch would take over from the near one.
 #
+# THE DROPPED BOOSTER (added 2026-12-22, todo
+# TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND; flown 2026-12-22: red on the
+# old build, green on the fix). The booster 8884af4a leaves
+# the ship 14 s after the launch and its last section, the free fall to the ground, starts at
+# 21 s. Its save holds `terrainHeightAtEnd = 0.636`, its height above ground, where the ground
+# is at about 61.3 m. Riding on to relaunchUt + 25 s draws it in that section, and the first
+# draw resolves its tail lift once: before the fix `TailLift active: rec=8884af4a... delta=+62.0m`
+# (the ghost lands about 62 m up in the air), with it `TailLift inactive: ...
+# reason=stored-height-above-ground`. 20 s more of 1x on this flight instead of a new lane.
+#
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse a flight - considered: WL-1 flies the same drive on refly-a-recorded (no launch
 #     hold), and every lane already on duna-park-recorded (WL-4, TP-4, TP-9, AT-1, V25M,
@@ -75,7 +85,7 @@ id = "LH-1-reaim-first-launch-on-pad"
 #     first green flight.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED AND LIVE-PROVEN 2026-11-30 (todo WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH). duna-park-recorded's launch-held Kerbin -> Duna loop: StartLoopPlayback names the first copy's early launch 8,172 s before the loop anchor; at relaunchUt + 5 s the loop unit is live, the span clock plays cycle 0 from the pad and EnterWatchMode on the tree answers OK (before the fix: no-watchable-ghost, nothing existed before the anchor). Then loop 1, watched from the pad across the top of the air, where a later loop's ship used to vanish for 113.7 s (todo REAIM-LOOP-CLIMB-NOT-IN-WINDOW; added 2026-12-22, not flown yet)."
+description = "AUTHORED AND LIVE-PROVEN 2026-11-30 (todo WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH). duna-park-recorded's launch-held Kerbin -> Duna loop: StartLoopPlayback names the first copy's early launch 8,172 s before the loop anchor; at relaunchUt + 5 s the loop unit is live, the span clock plays cycle 0 from the pad and EnterWatchMode on the tree answers OK (before the fix: no-watchable-ghost, nothing existed before the anchor). Then loop 1, watched from the pad across the top of the air, where a later loop's ship used to vanish for 113.7 s (todo REAIM-LOOP-CLIMB-NOT-IN-WINDOW; flown green 2026-12-22_2054)."
 instanceProfile = "stock-minimal"
 tags = ["loop-playback", "reaim", "launch-hold", "screenshots"]
 
@@ -97,6 +107,7 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "ced7848157674b8ea19311377c0f6fbc" }, expect = "OK", budget = 120 },
   { cmd = "CaptureScreenshot", args = { label = "lh-1-first-launch-on-pad" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+25}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Loop 1's climb across the hand-over to the re-aimed row (header, THE SECOND LOOP).
   { cmd = "StartLoopPlayback", args = { tree = "ced7848157674b8ea19311377c0f6fbc" }, label = "loop1", expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "${loop1.relaunchUt+140}" }, expect = "OK", budget = 300 },
@@ -122,6 +133,7 @@ required = [
   "startloopplayback initiated: mission='[^']*' tree=ced7848157674b8ea19311377c0f6fbc relaunchUt=53762429[0-9]{2}\\.",
   "\\[Reaim\\] re-aim ghost drawn on its recorded launch: rec=[0-9a-f-]{32,36} cycle=1 loopUT=25472776(3[89]|4[0-6])\\.[0-9]{2} sinceStart=[1-8]\\.[0-9]s section=[0-9]+ body=Kerbin alt=7[1-5][0-9]{3}",
   "\\[CameraFollow\\] unit watch retarget owner=[0-9]+ member #[0-9]+->#[0-9]+ at loopUT=254727763[78]\\.",
+  "TailLift inactive: rec=8884af4a14f84256b73704a97a2e5476 vessel='[^']*' reason=stored-height-above-ground ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -131,6 +143,7 @@ forbidden = [
   "timejump refused",
   "first loop launch advance floored at the recorded span end",
   "capturescreenshot rejected reason=",
+  "TailLift active: rec=8884af4a14f84256b73704a97a2e5476 ",
 ]
 
 [runtime]
