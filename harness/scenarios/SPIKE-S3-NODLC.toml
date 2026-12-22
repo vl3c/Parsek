@@ -1,0 +1,64 @@
+schema = 1
+id = "SPIKE-S3-NODLC"
+# R0 spike lane, branch mp/spike-s3 only, never merged. Run sheet: spikes/r0/S3/PC-RUN.md.
+# The save of SPIKE-S3-LOOKS loaded in a game without the expansions.
+# Flown by spikes/r0/S3/run_s3.py, which sets PARSEK_SPIKE=S3 and prepares the leased copy.
+tier = "operator"
+description = "Spike S3: loads the dressed save with neither expansion installed, photographs the roster and an EVA, and builds the ghost kerbals"
+instanceProfile = "stock-tree"
+tags = ["SPIKE-S3-NODLC", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/local-saves/s3-dressed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "SpikeS3" }, expect = "OK", budget = 300 },
+  { cmd = "StockScreen", args = { screen = "astronaut", act = "open" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "s3-nodlc-ac" }, expect = "OK" },
+  { cmd = "StockScreen", args = { screen = "astronaut", act = "close" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Kerbal X" }, expect = "OK", budget = 180 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 240 },
+  { cmd = "EvaExit", args = { kerbal = "Jebediah Kerman", settleSeconds = "4" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "s3-nodlc-eva-jebediah" }, expect = "OK" },
+  { cmd = "EvaBoard", expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "SpikeS3Ghost" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-ksc", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[Spike\\] armed: [^\\r\\n]*S3",
+  "\\[Spike\\] patch summary: applied=1 failed=0 ",
+  "expansions: MakingHistory=false Serenity=false ",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=SpikeS3 ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS3Ghost ",
+]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "R0 spike: one process asks every question in turn; each category has its own BATCH_COMPLETE pin"
+forbidden = []
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
