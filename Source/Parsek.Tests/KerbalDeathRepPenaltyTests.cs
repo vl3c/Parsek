@@ -240,6 +240,55 @@ namespace Parsek.Tests
             Assert.Equal(7.5f, loss.Magnitude, 1e-4f);
         }
 
+        // One event holds both deaths of the ship; the earlier loss is another ship's.
+        [Fact]
+        public void OneEventHoldingEveryDeath_LeavesNoRoomForAnEarlierForeignLoss()
+        {
+            GameStateEvent both = VesselLoss(200.0, 90.0, 70.0);
+            both.detail = "hits=2";
+
+            var decision = KerbalDeathRepPenalty.Decide(
+                Crew(KerbalEndState.Dead, KerbalEndState.Dead),
+                new List<GameStateEvent> { VesselLoss(120.0, 100.0, 90.0), both },
+                RecId,
+                deathReferenceUT: 200.0);
+
+            Assert.Equal(2, decision.CandidateCount);
+            KerbalDeathRepPenalty.Loss loss = Assert.Single(decision.Losses);
+            Assert.Equal(200.0, loss.UT);
+            Assert.Equal(20f, loss.Magnitude, 1e-4f);
+        }
+
+        // Three dead: the double event leaves one death open, so the single loss fits too.
+        [Fact]
+        public void DoubleLossAndSingleLoss_ThreeDead_BothAreFiled()
+        {
+            GameStateEvent both = VesselLoss(200.0, 90.0, 70.0);
+            both.detail = "hits=2";
+
+            var decision = KerbalDeathRepPenalty.Decide(
+                Crew(KerbalEndState.Dead, KerbalEndState.Dead, KerbalEndState.Dead),
+                new List<GameStateEvent> { VesselLoss(198.0, 100.0, 90.0), both },
+                RecId,
+                deathReferenceUT: 200.0);
+
+            Assert.Equal(new[] { 198.0, 200.0 }, decision.Losses.ConvertAll(l => l.UT));
+        }
+
+        [Theory]
+        [InlineData(null, 1)]
+        [InlineData("", 1)]
+        [InlineData("hits=0", 1)]
+        [InlineData("hits=x", 1)]
+        [InlineData("hits=3", 3)]
+        public void HitCount_ReadsTheCountAndDefaultsToOne(string detail, int expected)
+        {
+            GameStateEvent evt = VesselLoss(200.0, 0.0, -10.0);
+            evt.detail = detail;
+            Assert.Equal(expected, KerbalDeathRepPenalty.HitCount(evt));
+            Assert.Equal("hits=" + (expected + 1), KerbalDeathRepPenalty.DetailWithOneMoreHit(evt));
+        }
+
         [Fact]
         public void OneDeadCrewEquidistantLosses_TakesTheFirstListed()
         {

@@ -1432,6 +1432,9 @@ Aboard / Unknown crew row by their `EndUT`, a KerbalDeath reputation penalty wit
 events not yet converted (`GameStateStore.RetagEventsForSplitSecondHalf`) and the pending
 science subjects by capture UT (`GameStateRecorder.RetagPendingScienceForSplitSecondHalf`,
 which also retags the cached pending-milestone copies the reward enrichment matches by tag).
+One exception to the cut: the second half takes the whole flight's crew end states, so every
+kerbal-death reputation loss, row and event, goes there too, also one before the cut (it keeps
+its own UT). The version 4 append and the Re-Fly split keep an earlier loss on the first half.
 The last two matter at a fresh commit: the flight commit paths (`MergeDialog.MergeCommit`,
 `ParsekFlight.CommitTreeFlight`; the ghost-only auto-commit outside flight converts first) run the optimizer BEFORE
 `LedgerOrchestrator.NotifyLedgerTreeCommitted` converts the flight's events into rows, and the

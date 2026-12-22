@@ -31,6 +31,41 @@ namespace Parsek.Tests
             KspStatePatcher.ResetForTesting();
         }
 
+        // Stock kills the kerbals of one explosion in one frame: the store merges the hits into one
+        // event, and the count it keeps survives the save.
+        [Fact]
+        public void HitsMergedIntoOneEvent_AreCountedAndSaved()
+        {
+            VesselLoss(40.0, 110.0, 100.0);
+            VesselLoss(53.0, 100.0, 90.0);
+            VesselLoss(53.0, 90.0, 80.0);
+            VesselLoss(53.05, 80.0, 70.0);
+
+            var events = GameStateStore.Events.ToList();
+            Assert.Equal(2, events.Count);
+            Assert.Equal(1, KerbalDeathRepPenalty.HitCount(events[0]));
+            Assert.Equal(3, KerbalDeathRepPenalty.HitCount(events[1]));
+            Assert.Equal(70.0, events[1].valueAfter);
+            var node = new ConfigNode("EVENT");
+            events[1].SerializeInto(node);
+            Assert.Equal(3, KerbalDeathRepPenalty.HitCount(GameStateEvent.DeserializeFrom(node)));
+        }
+
+        [Fact]
+        public void OtherMergedReputationEvents_CarryNoCount()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var e = new GameStateEvent
+                {
+                    ut = 10.0, eventType = GameStateEventType.ReputationChanged, key = "ContractPenalty",
+                    recordingId = "rec_two_cabins", valueBefore = 100.0 - 5 * i, valueAfter = 95.0 - 5 * i,
+                };
+                GameStateStore.AddEvent(ref e);
+            }
+            Assert.True(string.IsNullOrEmpty(GameStateStore.Events.Single().detail));
+        }
+
         private static void VesselLoss(double ut, double before, double after)
         {
             var e = new GameStateEvent

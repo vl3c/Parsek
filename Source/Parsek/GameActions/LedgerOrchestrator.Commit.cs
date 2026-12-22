@@ -333,7 +333,8 @@ namespace Parsek
         /// (never ensured: <see cref="PeekReputationSeedOriginForPreview"/>). Writes no
         /// ledger row, no seed, no recording, no pending-science or payout state. The
         /// commit-time optimizer split that runs between this preview and the real filing
-        /// moves rows between the halves of a recording but changes no amount and no UT.
+        /// moves rows between the halves of a recording but changes no amount and no UT (a
+        /// kerbal-death loss before the cut goes to the half that holds the dead crew).
         /// </summary>
         internal static TreeCommitRowPreview BuildTreeCommitRowsPreview(RecordingTree tree)
         {

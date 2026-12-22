@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Parsek
 {
@@ -43,6 +44,13 @@ namespace Parsek
         /// </summary>
         internal const string VesselLossEventKey = "VesselLoss";
 
+        /// <summary>
+        /// The <see cref="GameStateEvent.detail"/> field that counts the hits one VesselLoss
+        /// event holds. Written only when the store merges a second hit into the event, so an
+        /// absent field reads as one hit (every event an older build captured included).
+        /// </summary>
+        internal const string HitCountDetailField = "hits";
+
         /// <summary>Reason text when the recording carries no <see cref="KerbalEndState.Dead"/> crew.</summary>
         internal const string ReasonNoDeadCrew = "no dead crew";
 
@@ -81,13 +89,39 @@ namespace Parsek
 
             /// <summary>
             /// How many recording-scoped VesselLoss candidates were found. More than
-            /// <see cref="Losses"/> holds means some were left out: there were more losses
-            /// than dead crew, and the ones nearest the death reference UT were taken.
+            /// <see cref="Losses"/> holds means some were left out: the ones nearest the death
+            /// reference UT already account for every dead kerbal.
             /// </summary>
             public int CandidateCount;
 
             /// <summary>Named refusal reason, or null when <see cref="Emit"/> is true.</summary>
             public string Reason;
+        }
+
+        /// <summary>True iff <paramref name="evt"/> is a reputation loss keyed
+        /// <see cref="VesselLossEventKey"/>, whatever its tag.</summary>
+        internal static bool IsVesselLoss(GameStateEvent evt)
+        {
+            return evt.eventType == GameStateEventType.ReputationChanged
+                && string.Equals(evt.key, VesselLossEventKey, StringComparison.Ordinal)
+                && (evt.valueBefore - evt.valueAfter) > 0.0;
+        }
+
+        /// <summary>How many of stock's per-kerbal hits a VesselLoss event holds, at least 1.</summary>
+        internal static int HitCount(GameStateEvent evt)
+        {
+            int hits;
+            return int.TryParse(GameStateEventDisplay.ExtractDetailField(evt.detail, HitCountDetailField),
+                    NumberStyles.Integer, CultureInfo.InvariantCulture, out hits) && hits > 1
+                ? hits : 1;
+        }
+
+        /// <summary>The detail text of a VesselLoss event once the store merged one more hit
+        /// into <paramref name="existing"/>.</summary>
+        internal static string DetailWithOneMoreHit(GameStateEvent existing)
+        {
+            return HitCountDetailField + "="
+                + (HitCount(existing) + 1).ToString(CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -121,10 +155,8 @@ namespace Parsek
         internal static bool IsRecordingScopedVesselLoss(GameStateEvent evt, string recordingId)
         {
             if (string.IsNullOrEmpty(recordingId)) return false;
-            if (evt.eventType != GameStateEventType.ReputationChanged) return false;
-            if (!string.Equals(evt.key, VesselLossEventKey, StringComparison.Ordinal)) return false;
             if (!string.Equals(evt.recordingId ?? "", recordingId, StringComparison.Ordinal)) return false;
-            return (evt.valueBefore - evt.valueAfter) > 0.0;
+            return IsVesselLoss(evt);
         }
 
         /// <summary>
@@ -132,12 +164,13 @@ namespace Parsek
         /// <paramref name="recordingId"/> gets: one per captured loss.
         ///
         /// <para>
-        /// NEVER MORE ROWS THAN DEAD CREW. An event is tagged with the recording that was
+        /// NEVER MORE HITS THAN DEAD CREW. An event is tagged with the recording that was
         /// ACTIVE when it fired, so a kerbal who died on another ship leaves a loss under
-        /// this recording's tag that is not its own. With more losses than dead crew the ones
-        /// nearest <paramref name="deathReferenceUT"/> - the recording's end - win, ties going
-        /// to the earlier entry in <paramref name="events"/>. Fewer losses than dead crew is
-        /// normal: one event can hold several deaths.
+        /// this recording's tag that is not its own. The losses are taken nearest
+        /// <paramref name="deathReferenceUT"/> first - the recording's end - ties going to the
+        /// earlier entry in <paramref name="events"/>, until the hits they hold
+        /// (<see cref="HitCount"/>) account for every dead kerbal. So one event holding both
+        /// deaths of a two-kerbal ship leaves no room for another ship's earlier loss.
         /// </para>
         /// </summary>
         /// <param name="crewEndStates">End states of the recording's crew.</param>
@@ -174,16 +207,16 @@ namespace Parsek
                 return decision;
             }
 
-            if (candidates.Count > decision.DeadCount)
+            candidates.Sort((a, b) =>
             {
-                candidates.Sort((a, b) =>
-                {
-                    int c = Math.Abs(events[a].ut - deathReferenceUT)
-                        .CompareTo(Math.Abs(events[b].ut - deathReferenceUT));
-                    return c != 0 ? c : a.CompareTo(b);
-                });
-                candidates.RemoveRange(decision.DeadCount, candidates.Count - decision.DeadCount);
-            }
+                int c = Math.Abs(events[a].ut - deathReferenceUT)
+                    .CompareTo(Math.Abs(events[b].ut - deathReferenceUT));
+                return c != 0 ? c : a.CompareTo(b);
+            });
+            int taken = 0;
+            for (int hits = 0; taken < candidates.Count && hits < decision.DeadCount; taken++)
+                hits += HitCount(events[candidates[taken]]);
+            candidates.RemoveRange(taken, candidates.Count - taken);
             candidates.Sort((a, b) =>
             {
                 int c = events[a].ut.CompareTo(events[b].ut);

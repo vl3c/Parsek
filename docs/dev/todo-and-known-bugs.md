@@ -236,15 +236,16 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ## ~~ONE-DEATH-PENALTY-PER-FLIGHT: when two kerbals die at different moments of one flight, only one reputation loss is recorded~~ DONE 2026-12-22 (FILED 2026-12-22 from the project review, finding LED1-2; career, medium)
 
-- Built: one `ReputationPenalty(KerbalDeath)` row per captured loss of the flight, at its own time, never more than it has dead kerbals (`KerbalDeathRepPenalty.Decide` returns a list). A Re-Fly that saves everybody gives every loss back. In a merge the last row follows the death row's screening; an earlier one is screened at its own time (`TombstoneAttributionHelper.TryGetPairedDeathAttributionUT`).
-- Proof: `KerbalDeathPenaltyPerLossTests`, `KerbalDeathRepPenaltyTests`, `TombstoneScreeningMirrorTests`. Mod-only, no flight owed; CL-2, CL-4, KD-1 and RW-7 guard the single death. Log: one `KerbalDeath rep penalty: ... applied=... ut=...` line per loss.
-- Left: a death on a background ship, filed as BACKGROUND-DEATH-NO-PENALTY-ROW. Also left: when the commit cuts the flight between two deaths, the piece before the cut counts no dead kerbal, so its loss files no row.
+- Built: one `ReputationPenalty(KerbalDeath)` row per captured loss of the flight, at its own time, never for more kerbals than it lost (`KerbalDeathRepPenalty.Decide` returns a list; an event that merged several deaths counts them in its `hits` detail, so another ship's earlier loss no longer fits beside it). When the commit cuts the flight between two deaths, both losses go to the piece that holds the dead crew (`CommittedListOptimizer.RetagLedgerActionsAfterOptimizationSplit`), so the merge check's preview and the filed rows agree. A Re-Fly that saves everybody gives every loss back. In a merge the last row follows the death row's screening; an earlier one is screened at its own time (`TombstoneAttributionHelper.TryGetPairedDeathAttributionUT`).
+- Proof: `KerbalDeathPenaltyPerLossTests`, `KerbalDeathRepPenaltyTests`, `TombstoneScreeningMirrorTests`, `OptimizerSplitCommitAttributionTests`. Mod-only, no flight owed; CL-2, CL-4, KD-1 and RW-7 guard the single death. Log: one `KerbalDeath rep penalty: ... applied=... ut=...` line per loss.
+- Left: a death on a background ship, filed as BACKGROUND-DEATH-NO-PENALTY-ROW.
 
 ---
 
 ## BACKGROUND-DEATH-NO-PENALTY-ROW: a kerbal who dies on a ship you are not flying gets no reputation row [FILED 2026-12-22, split from ONE-DEATH-PENALTY-PER-FLIGHT; career, low-medium, by reading]
 
 - Cause: the reputation change is tagged with the recording of the ship you fly, not the dead kerbal's, so the dead kerbal's recording finds no loss to file. A Re-Fly that saves him does not give the reputation back.
+- The mirror: the other ship's loss sits under the flown ship's tag. The flown ship takes it only when its own captured losses account for fewer kerbals than it lost (a loss below the capture threshold, or an event from an older build with no `hits` count); a Re-Fly of the flown ship would then give that loss back too.
 - Proof: by reading. Fix (M): tag the capture with the recording of the vessel the kerbal died on, which reads live objects while stock destroys them, and needs a flight (a drone in sight of a crewed ship that crashes).
 
 ---
