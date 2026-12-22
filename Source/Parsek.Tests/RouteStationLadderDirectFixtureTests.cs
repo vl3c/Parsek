@@ -82,7 +82,7 @@ namespace Parsek.Tests
 
         private static StationLadderCoast Choose(
             bool on, F.Loaded f, GhostPlaybackLogic.LoopUnit unit, StationLadderCoast wholeLap,
-            List<PhaseConstraint> pair = null, IBodyInfo bodies = null, double? ut0 = null)
+            List<PhaseConstraint> pair = null, IBodyInfo bodies = null, double? ut0 = null, double running = 0.0)
         {
             pair = pair ?? Pair();
             return MissionLoopUnitBuilder.ChooseLadderCoast(on, wholeLap, f.Committed, unit.MemberIndices,
@@ -90,7 +90,7 @@ namespace Parsek.Tests
                 {
                     Constraints = new List<PhaseConstraint> { pair[0] }, Support = Support.Supported,
                     UT0 = ut0 ?? unit.SpanStartUT, LaunchBodyName = "Kerbin",
-                }, pair, C.UndockAUT, unit.SpanStartUT, unit.SpanEndUT, bodies ?? f.Source, "m1");
+                }, pair, C.UndockAUT, unit.SpanStartUT, unit.SpanEndUT, bodies ?? f.Source, "m1", running);
         }
 
         // The switch is on: the loop builder flies a direct hop with extra whole laps where the two
@@ -165,6 +165,102 @@ namespace Parsek.Tests
             var besideB = new StationLadderCoast { PeriodSeconds = TB, RecordedLaps = 2 };
             Assert.True(Choose(true, f, unit, besideB).HoldsClock);
             Assert.Same(besideB, Choose(true, f, unit, besideB, Pair(originBody: "Mun")));
+        }
+
+        // The limit "30 laps move the arrival by the tolerance" is read from the live stations at
+        // every build. A launch that already flies extra laps keeps its coast on either side of it.
+        [Fact]
+        public void ARunningLaunchKeepsItsCoast_WhenAReadingCrossesTheLimit()
+        {
+            F.Loaded f = LoadDirect();
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f);
+            double lap = Choose(true, f, unit, null).PeriodSeconds;
+            // 30 laps against a tolerance of 3 degrees of the station's lap.
+            double limit = lap / (1.0 - 3.0 / 360.0 / StationLadder.MaxExtraLaps);
+            List<PhaseConstraint> helps = Pair(tB: limit + 0.01), noHelp = Pair(tB: limit - 0.01);
+            Assert.NotNull(Choose(true, f, unit, null, helps));
+            Assert.Null(Choose(true, f, unit, null, noHelp));
+            Assert.Equal(lap, Choose(true, f, unit, null, noHelp, running: lap).PeriodSeconds);
+            Assert.Null(Choose(true, f, unit, null, noHelp, running: lap + 1.0));
+            // Read from the save: the laps are known, their length is not.
+            Assert.Equal(lap, Choose(true, f, unit, null, noHelp, running: double.NaN).PeriodSeconds);
+
+            // A recorded whole-lap coast on the limit neither takes over a direct run nor loses its own.
+            var whole = new StationLadderCoast { PeriodSeconds = TB + 1.0, RecordedLaps = 2 };
+            Assert.Same(whole, Choose(true, f, unit, whole));
+            Assert.Equal(lap, Choose(true, f, unit, whole, running: lap).PeriodSeconds);
+            Assert.Same(whole, Choose(true, f, unit, whole, running: 1000.0));
+            var besideB = new StationLadderCoast { PeriodSeconds = TB, RecordedLaps = 2 };
+            Assert.Same(besideB, Choose(true, f, unit, besideB, running: TB));
+            // No launch with laps: the reading alone decides, as before.
+            Assert.True(Choose(true, f, unit, besideB).HoldsClock);
+        }
+
+        [Fact]
+        public void TheRunningCoastLap_IsTheBases_ElseTheAnnouncedLaunchs()
+        {
+            StationCommittedLaunch L(long cycle, long laps, double lap = 1925.43) => new StationCommittedLaunch
+            {
+                Cycle = cycle, Rung = (byte)(laps != 0 ? 2 : 1), ShiftRevs = laps, CoastLapSeconds = laps != 0 ? lap : 0.0,
+            };
+            StationLadderBase B(long cycle, long laps) => new StationLadderBase
+            {
+                Set = true, Cycle = cycle, LaunchUT = 100.0, Rung = (byte)(laps != 0 ? 2 : 1), Laps = laps,
+            };
+            double Lap(StationLadderBase b, params StationCommittedLaunch[] pins) => StationLadder.RunningCoastLapSeconds(b, pins);
+            Assert.Equal(1900.0, Lap(B(5, 3), L(4, 1), L(5, 3, 1900.0), L(6, 2)));
+            Assert.Equal(1925.43, Lap(B(5, 0), L(5, 0), L(6, 2)));
+            Assert.Equal(0.0, Lap(B(5, 0), L(5, 0), L(6, 0), L(7, 4)));
+            Assert.Equal(1925.43, Lap(default(StationLadderBase), L(0, 1)));
+            Assert.Equal(0.0, Lap(default(StationLadderBase)));
+            Assert.Equal(double.NaN, Lap(B(5, 3)));
+            Assert.Equal(double.NaN, Lap(B(5, 0), L(6, 2, 0.0)));
+            Assert.Equal(0.0, StationLadder.RunningCoastLapSeconds(B(5, 0), null));
+        }
+
+        // Through the builder: a run with extra laps is under way when a reading puts the coast on
+        // the wrong side of the limit; the rebuilt run is the same one, from the session's launches
+        // and, after a load, from the base in the save.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ARebuildMidRun_KeepsTheRunningLaunchsLaps(bool afterLoad)
+        {
+            // The coast's lap is put 2 ms past the limit from Station B's; a reading of Station B
+            // 2.4 m higher (10 ms of its lap) then finds 30 laps too few.
+            F.Loaded f = LoadDirect();
+            double smaB = f.Source.Live[C.StationBPid].Elements.semiMajorAxis;
+            double tB = 2.0 * Math.PI * Math.Sqrt(smaB * smaB * smaB / StationMeetingPointTests.KerbinMu);
+            double lap = tB * (1.0 + 3.0 / 360.0 / StationLadder.MaxExtraLaps) + 0.002;
+            List<OrbitSegment> segs = f.Committed[F.IndexOf(f, C.TugToB)].OrbitSegments;
+            int i = segs.FindIndex(x => Math.Abs(x.endUT - 7788.39) < 0.01);
+            OrbitSegment coast = segs[i];
+            coast.semiMajorAxis = smaB * Math.Pow(lap / tB, 2.0 / 3.0);
+            segs[i] = coast;
+            Mission mission = RouteBackingMission.BuildMission(C.PhasingRoute(f), 13100.0);
+            GhostPlaybackLogic.LoopUnit Build() => Assert.Single(MissionLoopUnitBuilder.Build(
+                new List<Mission> { mission }, new[] { f.Tree }, f.Committed, 30.0, f.Source).UnitsByOwner.Values);
+            MissionRelaunchSchedule s = Build().RelaunchSchedule;
+            long c = 0;
+            LadderLaunch run;
+            while (s.TryGetLadderLaunch(c, out run) && run.Laps == 0 && c < 40)
+                c++;
+            Assert.True(run.Laps > 0);
+            mission.RouteLadderBase = new StationLadderBase
+            {
+                Set = true, Cycle = run.Cycle, LaunchUT = run.LaunchUT, Rung = run.Rung, Laps = run.Laps,
+            };
+            if (afterLoad)
+                StationLaunchCommitment.ResetForTesting();
+            F.MoveStation(f, C.StationBPid, 2.4);
+            StationLockMemo.ResetForTesting();
+            ParsekLog.ResetRateLimitsForTesting();
+            MissionRelaunchSchedule again = Build().RelaunchSchedule;
+            Assert.True(again.IsStationLadder);
+            Assert.True(again.TryGetLadderLaunch(run.Cycle, out LadderLaunch kept));
+            Assert.Equal(run.Laps, kept.Laps);
+            Assert.Equal(run.LaunchUT, kept.LaunchUT);
+            Assert.Equal(s.LadderExtraSeconds(run.Cycle), again.LadderExtraSeconds(run.Cycle), 6);
         }
 
         [Fact]

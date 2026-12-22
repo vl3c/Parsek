@@ -512,5 +512,70 @@ namespace Parsek.Tests
             Assert.True((Pose(HoldUT, 0.5 * Lap) - Pose(HoldUT, 0.0)).magnitude > 1000000.0);
             Assert.True((Pose(HoldUT, D.LapOf(D.TransferSma)) - Pose(HoldUT, 0.0)).magnitude < 1.0);
         }
+
+        // The coast lies between recorded points (the hop flew on): the Space Center's pose goes
+        // round its orbit during the hold instead of standing between the two points, and is the
+        // old point pose before and after it.
+        [Fact]
+        public void TheSpaceCentersPose_GoesRoundDuringTheHold_WithRecordedPointsAfterTheCoast()
+        {
+            string home = HomeWorld.StockHomeBodyName;
+            OrbitSegment seg = D.Seg(1171.0, 2043.0, body: home);
+            var rec = new Recording { RecordingId = "tug", VesselName = "tug" };
+            foreach (double ut in new[] { 1100.0, 1171.0, 2043.0, D.DockUT })
+                rec.Points.Add(new TrajectoryPoint { ut = ut, bodyName = home, longitude = ut, rotation = Quaternion.identity });
+            rec.OrbitSegments.Add(seg);
+            rec.TrackSections.Add(new TrackSection
+            {
+                startUT = 1171.0, endUT = 2043.0, referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                environment = SegmentEnvironment.ExoBallistic, checkpoints = new List<OrbitSegment> { seg },
+            });
+            bool Surface(string body, double lat, double lon, double alt, out Vector3d pos, out Quaternion rot)
+            {
+                pos = new Vector3d(lon, 0.0, 0.0);
+                rot = Quaternion.identity;
+                return true;
+            }
+            bool Body(string name, out Vector3d pos, out double mu)
+            {
+                pos = Vector3d.zero;
+                mu = StationMeetingPointTests.KerbinMu;
+                return true;
+            }
+            GhostPlaybackLogic.LoopUnitSet units = Set(Unit());
+            var trajectories = new List<IPlaybackTrajectory> { Tug("station"), rec };
+            ParsekKSC.KscPoseResolution Pose(double live)
+            {
+                int index = 0, source = 0;
+                Assert.True(ParsekKSC.TryInterpolateKscPlaybackPose(rec, ref index, ref source, LoopUT(live), Surface, null,
+                    out ParsekKSC.KscPoseResolution pose, Body, loopTurnBack: GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                        1, live, LoopUT(live), trajectories, units, new LoopTurnBackBodiesCache())));
+                return pose;
+            }
+            foreach (double live in new[] { Held, HeldLate })
+            {
+                Assert.True(GhostPlaybackLogic.TryComputeTailWorldOffset(
+                    seg, StationMeetingPointTests.KerbinMu, Flown(live, launch), out Vector3d expected, out _));
+                Assert.True((Pose(live).WorldPos - expected).magnitude < 1.0);
+            }
+            Assert.True((Pose(Held).WorldPos - Pose(HeldLate).WorldPos).magnitude > 100000.0);
+            foreach (double live in new[] { Before, After })
+                Assert.Equal(LoopUT(live), Pose(live).WorldPos.x, 1);
+        }
+
+        // The render trace's large-delta check expects the motion the ghost really made: the
+        // recorded clock's step, the live one's while the hop holds it, and at the hold's end no
+        // whole laps.
+        [Theory]
+        [InlineData(0.5, 0.5, 0.0, 0.0, 0.5)]
+        [InlineData(-3.0, 0.5, 0.0, 0.0, 3.0)]
+        [InlineData(0.0, 50.0, 150.0, 100.0, 50.0)]
+        [InlineData(10.0, 50.0, 40.0, 0.0, 50.0)]
+        [InlineData(20.0, 50.0, 0.0, 1895.67, 50.0)]
+        public void TheRenderTrace_ExpectsTheMotionOfTheHeldShip(
+            double playbackStep, double liveStep, double lead, double lastLead, double seconds)
+        {
+            Assert.Equal(seconds, GhostRenderTrace.ResolveMotionSeconds(playbackStep, liveStep, lead, lastLead), 6);
+        }
     }
 }

@@ -722,6 +722,12 @@ For 1.0.6 (rungs 1, 2, 4):
   longer after it) with the hold added to its stored bounds, so the icon glides and the whole
   ellipse stays up. The approach's time correction keeps its recorded length and ends at the later
   meeting. Station A's own left-over piece goes round during the hold too and steps back at its end.
+  The Space Center reads the coast's orbit only while the clock is held (recorded points stand on
+  both sides of the coast); its 25 km cull hides a ship in orbit there anyway.
+  Whether laps help is read from the live stations at every build, so the coast a launch already
+  counts laps in is kept across that limit (`StationLadder.RunningCoastLapSeconds`: the base, else
+  the announced next launch); a save holds the lap
+  count only, so on the first build after a load a direct coast is kept without that test.
   Owed: the lane (LSD-12, on PHC-1's fixture).
 
 Also in 1.0.6 (owner, 2026-12-20 14:45Z; until then these were after 1.0.6):

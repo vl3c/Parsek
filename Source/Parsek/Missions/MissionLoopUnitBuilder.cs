@@ -1289,6 +1289,14 @@ namespace Parsek
                     // destination-only extraction (the start station's undock would close the guard
                     // at once).
                     int carrierIndex = FindMemberIndex(committed, memberIndices, dockCarrier);
+                    double minSpacing = cadence;
+                    IReadOnlyList<StationCommittedLaunch> pins = StationLaunchCommitment.For(mission.Id, minSpacing);
+                    string pinSource = pins != null ? "session" : "none";
+                    if (pins == null && mission.RouteLadderNextSet)
+                    {
+                        pins = new[] { mission.RouteLadderNext };
+                        pinSource = "route";
+                    }
                     StationLadderCoast coast = ChooseLadderCoast(
                         StationLadder.DirectHopLapsEnabled,
                         StationLadderCoast.From(
@@ -1298,15 +1306,8 @@ namespace Parsek
                             originLock.Candidate.UT),
                         committed, memberIndices, carrierIndex, tree, extraction,
                         ladderExtraction.Constraints, originLock.Candidate.UT, spanStartUT, spanEndUT,
-                        bodyInfo, mission.Id);
-                    double minSpacing = cadence;
-                    IReadOnlyList<StationCommittedLaunch> pins = StationLaunchCommitment.For(mission.Id, minSpacing);
-                    string pinSource = pins != null ? "session" : "none";
-                    if (pins == null && mission.RouteLadderNextSet)
-                    {
-                        pins = new[] { mission.RouteLadderNext };
-                        pinSource = "route";
-                    }
+                        bodyInfo, mission.Id,
+                        StationLadder.RunningCoastLapSeconds(mission.RouteLadderBase, pins));
                     if (MissionPeriodicity.TryBuildRelaunchSchedule(
                             ladderExtraction.Constraints, ladderExtraction.Support, ladderExtraction.UT0,
                             referenceUT, bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
@@ -1351,15 +1352,21 @@ namespace Parsek
         /// is off or when its laps change the arrival; otherwise the direct hop's coast under one
         /// lap (<see cref="StationLadderCoast.FromDirect"/>), read on the docking ship's own line
         /// up to the meeting with the destination, or the whole-lap coast again when there is
-        /// none, with one line naming why. Pure apart from that line.
+        /// none, with one line naming why. "Its laps change the arrival" is read from the live
+        /// stations at every build, so a coast near that limit could come and go: while a launch
+        /// with changed laps is under way or announced (<paramref name="runningLapSeconds"/>,
+        /// <see cref="StationLadder.RunningCoastLapSeconds"/>) its coast is kept, whatever the
+        /// reading says. Pure apart from that line.
         /// </summary>
         internal static StationLadderCoast ChooseLadderCoast(
             bool directHopLaps, StationLadderCoast wholeLap,
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, int carrierIndex,
             RecordingTree tree, ConstraintExtraction extraction, IReadOnlyList<PhaseConstraint> ladderConstraints,
-            double undockUT, double spanStartUT, double spanEndUT, IBodyInfo bodyInfo, string missionId)
+            double undockUT, double spanStartUT, double spanEndUT, IBodyInfo bodyInfo, string missionId,
+            double runningLapSeconds = 0.0)
         {
-            if (!directHopLaps)
+            if (!directHopLaps
+                || (wholeLap != null && StationLadder.IsSameCoastLap(wholeLap.PeriodSeconds, runningLapSeconds)))
                 return wholeLap;
             // A build with no ladder set gives an all-zero station, which the finder refuses.
             PhaseConstraint origin = default(PhaseConstraint), destination = default(PhaseConstraint);
@@ -1371,8 +1378,9 @@ namespace Parsek
                     destination = ladderConstraints[i];
             }
             double tolerance = MissionPeriodicity.ToleranceSecondsFor(destination, null);
-            if (wholeLap != null && StationLadder.LapsMoveTheArrival(
-                    wholeLap.PeriodSeconds, destination.PeriodSeconds, tolerance))
+            bool wholeLapHelps = wholeLap != null && StationLadder.LapsMoveTheArrival(
+                wholeLap.PeriodSeconds, destination.PeriodSeconds, tolerance);
+            if (wholeLapHelps && !(runningLapSeconds > 0.0))
                 return wholeLap;
 
             List<OrbitSegment> segments = GatherSelfLineSegments(
@@ -1396,8 +1404,17 @@ namespace Parsek
                 DestinationPeriodSeconds = destination.PeriodSeconds,
                 DestinationToleranceSeconds = tolerance,
                 SpanSeconds = spanEndUT - spanStartUT,
+                RunningLapSeconds = runningLapSeconds > 0.0 ? runningLapSeconds : 0.0,
             };
             StationLadderCoast direct = StationLadderCoast.FromDirect(query, out DirectCoastRefusal refusal, out string detail);
+            if (wholeLapHelps && (direct == null || !StationLadder.IsSameCoastLap(direct.PeriodSeconds, runningLapSeconds)))
+                return wholeLap;
+            // The save keeps a running launch's lap count, not its coast's lap.
+            if (direct == null && wholeLap == null && double.IsNaN(runningLapSeconds))
+            {
+                query.RunningLapSeconds = double.NaN;
+                direct = StationLadderCoast.FromDirect(query, out refusal, out detail);
+            }
             if (direct == null && !SuppressLogging)
                 ParsekLog.VerboseRateLimited("Mission", "station-ladder-direct|" + missionId + "|" + refusal,
                     $"MissionLoopUnit: mission={missionId} direct coast refused: {refusal}" +

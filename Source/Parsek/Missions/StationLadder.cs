@@ -283,6 +283,38 @@ namespace Parsek
             return MaxExtraLaps * step >= toleranceSeconds;
         }
 
+        /// <summary>
+        /// The coast lap the route's running launch counts its changed laps in, or, when that one
+        /// flies as recorded, its announced next launch: 0 when neither changes a lap, NaN when one
+        /// does but its lap is not known (a launch read from the save carries only the lap count).
+        /// The coast chosen by the live stations' laps must not change under such a launch
+        /// (<see cref="MissionLoopUnitBuilder.ChooseLadderCoast"/>). Pure.
+        /// </summary>
+        internal static double RunningCoastLapSeconds(
+            in StationLadderBase running, IReadOnlyList<StationCommittedLaunch> launches)
+        {
+            long cycle = running.Set ? running.Cycle : -1;
+            bool runningHasLaps = running.Set && running.Laps != 0;
+            double next = 0.0;
+            for (int i = 0; i < (launches?.Count ?? 0) && launches[i].Cycle <= cycle + 1; i++)
+            {
+                StationCommittedLaunch l = launches[i];
+                if (l.Rung != 2 || l.Cycle < cycle)
+                    continue;
+                double lap = l.CoastLapSeconds > 0.0 ? l.CoastLapSeconds : double.NaN;
+                if (l.Cycle == cycle + 1)
+                    next = lap;
+                else if (runningHasLaps)
+                    return lap;
+            }
+            return runningHasLaps ? double.NaN : next;
+        }
+
+        /// <summary>True when two coast laps are one coast's: the lap comes from the recorded
+        /// orbit, so it is the same number in every build. Pure.</summary>
+        internal static bool IsSameCoastLap(double lapSeconds, double otherLapSeconds)
+            => Math.Abs(lapSeconds - otherLapSeconds) <= CommitmentMoveSlackSeconds;
+
         /// <summary>The lookahead cap of rungs 1 and 2: 2 Kerbin days (2 x 6 h), independent of
         /// the calendar setting (lock plan 4.3; R-1: a lookahead, the run flies at once on rung 4
         /// when no earlier rung has a launch in it).</summary>

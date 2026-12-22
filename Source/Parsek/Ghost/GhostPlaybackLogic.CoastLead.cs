@@ -69,7 +69,12 @@ namespace Parsek
         /// on-rails one does. Only such a member goes round while the clock waits. Pure.
         /// </summary>
         internal static bool MemberFliesOrbitAt(IPlaybackTrajectory traj, double ut)
+            => TryFindFlownOrbitAt(traj, ut, out _);
+
+        /// <summary>The orbit <see cref="MemberFliesOrbitAt"/> finds the recording on. Pure.</summary>
+        internal static bool TryFindFlownOrbitAt(IPlaybackTrajectory traj, double ut, out OrbitSegment orbit)
         {
+            orbit = default(OrbitSegment);
             if (traj == null || double.IsNaN(ut))
                 return false;
             List<TrackSection> sections = traj.TrackSections;
@@ -81,13 +86,15 @@ namespace Parsek
                     return false;
                 checkpoints = sections[sectionIdx].checkpoints;
             }
-            return CoversClosedOrbit(checkpoints, ut) || CoversClosedOrbit(traj.OrbitSegments, ut);
+            return TryFindClosedOrbit(checkpoints, ut, out orbit)
+                || TryFindClosedOrbit(traj.OrbitSegments, ut, out orbit);
         }
 
-        private static bool CoversClosedOrbit(List<OrbitSegment> segments, double ut)
+        private static bool TryFindClosedOrbit(List<OrbitSegment> segments, double ut, out OrbitSegment orbit)
         {
             OrbitSegment? found = segments != null ? TrajectoryMath.FindOrbitSegment(segments, ut) : null;
-            return found.HasValue && IsClosedRecordedOrbit(found.Value);
+            orbit = found.GetValueOrDefault();
+            return found.HasValue && IsClosedRecordedOrbit(orbit);
         }
 
         private static bool IsClosedRecordedOrbit(in OrbitSegment segment)

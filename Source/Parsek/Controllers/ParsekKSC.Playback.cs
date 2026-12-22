@@ -153,6 +153,17 @@ namespace Parsek
                     tailTurnLookup, replayOffsetSeconds, loopTurnBack);
             }
 
+            // A direct hop's held coast lies between recorded points, which would hold the ship at
+            // one place for the whole hold: it is flown on round the coast's own orbit.
+            if (bodyStateLookup != null && loopTurnBack.CoastLeadSeconds != 0.0
+                && rec.Points != null && rec.Points.Count > 0
+                && GhostPlaybackLogic.TryFindFlownOrbitAt(rec, targetUT, out OrbitSegment heldCoast))
+            {
+                return TryResolveKscTailPose(
+                    rec, heldCoast, targetUT, surfaceLookup, bodyStateLookup, out pose,
+                    tailTurnLookup, replayOffsetSeconds, loopTurnBack);
+            }
+
             int targetSectionIndex = FindKscTrackSectionIndex(rec, targetUT);
             TrackSection? targetSection = GetKscTrackSection(rec, targetSectionIndex);
             bool usingSectionFrames;

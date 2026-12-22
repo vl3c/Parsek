@@ -97,6 +97,11 @@ namespace Parsek
         public double DestinationPeriodSeconds;
         public double DestinationToleranceSeconds;
         public double SpanSeconds;
+        /// <summary>The coast lap a running launch counts its laps in
+        /// (<see cref="StationLadder.RunningCoastLapSeconds"/>): that coast is taken although a
+        /// fresh reading of the stations finds its laps of no help, NaN = any coast, 0 = none is
+        /// flown.</summary>
+        public double RunningLapSeconds;
     }
 
     internal sealed partial class StationLadderCoast
@@ -130,7 +135,7 @@ namespace Parsek
             BodyOrbitLimits limits = q.Limits.Value;
             refusal = DirectCoastRefusal.NoRailsCoast;
             StationLadderCoast best = null;
-            bool bestIsTransfer = false;
+            bool bestIsTransfer = false, bestIsRunning = false;
             var rejected = new StringBuilder();
             int count = q.Segments?.Count ?? 0;
             for (int first = 0; first < count;)
@@ -157,9 +162,11 @@ namespace Parsek
                 }
                 bool transfer = StationLadder.LapsMoveTheArrival(
                     lap, q.OriginPeriodSeconds, q.OriginToleranceSeconds);
-                if (best != null && bestIsTransfer && !transfer)
+                bool running = StationLadder.IsSameCoastLap(lap, q.RunningLapSeconds);
+                if (best != null && (bestIsRunning != running ? bestIsRunning : bestIsTransfer && !transfer))
                     continue;
                 bestIsTransfer = transfer;
+                bestIsRunning = running;
                 best = new StationLadderCoast
                 {
                     StartUT = start,
@@ -239,7 +246,8 @@ namespace Parsek
                 return wholeOrbit;
             if (end - start >= lap * (1.0 - 1e-6))
                 return DirectCoastRefusal.WholeLapRecorded;
-            return StationLadder.LapsMoveTheArrival(lap, q.DestinationPeriodSeconds, q.DestinationToleranceSeconds)
+            return double.IsNaN(q.RunningLapSeconds) || StationLadder.IsSameCoastLap(lap, q.RunningLapSeconds)
+                || StationLadder.LapsMoveTheArrival(lap, q.DestinationPeriodSeconds, q.DestinationToleranceSeconds)
                 ? DirectCoastRefusal.None : DirectCoastRefusal.LapsDoNotHelp;
         }
 
