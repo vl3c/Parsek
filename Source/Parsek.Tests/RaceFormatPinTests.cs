@@ -4,9 +4,9 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The one pin class for the race formats (multiplayer R1-03; R1-12 and R3E-04 add cells for
-    /// the <c>race-link</c> / <c>race-exchange</c> rows and their golden folders). RaceCore may not
-    /// name <c>SaveFormat</c>, so its constants and classifier are pinned to it here.
+    /// The one pin class for the race formats. RaceCore may not name <c>SaveFormat</c>, nor
+    /// <c>SaveFormat</c> RaceCore, so the constants, the classifier and the registry's two race rows
+    /// are pinned to each other here.
     /// </summary>
     public class RaceFormatPinTests
     {
@@ -27,6 +27,21 @@ namespace Parsek.Tests
             Assert.Equal("SECOND", RaceFormat.DateUnitSecond);
             Assert.Equal("kerbin-equator-1", RaceFormat.SiteTableKerbinEquator1);
             Assert.Equal("standard-1", RaceFormat.LadderStandard1);
+        }
+
+        [Fact]
+        public void TheRegistryRows_AreTheseConstants()
+        {
+            Assert.Contains(SaveFormat.RaceMarkFormat, SaveFormat.All);
+            Assert.Contains(SaveFormat.RaceExchangeFormat, SaveFormat.All);
+            Assert.Equal("race-link", SaveFormat.RaceMarkFormat.Name);
+            Assert.Equal("race-exchange", SaveFormat.RaceExchangeFormat.Name);
+            Assert.Equal(RaceFormat.ScenarioModuleName + "/" + RaceLinkCodec.KeyRaceLinkFormat, SaveFormat.RaceMarkFormat.Key);
+            Assert.EndsWith(" " + RaceManifestCodec.KeyRaceFormat, SaveFormat.RaceExchangeFormat.Key);
+            Assert.Equal(RaceFormat.Baseline, SaveFormat.RaceMarkFormat.Baseline);
+            Assert.Equal(RaceFormat.Baseline, SaveFormat.RaceExchangeFormat.Baseline);
+            Assert.Equal(RaceFormat.LinkCurrent, SaveFormat.RaceMarkFormat.Current);
+            Assert.Equal(RaceFormat.Current, SaveFormat.RaceExchangeFormat.Current);
         }
 
         [Fact]

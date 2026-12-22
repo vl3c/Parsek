@@ -599,7 +599,7 @@ namespace Parsek.Tests.Rendering
         }
 
         [Fact]
-        public void TailLift_PositionerPassesItsCatalogToEveryTailLiftCall()
+        public void TailLift_PositionerPassesItsLanesCatalogToEveryTailLiftCall()
         {
             string source = ParsekFlightSourceFiles.ReadAll(Path.GetDirectoryName(LocateParsekFlightSource()));
             System.Text.RegularExpressions.MatchCollection calls =
@@ -607,7 +607,7 @@ namespace Parsek.Tests.Rendering
                     source, @"ParsekFlight\.ResolveEffectiveAltitudeWithTailLift\(([^;]*)\);");
             Assert.Equal(3, calls.Count);
             foreach (System.Text.RegularExpressions.Match call in calls)
-                Assert.Matches(@"recordingId,\s*catalog$", call.Groups[1].Value);
+                Assert.Matches(@"recordingId,\s*lane\.Catalog$", call.Groups[1].Value);
         }
 
         /// <summary>

@@ -164,7 +164,11 @@ namespace Parsek.Tests
             Assert.Equal(1, Regex.Matches(text, @"lane\.orbitCache\[[^\]]+\]\s*=").Count);
             Assert.Equal(1, Regex.Matches(text, @"lane\.orbitCacheSources\[[^\]]+\]\s*=").Count);
             Assert.Contains("OrbitCacheElements.IsCurrent(lane.orbitCacheSources, cacheKey, segment)", text);
-            Assert.Contains("lane.orbitCacheSources?.Clear();", text);
+            // The cache and its elements are dropped together, by the lane (P2b-10).
+            Assert.Contains("lane.ClearOrbitCache();", text);
+            string lane = StripLineComments(SourceTextCache.ReadAllText(
+                Path.Combine(sourceDir, "Controllers", "ParsekFlightPlaybackLane.cs")));
+            Assert.Matches(@"void ClearOrbitCache\(\)\s*\{\s*orbitCache\?\.Clear\(\);\s*orbitCacheSources\?\.Clear\(\);\s*\}", lane);
         }
 
         // A resolve-only reader shares the engine's orbit cache key, so it must resolve the

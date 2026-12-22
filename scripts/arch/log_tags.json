@@ -1293,15 +1293,15 @@
    "levels": {
     "ERROR": 3,
     "INFO": 258,
-    "VERBOSE": 207,
+    "VERBOSE": 209,
     "WARN": 126
    },
    "modules": {
-    "Controllers": 570,
+    "Controllers": 572,
     "Ghost": 8,
     "Logistics": 16
    },
-   "sites": 594
+   "sites": 596
   },
   "FlightGhostPosition": {
    "levels": {
@@ -2760,8 +2760,8 @@
   },
   "Race": {
    "levels": {
-    "ERROR": 4,
-    "INFO": 14,
+    "ERROR": 5,
+    "INFO": 13,
     "VERBOSE": 3,
     "WARN": 3
    },

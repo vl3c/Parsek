@@ -29,10 +29,10 @@ namespace Parsek.TestCommands
             internal int MenuPolls;
             internal int ReadyPolls;
             internal string FlagUrl;
-            /// <summary>The race to create instead of a plain new game (<c>RaceSetup</c>); null for <c>NewGame</c>.</summary>
-            internal RaceCreateRequest Race;
-            /// <summary>The created race's mark.</summary>
-            internal RaceLink RaceLink;
+            /// <summary>Makes the race save instead of a plain new game (<c>RaceSetup</c>); null for <c>NewGame</c>.</summary>
+            internal RaceSetupStep Race;
+            /// <summary>What <see cref="Race"/> made.</summary>
+            internal RaceSavePlan RacePlan;
         }
 
         private NewGamePending newGamePending;
@@ -232,12 +232,12 @@ namespace Parsek.TestCommands
                     return;
                 case NewGamePollOutcome.CreateNow:
                     if (p.Race != null)
-                        CreateRaceGame(p, elapsed);
+                        StartRaceGame(p, elapsed);
                     else
                         CreateAndStartNewGame(p, elapsed);
                     return;
                 case NewGamePollOutcome.Ready:
-                    string raceProblem = p.Race != null ? CheckRaceRuns(p.RaceLink) : null;
+                    string raceProblem = p.Race != null ? CheckRaceRuns(p.RacePlan.Link) : null;
                     FinishNewGame(raceProblem == null ? "OK" : "ERROR", p, raceProblem, elapsed);
                     return;
                 case NewGamePollOutcome.Mismatch:
@@ -339,8 +339,8 @@ namespace Parsek.TestCommands
             List<KeyValuePair<string, string>> payload = TestCommandNewGame.BuildCompletePayload(
                 p.Mode, p.Preset, p.Save, HighLogic.LoadedScene.ToString(),
                 game != null ? game.Seed : -1, funds, science, rep);
-            if (p.RaceLink != null)
-                payload = TestCommandRaceSetup.BuildCompletePayload(p.RaceLink, payload);
+            if (p.RacePlan != null)
+                payload = TestCommandRaceSetup.BuildCompletePayload(p.RacePlan, payload);
             ParsekLog.Info(Tag, TestCommandNewGame.FormatCompleteLine(payload, elapsed));
             EmitExecutedTerminal(id, seq, verb, "OK", payload, null, dequeueHead: true);
         }

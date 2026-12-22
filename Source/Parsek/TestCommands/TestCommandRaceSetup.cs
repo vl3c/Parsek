@@ -5,13 +5,19 @@ using System.Globalization;
 namespace Parsek.TestCommands
 {
     /// <summary>
-    /// Pure half of the automation-only <c>RaceSetup</c> verb (multiplayer plan R1-10): what the race
-    /// setup dialog does, with its fields as arguments. The one action today is <c>create</c>;
-    /// <c>join</c> and <c>startover</c> come with their task. Two-phase on <c>NewGame</c>'s machinery:
-    /// the same gate and quit to the main menu, <see cref="ParsekRaceSetup.Create"/> there instead of
-    /// a plain new game, then the same wait for the Space Center.
+    /// Pure half of the automation-only <c>RaceSetup</c> verb (multiplayer plan R1-10, R1-11): what the
+    /// race setup dialog does, with its fields as arguments. Two-phase on <c>NewGame</c>'s machinery:
+    /// the same gate and quit to the main menu, <see cref="ParsekRaceSetup.Create"/> or
+    /// <see cref="ParsekRaceSetup.Join"/> there instead of a plain new game, then the same wait for
+    /// the Space Center.
     ///
-    /// <para><b>Grammar.</b> <c>cmd=RaceSetup action=create race=&lt;name&gt; name=&lt;display name&gt;
+    /// <para><b>Grammar.</b> <c>cmd=RaceSetup action=join folder=&lt;absolute path&gt; name=&lt;display
+    /// name&gt;</c>, and optional <c>look=0..3</c> (the first free one), <c>anyway=on|off</c> (off: a
+    /// player's record that is still arriving refuses the join) and <c>as=</c>; or, to start over in a
+    /// player's seat, <c>startOverPlayerId=&lt;player id&gt;</c> in place of <c>name=</c> and
+    /// <c>look=</c>, which the seat keeps.</para>
+    ///
+    /// <para><c>cmd=RaceSetup action=create race=&lt;name&gt; name=&lt;display name&gt;
     /// folder=&lt;absolute path&gt; mode= preset=</c> (<c>NewGame</c>'s values), and optional
     /// <c>look=0..3</c> (0), <c>sites=on|off</c> (off), <c>noRetakes=on|off</c> (off),
     /// <c>parts=</c> (a comma list of <c>mh</c>, <c>bg</c>, <c>rsp</c>, or <c>installed</c>, which is
@@ -38,11 +44,14 @@ namespace Parsek.TestCommands
         internal const string PartsKey = "parts";
         internal const string EndDateKey = "endDate";
         internal const string AsKey = "as";
+        internal const string StartOverKey = "startOverPlayerId";
+        internal const string AnywayKey = "anyway";
 
         internal const string ActionCreate = "create";
+        internal const string ActionJoin = "join";
 
         /// <summary>The action vocabulary, in wire spelling; exact and case-sensitive.</summary>
-        internal static readonly string[] KnownActions = { "create" };
+        internal static readonly string[] KnownActions = { "create", "join" };
 
         internal static readonly string[] SwitchTokens = { "off", "on" };
 
@@ -62,7 +71,18 @@ namespace Parsek.TestCommands
         internal const string NotActiveReason = "racesetup-not-active";
 
         /// <summary>
-        /// Reads the arguments through <paramref name="arg"/> (null for one left out). False with a
+        /// The first check: null when <c>action=</c> is one of <see cref="KnownActions"/>, else the
+        /// REJECTED reason.
+        /// </summary>
+        internal static string ParseAction(string action)
+        {
+            if (string.IsNullOrEmpty(action))
+                return MissingArgReason + " " + ActionKey;
+            return Array.IndexOf(KnownActions, action) >= 0 ? null : UnknownActionReason;
+        }
+
+        /// <summary>
+        /// Reads a create's arguments through <paramref name="arg"/> (null for one left out). False with a
         /// REJECTED reason. The names, the look's range, the date and the folder are the race's own to
         /// refuse, so they pass as they are.
         /// </summary>
@@ -72,14 +92,6 @@ namespace Parsek.TestCommands
             request = null;
             mode = NewGameMode.None;
             preset = NewGamePreset.None;
-            string action = arg(ActionKey);
-            if (string.IsNullOrEmpty(action))
-                return Missing(ActionKey, out reject);
-            if (Array.IndexOf(KnownActions, action) < 0)
-            {
-                reject = UnknownActionReason;
-                return false;
-            }
             foreach (string key in new[] { RaceKey, NameKey, FolderKey, ModeKey, PresetKey })
             {
                 if (arg(key) == null)
@@ -92,9 +104,8 @@ namespace Parsek.TestCommands
             if (preset == NewGamePreset.None)
                 return Invalid(PresetKey, arg, out reject);
 
-            int look = 0;
-            if (arg(LookKey) != null
-                && !int.TryParse(arg(LookKey), NumberStyles.None, CultureInfo.InvariantCulture, out look))
+            int? look;
+            if (!TryReadLook(arg(LookKey), out look))
                 return Invalid(LookKey, arg, out reject);
             bool sites, noRetakes;
             if (!TryReadSwitch(arg(SitesKey), out sites))
@@ -114,7 +125,7 @@ namespace Parsek.TestCommands
             {
                 RaceName = arg(RaceKey),
                 DisplayName = arg(NameKey),
-                Look = look,
+                Look = look ?? 0,
                 SharedFolderPath = arg(FolderKey),
                 AlternateSites = sites,
                 PartSets = parts,
@@ -124,6 +135,47 @@ namespace Parsek.TestCommands
             };
             reject = null;
             return true;
+        }
+
+        /// <summary>Reads a join's arguments, by the same rules.</summary>
+        internal static bool TryParseJoin(Func<string, string> arg, out RaceJoinRequest request, out string reject)
+        {
+            request = null;
+            bool startsOver = arg(StartOverKey) != null;
+            if (arg(FolderKey) == null)
+                return Missing(FolderKey, out reject);
+            if (!startsOver && arg(NameKey) == null)
+                return Missing(NameKey, out reject);
+            // A name or look beside the seat's own would be ignored, and a lane would think it was set.
+            if (startsOver && arg(NameKey) != null)
+                return Invalid(NameKey, arg, out reject);
+            int? look;
+            if (!TryReadLook(arg(LookKey), out look) || (startsOver && look != null))
+                return Invalid(LookKey, arg, out reject);
+            bool anyway;
+            if (!TryReadSwitch(arg(AnywayKey), out anyway))
+                return Invalid(AnywayKey, arg, out reject);
+            if (arg(AsKey) != null && !TestCommandNewGame.IsSafeSaveName(arg(AsKey)))
+                return Invalid(AsKey, arg, out reject);
+            request = new RaceJoinRequest
+            {
+                SharedFolderPath = arg(FolderKey),
+                DisplayName = arg(NameKey),
+                Look = look,
+                StartOverPlayerId = arg(StartOverKey),
+                JoinAnyway = anyway,
+                SaveName = arg(AsKey),
+            };
+            reject = null;
+            return true;
+        }
+
+        private static bool TryReadLook(string raw, out int? look)
+        {
+            int value = 0;
+            bool ok = raw == null || int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out value);
+            look = raw == null ? (int?)null : value;
+            return ok;
         }
 
         private static bool TryReadSwitch(string raw, out bool on)
@@ -163,11 +215,13 @@ namespace Parsek.TestCommands
         /// is left out: it can hold the player's PC user name.
         /// </summary>
         internal static List<KeyValuePair<string, string>> BuildCompletePayload(
-            RaceLink link, List<KeyValuePair<string, string>> newGame)
+            RaceSavePlan plan, List<KeyValuePair<string, string>> newGame)
         {
+            RaceLink link = plan.Link;
+            var join = plan as RaceJoinPlan;
             var fields = new List<KeyValuePair<string, string>>
             {
-                new KeyValuePair<string, string>("action", ActionCreate),
+                new KeyValuePair<string, string>("action", join != null ? ActionJoin : ActionCreate),
                 new KeyValuePair<string, string>("raceId", link.RaceId),
                 new KeyValuePair<string, string>("playerId", link.PlayerId),
                 new KeyValuePair<string, string>("slot", link.SiteSlot.ToString(CultureInfo.InvariantCulture)),
@@ -175,8 +229,24 @@ namespace Parsek.TestCommands
                 new KeyValuePair<string, string>("partSets",
                     link.PartSets.Length > 0 ? string.Join(",", link.PartSets) : "none"),
             };
+            if (join != null)
+            {
+                fields.Add(new KeyValuePair<string, string>("look", join.Look.ToString(CultureInfo.InvariantCulture)));
+                fields.Add(new KeyValuePair<string, string>("startedOver", Bool(join.StartsOver)));
+                fields.Add(new KeyValuePair<string, string>("late", Bool(join.Late)));
+                fields.Add(new KeyValuePair<string, string>("onlyUntouchedFirsts", Bool(join.OnlyUntouchedFirsts)));
+                fields.Add(new KeyValuePair<string, string>("setsMissing", RaceJoinPlan.Names(join.MissingPartSets)));
+                fields.Add(new KeyValuePair<string, string>("modsMissing", RaceJoinPlan.Names(join.Mods.Missing)));
+                fields.Add(new KeyValuePair<string, string>("modsExtra", RaceJoinPlan.Names(join.Mods.Extra)));
+                fields.Add(new KeyValuePair<string, string>("modsChanged", RaceJoinPlan.Names(join.Mods.Changed)));
+            }
             fields.AddRange(newGame);
             return fields;
+        }
+
+        private static string Bool(bool value)
+        {
+            return value ? "true" : "false";
         }
     }
 }

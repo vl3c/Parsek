@@ -92,6 +92,7 @@ namespace Parsek.TestCommands
             {
                 add("sameSiteAs", status.Clash.SameSiteAs ?? None);
                 add("laterAtSite", Bool(status.Clash.LaterAtSite));
+                add("moveToSlot", Int(status.Clash.MoveToSlot));
                 add("settledLook", Int(status.Clash.Look));
                 add("lookChanged", Bool(status.Clash.LookChanged));
             }

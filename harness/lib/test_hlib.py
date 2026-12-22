@@ -20497,6 +20497,7 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
 
     OK = {"action": "create", "race": "Mun or Bust", "name": "Vera", "folder": "${raceShared}",
           "mode": "CAREER", "preset": "Normal", "as": "camp-r"}
+    JOIN = {"action": "join", "name": "Bob", "folder": "${raceShared}", "as": "camp-r"}
 
     def _source(self, *parts):
         path = os.path.join(PARSEK_SOURCE_DIR, *parts)
@@ -20524,6 +20525,11 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
         required = re.search(r"foreach \(string key in new\[\] \{([^}]*)\}\)", text).group(1)
         self.assertEqual([consts[n.strip()] for n in required.split(",")],
                          list(hlib.RACESETUP_REQUIRED_KEYS))
+        join = text[text.index("bool TryParseJoin("):text.index("bool TryReadLook(")]
+        self.assertEqual({consts[n] for n in re.findall(r"arg\((\w+Key)\)", join)},
+                         set(hlib.RACESETUP_JOIN_REQUIRED_KEYS + hlib.RACESETUP_JOIN_OPTIONAL_KEYS))
+        self.assertEqual([consts[n] for n in re.findall(r"return Missing\((\w+),", join)],
+                         list(hlib.RACESETUP_JOIN_REQUIRED_KEYS))
 
     def test_the_reasons_mirror_the_c_sharp(self):
         text = self._source("RaceCore", "RaceSetupReasons.cs")
@@ -20531,10 +20537,11 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
         table = re.search(r"string\[\] All =\s*\{([^}]*)\}", text).group(1)
         entries = [e.strip() for e in table.split(",") if e.strip()]
         self.assertEqual([e.strip('"') if e.startswith('"') else consts[e] for e in entries],
-                         list(hlib.RACESETUP_CREATE_REASONS))
-        self.assertEqual(("save-not-created", "save-not-written", "folder-not-written", "start-failed"),
+                         list(hlib.RACESETUP_REASONS))
+        self.assertEqual(("save-not-created", "save-not-written", "folder-not-written", "seat-taken",
+                          "start-failed"),
                          hlib.RACESETUP_ERROR_ONLY_REASONS)
-        for reason in hlib.RACESETUP_CREATE_REASONS + (hlib.RACESETUP_ARG_INVALID_REASON,):
+        for reason in hlib.RACESETUP_REASONS + (hlib.RACESETUP_ARG_INVALID_REASON,):
             subkind = hlib.classify_seam_refusal_subkind(reason)
             if reason in hlib.RACESETUP_ERROR_ONLY_REASONS:
                 self.assertEqual("", subkind, reason)
@@ -20563,8 +20570,9 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
         for key in ("action",) + hlib.RACESETUP_REQUIRED_KEYS:
             errs = check({k: v for k, v in self.OK.items() if k != key})
             self.assertEqual(1, len(errs), errs)
-            self.assertIn("args.%s: RaceSetup REQUIRES it" % key, errs[0])
-        for change, needle in (({"action": "join"}, "unknown-action"),
+            self.assertRegex(errs[0], r"args\.%s: RaceSetup (action=create )?REQUIRES it" % key)
+        for change, needle in (({"action": "continue"}, "unknown-action"),
+                               ({"anyway": "on"}, "does not read it"),
                                ({"mode": "MISSION"}, "racesetup-arg-invalid"),
                                ({"preset": "Custom"}, "racesetup-arg-invalid"),
                                ({"sites": "true"}, "racesetup-arg-invalid"),
@@ -20576,6 +20584,29 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
                                ({"save": "camp"}, "does not read it")):
             with self.subTest(change=change):
                 errs = check(dict(self.OK, **change))
+                self.assertEqual(1, len(errs), errs)
+                self.assertIn(needle, errs[0])
+
+    def test_the_join_step_check(self):
+        def check(args):
+            return hlib.validate_race_setup_step(3, args, "camp", ("camp-r",))
+        over = {"action": "join", "folder": "${raceShared}", "startOverPlayerId": "${made.playerId}",
+                "as": "camp-r"}
+        self.assertEqual([], check(self.JOIN))
+        self.assertEqual([], check(dict(self.JOIN, look="9", anyway="on")))
+        self.assertEqual([], check(over))
+        for key in ("folder", "name"):
+            errs = check({k: v for k, v in self.JOIN.items() if k != key})
+            self.assertEqual(1, len(errs), errs)
+            self.assertIn("args.%s: RaceSetup action=join REQUIRES it" % key, errs[0])
+        for base, change, needle in ((self.JOIN, {"anyway": "true"}, "racesetup-arg-invalid"),
+                                     (self.JOIN, {"look": "two"}, "racesetup-arg-invalid"),
+                                     (self.JOIN, {"mode": "CAREER"}, "does not read it"),
+                                     (self.JOIN, {"as": "camp-x"}, "fixture.snapshotSaves"),
+                                     (over, {"name": "Bob"}, "keeps its own"),
+                                     (over, {"look": "1"}, "keeps its own")):
+            with self.subTest(change=change):
+                errs = check(dict(base, **change))
                 self.assertEqual(1, len(errs), errs)
                 self.assertIn(needle, errs[0])
 
