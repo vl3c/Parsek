@@ -327,12 +327,17 @@ jobs:
 
       # The slowest tests and classes of the run above, in the job summary,
       # and the owner's budget: a test over 10 s that
-      # scripts/slow-tests-allowlist.txt does not pin fails the job. Runs
+      # scripts/slow-tests-allowlist.txt does not pin fails the job. The PC
+      # runs up to three test jobs at once and the times are wall time, so a
+      # test over 10 s is first run again on its own (--recheck, on the DLLs
+      # already built), and only one that is over 10 s again fails. Runs
       # after a red test step too, so a slow test shows with the failure; a
       # missing results file (the build failed) fails this step as well.
       - name: Slowest tests and the 10 s budget
         if: success() || failure()
-        run: python3 scripts/ci_test_timings.py "$RUNNER_TEMP/xunit-results.xml" --top 25 --summary "$GITHUB_STEP_SUMMARY" --budget 10 --allowlist scripts/slow-tests-allowlist.txt
+        env:
+          KSPDIR: ${{ github.workspace }}/ksp-refs
+        run: python3 scripts/ci_test_timings.py "$RUNNER_TEMP/xunit-results.xml" --top 25 --summary "$GITHUB_STEP_SUMMARY" --budget 10 --allowlist scripts/slow-tests-allowlist.txt --recheck scripts/cloud-test.sh
 
   # The harness suites: stdlib-only Python, no KSP reference DLLs, no secrets.
   # Always on GitHub's hosted runners. harness/lib (about 6,000 tests, six and

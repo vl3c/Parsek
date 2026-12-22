@@ -10,6 +10,8 @@
 # Extra args are passed straight to xunit.console.exe.
 # CLOUD_TEST_BUILD_ONLY=1 stops after the build (CI's compiled-IL job needs the
 # DLLs, not the xUnit run, which another job does).
+# CLOUD_TEST_NO_BUILD=1 runs the DLLs the last build left (CI's second
+# measurement of a test over the time budget, scripts/ci_test_timings.py --recheck).
 # CLOUD_TEST_SHARDS=N (N > 1) runs the suite as N xunit.console processes at
 # once, each a disjoint set of test classes (PARSEK_TEST_SHARD=i/N, read by
 # Source/Parsek.Tests/TestShardFramework.cs), then proves with
@@ -30,10 +32,17 @@ if [ ! -f "$KSPDIR/KSP_x64_Data/Managed/Assembly-CSharp.dll" ]; then
   exit 2
 fi
 
-echo "== Restoring + building (KSPDIR=$KSPDIR)"
-dotnet build "$REPO_ROOT/Source/Parsek.Tests/Parsek.Tests.csproj" -p:SkipKspDeploy=true -v:q -nologo
-
 OUT="$REPO_ROOT/Source/Parsek.Tests/bin/Debug/net472"
+if [ "${CLOUD_TEST_NO_BUILD:-}" = "1" ]; then
+  if [ ! -f "$OUT/Parsek.Tests.dll" ]; then
+    echo "ERROR: CLOUD_TEST_NO_BUILD=1 but there is no built test DLL in $OUT" >&2
+    exit 2
+  fi
+  echo "== CLOUD_TEST_NO_BUILD=1: running the DLLs already in $OUT"
+else
+  echo "== Restoring + building (KSPDIR=$KSPDIR)"
+  dotnet build "$REPO_ROOT/Source/Parsek.Tests/Parsek.Tests.csproj" -p:SkipKspDeploy=true -v:q -nologo
+fi
 
 # The Tests csproj copies only 5 referenced DLLs (CoreModule, IMGUIModule,
 # ParticleSystemModule, Assembly-CSharp, 0Harmony). Mono resolves field types eagerly where .NET
