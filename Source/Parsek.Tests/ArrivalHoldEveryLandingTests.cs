@@ -9,8 +9,9 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// W1 landings PR A2 (todo REAIM-LANDING-HOLD-EVERY-LANDING): every looped re-aimed landing
-    /// on the direct path pauses at the SOI edge on its rotation hold (a parking-path landing
-    /// keeps today's trigger and no hold, plan step A3), and a direct station dock after a parking orbit
+    /// on the direct path pauses at the SOI edge on its rotation hold (a parking-path landing the
+    /// descent trigger times keeps that trigger and takes no whole-loiter hold:
+    /// ParkingPathLandingHoldTests), and a direct station dock after a parking orbit
     /// of 2+ revolutions on its station hold (review F1). Before A2 the plain hold refused a loiter
     /// cut after the arrival, so a landing the destination re-timer could not serve (a capture
     /// orbit, then a lower one) and every such dock had no hold and landed / docked at whatever
@@ -220,8 +221,8 @@ namespace Parsek.Tests
             }
         }
 
-        /// <summary>A parking-path landing or dock keeps today's answer: the retry serves both
-        /// only on the direct path, where PR A's fence reads the final hold (the blocker cell
+        /// <summary>An arrival the parking-path descent trigger times keeps today's answer: the
+        /// retry serves both shapes only where no such trigger does (the blocker cell
         /// <see cref="ParkingPathLanding_SmallShift_TakesNoWholeLoiterHold_AndKeepsTodaysUnit"/>).</summary>
         [Fact]
         public void Classify_Shapes()
@@ -231,41 +232,41 @@ namespace Parsek.Tests
                 Supported = true, HasLandingRotation = true,
             };
             Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.Landing,
-                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(landing, TransitedBodyRotationMode.Loose, true));
-            Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.None,
                 MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(landing, TransitedBodyRotationMode.Loose, false));
+            Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.None,
+                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(landing, TransitedBodyRotationMode.Loose, true));
             var landingOneMoon = landing;
             landingOneMoon.ConstrainedMoonCount = 1;
             Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.Landing,
-                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(landingOneMoon, TransitedBodyRotationMode.Loose, true));
+                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(landingOneMoon, TransitedBodyRotationMode.Loose, false));
 
             // Review F3 exclusions: Drop, 2+ moons, the joint landing+station hold, Unsupported.
             Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.None,
-                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(landing, TransitedBodyRotationMode.Drop, true));
+                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(landing, TransitedBodyRotationMode.Drop, false));
             var twoMoons = landing;
             twoMoons.ConstrainedMoonCount = 2;
             Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.None,
-                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(twoMoons, TransitedBodyRotationMode.Loose, true));
+                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(twoMoons, TransitedBodyRotationMode.Loose, false));
             var joint = landing;
             joint.HasStation = true;
             joint.IsJointLandingStation = true;
             Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.None,
-                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(joint, TransitedBodyRotationMode.Loose, true));
+                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(joint, TransitedBodyRotationMode.Loose, false));
             var unsupported = landing;
             unsupported.Supported = false;
             Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.None,
-                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(unsupported, TransitedBodyRotationMode.Loose, true));
+                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(unsupported, TransitedBodyRotationMode.Loose, false));
 
             var dock = new DestinationConstraintExtractor.DestinationConstraintSet { Supported = true, HasStation = true };
             Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.StationDock,
-                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(dock, TransitedBodyRotationMode.Loose, true));
-            Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.StationDock,
-                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(dock, TransitedBodyRotationMode.Drop, true));
-            Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.None,
                 MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(dock, TransitedBodyRotationMode.Loose, false));
+            Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.StationDock,
+                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(dock, TransitedBodyRotationMode.Drop, false));
+            Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.None,
+                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(dock, TransitedBodyRotationMode.Loose, true));
             var orbitOnly = new DestinationConstraintExtractor.DestinationConstraintSet { Supported = true };
             Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.None,
-                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(orbitOnly, TransitedBodyRotationMode.Loose, true));
+                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(orbitOnly, TransitedBodyRotationMode.Loose, false));
         }
 
         [Fact]
@@ -319,13 +320,14 @@ namespace Parsek.Tests
             ArrivalHoldPlanner.ArrivalHoldResult today, double cadence, double launchPeriod,
             out IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> all = null,
-            TransitedBodyRotationMode mode = TransitedBodyRotationMode.Loose)
+            TransitedBodyRotationMode mode = TransitedBodyRotationMode.Loose,
+            bool parkingTriggerTimesArrival = false)
         {
             all = all ?? new List<GhostPlaybackLogic.LoopCut> { LaunchCut, DestCut };
             return MissionLoopUnitBuilder.RetryPlainHoldKeepingDestinationLoiterWhole(
                 "Duna Lander", DunaLanding(), Plan(), today, all,
                 new List<GhostPlaybackLogic.LoopCut> { LaunchCut }, mode, 350.0, 0.0, new DunaBodies(),
-                cadence, 2000.0, launchPeriod, out cuts);
+                cadence, 2000.0, launchPeriod, parkingTriggerTimesArrival, out cuts);
         }
 
         [Fact]
@@ -382,6 +384,12 @@ namespace Parsek.Tests
                 TransitedBodyRotationMode.Drop);
             Assert.False(r3.Applied);
             Assert.Same(all, c3);
+
+            // A parking-path trigger times this landing: no hold under it.
+            var r4 = Retry(ArrivalHoldPlanner.ArrivalHoldResult.None, 1.0e6, double.NaN, out var c4, all,
+                TransitedBodyRotationMode.Loose, parkingTriggerTimesArrival: true);
+            Assert.False(r4.Applied);
+            Assert.Same(all, c4);
         }
 
         // ------------------------------------------------------------------ W_0 exactly 0 (R8)
@@ -430,13 +438,14 @@ namespace Parsek.Tests
         /// circular transfer estimate lands about 20,000 s from the recorded flight time: a SMALL
         /// capture shift, under the time from the arrival to the deorbit (about 87,000 s), where
         /// a held clock and the parking-path descent trigger disagree inside one window.</summary>
-        private sealed class SmallShiftDunaBodies : IBodyInfo
+        internal class StretchedDunaBodies : IBodyInfo
         {
-            internal const double DunaOrbitPeriodSeconds = 30270000.0;
+            private readonly double dunaOrbitPeriodSeconds;
+            internal StretchedDunaBodies(double dunaOrbitPeriod) { dunaOrbitPeriodSeconds = dunaOrbitPeriod; }
             private readonly OrbitArrivalTurnFixtureTests.RotatingStockBodies inner =
                 new OrbitArrivalTurnFixtureTests.RotatingStockBodies();
             public double RotationPeriod(string b) => inner.RotationPeriod(b);
-            public double OrbitPeriod(string b) => b == "Duna" ? DunaOrbitPeriodSeconds : inner.OrbitPeriod(b);
+            public double OrbitPeriod(string b) => b == "Duna" ? dunaOrbitPeriodSeconds : inner.OrbitPeriod(b);
             public string ReferenceBodyName(string b) => inner.ReferenceBodyName(b);
             public double SoiRadius(string b) => inner.SoiRadius(b);
             public double OrbitalVelocity(string b) => double.NaN;
@@ -448,8 +457,9 @@ namespace Parsek.Tests
 
         // duna-park-recorded's transfer member: its Duna capture orbit (12 revolutions) starts
         // here and its deorbit leg starts at the second.
-        private const double DunaParkCaptureStartUT = 2570492255.33601;
-        private const double DunaParkDeorbitLegStartUT = 2570541360.4133248;
+        internal const double DunaParkCaptureStartUT = 2570492255.33601;
+        internal const double DunaParkDeorbitLegStartUT = 2570541360.4133248;
+        internal const double SmallShiftDunaOrbitPeriodSeconds = 30270000.0;
         private const double DunaParkLowerOrbitPeriodSeconds = 6000.0;
 
         private static OrbitSegment DunaConic(double sma, double startUT, double endUT)
@@ -462,7 +472,7 @@ namespace Parsek.Tests
         /// <summary>Replaces duna-park-recorded's 12-revolution capture orbit with a 3-revolution
         /// capture orbit and a 1-revolution lower orbit, over the same span (the arrival, the
         /// deorbit leg and the landing pieces keep their recorded times).</summary>
-        private static void ReshapeDunaParkArrival(List<Recording> committed, int tmIndex, IBodyInfo bodies)
+        internal static void ReshapeDunaParkArrival(List<Recording> committed, int tmIndex, IBodyInfo bodies)
         {
             Recording tm = committed[tmIndex];
             double mu = bodies.GravParameter("Duna");
@@ -501,7 +511,7 @@ namespace Parsek.Tests
         /// unit has no hold and keeps today's parking-path descent trigger. The trigger times the
         /// descent from the shifted conic end and leaves the arrival hold out of it, so a hold
         /// taken here would start the descent up to one hold before the held clock reaches the
-        /// deorbit point; the hold plus trigger combination is plan step A3's. Red on the first A2
+        /// deorbit point. Red on the first A2
         /// build, which gave this unit the whole-loiter hold under the kept trigger. The unit is
         /// main's: no hold, the capture cut, the trigger with the geometric shift.
         /// </summary>
@@ -509,7 +519,7 @@ namespace Parsek.Tests
         public void ParkingPathLanding_SmallShift_TakesNoWholeLoiterHold_AndKeepsTodaysUnit()
         {
             CaptureLog();
-            var bodies = new SmallShiftDunaBodies();
+            var bodies = new StretchedDunaBodies(SmallShiftDunaOrbitPeriodSeconds);
             OrbitArrivalTurnFixtureTests.LoadedUnit baseline =
                 OrbitArrivalTurnFixtureTests.BuildUnit("duna-park-recorded", null, bodies);
             int tmIndex = baseline.TransferMemberIndex;
