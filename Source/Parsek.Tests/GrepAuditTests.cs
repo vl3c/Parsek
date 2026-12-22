@@ -709,10 +709,10 @@ namespace Parsek.Tests
                 // on that line sat inside it. A file with no "/*" and without both a path token
                 // and a read token in its raw lines therefore has no hit; it is not stripped
                 // (the strip walked every character of every file and was most of the cost).
-                if (!kvp.Value.Any(l => l != null && l.IndexOf("/*", StringComparison.Ordinal) >= 0)
+                if (!RawLinesHoldAny(kvp.Value, BlockCommentOpen)
                     && !(RawLinesHoldAny(kvp.Value, RewindFilePathTokens) && RawLinesHoldAny(kvp.Value, RewindFileReadTokens)))
                     continue;
-                string[] lines = StripCSharpComments(kvp.Value);
+                string[] lines = StrippedFiles.GetValue(kvp.Value, StripCSharpComments);
                 bool namesPath = lines.Any(l => RewindFilePathTokens.Any(t => l.IndexOf(t, StringComparison.Ordinal) >= 0));
                 if (!namesPath)
                     continue;
@@ -759,6 +759,12 @@ namespace Parsek.Tests
 
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<string[], JoinedLines> JoinedFiles =
             new System.Runtime.CompilerServices.ConditionalWeakTable<string[], JoinedLines>();
+
+        private static readonly string[] BlockCommentOpen = { "/*" };
+
+        // The comment-stripped lines of an array, once per array, for the same reason.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<string[], string[]> StrippedFiles =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<string[], string[]>();
 
         /// <summary>Whether any line holds any of <paramref name="tokens"/> (none of which holds
         /// a line break). Asked of the file's lines joined once per array (the gates ask the

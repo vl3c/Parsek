@@ -96,12 +96,13 @@ namespace Parsek
 
         /// <summary>
         /// True for a shared folder's location as a player types it: absolute (a drive, a network
-        /// share, or a Unix path) with no segment that climbs or that a file system refuses. This
-        /// is about the text only; whether the folder exists is asked when it is read.
+        /// share, or a Unix path) with no segment that climbs or that a file system refuses, and no
+        /// brace: local.cfg holds the path, and <see cref="RaceCfgText"/> refuses the whole file for
+        /// one. This is about the text only; whether the folder exists is asked when it is read.
         /// </summary>
         internal static bool CheckRoot(string path)
         {
-            if (string.IsNullOrEmpty(path))
+            if (string.IsNullOrEmpty(path) || path.IndexOf('{') >= 0 || path.IndexOf('}') >= 0)
                 return false;
             string rest;
             if (path[0] == '/' || path.StartsWith("\\\\", System.StringComparison.Ordinal))

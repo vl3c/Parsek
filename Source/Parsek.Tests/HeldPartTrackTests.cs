@@ -349,7 +349,7 @@ namespace Parsek.Tests
             // switch or a far watch handover would show the part to the end of the recording.
             string dir = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Recording"));
-            string recorder = File.ReadAllText(Path.Combine(dir, "FlightRecorder.cs")).Replace("\r\n", "\n");
+            string recorder = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(dir, "FlightRecorder.cs"))).Replace("\r\n", "\n");
             int transition = recorder.IndexOf("public void TransitionToBackground(", StringComparison.Ordinal);
             Assert.True(transition >= 0);
             int close = recorder.IndexOf("CloseHeldPartAtStop(\"to-background\");", transition, StringComparison.Ordinal);
@@ -357,7 +357,7 @@ namespace Parsek.Tests
             Assert.True(close > transition && close < firstLookup,
                 "TransitionToBackground must close an open hold before anything else can return");
 
-            string stop = File.ReadAllText(Path.Combine(dir, "FlightRecorder.StopAndFinalize.cs"));
+            string stop = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(dir, "FlightRecorder.StopAndFinalize.cs")));
             Assert.Contains("CloseHeldPartAtStop();", stop);
         }
     }

@@ -114,10 +114,12 @@ namespace Parsek.Tests
             var stored = ParameterEvents();
             Assert.Single(stored);
             Assert.Equal(FirstLaunch, stored[0].key);
+            Assert.Equal(4.8, stored[0].ut);
             Assert.Equal("", stored[0].recordingId ?? "");
 
             var rows = ParameterRows();
             Assert.Single(rows);
+            Assert.Equal(4.8, rows[0].UT);
             Assert.Equal(FirstLaunch, rows[0].ContractId);
             Assert.Equal("0", rows[0].ContractParameterId);
             Assert.Equal("Launch our first vessel!", rows[0].ContractTitle);

@@ -339,6 +339,20 @@ namespace Parsek
         public int appliedLevel = -1;
     }
 
+    /// <summary>
+    /// The part of a deploy motion one of its two clips takes, when a module plays two clips of
+    /// different lengths with one deploy (<see cref="GhostPlaybackLogic.ClipFraction"/>). The
+    /// default value is the whole motion.
+    /// </summary>
+    internal struct DeployClipSpan
+    {
+        /// <summary>The clip's length over the motion's; 0 (and 1) means all of it.</summary>
+        public float share;
+        /// <summary>On the way back the clip runs at once and then waits, instead of ending with the
+        /// longer one.</summary>
+        public bool backAtOnce;
+    }
+
     internal struct DeployableTransformState
     {
         public Transform t;
@@ -359,6 +373,8 @@ namespace Parsek
         public Vector3[] curvePos;
         public Quaternion[] curveRot;
         public Vector3[] curveScale;
+        /// <summary>Which part of the motion the transform's clip takes.</summary>
+        public DeployClipSpan span;
     }
 
     /// <summary>One material colour a deploy clip animates, at its stowed and deployed ends.</summary>
@@ -368,6 +384,7 @@ namespace Parsek
         public string property;
         public Color stowed;
         public Color deployed;
+        public DeployClipSpan span;
     }
 
     internal class DeployableGhostInfo
@@ -379,6 +396,14 @@ namespace Parsek
         // GhostPlaybackLogic.ClampDeployableClipSeconds. Unreadable clip -> the 3 s default, which
         // still animates rather than snapping.
         public float clipLengthSeconds = 3f;
+        /// <summary>The second clip of a module that deploys two (null for one), and the part of the
+        /// motion each takes.</summary>
+        public string secondClip;
+        public DeployClipSpan firstClipSpan;
+        public DeployClipSpan secondClipSpan;
+        /// <summary>A start-marked mod deploy: an extend at the trajectory's start is its seed, a
+        /// state, and shows the open pose at once (<see cref="GhostPlaybackLogic.IsDeployStartSeed"/>).</summary>
+        public bool startSeedSnaps;
         /// <summary>Where the transforms are RIGHT NOW along stowed(0) -&gt; deployed(1).</summary>
         public float deployFraction;
         /// <summary>True once the family has reached / is heading to the deployed end. The sun-tracking gate reads this.</summary>
@@ -419,6 +444,16 @@ namespace Parsek
         public bool breakSubtreeHidden;
 
         /// <summary>
+        /// A mod dish's objects its module hides while the part is broken, and from launch until the
+        /// first deploy or shroud jettison (<see cref="ModPartModuleRow.hiddenObjects"/>). Null for
+        /// every other part.
+        /// </summary>
+        public List<Transform> stowedObjects;
+        public bool stowedObjectsHidden;
+        /// <summary>What the start snapshot shows.</summary>
+        public bool spawnStowedObjectsHidden;
+
+        /// <summary>
         /// Stock's full stowed -&gt; deployed motion time in seconds, set only for a family whose
         /// recorder poller emits its event when stock's motion ENDS (ModuleDeployablePart, gear,
         /// RetractableLadder, cargo bay, standalone ModuleAnimateGeneric): the clip at the
@@ -455,6 +490,73 @@ namespace Parsek
         /// deflection): every deploy event of the part snaps.
         /// </summary>
         public bool snapsOnEvent;
+        /// <summary>
+        /// The clip follows the part's recorded engine instead of deploy events (a mod's engine
+        /// shroud or mode clip, <see cref="ModEngineClipRow"/>).
+        /// </summary>
+        public EngineClipLink engineClip;
+        /// <summary>For <see cref="EngineClipLink.EngineModule"/>: the engine whose ignition opens it.</summary>
+        public int engineClipModuleIndex;
+        /// <summary>For <see cref="EngineClipLink.AnyEngine"/>: the running engine modules, one bit each.</summary>
+        public int engineRunMask;
+
+        // A part with several recorded deploy modules (GhostPlaybackLogic.DeployClips.cs). Every
+        // field below keeps its default on a part with one.
+        /// <summary>
+        /// The part's clips in module order, this one included and one list for all of them; null
+        /// on a part with one deploy module.
+        /// </summary>
+        public List<DeployableGhostInfo> clips;
+        /// <summary>The transforms more than one of <see cref="clips"/> carries, one list for all of
+        /// them; null when they move separate ones.</summary>
+        public List<DeploySharedTransform> sharedPoses;
+        /// <summary>The module in part.Modules whose events move this clip; read only with <see cref="clips"/>.</summary>
+        public int moduleIndex = -1;
+        /// <summary>Stock's animation layer of the clip (<c>ModuleAnimateGeneric.layer</c>).</summary>
+        public int clipLayer;
+        /// <summary>
+        /// The UT at which a recorded motion of this clip ended and stock's Animation stopped
+        /// writing its pose; NaN while the clip still holds it, as it does after a load.
+        /// </summary>
+        public double poseReleasedUT = double.NaN;
+        /// <summary>Per transform: true when a sibling clip has it too, so the shared write poses it. Null when none.</summary>
+        public bool[] sharedTransforms;
+    }
+
+    /// <summary>What a clip changes on a transform between its two ends.</summary>
+    [System.Flags]
+    internal enum DeployPoseChannels
+    {
+        None = 0,
+        Position = 1,
+        Rotation = 2,
+        Scale = 4,
+    }
+
+    /// <summary>One transform several clips of a part carry, with what each of them moves on it.</summary>
+    internal sealed class DeploySharedTransform
+    {
+        public Transform t;
+        public readonly List<DeploySharedClip> clips = new List<DeploySharedClip>();
+    }
+
+    internal struct DeploySharedClip
+    {
+        /// <summary>Index into <see cref="DeployableGhostInfo.clips"/>.</summary>
+        public int clip;
+        /// <summary>Index into that clip's <see cref="DeployableGhostInfo.transforms"/>.</summary>
+        public int transform;
+        public DeployPoseChannels moves;
+    }
+
+    /// <summary>Which recorded engine state opens a <see cref="DeployableGhostInfo"/>'s clip.</summary>
+    internal enum EngineClipLink
+    {
+        None = 0,
+        /// <summary>Open while an engine of the part runs.</summary>
+        AnyEngine = 1,
+        /// <summary>Open from one engine module's ignition until another's.</summary>
+        EngineModule = 2,
     }
 
     /// <summary>How stock composes a control surface's deflection onto its neutral rotation.</summary>
@@ -675,12 +777,18 @@ namespace Parsek
         /// than applied once by an event, so it shares the same per-frame walk.
         /// </summary>
         public List<ConverterLoopGhostInfo> converterLoops;
+        /// <summary>Parts a mod's own module turns: centrifuges and propellers.</summary>
+        public List<ModSpinGhostInfo> modSpins;
+        /// <summary>The mod modules' clips beside their deploy clip.</summary>
+        public List<ModClipGhostInfo> modClips;
 
         internal bool IsEmpty =>
             (gimbals == null || gimbals.Count == 0)
             && (controlSurfaces == null || controlSurfaces.Count == 0)
             && (sunTrackers == null || sunTrackers.Count == 0)
-            && (converterLoops == null || converterLoops.Count == 0);
+            && (converterLoops == null || converterLoops.Count == 0)
+            && (modSpins == null || modSpins.Count == 0)
+            && (modClips == null || modClips.Count == 0);
     }
 
     /// <summary>One transform's pose at one sampled phase of a looping animation clip.</summary>
@@ -1378,6 +1486,10 @@ namespace Parsek
         /// <summary>The subtype the builder applied for each <c>ModuleB9PartSwitch</c> module of the
         /// part, in config order; null when the part has no B9 module.</summary>
         public List<GhostAppliedB9Subtype> b9Subtypes;
+
+        /// <summary>The size factor the builder applied to the part's model
+        /// (<see cref="GhostPartScale"/>); 1 is the prefab size.</summary>
+        public float partScale = 1f;
     }
 
     /// <summary>One <c>ModuleB9PartSwitch</c> module's subtype as the ghost builder resolved it

@@ -80,10 +80,11 @@ namespace Parsek
             if (!RacePartSets.TryOrder((ICollection<string>)request.PartSets ?? install.PartSets, out partSets))
                 return Refuse(RaceSetupReasons.PartSetUnknown, out reason);
             string folder = (request.SharedFolderPath ?? "").Trim();
-            if (!RacePathRules.CheckRoot(folder))
-                return Refuse(RaceSetupReasons.FolderPathUnsafe, out reason);
+            // First: CheckRoot refuses a brace too, and this reason is the one that names the cause.
             if (!RaceNames.FitsCfgValue(folder))
                 return Refuse(RaceSetupReasons.FolderCharacters, out reason);
+            if (!RacePathRules.CheckRoot(folder))
+                return Refuse(RaceSetupReasons.FolderPathUnsafe, out reason);
 
             var race = new RaceManifest
             {

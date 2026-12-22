@@ -132,7 +132,7 @@ namespace Parsek.Tests.Logistics
             int ledgerVersionBefore = Ledger.StateVersion;
 
             int retired = RouteEventLog.RetireFutureRouteActionsAtRewind(
-                500.0, out List<RouteEvent> kept);
+                500.0, out IReadOnlyList<RouteEvent> kept);
 
             Assert.Equal(2, retired);
             Assert.Single(RouteEventLog.Events);
@@ -158,7 +158,7 @@ namespace Parsek.Tests.Logistics
             int versionBefore = RouteEventLog.StateVersion;
 
             int retired = RouteEventLog.RetireFutureRouteActionsAtRewind(
-                500.0, out List<RouteEvent> kept);
+                500.0, out IReadOnlyList<RouteEvent> kept);
 
             Assert.Equal(0, retired);
             Assert.Single(RouteEventLog.Events);
@@ -400,7 +400,7 @@ namespace Parsek.Tests.Logistics
             Assert.True(File.Exists(scenarioPath),
                 $"ParsekScenario.cs not found at {scenarioPath}");
 
-            string source = ParsekScenarioSourceFiles.ReadText(scenarioPath);
+            string source = SourceScanText.StripCSharpComments(ParsekScenarioSourceFiles.ReadText(scenarioPath));
 
             // B-2: anchor every search INSIDE the HandleRewindOnLoad body
             // (between its entry and exit RecState markers) so an unrelated
@@ -428,8 +428,8 @@ namespace Parsek.Tests.Logistics
 
             // Inside the helper: retire, then the shared reconcile over the kept rows, then the
             // loop-position restore (which the reconcile's cursor reset needs).
-            string reconcileSource = File.ReadAllText(Path.Combine(projectRoot,
-                "Source", "Parsek", "Logistics", "RouteLoadReconcile.cs")).Replace("\r\n", "\n");
+            string reconcileSource = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(projectRoot,
+                "Source", "Parsek", "Logistics", "RouteLoadReconcile.cs"))).Replace("\r\n", "\n");
             int start = reconcileSource.IndexOf(
                 "internal static double ReconcileAtGoBackRewind(", StringComparison.Ordinal);
             Assert.True(start >= 0, "RouteLoadReconcile.ReconcileAtGoBackRewind is missing");

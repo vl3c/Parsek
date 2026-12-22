@@ -112,7 +112,7 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek"));
-            return File.ReadAllText(Path.Combine(root, rel));
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, rel)));
         }
 
         private static string Body(string src, string signature)
@@ -155,8 +155,8 @@ namespace Parsek.Tests
         {
             string src = Read("Controllers/FarWatchController.ShipLiveness.cs");
             string gone = Body(src, "private void OnShipGoneWithoutDestroyEvent(FarWatchShipLivenessVerdict verdict)");
-            Assert.True(gone.IndexOf("CaptureShipLastPlaceFromLastSeen();", StringComparison.Ordinal)
-                < gone.IndexOf("ship = null;", StringComparison.Ordinal));
+            int lastPlace = gone.IndexOf("CaptureShipLastPlaceFromLastSeen();", StringComparison.Ordinal);
+            Assert.True(lastPlace >= 0 && lastPlace < gone.IndexOf("ship = null;", StringComparison.Ordinal));
             Assert.Contains("HandleShipLost();", gone);
             Assert.Contains("CameraDroneIdentity.MarkShipLost();", gone);
             string check = Body(src, "private void CheckShipLiveness()");

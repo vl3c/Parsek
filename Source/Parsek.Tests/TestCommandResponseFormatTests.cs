@@ -73,7 +73,7 @@ namespace Parsek.Tests
             int utIdx = line.IndexOf(" ut=");
             int passedIdx = line.IndexOf(" passed=");
             int msgIdx = line.IndexOf(" msg=");
-            Assert.True(idIdx < cmdIdx && cmdIdx < verdictIdx && verdictIdx < seqIdx
+            Assert.True(idIdx >= 0 && idIdx < cmdIdx && cmdIdx < verdictIdx && verdictIdx < seqIdx
                         && seqIdx < utIdx && utIdx < passedIdx && passedIdx < msgIdx);
         }
 
