@@ -53,6 +53,12 @@ namespace Parsek
         // opt-in) and the active re-fly session are exempt and never carry this reason.
         // Host-decided in ComputePlaybackFlags via PlaybackScopeTracker.
         HistoricalNotReplayed = 19,
+        // The host leaves this entry out for a reason of its own that says nothing about the
+        // flight (for example its data is not open yet). A live ghost in the slot is destroyed and
+        // nothing else happens. PlaybackDisabled is not a substitute: it means "the player hid this
+        // ghost" and still reports the hidden past-end completion. The committed-recording host
+        // (ParsekFlightPlaybackHost) never sets this.
+        HostFiltered = 20,
     }
 
     internal static class GhostPlaybackSkipReasonExtensions
@@ -101,6 +107,8 @@ namespace Parsek
                     return "mission-loop-unit-inactive";
                 case GhostPlaybackSkipReason.HistoricalNotReplayed:
                     return "historical-not-replayed";
+                case GhostPlaybackSkipReason.HostFiltered:
+                    return "host-filtered";
                 default:
                     return "unknown";
             }
@@ -130,6 +138,7 @@ namespace Parsek
         public int chainShadowed;
         public int chainBridgeHeld;
         public int missionLoopUnitInactive;
+        public int hostFiltered;
         public int active;
     }
 
