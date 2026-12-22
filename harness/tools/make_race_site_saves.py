@@ -30,6 +30,9 @@ for slot in (1, 2, 3):
     eol = "\r\n" if "\r\n" in text else "\n"
     at = text.index("\tSCENARIO" + eol)
     text = text[:at] + (MARK % (slot, slot)).replace("\n", eol) + text[at:]
+    for key in ("kscComplete", "editorComplete", "tsComplete"):
+        assert text.count(key + " = False") == 1, key
+        text = text.replace(key + " = False", key + " = True")
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(text)
     print("wrote", dst)

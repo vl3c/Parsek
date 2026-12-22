@@ -4,7 +4,7 @@ id = "R2F-1-race-site"
 # site 1. Fill the save first: python tools/make_race_site_saves.py
 tier = "operator"
 description = "Flies the moved space center and its ground at site 1, back to stock Kerbin in a new single-player save, and to the race again"
-instanceProfile = "stock-minimal"
+instanceProfile = "stock-tree"
 tags = ["R2F-1-race-site", "spike"]
 
 [fixture]
