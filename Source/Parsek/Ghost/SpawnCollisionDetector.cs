@@ -314,11 +314,16 @@ namespace Parsek
         /// <summary>KSC launch pad longitude in degrees.</summary>
         internal const double KscPadLongitude = -74.5575;
 
-        /// <summary>KSC runway start (west threshold) latitude in degrees.</summary>
-        internal const double KscRunwayLatitude = -0.0502;
+        /// <summary>
+        /// Latitude in degrees of the spot stock puts a Runway launch on, 60 m in from the west
+        /// threshold (measured: every vessel the committed fixtures and lane RLH-6 hold with
+        /// <c>landedAt = Runway</c> and no metre driven stands at -0.048685, -74.724506). The
+        /// circle was on the threshold itself, which left the start spot just outside it.
+        /// </summary>
+        internal const double KscRunwayLatitude = -0.048685;
 
-        /// <summary>KSC runway start (west threshold) longitude in degrees.</summary>
-        internal const double KscRunwayLongitude = -74.7300;
+        /// <summary>Longitude in degrees of the Runway start spot (<see cref="KscRunwayLatitude"/>).</summary>
+        internal const double KscRunwayLongitude = -74.724506;
 
         /// <summary>
         /// Default exclusion radius in meters around KSC infrastructure points.
@@ -329,7 +334,7 @@ namespace Parsek
 
         /// <summary>
         /// Pure decision: is the given lat/lon within any KSC exclusion zone?
-        /// Checks launch pad and runway start point.
+        /// Checks the launch pad and the runway start spot.
         /// Uses flat-Earth surface distance approximation (valid for short distances).
         /// Only meaningful on the home world (Kerbin) — caller must check body.isHomeWorld.
         /// </summary>
@@ -401,10 +406,10 @@ namespace Parsek
         /// <para>Rules: a non-EVA vessel (an EVA kerbal has no vessel to park and its pad
         /// spawn was never blocked) whose effective terminal state is Landed or Splashed
         /// (<see cref="VesselSpawner.IsSurfaceTerminal"/>, "at rest on the surface"; a
-        /// Splashed end inside a 50 m circle on the pad or the runway threshold is not
+        /// Splashed end inside a 50 m circle on the pad or the runway start spot is not
         /// physically reachable and is accepted only so there is one surface-terminal
         /// definition), on the home world, whose end position lies inside the pad or
-        /// runway-threshold circle of <see cref="DefaultKscExclusionRadiusMeters"/>. Any
+        /// runway start circle of <see cref="DefaultKscExclusionRadiusMeters"/>. Any
         /// other terminal (Orbiting, SubOrbital, Destroyed, Recovered, Docked, Boarded, or
         /// no evidence) is not a parked vessel and is never retired. Whether the recording
         /// is the FINAL segment of its flight is the caller's gate: the spawn entry points
