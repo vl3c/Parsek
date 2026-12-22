@@ -1354,8 +1354,31 @@ For an organized version-4 row (R-LATER, "Never"):
   its own (a Tracking Station Fly, a switch continuation branch point) the saved row has no later
   data to cut, and the link is its `ChildBranchPointId`: the commit keeps the committed row and
   takes the value its live copy holds (`TreeCommitService.KeepLiveChildLinks`, todo
-  SWITCH-LINK-LOST-AT-COMMIT), unless a supersede row names the row as replaced. A link to a staging
-  inside the row is replaced, as the live writer always did. The kept row also keeps its recorded
+  SWITCH-LINK-LOST-AT-COMMIT), unless a supersede row names the row as replaced. With the link
+  the kept row drops its predicted part after its commit end when the link's child flies its ship
+  on and starts before the row's end (`TreeCommitService.DropPredictedPartPastContinuation`, the
+  same `SplitRuleV4.DropPredictedPartAtLink` write the chain append makes; todo
+  PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE): the take-over dropped it on the live copy only,
+  and the commit keeps the committed row. Only with the link the commit writes: a row that already
+  holds its link is organized and stays as it is (14.1). Its terminal fields stay as commit
+  evidence, and the row is a linked old tip to every reader (`LinkedOldTip`: a version-4 row with
+  an ending whose child at its child branch point flies its ship on, beside the chain-successor
+  form), so its ending plays no explosion, touchdown, spawn or crew ending. The drop clears the
+  row's crew answer (`TreeCommitService.ClearLinkedOldTipCrewAnswer`, the helper the chain
+  append's old tip uses too) only when it dropped a predicted ending: it retires the
+  `KerbalAssignment` rows that ending decided
+  (`LedgerOrchestrator.RetireLinkedOldTipPredictedEndingCrewRows`) and clears the crew end
+  states, since the commit keeps the committed row, so no replace retires them, and the ledger
+  commit after it files the row's crew again as a chain middle's. A death the recording itself
+  carries (`KerbalsModule.CollectRecordedCrewDeaths`, read from the end snapshot only: gone from it
+  with no split child taking him, or the part it names as his seat destroyed) keeps its row and
+  reads Dead on that old tip (`KerbalsModule.IsTakenOverPredictedEnding`; an ordinary chain middle
+  keeps the chain middle's read); a kerbal-death penalty is never retired (it is filed only from a loss stock really
+  applied); the death respawn stamp goes only with the retired deaths. On the chain append the
+  cut of the live copy has already moved the death rows and their penalty past the commit end
+  onto the appended piece (the split's ledger retag), so the retire covers that piece too and a
+  kept row goes back to the old tip. A link to
+  a staging inside the row is replaced, as the live writer always did. The kept row also keeps its recorded
   pid, so a reader of the link never asks for a child with the same pid
   (`RecordingTree.ChildFliesVesselOn`). A save 1.0.5 wrote gets the link it dropped back on load
   (`LostSwitchLinkRepair`, owner card 2026-12-18 "Build the safe repair"; todo

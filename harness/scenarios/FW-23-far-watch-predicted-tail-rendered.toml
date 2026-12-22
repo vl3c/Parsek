@@ -175,8 +175,25 @@ required = [
   # Map lines by section, step 7 gated the coast arc drawn from the head (`Forward arc
   # clipped: rec=8da7...`); that line prints only when the forward pass draws the arc, which
   # since step 9 is the stock line's job, so it is retired with the current-arc gate above.
+  #
+  # MOVED FROM RF-7M 2026-12-21 (todo MAP-FORWARD-LINE-OF-LIVE-VESSEL). RF-7M flies the same
+  # recordings with no ghost replaying, so since that fix it asserts the map draws nothing for
+  # them; these clauses are its predicted-tail draw coverage, kept here where the pod tip
+  # 8da7c2c2 is latched as replayed and draws. Read on `2026-12-21_1457` (PASS): the tip's leg
+  # build drops the 2 predicted below-surface segments of its 3 (the recorded checkpoint conic
+  # stays excluded, FIX #27), keeps the descent leg [2186.6-2348.5] down to the surface, and the
+  # chain's run stops at the group end 2348.5 from the profile. The run is now emitted on the
+  # tip: the chain head 32ca55 is historical and hidden, so the tip is the first shown member.
+  "excluded 2 below-surface orbit segments from cover rec=8da7c2c2a6d84505b4bc121fdb9f528f",
+  "Polyline legs: rec=8da7c2c2a6d84505b4bc121fdb9f528f count=2 ",
+  "1:\\[2186\\.[0-9]-2348\\.[0-9] [0-9]+s Kerbin pts=[1-9][0-9]* alt=70000\\.\\.0\\]",
+  "Render run: rec=8da7c2c2a6d84505b4bc121fdb9f528f [^\\n]* runLegs\\+=[1-9][^\\n]*drawStop=2348\\.[56] [^\\n]*groupSrc=profile",
+  "Map group: rec=8da7c2c2a6d84505b4bc121fdb9f528f idx=-?[0-9]+/[0-9]+ kind=\\S+ ",
 ]
 forbidden = [
+  # MOVED FROM RF-7M 2026-12-21: the predicted pair of the tip's tail dropped with the recorded
+  # conic (defect A of RF-7M's seed session).
+  "excluded 3 below-surface orbit segments from cover rec=8da7c2c2a6d84505b4bc121fdb9f528f",
   # Map lines by section, step 3: a map group build that throws (a Warn, once per section
   # cache key; design 2.7). A healthy tree never prints it, so it reds only a real failure.
   "Map groups: build failed",

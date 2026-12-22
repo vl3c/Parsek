@@ -1210,7 +1210,7 @@ namespace Parsek
         /// <summary>
         /// Refreshes or backfills the terminal orbit of an orbital leaf (see the call site).
         /// </summary>
-        private static void RefreshLeafTerminalOrbit(
+        internal static void RefreshLeafTerminalOrbit(
             Recording rec,
             Vessel finalizeVessel,
             bool finalizeVesselFound,
@@ -1228,10 +1228,18 @@ namespace Parsek
                 preserveSceneExitTerminalOrbit
                 || preserveFinalizationCacheTerminalOrbit;
             string bodyBeforeRefresh = rec.TerminalOrbitBody;
+            bool liveCaptured = false;
             if (!sceneExitLifetimeExtended
                 && !cacheFinalizationApplied
                 && finalizeVesselFound)
+            {
+                // The capture writes nothing for a landed or surface vessel; only a tuple it
+                // actually rewrote counts as this call's own live capture.
+                TerminalOrbitMetadataSnapshot beforeCapture = CaptureTerminalOrbitMetadataSnapshot(rec);
                 vesselAccess.CaptureTerminalOrbit(rec, finalizeVessel);
+                liveCaptured = TerminalOrbitTupleChanged(
+                    beforeCapture, CaptureTerminalOrbitMetadataSnapshot(rec));
+            }
             else if (preserveFinalizerSuppliedTerminalOrbit)
                 ParsekLog.Verbose("Flight",
                     $"FinalizeIndividualRecording: preserving " +
@@ -1259,7 +1267,7 @@ namespace Parsek
                 && ShouldPopulateTerminalOrbitFromLastSegment(rec))
             {
                 string bodyBeforeFallback = rec.TerminalOrbitBody;
-                PopulateTerminalOrbitFromLastSegment(rec);
+                PopulateTerminalOrbitFromLastSegment(rec, replacingSameCallLiveCapture: liveCaptured);
                 if (!string.Equals(rec.TerminalOrbitBody, bodyBeforeFallback, StringComparison.Ordinal))
                 {
                     ParsekLog.Info("Flight",

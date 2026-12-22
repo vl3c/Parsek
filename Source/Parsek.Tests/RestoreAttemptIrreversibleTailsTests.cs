@@ -268,12 +268,14 @@ namespace Parsek.Tests
                     }
                     List<string> args = TopLevelArguments(prepared, open);
                     string site = rel + " line " + (prepared.Take(at).Count(c => c == '\n') + 1);
-                    Assert.True(args.Count == 3, site + ": expected 3 arguments, got " + args.Count);
+                    Assert.True(args.Count == 4, site + ": expected 4 arguments, got " + args.Count);
                     Assert.True(LiveGameplayPreserve == args[0],
                         site + ": first argument is '" + args[0] + "'");
                     Assert.True(LivePreserve == args[1],
                         site + ": second argument is '" + args[1] + "'");
-                    Assert.StartsWith("out", args[2]);
+                    Assert.True("VesselNameStore.ForgetLegsOfScopedDiscard" == args[2],
+                        site + ": third argument is '" + args[2] + "'");
+                    Assert.StartsWith("out", args[3]);
                     callsByFile[rel] = callsByFile.TryGetValue(rel, out int n) ? n + 1 : 1;
                 }
             }

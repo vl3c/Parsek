@@ -728,17 +728,34 @@ namespace Parsek
         private const double RolloutEventCostTolerance = 1.0;
 
         /// <summary>
-        /// Removes visible events that have been consumed by milestone creation and ledger
-        /// conversion. Hidden tagged events from reverted-away branches are preserved so a
-        /// later F9 quickload that restores the matching recording ids can make them visible
-        /// again.
+        /// <see cref="PruneProcessedEvents(ICollection{string}, string)"/> with no recording
+        /// converted by the caller.
         /// </summary>
         internal static int PruneProcessedEvents()
+            => PruneProcessedEvents(null, null);
+
+        /// <summary>
+        /// Removes visible events that have been consumed by milestone creation and ledger
+        /// conversion: every visible event at or below the committed milestone watermark
+        /// (<see cref="MilestoneStore.GetLatestCommittedEndUT"/>). Hidden tagged events from
+        /// reverted-away branches are preserved so a later F9 quickload that restores the
+        /// matching recording ids can make them visible again. An event still waiting for its
+        /// own commit is preserved too (<see cref="IsEventAwaitingOwnCommit"/>): the watermark
+        /// can lie above the live clock (a committed future after a rewind, a save's milestone
+        /// flush, a Re-Fly merge), and an award of a flight not committed yet that sits below
+        /// it would otherwise be lost before that flight's commit converts it
+        /// (todo WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE). <paramref name="convertedRecordingIds"/>
+        /// names the recordings the calling commit has just converted, whose events are
+        /// consumed even while their tree is still the active or pending one.
+        /// </summary>
+        internal static int PruneProcessedEvents(ICollection<string> convertedRecordingIds, string caller)
         {
             double threshold = MilestoneStore.GetLatestCommittedEndUT();
 
             int pruned = 0;
             int hiddenPreserved = 0;
+            int awaitingCommitPreserved = 0;
+            double earliestAwaitingUT = double.NaN;
             for (int i = events.Count - 1; i >= 0; i--)
             {
                 var e = events[i];
@@ -748,21 +765,61 @@ namespace Parsek
                     continue;
                 }
 
-                if (e.ut <= threshold)
+                if (e.ut > threshold)
+                    continue;
+
+                if (IsEventAwaitingOwnCommit(
+                        e.recordingId, convertedRecordingIds, RecordingStore.IsUncommittedLiveRecordingId))
                 {
-                    events.RemoveAt(i);
-                    pruned++;
+                    awaitingCommitPreserved++;
+                    if (double.IsNaN(earliestAwaitingUT) || e.ut < earliestAwaitingUT)
+                        earliestAwaitingUT = e.ut;
+                    continue;
                 }
+
+                events.RemoveAt(i);
+                pruned++;
             }
 
+            string callerLabel = caller ?? "unspecified";
             if (pruned > 0)
             {
                 ParsekLog.Info("GameStateStore",
                     $"PruneProcessedEvents: removed {pruned} events " +
-                    $"(threshold={threshold:F1}, hiddenPreserved={hiddenPreserved}, remaining={events.Count})");
+                    $"(threshold={threshold:F1}, hiddenPreserved={hiddenPreserved}, remaining={events.Count}, " +
+                    $"awaitingCommitPreserved={awaitingCommitPreserved}, caller={callerLabel})");
+            }
+            if (awaitingCommitPreserved > 0)
+            {
+                ParsekLog.Info("GameStateStore",
+                    $"PruneProcessedEvents: kept {awaitingCommitPreserved.ToString(CultureInfo.InvariantCulture)} " +
+                    $"event(s) at or below threshold={threshold.ToString("F1", CultureInfo.InvariantCulture)} " +
+                    $"(earliest ut={earliestAwaitingUT.ToString("F1", CultureInfo.InvariantCulture)}) tagged to the " +
+                    $"pending or active tree: their own commit has not converted them yet " +
+                    $"(caller={callerLabel}, converted={(convertedRecordingIds?.Count ?? 0).ToString(CultureInfo.InvariantCulture)})");
             }
 
             return pruned;
+        }
+
+        /// <summary>
+        /// True when an event tagged <paramref name="recordingId"/> still waits for the commit
+        /// that converts it into ledger rows: the tag names a recording of the pending or the
+        /// live active tree (<paramref name="isUncommittedLiveRecordingId"/>) and the calling
+        /// commit did not just convert it (<paramref name="convertedRecordingIds"/>). An
+        /// untagged event is never waiting (a Space Center event is filed when it happens).
+        /// Pure over its inputs.
+        /// </summary>
+        internal static bool IsEventAwaitingOwnCommit(
+            string recordingId,
+            ICollection<string> convertedRecordingIds,
+            Func<string, bool> isUncommittedLiveRecordingId)
+        {
+            if (string.IsNullOrEmpty(recordingId) || isUncommittedLiveRecordingId == null)
+                return false;
+            if (convertedRecordingIds != null && convertedRecordingIds.Contains(recordingId))
+                return false;
+            return isUncommittedLiveRecordingId(recordingId);
         }
 
         /// <summary>

@@ -258,6 +258,46 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void SplitCarriesAHolder_TheHoverNamesTheNewVesselByItsCurrentName()
+        {
+            // Save 46 shape: the move stored the probe's name at the decouple ("Jool 2 -
+            // Fly-By Probe"); the player renamed the probe later, so its recording's derived
+            // VesselName reads the new name. Owner rule D: the hover shows the current name,
+            // and the stored text stays as it was.
+            Recording ship = Rec("rec-ship", 0, 500, vessel: "Jool 2 - Fly-By");
+            Recording probe = Rec("rec-probe", 180, 500, vessel: "Vall 1 - Fly-By Probe");
+            ship.ScienceDataMoves = new List<ScienceDataMove>
+            {
+                M(180, ScienceDataMoveSide.Left, ScienceDataMoveCause.WentWithPart, "mobileMaterialsLab@KerbinInSpaceLow",
+                    "science.module", otherVessel: "Jool 2 - Fly-By Probe", otherRec: "rec-probe"),
+            };
+
+            StructureStep row = Assert.Single(Science(Build(Tree(ship, probe))));
+
+            Assert.Equal("Data went with SC-9001 Science Jr. (Materials Study, in space low), now on Vall 1 - Fly-By Probe",
+                row.Tooltip);
+            Assert.Equal("Jool 2 - Fly-By Probe", ship.ScienceDataMoves[0].CounterpartVesselName);
+            Assert.Contains(logLines, l => l.Contains("[Mission]") && l.Contains("dataOtherVesselRenamed=1"));
+        }
+
+        [Fact]
+        public void MovedToAnotherVessel_TheHolderTextNamesTheVesselByItsCurrentName()
+        {
+            Recording ship = Rec("rec-ship", 0, 500, vessel: "Kerbal X");
+            Recording other = Rec("rec-other", 0, 500, vessel: "Station Renamed");
+            ship.ScienceDataMoves = new List<ScienceDataMove>
+            {
+                M(180, ScienceDataMoveSide.Left, ScienceDataMoveCause.Moved, "mysteryGoo@KerbinSrfLandedLaunchPad",
+                    "GooExperiment", otherPart: "mk1pod.v2", otherVessel: "Station", otherRec: "rec-other"),
+            };
+
+            StructureStep row = Assert.Single(Science(Build(Tree(ship, other))));
+
+            Assert.Contains("Mk1 Command Pod on Station Renamed", row.Tooltip ?? row.Label);
+            Assert.DoesNotContain("on Station (", row.Tooltip ?? row.Label);
+        }
+
+        [Fact]
         public void NoEntryFits_TheRowFallsBackToTheTitlesWithoutTheirSituation()
         {
             Recording ship = Rec("rec-ship", 0, 500);

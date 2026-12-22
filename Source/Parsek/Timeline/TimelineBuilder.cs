@@ -37,6 +37,10 @@ namespace Parsek
         /// name (<c>MissionStore.DisplayNameForTree</c> of its tree); a Launch row whose
         /// mission name differs from its vessel name reads "Launch: Mission (Vessel)". Null
         /// (the tests' default) names no mission.
+        /// <paramref name="branchPointTypeById"/> answers the type of a recording's parent
+        /// branch point (null when unknown): a plain Separation row is drawn only under a real
+        /// split (<see cref="IsSeparationBranchPointType"/>), never under a vessel switch
+        /// continuation or a dock. Null (the tests' default) treats every type as unknown.
         /// </remarks>
         internal static List<TimelineEntry> Build(
             IReadOnlyList<Recording> committedRecordings,
@@ -45,7 +49,8 @@ namespace Parsek
             Func<GameStateEvent, bool> isLegacyEventVisible,
             Game.Modes? currentMode = null,
             IReadOnlyList<GameAction> retiredLedgerActions = null,
-            Func<Recording, string> missionNameForRecording = null)
+            Func<Recording, string> missionNameForRecording = null,
+            Func<string, BranchPointType?> branchPointTypeById = null)
         {
             // Build recording-id to vessel-name lookup once, shared by both collectors
             var vesselNameById = new Dictionary<string, string>();
@@ -69,7 +74,7 @@ namespace Parsek
             var entries = new List<TimelineEntry>();
 
             int recordingCount = CollectRecordingEntries(
-                committedRecordings, vesselNameById, entries, missionNameForRecording);
+                committedRecordings, vesselNameById, entries, missionNameForRecording, branchPointTypeById);
             int actionCount = CollectGameActionEntries(
                 ledgerActions, vesselNameById, evaBranchKeys, crewStayKeyById, currentMode, entries);
             int legacyCount = CollectLegacyEntries(
@@ -289,9 +294,11 @@ namespace Parsek
             IReadOnlyList<Recording> recordings,
             Dictionary<string, string> vesselNameById,
             List<TimelineEntry> entries,
-            Func<Recording, string> missionNameForRecording)
+            Func<Recording, string> missionNameForRecording,
+            Func<string, BranchPointType?> branchPointTypeById)
         {
             int count = 0;
+            int notSplitSeparationSkipped = 0;
             int hiddenSkipped = 0;
             int crewDeathCount = 0;
 
@@ -387,7 +394,16 @@ namespace Parsek
                 // timeline — they make the list too long without telling
                 // the player anything they didn't already know from
                 // watching the rocket break apart.
-                if (TryAddSeparationEntry(rec, i, isTreeChild, entries))
+                //
+                // A plain Separation row marks a real split only: a recording whose parent
+                // branch point is a vessel switch continuation, a dock or a board continues
+                // or joins a vessel, no part came off anything (save 46: 26 such rows).
+                BranchPointType? parentType = isTreeChild && branchPointTypeById != null
+                    ? branchPointTypeById(rec.ParentBranchPointId)
+                    : null;
+                bool separatedHere = IsSeparationParent(isTreeChild, parentType);
+                if (isTreeChild && !separatedHere) notSplitSeparationSkipped++;
+                if (TryAddSeparationEntry(rec, i, separatedHere, entries))
                     count++;
 
                 // VesselSpawn at EndUT — vessel materializes after ghost playback.
@@ -436,6 +452,7 @@ namespace Parsek
                 $"(hidden={hiddenSkipped} debris={debrisSkipped} " +
                 $"treeChild={treeChildSkipped} chainChild={chainChildSkipped} " +
                 $"destroyed={destroyedSkipped} midChain={midChainSkipped} " +
+                $"notSplitSeparation={notSplitSeparationSkipped} " +
                 $"crewDeath={crewDeathCount} uncontrollableSpawnDetails={uncontrollableSpawns} " +
                 $"flags={flagRows} flagTwins={flagTwins})");
 
@@ -496,10 +513,62 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// The branch point types where a part of a vessel came off it as a new vessel: a
+        /// decouple or a broken joint, an undock, a breakup. An EVA is a split too, but its
+        /// recording draws an EVA row instead (the caller excludes it); a dock, a board, a
+        /// vessel switch continuation, a placed ground part, an inventory transfer, a launch
+        /// and a terminal are not separations.
+        /// </summary>
+        internal static bool IsSeparationBranchPointType(BranchPointType type)
+        {
+            return type == BranchPointType.JointBreak
+                || type == BranchPointType.Undock
+                || type == BranchPointType.Breakup;
+        }
+
+        /// <summary>
+        /// Whether a tree child recording starts at a separation: its parent branch point is a
+        /// split type, or that type is unknown (the tree is not at hand), which keeps the row.
+        /// </summary>
+        internal static bool IsSeparationParent(bool isTreeChild, BranchPointType? parentType)
+        {
+            if (!isTreeChild) return false;
+            return !parentType.HasValue || IsSeparationBranchPointType(parentType.Value);
+        }
+
+        /// <summary>
+        /// A branch point id -> type lookup over <paramref name="trees"/> (the committed
+        /// trees), built on its first call. Null for an id no tree lists.
+        /// </summary>
+        internal static Func<string, BranchPointType?> BuildBranchPointTypeResolver(
+            IReadOnlyList<RecordingTree> trees)
+        {
+            Dictionary<string, BranchPointType> byId = null;
+            return id =>
+            {
+                if (string.IsNullOrEmpty(id)) return null;
+                if (byId == null)
+                {
+                    byId = new Dictionary<string, BranchPointType>(StringComparer.Ordinal);
+                    if (trees != null)
+                        for (int t = 0; t < trees.Count; t++)
+                        {
+                            List<BranchPoint> bps = trees[t]?.BranchPoints;
+                            if (bps == null) continue;
+                            for (int b = 0; b < bps.Count; b++)
+                                if (bps[b] != null && !string.IsNullOrEmpty(bps[b].Id))
+                                    byId[bps[b].Id] = bps[b].Type;
+                        }
+                }
+                return byId.TryGetValue(id, out BranchPointType type) ? type : (BranchPointType?)null;
+            };
+        }
+
         private static bool TryAddSeparationEntry(
             Recording rec,
             int recordingIndex,
-            bool isTreeChild,
+            bool separatedHere,
             List<TimelineEntry> entries)
         {
             if (rec.IsDebris)
@@ -507,7 +576,7 @@ namespace Parsek
 
             RewindPoint ufRewindPoint;
             bool isUf = EffectiveState.TryResolveUnfinishedFlight(rec, out ufRewindPoint, out _);
-            if (!isTreeChild && !isUf)
+            if (!separatedHere && !isUf)
                 return false;
 
             var sepType = isUf

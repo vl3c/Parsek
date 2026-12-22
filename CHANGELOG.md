@@ -34,6 +34,8 @@ Not released yet.
   markers,** the same as a real vessel you have not selected. (GHOST-ORBIT-NODE-MARKERS)
 - **The map line ahead of a landing ghost now meets the end of its incoming orbit,** with no bend
   or break between them. (MAP-FORWARD-ONESIDED-LEG-ROTATED)
+- **Map view no longer draws ghost lines or markers beside your own flying ships** after a
+  merge, or for a past flight that is not replaying. (MAP-FORWARD-LINE-OF-LIVE-VESSEL)
 - **Fewer hitches when time warp starts with far-away ghosts in orbit:** their models are no
   longer rebuilt on every warp. (FAR-GHOST-REBUILT-ON-EACH-WARP)
 - **A ghost kerbal's jetpack now shows a clear puff for every burst of 0.2 s or more,** also
@@ -48,6 +50,10 @@ Not released yet.
   landing's 3D ghost keeps moving after it arrives. (MAP-ICON-STALE-FLIGHT-MESH-POSE)
 - **RealChute chutes open on replays,** each canopy when you deployed, cut or repacked it, with
   the case size, textures and canopy models you picked in the VAB. (REALCHUTE-SUPPORT)
+- **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
+  resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
+- **A probe dropped from a fast ship no longer starts its ghost a few hundred metres away,** and far
+  coasts around the Sun or a planet replay along smooth curves. (STEAM-JOOL2-LOW-SUSPECTS)
 
 - **Committing a flight no longer makes a nearby ship of the same mission vanish,** such as a probe
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
@@ -56,6 +62,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **No more short beep in a rewatch each time a kerbal leaves or boards a ship.**
+  (REWATCH-EVA-BLEEP)
 - **A rewatch's `>>>` warp starts at full speed, slows faster and stops 5 s before the moment**
   (30 s before a touchdown or dock); only your own warp keys or clicks stop it. (REWATCH-JUMP-WARP)
 - **A rewatch no longer shows the BetterTimeWarp mod's "Disabling / Enabling EC Usage" messages**
@@ -73,6 +81,8 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **Switching away from a probe of your mission no longer swaps it for a copy on another path,**
+  so its correction burns stay done. (TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT)
 - **A looped mission to another planet no longer jumps millions of km at each planet after its
   first loop:** every loop draws its own transfer. (REAIM-STALE-ORBIT-CACHE-SEAM-JUMP)
 - **Fewer hitches with the Missions window open:** a mission is worked out again only when
@@ -81,6 +91,8 @@ Not released yet.
   you land that way leaves the Re-Fly list. (SWITCH-LINK-LOST-AT-COMMIT)
 - **Games saved by 1.0.5** get back a ship's link to the flight that flew it on where no kerbal
   is aboard. The save is backed up first, off the Load list. (SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES)
+- **Flying an Unfinished Flight again with Switch-To or Fly keeps it and its Re-Fly point** until
+  it is recovered or lands (a stashed one stays). (UNFINISHED-SLOT-CLOSED-BY-LATER-SWITCH-COMMIT)
 - **A quickload no longer drops a staging step from the Mission Log** when the staged parts were too
   small to be recorded. (QUICKLOAD-TRIM-DROPS-CHILDLESS-BRANCH-POINT)
 - **A kerbal's line in the Mission Profile now ends where he boards a ship,** instead of running
@@ -103,6 +115,14 @@ Not released yet.
   that station's passes,** meeting the station where it is on every run.
 - **Some looped landings flown straight to another planet no longer jump where they arrive,**
   nor do stages they drop; a moon pass or Sun park keeps the old look. (REAIM-LANDING-ARRIVAL-TURN)
+- **The Mission Log's science hover names a renamed ship by its new name** where data went with
+  a part or moved to another ship. (MISSION-LOG-SCIENCE-HOVER-OLD-NAME)
+- **The Timeline no longer shows a Separation row each time you switch to a ship;** a staging
+  or undock still shows one. (TIMELINE-SEPARATION-ROW-AT-SWITCH)
+- **A rename made just before a discarded switch no longer leaves the name pointing at the
+  discarded flight.** (VESSEL-NAME-STALE-COVERED-IDS)
+- **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
+  to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
 
 ### Installing Parsek into a running career
 
@@ -129,11 +149,17 @@ Not released yet.
   and no stand-in comes back for him. (BOARD-POINT-AT-STALE-SAMPLE)
 - **Science a landed ship transmits while standing still is always booked to its experiment,** also
   when debris the ship dropped is still in orbit. (SCIENCE-AFTER-TAIL-TRIM-LOST)
+- **Career events stay in the save's history after a flight leaves a probe coasting away,**
+  instead of being dropped at every later merge. (MILESTONE-WATERMARK-AT-PREDICTED-TAIL-END)
+- **An award earned in the flight you are flying is no longer lost** when another flight is merged
+  first, for example after a rewind. (WATERMARK-PAST-CLOCK-PRUNES-ACTIVE-TREE)
 
 ### Rewind
 
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
   even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
+- **A ship you switched back to and flew on now ends its old recording where you took over,**
+  keeps its crew alive and comes back after a rewind. (PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE)
 
 ### Fast-forward
 

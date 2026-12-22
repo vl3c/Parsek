@@ -602,6 +602,9 @@ namespace Parsek
 
         private static string StockDeletedTouchdownReason(Recording rec)
         {
+            // A ghost chain's despawn is Parsek's, not stock's deletion.
+            if (GhostPlaybackLogic.IsVesselOfRecordingHeldByGhostChain(rec))
+                return null;
             return PredictedTouchdownStockFate.IsStockDeletedTouchdown(rec, out string reason) ? reason : null;
         }
 

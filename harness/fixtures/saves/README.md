@@ -1810,6 +1810,28 @@ is LIVE-PROVEN as of 2026-07-28: its consumer `CL-1-pod-impact` flew green on it
 second flight and is re-tiered `nightly`. Flight 1 red and found a real defect in this
 fixture - the missing `ParsekScenario` node, edit 3 above.
 
+## duna-direct-landing-recorded (GAME Mode = SANDBOX, 1 VESSEL, 7 recordings in 1 committed tree)
+
+PROVENANCE: `B17L-duna-direct-landing`, run `2026-12-21_2208`, PASS attempt 1 (branch
+`claude/b17l-duna-landing-1797864508` head fd9d5bdec0, automation DLL sha256 prefix
+b185502860d98d4d), harvested `--keep-parsek --expect-situation LANDED` from the run's own
+`_save` snapshot. B17's DD1 probe flies the pad-aligned direct Kerbin -> Duna transfer,
+captures into a ~864 km Duna park held 5700 s under physics warp, deorbits, coasts down to
+the air on rails (`descentAirRailsFloorMeters = 60000`), and MechJeb lands it on Duna (lat
+0.814, lon -127.158, all 14 parts intact); the tree is committed Landed. Tree
+`d7c1c2982b1e4b4884034090503b8a87`, cut by split rule v4 into the vessel line `2c56b1bc`
+ascent, `492edadb` circularization, `0c836893` orbit (Kerbin orbit, the transfer, the Duna
+capture and the whole park, which was recorded as Absolute points because it ran under
+physics warp), `3d48ea63` deorbit (two frameless OrbitalCheckpoint sections on a Duna conic,
+9166065.9-9169062.2 and 9169064.8-9169311.9, from the rails coast, between short Absolute
+spans), `969581eb` reentry and `b0fe960c` surface (Landed), plus `e2dc8fe2` booster debris
+(Destroyed). It is the direct-landing subject of W1 step E2 (the later-piece turn: the
+deorbit row is the later piece that holds the target conic) and lane V3L2. The tree is
+also written a second time as the `isActive = True` in-flight copy (the landed probe kept
+recording after the commit). Craft come from the shared library (`../shared-ships.toml`).
+It also carries the retained `Parsek/Recordings/_versions` bodies the save names. Payload
+pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
+
 ## duna-ike-recorded (GAME Mode = SANDBOX, 1 VESSEL, 3 recordings in 1 committed tree)
 
 PROVENANCE: `B36-duna-ike-continuation`, run `2026-12-01_1917`, PASS attempt 1 (main
@@ -1883,3 +1905,30 @@ value or string mapping was needed: the crew are template roster kerbals. Rebuil
 `build_stock_landing_copy.py --from <leaf> --mission "<name>" --as <fixture>` with the same
 two `--map-part` entries; `--as <fixture> --check` re-verifies a committed copy. Payload
 pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
+
+## moho2-landing-stock (GAME Mode = SANDBOX, 0 VESSELS, 1 committed tree)
+
+PROVENANCE: a stock copy of the operator's own "Moho 2 - PL" (12 recordings, tree
+`c173a6905c994264a42b29064bc70996`), an uncrewed probe flown by hand in his modded career
+that lands DIRECTLY on Moho: it leaves Kerbin orbit, enters Moho's sphere of influence and
+touches down about 27 minutes later, with no parking orbit at Moho and no parachutes (it
+lands on five Ant engines). Its main line at Moho is the transfer row (`orbit`, ending at
+the SOI entry), then `approach`, `space` (a short capture coast with orbit segments),
+`approach` (one orbit segment, then the powered descent) and `surface` (Landed). The
+transfer stage drops 2.3 s before the SOI entry and stays orbiting the Sun; one more stage
+crashes on Moho. It is the direct-landing case for the W1 later-piece turn. Built by
+`harness/tools/build_stock_landing_copy.py` over the `fresh-sandbox` template from the
+local fixture `c1-moho2` (staged read-only with `stage_local_fixture.py --no-quicksaves`
+from the save itself; the builder only reads it), with the same file set and drops as
+`eve3-landing-stock`. Four ReStock+ parts were mapped to stock with `--map-part`:
+`restock-fuel-tank-0625-5 = miniFuelTank` (a small 0.625 m LF/O tank, 4.05 / 4.95 units,
+to the Oscar-B), `restock-reactionwheel-radial-1 = sasModule` (as in the Eve 3 / Duna 3
+copies), `restock-reactionwheel-1875-1 = advSasModule` (a 1.875 m inline wheel, 22.5 kN m,
+to the Advanced Inline Stabilizer; stock has no 1.875 m wheel) and `restock-antenna-stack-3
+= HighGainAntenna` (the stack-mounted Communotron HG-61, a 15 G direct relay-less antenna,
+to the HG-55 with the same power). No crew, value or string mapping was needed: the
+recording's one free-text token, `spawnSuppressedByRewindReason = same-recording`, is one
+of Parsek's own reason codes, which the builder classifies as an enum. Rebuild with
+`build_stock_landing_copy.py --from c1-moho2 --mission "Moho 2 - PL" --as
+moho2-landing-stock` with the same four `--map-part` entries; `--check` re-verifies it.
+Payload pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.

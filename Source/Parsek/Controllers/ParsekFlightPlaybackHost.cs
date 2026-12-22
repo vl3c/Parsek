@@ -2611,10 +2611,43 @@ namespace Parsek
                             $"re-aim member={memberIdx} id={inner.RecordingId} window={windowIndex} heliocentric leg substituted");
                     }
                 }
+                substituted += SubstituteLaterPieces(unit, currentUT);
             }
             if (substituted > 0)
                 ParsekLog.VerboseRateLimited("Reaim", "sub-summary",
                     $"re-aim substituted {substituted} member trajectory(ies) this frame");
+        }
+
+        // The later pieces of a turned arrival's vessel line (W1 step D, todo REAIM-LATER-PIECE-TURN):
+        // only on a unit whose piece set is switched on (both switches ship off, so this returns 0
+        // without touching a trajectory); each turned piece takes the transfer member's window psi.
+        private int SubstituteLaterPieces(in GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        {
+            Parsek.Reaim.LaterPieceSet set = unit.ReaimPlan.HasValue ? unit.ReaimPlan.Value.LaterPieces : null;
+            if (set == null || !set.SwitchOn || !unit.ReaimSchedule.HasValue
+                || unit.TransferMemberSegments == null || string.IsNullOrEmpty(unit.TransferMemberRecordingId))
+                return 0;
+            Parsek.Reaim.ReaimMemberKey transferKey = unit.ResolveReaimMemberKey(
+                unit.TransferMemberRecordingId, unit.TransferMemberSegments);
+            int substituted = 0;
+            for (int k = 0; k < set.TurnedIndices.Length; k++)
+            {
+                int idx = set.TurnedIndices[k];
+                if (idx < 0 || idx >= cachedTrajectories.Count || cachedTrajectories[idx] == null)
+                    continue;
+                IPlaybackTrajectory inner = cachedTrajectories[idx];
+                IPlaybackTrajectory sub = Parsek.Reaim.ReaimPlaybackResolver.Shared.ResolvePieceForFrame(
+                    transferKey, unit.TransferMemberSegments, inner, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
+                    unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
+                    currentUT, out long windowIndex);
+                if (ReferenceEquals(sub, inner))
+                    continue;
+                cachedTrajectories[idx] = sub;
+                substituted++;
+                ParsekLog.VerboseRateLimited("Reaim", $"sub-piece-{idx}",
+                    $"re-aim later piece={idx} id={inner.RecordingId} window={windowIndex} turned with the arrival");
+            }
+            return substituted;
         }
 
         /// <summary>
@@ -2875,17 +2908,7 @@ namespace Parsek
 
         // IsActiveTreeRecording stays in ParsekFlight (reads RecordingStore.CommittedTrees)
         internal bool IsActiveTreeRecording(Recording rec)
-        {
-            if (!rec.IsTreeRecording) return false;
-            var trees = RecordingStore.CommittedTrees;
-            for (int i = 0; i < trees.Count; i++)
-            {
-                if (trees[i].Id == rec.TreeId)
-                    return trees[i].ActiveRecordingId != null
-                        && trees[i].ActiveRecordingId == rec.RecordingId;
-            }
-            return false;
-        }
+            => GhostPlaybackLogic.IsCommittedTreeActiveRecording(rec);
 
         internal bool TryGetLoopSchedule(
             Recording rec,
@@ -3093,7 +3116,8 @@ namespace Parsek
 
             if (held.Count > 0)
                 GhostPlaybackLogic.SetIsGhostedOverride(
-                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid));
+                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid),
+                    pid => host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(pid) : null);
             return held;
         }
 
@@ -3190,7 +3214,8 @@ namespace Parsek
 
             if (restored + heldLive > 0)
                 GhostPlaybackLogic.SetIsGhostedOverride(
-                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid));
+                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid),
+                    pid => host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(pid) : null);
 
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             ParsekLog.Info(ClaimedVesselHoldGhost.Tag,
@@ -3267,7 +3292,8 @@ namespace Parsek
 
             if (restored + heldLive > 0)
                 GhostPlaybackLogic.SetIsGhostedOverride(
-                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid));
+                    pid => host.vesselGhoster != null && host.vesselGhoster.IsGhosted(pid),
+                    pid => host.vesselGhoster != null ? host.vesselGhoster.GhostedLaunchGuidOrNull(pid) : null);
 
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             ParsekLog.Info(ClaimedVesselHoldGhost.Tag,
