@@ -93,14 +93,16 @@ allowedAnomalies = []
 required = [
   "Re-Fly \\(Rewind-to-Separation\\) StartInvoke",
   "Strip heldForCommittedFuture v=2905720181 rec=\\S+ firstUT=[0-9.]+ evidence=flies sess=\\S+",
-  "Resurrected vessel hold: survivors=[0-9]+ held=[1-9][0-9]* notLive=[0-9]+ alreadyHeld=[0-9]+ matchedWithoutFuture=[0-9]+ cutoffUT=[0-9.]+ changeClaims=[0-9]+ claimsSkipped=[0-9]+ savedOnMarker=True",
+  "Resurrected vessel hold: survivors=[0-9]+ held=[1-9][0-9]* notLive=[0-9]+ alreadyHeld=[0-9]+ matchedWithoutFuture=[0-9]+ cutoffUT=[0-9.]+ changeClaims=[0-9]+ claimsSkipped=[0-9]+ [^\\r\\n]*savedOnMarker=True",
   "Claimed vessel hold ghost shown: pid=2905720181 [^\\r\\n]*chain=0",
   "Invocation complete",
   # THE CHECK: after the F9 the Flea is held again from the rewind point's save.
   "Held vessel tracked without a live vessel: pid=2905720181 name=",
   "Re-Fly invoke holds restored after reload: sess=\\S+ saved=1 restored=1 heldLive=0 alreadyHeld=0 claimPassed=0 otherLaunch=0 noSnapshot=0 UT=[0-9.]+ marker=save",
   # ABSORBED from RB-2-rewind-readback-within-range (lane review 2026-12-22):
-  "VesselRecovery funds patched: vessel='Jumping Flea' amount=4558",
+  # Stock's recovery factor: 1 on the launch pad (4558), beside it 0.98 falling with the distance.
+  # With the canopy opening at 1400 m the hop lands beside the pad (4465 on `2026-12-22_1036`).
+  "VesselRecovery funds patched: vessel='Jumping Flea' amount=(?:446[0-9]|4558)",
   # Design 2.12 Rule 3: the Flea is HELD, not retired (Phase 3 literals, NOT YET FLOWN).
   # The evidence names the first claim found: the Flea's committed recording starts after
   # the cutoff, so it reads `flies` (2026-10-20 flights); a recovery-first claim reads `recovery`.

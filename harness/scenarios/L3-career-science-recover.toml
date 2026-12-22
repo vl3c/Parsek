@@ -337,7 +337,9 @@ required = [
   # buffer was flushed before the stop), so it is not pinned.
   "CommitTreeSceneExit: finalizing tree at UT=[0-9.]+[\\s\\S]{0,8000}?Recording stopped\\. ",
   "Seeded initial science: amount=100",
-  "VesselRecovery funds patched: vessel='Jumping Flea' amount=4558",
+  # Stock's recovery factor: 1 on the launch pad (4558), beside it 0.98 falling with the distance.
+  # With the canopy opening at 1400 m the hop lands beside the pad (4465 on `2026-12-22_1036`).
+  "VesselRecovery funds patched: vessel='Jumping Flea' amount=(?:446[0-9]|4558)",
   "Science subject captured: crewReport@KerbinSrfLandedLaunchPad.*reason='VesselRecovery'",
   "Recovery kerbal XP recorded: vessel='Jumping Flea'.*rows=1 deduped=0 noAction=0 kerbals='Jebediah Kerman'",
   "Game state: ExperienceGained crew=1 emitted=1 noEntries=0 ledgerRows=1 untaggedNoLedgerRow=0",

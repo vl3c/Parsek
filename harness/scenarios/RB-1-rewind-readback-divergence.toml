@@ -167,7 +167,9 @@ allowedAnomalies = []
 
 [expectations.logContracts]
 required = [
-  "VesselRecovery funds patched: vessel='Jumping Flea' amount=4558",
+  # Stock's recovery factor: 1 on the launch pad (4558), beside it 0.98 falling with the distance.
+  # With the canopy opening at 1400 m the hop lands beside the pad (4465 on `2026-12-22_1036`).
+  "VesselRecovery funds patched: vessel='Jumping Flea' amount=(?:446[0-9]|4558)",
   "kscaction action=hire-kerbal .* applied=true",
   "Re-Fly \\(Rewind-to-Separation\\) StartInvoke",
   # Design 2.12 Rule 3: the Flea is HELD, not retired (Phase 3 literals, NOT YET FLOWN).
