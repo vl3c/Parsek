@@ -498,6 +498,9 @@ namespace Parsek
             int recIdx, Recording rec, IReadOnlyList<Recording> committed,
             GhostPlaybackLogic.LoopUnitSet loopUnits, bool shouldDrive)
         {
+            if (!ParsekLog.WritesVerbose)
+                return;
+
             // Source (a) inputs.
             bool recLoopPlayback = rec != null && rec.LoopPlayback;
             double autoDuration = rec != null && GhostPlaybackEngine.ShouldLoopPlayback(rec)
@@ -524,6 +527,55 @@ namespace Parsek
                 unitOverlaps = GhostPlaybackLogic.UnitMemberOverlaps(unit);
             }
 
+            // This verdict is STABLE across the vast majority of frames (almost always
+            // "not-driven"), so the old per-index time-based rate limit still re-emitted
+            // every interval forever: ~48k lines (~15% of all verbose output) in the
+            // 2026-06-07 career playtest. Switch to change-detection so the line fires
+            // only when the decision actually flips. Identity is the stable RecordingId
+            // (committed recordings always have one), so a different recording reusing a
+            // positional index gets its own identity; the positional "idx-N" fallback is
+            // best-effort and only reachable for an id-less recording (not expected here).
+            // The state key carries only the boolean decision facets so the continuously
+            // varying cadence / span / cycle-window floats don't defeat coalescing while
+            // a recording is driven. The text is built only for a line that prints: this runs
+            // for every committed recording on every flight frame (todo PER-FRAME-COSTS-2026-12-22).
+            string identity = !string.IsNullOrEmpty(rec?.RecordingId)
+                ? rec.RecordingId
+                : "idx-" + recIdx.ToString(ic);
+            string stateKey = OverlapGateStateKeys[
+                (shouldDrive ? 1 : 0) | (recLoopPlayback ? 2 : 0) | (autoOverlap ? 4 : 0)
+                | (isMember ? 8 : 0) | (unitOverlaps ? 16 : 0)];
+            ParsekLog.VerboseOnChange(Tag, identity, stateKey,
+                (recIdx, rec, committed, loopUnits, shouldDrive, autoOverlap,
+                    (isMember, overlapCadence, span, unitOverlaps)),
+                OverlapGateMessage);
+        }
+
+        // One key per combination of the five decision facets, so a stable frame builds none.
+        private static readonly string[] OverlapGateStateKeys = BuildOverlapGateStateKeys();
+
+        private static string[] BuildOverlapGateStateKeys()
+        {
+            var keys = new string[32];
+            for (int i = 0; i < keys.Length; i++)
+                keys[i] = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}|{1}|{2}|{3}|{4}",
+                    (i & 1) != 0, (i & 2) != 0, (i & 4) != 0, (i & 8) != 0, (i & 16) != 0);
+            return keys;
+        }
+
+        // The unit facts are a tuple of their own: the constructor of a tuple with eight or more
+        // fields boxes its tail, which is garbage on every call.
+        private static readonly Func<(int recIdx, Recording rec, IReadOnlyList<Recording> committed,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, bool shouldDrive, bool autoOverlap,
+            (bool isMember, double overlapCadence, double span, bool overlaps) unit), string> OverlapGateMessage =
+            d => FormatOverlapGateDecision(d.recIdx, d.rec, d.committed, d.loopUnits, d.shouldDrive,
+                d.autoOverlap, d.unit.isMember, d.unit.overlapCadence, d.unit.span, d.unit.overlaps);
+
+        private static string FormatOverlapGateDecision(
+            int recIdx, Recording rec, IReadOnlyList<Recording> committed,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, bool shouldDrive, bool autoOverlap,
+            bool isMember, double overlapCadence, double span, bool unitOverlaps)
+        {
             // Resolved schedule tuple (whichever source won), + the live cycle window when driven.
             string scheduleStr = "(none)";
             string cycleWindowStr = "(not-driven)";
@@ -545,33 +597,15 @@ namespace Parsek
                 }
             }
 
-            string message = string.Format(ic,
+            return string.Format(ic,
                 "Overlap gate decision rec=#{0} \"{1}\": "
                 + "(a) loopPlayback={2} autoIsOverlapLoop={3} | "
                 + "(b) isMember={4} overlapCadence={5:F1} span={6:F1} unitOverlaps={7} | "
                 + "{8} | verdict shouldDrive={9} {10}",
                 recIdx, rec?.VesselName ?? "(null)",
-                recLoopPlayback, autoOverlap,
+                rec != null && rec.LoopPlayback, autoOverlap,
                 isMember, overlapCadence, span, unitOverlaps,
                 scheduleStr, shouldDrive, cycleWindowStr);
-
-            // This verdict is STABLE across the vast majority of frames (almost always
-            // "not-driven"), so the old per-index time-based rate limit still re-emitted
-            // every interval forever: ~48k lines (~15% of all verbose output) in the
-            // 2026-06-07 career playtest. Switch to change-detection so the line fires
-            // only when the decision actually flips. Identity is the stable RecordingId
-            // (committed recordings always have one), so a different recording reusing a
-            // positional index gets its own identity; the positional "idx-N" fallback is
-            // best-effort and only reachable for an id-less recording (not expected here).
-            // The state key carries only the boolean decision facets so the continuously
-            // varying cadence / span / cycle-window floats don't defeat coalescing while
-            // a recording is driven.
-            string identity = !string.IsNullOrEmpty(rec?.RecordingId)
-                ? rec.RecordingId
-                : "idx-" + recIdx.ToString(ic);
-            string stateKey = string.Format(ic, "{0}|{1}|{2}|{3}|{4}",
-                shouldDrive, recLoopPlayback, autoOverlap, isMember, unitOverlaps);
-            ParsekLog.VerboseOnChange(Tag, identity, stateKey, message);
         }
 
         /// <summary>

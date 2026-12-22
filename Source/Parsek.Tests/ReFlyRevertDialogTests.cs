@@ -1310,6 +1310,212 @@ namespace Parsek.Tests
                 && l.Contains("sess=" + marker.SessionId));
         }
 
+        // ---------- Backing out: Continue Flying and Esc ------------------
+
+        [Theory]
+        [InlineData("button")]
+        [InlineData("escape")]
+        public void ContinueFlying_GivesTheControlsBackThenRunsCancel(string via)
+        {
+            InputLockManager.lockStack[ReFlyRevertDialog.DialogLockId] = (ulong)ControlTypes.All;
+            bool lockHeldAtCancel = true;
+            int cancels = 0;
+            try
+            {
+                ReFlyRevertDialog.ContinueFlying("sess_x", () =>
+                {
+                    cancels++;
+                    lockHeldAtCancel = InputLockManager.lockStack.ContainsKey(ReFlyRevertDialog.DialogLockId);
+                }, via);
+
+                Assert.Equal(1, cancels);
+                Assert.False(lockHeldAtCancel);
+                Assert.False(ReFlyRevertDialog.DialogVisible);
+                Assert.Contains(logLines, l => l.Contains("[ReFlySession]")
+                    && l.Contains("Revert dialog closed via=" + via + " sess=sess_x"));
+            }
+            finally
+            {
+                InputLockManager.lockStack.Remove(ReFlyRevertDialog.DialogLockId);
+            }
+        }
+
+        [Fact]
+        public void ContinueFlying_AThrowingCancelStillGivesTheControlsBack()
+        {
+            InputLockManager.lockStack[ReFlyRevertDialog.DialogLockId] = (ulong)ControlTypes.All;
+            ReFlyRevertDialog.ContinueFlying("sess_x", () => throw new InvalidOperationException("boom"), "escape");
+            ReFlyRevertDialog.ContinueFlying("sess_x", null, "escape");
+
+            Assert.False(InputLockManager.lockStack.ContainsKey(ReFlyRevertDialog.DialogLockId));
+            Assert.Contains(logLines, l => l.Contains("Cancel callback threw: InvalidOperationException"));
+        }
+
+        // Stock's Esc runs no button, only the popup's OnDismiss: a dialog that locks every
+        // control and sets none leaves the game with no controls and no pause menu.
+        [Fact]
+        public void EveryDialogThatLocksAllControls_SetsOnDismissOnEachPopup()
+        {
+            string root = System.IO.Path.Combine(AppContext.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek");
+            var owners = new List<string>();
+            foreach (string file in System.IO.Directory.GetFiles(root, "*.cs", System.IO.SearchOption.AllDirectories))
+            {
+                string norm = file.Replace('\\', '/');
+                if (norm.Contains("/obj/") || norm.Contains("/InGameTests/")) continue;
+                string src = SourceTextCache.ReadAllText(file);
+                if (!src.Contains("SetControlLock(ControlTypes.All,")) continue;
+                owners.Add(System.IO.Path.GetFileName(file));
+                Assert.Equal(Count(src, "= PopupDialog.SpawnPopupDialog("), Count(src, "popup.OnDismiss +="));
+                Assert.Equal(Count(src, "PopupDialog.SpawnPopupDialog("), Count(src, "= PopupDialog.SpawnPopupDialog("));
+            }
+            owners.Sort(StringComparer.Ordinal);
+            Assert.Equal(new[] { "MergeDialog.cs", "ReFlyRevertDialog.cs", "UnfinishedFlightSealHandler.cs" }, owners);
+        }
+
+        private static int Count(string text, string token)
+        {
+            int n = 0;
+            for (int i = text.IndexOf(token, StringComparison.Ordinal); i >= 0;
+                i = text.IndexOf(token, i + token.Length, StringComparison.Ordinal)) n++;
+            return n;
+        }
+
+        [Theory]
+        // Continue Flying: stock left the menu open and the game paused behind it.
+        [InlineData(true, false, 1)]
+        // Esc: stock's own pause menu closes on the same key release; closed here first, it
+        // would open again.
+        [InlineData(true, true, 0)]
+        // Reverted from the flight results, no pause menu.
+        [InlineData(false, false, 0)]
+        [InlineData(false, true, 0)]
+        public void CancelHandler_ClosesAPauseMenuNobodyElseCloses(bool menuOpen, bool keyReleased, int closes)
+        {
+            int closed = 0;
+            RevertInterceptor.PauseMenuOpenForTesting = () => menuOpen;
+            RevertInterceptor.PauseKeyReleasedForTesting = () => keyReleased;
+            RevertInterceptor.ClosePauseMenuForTesting = () => closed++;
+
+            RevertInterceptor.CancelHandler(MakeMarker());
+
+            Assert.Equal(closes, closed);
+            Assert.Equal(menuOpen, logLines.Exists(l => l.Contains("cancelled with the pause menu still open")));
+        }
+
+        public enum StaysInFlight
+        {
+            RetryNoMarker, RetryNoRewindPoint, RetryNoSlot, RetryFuturePoint, RetryNotStarted,
+            DiscardNoMarker, DiscardJournalActive, DiscardNoRewindPoint, DiscardNoQuicksave, DiscardNoSceneLoad,
+        }
+
+        /// <summary>
+        /// A Retry or Discard Re-Fly that ends with the player still in flight closes the pause
+        /// menu stock left open, by the cancel path's own rule about the key's frame.
+        /// </summary>
+        [Theory]
+        [InlineData(StaysInFlight.RetryNoMarker)]
+        [InlineData(StaysInFlight.RetryNoRewindPoint)]
+        [InlineData(StaysInFlight.RetryNoSlot)]
+        [InlineData(StaysInFlight.RetryFuturePoint)]
+        [InlineData(StaysInFlight.RetryNotStarted)]
+        [InlineData(StaysInFlight.DiscardNoMarker)]
+        [InlineData(StaysInFlight.DiscardJournalActive)]
+        [InlineData(StaysInFlight.DiscardNoRewindPoint)]
+        [InlineData(StaysInFlight.DiscardNoQuicksave)]
+        [InlineData(StaysInFlight.DiscardNoSceneLoad)]
+        public void RefusedRetryOrDiscard_ClosesThePauseMenuStockLeftOpen(StaysInFlight why)
+        {
+            Assert.Equal(1, PauseMenuClosesAfter(why, keyReleased: false));
+            Assert.Contains(logLines, l => l.Contains("with the pause menu still open: closing it"));
+            Assert.Equal(0, PauseMenuClosesAfter(why, keyReleased: true));
+        }
+
+        private int PauseMenuClosesAfter(StaysInFlight why, bool keyReleased)
+        {
+            var marker = MakeMarker();
+            var rp = MakeRewindPoint(marker.RewindPointId, marker.OriginChildRecordingId);
+            var rps = new List<RewindPoint> { rp };
+            MergeJournal journal = null;
+            switch (why)
+            {
+                case StaysInFlight.RetryNoRewindPoint:
+                case StaysInFlight.DiscardNoRewindPoint: rps.Clear(); break;
+                case StaysInFlight.RetryNoSlot: rp.ChildSlots.Clear(); break;
+                case StaysInFlight.RetryFuturePoint: rp.UT = 500.0; break;
+                // StartInvoke's own gate refuses it, after the session is gone.
+                case StaysInFlight.RetryNotStarted: rp.Corrupted = true; break;
+                case StaysInFlight.DiscardJournalActive:
+                    journal = new MergeJournal { JournalId = "j", SessionId = marker.SessionId };
+                    break;
+            }
+            InstallScenario(marker: marker, rps: rps, journal: journal);
+            InstallQuicksaveExistsOverride(why != StaysInFlight.DiscardNoQuicksave);
+            WireDiscardSeams();
+            RevertInterceptor.DiscardReFlyDispatchSceneResultForTesting = (_, __) => false;
+            int closed = 0;
+            RevertInterceptor.PauseMenuOpenForTesting = () => true;
+            RevertInterceptor.PauseKeyReleasedForTesting = () => keyReleased;
+            RevertInterceptor.ClosePauseMenuForTesting = () => closed++;
+            Func<double> priorNow = RewindInvoker.NowUtProviderForTesting;
+            RewindInvoker.NowUtProviderForTesting = () => 100.0;
+            try
+            {
+                bool noMarker = why == StaysInFlight.RetryNoMarker || why == StaysInFlight.DiscardNoMarker;
+                if (why <= StaysInFlight.RetryNotStarted)
+                    RevertInterceptor.RetryHandler(noMarker ? null : marker);
+                else
+                    RevertInterceptor.DiscardReFlyHandler(noMarker ? null : marker, RevertTarget.Launch);
+            }
+            finally
+            {
+                RewindInvoker.NowUtProviderForTesting = priorNow;
+            }
+            return closed;
+        }
+
+        [Fact]
+        public void DispatchedDiscard_LeavesThePauseMenuToTheSceneLoad()
+        {
+            var marker = MakeMarker();
+            InstallScenario(marker: marker, rps: new List<RewindPoint>
+                { MakeRewindPoint(marker.RewindPointId, marker.OriginChildRecordingId) });
+            InstallQuicksaveExistsOverride();
+            var caps = WireDiscardSeams();
+            int closed = 0;
+            RevertInterceptor.PauseMenuOpenForTesting = () => true;
+            RevertInterceptor.PauseKeyReleasedForTesting = () => false;
+            RevertInterceptor.ClosePauseMenuForTesting = () => closed++;
+
+            RevertInterceptor.DiscardReFlyHandler(marker, RevertTarget.Launch);
+
+            Assert.Equal(1, caps.SceneCalls);
+            Assert.Equal(0, closed);
+        }
+
+        // Every way out of the two handlers that keeps the player in flight closes the menu.
+        [Fact]
+        public void EveryEarlyReturnOfRetryAndDiscard_ClosesThePauseMenu()
+        {
+            string src = SourceTextCache.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Rewind", "RevertInterceptor.cs"));
+            int retry = src.IndexOf("internal static void RetryHandler(", StringComparison.Ordinal);
+            int discard = src.IndexOf("internal static void DiscardReFlyHandler(", StringComparison.Ordinal);
+            int end = src.IndexOf("internal static void CancelHandler(", StringComparison.Ordinal);
+            Assert.True(retry > 0 && discard > retry && end > discard);
+            string[] parts = src.Substring(retry, end - retry).Split(new[] { "return;" }, StringSplitOptions.None);
+            int bare = 0;
+            for (int i = 0; i < parts.Length - 1; i++)
+            {
+                string line = parts[i].TrimEnd();
+                line = line.Substring(line.LastIndexOf('\n') + 1).Trim();
+                if (!line.StartsWith("CloseLeftoverPauseMenu(", StringComparison.Ordinal)) bare++;
+            }
+            // The one bare return follows the test hook that stands in for a started invocation.
+            Assert.Equal(1, bare);
+            Assert.Equal(13, parts.Length - 1);
+        }
+
         // ---------- Interceptor gate ------------------------------------
 
         [Fact]

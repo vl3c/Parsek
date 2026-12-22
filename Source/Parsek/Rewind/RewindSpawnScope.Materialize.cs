@@ -43,6 +43,14 @@ namespace Parsek
                 new Dictionary<string, (uint spawnedPid, uint vesselPid)>(StringComparer.Ordinal);
 
             /// <summary>
+            /// The recordings that carried a terminal spawn supersede mark when the save was
+            /// written: a mark of memory missing here is newer than the save's world (todo
+            /// DOCK-MARK-SURVIVES-UNDONE-DOCK).
+            /// </summary>
+            internal readonly HashSet<string> SupersedeMarkedRecordingIds =
+                new HashSet<string>(StringComparer.Ordinal);
+
+            /// <summary>
             /// False when the save carries no Parsek scenario: what it knew cannot be told, so no
             /// recording is brought back on its account.
             /// </summary>
@@ -173,7 +181,11 @@ namespace Parsek
                 {
                     string id = recordingNodes[r].GetValue("recordingId");
                     if (!string.IsNullOrEmpty(id))
+                    {
                         KnownRecordingIds.Add(id);
+                        if (!string.IsNullOrEmpty(recordingNodes[r].GetValue("terminalSpawnSupersededBy")))
+                            SupersedeMarkedRecordingIds.Add(id);
+                    }
                     string treeId = recordingNodes[r].GetValue("treeId");
                     if (string.IsNullOrEmpty(treeId))
                         treeId = treeIdFallback;

@@ -63,7 +63,9 @@ namespace Parsek
         /// the full loop-membership term (a chain walk) only for a recording a gate would hide.
         /// Reads, never notes, the replay-scope latch: the flight and Tracking Station sweeps
         /// own it. <paramref name="realVesselExists"/> is the launch-gated existence check
-        /// (<see cref="RealVesselExistsForRecording"/> in production).
+        /// (<see cref="RealVesselExistsForRecording"/> in production). A pass over every recording
+        /// passes <paramref name="loopingChainIds"/> (<see cref="CollectLoopingChainIds"/>, taken
+        /// at its start), so the chain walk runs once per pass instead of once per chain piece.
         /// </summary>
         internal static MapLineGhostHideReason ResolveMapLineGhostHideReasonForRecording(
             Recording rec,
@@ -72,7 +74,8 @@ namespace Parsek
             LoopUnitSet loopUnits,
             double currentUT,
             ReFlySessionMarker activeReFlyMarker,
-            Func<Recording, bool> realVesselExists)
+            Func<Recording, bool> realVesselExists,
+            HashSet<string> loopingChainIds = null)
         {
             if (rec == null || string.IsNullOrEmpty(rec.RecordingId))
                 return MapLineGhostHideReason.None;
@@ -95,12 +98,34 @@ namespace Parsek
                 return reason;
 
             bool chainLooping = rec.IsChainRecording
-                && RecordingChainQueries.IsChainLooping(rec.ChainId);
+                && (loopingChainIds != null
+                    ? loopingChainIds.Contains(rec.ChainId)
+                    : RecordingChainQueries.IsChainLooping(rec.ChainId));
             bool loopingLike = ResolveLoopingLike(
                 rec, index, chainLooping, committed, loopUnits, out _);
             return ResolveMapLineGhostHideReason(
                 loopingLike, inReFlySessionTree, scopeHistorical,
                 externalVesselSuppressed, predictedTailLiveVessel);
+        }
+
+        /// <summary>
+        /// The chain ids <see cref="RecordingChainQueries.IsChainLooping"/> answers true for over
+        /// <paramref name="committed"/>, into <paramref name="into"/> (cleared first): one walk for
+        /// a whole pass (todo PER-FRAME-COSTS-2026-12-22). Good for that pass only: a loop toggle
+        /// moves no version.
+        /// </summary>
+        internal static void CollectLoopingChainIds(
+            IReadOnlyList<Recording> committed, HashSet<string> into)
+        {
+            into.Clear();
+            if (committed == null) return;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording rec = committed[i];
+                if (rec != null && rec.LoopPlayback && rec.ChainBranch == 0
+                    && !string.IsNullOrEmpty(rec.ChainId))
+                    into.Add(rec.ChainId);
+            }
         }
 
         /// <summary>
@@ -124,14 +149,9 @@ namespace Parsek
         internal static bool IsCommittedTreeActiveRecording(Recording rec)
         {
             if (rec == null || !rec.IsTreeRecording) return false;
-            var trees = RecordingStore.CommittedTrees;
-            for (int i = 0; i < trees.Count; i++)
-            {
-                if (trees[i].Id == rec.TreeId)
-                    return trees[i].ActiveRecordingId != null
-                        && trees[i].ActiveRecordingId == rec.RecordingId;
-            }
-            return false;
+            RecordingTree tree = RecordingStore.FindCommittedTreeOf(rec);
+            return tree != null && tree.ActiveRecordingId != null
+                && tree.ActiveRecordingId == rec.RecordingId;
         }
     }
 }

@@ -123,6 +123,10 @@ namespace Parsek
         /// against the loaded save's clock; a save played on while Parsek was uninstalled arms a
         /// <c>GAP_TAKEOVER</c> (docs/dev/design-uninstall-gap-takeover.md).</summary>
         UninstallGapDetection,
+        /// <summary><c>Recording.TerminalSpawnSupersededByRecordingId</c>: the mark a docking puts on
+        /// the committed ship it absorbs, so no replay spawns that ship again; saved on the
+        /// recording's row (todo DOCK-MARK-SURVIVES-UNDONE-DOCK).</summary>
+        DockSupersedeMarks,
     }
 
     /// <summary>What a load does with one category today.</summary>
@@ -157,7 +161,8 @@ namespace Parsek
         /// (<c>VesselNameStore.UndoCurrentFlightEpoch</c>; design-vessel-and-mission-names.md
         /// 7.6, ruling 5); and, on a stock revert, the unrecorded departures the reverted flight
         /// noted (<c>UnrecordedDepartures.RevertToFlightEntry</c>: back to the set the revert
-        /// target held at its flight entry, owner ruling O2).</summary>
+        /// target held at its flight entry, owner ruling O2); and the dock marks of a docking the
+        /// load undid (<c>ParsekScenario.ClearDockMarksUndoneByLoad</c>).</summary>
         MemoryUndoRevertedFlight,
     }
 
@@ -589,6 +594,7 @@ namespace Parsek
                 case LoadStateCategory.RestoredWorldCarry:
                 case LoadStateCategory.LiveOnlyLedgerRows:
                 case LoadStateCategory.UninstallGapDetection:
+                case LoadStateCategory.DockSupersedeMarks:
                     return false;
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
@@ -654,6 +660,7 @@ namespace Parsek
                 case LoadStateCategory.RestoredWorldCarry: return DecideRestoredWorldCarry(kind);
                 case LoadStateCategory.LiveOnlyLedgerRows: return DecideLiveOnlyLedgerRows(kind);
                 case LoadStateCategory.UninstallGapDetection: return DecideUninstallGapDetection(kind);
+                case LoadStateCategory.DockSupersedeMarks: return DecideDockSupersedeMarks(kind);
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
         }
@@ -1520,6 +1527,42 @@ namespace Parsek
                     return QuickloadOnly(LoadReconcileAction.Keep, UninstallGapNotRead);
                 case LoadKind.InSessionOther:
                     return InSessionOtherOnly(LoadReconcileAction.Keep, UninstallGapNotRead);
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string DockMarksUndone =
+            "the committed rows stay in memory with their marks; ParsekScenario.ClearDockMarksUndoneByLoad drops "
+            + "one whose docking recording is no longer committed when the loaded save's own row carries no mark";
+
+        // Todo DOCK-MARK-SURVIVES-UNDONE-DOCK.
+        private static LoadReconcileDecision DecideDockSupersedeMarks(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save,
+                        "RecordingTreeRecordCodec reads terminalSpawnSupersededBy with the row it rebuilds");
+                case LoadKind.PlainRewind:
+                    return Today(LoadReconcileAction.ReconcileAtCutoff,
+                        "ParsekScenario.ClearDockMarksUndoneByRewind drops a mark whose docking recording is gone when "
+                        + "the rewind lands before the end of the marked ship's recorded flight "
+                        + "(RewindSpawnScope.RewindLandsBeforeDocking)");
+                case LoadKind.ReFlyStart:
+                    return Today(LoadReconcileAction.MemoryUndoRevertedFlight,
+                        DockMarksUndone + "; run by RewindInvoker.ConsumePostLoad right after the bundle restore "
+                        + "(ClearDockMarksUndoneByReFlyStart), because the active-tree restore can hold a committed "
+                        + "docking mission detached until then");
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.MemoryUndoRevertedFlight,
+                        DockMarksUndone + " (the rewind point's save, parked by DiscardReFlyHandler)");
+                case LoadKind.StockRevert:
+                    return Today(LoadReconcileAction.MemoryUndoRevertedFlight, DockMarksUndone);
+                case LoadKind.QuickloadFlight:
+                    return QuickloadOnly(LoadReconcileAction.MemoryUndoRevertedFlight, DockMarksUndone);
+                case LoadKind.InSessionOther:
+                    return InSessionOtherOnly(LoadReconcileAction.Memory,
+                        "the committed rows stay in memory with their marks: a scene change undoes no docking");
             }
             throw UnknownKind(kind);
         }

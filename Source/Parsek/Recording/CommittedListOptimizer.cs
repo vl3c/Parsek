@@ -369,9 +369,11 @@ namespace Parsek
         /// <summary>
         /// The absorbed recording's id disappears with the merge, so every other recording's
         /// reference to it moves to the merge target, which now covers the absorbed time range:
-        /// a Relative section's <see cref="TrackSection.anchorRecordingId"/> and a
-        /// <see cref="Recording.ParentAnchorRecordingId"/>. Touched recordings are marked dirty
-        /// (the section anchor lives in the trajectory sidecar). One summary line when anything
+        /// a Relative section's <see cref="TrackSection.anchorRecordingId"/>, a
+        /// <see cref="Recording.ParentAnchorRecordingId"/> and a terminal spawn supersede mark
+        /// (<see cref="Recording.TerminalSpawnSupersededByRecordingId"/>; a mark that named a
+        /// missing recording would read as an undone docking). Recordings with a moved section
+        /// anchor are marked dirty (it lives in the trajectory sidecar). One summary line when anything
         /// moved.
         /// </summary>
         internal static void RepointAnchorsAfterOptimizationMerge(
@@ -383,10 +385,17 @@ namespace Parsek
                 return;
             int sections = 0;
             int parentAnchors = 0;
+            int spawnMarks = 0;
             for (int r = 0; r < recordings.Count; r++)
             {
                 var rec = recordings[r];
                 if (rec == null || ReferenceEquals(rec, absorbed)) continue;
+                if (!ReferenceEquals(rec, target)
+                    && string.Equals(rec.TerminalSpawnSupersededByRecordingId, absorbedId, StringComparison.Ordinal))
+                {
+                    rec.TerminalSpawnSupersededByRecordingId = targetId;
+                    spawnMarks++;
+                }
                 if (string.Equals(rec.ParentAnchorRecordingId, absorbedId, StringComparison.Ordinal))
                 {
                     rec.ParentAnchorRecordingId = targetId;
@@ -404,12 +413,13 @@ namespace Parsek
                     sections++;
                 }
             }
-            if (sections > 0 || parentAnchors > 0)
+            if (sections > 0 || parentAnchors > 0 || spawnMarks > 0)
             {
                 ParsekLog.Info("RecordingStore",
                     $"Optimization: anchors re-pointed {absorbedId} -> {targetId} " +
                     $"(sections={sections.ToString(CultureInfo.InvariantCulture)} " +
-                    $"parentAnchors={parentAnchors.ToString(CultureInfo.InvariantCulture)})");
+                    $"parentAnchors={parentAnchors.ToString(CultureInfo.InvariantCulture)} " +
+                    $"spawnMarks={spawnMarks.ToString(CultureInfo.InvariantCulture)})");
             }
         }
 
