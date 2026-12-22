@@ -161,7 +161,7 @@ namespace Parsek.Logistics
             for (int i = 0; tree.BranchPoints != null && i < tree.BranchPoints.Count; i++)
             {
                 BranchPoint bp = tree.BranchPoints[i];
-                if (bp != null && bp.Type == BranchPointType.Undock
+                if (IsUndock(bp)
                     && bp.ParentRecordingIds != null && carrierLine.Overlaps(bp.ParentRecordingIds))
                     undocks.Add(bp);
             }
@@ -209,6 +209,16 @@ namespace Parsek.Logistics
             }
             return stays;
         }
+
+        /// <summary>
+        /// True for a docking-port undock in either stored form: an Undock branch point (the
+        /// flown ship), or a joint break with the split cause UNDOCK (a ship in the background,
+        /// <c>BackgroundRecorder.HandleBackgroundVesselSplit</c>, or a port built attached). Pure.
+        /// </summary>
+        internal static bool IsUndock(BranchPoint bp)
+            => bp != null && (bp.Type == BranchPointType.Undock
+                || (bp.Type == BranchPointType.JointBreak
+                    && string.Equals(bp.SplitCause, "UNDOCK", StringComparison.Ordinal)));
 
         /// <summary>What an undock on the transport's line did to an open dock (<see cref="ReadStayAfterUndock"/>).</summary>
         internal enum StayAfterUndock

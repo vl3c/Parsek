@@ -366,6 +366,11 @@ namespace Parsek.Tests.Logistics
         // 1000 to 1500, B's window left open; extra undocks and the vessel after each are given.
         private static RouteAnalysisResult MineAroundUndocks(uint[] afterB,
             (double ut, string from, string to, uint[] parts)[] extra, params RouteHarvestWindow[] drills)
+            => MineAroundUndocks(afterB, extra, null, drills);
+
+        // backgroundCause: B's undock stored as the background recorder does, a joint break with that cause.
+        private static RouteAnalysisResult MineAroundUndocks(uint[] afterB,
+            (double ut, string from, string to, uint[] parts)[] extra, string backgroundCause, RouteHarvestWindow[] drills)
         {
             RouteConnectionWindow b = RouteTrimTests.LoadAtB(undockUT: double.NaN);
             RouteConnectionWindow a = RouteTrimTests.DeliverAtA();
@@ -373,6 +378,12 @@ namespace Parsek.Tests.Logistics
             b.EndpointPartPersistentIds = new List<uint> { 201u, 202u };
             a.TransportPartPersistentIds = new List<uint> { T };
             RecordingTree tree = RouteTrimTests.BuildKscShuttleTree(withStages: false, startWindow: b, deliveryWindow: a);
+            if (backgroundCause != null)
+            {
+                BranchPoint undock = tree.BranchPoints.Find(bp => bp.Id == "undockB-bp");
+                undock.Type = BranchPointType.JointBreak;
+                undock.SplitCause = backgroundCause;
+            }
             if (afterB != null)
                 tree.Recordings["transit"].RouteRunManifest = new RouteRunCargoManifest
                 {
@@ -437,6 +448,20 @@ namespace Parsek.Tests.Logistics
 
             Assert.False(r.IsEligible, "a drill at the depot read as mined");
             Assert.Equal(RouteAnalysisEngine.TrimRefusal.NoContributingHarvest, r.TrimRefusalReason);
+        }
+
+        // catches: the undock of a ship the player was not flying, stored as a joint break with
+        // the cause UNDOCK, not read, so the stay never ended and the drill after it was refused.
+        [Theory]
+        [InlineData("UNDOCK", true, true)]
+        [InlineData("UNDOCK", false, true)]      // no part list: still an undock
+        [InlineData("DECOUPLE", true, false)]
+        public void MiningStart_UndockOfAnUnfocusedShip_EndsTheStay(string cause, bool known, bool legal)
+        {
+            RouteAnalysisResult r = MineAroundUndocks(known ? new uint[] { T, 12u } : null,
+                new (double, string, string, uint[])[0], cause, new[] { DrillAt("h-free", 1600.0, 2000.0) });
+
+            Assert.True(legal == r.IsEligible, $"{r.Status} {r.TrimRefusalReason}");
         }
 
         // The open dock joined ship 1+2 to vessel 5+6; the cell gives the transport's vessel after an
