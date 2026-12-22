@@ -44,7 +44,12 @@ namespace Parsek.Tests
             ShadowRenderDriver.Reset();
             CameraAskedFor.Clear();
             Applied.Clear();
+            sourcesAsked = 0;
         }
+
+        private static int sourcesAsked;
+
+        public static void CountSourceAsk() => sourcesAsked++;
 
         private void Prefix(Type type, string method, string prefix)
         {
@@ -138,7 +143,7 @@ namespace Parsek.Tests
             public bool IsActive => true;
             public double CurrentUT => Now;
             public GhostPlaybackLogic.LoopUnitSet LoopUnits => Units;
-            public IReadOnlyCollection<uint> GhostPids { get; } = new List<uint> { OlderPid, NewerPid };
+            public IReadOnlyCollection<uint> GhostPids { get; set; } = new List<uint> { OlderPid, NewerPid };
             public bool TryResolveGhost(uint pid, out IPlaybackTrajectory t, out int i) { t = Rec; i = 0; return true; }
             public GhostTrajectoryPolylineRenderer.BodySurfaceProvider BodySurface => null;
             public bool IsStarBody(string bodyName) => false;
@@ -211,6 +216,107 @@ namespace Parsek.Tests
             Assert.Equal(OlderPid, only.pid);
             Assert.Equal(900000, only.segment.semiMajorAxis);
             Assert.Equal(4000, only.shift);
+        }
+
+        [UnityEntryFact]
+        public void LandedCopy_IsNotAskedForANextOrbitEveryFrame()
+        {
+            Prefix(typeof(GhostMapPresence), "ApplyOrbitToVessel", nameof(NoteApply));
+            Prefix(typeof(GhostMapPresence), "ResolveMapPresenceGhostSource", nameof(CountSourceAsk));
+            // Recorded 10000..13000: one orbit to 11000, then on the ground; looped every 2000 s. Launch 2
+            // left at 14000 and stands on the ground from 15000 on.
+            var rec = new Recording
+            {
+                RecordingId = "r", VesselName = "V", LoopPlayback = true, LoopIntervalSeconds = 2000,
+                LoopTimeUnit = LoopTimeUnit.Sec,
+            };
+            rec.Points.Add(new TrajectoryPoint { ut = 10000, bodyName = "Kerbin" });
+            rec.Points.Add(new TrajectoryPoint { ut = 13000, bodyName = "Kerbin" });
+            rec.OrbitSegments.Add(Seg(10000, 11000, 700000));
+            rec.TrackSections.Add(new TrackSection
+            {
+                startUT = 11000, endUT = 13000, referenceFrame = ReferenceFrame.Absolute,
+                environment = SegmentEnvironment.SurfaceStationary,
+                frames = new List<TrajectoryPoint>
+                {
+                    new TrajectoryPoint { ut = 11000, bodyName = "Kerbin" },
+                    new TrajectoryPoint { ut = 13000, bodyName = "Kerbin" },
+                },
+            });
+            var committed = new List<Recording> { rec };
+            Copy(0, 2L, OlderPid);
+            GhostMapPresence.ghostOrbitEpochShift[OlderPid] = 4000;
+            GhostMapPresence.ghostOrbitBounds[OlderPid] = (14000, 15000);
+
+            for (int frame = 0; frame < 3; frame++)
+            {
+                int spawned = GhostPlayback.MaxSpawnsPerFrame;
+                GhostMapPresence.EnsureOverlapInstances(
+                    0, rec, 15500 + frame * 100, committed, GhostPlaybackLogic.LoopUnitSet.Empty, ref spawned);
+            }
+
+            Assert.Equal(0, sourcesAsked);
+            Assert.Empty(Applied);
+            Assert.Contains((0, 2L), Copies.Keys);
+        }
+
+        // ---- the lane's own host ------------------------------------------------------------------
+
+        // V20M-jool-kerbin-player-loop: a Jool to Kerbin flight looped on Auto from UT 60393899.99, 20
+        // launches in the air. The lane requires a Kerbin and a Sun orbit line at its first jump.
+        [UnityEntryFact]
+        public void JoolReturnLoop_EachLaunchsCopyIsSeededOnItsOwnBody()
+        {
+            Prefix(typeof(ShadowRenderDriver), "UnityFrame", nameof(FrameNine));
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            OptimizerRepeatPassSweepTests.Reset();
+            OptimizerRepeatPassSweepTests.LoadFixture(
+                System.IO.Path.Combine(FixtureCorpus.HarnessSavesRoot(), "kerbin-return-recorded"));
+            RecordingTree tree = Assert.Single(RecordingStore.CommittedTrees);
+            List<Recording> committed = RecordingStore.CommittedRecordings.ToList();
+            Recording rec = Assert.Single(committed);
+            var mission = new Mission("m", tree.Id, "x")
+            {
+                LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopAnchorUT = 60393899.994155549,
+            };
+            Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
+                mission, new List<RecordingTree> { tree }, committed, 30.0,
+                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose, false,
+                out GhostPlaybackLogic.LoopUnit unit));
+            Assert.True(unit.OverlapCadenceSeconds < unit.SpanEndUT - unit.SpanStartUT);
+
+            const double firstJump = 94621776;
+            var pids = new List<uint>();
+            for (long cycle = 1; cycle <= 20; cycle++)
+            {
+                uint pid = 900u + (uint)cycle;
+                pids.Add(pid);
+                Copy(0, cycle, pid);
+                GhostMapPresence.ghostOrbitEpochShift[pid] =
+                    unit.PhaseAnchorUT + cycle * unit.OverlapCadenceSeconds - unit.SpanStartUT;
+            }
+            var scene = new Scene
+            {
+                Rec = rec, Units = DescentTriggerDirectPathHazardTests.UnitSet(unit), Now = firstJump, GhostPids = pids,
+            };
+
+            ShadowRenderDriver.RunFrame(scene);
+            Assert.Equal("Kerbin", SeedBody(901u));
+            Assert.Equal("Sun", SeedBody(910u));
+            Assert.Equal("Jool", SeedBody(920u));
+
+            // One clock for the whole unit (what a copy without its own launch time falls back to) puts
+            // all of them round Jool, the lane's reading before the fix.
+            GhostMapPresence.ghostOrbitEpochShift.Clear();
+            ShadowRenderDriver.Reset();
+            ShadowRenderDriver.RunFrame(scene);
+            Assert.All(pids, pid => Assert.Equal("Jool", SeedBody(pid)));
+        }
+
+        private static string SeedBody(uint pid)
+        {
+            Assert.True(ShadowRenderDriver.TryGetFreshStockConicSeed(pid, 9, out _, out string body), "no seed " + pid);
+            return body;
         }
     }
 }

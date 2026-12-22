@@ -83,7 +83,7 @@ Not released yet.
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
 - **On the map, each copy of a mission that loops before it is over flies its own orbit,** and
   the map stays usable when a copy you focused ends. (MAP-COPIES-ON-NEWEST-ORBIT)
-- **A looping ghost starts each run with its cabin lights out and a clean heat shield** again.
+- **A looping ghost starts each run with the lights it was recorded with and a clean heat shield.**
   (LOOP-RESET-KEEPS-OLD-COLOURS)
 - **A looping ghost's old crash no longer explodes when you leave time warp,** in flight and at the
   Space Center.

@@ -487,13 +487,14 @@ Small items, listed only here ("once" = read once, not checked again):
 - The boundary-overlap secondary of a launch hold is such a copy too and is now sampled at its own time.
 - Left as they were: a copy made from a state vector or a terminal orbit (no registered shift), and the copies of a recording's own Loop toggle, which the Director never seeded (they do get the next orbit).
 - Tests: `OverlapCopyMapTests`.
-- Owed, a flight. V17M is no host any more: since its 2026-11-10 re-pin its launches do not overlap. It takes a mission loop with a period shorter than its span (FW-31 builds one, but on a single orbit) whose recording changes orbit or body: compare each copy's icon and line with its own launch's time, before and after the change.
+- A copy that landed, or flies a stretch recorded without an orbit, is not asked for a next orbit every frame (`OverlapCopyMayHaveNextOrbit`).
+- Owed, a flight: V20M (the Jool to Kerbin loop, 20 copies over three bodies) now requires cycle 1's copy on its Kerbin arrival while another is round the Sun, and cycle 21's copy moving from the Sun to Kerbin. Its runs of 2026-08-27 read the defect on every copy (`body=Jool sma=590325785`, 36 of 41 created on another orbit) and filed it as an instrument limit (TIMEJUMP-CANNOT-OBSERVE-LIVE-FRAME-OVERLAP-PROTOS-ON-LONG-PITCH-SUBJECTS, done v11). V17M's launches no longer overlap.
 
 ---
 
 ## REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet a map line can be drawn off its orbit [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
 
-- MAP2-1: `ResolveLandingTurnedMapOrbitSegments` returns nothing for an orbit arrival, so a burn between two target orbits is anchored to the unturned ones. MAP2-2: the anchor slides a long leg on a tilted orbit. ~~MAP2-3: two caches key a window by number only, so a loop turned off and on shows the old path.~~ DONE 2026-12-22 (branch `claude/review-small-b`): the Director's chain key and the run arcs' key carry the window's plan digest (`GhostMapPresence.ResolveReaimWindowDigest`); tests `ReaimWindowCacheKeyTests`.
+- MAP2-1: `ResolveLandingTurnedMapOrbitSegments` returns nothing for an orbit arrival, so a burn between two target orbits is anchored to the unturned ones. MAP2-2: the anchor slides a long leg on a tilted orbit. ~~MAP2-3: two caches key a window by number only, so a loop turned off and on shows the old path.~~ DONE 2026-12-22 (branch `claude/review-small-b`): the Director's chain key and the run arcs' key carry the window's plan digest (`GhostMapPresence.ResolveReaimWindowDigest`), for a turned later piece its transfer member's, in orbit and in landing loops; tests `ReaimWindowCacheKeyTests`.
 - Left from REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS: the 3D ghost of an orbit arrival stands still during the capture burn.
 - Proof: tests `MAP2-1`, `MAP2-2`. Fix: return the turned list for every turned window and turn the leg before anchoring (one change).
 

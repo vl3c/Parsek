@@ -788,7 +788,8 @@ namespace Parsek
             uint pid = vessel.persistentId;
             if (!ghostOrbitEpochShift.TryGetValue(pid, out double shift)
                 || !ghostOrbitBounds.TryGetValue(pid, out var bounds)
-                || (currentUT >= bounds.startUT && currentUT <= bounds.endUT))
+                || (currentUT >= bounds.startUT && currentUT <= bounds.endUT)
+                || !OverlapCopyMayHaveNextOrbit(rec, currentUT - shift, bounds.startUT - shift, bounds.endUT - shift))
                 return;
 
             int cachedStateVectorIndex = -1;
@@ -798,7 +799,7 @@ namespace Parsek
                 IsMaterializedForMapPresence(rec),
                 currentUT - shift,
                 true,
-                null, // asked on every frame of a gap: no decision line of its own
+                null, // no decision line of its own: the line below names the move
                 ref cachedStateVectorIndex,
                 out OrbitSegment segment,
                 out _,
@@ -825,6 +826,28 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when the source resolver could name an orbit other than the held one (recorded
+        /// <paramref name="heldStartUT"/> to <paramref name="heldEndUT"/>) at <paramref name="sampleUT"/>:
+        /// another recorded orbit covers it, or nothing recorded does, where the resolver may answer with
+        /// the endpoint's own orbit. A copy that landed, or flies a stretch recorded without an orbit, is
+        /// not asked for: the answer is no orbit on every frame, and the resolver formats its details.
+        /// Allocation-free for a recording with orbits of its own.
+        /// </summary>
+        internal static bool OverlapCopyMayHaveNextOrbit(
+            Recording rec, double sampleUT, double heldStartUT, double heldEndUT)
+        {
+            List<OrbitSegment> segments = rec.OrbitSegments;
+            if (segments == null || segments.Count == 0)
+                segments = ResolveMapPresenceChainSegments(rec, ResolveLiveChainTipSegments, out _, out _);
+            OrbitSegment? next = segments == null || segments.Count == 0
+                ? null
+                : TrajectoryMath.FindOrbitSegmentForMapDisplay(segments, sampleUT);
+            if (next.HasValue)
+                return Math.Abs(next.Value.startUT - heldStartUT) > 1e-3 || Math.Abs(next.Value.endUT - heldEndUT) > 1e-3;
+            return sampleUT >= rec.EndUT || !HasRecordedTrackCoverageAtUT(rec, sampleUT);
+        }
+
+        /// <summary>
         /// The recorded UT the copy with <paramref name="pid"/> is at: the live UT less the shift of its
         /// own launch. False for any other ghost, and for a copy with no registered shift (a state-vector
         /// or terminal-orbit copy, which stock flies on the live clock).
@@ -832,7 +855,7 @@ namespace Parsek
         internal static bool TryGetOverlapInstanceSampleUT(uint pid, double currentUT, out double sampleUT)
         {
             sampleUT = currentUT;
-            if (!IsOverlapInstanceVesselPid(pid) || !ghostOrbitEpochShift.TryGetValue(pid, out double shift))
+            if (!ghostOrbitEpochShift.TryGetValue(pid, out double shift) || !IsOverlapInstanceVesselPid(pid))
                 return false;
             sampleUT = currentUT - shift;
             return true;

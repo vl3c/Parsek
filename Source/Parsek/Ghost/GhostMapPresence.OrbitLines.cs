@@ -1084,7 +1084,7 @@ namespace Parsek
             Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
             return key.Eligible
                 ? key.Digest
-                : unit.ResolveReaimMemberKey(unit.TransferMemberRecordingId, unit.TransferMemberSegments).Digest;
+                : unit.ResolveReaimMemberKey(unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments).Digest;
         }
     }
 }

@@ -27,6 +27,7 @@ namespace Parsek.Tests
             RecordingStore.SuppressLogging = true;
             MissionLoopUnitBuilder.SuppressLogging = true;
             ReaimPlaybackResolver.Shared.BuilderOverrideForTesting = null;
+            ReaimPlaybackResolver.Shared.ArrivalTurnOverrideForTesting = null;
             ReaimPlaybackResolver.Shared.ResetForTesting();
             ShadowRenderDriver.Reset();
             OptimizerRepeatPassSweepTests.Reset();
@@ -84,6 +85,51 @@ namespace Parsek.Tests
             Assert.NotEqual(segsA.First(s => s.bodyName == "Sun").longitudeOfAscendingNode,
                 segsB.First(s => s.bodyName == "Sun").longitudeOfAscendingNode);
             Assert.Same(a, again); // the same window still reuses its chain
+            Assert.NotSame(a, b);
+        }
+
+        // A turned later piece shares its transfer member's window, so its key carries that member's plan.
+        [Fact]
+        public void RestartedLandingLoop_TurnsTheLaterPieceAgain()
+        {
+            Action<List<Recording>> parents = committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed);
+            string pieceId = OrbitArrivalTurnFixtureTests.BuildUnit("eve3-landing-stock", parents).Plan.LaterPieces.AcceptedIds[0];
+            OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit("eve3-landing-stock", committed =>
+            {
+                parents(committed);
+                Recording p = committed.Single(r => r.RecordingId == pieceId);
+                p.OrbitSegments.Add(new OrbitSegment
+                {
+                    bodyName = "Eve", startUT = p.StartUT, endUT = p.StartUT + 5.0, epoch = p.StartUT,
+                    semiMajorAxis = 760000.0, eccentricity = 0.07, inclination = 12.0,
+                });
+            });
+            List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
+            GhostPlaybackLogic.LoopUnit before = UnitAt(u.Unit.PhaseAnchorUT, trees, u.Committed);
+            GhostPlaybackLogic.LoopUnit after = UnitAt(before.PhaseAnchorUT + 2.5 * before.CadenceSeconds, trees, u.Committed);
+            Assert.NotEqual(before.ReaimSchedule.Value.FirstDepartureUT, after.ReaimSchedule.Value.FirstDepartureUT);
+            int idx = u.Committed.FindIndex(r => r.RecordingId == pieceId);
+            Recording piece = u.Committed[idx];
+            ReaimPlaybackResolver.Shared.ResetForTesting();
+            ReaimPlaybackResolver.Shared.BuilderOverrideForTesting =
+                (string id, IReadOnlyList<OrbitSegment> segs, ReaimMissionPlan p,
+                    ReaimWindowPlanner.ReaimWindowSchedule s, long w, out double shift) =>
+                {
+                    shift = 0.0;
+                    return new List<OrbitSegment>(segs);
+                };
+
+            ReaimPlaybackResolver.Shared.ArrivalTurnOverrideForTesting = (id, w) => 45.0;
+            object a = Chain(before, idx, piece, out List<OrbitSegment> segsA, out long wa);
+            Assert.Same(a, Chain(before, idx, piece, out _, out _));
+            ReaimPlaybackResolver.Shared.ArrivalTurnOverrideForTesting = (id, w) => 80.0;
+            object b = Chain(after, idx, piece, out List<OrbitSegment> segsB, out long wb);
+
+            Assert.Equal(0L, wa);
+            Assert.Equal(0L, wb);
+            Assert.Equal(35.0, segsB.Last().longitudeOfAscendingNode - segsA.Last().longitudeOfAscendingNode, 6);
+            Assert.NotEqual(0UL, GhostMapPresence.ResolveReaimWindowDigest(
+                idx, pieceId, piece.OrbitSegments, DescentTriggerDirectPathHazardTests.UnitSet(before), wa));
             Assert.NotSame(a, b);
         }
 
