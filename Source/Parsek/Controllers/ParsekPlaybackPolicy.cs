@@ -2419,7 +2419,8 @@ namespace Parsek
             ref int cachedStateVectorIndex,
             out OrbitSegment fallbackSegment,
             out (string body, double sma, double ecc) fallbackKey,
-            out bool changed)
+            out bool changed,
+            GhostPlaybackLogic.LoopUnitSet loopUnits = null)
         {
             fallbackSegment = default(OrbitSegment);
             fallbackKey = default((string, double, double));
@@ -2432,7 +2433,7 @@ namespace Parsek
             // produce false and the helper stays byte-identical for non-loop members.
             bool acceptTerminalOrbitForLoopSynthesis =
                 loopEpochShiftSeconds != 0.0
-                && GhostMapPresence.IsTerminalOrbitSynthesisSafeForLoopMember(rec);
+                && GhostMapPresence.IsTerminalOrbitSynthesisSafeForLoopMember(idx, rec, loopUnits);
 
             TrackingStationGhostSource fallbackSource = GhostMapPresence.ResolveMapPresenceGhostSource(
                 rec,
