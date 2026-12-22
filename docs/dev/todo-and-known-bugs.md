@@ -194,6 +194,12 @@ Design, two ways to launch on whole days without drift:
 - Next saving, not applied: 94 pure batch lanes on 15 shared hosts cost about 63 s of boot and quit each (section 1.3).
 - For the owner (section 3): of the three operator lanes over 1,800 s CS-7 is now longhaul, B47 now takes 1,694 s (`2026-12-22_1649`), CS-6c waits for a flight to show its time after the December wait cuts, B16 stays on request (it claims nothing a daily or nightly lane does not), and 19 cheap green operator lanes moved to nightly on 2026-12-22 (28 registry values no daily or nightly lane claimed); DBR-1 and LFH-1 (two more values) wait for a second green flight.
 
+## ~~WATCH-REFUSED-ON-STALE-BODY-50-120-KM~~: a ghost 50 to 120 km away was taken to be at the planet or moon it came from [FILED and FIXED 2026-12-22 from the lane review; watch, medium; V17M re-flight owed]
+
+- Found by `V17M-laythe-vall-player-loop` (`2026-12-22_2111`, `_2112_a2` INVALID(driver-verdict-mismatch): Watch refused). The ghost was at Vall, 110 km from the ship there; the log reads `Watch same-body term: sameBody=F evidence=cache-current ghostBody=Jool activeBody=Vall cached=Jool zone=Visual`.
+- Cause: an unwatched ghost is hidden from 50 km on (`GhostPlaybackLogic.ApplyDistanceLodPolicy`) and a hidden ghost is not positioned, so its cached body stays what it was. The Watch check trusted that cache everywhere inside the Visual zone, which reaches 120 km. Past 120 km the ghost's own path already answered (WATCH-ENTRY-REFUSED-INSIDE-QUOTED-RANGE).
+- Fix: the zone pass stores whether it hid the ghost (`GhostPlaybackState.hiddenByZone`), and `WatchModeController.IsWatchBodyReadingCurrent` reads the cache only for a ghost that is not hidden. The same-body log line ends in `hidden=T|F`.
+
 ## ~~REPUTATION-START-OF-ZERO-NOT-STORED~~: a new career rewound to its first launch kept the reputation that flight earned [FILED and FIXED 2026-12-22 from the lane review; ledger, medium; HC-2 `2026-12-22_1320`, QL-2 `_1324` and QL-2b `_1328` PASS with the fix]
 
 - What the player saw: a new career starts at 0 reputation. The first flight sets speed and altitude records (+2 reputation), uses time warp, is recovered. Rewind to its launch: the reputation went from 0 up to 2. Found by `HC-2-hard-career-earn-spend` (`2026-12-22_1300`), which has warped under the canopy since the lane review.
