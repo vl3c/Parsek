@@ -406,11 +406,12 @@ namespace Parsek
         /// period). False (the span is degenerate or the cadence is >= the span) means a single
         /// span-clock instance, one replay at a time. Used identically by the flight engine and the
         /// Space Center so a looped mission overlaps in both, exactly like a single recording with a
-        /// period shorter than its duration.
+        /// period shorter than its duration. The span is the PLAYED one
+        /// (<see cref="PlayedSpanSeconds"/>).
         /// </summary>
         internal static bool UnitMemberOverlaps(LoopUnit unit)
         {
-            double span = unit.SpanEndUT - unit.SpanStartUT;
+            double span = PlayedSpanSeconds(unit);
             return span > 0 && unit.OverlapCadenceSeconds < span;
         }
 

@@ -621,7 +621,7 @@ namespace Parsek.MapRender
         // the RunFrame caller no longer DROPS a SkipOverlap member — the scope is used only for a
         // diagnostic counter; the member proceeds through the normal pipeline. The window resolution
         // (trimmed MemberStartUT/MemberEndUT) is the load-bearing output now.
-        private static ShadowScope ClassifyOverlapForMember(
+        internal static ShadowScope ClassifyOverlapForMember(
             GhostPlaybackLogic.LoopUnitSet units, int idx,
             out double windowStartUT, out double windowEndUT,
             double fallbackStartUT, double fallbackEndUT)
@@ -634,7 +634,7 @@ namespace Parsek.MapRender
                 windowEndUT = unit.MemberEndUT(idx, fallbackEndUT);
                 // Heliocentric flag false: re-aim is handled per active segment, this classifies overlap.
                 return ClassifyScope(false, true, unit.OverlapCadenceSeconds,
-                    unit.SpanEndUT - unit.SpanStartUT);
+                    GhostPlaybackLogic.PlayedSpanSeconds(unit));
             }
             return ClassifyScope(false, false, 0.0, 0.0);
         }

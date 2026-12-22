@@ -513,6 +513,22 @@ logs `[Route] Docked stay cuts: id=... run=... cuts=N cut=... shortRun=... [star
 [window=... reason]` after `Docked stays:`. On `rover-relay-c-recorded`: 160.82 to 207.54 is left out
 (46.72 s) and the run is 116.02 s instead of 162.74 s.
 
+**The clocks accept the same cuts in every launch.** `GhostPlaybackLogic.CarriesStaticCuts(unit)` names
+a flat unit (no schedule, not re-aimed) with cuts, and `PlayedSpanSeconds(unit)` is how long one launch
+of it plays. Every reader that asks "does the next launch start before this one ends" now compares the
+cadence with the PLAYED run: `UnitMemberOverlaps` (flight, KSC, map sweeps, falls), the watch clock, the
+"Warp to..." next launch, the map shadow driver and the overlap diagnostic. Without that a run repeating
+every 116 s over a 163 s recording is drawn as two ships. The dock instant of such a unit stays exact:
+`PhaseAnchorUT + k * cadence + (dock - start - cuts before the dock)`, in the closed form the warp queue
+uses and in the countdown, so the runs of a warp keep folding. Two rounding traps are handled: the span
+end put back through the cuts can land just short of it (about 1 unit in 12), which would count the last
+dock a launch late, so the route clock reads the span end itself in the wait; and a cadence one rounding
+under the played run would overlap, so the builder floors both cadences at it.
+
+Deviation from the brief: `UnitHasUniformCycles` still refuses a cut unit. The overlap schedule it
+admits plays each member 1:1 from its recorded offset after the launch, so a stage dropped after the
+stop would fall late by the cut; the per-cycle fall path already reads the cuts.
+
 Not handled, to decide before the switch-on: a combined vessel that DRIVES while docked stands in
 another place after the cut, so its ghost would jump there.
 
@@ -541,6 +557,9 @@ says what the other does to it:
 - The countdown. `RouteLoopClock.TryComputeSecondsToNextDockCrossing`, whose arithmetic warp
   catch-up 4.1 reuses for the closed form, is on instant docks' 9.1 list of readers that refuse a
   unit with cuts.
+
+Built 2026-12-22 (inert): (a) and (b) below; a flat unit with docked time left out keeps the closed form
+and its runs fold (section 9.2). For (c) see section 7 step 2: not a `CursorSeedPending` reset.
 
 Rule: whichever of the two lands second owns (a) the closed form for a unit with cuts, (b) folding
 of run rows on a unit with cuts, and (c) the O8 re-baseline filed under `CursorSeedPending`.

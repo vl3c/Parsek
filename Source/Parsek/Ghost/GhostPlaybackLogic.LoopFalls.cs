@@ -95,6 +95,11 @@ namespace Parsek
         /// <c>PhaseAnchorUT + n * cadence</c> and recorded time 1:1 inside the span. A zero-drift
         /// schedule, loiter cuts, an arrival hold, the launch alignment and the descent trigger each
         /// break one of the two. Pure.
+        ///
+        /// <para>Static cuts (<see cref="CarriesStaticCuts"/>) are refused too, although every
+        /// launch leaves out the same time: the overlap schedule this admits plays a member 1:1
+        /// from <c>memberStart - spanStart</c> after the launch, so a member after a cut would
+        /// run late by the cut. The per-cycle fall path reads the cuts.</para>
         /// </summary>
         internal static bool UnitHasUniformCycles(in LoopUnit unit)
         {

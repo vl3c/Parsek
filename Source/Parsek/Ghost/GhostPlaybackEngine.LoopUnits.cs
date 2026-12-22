@@ -141,7 +141,7 @@ namespace Parsek
             memberStartUT = unit.MemberStartUT(recordingIndex, memberStartUT);
             memberEndUT = unit.MemberEndUT(recordingIndex, memberEndUT);
 
-            double span = unit.SpanEndUT - unit.SpanStartUT;
+            double span = GhostPlaybackLogic.PlayedSpanSeconds(unit);
             bool memberHasFall = GhostPlaybackLogic.MemberHasLoopFall(unit, memberEndUT);
 
             // Self-overlap: the mission relaunches every OverlapCadenceSeconds, so watch must pin the
