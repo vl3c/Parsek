@@ -603,7 +603,7 @@ namespace Parsek
             }
 
             // A mod's own deploy clip (ModPartModuleTable); null on a part without one.
-            if (deployableInfo == null)
+            if (deployableInfo == null && HasModPartVisualModule(prefab))
                 deployableInfo = TryBuildModPartDeploy(prefab, modelNodeTransform, persistentId, partName);
 
             // Detect standalone ModuleAnimateGeneric deploy animations (e.g. science/inflatable parts).

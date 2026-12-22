@@ -225,7 +225,7 @@ namespace Parsek
 
         /// <summary>The part's turning transforms: a centrifuge's by the table, a propeller's by its module.</summary>
         private static void BuildModPartSpins(
-            Part prefab, uint persistentId, string partName, Transform modelRoot, Transform modelNode,
+            Part prefab, ConfigNode partNode, uint persistentId, string partName, Transform modelRoot, Transform modelNode,
             Dictionary<Transform, Transform> cloneMap, DeployableGhostInfo deployable,
             ref SynthesizedMotionGhostInfos synth)
         {
@@ -237,12 +237,15 @@ namespace Parsek
                     prefab, persistentId, partName, modelRoot, modelNode, cloneMap, deployable, row);
                 if (spin != null) spins.Add(spin);
             }
+            int spinner = 0;
             for (int m = 0; m < prefab.Modules.Count; m++)
             {
                 PartModule module = prefab.Modules[m];
                 if (module == null || !string.Equals(
                     module.moduleName, ModPartModuleTable.PropSpinnerModuleName, StringComparison.Ordinal)) continue;
-                ModSpinGhostInfo spin = BuildPropSpin(module, persistentId, partName, modelRoot, modelNode, cloneMap);
+                string mirrored = ReadSavedMirrorRotation(partNode, spinner++)
+                    ?? ModPartMember.ReadText(module, MirrorRotationField);
+                ModSpinGhostInfo spin = BuildPropSpin(module, mirrored, persistentId, partName, modelRoot, modelNode, cloneMap);
                 if (spin != null) spins.Add(spin);
             }
             if (spins.Count == 0) return;
@@ -293,8 +296,8 @@ namespace Parsek
         }
 
         private static ModSpinGhostInfo BuildPropSpin(
-            PartModule module, uint persistentId, string partName, Transform modelRoot, Transform modelNode,
-            Dictionary<Transform, Transform> cloneMap)
+            PartModule module, string mirrorRotation, uint persistentId, string partName, Transform modelRoot,
+            Transform modelNode, Dictionary<Transform, Transform> cloneMap)
         {
             var info = new ModSpinGhostInfo { partPersistentId = persistentId, followsEngine = true };
             info.standardBlades = ResolveModPartTransforms(
@@ -316,8 +319,7 @@ namespace Parsek
                 info.bodies.Add(new ModSpinBody
                 {
                     t = rotor, restRotation = rotor.localRotation, axisLocal = axis,
-                    degreesPerSecond = ResolvePropDegreesPerSecond(
-                        rpm, ModPartMember.ReadText(module, "mirrorRotation")),
+                    degreesPerSecond = ResolvePropDegreesPerSecond(rpm, mirrorRotation),
                 });
 
             if (info.bodies.Count == 0 && info.blurredBlades == null) return null;
@@ -326,6 +328,19 @@ namespace Parsek
                 $"blades={(info.standardBlades != null ? info.standardBlades.Count : 0)} " +
                 $"blurred={(info.blurredBlades != null ? info.blurredBlades.Count : 0)}", 60.0);
             return info;
+        }
+
+        private const string MirrorRotationField = "mirrorRotation";
+
+        /// <summary>
+        /// Pure: the mirror flag the part's nth <c>WBIPropSpinner</c> saved; null when it saved none.
+        /// The flag is set per placed part, so the prefab holds only its default.
+        /// </summary>
+        internal static string ReadSavedMirrorRotation(ConfigNode partNode, int ordinal)
+        {
+            string saved = FindModuleNode(partNode, ModPartModuleTable.PropSpinnerModuleName, ordinal)
+                ?.GetValue(MirrorRotationField);
+            return string.IsNullOrEmpty(saved) ? null : saved;
         }
 
         /// <summary>Pure: <c>WBIPropSpinner</c>'s rate, rotorRPM * 60 degrees per second, turned round when mirrored.</summary>
