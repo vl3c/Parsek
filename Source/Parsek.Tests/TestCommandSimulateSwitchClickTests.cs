@@ -818,11 +818,11 @@ namespace Parsek.Tests
                 Guid.NewGuid(), 7u, 100f, 500.0, processId);
 
             Assert.Equal(StockActionIntentStaleness.Fresh,
-                StockActionIntentMarker.EvaluateStaleness(m, processId, 100f, 500.0));
+                StockActionIntentMarker.EvaluateStaleness(m, processId, 100f, 500.0, default(StockActionIntentLoadState)));
             Assert.Equal(StockActionIntentStaleness.StaleIntentTtlExpired,
-                StockActionIntentMarker.EvaluateStaleness(m, processId, 102.1f, 500.0));
+                StockActionIntentMarker.EvaluateStaleness(m, processId, 102.1f, 500.0, default(StockActionIntentLoadState)));
             Assert.Equal(StockActionIntentStaleness.StaleCrossRun,
-                StockActionIntentMarker.EvaluateStaleness(m, Guid.NewGuid(), 100f, 500.0));
+                StockActionIntentMarker.EvaluateStaleness(m, Guid.NewGuid(), 100f, 500.0, default(StockActionIntentLoadState)));
         }
 
         [Fact]

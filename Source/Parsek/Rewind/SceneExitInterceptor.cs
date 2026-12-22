@@ -1277,10 +1277,13 @@ namespace Parsek
         /// <summary>
         /// Runs after the load, or after its refusal by any prefix (the dialog above, a failed
         /// save, another mod): on a refusal in flight the id tables stock cleared are refilled.
+        /// A load that ran is told to the Fly click waiting for one (nothing waits in an inert
+        /// game: no click arms there).
         /// </summary>
         [HarmonyPostfix]
         internal static void Postfix(GameScenes scene, bool __runOriginal)
         {
+            if (__runOriginal) StockActionIntentLoadTie.NoteSceneLoadStarted(scene);
             if (!SceneExitInterceptor.ShouldRefillVesselIdTables(__runOriginal, HighLogic.LoadedScene)) return;
             if (ParsekGameModeGate.CheckInert("HighLogic_LoadScene_Patch.Postfix")) return;
             VesselIdTables.Refill("scene-load-refused dest=" + scene);

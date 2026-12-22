@@ -195,6 +195,8 @@ Not released yet.
   discarded flight.** (VESSEL-NAME-STALE-COVERED-IDS)
 - **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
   to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
+- **Fly on a ship in orbit now records also when the flight takes over 10 seconds to load.**
+  (FLY-INTENT-EXPIRES-ON-SLOW-LOAD)
 - **Flying an Unfinished Flight a second time no longer shows your first attempt's ghost** beside
   your ship. (SECOND-REFLY-SHOWS-FIRST-ATTEMPT)
 - **A Re-Fly that cannot start after loading now says so** and puts your career right; slow PCs
