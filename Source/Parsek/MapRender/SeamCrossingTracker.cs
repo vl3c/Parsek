@@ -15,7 +15,7 @@ namespace Parsek.MapRender
     ///
     /// <para>Pure: the positions, sphere radii and recording links come through
     /// <see cref="IGeometry"/> (<c>MapRenderProbe.SeamCrossing.cs</c> in the game). The caller feeds
-    /// every ghost once per frame through <see cref="Observe"/> and calls <see cref="EndFrame"/>. A
+    /// every ghost once per frame through <see cref="Observe"/>, after <see cref="BeginFrame"/>. A
     /// change it saw but could not measure is counted <c>unmeasured</c> with a reason, never clean, so
     /// <c>measured=N jumps=0 unmeasured=0</c> means N changes were checked and none jumped.
     /// Report-only: a jump writes a census line, never an anomaly.</para>
@@ -33,9 +33,9 @@ namespace Parsek.MapRender
         /// body by under a fifth of <see cref="CleanRatio"/>.</summary>
         internal const double MaxReadPastLegSeconds = 600.0;
 
-        /// <summary>Drawn frames the orbit may keep the old body after the recorded change before the
-        /// change is counted as not drawn (the orbit follows the ghost's clock a frame or two late).
-        /// </summary>
+        /// <summary>Drawn frames the orbit may keep the old body, or a clock that cannot be told, after
+        /// the recorded change before the change is counted as not measured (the orbit follows the
+        /// ghost's clock, and a re-used map vessel its new recording, a frame or two late).</summary>
         internal const int LateBodyChangeFrames = 30;
 
         private const int MaxStates = 512;
@@ -55,6 +55,7 @@ namespace Parsek.MapRender
         internal const string WhyBodyNotChanged = "body-not-changed";
         internal const string WhyNotDrawnAfter = "not-drawn-after-seam";
         internal const string WhyNoGeometry = "no-geometry";
+        internal const string WhyOrbitClock = "orbit-clock-unknown";
 
         /// <summary>One ghost on one frame.</summary>
         internal struct Sample
@@ -68,8 +69,16 @@ namespace Parsek.MapRender
             internal double HeadUT;
             /// <summary>Live clock minus <see cref="HeadUT"/>.</summary>
             internal double Shift;
-            /// <summary>The ghost's live orbit (epoch on the live clock).</summary>
+            /// <summary>The ghost's live orbit, its epoch as it stands: on the live clock once the
+            /// icon drive has moved it by <see cref="Shift"/>, on the recorded clock before that
+            /// (the first frame of a map vessel, or of a new orbit on it).</summary>
             internal OrbitSegment Conic;
+            /// <summary>The orbit the map is to draw, epoch on the recorded clock; null when none is
+            /// known this frame.</summary>
+            internal OrbitSegment? Seed;
+            /// <summary>What to add to a recorded instant to read <see cref="Conic"/> there; NaN when
+            /// its epoch is on neither clock. Set by the tracker.</summary>
+            internal double ReadShift;
             /// <summary>The map shows the ghost on <see cref="Conic"/> this frame. False for a ghost
             /// placed from its recorded points, or with neither its icon nor its line on the orbit.</summary>
             internal bool OnConic;
@@ -108,11 +117,11 @@ namespace Parsek.MapRender
         internal interface IGeometry
         {
             /// <summary>Distance between <paramref name="oldConic"/> read at
-            /// <paramref name="oldLiveUT"/> and <paramref name="newConic"/> read at
-            /// <paramref name="newLiveUT"/>, each around its body where that body is at
-            /// <paramref name="newLiveUT"/>. False when either cannot be read.</summary>
-            bool TryGapMeters(OrbitSegment oldConic, double oldLiveUT,
-                OrbitSegment newConic, double newLiveUT, out double meters);
+            /// <paramref name="oldReadUT"/> and <paramref name="newConic"/> read at
+            /// <paramref name="newReadUT"/>, each around its body where that body is at
+            /// <paramref name="liveUT"/>. False when either cannot be read.</summary>
+            bool TryGapMeters(OrbitSegment oldConic, double oldReadUT,
+                OrbitSegment newConic, double newReadUT, double liveUT, out double meters);
 
             /// <summary>The body's sphere of influence, metres; not finite for the Sun.</summary>
             double SoiRadius(string bodyName);
@@ -134,6 +143,19 @@ namespace Parsek.MapRender
             internal double HeadSeen;
             internal int LateFrames;
             internal bool Gone;
+
+            /// <summary>The hand-over from the vessel's previous recording is still to be judged:
+            /// <see cref="From"/> is that recording's last drawn frame.</summary>
+            internal bool HandOverPending;
+            internal Sample From;
+            /// <summary>The next recording has taken over from this ghost: one hand-over, one count.
+            /// </summary>
+            internal bool HandedOver;
+
+            /// <summary>Changes up to this recorded instant are already counted, the last of them into
+            /// <see cref="CountedBody"/>: an orbit that turns to it later is not another change.</summary>
+            internal double CountedUpTo = double.NegativeInfinity;
+            internal string CountedBody;
         }
 
         private readonly IGeometry geometry;
@@ -161,55 +183,16 @@ namespace Parsek.MapRender
             Crossings = Measured = Clean = PhaseLocked = Jumps = Unmeasured = 0;
         }
 
-        /// <summary>Take one ghost's frame; body changes it completes are appended to
-        /// <paramref name="output"/>.</summary>
-        internal void Observe(in Sample s, List<Crossing> output)
-        {
-            if (!IsFinite(s.HeadUT) || !IsFinite(s.Shift))
-                return;
-            states.TryGetValue(s.Pid, out GhostTrack st);
-            if (st != null && (st.Gone || !SameFlight(st.Drawn, s)))
-            {
-                // Kept under the pid until the new flight is drawn: the old leg may be the one a
-                // next recording hands over from.
-                FlushUndrawn(st, output);
-                st.Gone = true;
-                st = null;
-            }
-            if (!s.OnConic || string.IsNullOrEmpty(s.Conic.bodyName))
-            {
-                if (st != null)
-                    st.HeadSeen = s.HeadUT;
-                return;
-            }
-            if (st == null)
-            {
-                st = AdoptOrHandOver(s, output);
-                states[s.Pid] = st;
-                if (!st.HasDrawn)
-                {
-                    Accept(st, s);
-                    return;
-                }
-            }
-            Step(st, s, output);
-        }
-
-        /// <summary>After every ghost of the frame: settle the ghosts that left the map.</summary>
-        internal void EndFrame(ICollection<uint> livePids, List<Crossing> output)
+        /// <summary>Before the ghosts of the frame are observed: settle the ghosts that left the map,
+        /// so a vessel that takes over from one in the same frame finds it.</summary>
+        internal void BeginFrame(ICollection<uint> livePids, List<Crossing> output)
         {
             pidScratch.Clear();
             foreach (KeyValuePair<uint, GhostTrack> kv in states)
                 if (!kv.Value.Gone && (livePids == null || !livePids.Contains(kv.Key)))
                     pidScratch.Add(kv.Key);
             for (int i = 0; i < pidScratch.Count; i++)
-            {
-                GhostTrack st = states[pidScratch[i]];
-                FlushUndrawn(st, output);
-                // Kept: the vessel's next recording, or the same one on a new map vessel, may
-                // continue this orbit.
-                st.Gone = true;
-            }
+                Retire(states[pidScratch[i]], output);
             if (states.Count <= MaxStates)
                 return;
             pidScratch.Clear();
@@ -220,53 +203,126 @@ namespace Parsek.MapRender
                 states.Remove(pidScratch[i]);
         }
 
+        /// <summary>Take one ghost's frame; body changes it completes are appended to
+        /// <paramref name="output"/>.</summary>
+        internal void Observe(in Sample sample, List<Crossing> output)
+        {
+            if (!IsFinite(sample.HeadUT) || !IsFinite(sample.Shift))
+                return;
+            Sample s = sample;
+            states.TryGetValue(s.Pid, out GhostTrack st);
+            if (st != null && (st.Gone || !SameFlight(st.Drawn, s)))
+            {
+                Retire(st, output);
+                st = null;
+            }
+            if (!s.OnConic || string.IsNullOrEmpty(s.Conic.bodyName))
+            {
+                if (st != null)
+                    st.HeadSeen = s.HeadUT;
+                return;
+            }
+            s.ReadShift = ResolveReadShift(s);
+            if (st == null)
+            {
+                st = Adopt(s) ?? StartTrack(s, output);
+                states[s.Pid] = st;
+            }
+            if (st.HandOverPending)
+                StepHandOver(st, s, output);
+            else if (st.HasDrawn)
+                Step(st, s, output);
+            else
+                Accept(st, s);
+        }
+
+        // Kept under the pid until another flight is drawn on it: the vessel's next recording, or the
+        // same one on a new map vessel, may continue this orbit.
+        private void Retire(GhostTrack st, List<Crossing> output)
+        {
+            if (st.Gone)
+                return;
+            CountUndrawn(st, output);
+            st.Gone = true;
+        }
+
+        // A launch counted by restarts gets its loop's own token as soon as the loop unit is known.
         private static bool SameFlight(in Sample a, in Sample b) =>
             string.Equals(a.RecId, b.RecId, StringComparison.Ordinal)
-            && string.Equals(a.Cycle, b.Cycle, StringComparison.Ordinal)
+            && (string.Equals(a.Cycle, b.Cycle, StringComparison.Ordinal)
+                || (SeamCycleTokens.IsRestartCount(a.Cycle) && !SeamCycleTokens.IsRestartCount(b.Cycle)
+                    && Math.Abs(a.Shift - b.Shift) <= 1.0))
             && b.HeadUT >= a.HeadUT - 1.0;
+
+        /// <summary>
+        /// Which clock the drawn orbit's epoch is on, told from the recorded legs around its body and
+        /// from the orbit the map is to draw (<see cref="SeamEndpointOracle.IsEpochOnLiveClock"/>):
+        /// the ghost's shift once the icon drive has moved the epoch, 0 while it is the recorded one.
+        /// NaN when it is neither.
+        /// </summary>
+        private static double ResolveReadShift(in Sample s)
+        {
+            if (s.Shift == 0.0)
+                return 0.0; // one clock
+            bool raw = false;
+            int legs = s.Segments != null ? s.Segments.Count : 0;
+            for (int i = s.Seed.HasValue ? -1 : 0; i < legs; i++)
+            {
+                OrbitSegment recorded = i < 0 ? s.Seed.Value : s.Segments[i];
+                if (!SameName(recorded.bodyName, s.Conic.bodyName))
+                    continue;
+                if (SeamEndpointOracle.IsEpochOnLiveClock(
+                        s.Conic.epoch, recorded.epoch, s.Shift, out bool isRaw))
+                    return s.Shift;
+                raw |= isRaw;
+            }
+            return raw ? 0.0 : double.NaN;
+        }
 
         private void Step(GhostTrack st, in Sample s, List<Crossing> output)
         {
             Sample old = st.Drawn;
             bool flipped = !SameName(old.Conic.bodyName, s.Conic.bodyName);
-            if (s.Reaimed || s.Segments == null || s.Segments.Count == 0)
-            {
-                if (flipped)
-                    Add(MeasureOnThisFrame(old, s, WhyReaimed), output);
-                Accept(st, s);
-                return;
-            }
-
-            CollectSeams(s.Segments, old.HeadUT, s.HeadUT, out int count, out int seam);
-            if (count == 0)
-            {
-                if (flipped)
-                    Add(MeasureOnThisFrame(old, s, WhyNoRecordedSeam), output);
-                Accept(st, s);
-                return;
-            }
+            bool clockKnown = IsFinite(s.ReadShift);
+            bool legsMeet = !s.Reaimed && s.Segments != null && s.Segments.Count > 0;
+            int count = 0, seam = -1;
+            double after = Math.Max(old.HeadUT, st.CountedUpTo);
+            if (legsMeet)
+                CollectSeams(s.Segments, after, s.HeadUT, out count, out seam);
             if (count > 1)
             {
-                for (int i = 0; i < s.Segments.Count; i++)
-                    if (IsSeam(s.Segments, i, old.HeadUT, s.HeadUT))
-                        Add(NotMeasured(s, BodyBefore(s.Segments, i), s.Segments[i].bodyName,
-                            s.Segments[i].startUT, WhySeveralSeams), output);
+                st.CountedBody = CountSeams(s, after, s.HeadUT, WhySeveralSeams, output);
                 Accept(st, s);
                 return;
             }
-
-            if (!flipped)
+            if (count == 0 && (!flipped || SameName(s.Conic.bodyName, st.CountedBody)))
             {
-                // The recording changed body and the drawn orbit has not (yet).
+                if (clockKnown || !IsFinite(old.ReadShift))
+                    Accept(st, s);
+                else
+                    st.HeadSeen = s.HeadUT; // the last orbit that can be read stays the old side
+                return;
+            }
+
+            string from = count > 0 ? BodyBefore(s.Segments, seam) : old.Conic.bodyName;
+            string to = count > 0 ? s.Segments[seam].bodyName : s.Conic.bodyName;
+            if (!flipped || !clockKnown)
+            {
+                // The recording changed body and the drawn orbit has not (yet), or it did and is not
+                // on a clock it can be read on (yet).
                 st.HeadSeen = s.HeadUT;
                 if (++st.LateFrames <= LateBodyChangeFrames)
                     return;
-                Add(NotMeasured(s, BodyBefore(s.Segments, seam), s.Segments[seam].bodyName,
-                    s.Segments[seam].startUT, WhyBodyNotChanged), output);
+                Add(NotMeasured(s, from, to, count > 0 ? s.Segments[seam].startUT : s.HeadUT,
+                    flipped ? WhyOrbitClock : WhyBodyNotChanged), output);
+                st.CountedUpTo = s.HeadUT;
+                st.CountedBody = to;
                 Accept(st, s);
                 return;
             }
-            Add(MeasureAtSeam(old, s, s.Segments, seam, s.Segments, seam), output);
+            Add(count > 0
+                ? MeasureAtSeam(old, s, s.Segments, seam, s.Segments, seam)
+                : MeasureOnThisFrame(old, s, legsMeet ? WhyNoRecordedSeam : WhyReaimed), output);
             Accept(st, s);
         }
 
@@ -276,11 +332,12 @@ namespace Parsek.MapRender
             st.HasDrawn = true;
             st.HeadSeen = s.HeadUT;
             st.LateFrames = 0;
+            if (SameName(s.Conic.bodyName, st.CountedBody))
+                st.CountedBody = null;
         }
 
-        // A ghost new to the census: the same flight on a new map vessel continues its state; the
-        // vessel's next recording is checked against the leg the previous one ended on.
-        private GhostTrack AdoptOrHandOver(in Sample s, List<Crossing> output)
+        // The same flight on a new map vessel continues its track.
+        private GhostTrack Adopt(in Sample s)
         {
             foreach (KeyValuePair<uint, GhostTrack> kv in states)
             {
@@ -292,45 +349,125 @@ namespace Parsek.MapRender
                 other.Gone = false;
                 return other;
             }
+            return null;
+        }
 
+        // A ghost new to the census. The vessel's next recording is checked against the leg the
+        // previous one ended on (StepHandOver).
+        private GhostTrack StartTrack(in Sample s, List<Crossing> output)
+        {
             var fresh = new GhostTrack();
-            if (s.Segments == null || s.Segments.Count == 0)
+            if (s.Segments == null || s.Segments.Count == 0 || string.IsNullOrEmpty(s.Segments[0].bodyName))
                 return fresh;
             OrbitSegment first = s.Segments[0];
             foreach (KeyValuePair<uint, GhostTrack> kv in states)
             {
-                Sample old = kv.Value.Drawn;
-                if (old.Segments == null || old.Segments.Count == 0
+                GhostTrack other = kv.Value;
+                Sample old = other.Drawn;
+                if (other.HandedOver || old.Segments == null || old.Segments.Count == 0
                     || Math.Abs(old.Shift - s.Shift) > 1.0
                     || SameName(old.RecId, s.RecId))
                     continue;
                 OrbitSegment last = old.Segments[old.Segments.Count - 1];
-                if (SameName(last.bodyName, first.bodyName)
-                    || string.IsNullOrEmpty(last.bodyName) || string.IsNullOrEmpty(first.bodyName)
+                if (string.IsNullOrEmpty(last.bodyName) || SameName(last.bodyName, first.bodyName)
                     || Math.Abs(first.startUT - last.endUT) > MaxReadPastLegSeconds
                     || !geometry.ContinuesInto(old.RecId, s.RecId))
                     continue;
-                Crossing c = s.Reaimed
-                    ? NotMeasured(s, last.bodyName, first.bodyName, first.startUT, WhyReaimed)
-                    : MeasureAtSeam(old, s, old.Segments, old.Segments.Count, s.Segments, 0);
-                c.FromRecId = old.RecId;
-                Add(c, output);
+                other.HandedOver = true;
+                fresh.HandOverPending = true;
+                fresh.From = old;
+                // Changes the previous recording still had ahead were stepped over too.
+                if (other.Gone && !old.Reaimed)
+                    CountSeams(old, Math.Max(old.HeadUT, other.CountedUpTo), double.PositiveInfinity,
+                        WhySeveralSeams, output);
                 break;
             }
             return fresh;
         }
 
+        // The change at the start of this recording: judged once, on the first frame that draws the
+        // new body on a clock the orbit can be read on. A re-used map vessel shows the previous
+        // recording's orbit for a frame or two after it is given the new one.
+        private void StepHandOver(GhostTrack st, in Sample s, List<Crossing> output)
+        {
+            Sample old = st.From;
+            OrbitSegment first = s.Segments[0];
+            bool turned = SameName(s.Conic.bodyName, first.bodyName);
+            CollectSeams(s.Segments, first.startUT, s.HeadUT, out int later, out int _);
+            Crossing c;
+            if (s.Reaimed || old.Reaimed)
+            {
+                c = HandOverNotMeasured(st, s, WhyReaimed);
+            }
+            else if (later > 0)
+            {
+                c = HandOverNotMeasured(st, s, WhySeveralSeams);
+            }
+            else if (!turned || !IsFinite(s.ReadShift))
+            {
+                st.Drawn = s;
+                st.HeadSeen = s.HeadUT;
+                if (++st.LateFrames <= LateBodyChangeFrames)
+                    return;
+                c = HandOverNotMeasured(st, s, turned ? WhyOrbitClock : WhyBodyNotChanged);
+                st.CountedBody = first.bodyName;
+            }
+            else
+            {
+                c = MeasureAtSeam(old, s, old.Segments, old.Segments.Count, s.Segments, 0);
+                c.FromRecId = old.RecId;
+            }
+            st.HandOverPending = false;
+            Add(c, output);
+            if (!s.Reaimed)
+                st.CountedBody = CountSeams(s, first.startUT, s.HeadUT, WhySeveralSeams, output)
+                    ?? st.CountedBody;
+            Accept(st, s);
+        }
+
+        private static Crossing HandOverNotMeasured(GhostTrack st, in Sample s, string why)
+        {
+            Sample old = st.From;
+            Crossing c = NotMeasured(s, old.Segments[old.Segments.Count - 1].bodyName,
+                s.Segments[0].bodyName, s.Segments[0].startUT, why);
+            c.FromRecId = old.RecId;
+            return c;
+        }
+
         // Recorded body changes the ghost's clock passed since it was last drawn on an orbit, with
         // nothing drawn after them.
-        private void FlushUndrawn(GhostTrack st, List<Crossing> output)
+        private void CountUndrawn(GhostTrack st, List<Crossing> output)
         {
             Sample s = st.Drawn;
-            if (st.Gone || s.Reaimed || s.Segments == null || st.HeadSeen <= s.HeadUT)
+            double after = Math.Max(s.HeadUT, st.CountedUpTo);
+            if (st.HandOverPending)
+            {
+                st.HandOverPending = false;
+                Add(HandOverNotMeasured(st, s, WhyNotDrawnAfter), output);
+                after = s.Segments[0].startUT;
+                st.CountedBody = s.Segments[0].bodyName;
+            }
+            if (s.Reaimed || s.Segments == null)
                 return;
+            string last = CountSeams(s, after, st.HeadSeen, WhyNotDrawnAfter, output);
+            if (last == null)
+                return;
+            st.CountedUpTo = st.HeadSeen;
+            st.CountedBody = last;
+        }
+
+        // Counts every recorded change in (after, upTo] as not measured; the last one's new body, or
+        // null when there is none.
+        private string CountSeams(in Sample s, double after, double upTo, string why, List<Crossing> output)
+        {
+            string last = null;
             for (int i = 0; i < s.Segments.Count; i++)
-                if (IsSeam(s.Segments, i, s.HeadUT, st.HeadSeen))
-                    Add(NotMeasured(s, BodyBefore(s.Segments, i), s.Segments[i].bodyName,
-                        s.Segments[i].startUT, WhyNotDrawnAfter), output);
+                if (IsSeam(s.Segments, i, after, upTo))
+                {
+                    last = s.Segments[i].bodyName;
+                    Add(NotMeasured(s, BodyBefore(s.Segments, i), last, s.Segments[i].startUT, why), output);
+                }
+            return last;
         }
 
         // newLeg is the first leg around the new body; the old leg is the one before index
@@ -351,6 +488,8 @@ namespace Parsek.MapRender
                 return NotMeasured(s, from, to, seamUT, WhyOldLeg);
             if (!OnLeg(newLegs, newLeg, s.HeadUT))
                 return NotMeasured(s, from, to, seamUT, WhyNewLeg);
+            if (!IsFinite(old.ReadShift))
+                return NotMeasured(s, from, to, seamUT, WhyOrbitClock);
             return Measure(old, s, seamUT, atSeam: true);
         }
 
@@ -358,9 +497,11 @@ namespace Parsek.MapRender
         // it when the step onto that frame is short.
         private Crossing MeasureOnThisFrame(in Sample old, in Sample s, string whyNot)
         {
-            return s.HeadUT - old.HeadUT <= MaxReadPastLegSeconds
+            bool clockKnown = IsFinite(old.ReadShift);
+            return clockKnown && s.HeadUT - old.HeadUT <= MaxReadPastLegSeconds
                 ? Measure(old, s, s.HeadUT, atSeam: false)
-                : NotMeasured(s, old.Conic.bodyName, s.Conic.bodyName, s.HeadUT, whyNot);
+                : NotMeasured(s, old.Conic.bodyName, s.Conic.bodyName, s.HeadUT,
+                    clockKnown ? whyNot : WhyOrbitClock);
         }
 
         private Crossing Measure(in Sample old, in Sample s, double recordedUT, bool atSeam)
@@ -372,8 +513,8 @@ namespace Parsek.MapRender
             c.SoiBody = useFrom ? c.FromBody : c.ToBody;
             c.SoiMeters = useFrom ? fromSoi : toSoi;
             if (!Usable(c.SoiMeters)
-                || !geometry.TryGapMeters(old.Conic, recordedUT + old.Shift, s.Conic, recordedUT + s.Shift,
-                    out c.GapMeters)
+                || !geometry.TryGapMeters(old.Conic, recordedUT + old.ReadShift,
+                    s.Conic, recordedUT + s.ReadShift, recordedUT + s.Shift, out c.GapMeters)
                 || !IsFinite(c.GapMeters))
             {
                 c.Verdict = VerdictUnmeasured;
@@ -572,6 +713,10 @@ namespace Parsek.MapRender
 
         internal void Clear() => byPid.Clear();
 
+        /// <summary>Is <paramref name="token"/> a count of restarts, the loop's own clock unknown?</summary>
+        internal static bool IsRestartCount(string token) =>
+            !string.IsNullOrEmpty(token) && token[0] == 'r';
+
         internal string Resolve(uint pid, double headUT, long? copyCycle, long? unitCycle)
         {
             bool known = byPid.TryGetValue(pid, out Entry e);
@@ -595,6 +740,34 @@ namespace Parsek.MapRender
             e.HeadUT = headUT;
             byPid[pid] = e;
             return e.Token;
+        }
+    }
+
+    /// <summary>
+    /// A ghost's loop shift across a stretch that has none registered. An orbit built from recorded
+    /// points, and a ghost placed from them, drop it, so the recorded instant read without it is the
+    /// live clock. The last registered shift stands in there, marked as such: good for telling how far
+    /// the ghost has come (the loop clock runs with the live one between holds), not for reading an
+    /// orbit. A ghost that never had one is on the recorded clock.
+    /// </summary>
+    internal sealed class SeamLoopShifts
+    {
+        private readonly Dictionary<uint, double> lastByPid = new Dictionary<uint, double>();
+
+        internal void Clear() => lastByPid.Clear();
+
+        internal double Resolve(uint pid, double? registered, out bool standIn)
+        {
+            standIn = false;
+            if (registered.HasValue && !double.IsNaN(registered.Value) && !double.IsInfinity(registered.Value))
+            {
+                lastByPid[pid] = registered.Value;
+                return registered.Value;
+            }
+            if (!lastByPid.TryGetValue(pid, out double last))
+                return 0.0;
+            standIn = last != 0.0;
+            return last;
         }
     }
 }

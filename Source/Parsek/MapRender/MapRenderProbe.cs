@@ -365,6 +365,7 @@ namespace Parsek
             seamEndpointOutsideSoiCount = 0;
             seamEndpointSkipCounts.Clear();
             seamEndpointNotOfferedCount = 0;
+            BeginSeamCrossingFrame(pids);
             if (pids != null)
             {
                 foreach (uint pid in pids)
@@ -381,7 +382,6 @@ namespace Parsek
                     sampled++;
                 }
             }
-            EndSeamCrossingFrame(pids);
 
             // Drop the whole per-pid LINE history for any pid that is no longer a tracked ghost, so a
             // destroyed-and-recreated ghost starts from a clean slate instead of inheriting the dead
@@ -2564,13 +2564,13 @@ namespace Parsek
                 return SeamEndpointSample.Skip("propagation-threw");
             }
 
-            // A faithful loop replay on the shifted (baked) clock is judged against the destination's
-            // bounded PhaseLock residual, not the re-aim-calibrated default; the shift handed over is
-            // the one the clock mapping actually applied (SeamEndpointOracle.ResolveRatioTolerance).
+            // A loop replay of the recorded leg on the shifted (baked) clock is judged against the
+            // destination's bounded PhaseLock residual, not the re-aim-calibrated default; the shift
+            // handed over is the one the clock mapping actually applied
+            // (SeamEndpointOracle.ResolveRatioTolerance).
             Parsek.MapRender.SeamEndpointOracle.RatioToleranceDecision tolerance =
                 ResolveSeamRatioTolerance(
-                    string.Equals(seedKind, SeamSeedKindFaithful, System.StringComparison.Ordinal),
-                    string.Equals(clockConvention, SeamClockBaked, System.StringComparison.Ordinal),
+                    seedKind, clockConvention,
                     destinationSeamUT - recordedSeamUT, next.bodyName, Parsek.FlightGlobalsBodyInfo.Instance);
 
             Parsek.MapRender.SeamEndpointOracle.SeamEndpointResult result =
@@ -2602,6 +2602,23 @@ namespace Parsek
             if (!GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, currentUT, recordedSeamUT, out double live))
                 return seamUT;
             return live < seamUT ? seamUT : live;
+        }
+
+        /// <summary>
+        /// The tolerance of one seam sample by where its arc comes from and the clock it is read on: a
+        /// recorded leg cut or turned for display (<see cref="SeamSeedKindAdjusted"/>) flies the
+        /// recorded trajectory at the loop's shift as the leg itself does, so both get the PhaseLock
+        /// allowance, on the shifted clock only.
+        /// </summary>
+        internal static Parsek.MapRender.SeamEndpointOracle.RatioToleranceDecision ResolveSeamRatioTolerance(
+            string seedKind, string clockConvention, double loopShiftSeconds,
+            string destinationBodyName, Parsek.IBodyInfo bodyInfo)
+        {
+            return ResolveSeamRatioTolerance(
+                string.Equals(seedKind, SeamSeedKindFaithful, System.StringComparison.Ordinal)
+                    || string.Equals(seedKind, SeamSeedKindAdjusted, System.StringComparison.Ordinal),
+                string.Equals(clockConvention, SeamClockBaked, System.StringComparison.Ordinal),
+                loopShiftSeconds, destinationBodyName, bodyInfo);
         }
 
         /// <summary>
@@ -2875,7 +2892,7 @@ namespace Parsek
                     pid, Time.frameCount, out GhostPlaybackLogic.LoopUnit freshUnit))
                 seedUnit = freshUnit;
 
-            string cycle = ResolveSeamCycle(pid, currentUT, loopShift);
+            string cycle = ResolveSeamCycle(pid, currentUT, seedUnit);
             SeamEndpointSample sample = ComputeSeamEndpointGeometry(
                 renderedOrbit, renderedBody, loopShift, currentUT, recId, intendedSeed, seedUnit,
                 seedMayBeReaimed: seedUnit.HasValue && seedUnit.Value.IsReaim,
@@ -3182,21 +3199,8 @@ namespace Parsek
         internal static bool IsSynthEpochConventionBaked(
             double renderedEpoch, double segEpoch, double loopShift, out bool isRawConvention)
         {
-            const double EpochSlackSeconds = 0.5;
-            double shift = (double.IsNaN(loopShift) || double.IsInfinity(loopShift)) ? 0.0 : loopShift;
-            double bakedEpoch = segEpoch + shift;
-            if (double.IsNaN(renderedEpoch) || double.IsInfinity(renderedEpoch))
-            {
-                isRawConvention = false;
-                return false;
-            }
-            if (System.Math.Abs(renderedEpoch - bakedEpoch) <= EpochSlackSeconds)
-            {
-                isRawConvention = false; // baked (or shift==0, where the two conventions coincide)
-                return true;
-            }
-            isRawConvention = System.Math.Abs(renderedEpoch - segEpoch) <= EpochSlackSeconds;
-            return false;
+            return Parsek.MapRender.SeamEndpointOracle.IsEpochOnLiveClock(
+                renderedEpoch, segEpoch, loopShift, out isRawConvention);
         }
 
         internal static Orbit BuildPhaseMatchedReferenceOrbit(

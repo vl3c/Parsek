@@ -353,14 +353,11 @@ namespace Parsek.Tests
             Assert.NotNull(capture);
 
             System.Collections.Generic.List<string> literals = LoadedStringLiterals(capture);
-            // The method also inlines the faithful seed kind, the baked clock name (the
-            // faithful-seed tolerance gate) and the raw clock name (the destination-instant gate),
-            // which are emit-line vocabulary rather than skip reasons; they are excluded BY THE
-            // PRODUCTION CONSTANT, so a renamed constant does not quietly turn into a phantom reason.
+            // The method also inlines the raw clock name (the destination-instant gate), which is
+            // emit-line vocabulary rather than a skip reason; it is excluded BY THE PRODUCTION
+            // CONSTANT, so a renamed constant does not quietly turn into a phantom reason.
             var seedKinds = new System.Collections.Generic.List<string>
             {
-                MapRenderProbe.SeamSeedKindFaithful,
-                MapRenderProbe.SeamClockBaked,
                 MapRenderProbe.SeamClockRaw,
             };
             var reasons = new System.Collections.Generic.List<string>();
@@ -821,6 +818,24 @@ namespace Parsek.Tests
             Assert.Equal(SeamEndpointOracle.ToleranceSourceFaithfulUnshiftedClock, d.Source);
             Assert.Equal(SeamEndpointOracle.DefaultRatioTolerance, d.Tolerance);
             Assert.True(SeamEndpointOracle.Evaluate(Gs13Ratio * MunSoi, MunSoi, d.Tolerance).OutsideSoi);
+        }
+
+        [Theory]
+        // A leg cut or turned for display flies the recorded trajectory at the loop's shift too.
+        [InlineData(MapRenderProbe.SeamSeedKindFaithful, MapRenderProbe.SeamClockBaked, SeamEndpointOracle.ToleranceSourcePhaseLock)]
+        [InlineData(MapRenderProbe.SeamSeedKindAdjusted, MapRenderProbe.SeamClockBaked, SeamEndpointOracle.ToleranceSourcePhaseLock)]
+        [InlineData(MapRenderProbe.SeamSeedKindAdjusted, MapRenderProbe.SeamClockRaw, SeamEndpointOracle.ToleranceSourceFaithfulUnshiftedClock)]
+        [InlineData(MapRenderProbe.SeamSeedKindReaimed, MapRenderProbe.SeamClockBaked, SeamEndpointOracle.ToleranceSourceDefault)]
+        [InlineData(MapRenderProbe.SeamSeedKindNone, MapRenderProbe.SeamClockBaked, SeamEndpointOracle.ToleranceSourceDefault)]
+        public void ThePhaseLockAllowance_GoesToEverySeedThatReplaysTheRecordedLeg(
+            string seedKind, string clock, string expectedSource)
+        {
+            var d = MapRenderProbe.ResolveSeamRatioTolerance(
+                seedKind, clock, Gs13LoopShift, "Mun", new MunBodyInfo());
+
+            Assert.Equal(expectedSource, d.Source);
+            Assert.Equal(expectedSource != SeamEndpointOracle.ToleranceSourcePhaseLock,
+                SeamEndpointOracle.Evaluate(Gs13Ratio * MunSoi, MunSoi, d.Tolerance).OutsideSoi);
         }
 
         [Fact]

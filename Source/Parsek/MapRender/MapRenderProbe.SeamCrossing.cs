@@ -19,6 +19,7 @@ namespace Parsek
         // fresh orbit seed.
         private readonly Dictionary<uint, GhostPlaybackLogic.LoopUnit> seamUnitByPid =
             new Dictionary<uint, GhostPlaybackLogic.LoopUnit>();
+        private readonly SeamLoopShifts seamShifts = new SeamLoopShifts();
         private readonly List<SeamCrossingTracker.Crossing> seamCrossingScratch =
             new List<SeamCrossingTracker.Crossing>();
         private readonly Dictionary<string, Recording> nextRecordingById =
@@ -30,6 +31,7 @@ namespace Parsek
             SeamCrossings.Clear();
             seamCycles.Clear();
             seamUnitByPid.Clear();
+            seamShifts.Clear();
             seamCrossingScratch.Clear();
             nextRecordingById.Clear();
         }
@@ -56,16 +58,41 @@ namespace Parsek
                 MapRenderTrace.FormatDouble(recordedSeamUT, "F0"), cycle ?? "?");
         }
 
-        // Which launch the ghost replays (SeamCycleTokens). Idempotent within a frame.
-        private string ResolveSeamCycle(uint pid, double currentUT, double loopShift)
+        // Which launch the ghost replays (SeamCycleTokens); freshUnit is the loop unit of its fresh
+        // seed. Idempotent within a frame.
+        private string ResolveSeamCycle(uint pid, double currentUT, GhostPlaybackLogic.LoopUnit? freshUnit)
         {
-            long? copy = null, unitCycle = null;
-            if (GhostMapPresence.TryGetOverlapCycleForPid(pid, out int _, out long copyCycle))
-                copy = copyCycle;
-            else if (seamUnitByPid.TryGetValue(pid, out GhostPlaybackLogic.LoopUnit unit)
+            long? copy = GhostMapPresence.TryGetOverlapCycleForPid(pid, out int _, out long copyCycle)
+                ? copyCycle
+                : (long?)null;
+            double headUT = ResolveFaithfulLookupUT(currentUT, ResolveSeamShift(pid, out bool _));
+            return ResolveSeamCycleToken(
+                seamCycles, seamUnitByPid, pid, currentUT, headUT, copy, freshUnit);
+        }
+
+        /// <summary>The launch token of this frame. <paramref name="freshUnit"/>, null when the ghost
+        /// has no fresh seed, counts from this call on.</summary>
+        internal static string ResolveSeamCycleToken(
+            SeamCycleTokens tokens, Dictionary<uint, GhostPlaybackLogic.LoopUnit> unitByPid,
+            uint pid, double currentUT, double headUT, long? copyCycle,
+            GhostPlaybackLogic.LoopUnit? freshUnit)
+        {
+            if (freshUnit.HasValue)
+                unitByPid[pid] = freshUnit.Value;
+            long? unitCycle = null;
+            if (!copyCycle.HasValue && unitByPid.TryGetValue(pid, out GhostPlaybackLogic.LoopUnit unit)
                 && GhostPlaybackLogic.TryComputeUnitLoopUT(unit, currentUT, out double _, out long cycle))
                 unitCycle = cycle;
-            return seamCycles.Resolve(pid, ResolveFaithfulLookupUT(currentUT, loopShift), copy, unitCycle);
+            return tokens.Resolve(pid, headUT, copyCycle, unitCycle);
+        }
+
+        private double ResolveSeamShift(uint pid, out bool standIn)
+        {
+            return seamShifts.Resolve(pid,
+                GhostMapPresence.ghostOrbitEpochShift.TryGetValue(pid, out double registered)
+                    ? registered
+                    : (double?)null,
+                out standIn);
         }
 
         private void ObserveSeamCrossing(Vessel v, uint pid, int frame, double currentUT)
@@ -78,10 +105,12 @@ namespace Parsek
                 || !GhostMapPresence.TryGetCommittedRecordingById(recId, out int _, out Recording rec))
                 return;
 
-            if (ShadowRenderDriver.TryGetFreshStockConicSeedLoopUnit(
-                    pid, frame, out GhostPlaybackLogic.LoopUnit fresh))
-                seamUnitByPid[pid] = fresh;
-            double shift = GhostMapPresence.GetGhostOrbitEpochShift(pid);
+            string cycle = ResolveSeamCycle(pid, currentUT,
+                ShadowRenderDriver.TryGetFreshStockConicSeedLoopUnit(
+                    pid, frame, out GhostPlaybackLogic.LoopUnit fresh)
+                    ? fresh
+                    : (GhostPlaybackLogic.LoopUnit?)null);
+            double shift = ResolveSeamShift(pid, out bool standIn);
             bool placed = GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement placement)
                 && placement.Mode == GhostIconMode.Placed;
 
@@ -90,9 +119,9 @@ namespace Parsek
             {
                 Pid = pid,
                 RecId = recId,
-                Cycle = ResolveSeamCycle(pid, currentUT, shift),
+                Cycle = cycle,
                 HeadUT = ResolveFaithfulLookupUT(currentUT, shift),
-                Shift = double.IsNaN(shift) || double.IsInfinity(shift) ? 0.0 : shift,
+                Shift = shift,
                 Conic = new OrbitSegment
                 {
                     inclination = orbit.inclination,
@@ -104,7 +133,11 @@ namespace Parsek
                     epoch = orbit.epoch,
                     bodyName = body.bodyName,
                 },
-                OnConic = !placed && (!GhostMapPresence.IsIconSuppressed(pid)
+                Seed = ShadowRenderDriver.TryGetFreshStockConicSeed(
+                    pid, frame, out OrbitSegment seed, out string _)
+                    ? seed
+                    : (OrbitSegment?)null,
+                OnConic = !placed && !standIn && (!GhostMapPresence.IsIconSuppressed(pid)
                     || ReadLineActive(v.orbitRenderer) == "True"),
                 Reaimed = seamUnitByPid.TryGetValue(pid, out GhostPlaybackLogic.LoopUnit unit) && unit.IsReaim,
                 Segments = rec.OrbitSegments,
@@ -112,10 +145,10 @@ namespace Parsek
             EmitSeamCrossings();
         }
 
-        private void EndSeamCrossingFrame(HashSet<uint> livePids)
+        private void BeginSeamCrossingFrame(HashSet<uint> livePids)
         {
             seamCrossingScratch.Clear();
-            SeamCrossings.EndFrame(livePids, seamCrossingScratch);
+            SeamCrossings.BeginFrame(livePids, seamCrossingScratch);
             EmitSeamCrossings();
         }
 
@@ -151,8 +184,8 @@ namespace Parsek
 
         // --- SeamCrossingTracker.IGeometry: stock orbits and bodies ---
 
-        bool SeamCrossingTracker.IGeometry.TryGapMeters(OrbitSegment oldConic, double oldLiveUT,
-            OrbitSegment newConic, double newLiveUT, out double meters)
+        bool SeamCrossingTracker.IGeometry.TryGapMeters(OrbitSegment oldConic, double oldReadUT,
+            OrbitSegment newConic, double newReadUT, double liveUT, out double meters)
         {
             meters = double.NaN;
             CelestialBody oldBody = ResolveBodyByName(oldConic.bodyName);
@@ -166,10 +199,10 @@ namespace Parsek
             try
             {
                 // Orbit positions are Zup and body-relative; true body positions are world.
-                Vector3d a = from.getRelativePositionAtUT(oldLiveUT).xzy
-                    + oldBody.getTruePositionAtUT(newLiveUT);
-                Vector3d b = to.getRelativePositionAtUT(newLiveUT).xzy
-                    + newBody.getTruePositionAtUT(newLiveUT);
+                Vector3d a = from.getRelativePositionAtUT(oldReadUT).xzy
+                    + oldBody.getTruePositionAtUT(liveUT);
+                Vector3d b = to.getRelativePositionAtUT(newReadUT).xzy
+                    + newBody.getTruePositionAtUT(liveUT);
                 meters = (a - b).magnitude;
                 return true;
             }

@@ -966,7 +966,8 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     `next-recording-same-body`, `next-recording-gap` past 600 s). `exit-seam`: the next body has a
     finite sphere the ghost is already inside; the Sun stays `no-usable-ratio`. Only a re-aimed unit's
     seed can be `reaimed-seed`; on any other, a seed equal to another recorded leg is
-    `seed-not-at-clock` and a cut or turned one is measured as `adjusted-seed`. One
+    `seed-not-at-clock` and a cut or turned one is measured as `adjusted-seed`, under the recorded
+    leg's own tolerance (the PhaseLock allowance on the shifted clock). One
     `seam-endpoint-outside-soi` line per ghost, seam and launch: the raise ends with
     `cycle=o<copy>|u<unit cycle>|r<restarts>` and that token is in its once-only signature, so a hold
     does not repeat it and the next loop does.
@@ -982,6 +983,22 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     loop's own PhaseLock allowance. A change seen but not measured, or a recorded change the map drew
     no orbit for, is `unmeasured` with a reason, never clean: read `jumps=0` together with
     `unmeasured=0` and `crossings=` at least 1.
+  - The clock an orbit is read on is told from its epoch, against the recorded legs around its body
+    and the ghost's fresh seed: moved by the shift, it is read at the live instant; still the recorded
+    one (a map vessel's first frame, before the icon drive), at the recorded instant. The bodies always
+    stand where they are at the live instant. An epoch that is neither is never guessed. A change is
+    judged on the first frame that shows the new body on a clock it can be read on, up to 30 drawn
+    frames after the recorded instant, and gets one verdict: past that it is `body-not-changed` or
+    `orbit-clock-unknown`, and a later turn is not another change. This covers the hand-over on a
+    re-pointed chain vessel, whose orbit is the previous recording's for a frame or two. Ghosts that
+    left the map are settled before the frame's ghosts are read, so a vessel replaced within one frame
+    keeps its crossing.
+  - KNOWN LIMITS. A ghost placed from its recorded points, or on an orbit built from them, has no
+    registered loop shift: its last one stands in, for how far it has come only, and that orbit is not
+    measured. A hold inside such a stretch makes it look further on, so a ghost that is gone before its
+    next recorded orbit can count a change it had not reached (`not-drawn-after-seam`, so toward
+    `unmeasured`). A loop ghost BORN on such a stretch has no earlier shift: until its first recorded
+    orbit, which starts it afresh, live time is taken for recorded time.
   - REPORT-ONLY: the crossing lines are plain Verbose lines under `mapRenderTracing`, not
     `phase=Anomaly`, so the harness `anomalySweep` does not see them; a lane gates on them only
     through its own `logContracts`. `seam-endpoint-outside-soi` stays in

@@ -1384,7 +1384,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The two probe pointers moved 577 -> 584 and 2855 -> 2956 on 2026-12-22: the seam
     # census's per-ghost accounting and next-recording lookup landed above them.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:849"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2956"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2973"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS

@@ -319,6 +319,24 @@ namespace Parsek.MapRender
         }
 
         /// <summary>
+        /// PURE: which clock a drawn orbit's epoch is on. True when it is the recorded segment's epoch
+        /// moved by the ghost's loop shift (the icon drive's bake; also a shift of 0, where the two
+        /// clocks coincide). <paramref name="onRecordedClock"/>: it is still the recorded epoch. Both
+        /// false: neither. The full contract is on <c>MapRenderProbe.IsSynthEpochConventionBaked</c>.
+        /// </summary>
+        internal static bool IsEpochOnLiveClock(
+            double renderedEpoch, double segEpoch, double loopShift, out bool onRecordedClock)
+        {
+            const double EpochSlackSeconds = 0.5;
+            double shift = IsFinite(loopShift) ? loopShift : 0.0;
+            bool live = IsFinite(renderedEpoch)
+                && Math.Abs(renderedEpoch - (segEpoch + shift)) <= EpochSlackSeconds;
+            onRecordedClock = !live && IsFinite(renderedEpoch)
+                && Math.Abs(renderedEpoch - segEpoch) <= EpochSlackSeconds;
+            return live;
+        }
+
+        /// <summary>
         /// PURE: the distance (seconds) from <paramref name="deltaSeconds"/> to the nearest whole
         /// multiple of <paramref name="period"/>. The same arithmetic as
         /// <c>MissionPeriodicity.CircularPhaseError</c>, restated here so this primitive-only oracle
