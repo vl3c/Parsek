@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
@@ -217,6 +218,97 @@ namespace Parsek.InGameTests
                     && Math.Abs(city.repositionRadiusOffset - 42.7) < 1e-4 && city.reorientFinalAngle == -15f,
                 "stock's placement numbers: " + city.repositionRadial.ToString("F3") + " " + city.repositionRadiusOffset
                 + " " + city.reorientFinalAngle);
+        }
+
+        [InGameTest(Category = "RaceSites", Scene = GameScenes.SPACECENTER,
+            Description = "A scenery copy of the space center has its shapes and no behaviour of stock's, no stock "
+                + "list gains a building by it, its launch pad lies at the table's place, and a ray at the ground "
+                + "finds the pad's surface as it finds the real one's.")]
+        public IEnumerator CopyIsInert()
+        {
+            if (!RaceGate.HasRaceMark)
+            {
+                InGameAssert.Skip("requires a race save");
+                yield break;
+            }
+            CelestialBody world = FlightGlobals.GetHomeBody();
+            PQSCity city = SpaceCenter.Instance.GetComponentInParent<PQSCity>();
+            SiteRow home = Rows[RaceGate.CurrentLink.SiteSlot], site = Rows[home.Slot == 2 ? 3 : 2];
+            PSystemSetup.SpaceCenterFacility pad = PSystemSetup.Instance.SpaceCenterFacilityLaunchSites
+                .Find(f => f.facilityName == "LaunchPad");
+            string before = StockLists();
+            GameObject copy = RaceScenery.Build(city, home, site);
+            try
+            {
+                foreach (Component c in copy.GetComponentsInChildren<Component>(true))
+                {
+                    var solid = c as Collider;
+                    InGameAssert.IsTrue(c is RaceSceneryCopy
+                        || SceneryStripPolicy.Keeps(c.GetType().Name, solid != null && solid.isTrigger),
+                        "the copy kept a " + c.GetType().Name + " on " + c.name);
+                    InGameAssert.IsTrue(c.CompareTag("Untagged"), c.name + " is tagged " + c.tag);
+                }
+                InGameAssert.IsTrue(copy.GetComponent<RaceSceneryCopy>().RendererCount > 100
+                    && copy.GetComponentsInChildren<Collider>().Length > 100, "the copy has the space center's shapes");
+                InGameAssert.AreEqual(before, StockLists(), "stock's buildings beside a copy");
+
+                // The physics engine takes a new shape in at its next step.
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+                CheckPadSurface(world, null, pad.facilityTransform.Find(pad.spawnPoints[0].spawnTransformURL), home);
+                Transform copyPad = copy.transform.Find(PathUnder(pad.facilityTransform, city.transform));
+                Transform copyPoint = copyPad != null ? copyPad.Find(pad.spawnPoints[0].spawnTransformURL) : null;
+                InGameAssert.IsTrue(copyPoint != null, "the copy's launch point");
+                CheckPadSurface(world, copy.transform, copyPoint, site);
+            }
+            finally
+            {
+                RaceScenery.Destroy(copy);
+            }
+        }
+
+        private static string StockLists()
+            => "upgradeable=" + UnityEngine.Object.FindObjectsOfType<Upgradeables.UpgradeableObject>().Length
+                + " destructible=" + UnityEngine.Object.FindObjectsOfType<DestructibleBuilding>().Length
+                + " clickable=" + UnityEngine.Object.FindObjectsOfType<SpaceCenterBuilding>().Length
+                + " spaceCenter=" + UnityEngine.Object.FindObjectsOfType<SpaceCenter>().Length
+                + " stations=" + UnityEngine.Object.FindObjectsOfType<CommNet.CommNetHome>().Length
+                + " cities=" + UnityEngine.Object.FindObjectsOfType<PQSCity>().Length
+                + " facilityIds=" + ScenarioUpgradeableFacilities.protoUpgradeables.Count
+                + " destructibleIds=" + ScenarioDestructibles.protoDestructibles.Count;
+
+        private static string PathUnder(Transform t, Transform root)
+        {
+            string path = t.name;
+            for (t = t.parent; t != null && t != root; t = t.parent)
+                path = t.name + "/" + path;
+            return path;
+        }
+
+        /// <summary>The launch point of a copy (null: of the real space center) at its site's pad, and the surface under it as a ray at
+        /// the ground layer sees it, which is how Parsek finds the ground for a spawn or a dust cloud.</summary>
+        private static void CheckPadSurface(CelestialBody world, Transform copy, Transform point, SiteRow site)
+        {
+            world.GetLatLonAlt(point.position, out double latitude, out double longitude, out double altitude);
+            double beside = LaunchAreaGeometry.SurfaceDistanceMeters(latitude, longitude,
+                site.PadLatitude, site.PadLongitude, world.Radius);
+            Vector3 up = ((Vector3)(point.position - world.position)).normalized;
+            string whose = copy != null ? copy.name : "stock";
+            double surface = double.NaN;
+            string hitName = "nothing";
+            float nearest = float.MaxValue;
+            foreach (RaycastHit hit in Physics.RaycastAll(point.position + up * 30f, -up, 100f, 1 << 15))
+                if (hit.distance < nearest && (copy == null || hit.collider.transform.IsChildOf(copy)))
+                {
+                    nearest = hit.distance;
+                    hitName = hit.collider.name;
+                    surface = world.GetAltitude(hit.point);
+                }
+            ParsekLog.Info(Tag, "CopyIsInert: " + whose + " slot=" + site.Slot + " launchPointBeside=" + F(beside)
+                + " altitude=" + F(altitude) + " surface=" + F(surface) + " hit=" + hitName);
+            InGameAssert.IsTrue(beside < 2.0, whose + "'s launch point is " + F(beside) + " m from the pad of site " + site.Slot);
+            InGameAssert.IsTrue(Math.Abs(surface - altitude) < 5.0, whose + "'s pad surface lies at " + F(surface)
+                + " m, its launch point at " + F(altitude));
         }
 
         // The point stock's own test would also take for the footprint's centre: the same sideways

@@ -687,6 +687,16 @@ Logging (tag `RaceSites`, design section 10):
   layer 15 (`VesselSpawner.EndOfRecording`, `FarWatchController`,
   `GhostPlaybackEngine.LaunchDust`), so the test also casts one onto the copy's pad and records
   what it hits: a copy's surface must read as ground at its true height, as the stock pad does.
+- **As built** (todo id `MP-RACE-SITES`):
+  - Every building is put to its top level's prefab, also one that stands there already, so a copy looks the
+    same whatever the player has built or lost. A prefab's ruins are switched off by hand: stock does that
+    in `DestructibleBuilding.Start`, which never runs on a copy.
+  - Stock switches the KSC's drawn parts off while the view is far from it, and a copy taken then would
+    inherit that. The copy is switched on as from near (`RaceScenery.DrawAsFromNear`).
+  - One behaviour of our own is on the copy, `RaceSceneryCopy`, a terrain part without work per vertex: it
+    draws the copy only within the range stock draws the KSC in. Without it a copy on the far side of Kerbin
+    would show through the planet from orbit, where no terrain is drawn.
+  - `Build` takes the site the real space center stands at, so it can run before or after the move.
 - **Registers:** headless pins; `scripts/grep-audit-*` none.
 - **Size:** M. **Depends on:** R2-04 (shares `SitePlacementMath` angle correction).
   **Spike:** S5, done: the inactive clone with the prefab swap gives the full look, with 0 scripts,

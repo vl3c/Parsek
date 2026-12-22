@@ -209,6 +209,33 @@ namespace Parsek.Tests
             Assert.Equal(lon0 - SiteRow.StockCentreLongitude, lon - s.CentreLongitude, 9);
         }
 
+        /// <summary>A copy's place is the one stock gives the real space center at that site, whichever
+        /// site the space center it is taken from stands at.</summary>
+        [Theory]
+        [InlineData(0, 2)]
+        [InlineData(1, 0)]
+        [InlineData(2, 3)]
+        [InlineData(3, 1)]
+        public void ACopysPlace_IsTheSpaceCentersAtThatSite(int from, int to)
+        {
+            StandAt(Site(from), out double x, out double y, out double z);
+            SitePlacementMath.ToSite(x, y, z, Site(from), Site(to), out x, out y, out z);
+            StandAt(Site(to), out double wantedX, out double wantedY, out double wantedZ);
+            Assert.InRange(x, wantedX - 0.01, wantedX + 0.01);
+            Assert.InRange(y, wantedY - 0.01, wantedY + 0.01);
+            Assert.InRange(z, wantedZ - 0.01, wantedZ + 0.01);
+        }
+
+        // PQSCity.Orientate over the numbers RaceSitesWorld.Move writes.
+        private static void StandAt(SiteRow site, out double x, out double y, out double z)
+        {
+            SitePlacementMath.TurnEast(157000.0, -570000.0, site.LongitudeShift, out x, out z);
+            double scale = (600000.0 + 42.7 + site.HeightAboveStockMeters) / System.Math.Sqrt(x * x + 1e6 + z * z);
+            x *= scale;
+            y = -1000.0 * scale;
+            z *= scale;
+        }
+
         [Fact]
         public void TheCentre_HasNoDirection()
         {

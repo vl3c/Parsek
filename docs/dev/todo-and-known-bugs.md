@@ -4971,6 +4971,11 @@ Decided in it:
 - **A refusal changes nothing.** An unknown site table logs `action=Refuse`; turning the load back is
   R2-02's.
 
+- **A scenery copy (R2-06, `RaceWorld/RaceScenery.cs`)** is the KSC at its top level with every stock
+  behaviour, tag and trigger taken off. It is drawn only as near as stock draws the real one: above the
+  height where Kerbin's terrain is drawn, nothing would hide a copy on the far side. Only the in-game test
+  builds one so far; R2-07 stands them at the sites.
+
 Open: the coordinates of sites 1 to 3 are the survey's spots that spikes S4b and S5 flew, until S1b
 picks the final ones. Owed on the PC: one look at the log of a race save and of a single-player save, and
 the in-game categories `RaceSites` and `RaceSitesStock` (never flown; lanes RACE-9 and SITES-2).

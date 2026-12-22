@@ -22,6 +22,19 @@ namespace Parsek
             turnedZ = x * sin + z * cos;
         }
 
+        /// <summary>The place at site <paramref name="to"/> of a point that rides the space center
+        /// standing at <paramref name="from"/>.</summary>
+        internal static void ToSite(double x, double y, double z, SiteRow from, SiteRow to,
+            out double movedX, out double movedY, out double movedZ)
+        {
+            TurnEast(x, z, to.LongitudeShift - from.LongitudeShift, out movedX, out movedZ);
+            double r = Math.Sqrt(x * x + y * y + z * z);
+            double grow = (r + to.HeightAboveStockMeters - from.HeightAboveStockMeters) / r;
+            movedX *= grow;
+            movedY = y * grow;
+            movedZ *= grow;
+        }
+
         /// <summary>The longitude <paramref name="degreesEast"/> of another, from -180 to 180.</summary>
         internal static double LongitudeEast(double longitude, double degreesEast)
             => LaunchAreaGeometry.WrappedDeltaLongitudeDegrees(longitude + degreesEast, 0.0);
