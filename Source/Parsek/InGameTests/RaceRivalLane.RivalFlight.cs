@@ -91,6 +91,7 @@ namespace Parsek.InGameTests
                 IsDebris = own.IsDebris,
                 TerminalStateValue = own.TerminalStateValue,
                 QuietDestroyedEnd = own.QuietDestroyedEnd,
+                EndIsLinkedOldTip = RecordingChainQueries.IsLinkedOldTip(own),
                 TerminalPosition = own.TerminalPosition,
                 SurfacePos = own.SurfacePos,
                 TerrainHeightAtEnd = own.TerrainHeightAtEnd,
