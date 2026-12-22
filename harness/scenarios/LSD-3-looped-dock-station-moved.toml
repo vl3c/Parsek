@@ -48,7 +48,7 @@ tier = "operator"
 # =====================================================================================
 description = "LSD-3 (todo LOOPED-DOCK-LIVE-STATION step 6; the plan's LSD-3 and LSD-4 in one flight): on bdock-relative-recorded the chaser's mission loops against the live station; the seam moves the station 20 km up on rails, the loop stops with one message and no loop unit is built; the seam puts it back, the unit is built again with its station approach and one resume message is posted."
 instanceProfile = "stock-minimal"
-tags = ["LSD3", "missions", "loop", "docking", "station", "station-hold", "pending-flight"]
+tags = ["LSD3", "missions", "loop", "docking", "station", "station-hold", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-relative-recorded"

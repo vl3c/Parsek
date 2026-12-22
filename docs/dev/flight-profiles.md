@@ -24,8 +24,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 186 |
 | seam-only lanes | 732 |
-| LIVE-PROVEN date in status row | 793 |
-| no LIVE-PROVEN date | 125 |
+| LIVE-PROVEN date in status row | 796 |
+| no LIVE-PROVEN date | 122 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -111,7 +111,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | LGT | 2 | - | 2 | - | - | - | 2 |
 | LH | 1 | - | - | 1 | - | - | 1 |
 | LS | 2 | - | 2 | - | - | - | 2 |
-| LSD | 12 | - | - | 12 | - | 1 | 9 |
+| LSD | 12 | - | - | 12 | - | 1 | 10 |
 | LT | 5 | - | 5 | - | - | - | 4 |
 | LX | 2 | - | - | 2 | - | - | 2 |
 | M | 3 | 2 | 1 | - | - | 1 | 3 |
@@ -165,7 +165,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RSF | 1 | - | 1 | - | - | - | 1 |
 | RSQ | 5 | - | - | 5 | - | - | 5 |
 | RVC | 1 | - | - | 1 | - | - | 1 |
-| RVR | 26 | 1 | 25 | - | - | - | 22 |
+| RVR | 26 | 1 | 25 | - | - | - | 24 |
 | RW | 28 | - | - | 28 | - | 1 | 27 |
 | S | 18 | 11 | 3 | 4 | - | - | 13 |
 | SAVE | 2 | - | - | 2 | - | - | 2 |
@@ -472,7 +472,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 4 | 1 | 1 | V 2, B 1, OPM 1 |
 | Sun | 12 | - | 8 | TP 6, V 4, ASR 1, WL 1 |
-| (none derived) | 189 | 9 | 161 | H 62, RVR 25, CS 8, IR 8, S 8, GUI 7, VN 7, L 5, CN 4 +39 |
+| (none derived) | 189 | 9 | 164 | H 62, RVR 25, CS 8, IR 8, S 8, GUI 7, VN 7, L 5, CN 4 +39 |
 
 ## Lanes per timeline operation
 
@@ -1885,7 +1885,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | LSD-12-route-direct-hop-laps | operator | station-direct-recorded | seam | Kerbin | reload, save, warp, scene-change | - | AUTHORED 2026-12-22, NEVER FLOWN |
 | LSD-13-mission-loop-added-laps | operator | depot-route-recorded | seam | Kerbin | warp, time-jump, scene-change | - | AUTHORED 2026-12-22, NEVER FLOWN |
 | LSD-2-looped-dock-timing-only | operator | bdock-recorded | seam | - | warp | - | LIVE-PROVEN 2026-12-11 |
-| LSD-3-looped-dock-station-moved | operator | bdock-relative-recorded | seam | - | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| LSD-3-looped-dock-station-moved | operator | bdock-relative-recorded | seam | - | warp | - | LIVE-PROVEN 2026-12-22 |
 | LSD-5-route-start-station-moved | operator | station-pair-lko | station_pair_dock | Kerbin | save, warp, time-jump | - | LIVE-PROVEN 2026-12-19 |
 | LSD-6-route-destination-lock | operator | bdock-redock-transfer-recorded | seam | Kerbin | save, warp, time-jump | - | LIVE-PROVEN 2026-12-19 |
 | LSD-7-route-stations-out-of-step | operator | bdock-redock-transfer-recorded | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-12-20 |
@@ -2403,13 +2403,13 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RVR-2-rover-route-create | nightly | rover-route-recorded | seam | - | save, time-jump | - | LIVE-PROVEN 2026-09-01 |
 | RVR-20-rover-relay-c-destination-slots-full-tank-empty | nightly | rover-relay-c-recorded | seam | - | save, time-jump | - | LIVE-PROVEN 2026-09-06 |
 | RVR-21-rover-drive-surface-hysteresis | nightly | rover-route-recorded | seam | - | - | - | LIVE-PROVEN 2026-10-15 |
-| RVR-22-relay-middle-stop-ghost | nightly | rover-relay-c-recorded | seam | - | save, warp | - | SECOND HALF 2026-12-22, NEVER FLOWN |
+| RVR-22-relay-middle-stop-ghost | nightly | rover-relay-c-recorded | seam | - | save, warp | - | PINS RE-TIMED 2026-12-22, RE-FLOWN GREEN... |
 | RVR-23-route-proof-survives-cold-load | nightly | miner-rover-relay | seam | Kerbin | reload, warp, scene-change | - | LIVE-PROVEN 2026-12-12 |
 | RVR-24-rover-relay-c-depot-start | nightly | rover-relay-c-recorded | seam | - | save, time-jump | - | LIVE-PROVEN 2026-12-13 |
 | RVR-25-rover-relay-c-depot-start-career | nightly | rover-relay-c-recorded-career | seam | - | save, time-jump | - | LIVE-PROVEN 2026-12-13 |
 | RVR-26-rover-relay-c-trimmed-only | nightly | rover-relay-c-trimmed-only | seam | - | save, time-jump | - | LIVE-PROVEN 2026-12-22 |
-| RVR-27-two-stop-short-docked-wait | nightly | rover-relay-c-recorded | seam | - | save, time-jump | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| RVR-28-old-route-drops-docked-wait | nightly | rover-relay-c-recorded +inj old... | seam | - | save, time-jump | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| RVR-27-two-stop-short-docked-wait | nightly | rover-relay-c-recorded | seam | - | save, time-jump | - | LIVE-PROVEN 2026-12-22 |
+| RVR-28-old-route-drops-docked-wait | nightly | rover-relay-c-recorded +inj old... | seam | - | save, time-jump | - | LIVE-PROVEN 2026-12-22 |
 | RVR-3-route-lifecycle | daily | rover-route-recorded | seam | - | - | RouteLifecycle | LIVE-PROVEN 2026-09-01 |
 | RVR-5-rover-relay-eligibility | nightly | rover-relay-recorded | seam | - | save | - | LIVE-PROVEN 2026-09-02 |
 | RVR-6-rover-relay-logistics-host | nightly | rover-relay-recorded | seam | - | - | Logistics | LIVE-PROVEN 2026-09-02 |

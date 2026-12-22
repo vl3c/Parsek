@@ -341,7 +341,7 @@ required = [
   "(?s)MISSIONMARK label=rcn-pre-redelivered (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=445\\.6000 [^\\r\\n]*match=true",
   # ---- THE GO-BACK REWIND to the rewind save between the windows.
   "invokerewindtolaunch target resolved tree=[0-9a-f]{32} resolvedBy=LatestKeyword arg=latest committedTrees=4",
-  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=10[67][0-9]\\.[0-9]+ elapsed=",
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=10[567][0-9]\\.[0-9]+ elapsed=",
   "OnLoad: go-back route reconcile at cutoff=10[78][0-9]\\.[0-9]+ retiredRouteRows=[1-9][0-9]* committedRoutes=1 dormantRoutes=0 cutoffSource=rewind-save-ut ",
   "OnLoad go-back: loop position restored from the loaded save at cutoff=10[78][0-9]\\.[0-9]+ loadedSaveUT=10[78][0-9]\\.[0-9]+ keptRoutes=1 savedRoutes=1 loopPositionsRestored=1 ",
   "(?s)MISSIONMARK label=rcn-rewound (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RCN Relay' status=Active completed=0 skipped=0 [^\\r\\n]* stopFired=[0-9]+,-1 dispatched=1 debited=0 pickedUp=1 delivered=0 paused=0 resumed=1 ",

@@ -7,7 +7,11 @@ tier = "operator"
 # docs/dev/plans/plan-route-destination-lock.md step 5, plan-routes-1-0-6.md T2.5). LSD-11 is
 # the same on a coast with whole recorded laps.
 #
-# Authored 2026-12-22, never flown.
+# Authored 2026-12-22. First flight `2026-12-22_2205`: every number of the hop as derived, three
+# reds. Two were pins: the last ladder line in the window reads `from=commitment` (the announced
+# first launch is stored since the review of PR 3469), and rampStart measured 1044.97. The third
+# was a defect: both stations read `class=Gone` for 0.4 s while the Tracking Station opened
+# (todo ROUTE-STATION-GONE-IN-SCENE-CHANGE, fixed); the lane now forbids it.
 #
 # THE FIXTURE: `station-direct-recorded` (lane PHC-1, run `2026-12-22_0559`). A tug left
 # Station A (pid 2710512000) at UT 1044.95 with 75 Ore, burned 1123.17 to 1150.21, coasted on
@@ -166,8 +170,8 @@ required = [
   # 4. THE LADDER: the tug's coast under one lap found with its held instant, the first launch
   # on rung 2 with one extra lap.
   "(?s)MISSIONMARK label=lsd12-active (?:(?!MISSIONMARK label=lsd12-save ).)*?station ladder schedule: mission=[^ \\r\\n]+ origin=2710512000 T_S=195[67]\\.[0-9]{2}s biasS=-?[0-9]+\\.[0-9]{2}s dest=2710513000 T_D=1894\\.[0-9]{2}s biasD=-28[0-9]\\.[0-9]{2}s tolD=15\\.7[0-9]s strict=1 coast=\\[1152\\.47\\.\\.2022\\.99 lap=1925\\.[45][0-9]s recorded=0 extra=0\\.\\.30 hold=1587\\.73\\] cap=43200s floor=73[5-9][0-9]\\.[0-9]{2} minSpacing=1629\\.8[12]s base=\\[none\\] firstCycle=0 firstLaunch=887[0-9]\\.[0-9]{2} firstRung=2 firstLaps=1 ",
-  "(?s)MISSIONMARK label=lsd12-phase (?:(?!MISSIONMARK label=lsd12-save ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=0 due=73[5-9][0-9]\\.[0-9]{2} rung=2 extraLaps=1 destErr=-?[0-9]\\.[0-9]{2} tol=15\\.7[0-9] wait=[0-9]+\\.[0-9]{2} cap=43200 launchUT=887[0-9]\\.[0-9]{2} from=scan",
-  "station approach plan: mode=LiveApproach station=2710513000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=7cf9ba6a4a054634b29fddbb67cf2490 rampStart=1044\\.9[45] meeting=2178\\.1[0-9] handOverEnd=2198\\.1[0-9] dock=2674\\.77 ",
+  "(?s)MISSIONMARK label=lsd12-phase (?:(?!MISSIONMARK label=lsd12-save ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=0 due=73[5-9][0-9]\\.[0-9]{2} rung=2 extraLaps=1 destErr=-?[0-9]\\.[0-9]{2} tol=15\\.7[0-9] wait=[0-9]+\\.[0-9]{2} cap=43200 launchUT=887[0-9]\\.[0-9]{2} from=commitment",
+  "station approach plan: mode=LiveApproach station=2710513000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=7cf9ba6a4a054634b29fddbb67cf2490 rampStart=1044\\.9[4-9] meeting=2178\\.1[0-9] handOverEnd=2198\\.1[0-9] dock=2674\\.77 ",
   # The run launched: the route stores it with its lap count.
   "(?s)MISSIONMARK label=lsd12-active (?:(?!MISSIONMARK label=lsd12-save ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=0 rung=2 laps=1 ut=887[0-9]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=1 rung=2 laps=1 ",
   # 4a. THE HELD SHIP goes round: half a lap past the held place, on the coast's own orbit

@@ -7,7 +7,8 @@ tier = "operator"
 # docs/dev/plans/plan-route-destination-lock.md step 4, plan-routes-1-0-6.md T2.4).
 #
 # Authored 2026-12-21 on branch `claude/project-thread-3n1blr`; LIVE-PROVEN 2026-12-22 on its second
-# flight, `2026-12-22_0045` (PASS attempt 1, 303 s).
+# flight, `2026-12-22_0045` (PASS attempt 1, 303 s). Re-pinned after `2026-12-22_2230`: the
+# announced first launch is stored since PR 3469, so its line reads `from=commitment` (same launch).
 #
 # THE FIXTURE: `station-phasing-recorded` (lane PHC-0). A tug left Station A (pid 2710512000)
 # at UT 2952.55 with 75 Ore, coasted 2.45 laps of a 1925.43 s orbit on rails (3067.13 to
@@ -163,7 +164,7 @@ required = [
   # 4. THE LADDER: the tug's coast found with its two laps, the first launch on rung 2 with
   # one extra lap.
   "(?s)MISSIONMARK label=lsd11-active (?:(?!MISSIONMARK label=lsd11-save ).)*?station ladder schedule: mission=[^ \\r\\n]+ origin=2710512000 T_S=195[67]\\.[0-9]{2}s biasS=-?[0-9]+\\.[0-9]{2}s dest=2710513000 T_D=1894\\.1[0-9]s biasD=-41[01]\\.[0-9]{2}s tolD=15\\.7[0-9]s strict=1 coast=\\[3067\\.13\\.\\.7788\\.39 lap=1925\\.4[0-9]s recorded=2 extra=-1\\.\\.30\\] cap=43200s floor=131[0-9]{2}\\.[0-9]{2} minSpacing=5442\\.38s base=\\[none\\] firstCycle=0 firstLaunch=1469[2-8]\\.[0-9]{2} firstRung=2 firstLaps=1 ",
-  "(?s)MISSIONMARK label=lsd11-phase (?:(?!MISSIONMARK label=lsd11-save ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=0 due=131[0-9]{2}\\.[0-9]{2} rung=2 extraLaps=1 destErr=-?[0-9]\\.[0-9]{2} tol=15\\.7[0-9] wait=[0-9]+\\.[0-9]{2} cap=43200 launchUT=1469[2-8]\\.[0-9]{2} from=scan",
+  "(?s)MISSIONMARK label=lsd11-phase (?:(?!MISSIONMARK label=lsd11-save ).)*?Route station ladder: mission=[^ \\r\\n]+ cycle=0 due=131[0-9]{2}\\.[0-9]{2} rung=2 extraLaps=1 destErr=-?[0-9]\\.[0-9]{2} tol=15\\.7[0-9] wait=[0-9]+\\.[0-9]{2} cap=43200 launchUT=1469[2-8]\\.[0-9]{2} from=commitment",
   "station approach plan: mode=LiveApproach station=2710513000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=bb1348c6f8c54dc48471d47b4fe550af rampStart=6022\\.[01][0-9] meeting=7916\\.2[0-9] handOverEnd=7936\\.2[0-9] dock=8394\\.93 ",
   # The run launched: the route stores it with its lap count.
   "(?s)MISSIONMARK label=lsd11-active (?:(?!MISSIONMARK label=lsd11-save ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=0 rung=2 laps=1 ut=1469[2-8]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=1 rung=[24] ",

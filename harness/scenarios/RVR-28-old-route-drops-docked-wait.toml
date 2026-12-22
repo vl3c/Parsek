@@ -5,7 +5,7 @@ tier = "nightly"
 # RVR-28: AN EXISTING SUPPLY ROUTE LOADED IN THE MIDDLE OF A RUN ENDS THAT RUN AS IT WAS, AND
 # LEAVES OUT THE DOCKED WAIT FROM THE NEXT ONE ON (todo ROUTE-DOCKED-TIME-IN-RUN, plan
 # docs/dev/plans/plan-route-instant-docks.md ruling O8: existing routes shorten too, at the same
-# multiple, and the change delivers nothing by itself). AUTHORED 2026-12-22, NEVER FLOWN: every
+# multiple, and the change delivers nothing by itself). LIVE-PROVEN 2026-12-22, `2026-12-22_2211`: every
 # number below is predicted.
 #
 # THE SAVE. `rover-relay-c-recorded` with the `old-ground-route` preset
@@ -31,7 +31,7 @@ tier = "nightly"
 # older save. 2 explicit-UT jumps only. 3 no dwell. 6 retry once. 7 recordings 10..10. 8 nightly.
 # 9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "RVR-28, NEVER FLOWN: rover-relay-c-recorded with the relay route of an older build in it, 60 s into a run. The run under way docks at A at UT 513.14 as it would have, then the route leaves out the docked wait at B beyond 10 s: the next run docks at A 116.02 s after its launch (UT 629.16). Two runs, two deliveries, nothing delivered by the load or the change."
+description = "RVR-28: rover-relay-c-recorded with the relay route of an older build in it, 60 s into a run. The run under way docks at A at UT 513.14 as it would have, then the route leaves out the docked wait at B beyond 10 s: the next run docks at A 116.02 s after its launch (UT 629.16). Two runs, two deliveries, nothing delivered by the load or the change."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "route-pickup", "route-delivery", "instant-docks", "old-save",
         "live-state", "recorded-fixture", "injected-append", "RVR-28"]

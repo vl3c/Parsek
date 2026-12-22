@@ -4391,8 +4391,12 @@ namespace Parsek
             // a pid whose guid conclusively differs with no link is a DIFFERENT launch and never
             // resolves. FlightGlobals.Vessels scan with the ghost-map / drone guard, so a Parsek
             // map proto ghost never reads as a live anchor. Loaded and packed/on-rails vessels
-            // both carry a usable Orbit (design D1).
-            Vessel v = FindStationVessel(vesselPid, recordedVesselGuid, out _);
+            // both carry a usable Orbit (design D1). Between two scenes the last reading holds, so a
+            // unit first built before the scene's vessels load keeps its station.
+            if (TryHoldBetweenScenes(vesselPid, recordedVesselGuid, out StationLiveOrbit held))
+                return TryAsPhaseAnchor(held, out periodSeconds, out orbitBodyName);
+            Vessel v = FindStationVessel(vesselPid, recordedVesselGuid, out LiveStationMatch match);
+            NoteStationReading(vesselPid, recordedVesselGuid, v, match);
             if (v == null)
                 return false;
             // Surface pre-check, ahead of the orbit read purely so the log can name the reason:

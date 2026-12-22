@@ -4,7 +4,7 @@ tier = "nightly"
 # =====================================================================================
 # RVR-27: A TWO-STOP GROUND ROUTE LEAVES OUT THE DOCKED WAIT AT ITS FIRST STOP BEYOND 10 s
 # (todo ROUTE-DOCKED-TIME-IN-RUN, plan docs/dev/plans/plan-route-instant-docks.md rulings O1
-# and O5). AUTHORED 2026-12-22, NEVER FLOWN: every number below is predicted.
+# and O5). LIVE-PROVEN 2026-12-22, `2026-12-22_2210`, on the predicted numbers below.
 #
 # THE HOST is RVR-7's `rover-relay-c-recorded` (header there): the relay flight docks at B
 # 44.38 s after its launch, stands docked 56.72 s, and docks at A 162.74 s after its launch.
@@ -24,7 +24,7 @@ tier = "nightly"
 # its pins stay as they are. 2 explicit-UT jumps only. 3 no dwell. 6 retry once. 7 recordings
 # 10..10 (RVR-7, measured). 8 nightly. 9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "RVR-27, NEVER FLOWN: on rover-relay-c-recorded create the two-stop relay route and send it once. The route leaves out the docked wait at B beyond 10 s, so the run is 116.02 s instead of 162.74 s: the pickup at B at 44.38 s after the launch, the delivery at A at 116.02 s, cargo unchanged."
+description = "RVR-27: on rover-relay-c-recorded create the two-stop relay route and send it once. The route leaves out the docked wait at B beyond 10 s, so the run is 116.02 s instead of 162.74 s: the pickup at B at 44.38 s after the launch, the delivery at A at 116.02 s, cargo unchanged."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-pickup", "route-delivery",
         "instant-docks", "recorded-fixture", "RVR-27"]
