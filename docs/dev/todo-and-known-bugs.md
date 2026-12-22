@@ -183,13 +183,13 @@ Design, two ways to launch on whole days without drift:
 - A career that already stored a wrong start keeps it: the value is not repaired, and only a rewind to before that first flight shows it.
 - Lanes: HC-2, QL-2 and QL-2b now require `Seeded initial reputation: amount=0, total=3` and forbid any other start value. The rows-inside-the-start rule stays for careers whose first read is not zero (`ReputationSeedUncommittedRecordingTests`).
 
-## AST3-DOCK-DOES-NOT-LATCH: AST-3's autopilot docking hangs at contact and the lane gives no result [FILED 2026-12-22 from the lane review; test fixture, low]
+## ~~AST3-DOCK-DOES-NOT-LATCH~~: AST-3's autopilot docking hung at contact and the lane gave no result [FILED and FIXED 2026-12-22 from the lane review; test fixture, low]
 
 - `2026-12-22_1857` and `_1911_a2`: the approach is normal, then the ports sit 0.3 to 0.5 m apart without latching, MechJeb keeps pushing, the pair turns at about 3 degrees per second and the monopropellant runs out: INVALID(autopilot-flake). `2026-12-22_1623` and `2026-12-12_1542` hung the same way but docked in the end, on an orbit pushed into the atmosphere. 7 of 11 archived docks hung 60 s or longer; 5 of the last 12 flights passed.
 - Not a Parsek failure: the mission stops before the mining route is checked.
 - Letting go does not help: with the autopilot, RCS and SAS off for 3 x 30 s the ports stayed 0.38 and 0.34 m apart (`2026-12-22_1946`, `_1958_a2`; the mission step built for it is taken back).
-- Likely cause, from the fixture `ast-miner-lko` and not proven by a flight: the ore tank of each ship reaches past its own port face (the depot's by 0.25 m, the miner's by 0.13 m), so at most roll angles the side tanks touch before the ports close.
-- Built 2026-12-22, flight owed: `harness/tools/build_ast_klaw_fixtures.py` puts both ore tanks 0.1 m behind their port faces, the fixture is rebuilt.
+- Cause, in the fixture `ast-miner-lko`: the ore tank of each ship reaches past its own port face (the depot's by 0.25 m, the miner's by 0.13 m), so at most roll angles the side tanks touch before the ports close.
+- Fix: `harness/tools/build_ast_klaw_fixtures.py` puts both ore tanks 0.1 m behind their port faces, the fixture is rebuilt. AST-3 `2026-12-22_2020`, `_2034` and `_2045` PASS attempt 1, docked within 1.6 s of contact each time.
 
 ## REFLY-START-LEAVES-ABANDONED-FLIGHT-EVENTS: a Re-Fly start leaves events of the flight it abandoned in the save [FILED 2026-12-22 from the lane review; game state store, low; no effect on the player found]
 
