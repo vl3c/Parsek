@@ -859,13 +859,13 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 108 | 3% | 0% | 3% | 4,052 | 6% | 0% | 0 |
 | Core * | 314 | 5% | 2% | 3% | 15,720 | 6% | 2% | 14 |
+| RaceCore * | 110 | 3% | 0% | 3% | 4,117 | 7% | 0% | 0 |
 | LogIO | 294 | 9% | 6% | 3% | 10,759 | 14% | 9% |  |
 | Trajectory * | 373 | 17% | 13% | 3% | 26,876 | 19% | 8% | 80 |
 | Missions * | 1,371 | 10% | 4% | 6% | 123,664 | 20% | 4% | 174 |
-| RaceWorld | 179 | 21% | 16% | 5% | 9,435 | 26% | 22% |  |
 | Timeline * | 121 | 9% | 0% | 9% | 9,286 | 26% | 0% | 5 |
+| RaceWorld | 181 | 22% | 17% | 5% | 9,523 | 27% | 22% |  |
 | GameActions | 2,726 | 19% | 9% | 10% | 193,931 | 30% | 16% |  |
 | Recording | 4,499 | 21% | 14% | 7% | 354,658 | 31% | 19% |  |
 | Logistics | 1,469 | 17% | 7% | 10% | 134,714 | 31% | 11% |  |
@@ -881,7 +881,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Controllers | 5,053 | 42% | 29% | 13% | 374,739 | 64% | 48% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,254 | 66% | 49% | 17% | 56,455 | 80% | 65% |  |
-At the pin: 315 leaks in 141 methods, 40 seam calls.
+At the pin: 315 leaks in 141 methods, 42 seam calls.
 The live things leaked to most: `UnityEngine.Object` 52, `CelestialBody` 50, `Orbit` 43, `Vessel` 23, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
 **What is declared, and why.** The choice reads each module's description

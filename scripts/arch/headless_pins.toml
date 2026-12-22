@@ -15,7 +15,7 @@
 [measured]
 leaks = 315
 leaking_methods = 141
-seams = 40
+seams = 42
 top_things = [
     { thing = "game:UnityEngine.Object", count = 52 },
     { thing = "game:CelestialBody", count = 50 },
@@ -29,13 +29,13 @@ top_things = [
     { thing = "game:UnityEngine.UI.Button", count = 6 },
 ]
 modules = [
-    { name = "RaceCore", headless = true, methods = 108, reachMethods = 3, directMethods = 0, instructions = 4052, reachInstructions = 223, directInstructions = 0, leaks = 0 },
     { name = "Core", headless = true, methods = 314, reachMethods = 16, directMethods = 6, instructions = 15720, reachInstructions = 911, directInstructions = 264, leaks = 14 },
+    { name = "RaceCore", headless = true, methods = 110, reachMethods = 3, directMethods = 0, instructions = 4117, reachInstructions = 288, directInstructions = 0, leaks = 0 },
     { name = "LogIO", headless = false, methods = 294, reachMethods = 27, directMethods = 17, instructions = 10759, reachInstructions = 1528, directInstructions = 981 },
     { name = "Trajectory", headless = true, methods = 373, reachMethods = 62, directMethods = 50, instructions = 26876, reachInstructions = 5114, directInstructions = 2247, leaks = 80 },
     { name = "Missions", headless = true, methods = 1371, reachMethods = 135, directMethods = 58, instructions = 123664, reachInstructions = 25010, directInstructions = 4870, leaks = 174 },
-    { name = "RaceWorld", headless = false, methods = 179, reachMethods = 37, directMethods = 28, instructions = 9435, reachInstructions = 2448, directInstructions = 2048 },
     { name = "Timeline", headless = true, methods = 121, reachMethods = 11, directMethods = 0, instructions = 9286, reachInstructions = 2418, directInstructions = 0, leaks = 5 },
+    { name = "RaceWorld", headless = false, methods = 181, reachMethods = 39, directMethods = 30, instructions = 9523, reachInstructions = 2536, directInstructions = 2136 },
     { name = "GameActions", headless = false, methods = 2726, reachMethods = 521, directMethods = 250, instructions = 193931, reachInstructions = 57800, directInstructions = 30615 },
     { name = "Recording", headless = false, methods = 4499, reachMethods = 950, directMethods = 627, instructions = 354658, reachInstructions = 109443, directInstructions = 66077 },
     { name = "Logistics", headless = false, methods = 1469, reachMethods = 246, directMethods = 99, instructions = 134714, reachInstructions = 41652, directInstructions = 14662 },
