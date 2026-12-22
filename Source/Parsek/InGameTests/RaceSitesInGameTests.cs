@@ -132,7 +132,7 @@ namespace Parsek.InGameTests
             CheckLaunchPoints(world, "Runway", site, LaunchArea.Strip(
                 SiteRow.StockRunwayWestLatitude, SiteRow.StockRunwayWestLongitude + site.LongitudeShift,
                 SiteRow.StockRunwayEastLatitude, SiteRow.StockRunwayEastLongitude + site.LongitudeShift,
-                LaunchPointBesideMeters, 0.0));
+                0.0, LaunchPointBesideMeters));
 
             SpaceCenter center = SpaceCenter.Instance;
             CheckPlace(world, "SpaceCenter", center.Latitude, center.Longitude, center.transform.position);

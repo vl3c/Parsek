@@ -11,6 +11,19 @@ namespace Parsek.Tests
 
         private static IReadOnlyList<SiteRow> Rows => SiteTable.Get(RaceFormat.SiteTableKerbinEquator1);
 
+        /// <summary>Stock's two runway launch points as measured in game lie within 10 m of the table's
+        /// middle line, which is how the in-game check reads a turned space center.</summary>
+        [Theory]
+        [InlineData(-0.048910, -74.710144)]
+        [InlineData(-0.050335, -74.506422)]
+        public void TheRunwaysMiddleLine_PassesTheLaunchPoints(double latitude, double longitude)
+        {
+            LaunchArea line = LaunchArea.Strip(SiteRow.StockRunwayWestLatitude, SiteRow.StockRunwayWestLongitude,
+                SiteRow.StockRunwayEastLatitude, SiteRow.StockRunwayEastLongitude, 0.0, 10.0);
+            Assert.True(LaunchAreaGeometry.Contains(line, latitude, longitude, 600000.0));
+            Assert.False(LaunchAreaGeometry.Contains(line, latitude + 0.002, longitude, 600000.0));
+        }
+
         [Fact]
         public void OneRowPerSeat_AndAnUnknownIdHasNone()
         {

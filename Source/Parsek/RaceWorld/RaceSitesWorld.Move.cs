@@ -55,12 +55,13 @@ namespace Parsek
                 if (field == null)
                     return "place-copy-unreachable";
 
-            city = found;
-            standingAt = home;
             CollectPlaces(found);
             stockRadial = found.repositionRadial;
             stockRadiusOffset = found.repositionRadiusOffset;
             stockFinalAngle = found.reorientFinalAngle;
+            standingAt = home;
+            // From here on there is something to put back.
+            city = found;
 
             SitePlacementMath.TurnEast(stockRadial.x, stockRadial.z, home.LongitudeShift, out double x, out double z);
             PlaceCity(city, new Vector3((float)x, stockRadial.y, (float)z), stockRadiusOffset + home.HeightAboveStockMeters,
