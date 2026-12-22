@@ -315,6 +315,8 @@ Not released yet.
   when you then start a Re-Fly.
 - **Flying a ship from the Tracking Station or Space Center now keeps the timeline's rules:** a
   ship a later mission needs no longer turns real too early. (TS-FLY-SKIPS-SCENE-SETUP)
+- **After going back, an experiment that returns beside its science station keeps its science**
+  instead of starting again. (GROUND-SCIENCE-EXPERIMENT-AFTER-STATION-LOSES-PROGRESS)
 
 ### Fast-forward
 

@@ -1,43 +1,58 @@
 schema = 1
 id = "MRW-21-rewatch-science-station-links-loaded"
 # =====================================================================================
-# MRW-21: A PLACED SCIENCE STATION THAT COMES BACK BESIDE THE CAMERA IN A REWATCH IS TYPED AS
-# STOCK TYPES IT, WITH NO MAP MARKER LEFT ON SCREEN (todo REWATCH-MARKER-OVER-KERBAL).
+# MRW-21: A PLACED SCIENCE STATION THAT COMES BACK BESIDE THE CAMERA IN A REWATCH IS LINKED
+# AND TYPED AS STOCK DOES IT, WITH NO MAP MARKER LEFT ON SCREEN (todos
+# REWATCH-MARKER-OVER-KERBAL and GROUND-SCIENCE-EXPERIMENT-AFTER-STATION-LOSES-PROGRESS).
 #
-# THE BUG. A Parsek spawn unlinks a placed science part (`ControlUnitId=0`), and stock's
-# `ModuleGroundSciencePart.OnStart` types an unlinked part's vessel `DeployedScienceController`
-# and refreshes its map object, so a map node is made in the flight view. With
-# KSPCommunityFixes' DisableMapUpdateInFlight nothing hides that node: it stands in the middle
-# of the screen. `GroundScienceClusterRestore` then linked the part to its station before
-# stock's own scan, and left out the type change stock makes when it links one
-# (`DeployedSciencePart`), so the part kept the wrong type for good. MRW-14 proves the marker
-# is hidden, on a panel and an experiment with NO station (`noStoredCopy=1`), so nothing is
-# linked there. This lane is the other half: parts that ARE linked, while they are loaded.
+# THE BUG (first half). A Parsek spawn unlinks a placed science part (`ControlUnitId=0`), and
+# stock's `ModuleGroundSciencePart.OnStart` types an unlinked part's vessel
+# `DeployedScienceController` and refreshes its map object, so a map node is made in the
+# flight view. With KSPCommunityFixes' DisableMapUpdateInFlight nothing hides that node: it
+# stands in the middle of the screen. `GroundScienceClusterRestore` then linked the part to
+# its station before stock's own scan, and left out the type change stock makes when it links
+# one (`DeployedSciencePart`), so the part kept the wrong type for good. MRW-14 proves the
+# marker is hidden, on parts with NO station (`noStoredCopy=1`), so nothing is linked there.
 #
-# WHY A REWATCH. RLH-3 spawns the same station at the Space Center, where the parts are
-# unloaded and `OnStart` never runs. In a rewatch the camera stands beside the kerbal, so each
-# part spawns loaded, a few metres away, one after another.
+# WHY A REWATCH. RLH-3 spawns its station at the Space Center, where the parts are unloaded
+# and `OnStart` never runs. In a rewatch the camera stands beside the kerbal, so each part
+# spawns loaded, a few metres away, one after another.
 #
-# THE SHAPE (RLH-3's host, patches, layout and commit; MRW-7's rewatch frame).
-#   place    EvaExit, StartRecording (Jeb's launch save), Central Station at bearing 60, RTG at
+# THE ORDER IS THE TEST: one part before the station, one after it.
+#   RTG (before)          starts with no station in the world, so stock can not link it. The
+#                         station spawns about 3 s later; the restore registers the cluster 1 s
+#                         after that and links the RTG, before stock's scan (2 s after the
+#                         station's start): the type change is Parsek's to make.
+#   seismometer (after)   starts beside the running station: `OnStart` fires
+#                         `onGroundSciencePartDeployed` and stock links and types it at once, as
+#                         a NEW experiment with no progress. The restore's pass then compares it
+#                         with the stored copy (`unchanged=1` here: a sandbox station has made no
+#                         science; the progress half is xUnit
+#                         `MergeStoredClusterParts_PartStockConnectedWithNoProgress_TakesTheStoredEntry`).
+#
+# THE SHAPE (RLH-3's host, layout and commit; MRW-7's rewatch frame).
+#   place    EvaExit, StartRecording (Jeb's launch save), RTG at bearing 60, Central Station at
 #            80, seismometer at 100, all on a 13 m ring round the capsule; step clear
 #   tail     45 s of 1x, then one more step and 15 s. The parts sit still, so the commit's
 #            boring-tail trim cuts each to about 10 s past its placement (EVA-9), while Jeb's
 #            late step keeps his own recording alive to at least placement + 45 s: the parts
-#            spawn while the rewatch still watches him, before the end approach (about 8 s
-#            before his end) begins
+#            spawn while the rewatch still watches him, before the end approach begins
 #   commit   ExitToSpaceCenter: the scene exit's auto-commit
 #   rewatch  start on the tree, 1x to 30 s past the last placement: all three parts have
-#            spawned beside the camera and been linked; stop, and the save is put back
+#            spawned beside the camera; stop, and the save is put back
 #
 # WHAT IT PROVES:
-#   1. The station's cluster is restored in FLIGHT and the RTG and the seismometer are linked
-#      while loaded: one `Linked part's vessel typed as a station part ... loaded=True` line per
-#      linked part, on two different parts.
-#   2. The refresh that type change makes leaves no node on screen either
-#      (`Map nodes made in the flight view hidden: ... type=DeployedSciencePart hidden=N`), and
-#      the screen marker probe after it reads near=0, never a map node.
-#   3. The rewatch puts the save back (`verified=True`, careerCompare clean).
+#   1. The station's cluster is restored in FLIGHT with the RTG (`parts=2/3 linked=2`), and the
+#      RTG, loaded, is typed as a station part (`Linked part's vessel typed ... loaded=True`).
+#   2. The map node made when it started was hidden, and no screen marker probe after the type
+#      change sees a map node (that change ends the node: stock's `RefreshMapObject` makes none
+#      for a `DeployedSciencePart`).
+#   3. The seismometer's pass finds the cluster whole (`parts=3 stored=3`, `unchanged=1`).
+#   4. The rewatch puts the save back (`verified=True`, careerCompare clean).
+#
+# FIRST FLIGHT `2026-12-22_2306` PARSEK-FAIL, with the station placed FIRST: stock linked both
+# later parts itself, so the restore linked nothing after the station and the three pins on its
+# lines were wrong. Reading why found the progress loss above. Re-ordered 2026-12-23.
 #
 # FAST-LANE CHECKLIST: (1) reuse: RLH-3's host and placement, no launch, no new fixture.
 # (2) every wait is an explicit-UT WarpToUT keyed on the last placement. (3) dwells: the 60 s
@@ -46,10 +61,10 @@ id = "MRW-21-rewatch-science-station-links-loaded"
 # restore's or the rewatch's. (7) recordings 14 as RLH-3 measured for the same tree. (8) tier
 # operator until a p50 exists. (9) flight_efficiency.py after the first green flight.
 #
-# STATUS: AUTHORED 2026-12-23, NOT FLOWN.
+# STATUS: RE-ORDERED 2026-12-23, NOT YET GREEN.
 # =====================================================================================
 tier = "operator"
-description = "Placed science station in a Mission Rewatch (todo REWATCH-MARKER-OVER-KERBAL): on kerbin-splashdown-recorded Jeb places a Central Station, an RTG and a seismometer in a recorded EVA, the scene exit commits it; Rewatch plays the mission, the three parts spawn loaded beside the camera, and the restore links the RTG and the seismometer to the station and types their vessels as station parts, as stock does; no map marker is left on screen; op=stop puts the save back, careerCompare clean."
+description = "Placed science station in a Mission Rewatch (todo REWATCH-MARKER-OVER-KERBAL): on kerbin-splashdown-recorded Jeb places an RTG, a Central Station and a seismometer in a recorded EVA, the scene exit commits it; Rewatch plays the mission, the three parts spawn loaded beside the camera; the restore links the RTG, which spawned before the station, and types its vessel as a station part, as stock does, and finds the seismometer, which stock linked itself, already in the cluster; no map marker is left on screen; op=stop puts the save back, careerCompare clean."
 instanceProfile = "stock-minimal"
 tags = ["MRW-21", "rewatch", "far-watch", "watch-mode", "eva", "inventory", "ground-science", "breaking-ground", "cluster", "spawn", "kerbin", "save-compare", "pending-flight"]
 
@@ -66,12 +81,12 @@ remove = true
 
 [[fixture.crewInventory]]
 kerbal    = "Jebediah Kerman"
-inventory = "DeployedCentralStation"
+inventory = "DeployedRTG"
 
 [[fixture.partInventory]]
 pid       = 2708531065
 part      = "mk1-3pod"
-inventory = "DeployedRTG,DeployedSeismicSensor"
+inventory = "DeployedCentralStation,DeployedSeismicSensor"
 
 [driver]
 kind = "seam"
@@ -88,16 +103,16 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoMerge",          value = "true" },  expect = "OK" },
   { cmd = "MissionMark", args = { label = "mrw21-boot" },                     expect = "OK" },
 
-  # ---- the station: Central Station, RTG, seismometer on a 13 m ring (EVA-9's layout) ----
+  # ---- the station: RTG, Central Station, seismometer on a 13 m ring (EVA-9's layout) ----
   { cmd = "EvaExit",    args = { release = "true" },                         expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "13", bearing = "60" }, expect = "OK", budget = 120 },
   # Jeb's tree starts here; its start writes the launch save the rewind lands on.
   { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
-  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedCentralStation", faceAway = "true" }, expect = "OK", budget = 120 },
-  { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "3", bearing = "80" }, expect = "OK", budget = 120 },
-  { cmd = "EvaGroundScience", args = { action = "take",  part = "DeployedRTG" }, expect = "OK", budget = 120 },
-  { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "13", bearing = "80" }, expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedRTG", faceAway = "true" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "3", bearing = "80" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "take",  part = "DeployedCentralStation" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "13", bearing = "80" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedCentralStation", faceAway = "true" }, expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "3", bearing = "100" }, expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "take",  part = "DeployedSeismicSensor" }, expect = "OK", budget = 120 },
   { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "13", bearing = "100" }, expect = "OK", budget = 120 },
@@ -146,12 +161,13 @@ required = [
   "full-fidelity auto-commit \\(scene-exit[^\\r\\n]*\\): tree='Jebediah Kerman' recordings=5 ",
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
   "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
-  # The station comes back whole, in FLIGHT, while the rewatch runs.
-  "(?s)MISSIONMARK label=mrw21-rewatch ut=.*?\\[GroundScience\\] DeployedScience cluster restored: controller=([0-9]+) oldController=(?!\\1 )[0-9]+ parts=3/3 linked=3 .*?MISSIONMARK label=mrw21-spawned ut=",
-  # THE FIX: two different parts, linked while loaded, take the type stock gives a linked part.
-  "(?s)MISSIONMARK label=mrw21-rewatch ut=.*?\\[GroundScience\\] Linked part's vessel typed as a station part: part=([0-9]+) controller=[1-9][0-9]* vessel='[^'\\n]*' pid=[0-9]+ loaded=True.*?\\[GroundScience\\] Linked part's vessel typed as a station part: part=(?!\\1 )[0-9]+ controller=[1-9][0-9]* vessel='[^'\\n]*' pid=[0-9]+ loaded=True.*?MISSIONMARK label=mrw21-spawned ut=",
-  # That change makes a map node again; it is hidden, and the probe after it finds nothing.
-  "(?s)MISSIONMARK label=mrw21-rewatch ut=.*?\\[MapNodes\\] Map nodes made in the flight view hidden: vessel='[^'\\n]*' pid=[0-9]+ type=DeployedSciencePart hidden=[1-9][0-9]*.*?\\[CameraFollow\\] Screen marker probe: watched=#[0-9]+ [^\\n]*near=0 .*?MISSIONMARK label=mrw21-spawned ut=",
+  # The RTG starts before its station: its map node is hidden, then it is linked with the station
+  # while loaded and typed as stock types a linked part, and the marker probe finds nothing.
+  "(?s)MISSIONMARK label=mrw21-rewatch ut=.*?\\[MapNodes\\] Map nodes made in the flight view hidden: vessel='Mini-NUK-PD Radioisotope Thermoelectric Generator' pid=([0-9]+) type=DeployedScienceController hidden=[1-9].*?\\[GroundScience\\] Linked part's vessel typed as a station part: part=[1-9][0-9]* controller=[1-9][0-9]* vessel='Mini-NUK-PD Radioisotope Thermoelectric Generator' pid=\\1 loaded=True.*?\\[CameraFollow\\] Screen marker probe: watched=#[0-9]+ [^\\n]*near=0 .*?MISSIONMARK label=mrw21-spawned ut=",
+  # The station's cluster comes back in FLIGHT with the RTG in it.
+  "(?s)MISSIONMARK label=mrw21-rewatch ut=.*?\\[GroundScience\\] DeployedScience cluster restored: controller=([0-9]+) oldController=(?!\\1 )[0-9]+ parts=2/3 linked=2 .*?MISSIONMARK label=mrw21-spawned ut=",
+  # The seismometer starts beside the running station: stock links it, the pass finds it whole.
+  "(?s)MISSIONMARK label=mrw21-rewatch ut=.*?\\[GroundScience\\] DeployedScience cluster already up to date: controller=[1-9][0-9]* parts=3 stored=3 .*?\\[GroundScience\\] Ground-science cluster pass: controllers=1 [^\\n]*unchanged=1.*?MISSIONMARK label=mrw21-spawned ut=",
   "\\[TestCommands\\] rewatch status state=Watching [^\\n]*watching=true",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",

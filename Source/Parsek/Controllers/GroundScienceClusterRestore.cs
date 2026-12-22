@@ -200,7 +200,7 @@ namespace Parsek
             }
             List<ClusterStationKey> keys = ExpandQueuedStations(pendingStations, spawnedStations);
             pendingStations.Clear();
-            int registered = 0, merged = 0, refused = 0, noCopy = 0, leftAlone = 0, replaced = 0;
+            int registered = 0, merged = 0, refused = 0, noCopy = 0, leftAlone = 0, replaced = 0, unchanged = 0;
             for (int i = 0; i < keys.Count; i++)
             {
                 try
@@ -213,6 +213,7 @@ namespace Parsek
                         case ClusterRestoreOutcome.NoStoredCopy: noCopy++; break;
                         case ClusterRestoreOutcome.LeftAlone: leftAlone++; break;
                         case ClusterRestoreOutcome.Replaced: replaced++; break;
+                        case ClusterRestoreOutcome.Unchanged: unchanged++; break;
                     }
                 }
                 catch (Exception ex)
@@ -224,8 +225,8 @@ namespace Parsek
             }
             ParsekLog.Info(Tag, string.Format(ic,
                 "Ground-science cluster pass: controllers={0} registered={1} merged={2} controllerMissing={3} " +
-                "noStoredCopy={4} leftAlone={5} replaced={6}",
-                keys.Count, registered, merged, refused, noCopy, leftAlone, replaced));
+                "noStoredCopy={4} leftAlone={5} replaced={6} unchanged={7}",
+                keys.Count, registered, merged, refused, noCopy, leftAlone, replaced, unchanged));
         }
 
         internal enum ClusterRestoreOutcome
@@ -244,7 +245,8 @@ namespace Parsek
         {
             /// <summary>No live cluster: register the stored copy.</summary>
             Register,
-            /// <summary>A cluster Parsek registered: add the stored parts it lacks.</summary>
+            /// <summary>A cluster Parsek registered: add the stored parts it lacks, and give a
+            /// part stock connected by itself its stored progress.</summary>
             Merge,
             /// <summary>A cluster stock registered for a controller a Parsek spawn made:
             /// stock's controller scan (<c>ModuleGroundExpControl.ScanAndAddControlUnit</c>, 2 s of
@@ -358,9 +360,18 @@ namespace Parsek
                     return ClusterRestoreOutcome.LeftAlone;
                 case LiveClusterAction.Merge:
                 {
-                    int added = GroundScienceClusterCopy.MergeMissingClusterParts(live, remapped);
-                    if (added == 0)
+                    if (!GroundScienceClusterCopy.MergeStoredClusterParts(
+                            live, remapped, out int added, out int progressRestored))
+                    {
+                        ParsekLog.Verbose(Tag, string.Format(ic,
+                            "DeployedScience cluster already up to date: controller={0} parts={1} stored={2} (in the world)",
+                            newController, GroundScienceClusterCopy.ClusterPartIds(live).Count,
+                            GroundScienceClusterCopy.ClusterPartIds(remapped).Count));
                         return ClusterRestoreOutcome.Unchanged;
+                    }
+                    ParsekLog.Verbose(Tag, string.Format(ic,
+                        "DeployedScience cluster merge: controller={0} added={1} progressRestored={2}",
+                        newController, added, progressRestored));
                     toRegister = live;
                     merge = true;
                     break;
