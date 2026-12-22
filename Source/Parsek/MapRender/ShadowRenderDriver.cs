@@ -679,7 +679,9 @@ namespace Parsek.MapRender
             if (bridged)
                 CoastBridgePlayback.NoteMapUse(traj.RecordingId, CoastBridgePlayback.SiteDirector);
 
-            ChainSignatureKey key = ChainSignatureKey.Of(traj, wStart, wEnd, windowIndex, bridgeCount);
+            ulong windowDigest = GhostMapPresence.ResolveReaimWindowDigest(
+                idx, traj.RecordingId, recorded, units, windowIndex);
+            ChainSignatureKey key = ChainSignatureKey.Of(traj, wStart, wEnd, windowIndex, bridgeCount, windowDigest);
             if (chainByPid.TryGetValue(pid, out CachedChain cached) && cached.Key.Matches(key))
             {
                 chainHasReaimedSegments = cached.HasReaimedSegments;
@@ -731,7 +733,7 @@ namespace Parsek.MapRender
                     "phase-chain build threw for rec={0}: {1}", traj?.RecordingId ?? "?", ex.Message));
             }
 
-            string sig = BuildChainSignature(traj, wStart, wEnd, windowIndex);
+            string sig = BuildChainSignature(traj, wStart, wEnd, windowIndex, windowDigest);
             chainByPid[pid] = new CachedChain
             {
                 Key = key,
@@ -861,12 +863,17 @@ namespace Parsek.MapRender
         // the cache and the stale prior-window chain would keep rendering. windowIndex = -1 for every
         // non-re-aim member, so the token is constant there and the signature is identical to the pre-wiring
         // shape modulo the trailing "|w-1" (still unique per member, still rebuilds on the same triggers).
+        // A window number names a window of ONE schedule: a loop started again counts from 0 over another
+        // departure, so a re-aimed window's plan digest (0 otherwise, and then not written) follows it.
         internal static string BuildChainSignature(
-            IPlaybackTrajectory traj, double wStart, double wEnd, long windowIndex)
+            IPlaybackTrajectory traj, double wStart, double wEnd, long windowIndex, ulong windowDigest = 0UL)
         {
-            return string.Format(CultureInfo.InvariantCulture, "{0}|{1:R}|{2:R}|{3}|{4}|w{5}",
+            string sig = string.Format(CultureInfo.InvariantCulture, "{0}|{1:R}|{2:R}|{3}|{4}|w{5}",
                 traj.RecordingId ?? "?", wStart, wEnd,
                 traj.OrbitSegments?.Count ?? 0, traj.Points?.Count ?? 0, windowIndex);
+            return windowDigest == 0UL
+                ? sig
+                : sig + ":" + windowDigest.ToString("x", CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -874,8 +881,8 @@ namespace Parsek.MapRender
         /// signature strings are equal (or, for a window bound that formats alike from different
         /// bits, when they differ, which only costs a rebuild): the recording id ordinally (null
         /// reads as the signature's "?"), each window bound by its bits ("R" round-trips a
-        /// double, so equal strings mean equal bits; every NaN prints "NaN"), and the counts and
-        /// window index as integers.
+        /// double, so equal strings mean equal bits; every NaN prints "NaN"), and the counts,
+        /// window index and window digest as integers.
         /// </summary>
         internal readonly struct ChainSignatureKey
         {
@@ -885,9 +892,10 @@ namespace Parsek.MapRender
             internal readonly int OrbitSegmentCount;
             internal readonly int PointCount;
             internal readonly long WindowIndex;
+            internal readonly ulong WindowDigest;
 
             internal ChainSignatureKey(string recordingId, double windowStartUT, double windowEndUT,
-                int orbitSegmentCount, int pointCount, long windowIndex)
+                int orbitSegmentCount, int pointCount, long windowIndex, ulong windowDigest)
             {
                 RecordingId = recordingId ?? "?";
                 WindowStartUT = windowStartUT;
@@ -895,6 +903,7 @@ namespace Parsek.MapRender
                 OrbitSegmentCount = orbitSegmentCount;
                 PointCount = pointCount;
                 WindowIndex = windowIndex;
+                WindowDigest = windowDigest;
             }
 
             /// <summary>
@@ -902,10 +911,11 @@ namespace Parsek.MapRender
             /// the recorded orbit segments (0 reads exactly as the recording alone).
             /// </summary>
             internal static ChainSignatureKey Of(
-                IPlaybackTrajectory traj, double wStart, double wEnd, long windowIndex, int bridgeCount)
+                IPlaybackTrajectory traj, double wStart, double wEnd, long windowIndex, int bridgeCount,
+                ulong windowDigest = 0UL)
             {
                 return new ChainSignatureKey(traj.RecordingId, wStart, wEnd,
-                    (traj.OrbitSegments?.Count ?? 0) + bridgeCount, traj.Points?.Count ?? 0, windowIndex);
+                    (traj.OrbitSegments?.Count ?? 0) + bridgeCount, traj.Points?.Count ?? 0, windowIndex, windowDigest);
             }
 
             /// <summary>True when the signature of <paramref name="other"/> is this one's. Pure.</summary>
@@ -914,6 +924,7 @@ namespace Parsek.MapRender
                 return OrbitSegmentCount == other.OrbitSegmentCount
                     && PointCount == other.PointCount
                     && WindowIndex == other.WindowIndex
+                    && WindowDigest == other.WindowDigest
                     && SameBits(WindowStartUT, other.WindowStartUT)
                     && SameBits(WindowEndUT, other.WindowEndUT)
                     && string.Equals(RecordingId, other.RecordingId, System.StringComparison.Ordinal);

@@ -179,13 +179,14 @@ Small items, listed only here ("once" = read once, not checked again):
   - ~~SCN-1: a held vessel's stand-in ghost can show the shape from an older rewind.~~ DONE 2026-12-22: `ClaimedVesselHoldGhost.DropRewindSaveVessels` empties the copies on a cold load and at a Re-Fly start (`ClaimedVesselHoldGhostTests`). Owes a flight: Rewind-to-Launch with a claimed station, then a Re-Fly; expect `Rewind-save copies dropped` and a ghost shown `from=despawn`.
   - SCN-2: a throw in an in-session load skips the restore loop. SCN-3: the hydration repair forgets `VesselSnapshotGivenAway`; Test. SCN-4: pairwise id search on load. SCN-5 (once): five summaries on the wrong method.
 - Ghosts, map and Tracking Station
-  - GPE1-5: an old loop crash explodes when warp drops; no overshoot check (engine, `ParsekKSC`). Test. GPE1-6: the watch host counts mission members in the Auto loop queue; `TryGetLoopSchedule`. Test.
+  - ~~GPE1-5: an old loop crash explodes when warp drops.~~ DONE 2026-12-22 (branch `claude/review-small-b`): a loop end more than 2 real seconds past (2 s of game time at 1x, scaled by the warp rate so a crash in view at warp still plays) goes by with no explosion, splash or crash hold, in flight and at the Space Center (`GhostPlaybackEngine.IsCycleEndTooOldForEffects`). Tests `LoopCrashAgeTests`.
+  - ~~GPE1-6: the watch host counts mission members in the Auto loop queue.~~ DONE 2026-12-22 (branch `claude/review-small-b`): `ParsekFlightPlaybackHost.TryGetLoopSchedule` and the map's overlap schedule (`TryResolveOverlapScheduleAnchor`, `IsStandaloneOverlapRecording`) leave the loop-unit members out, as the engine and the Space Center do. The host also no longer refills the frame's `cachedTrajectories` to answer, which dropped the re-aimed members from it. Tests `AutoLoopQueueUnitExclusionTests`.
   - GPE2-5, PAT-3, PAT-6 (once): one recording that throws stops the ghosts after it (flight, Space Center) or breaks the Tracking Station (`GhostTrackingStationInitPatch.Prefix`). No known trigger. Tests for the first two.
   - ARC-1: the Tracking Station lifts the historical gate for every mission during a Re-Fly; `GhostMapPresence.SourceResolution.cs` 2565, use `IsInReFlySessionTree`. Test, reach not shown.
   - PAT-2: a Space Center ghost beyond 25 km is toggled every frame. PAT-4: a loop whose parts are all missing is rebuilt and logged every frame. Both `ParsekKSC.cs`.
   - PAT-5: map Switch-To through the dialog skips `SetNeutralControls`; `MapFocusObjectOnSelectPatch.ArmIntentAndSwitchTo`. PAT-7: the crash check does not wait 10 s after an error; `PredictedCrashReconcilerHost`.
   - ~~STA-2: docking mode on the map drops the watch control lock.~~ DONE 2026-12-22: both watches put their lock back on the next frame (`ReassertWatchModeControlLock`, `FarWatchController.ReassertInputLock`), and so does a Mission Rewatch's end countdown (`RewatchSession.ReassertEndingWarpLock`, unit test only); FLIGHTUIMODE was not added to the masks because it also blocks the maneuver editor. Flown 2026-12-22, lane CN-2: red on c9fba3777 (`watchLockAfterFrames=False`), green on d34aa4a02. ~~STA-3: Esc does not close the Tracking Station ghost popup.~~ DONE 2026-12-22: `ParsekTrackingStation.WasGhostPopupClosedByStock` clears the selection. Flown 2026-12-22, lane H23: red on c9fba3777 (the popup came back), green on d34aa4a02 (`escClosed=true`).
-  - Log noise and garbage: GPE1-1, GPE1-4, MAP2-5, REC2-7, PERF-8, and once: GPE1-7, GPE2-3, GPE2-4, MAP1-6.
+  - Log noise and garbage: ~~GPE1-1~~ (DONE 2026-12-22: `Auto loop queue rebuilt` is written when the queue changes), GPE1-4, MAP2-5, REC2-7, PERF-8, and once: GPE1-7, GPE2-3, GPE2-4, MAP1-6.
 - Career, rewind and routes
   - GAP1-3: a one-shot strategy can count as active for good after a rewind and block a slot; `StrategyReservationPredicates.EvaluateActivation`. Test.
   - ~~GAP4-3 (once): experience banked in a lab is not recorded, so a rewind removes it; `ExtractJustArchivedCareerEntries`.~~ DONE 2026-12-22: the recovery takes every career-log run since the kerbal's last recovery or death, so a lab's entries get a row with the recovery's own. `CrewFlightLogSnapshotTests.Recovery_TakesEveryEntryArchivedSinceTheLastFinishedFlight`. A recovery no recording owns still gets its bare `Recover` back after a rewind when a lab visit came before it: `KerbalsModule.LastFlightEntries` judges the last flight only (the lab's own entries of such an unowned trip are not put back, as before). A kerbal who died and respawned keeps his old level in one case (known limit, not touched).
@@ -576,28 +577,32 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## WATCH-CAMERA-ON-NEWEST-COPY: while you watch an older copy of an overlapping loop, a vessel change ties the camera to the newest copy [FILED 2026-12-22 from the project review, findings GAP2-1 and GAP2-2; watch, low-medium]
+## ~~WATCH-CAMERA-ON-NEWEST-COPY: while you watch an older copy of an overlapping loop, a vessel change ties the camera to the newest copy~~ DONE 2026-12-22 (branch `claude/review-small-b`, a flight owed) [FILED 2026-12-22 from the project review, findings GAP2-1 and GAP2-2; watch, low-medium]
 
-- What: the view turns with the other ghost and can go black when that one is hidden (needs a flight). The Watching box always shows the newest copy's distance.
-- Cause: `WatchModeController.OnVesselSwitchComplete` (about 5217) and `DrawWatchModeOverlay` (about 1181) read `ghostStates[watchedRecordingIndex]`.
-- Proof: by reading. Flight: `kerbin-splashdown-overlap-loop`, an older copy past 190 km. Fix (S): `FindWatchedGhostState()` and `ResolveWatchedStateReadOnly()`.
-
----
-
-## MAP-COPY-BOOKKEEPING: copies of an overlapping mission loop lose their label, can leak, and can break the map camera [FILED 2026-12-22 from the project review, findings MAP1-1, MAP1-2 and MAP1-5; map, medium]
-
-- MAP1-5 (by reading): when the map is focused on an older copy that ends, `RemoveOverlapInstance` (`GhostMapPresence.OverlapInstances.cs` 740) calls `Die()` without `RetargetPlanetariumCameraOffDyingGhost`. GHOST-MAP-SINGLE-REMOVAL-CAMERA-NRE (done v12) saw stock's map throw every frame for that.
-- MAP1-1, MAP1-2: a removed row leaks its copies, and an inserted row makes the copies lose their recording. Tests `MAP1-1`, `MAP1-2`.
-- Fix (S): the retarget call; destroy the copies first in `HandleCommittedRecordingRemoving`; add the shifted copies when the pid index is rebuilt.
+- Cause: `WatchModeController.OnVesselSwitchComplete` and `DrawWatchModeOverlay` read `ghostStates[watchedRecordingIndex]`, the row's newest launch.
+- Built: both read `ResolveWatchedStateReadOnly()`. `FindWatchedGhostState()` was not used in the handler: it adopts another launch and retargets by itself. While the camera waits on its anchor (the hold at an end, or the wait for the next launch's ghost) a ship change puts it back on that anchor.
+- Tests: `WatchVesselSwitchRetargetTests` (the box by its source: OnGUI does not run headless).
+- Owed, a flight: a ship change (an undock is enough) while an older copy is watched, on an overlapping loop such as FW-30's or `kerbin-splashdown-overlap-loop`, and a look at the box's distance.
 
 ---
 
-## MAP-COPIES-ON-NEWEST-ORBIT: older copies of a looped mission are drawn on the newest copy's orbit [FILED 2026-12-22 from the project review, finding MAP1-3; map, medium]
+## ~~MAP-COPY-BOOKKEEPING: copies of an overlapping mission loop lose their label, can leak, and can break the map camera~~ DONE 2026-12-22 (branch `claude/review-small-b`, a flight owed) [FILED 2026-12-22 from the project review, findings MAP1-1, MAP1-2 and MAP1-5; map, medium]
 
-- Cause: `ShadowRenderDriver.RunFrame` seeds every copy at the shared time, and `GhostOrbitLinePatch.cs` (547-592) applies it to copies too.
-- Proof: by reading. Flight: V17M, compare each copy's body and orbit with its own cycle time. Fix: skip that seed for copies (S), or seed at each copy's own time.
+- MAP1-5: `RemoveOverlapInstance` calls `RetargetPlanetariumCameraOffDyingGhost` before `Die()`, as the single removal does (GHOST-MAP-SINGLE-REMOVAL-CAMERA-NRE, done v12, saw stock's map throw every frame without it).
+- MAP1-1: `HandleCommittedRecordingRemoving` destroys the removed row's copies first; the reindex only forgot them.
+- MAP1-2 (a shifted copy lost its recording) was fixed by PR #3427 (`ShiftIndexKeyedPresence`, OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP).
+- Tests: `OverlapCopyBookkeepingTests`. Owed, a flight: the map focused on an older copy until it ends (FW-31's looped mission).
 
 ---
+
+## ~~MAP-COPIES-ON-NEWEST-ORBIT: older copies of a looped mission are drawn on another copy's orbit~~ CLOSED 2026-12-22 as a duplicate of OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP, fixed by PR #3427 [FILED 2026-12-22 from the project review, finding MAP1-3; map, medium]
+
+- The second fix built for it on branch `claude/review-small-b` was removed again. Lanes: OC-2 loops V20M's recording and gates each of two copies on its own body at its own time (Jool, Sun, Kerbin), FW-31 gates the clock; V20M is unchanged.
+- V20M's runs of 2026-08-27 had read this defect on every copy (`body=Jool sma=590325785`, 36 of 41 created on another orbit) and filed it as an instrument limit (TIMEJUMP-CANNOT-OBSERVE-LIVE-FRAME-OVERLAP-PROTOS-ON-LONG-PITCH-SUBJECTS, done v11).
+
+---
+
+## REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet a map line can be drawn off its orbit [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
 
 ## ~~REAIM-WINDOW-PICK-IGNORES-EARLY-LAUNCH~~: a looped flight to another planet that launches early reads the previous window until its nominal launch time [FOUND and FIXED 2026-12-22 by step P1 of `docs/dev/plans/plan-reaim-departure-restitch.md`; branch `claude/s3-p1-window-1797937154` (1.0.6); xUnit `ReaimWindowForCopyTests`; nothing visible today; re-aim, map, flight, low]
 
@@ -620,9 +625,9 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ## REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet a map line can be drawn off its orbit or for the previous window [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
 
-- MAP2-1: `ResolveLandingTurnedMapOrbitSegments` returns nothing for an orbit arrival, so a burn between two target orbits is anchored to the unturned ones. MAP2-2: the anchor slides a long leg on a tilted orbit. MAP2-3: two caches key a window by number only, so a loop turned off and on shows the old path.
+- MAP2-1: `ResolveLandingTurnedMapOrbitSegments` returns nothing for an orbit arrival, so a burn between two target orbits is anchored to the unturned ones. MAP2-2: the anchor slides a long leg on a tilted orbit. ~~MAP2-3: two caches key a window by number only, so a loop turned off and on shows the old path.~~ DONE 2026-12-22 (branch `claude/review-small-b`): the Director's chain key and the run arcs' key carry the window's plan digest (`GhostMapPresence.ResolveReaimWindowDigest`), for a turned later piece its transfer member's, in orbit and in landing loops; tests `ReaimWindowCacheKeyTests`.
 - Left from REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS: the 3D ghost of an orbit arrival stands still during the capture burn.
-- Proof: tests `MAP2-1`, `MAP2-2`, `MAP2-3`. Fix: return the turned list for every turned window and turn the leg before anchoring (one change); put the `ReaimWindowDigest` digest in both keys.
+- Proof: tests `MAP2-1`, `MAP2-2`. Fix: return the turned list for every turned window and turn the leg before anchoring (one change).
 
 ---
 
@@ -633,10 +638,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## LOOP-RESET-KEEPS-OLD-COLOURS: a looping ghost starts its next run with lit cabin lights and a charred heat shield [FILED 2026-12-22 from the project review, findings GPE2-1 and GPE2-2; ghosts, medium]
+## ~~LOOP-RESET-KEEPS-OLD-COLOURS: a looping ghost starts its next run with lit cabin lights and a charred heat shield~~ DONE 2026-12-22 (branch `claude/review-small-b`, a flight owed) [FILED 2026-12-22 from the project review, findings GPE2-1 and GPE2-2; ghosts, medium]
 
-- Cause: `ResetForLoopCycle` clears the state but writes no material. GPE2-2 (ReStock's scanner screen): `CollectGhostOwnedMaterials` misses deploy-driven colours, so the reentry build disconnects them.
-- Proof: tests `GPE2-1`, `GPE2-2` (apply one; they share a helper). Fix (S): call `ResetColorChangersToBuild` in the baseline reapply before the snapshot baselines and drop the seam's own call (`GhostSeamHandoverTests` pins the order); list those materials too.
+- GPE2-1: `ResetForLoopCycle` cleared the state but wrote no material. `ReapplySpawnTimeModuleBaselinesForLoopCycle` now calls `ResetColorChangersToBuild` before the snapshot baselines, which light a lamp that was on at the start again; the seam handover's own call is gone, it runs the same reset.
+- GPE2-2 (ReStock's scanner screen): `CollectGhostOwnedMaterials` lists the colours a deployable's clip drives, so the reentry build no longer disconnects them.
+- Tests: `LoopCycleColourResetTests`. Owed, a flight: one look at a looped capsule with cabin lights and a heat shield at the start of its second run.
 
 ---
 
