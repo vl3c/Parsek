@@ -466,11 +466,11 @@ namespace Parsek
         {
             if (!segment.isPredicted || string.IsNullOrEmpty(segment.bodyName))
                 return null;
+            if (IsGroundEndingPredictedTail(traj, segment))
+                return segment.bodyName;
             string fallBody = FindGroundEndingTailBody(traj);
             if (string.IsNullOrEmpty(fallBody))
                 return null;
-            if (string.Equals(fallBody, segment.bodyName, System.StringComparison.Ordinal))
-                return fallBody;
             var segments = traj.OrbitSegments;
             for (int i = 0; i < segments.Count; i++)
             {
