@@ -4,7 +4,7 @@ id = "MRW-18-rewatch-return-terrain-steam-mods"
 # MISSION REWATCH ON THE MODDED STEAM COPY: A SHIP THAT LEAVES KERBIN AND COMES BACK MEETS
 # KERBIN'S TERRAIN AT THE SOI ENTRY, NOT IN ONE LONG FRAME AT THE PARACHUTES.
 #
-# AUTHORED 2026-12-21, NEVER FLOWN (todo REWATCH-RETURN-TERRAIN-REBUILD, owner report on his
+# AUTHORED 2026-12-21, LIVE-PROVEN 2026-12-22 `2026-12-22_0248` PASS attempt 1 (todo REWATCH-RETURN-TERRAIN-REBUILD, owner report on his
 # Steam rewatch of "Duna 4 - CL Test 1": "got a short freeze after kerbin return parachute
 # deploy"). His log: Kerbin's terrain sphere, left from high up, stayed started, so the return
 # never ran stock's `PQS.UpdateQuadsInit` again; Parallax, which loads a body's scatters from that
@@ -25,18 +25,18 @@ id = "MRW-18-rewatch-return-terrain-steam-mods"
 #      from the parachutes down.
 #   4. op=stop restores the folder and careerCompare is clean.
 #
-# FIRST FLIGHT READS: whether 60 s reaches the height the terrain is built at (the owner's was
-# 9 km); lengthen the last WarpToUT if the ship is still higher. Control: the DLL before the fix
-# should log the throw and `PQS Kerbin: Restarted`.
+# FIRST FLIGHT READ: 60 s is enough, the ship was at 5,738 m at the end (the owner's freeze was
+# at 9 km); longest log gap of the return 0.27 s. Not flown: the control, a DLL before the fix on
+# this save, which should log the throw and `PQS Kerbin: Restarted`.
 #
 # Fast-lane checklist: one host, two jumps, 60 s at 1x (the stretch under test), retry none,
 # tier operator (local fixture, steam-mirror; flies only when the owner is not playing).
 # =====================================================================================
 tier = "operator"
-description = "NEVER FLOWN. Mission Rewatch on steam-mirror (Parallax) over the owner's Mun 9 flight (operator-local fixture mun9-c1): leaving Kerbin and the Mun resets each left body's terrain sphere, so the return starts Kerbin's at the SOI entry and nothing is rebuilt near the ground at the parachutes (no Parallax scatter throw, no 'PQS Kerbin: Restarted'); op=stop restores the folder and careerCompare is clean."
+description = "Mission Rewatch on steam-mirror (Parallax) over the owner's Mun 9 flight (operator-local fixture mun9-c1): leaving Kerbin and the Mun resets each left body's terrain sphere, so the return starts Kerbin's at the SOI entry and nothing is rebuilt near the ground at the parachutes (no Parallax scatter throw, no 'PQS Kerbin: Restarted'); op=stop restores the folder and careerCompare is clean."
 instanceProfile = "steam-mirror"
 tags = ["MRW-18", "rewatch", "far-watch", "mun", "kerbin", "career", "save-compare",
-        "warp-rails", "operator-local-fixture", "steam-mods", "performance", "pending-flight"]
+        "warp-rails", "operator-local-fixture", "steam-mods", "performance", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/local-saves/mun9-c1"
