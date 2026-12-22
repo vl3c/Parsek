@@ -436,16 +436,6 @@ namespace Parsek.MapRender
                     // geometry byte-matches the assembler (Phase-2 parity). The director's prior-intent
                     // gap-hold is shared (one priorIntentByPid map).
                     priorIntentByPid.TryGetValue(pid, out GhostRenderIntent prior);
-                    // A mission loop's overlap copy flies its own launch: it is sampled at the recorded
-                    // time its icon is driven at (its own loop shift), with no unit, so the clock is the
-                    // identity. The unit's shared clock answers for one launch only, and would seed every
-                    // copy with that launch's orbit.
-                    double sampleLiveUT = currentUT;
-                    GhostPlaybackLogic.LoopUnitSet sampleUnits = units;
-                    bool ownLaunchClock = units != null && units.IsMember(idx)
-                        && GhostMapPresence.TryGetOverlapInstanceSampleUT(pid, currentUT, out sampleLiveUT);
-                    if (ownLaunchClock)
-                        sampleUnits = null;
                     GhostSample sample;
                     GhostRenderIntent intent;
                     if (phaseChain != null)
@@ -543,9 +533,7 @@ namespace Parsek.MapRender
                             Seg = intent.Payload.Conic,
                             BodyName = intent.FrameBodyName
                         };
-                        // A copy on its own launch's time reads that shift, not the unit's shared clock.
-                        if (!ownLaunchClock && units != null
-                            && units.TryGetUnitForMember(idx, out GhostPlaybackLogic.LoopUnit seedUnit))
+                        if (units != null && units.TryGetUnitForMember(idx, out GhostPlaybackLogic.LoopUnit seedUnit))
                             seedLoopUnitByPid[pid] = seedUnit;
                         else
                             seedLoopUnitByPid.Remove(pid);

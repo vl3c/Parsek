@@ -181,10 +181,6 @@ namespace Parsek
 
             overlapCollapseRecordings++;
 
-            if (keepCycle != NoOverlapCycle)
-                ReseedOverlapInstancePastItsOrbit(
-                    recIdx, rec, keepCycle, currentUT, liveLaunchMatchedAnchorOfActiveMember);
-
             int destroyed = 0;
             for (int i = 0; i < toDestroy.Count; i++)
             {

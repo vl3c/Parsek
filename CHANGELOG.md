@@ -88,8 +88,8 @@ Not released yet.
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
 - **A big ship's ghost no longer vanishes as a load or staging finishes,** and its undocks show as
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
-- **On the map, each copy of a mission that loops before it is over flies its own orbit,** and
-  the map stays usable when a copy you focused ends. (MAP-COPIES-ON-NEWEST-ORBIT)
+- **The map stays usable when a ship of a looped mission you focused ends its flight** while newer
+  ones fly on. (MAP-COPY-BOOKKEEPING)
 - **A looping ghost starts each run with the lights it was recorded with and a clean heat shield.**
   (LOOP-RESET-KEEPS-OLD-COLOURS)
 - **A looping ghost's old crash no longer explodes when you leave time warp,** in flight and at the

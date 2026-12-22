@@ -1,28 +1,5 @@
 schema = 1
 id = "V20M-jool-kerbin-player-loop"
-# =====================================================================================
-# 2026-12-22 (todo MAP-COPIES-ON-NEWEST-ORBIT, branch `claude/review-small-b`): THIS LANE IS
-# THE PROOF THAT EACH COPY OF AN OVERLAPPING LOOP FLIES THE ORBIT OF ITS OWN LAUNCH TIME. Four
-# required tokens added, no step and no UT moved. NOT FLOWN WITH THEM YET.
-#   WHY HERE: twenty copies are in the air at every read (span 32.6 Ms, one launch every
-#   1.63 Ms) and the recording changes body twice, so at the first jump copy 1 is in its Kerbin
-#   arrival, copies 2-15 are round the Sun and 16-20 are at Jool.
-#   ON THE OLD CODE (before e9fabfac4) it is RED, and that is measured: sections 9 to 11 below
-#   record that every one of the FLIGHT-era `phase=body-orbit` reads was the Jool park
-#   (`body=Jool sma=590325785`), 36 of 41 of them on a copy CREATED on another orbit. The
-#   "instrument limitation" read there was the product defect: every copy was seeded with the
-#   orbit of the unit's ONE shared clock. `OverlapCopyMapTests.JoolReturnLoop_
-#   EachLaunchsCopyIsSeededOnItsOwnBody` replays the first jump over this fixture both ways.
-#   THE TOKENS: (1) the copy whose own shift is cycle 1's (R1 - span start = 34,236,907.6) reads
-#   Kerbin's arrival hyperbola; (2) another copy reads a Sun orbit; (3) at the cycle-2 bracket
-#   copy 21 crosses from its Sun orbit into Kerbin's sphere between the -60 and the +140 leg
-#   and its line moves with it; (4) the copy itself is put on that orbit (the reseed half: the
-#   only copy that crosses at any jump, computed from the committed segments).
-#   IF IT REDS ON THE FIX: copies now really sit on 20 different orbits, so read the anomaly
-#   sweep and `faithful-parity ... overTolerance=` first; both were silent while all twenty
-#   shared one orbit.
-#   FAST-LANE CHECKLIST: (1) reuse: no new flight, wall about 75 s; (2) to (9) unchanged.
-# =====================================================================================
 # 2026-10-07 (todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS, branch `scene-wait`): the
 # 1x waits this lane sized in inert seam steps (0.25 s each at the old poll; one frame
 # since PR #2017) are `WarpToUT maxRate=1` waits to explicit UTs, deterministic in
@@ -1586,12 +1563,6 @@ required  = [
   # Either keep branch reads the same premise: c68d32c45 (2026-11-30) moved this flight's
   # keep from the explicit-endpoint branch to the endpoint-aligned-segment branch.
   "ShouldPopulateTerminalOrbitFromLastSegment: preserved cached terminal orbit .*(?:explicit endpoint|endpoint-aligned segment) body=Kerbin",
-  # EACH COPY ON THE ORBIT OF ITS OWN LAUNCH TIME (header, 2026-12-22): cycle 1's copy at Kerbin
-  # while another is round the Sun, then cycle 21's copy crossing from the Sun to Kerbin.
-  "phase=body-orbit surface=ProtoOrbitLine [^\\r\\n]*body=Kerbin sma=-39227[0-9] [^\\r\\n]*loopShift=34236[89][0-9]{2}\\.[0-9] ",
-  "phase=body-orbit surface=ProtoOrbitLine [^\\r\\n]*body=Sun sma=40[0-9]{9} ",
-  "phase=body-orbit surface=ProtoOrbitLine [^\\r\\n]*body=Kerbin sma=-39227[0-9] [^\\r\\n]*from=\\[Sun\\|",
-  "Overlap copy moved to its next orbit rec=#0 [^\\r\\n]*cycle=21 [^\\r\\n]*source=Segment [^\\r\\n]*segment=\\[60366107\\.0,60392908\\.2\\]",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",
   # THE OPTIMIZER-COHESION PIN, PROMOTED AT THE ARMING PASS 2026-08-27 (the V14M/V19M

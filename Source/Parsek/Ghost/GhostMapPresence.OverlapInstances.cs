@@ -169,13 +169,6 @@ namespace Parsek
                     ref frameSpawnCount);
             }
 
-            for (int i = 0; i < existing.Count; i++)
-            {
-                if (existing[i] >= firstCycle && existing[i] <= lastCycle)
-                    ReseedOverlapInstancePastItsOrbit(
-                        recIdx, rec, existing[i], currentUT, liveLaunchMatchedAnchorOfActiveMember);
-            }
-
             int spawnBudget = GhostPlayback.MaxSpawnsPerFrame - frameSpawnCount;
             if (spawnBudget < 0) spawnBudget = 0;
 
@@ -790,95 +783,6 @@ namespace Parsek
                     recIdx, rec.VesselName ?? "(null)", cycle, pid, source, effUT, loopEpochShiftSeconds));
 
             return vessel;
-        }
-
-        /// <summary>
-        /// A copy is seeded on the orbit its launch is on when it is made, and nothing else reseeds it.
-        /// When its own launch has left that orbit's time span, this puts the copy on the orbit it is on
-        /// now, at the copy's own loop shift. Between two orbits, or on a stretch with none, the copy
-        /// keeps what it has and its icon stays hidden by the old span. Only a segment-seeded copy (one
-        /// with a registered shift and span) is touched.
-        /// </summary>
-        private static void ReseedOverlapInstancePastItsOrbit(
-            int recIdx, Recording rec, long cycle, double currentUT, bool liveLaunchMatchedAnchorOfActiveMember)
-        {
-            if (!overlapInstanceVessels.TryGetValue((recIdx, cycle), out Vessel vessel) || vessel == null
-                || vessel.orbitDriver == null)
-                return;
-            uint pid = vessel.persistentId;
-            if (!ghostOrbitEpochShift.TryGetValue(pid, out double shift)
-                || !ghostOrbitBounds.TryGetValue(pid, out var bounds)
-                || (currentUT >= bounds.startUT && currentUT <= bounds.endUT)
-                || !OverlapCopyMayHaveNextOrbit(rec, currentUT - shift, bounds.startUT - shift, bounds.endUT - shift))
-                return;
-
-            int cachedStateVectorIndex = -1;
-            TrackingStationGhostSource source = ResolveMapPresenceGhostSource(
-                rec,
-                false,
-                IsMaterializedForMapPresence(rec),
-                currentUT - shift,
-                true,
-                null, // no decision line of its own: the line below names the move
-                ref cachedStateVectorIndex,
-                out OrbitSegment segment,
-                out _,
-                out _,
-                recordingIndex: recIdx,
-                loopMemberInWindow: true,
-                liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember);
-            if ((source != TrackingStationGhostSource.Segment && source != TrackingStationGhostSource.EndpointTail)
-                || (segment.startUT + shift == bounds.startUT && segment.endUT + shift == bounds.endUT))
-                return;
-
-            // The propagate record belongs to the old orbit (the same drop TryRepointOverlapInstance does).
-            ghostIconDrivePropagation.Remove(pid);
-            ApplyOrbitToVessel(vessel, segment,
-                string.Format(ic, "overlap instance rec=#{0} cycle={1} (source={2}, next orbit)", recIdx, cycle, source),
-                shift, rec);
-            ParsekLog.VerboseRateLimited(Tag, "overlap-reseed-" + recIdx.ToString(ic),
-                string.Format(ic,
-                    "Overlap copy moved to its next orbit rec=#{0} \"{1}\" cycle={2} pid={3} source={4} " +
-                    "effUT={5:F1} loopShift={6:F1} segment=[{7:F1},{8:F1}]",
-                    recIdx, rec.VesselName ?? "(null)", cycle, pid, source, currentUT - shift, shift,
-                    segment.startUT, segment.endUT),
-                2.0);
-        }
-
-        /// <summary>
-        /// True when the source resolver could name an orbit other than the held one (recorded
-        /// <paramref name="heldStartUT"/> to <paramref name="heldEndUT"/>) at <paramref name="sampleUT"/>:
-        /// another recorded orbit covers it, or nothing recorded does, where the resolver may answer with
-        /// the endpoint's own orbit. A copy that landed, or flies a stretch recorded without an orbit, is
-        /// not asked for: the answer is no orbit on every frame, and the resolver formats its details.
-        /// Allocation-free for a recording with orbits of its own.
-        /// </summary>
-        internal static bool OverlapCopyMayHaveNextOrbit(
-            Recording rec, double sampleUT, double heldStartUT, double heldEndUT)
-        {
-            List<OrbitSegment> segments = rec.OrbitSegments;
-            if (segments == null || segments.Count == 0)
-                segments = ResolveMapPresenceChainSegments(rec, ResolveLiveChainTipSegments, out _, out _);
-            OrbitSegment? next = segments == null || segments.Count == 0
-                ? null
-                : TrajectoryMath.FindOrbitSegmentForMapDisplay(segments, sampleUT);
-            if (next.HasValue)
-                return Math.Abs(next.Value.startUT - heldStartUT) > 1e-3 || Math.Abs(next.Value.endUT - heldEndUT) > 1e-3;
-            return sampleUT >= rec.EndUT || !HasRecordedTrackCoverageAtUT(rec, sampleUT);
-        }
-
-        /// <summary>
-        /// The recorded UT the copy with <paramref name="pid"/> is at: the live UT less the shift of its
-        /// own launch. False for any other ghost, and for a copy with no registered shift (a state-vector
-        /// or terminal-orbit copy, which stock flies on the live clock).
-        /// </summary>
-        internal static bool TryGetOverlapInstanceSampleUT(uint pid, double currentUT, out double sampleUT)
-        {
-            sampleUT = currentUT;
-            if (!ghostOrbitEpochShift.TryGetValue(pid, out double shift) || !IsOverlapInstanceVesselPid(pid))
-                return false;
-            sampleUT = currentUT - shift;
-            return true;
         }
 
         /// <summary>

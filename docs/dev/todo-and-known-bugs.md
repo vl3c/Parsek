@@ -514,20 +514,16 @@ Small items, listed only here ("once" = read once, not checked again):
 ## ~~MAP-COPY-BOOKKEEPING: copies of an overlapping mission loop lose their label, can leak, and can break the map camera~~ DONE 2026-12-22 (branch `claude/review-small-b`, a flight owed) [FILED 2026-12-22 from the project review, findings MAP1-1, MAP1-2 and MAP1-5; map, medium]
 
 - MAP1-5: `RemoveOverlapInstance` calls `RetargetPlanetariumCameraOffDyingGhost` before `Die()`, as the single removal does (GHOST-MAP-SINGLE-REMOVAL-CAMERA-NRE, done v12, saw stock's map throw every frame without it).
-- MAP1-1: `HandleCommittedRecordingRemoving` destroys the removed row's copies first. MAP1-2: `ShiftIndexKeyedPresence` puts the shifted copies back into the pid index.
-- Tests: `OverlapCopyMapTests`. Owed, a flight: the map focused on an older copy until it ends (FW-31's looped mission).
+- MAP1-1: `HandleCommittedRecordingRemoving` destroys the removed row's copies first; the reindex only forgot them.
+- MAP1-2 (a shifted copy lost its recording) was fixed by PR #3427 (`ShiftIndexKeyedPresence`, OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP).
+- Tests: `OverlapCopyBookkeepingTests`. Owed, a flight: the map focused on an older copy until it ends (FW-31's looped mission).
 
 ---
 
-## ~~MAP-COPIES-ON-NEWEST-ORBIT: older copies of a looped mission are drawn on another copy's orbit~~ DONE 2026-12-22 (branch `claude/review-small-b`, a flight owed) [FILED 2026-12-22 from the project review, finding MAP1-3; map, medium]
+## ~~MAP-COPIES-ON-NEWEST-ORBIT: older copies of a looped mission are drawn on another copy's orbit~~ CLOSED 2026-12-22 as a duplicate of OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP, fixed by PR #3427 [FILED 2026-12-22 from the project review, finding MAP1-3; map, medium]
 
-- Cause, two halves. `ShadowRenderDriver.RunFrame` seeded every copy at the unit's shared clock, one launch's time, and `GhostOrbitIconDrivePatch` applied that orbit to each copy at the copy's own shift. And a copy was given its orbit once, at creation: when its launch left that orbit its span was over, so the icon hid for the rest of the launch.
-- Built: a copy is sampled at its own launch's time (`GhostMapPresence.TryGetOverlapInstanceSampleUT`, the live clock less its registered shift, no unit clock), and is put on its next orbit when its launch leaves the one it has (`ReseedOverlapInstancePastItsOrbit`). Skipping the seed for copies, the fix first filed here, would have left the second half and dropped the Director's traced-path stamp.
-- The boundary-overlap secondary of a launch hold is such a copy too and is now sampled at its own time.
-- Left as they were: a copy made from a state vector or a terminal orbit (no registered shift), and the copies of a recording's own Loop toggle, which the Director never seeded (they do get the next orbit).
-- Tests: `OverlapCopyMapTests`.
-- A copy that landed, or flies a stretch recorded without an orbit, is not asked for a next orbit every frame (`OverlapCopyMayHaveNextOrbit`).
-- Owed, a flight: V20M (the Jool to Kerbin loop, 20 copies over three bodies) now requires cycle 1's copy on its Kerbin arrival while another is round the Sun, and cycle 21's copy moving from the Sun to Kerbin. Its runs of 2026-08-27 read the defect on every copy (`body=Jool sma=590325785`, 36 of 41 created on another orbit) and filed it as an instrument limit (TIMEJUMP-CANNOT-OBSERVE-LIVE-FRAME-OVERLAP-PROTOS-ON-LONG-PITCH-SUBJECTS, done v11). V17M's launches no longer overlap.
+- The second fix built for it on branch `claude/review-small-b` was removed again. Lanes: OC-2 loops V20M's recording and gates each of two copies on its own body at its own time (Jool, Sun, Kerbin), FW-31 gates the clock; V20M is unchanged.
+- V20M's runs of 2026-08-27 had read this defect on every copy (`body=Jool sma=590325785`, 36 of 41 created on another orbit) and filed it as an instrument limit (TIMEJUMP-CANNOT-OBSERVE-LIVE-FRAME-OVERLAP-PROTOS-ON-LONG-PITCH-SUBJECTS, done v11).
 
 ---
 

@@ -170,7 +170,7 @@ namespace Parsek.Tests
                 idx, tm.RecordingId, tm.OrbitSegments, live, set, out window);
             var args = new object[]
             {
-                77u, tm, idx, unit.MemberStartUT(idx, tm.StartUT), unit.MemberEndUT(idx, tm.EndUT), live, set, null, null, null,
+                77u, tm, idx, unit.MemberStartUT(idx, tm.StartUT), unit.MemberEndUT(idx, tm.EndUT), live, set, null, false, null, null,
             };
             return typeof(ShadowRenderDriver).GetMethod("GetOrBuildChain", BindingFlags.Static | BindingFlags.NonPublic)
                 .Invoke(null, args);

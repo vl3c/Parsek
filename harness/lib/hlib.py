@@ -1383,7 +1383,9 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # same todo landed above it.
     # The two probe pointers moved 577 -> 584 and 2855 -> 2956 on 2026-12-22: the seam
     # census's per-ghost accounting and next-recording lookup landed above them.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:849"),
+    # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
+    # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
     ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2973"),
 )
 
