@@ -226,7 +226,7 @@ namespace Parsek.Tests
             Assert.Equal("none", Ask());
 
             // Start A dies in the visit. In start B a folder stands where a file has to go back.
-            var marker = new RewatchMarker { SaveFolder = "save", ProcessSessionId = "A", StartedUtcTicks = DateTime.UtcNow.Ticks };
+            var marker = new RewatchMarker { SaveFolder = "save", ProcessSessionId = "A", StartedUtcTicks = DateTime.UtcNow.AddSeconds(-1).Ticks };
             Assert.Null(RewatchReturnPoint.Prepare(save, point, marker, () => "persistent"));
             string blocked = Path.Combine(save, "persistent.sfs");
             File.Delete(blocked);
@@ -277,9 +277,11 @@ namespace Parsek.Tests
             string standing = Write(save, "Parsek/Race/own/standing.cfg", "seq = 7");
             string rival = Write(save, "Parsek/Race/players/p2/standing.cfg", "seq = 3");
 
+            // A file's time comes from the kernel's coarse clock, some ms behind UtcNow: a visit
+            // stamped at the same moment would read a file written after it as older and leave it alone.
             var marker = new RewatchMarker
             {
-                SaveFolder = "save", ProcessSessionId = "p", StartedUtcTicks = DateTime.UtcNow.Ticks,
+                SaveFolder = "save", ProcessSessionId = "p", StartedUtcTicks = DateTime.UtcNow.AddSeconds(-1).Ticks,
             };
             Assert.Null(RewatchReturnPoint.Prepare(save, point, marker, () => "persistent"));
             Assert.Contains(RewatchReturnPoint.ReadMarker(point).Files, f => f.Path == "Parsek/Race/own/standing.cfg");

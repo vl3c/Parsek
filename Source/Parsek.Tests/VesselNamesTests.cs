@@ -960,10 +960,29 @@ namespace Parsek.Tests
         [Fact]
         public void GhostProtoRename_IsInPlaceAndOnlyWhenTheNameMoved()
         {
-            Assert.Equal("Ghost: Relay", GhostMapPresence.BuildGhostProtoVesselName("Relay"));
+            Assert.Equal("Ghost: Relay", GhostMapPresence.ComposeGhostVesselName("Relay", null));
             Assert.Null(GhostMapPresence.ResolveGhostProtoRename("Ghost: Relay", "Relay"));
             Assert.Equal("Ghost: Relay-2", GhostMapPresence.ResolveGhostProtoRename("Ghost: Relay", "Relay-2"));
             Assert.Equal("Ghost: Unknown", GhostMapPresence.ResolveGhostProtoRename("Ghost: Relay", null));
+        }
+
+        [Fact]
+        public void GhostVesselName_WithoutAStyleIsTheGhostPrefixAndTheName()
+        {
+            Assert.Equal("Ghost: Kerbal X", GhostMapPresence.ComposeGhostVesselName("Kerbal X", null));
+            Assert.Equal("Ghost: ", GhostMapPresence.ComposeGhostVesselName("", null));
+            Assert.Equal("Ghost: Unknown", GhostMapPresence.ComposeGhostVesselName(null, null));
+        }
+
+        [Fact]
+        public void GhostVesselName_WithAStylePutsTheLabelPrefixAfterTheGhostPrefix()
+        {
+            var ana = new PlaybackTrajectoryStyle(UnityEngine.Color.red, "Ana - ");
+
+            Assert.Equal("Ghost: Ana - Kerbal X", GhostMapPresence.ComposeGhostVesselName("Kerbal X", ana));
+            Assert.Equal("Ghost: Ana - Unknown", GhostMapPresence.ComposeGhostVesselName(null, ana));
+            Assert.Equal("Ghost: Kerbal X", GhostMapPresence.ComposeGhostVesselName(
+                "Kerbal X", new PlaybackTrajectoryStyle(UnityEngine.Color.red, null)));
         }
 
         [Fact]
