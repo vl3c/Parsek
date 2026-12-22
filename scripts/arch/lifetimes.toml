@@ -1336,6 +1336,12 @@ reason = "the multiplayer race gate: one answer for the whole process, about whi
 current = "process: the race gate's decision; recomputed at every scene request and again after the load, cleared at every main menu return, never owned by a load"
 
 [[type]]
+name = "Parsek.RaceSites"
+reason = "Kerbin's objects outlive a save, so what a race changed on them does too"
+[type.fields]
+applied = "process: the sites that stand; reconciled with the entered game's race mark at every scene request, the main menu included"
+
+[[type]]
 name = "Parsek.RaceFreeze"
 reason = "the multiplayer race freeze: the rewatch's answer, the leftover return point's, and the freeze as last logged"
 [type.fields]

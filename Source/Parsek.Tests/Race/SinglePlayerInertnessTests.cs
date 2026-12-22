@@ -123,6 +123,19 @@ namespace Parsek.Tests.Race
                 }
             },
             {
+                "ParsekRaceBoot.HandleGameAnnounced", new Entry
+                {
+                    Ungated = "runs before the gate's decision, which needs it: keeps the mark and the mode of the game stock announces",
+                    Invoke = v =>
+                    {
+                        var game = new ConfigNode("GAME");
+                        if (v.Mark != null)
+                            game.AddNode(v.Mark);
+                        Assert.Equal(v.Mark?.ToString(), ParsekRaceBoot.ReadAnnouncedGame(game).RaceNode?.ToString());
+                    },
+                }
+            },
+            {
                 "ParsekRaceBoot.HandleLevelLoaded", new Entry
                 {
                     Ungated = "makes the gate's decision again after the load",

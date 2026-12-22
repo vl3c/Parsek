@@ -2789,6 +2789,16 @@
    },
    "sites": 7
   },
+  "RaceSites": {
+   "levels": {
+    "INFO": 2,
+    "WARN": 2
+   },
+   "modules": {
+    "RaceWorld": 4
+   },
+   "sites": 4
+  },
   "ReFlySession": {
    "levels": {
     "ERROR": 3,
@@ -4233,7 +4243,7 @@
  "totals": {
   "forwarders": 75,
   "nonLiteralSites": 235,
-  "sites": 12619,
-  "tags": 360
+  "sites": 12623,
+  "tags": 361
  }
 }

@@ -4927,6 +4927,39 @@ in FLIGHT and TRACKSTATION; lanes H44 and S1.6 (both passed on 2026-12-22), GC-4
 V23T. Plan note: P3-04 says the positioner calls `GhostMapPresence.FindBodyByName`; it has its own
 `FindBodyByName(List<CelestialBody>, string)`, and the forwarder stays for the presence partials.
 
+## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, branch `mp/r2-01-site-table`; multiplayer R2-01, design 7.3; decision and log line only, nothing on Kerbin moves until R2-03 and R2-04; open for the two items at the end]
+
+What: at every scene request `ParsekRaceBoot` compares the sites that stand with the ones the game
+being entered wants and logs `[RaceSites] Reconcile: scene=.. applied=.. wanted=.. action=..`
+(nothing while Kerbin is stock and stays so). `RaceCore/SiteTable.cs` holds the four rows of
+`kerbin-equator-1`, `RaceCore/RaceSitesPlan.cs` the pure decision, `RaceWorld/RaceSites.cs` the state,
+which outlives every save. `executed=False` on a line says the action was only recorded.
+
+Decided in it:
+
+- **The game announced in the same frame.** A Space Center save quickloaded in game (F9, the load
+  dialog) and a revert to the editor ask for the scene while `HighLogic.CurrentGame` is still the old
+  game (decompiled `QuickSaveLoad`, `KSCPauseMenu`, `FlightDriver.RevertToPrelaunch`). Both fire
+  `onGameStatePostLoad` with the new one in the same call, so the race gate reads that first. It
+  matters for a save file copied by hand from another save's folder: a single-player game loaded that
+  way would have been built at the race's site.
+- **The folder is read at the request, never at the announcement.** Every Resume from the main menu
+  fires `onGameStatePostLoad` while `HighLogic.SaveFolder` still names the previous save (decompiled
+  `MainMenu.OnLoadDialogPipelineFinished`), and whether Parsek is off in a save goes by its folder. So
+  only the race mark and the game mode are kept from the announcement.
+- **A net.** After each load a Warn `Loaded game wants other sites` says that a scene was built for the
+  wrong game; the next scene change puts it right. One way in is known: a Space Center save copied by
+  hand from another save's folder and loaded in flight. When Parsek drops an unchanged recording on the
+  way out (`SceneExitInterceptor.SafeWritePersistent`), it writes the flight's own game over the
+  `persistent.sfs` stock has just written, so the flight's game is the one that loads.
+- **A refusal changes nothing.** An unknown site table logs `action=Refuse`; turning the load back is
+  R2-02's.
+
+Open: the coordinates of sites 1 to 3 are the survey's spots that spikes S4b and S5 flew, until S1b
+picks the final ones; the runway's east end and half width are estimates until S4a's footprint dump is
+read into the table. Owed on the PC: `RaceMode` (RACE-9), and one look at the log of a race save and of a
+single-player save.
+
 ## MP-SNAPSHOT-UNPACK-LIMIT: a snapshot file cannot unpack to more than its header says [DONE 2026-12-22, multiplayer R3E-30, branch `mp/r3e-30-unpack-limit`; no player-visible change]
 
 `SnapshotSidecarCodec` checked a `.craft` sidecar's length only after the whole stream was in
