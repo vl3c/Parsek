@@ -17,6 +17,7 @@ import hlib  # noqa: E402
 import mutlib  # noqa: E402
 import saveparse  # noqa: E402
 from test_saveparse import B9_MERGED_SFS  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 
 def _p(msg, level="INFO", tag="Test"):
@@ -231,11 +232,9 @@ class NumericClassificationTests(unittest.TestCase):
 
     def _committed_free_labels(self):
         import glob
-        import tomllib
         labels = set()
         for path in glob.glob(os.path.join(os.path.dirname(_HERE), "scenarios", "*.toml")):
-            with open(path, "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(path)
             lc = (spec.get("expectations") or {}).get("logContracts") or {}
             for pat in lc.get("required", []) or []:
                 labels.update(m.group(1) for m in self.FREE_FIELD_RE.finditer(str(pat)))

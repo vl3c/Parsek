@@ -2259,7 +2259,7 @@ namespace Parsek.Tests
                 if (rel.StartsWith("InGameTests/", StringComparison.Ordinal) || rel == "Rewind/MergeJournalOrchestrator.cs"
                     || rel == "Rewind/MergeDialog.Commit.cs")
                     continue;
-                string text = System.IO.File.ReadAllText(path);
+                string text = SourceTextCache.ReadAllText(path);
                 Assert.True(text.IndexOf("MergeJournalOrchestrator.RunMerge(", StringComparison.Ordinal) < 0, rel + " runs the journal merge");
                 Assert.True(text.IndexOf("TryCommitReFlySupersede(", StringComparison.Ordinal) < 0, rel + " commits a supersede");
             }

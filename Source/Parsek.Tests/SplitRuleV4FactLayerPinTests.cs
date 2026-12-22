@@ -35,12 +35,13 @@ namespace Parsek.Tests
 
         private static IEnumerable<string> LoadEachFixture()
         {
-            foreach (string fixture in MissionProfileFixtureTests.FixturesWithTrees())
-            {
-                string dir = Path.Combine(MissionProfileFixtureTests.FixtureRoot(), fixture);
-                if (!SplitRuleV4Phase0Tests.Load(dir, 0)) continue;
-                yield return fixture;
-            }
+            using (new EncounterMemo())
+                foreach (string fixture in MissionProfileFixtureTests.FixturesWithTrees())
+                {
+                    string dir = Path.Combine(MissionProfileFixtureTests.FixtureRoot(), fixture);
+                    if (!SplitRuleV4Phase0Tests.Load(dir, 0)) continue;
+                    yield return fixture;
+                }
         }
 
         // ------------------------------------------------------------------ the fixed tier set

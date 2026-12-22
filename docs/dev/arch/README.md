@@ -17,6 +17,7 @@ Everything lives in `scripts/arch/`:
 | `test_archview.py` | Unit tests plus a smoke test over the real `Source/Parsek` tree. |
 | `layers.py`, `layer_pins.toml`, `test_semantic_layers.py` | The declared layers: the backward / lateral split, the per-pair ratchet and its machine-written pins, the forbidden-edge gates (see "Declared layers"). |
 | `logtags.py`, `log_tags.json`, `test_iltags.py` | The ParsekLog subsystem tags read from the compiled IL, with the modules that write each one; the committed map the harness lane health reads (see "Log tags"). |
+| `jobcache.py`, `test_jobcache.py` | The content-keyed cache of parsed results that CI's IL suite and metrics row share within one job (`docs/dev/ci.md`). |
 
 The generated views are written to `docs/dev/arch/` and are gitignored (they
 go stale on every commit that touches `Source/`; regenerate before reading):
@@ -350,7 +351,7 @@ type whose source file maps to a non-tooling module.
   instructions a test method calls directly (a call on an interface or
   virtual member credits its implementations), and the methods with 30 or
   more decisions (folded) no test calls. Not coverage. It needs the test DLL's
-  facts, which CI does not parse (about a minute: 19 s `ikdasm`, 31 s parse).
+  facts (under a minute to build), which CI parses for the metrics row only.
   Per production method it also counts the distinct methods of the test
   assembly that call it directly (`testCallers`; a test method calling it
   twice is one, and a call on a slot counts for the slot and each
@@ -1143,8 +1144,11 @@ later. It gates nothing: no check reads it, and no row can fail a PR.
   units, fix units and units by kind, plus fix units per module for 90 days
   and 18 months; null when the history was not measured, the kinds null when
   only they were not). Nothing is measured by new logic: the
-  row is those tools' own output, built in one process so `Parsek.dll` is
-  disassembled and parsed once. Without a DLL the `semantic` and `facts`
+  row is those tools' own output. The model, graph and facts of `Parsek.dll`
+  come from the job cache when the IL suite left them there
+  (`jobcache.py`, `PARSEK_ARCH_CACHE`, keyed on the content of the DLL, the
+  sources and the tools; unset means build them), and the test DLL's facts
+  are read in a second process at the same time. Without a DLL the `semantic` and `facts`
   halves are null; without the test DLL `facts.testReach` is.
 - **How it gets there.** Rows exist for pushes to `main` only. On such a
   push CI's `tests` job builds the row (with test reach) after the
@@ -1797,7 +1801,8 @@ moves it.
 A shallow clone (`git rev-parse --is-shallow-repository`), a missing git, or
 a failed read gives "not measured" with the reason, in `history.json`, the
 Atlas, `--check` and the metrics row (`history: null`), never a table of
-zeros. CI checks out with `fetch-depth: 0`.
+zeros. In CI the arch map job and the main-push IL job, which builds the row,
+check out with full history; a pull request's IL job is depth 1.
 
 ### Known limits
 

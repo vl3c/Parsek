@@ -3693,6 +3693,12 @@ python -m unittest discover -s provision -q
 python -m unittest discover -s missions/lib -q
 ```
 
+A `lib` test that reads a committed spec reads it through `lib/_fixture_corpus.py`
+(`load_toml`, `scenario_names`): the file is parsed once per test process and every
+caller gets its own copy. A module that drives `run.py` or a tool over the whole spec
+set shares the same cache with `share_toml(run)` in its `setUpModule`. A loop over a
+discovered set asserts that the set is not empty.
+
 Stdlib only (no pytest, no third-party deps) on the BASE interpreter: the
 mission shells lazy-import krpc inside their connect function, so all three
 discovery roots run with no venv. The `lib` root is the one that reads OUTSIDE

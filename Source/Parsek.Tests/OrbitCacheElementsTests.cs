@@ -191,7 +191,7 @@ namespace Parsek.Tests
         {
             string path = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", file));
-            string text = StripLineComments(File.ReadAllText(path));
+            string text = StripLineComments(SourceTextCache.ReadAllText(path));
             MatchCollection calls = Regex.Matches(text, @"Positioner\.TryResolvePlaybackWorldPosition\(([^;]*)\)");
             Assert.Equal(expectedCalls, calls.Count);
             foreach (Match call in calls)
