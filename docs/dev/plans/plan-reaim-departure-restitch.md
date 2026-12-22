@@ -1,0 +1,277 @@
+# Plan: the departure restitch of looped interplanetary missions (track S, step S3)
+
+Status 2026-12-22: DESIGN, with the solve measured headless and committed as uncalled maths
+(`Source/Parsek/Reaim/OrbitDepartureTurn.cs`, `OrbitDepartureTurnFixtureTests`). Nothing in playback
+uses it. One owner question is open (section 5). Todo REAIM-SOI-EDGE-DEPARTURE-JUMP, weakness W1 of
+`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`. Nothing here was flown.
+
+## 1. The fault and the answer
+
+Each loop window solves a new Sun leg from the launch planet's CENTRE at departure D_k, and replays
+the recorded escape as it was flown (`ReaimSegmentAssembler.ReplaceHeliocentricLeg`,
+`ReaimSegmentAssembler.cs:371`, copies launch-body segments through). So at the launch planet's SOI
+edge the ghost and its line jump by the recorded exit radius, 1.00 SOI (84,159 km at Kerbin) in every
+window measured, and the escape leaves 2 to 179 degrees off the direction the new leg needs.
+
+The candidate idea holds up. Per window:
+
+1. Turn the launch-side orbits about the planet's spin axis by psiD, the angle that lines the
+   recorded exit velocity's bearing up with the window's departure v-infinity.
+2. Start the Sun leg at the turned SOI exit point, not at the centre.
+3. Launch earlier by `(-psiD / 360 * day) mod day` (on top of today's advance), so the planet stands
+   psiD further round when the recorded ascent replays, and wait that time out at the SOI edge.
+
+Two parts of the idea needed correcting. The turn is only about the spin axis, so the up-down part of
+the direction stays (section 5). And the move must be repaid at the SOI edge, not kept: the departure
+instant is the window's key in the resolver, the cadence and the route clock (section 3).
+
+## 2. Measurements
+
+`OrbitDepartureTurnFixtureTests`, windows 0 to 20 of each fixture's real loop unit, two-body stock
+planets, the product's Lambert solver. duna-direct-landing and duna-ike give duna-direct's numbers,
+eve-gilly gives eve-orbit's.
+
+"Bend" is the angle between the escape's direction at the SOI edge and the Sun leg's.
+
+| Fixture | Jump today | Bend today | Jump after | Bend after | Launch moved earlier by | Bend <= 30 | Declined |
+|---|---|---|---|---|---|---|---|
+| duna-direct | 1.000 SOI | 18 to 179 (median 113) | 0 | 0.0 to 0.8 | 0.3 to 5.6 h | 21 | 0 |
+| duna-one | 1.004 | 2 to 171 (69) | 0 | 0.2 to 6.2 (1.3) | 0.2 to 6.0 h | 21 | 0 |
+| eve-orbit | 1.000 | 65 to 114 (86) | 0 | 11 to 66 (63) | 0.5 to 6.0 h | 3 | 0 |
+| eve3-landing-stock | 1.000 | 27 to 156 (85) | 0 | 0.6 to 32 (22) | 0.0 to 5.2 h | 19 | 0 |
+| moho-orbit | 1.000 | 26 to 166 (104) | 0 | 1 to 47 (33) | 0.3 to 5.8 h | 10 | 0 |
+| eeloo-orbit | 1.000 | 16 to 169 (74) | 0 | 2 to 67 (20) | 0.0 to 5.9 h | 14 | 0 |
+| jool-orbit | 1.000 | 23 to 176 (95) | 0 | 1 to 41 (7) | 0.4 to 5.1 h | 16 | 0 |
+| dres-orbit | 1.000 | 55 to 167 (93) | 0 | 1 to 76 (55) | 0.0 to 5.2 h | 6 | 1 |
+
+167 of 168 windows close the jump (asserted under 1 m through `RotateLanForParkRephase`, at both ends
+where the arrival turns too; the arrival is turned here whenever its own solve allows, also for units
+whose arrival is not eligible in the product, such as duna-one and eve3). The one decline is Dres window 18, `departure-vinf-latitude` (87 degrees:
+the direction has no usable bearing). No window hits the solver, outbound, inside-the-SOI or
+endpoint gate; the closest the leg comes back is 1.029 exit radii (eve3).
+
+Bend per window, today -> after, degrees:
+
+| Window | duna-direct | duna-one | eve-orbit | eve3-landing | moho | eeloo | jool | dres |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 81 -> 1 | 26 -> 1 | 108 -> 65 | 129 -> 11 | 104 -> 38 | 169 -> 10 | 90 -> 9 | 119 -> 39 |
+| 1 | 135 -> 1 | 63 -> 0 | 78 -> 51 | 78 -> 7 | 166 -> 7 | 69 -> 16 | 176 -> 4 | 103 -> 73 |
+| 2 | 179 -> 0 | 117 -> 2 | 65 -> 65 | 69 -> 24 | 40 -> 35 | 67 -> 67 | 63 -> 32 | 137 -> 30 |
+| 3 | 144 -> 0 | 171 -> 2 | 72 -> 51 | 141 -> 28 | 95 -> 44 | 130 -> 24 | 50 -> 6 | 63 -> 52 |
+| 4 | 113 -> 1 | 105 -> 2 | 106 -> 65 | 27 -> 28 | 142 -> 38 | 88 -> 11 | 134 -> 18 | 154 -> 21 |
+| 5 | 76 -> 1 | 54 -> 1 | 112 -> 66 | 137 -> 14 | 55 -> 35 | 56 -> 56 | 116 -> 1 | 55 -> 26 |
+| 6 | 18 -> 0 | 17 -> 6 | 86 -> 20 | 68 -> 5 | 83 -> 20 | 85 -> 40 | 36 -> 40 | 167 -> 12 |
+| 7 | 53 -> 1 | 12 -> 1 | 67 -> 65 | 77 -> 23 | 135 -> 44 | 109 -> 6 | 97 -> 4 | 80 -> 70 |
+| 8 | 113 -> 1 | 45 -> 1 | 70 -> 60 | 134 -> 29 | 74 -> 33 | 47 -> 41 | 169 -> 4 | 155 -> 1 |
+| 9 | 161 -> 0 | 91 -> 0 | 102 -> 62 | 30 -> 30 | 68 -> 12 | 52 -> 39 | 56 -> 37 | 87 -> 76 |
+| 10 | 160 -> 0 | 155 -> 2 | 113 -> 66 | 145 -> 16 | 129 -> 47 | 133 -> 2 | 58 -> 7 | 131 -> 14 |
+| 11 | 129 -> 0 | 132 -> 3 | 98 -> 36 | 58 -> 2 | 95 -> 29 | 47 -> 29 | 141 -> 19 | 76 -> 55 |
+| 12 | 96 -> 1 | 75 -> 2 | 69 -> 64 | 85 -> 22 | 53 -> 19 | 16 -> 11 | 106 -> 4 | 106 -> 33 |
+| 13 | 48 -> 0 | 32 -> 1 | 68 -> 63 | 126 -> 29 | 126 -> 47 | 160 -> 3 | 34 -> 36 | 74 -> 75 |
+| 14 | 21 -> 0 | 2 -> 1 | 99 -> 22 | 36 -> 31 | 117 -> 20 | 58 -> 20 | 104 -> 14 | 86 -> 55 |
+| 15 | 89 -> 1 | 28 -> 1 | 114 -> 66 | 152 -> 19 | 38 -> 22 | 64 -> 65 | 160 -> 5 | 80 -> 71 |
+| 16 | 142 -> 1 | 69 -> 0 | 103 -> 56 | 48 -> 1 | 124 -> 38 | 161 -> 13 | 51 -> 41 | 82 -> 74 |
+| 17 | 176 -> 0 | 125 -> 0 | 72 -> 61 | 94 -> 20 | 139 -> 1 | 74 -> 14 | 65 -> 2 | 92 -> 59 |
+| 18 | 143 -> 0 | 162 -> 3 | 66 -> 64 | 118 -> 29 | 26 -> 23 | 64 -> 65 | 148 -> 19 | declined |
+| 19 | 114 -> 1 | 98 -> 3 | 84 -> 11 | 42 -> 32 | 114 -> 38 | 117 -> 29 | 95 -> 5 | 106 -> 48 |
+| 20 | 74 -> 1 | 50 -> 1 | 112 -> 66 | 156 -> 21 | 145 -> 26 | 94 -> 9 | 23 -> 4 | 120 -> 64 |
+
+What is left after the turn is the up-down part of the direction. It is large where the solved leg is
+tilted steeply out of the planets' plane, which happens when the transfer spans close to 180 degrees
+(weakness W7, step S8). S8 shrinks these numbers without a change here. The bend comes out larger
+than today's in 7 windows, by 4.6 degrees in jool window 6 and under 1.6 in the others, without the jump.
+
+A second leftover: the recorded escape keeps its speed (862 m/s at the edge in duna-direct, where
+window 0 needs 1,287), so the ghost changes speed at the edge. It does so today too.
+
+## 3. The clock
+
+What the launch-side clock is made of today:
+
+- Re-aim units never use the phase lock of `MissionPeriodicity`: the builder sets
+  `relaunchSchedule = null` (`MissionLoopUnitBuilder.cs:1657`). It plays no part here.
+- Loiter cuts take out whole parking revolutions and move the anchor later by the amount cut before
+  departure (`:1696`). A turned parking orbit still closes on itself, so they stay as they are.
+- `PadAlignLaunch` (`ReaimWindowPlanner.cs:198`) snaps anchor, departure and cadence together to whole
+  launch-planet days, only when cadence equals the synodic period (`:230`). The advance is then 0.
+- The launch hold is on only when the pad snap declined (`MissionLoopUnitBuilder.cs:1778`). Instance N
+  launches `delta_N` earlier and stands still at the recorded SOI exit for the same time
+  (`ComputeSpanLoopFrame`, `GhostPlaybackLogic.SpanClock.cs:1593`, repay at `:1719`), so everything
+  from the SOI exit on is on the unshifted schedule. eve-orbit, eeloo, jool and dres run it now.
+
+The options:
+
+| Option | Verdict |
+|---|---|
+| Launch earlier, repay at the SOI edge | RECOMMENDED. `delta'_N = (delta_N - psiD_N / 360 * day) mod day`, in [0, day). The machinery exists, flies in today's builds and is read by every clock. D_k, the arrival, every arrival hold and every delivery stay where they are. Cost: the ghost stands at the SOI edge up to one day (5.99 h at Kerbin, half that on average), as launch-hold loops do now. |
+| Hold on the pad | Not a different answer. A later launch pushes D_k, or eats the parking time and breaks the parking orbit's phase. "Later by x" is "earlier by a day minus x". |
+| Wait in the parking orbit | Rejected as the absorber. Only whole revolutions keep the orbit continuous: about 30 minutes each, 30 degrees of Kerbin's turn. Any wait between ascent and escape also puts the body-fixed escape burn over the wrong ground. |
+| Launch earlier and leave earlier (no repay) | Looks cleanest and is feasible (six hours move Kerbin 0.25 degrees round the Sun), but D_k stops being `DepartureUTForWindow(k)`, the arrival moves with it, and the resolver window, arrival hold and route clock would each need the same shift. Keep as a later refinement if the wait at the SOI edge bothers anyone. |
+
+Why the clock alone carries the ascent: with the planet psiD further round, everything near the
+planet is the recorded picture turned rigidly by psiD. Data stored as latitude and longitude (ascent,
+burns, falling stages) needs no turn. Only inertial orbits (orbit segments, checkpoints, predicted
+tails) need LAN + psiD. This is the rule the landing turn already uses at the target.
+
+One answer for every reader:
+
+- psiD joins psiA in the window's cached entry (`TryGetOrBuildEntry`, `ReaimPlaybackResolver.cs:485`).
+- `GhostPlaybackLogic.ArrivalTurnSource` (`GhostPlaybackLogic.ArrivalTurn.cs:33`) also answers the
+  launch turn for a window. It already rides the loop unit into every clock call: flight
+  (`GhostPlaybackEngine.LoopUnits.cs:194`), map, Tracking Station, KSC (`ParsekKSC.cs:1288`), the
+  watch, the Missions countdown (`MissionsWindowUI.Periodicity.cs:412`), the render manifest and the
+  route clock (`RouteLoopClock.cs:366`). Rename it `WindowTurnSource`. Its arrival answer must stay 0
+  for an orbit arrival, whose clock does not wait (`ApplyArrivalTurnToHold`, `:190`).
+- The turn is applied in one place, `ComputePerLoopLaunchAdvanceSeconds` (`SpanClock.cs:1235`), which
+  the capped, overlap and first-instance advances all build on.
+
+Four traps, each a build requirement:
+
+1. The resolver picks the window from the live time WITHOUT the launch advance
+   (`TryResolveWindowEntry`, `ReaimPlaybackResolver.cs:469`). While copy N+1 is already launching, it
+   answers window N, and before the anchor it answers none. Harmless now because launch-side segments
+   are the same in every window; wrong as soon as they are turned per window. Readers must ask by the
+   cycle of the copy being drawn, the early second ghost included. This has to land first.
+2. Pad-snapped units (duna, moho, eve3) need the hold switched on. Their raw advance must be exactly
+   0 there, not `Off_N mod day`, whose rounding can read as nearly a whole day. A declined window then
+   keeps its clock bit for bit.
+3. `LaunchHoldEngaged` is also read as "this loop's cycles are not uniform": such units get no
+   separate falling copies past the span (`GhostPlaybackLogic.LoopFalls.cs:104`,
+   `GhostPlaybackEngine.LoopFalls.cs:412`, `ParsekKSC.cs:1572`). Switching the hold on must not change
+   those: a unit with a fall past its span declines the launch turn (`fall-past-span`) at first.
+4. The first copy may not launch while the real first flight is still going
+   (`ComputeFirstInstanceLaunchAdvanceSeconds`, `:1378`), which can shorten its advance. A shortened
+   advance with a full turn would put the ascent off the orbit, so when `phaseAnchorUT - spanEndUT`
+   is under one day, window 0 declines (`no-room-before-first`). No fixture that turns is close: the
+   least is moho with 434,542 s.
+
+The landing room reserve stays as it is and must not be given the launch day for these units: that
+would change the cadence of existing missions and move route cursors. When the cadence has no slack
+the existing early second ghost covers the early launch.
+
+## 4. Both ends in one solve
+
+`OrbitDepartureTurn.Solve`: the centre solution gives the first psiD and psiA; three passes each build
+`r1 = launch + R(psiD) rExit` and `r2 = target + R(psiA) rEntry` from the previous pass and solve
+once, reading both angles back. The leg is drawn with the angles that built its ends, so both gaps are
+0 by construction. A fourth pass would move psiD by under 0.04 degrees in every turned window. Time of
+flight, departure and arrival instants do not change.
+
+psiA differs from today's arrival-only answer by at most 1.6 degrees (dres; 1.4 eve-orbit, 1.2 moho,
+under 1 elsewhere). A landing's extra wait follows it through the same source object.
+
+Order of answers for a window:
+
+1. Launch turn eligible and solved: both ends (the arrival only if it is eligible and solves today).
+2. Launch turn declined: exactly today's solve and clock, bit for bit, one logged reason.
+3. Arrival not turned today (`vinf-latitude`, a station, a moon mission, a re-pinned plane): the
+   launch side still turns and the leg ends at the target's centre as now. A re-pinned window has its
+   plane re-pinned again through r1; its end lands 0.21 to 0.49 SOI off centre in duna-one, and a gate
+   (`departure-endpoint`) requires it to stay in the SOI.
+4. A window that takes another time-of-flight candidate declines both ends (`tof-candidate`), as the
+   arrival does now. None of the 231 windows measured does.
+
+## 5. The leftover bend (owner question)
+
+A turn about the spin axis cannot tilt the escape up or down. The options are to turn every window, or
+only those whose bend ends up small.
+
+- A (recommended, what the committed maths does): turn whenever the direction has a usable bearing
+  (under 80 degrees of latitude) and the leg really leaves outward. The jump goes in 167 of 168
+  windows, and the bend left is smaller than today's in 160 of them, at most 4.6 degrees larger in 7.
+- B: turn only when the bend left is 30 degrees or less, otherwise today's look. 110 of 168 windows
+  turn; at Eve from a flat parking orbit only 3 of 21 do, and the rest keep the jump and a larger bend.
+
+Tilting the parking orbit as well is not an option: the ascent would no longer start at the pad.
+
+## 6. Which missions turn
+
+Decided once per loop unit, from stored data, reason logged once. Reasons already used by the arrival
+keep their names.
+
+| Case | Decision | Why |
+|---|---|---|
+| Direct or parked departure from a planet, burns inside the escape included | turned | orbits by LAN, burn points by the clock |
+| Inclined parking orbit | turned | a turn about the pole keeps the inclination and moves the exit point and direction together; what does not fit is the bend of section 5 |
+| Direct ascent, no parking orbit | turned if a launch-body orbit reaches the SOI exit (within 1 s) | the solve needs only the exit state; without such an orbit `exit-state` |
+| Earlier recordings of the ship (ascent, circularization, orbit rows) | turned with it | duna-one and eve3 store the launch as 2 to 3 recordings; the mirror of the later-piece turn (`OrbitArrivalTurn.Pieces.cs`). A piece that cannot turn declines the unit, `piece-not-turnable` |
+| Stages dropped near the launch planet | turned with the ship | the landing-rider rule (`ResolveLandingTurnRiderBody`), launch body instead of target. Every fixture read has them. Debris on a loop anchor or a live Relative anchor declines, `debris-not-turnable` |
+| Another controlled vessel of the mission with orbits at the launch planet | turned, its orbits after the ship's exit too (duna-one's probe stays at Kerbin, orbits only) | an orbit does not care where the planet stands. Ground or air data there after the exit declines, `launch-data-after-exit`: the advance is repaid by then and that data would sit psiD off the orbit |
+| Dock, undock or station at the launch planet; a supply route loading there | declined, `launch-station` | the live station is where it is. Cargo and delivery are untouched. A route that loads on the pad turns like any mission |
+| Pass by a moon of the launch planet before leaving | declined, `launch-moon` | the moon would not be there after a turn |
+| Mission leaving a solar park | declined, `solar-park` | that path already meets the live launch planet (duna-park) |
+| Launch from a moon | not re-aimed at all today | refused by the single-hop guard (`ReaimClassifier.cs:203`); belongs to S5 |
+| Moon-to-moon loops | declined, `not-heliocentric` | owner ruling: no per-leg solve inside moon systems |
+| Launch planet that does not turn, or whose day is over 100,000 s | declined, `launch-day` | Moho's day is 1.21 million s: up to 14 days standing at the SOI edge. Kerbin, Duna and Eve pass |
+| Live loop anchor, Drop alignment | `loop-anchor` declines; Drop alignment turns | Drop concerns the target's rotation, not the launch |
+
+Per window: `exit-state`, `departure-vinf-latitude`, `departure-solver`, `not-outbound`,
+`inside-exit-radius`, `departure-endpoint`, `tof-candidate`, `no-room-before-first`.
+
+## 7. What the player sees
+
+For every turned window: the ship lifts off from its own pad and flies its own ascent, parks, and
+burns toward the planet it is going to this time. At the edge of the launch planet's space it waits
+(up to a Kerbin day, seconds under warp) and goes on from the same spot. The launch comes up to a day
+earlier than the countdown shows today; the countdown shows the new time. The arrival is where and
+when it is today.
+
+| Mission | First window | Tenth window (number 9) |
+|---|---|---|
+| Kerbin to Duna | today: 84,000 km jump, escape 81 degrees off. After: no jump, 1 degree | 161 degrees off -> under 1 |
+| Kerbin to Eve, tilted Eve 3 flight | 129 degrees off -> no jump, a bend of 11 | 30 -> 30: no jump, the same bend |
+| Kerbin to Eve, flat orbit | 108 degrees off -> no jump, a bend of 65, all of it up or down | 102 -> 62 |
+| Kerbin to Moho | 104 -> no jump, a bend of 38 | 68 -> 12 |
+| Kerbin to Eeloo | 169 -> no jump, a bend of 10 | 52 -> 39 |
+
+Rules in plain words:
+
+- A looped ship never jumps when it leaves its planet, or that window looks exactly as it does now.
+- It always starts from the pad it was launched from.
+- Arrival times, landings and deliveries do not move.
+- A mission that starts by docking at a station near the launch planet, or that swings past the Mun
+  on the way out, looks as it does now.
+
+## 8. Build steps
+
+Each is one PR, playback unchanged until P5.
+
+| PR | Work | Tests |
+|---|---|---|
+| P1 | The resolver answers by the drawn copy's cycle: `ResolveForFrame`, `TryResolveWindowSegments` and the piece twins take the cycle, called from `ParsekFlightPlaybackHost.cs:2601` and `:2642` and `GhostMapPresence.OrbitLines.cs:79` to `:175`; the early second ghost asks for its own cycle | primary and secondary in the borrow window get windows N and N+1; before the anchor, window 0; every other frame reads the same entry as before |
+| P2 | The unit decision (section 6) and its log line; plan fields in the window digest; no solve yet | one cell per row of section 6, a census over the fixtures |
+| P3 | The source answers both turns; the advance formula in `ComputePerLoopLaunchAdvanceSeconds`; raw advance exactly 0 on pad-snapped units; the four traps of section 3. No unit carries a nonzero turn yet | every reader gives the same launch time for a fake turn (extend `ArrivalTurnSourceWiringTests`, `RouteLoopClockHoldArgWiringTests`); zero turn is bit-identical on all fixtures |
+| P4 | Earlier pieces and dropped stages of the launch side, behind a switch that is off; the map line's anchor for turned launch orbits (the launch twin of `ResolveLandingTurnedMapOrbitSegments`, `GhostMapPresence.OrbitLines.cs:122`) and the flight ghost's recorded launch sections (twin of `TryFindLandingTurnSection`, because a window's own `TrackSections` are empty) | turned conic meets the body-fixed samples at the moved clock, per fixture hand-off |
+| P5 | Switch on: `BuildWindowSegments` calls the live solve, `ReplaceHeliocentricLeg` turns launch-body segments, decline = today | declined windows bit-identical; the fixture table through the resolver; in-game cell beside `OrbitArrivalTurnInGameTest` for the sign on the live frame |
+| P6 | Lanes | below |
+
+Waits on: S2's parking-path arrival hold edits the same block of `MissionLoopUnitBuilder.cs`, so P2
+and P3 come after it lands. Nothing in `Source/Parsek/Logistics/` should need an edit: `RouteLoopClock`
+passes the source and the hold arguments on whole. Needed from its owner: a route whose launch moves
+earlier inside an unchanged cadence must keep its cursors; add a cell to `RouteReservedCadenceTests` or
+say it is covered.
+
+Proving lanes, no new flight needed:
+
+- V10-dres-loop-arrival (window 0, bend 119 -> 39) already jumps to D0 - 900 s and past D0 (31,276,743).
+  Add one 1x `WarpToUT` from D0 - 60 to D0 + 60, because the seam-crossing census measures a re-aimed
+  change only within a step of 600 s. Must show `seam-crossing ... from=Kerbin to=Sun verdict=clean
+  ... reaimed=true`, ratio at most 0.005, and `census ... jumps=0 unmeasured=0`. The same step on
+  today's build must read `verdict=jump` with ratio about 1: fly that first, it is the control. The
+  census lines are in S4's branch (`SeamCrossingTracker.cs`), not on main yet.
+- V12A-eeloo-loop-arrival (window 0, 169 -> 10), a launch-hold unit, and V3R-flight-arrival-reaim
+  (duna-direct, 81 -> 1), a pad-snapped one: the same step at their D0. V3R carries the flight side:
+  `[ReaimSeam] SEAM` at the Kerbin to Sun change must drop from about 84,000 km to the drawn step.
+- All three: the new `departure turn engaged member= window= psiD= left= advance=` line, once per
+  window, and a launch at anchor minus advance. Their armed arrival tokens move by the psiA change
+  (`soiEntryUT` stays departure + tof; `sma`, `ecc` and `xfer-vs-X` readings change and need
+  re-pinning from the first green run).
+- V26T-interbody-route-ts-arrival: the route's delivery instant is unchanged.
+- M2-periodicity-solver: the in-game cell.
+
+## 9. Not covered
+
+- The bend of section 5 and the speed change at the edge.
+- What the two-body model leaves out: the live solve reads stock orbits. The arrival turn's live cell
+  met the same model to rounding, but the launch side has not been checked in game.
+- Launch pieces were read from the fixtures' structure, not measured hand-off by hand-off; P4 does that.

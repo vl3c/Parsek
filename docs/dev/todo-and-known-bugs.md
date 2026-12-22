@@ -1485,6 +1485,17 @@ Seen and fixed (log level and volume only; every decision is unchanged):
 
 ---
 
+## REAIM-SOI-EDGE-DEPARTURE-JUMP: a looped re-aimed interplanetary ghost jumps about one SOI radius where it leaves the launch planet, and its escape points the wrong way [FILED 2026-12-22 from weakness W1 (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), the launch side of REAIM-SOI-EDGE-ARRIVAL-JUMP; DESIGNED and measured headless 2026-12-22 (track S step S3), not built, not flown; missions, re-aim, map, medium]
+
+- What happens: each window's Sun leg starts at the launch planet's centre while the escape replays as recorded, so the icon and its line jump 84,000 km at Kerbin's SOI edge and the escape leaves 2 to 179 degrees off the new leg.
+- Plan: `docs/dev/plans/plan-reaim-departure-restitch.md`. Turn the launch-side orbits about the pole by the window's angle, start the Sun leg at the turned exit point, launch up to one day earlier and wait that time out at the SOI edge. Arrival, landings and deliveries do not move.
+- Measured (`OrbitDepartureTurnFixtureTests`, windows 0 to 20 of eight fixtures): 167 of 168 windows close the jump; Duna's bend goes from up to 179 degrees to under 1 (duna-direct); Eve, Moho and Dres keep a bend up or down (up to 66, 47 and 76 degrees), which step S8 (W7) shrinks.
+- In the tree: `Reaim/OrbitDepartureTurn.cs`, the pure solve and the launch-advance formula, called by nothing in production.
+- Found on the way, harmless until launch-side orbits differ per window: `ReaimPlaybackResolver.TryResolveWindowEntry` picks the window without the launch advance, so a copy launching early reads the previous window's entry. Build step P1.
+- Open: the owner's answer on windows that keep a large bend (plan section 5; proposed: turn them all), then build steps P1 to P6. P2 and P3 wait for S2's parking-path arrival hold (same block of `MissionLoopUnitBuilder.cs`).
+
+---
+
 ## REAIM-SOI-EDGE-ARRIVAL-JUMP: a looped re-aimed interplanetary ghost jumps about one SOI radius where it enters the target [FILED 2026-12-19 from weakness W1 (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`); orbit arrivals BUILT 2026-12-19 on branch `claude/w1-arrival-shell-1797682913` (PR #3315), first flights 2026-12-19 (V10 red on the census, instrument fixed, re-flight owed); owner rulings 2026-12-18 / 2026-12-19; missions, re-aim, medium]
 
 - What happens: re-aim solves each window's heliocentric leg from the launch planet's centre to the target's centre and replays the recorded capture from its recorded SOI entry point, so at the target the icon and its line jump about one SOI radius (48,000 km at Duna). The owner accepted this seam on 2026-11-07 (`done/plans/reaim-interplanetary-transfers.md`) and reopened it for orbit arrivals on 2026-12-18.
