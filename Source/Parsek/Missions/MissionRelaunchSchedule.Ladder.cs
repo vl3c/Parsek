@@ -19,7 +19,10 @@ namespace Parsek
         private int ladderPinIndex;
         private bool ladderCapWarned;
         private long ladderProbes;
-        // The loop-clock timing of every launch with extra or fewer laps, by absolute cycle.
+        // The docked waiting every launch leaves out; null when it leaves out none.
+        private readonly GhostPlaybackLogic.LoopCut[] ladderStayCuts;
+        // The loop-clock timing of every launch with extra or fewer laps, by absolute cycle; of
+        // every launch when the docked waiting is shortened.
         private readonly Dictionary<long, LaunchTimingEntry> ladderTimings =
             new Dictionary<long, LaunchTimingEntry>();
 
@@ -89,6 +92,14 @@ namespace Parsek
                 || double.IsNaN(floorUT) || double.IsInfinity(floorUT))
                 return;
 
+            if (ladder.StayLaps > 0)
+                ladderStayCuts = new[]
+                {
+                    new GhostPlaybackLogic.LoopCut
+                    {
+                        StartUT = ladder.Stay.StartUT, LengthSeconds = ladder.StayCutSeconds,
+                    }
+                };
             ladderBuiltBase = ladderBase;
             if (!LadderInstallFirst(ladderBase))
                 return;
@@ -173,7 +184,8 @@ namespace Parsek
         {
             if (prev.Laps <= 0 || ladder.Coast == null)
                 return minSpacing;
-            return Math.Max(minSpacing, ladder.Coast.SpanSeconds + prev.Laps * ladder.Coast.PeriodSeconds);
+            return Math.Max(minSpacing,
+                ladder.Coast.SpanSeconds - ladder.StayCutSeconds + prev.Laps * ladder.Coast.PeriodSeconds);
         }
 
         // The seconds `laps` extra laps of the coast add to everything after it.
@@ -305,7 +317,8 @@ namespace Parsek
 
         // A strict station's signed error at step k of a grid with `laps` extra laps: the
         // schedule's convention, scored relative to the grid's own bias. Every strict dock is
-        // after the coast, so the laps move all of them alike.
+        // after the coast, so the laps move all of them alike; the docked waiting left out moves
+        // only those after it.
         private double LadderStrictError(StationLadderGrid grid, long k, long laps, in StationLadderStrict s)
         {
             double period = grid == StationLadderGrid.Destination
@@ -313,7 +326,7 @@ namespace Parsek
             double gridBias = grid == StationLadderGrid.Destination
                 ? ladder.DestinationBiasSeconds : ladder.OriginBiasSeconds;
             return MissionPeriodicity.SignedPhaseWrap(
-                k * period + LadderLapSeconds(laps) + (s.BiasSeconds - gridBias), s.PeriodSeconds);
+                k * period + LadderLapSeconds(laps) - s.StayCutSeconds + (s.BiasSeconds - gridBias), s.PeriodSeconds);
         }
 
         private LadderLaunch LadderOnGrid(
@@ -393,7 +406,7 @@ namespace Parsek
         private double ErrorAtUT(double launchUT, long laps, in StationLadderStrict s)
         {
             return MissionPeriodicity.SignedPhaseWrap(
-                launchUT - ladder.UT0 + LadderLapSeconds(laps) + s.BiasSeconds, s.PeriodSeconds);
+                launchUT - ladder.UT0 + LadderLapSeconds(laps) - s.StayCutSeconds + s.BiasSeconds, s.PeriodSeconds);
         }
 
         // 4.6 item 3: the previous build's launch of this cycle is kept at the nearest point of
@@ -481,13 +494,15 @@ namespace Parsek
         private void AppendLadderLaunch(in LadderLaunch launch)
         {
             ladderLaunches.Add(launch);
-            if (launch.Laps != 0 && ladder.Coast != null)
+            bool coastRetimed = launch.Laps != 0 && ladder.Coast != null;
+            if (coastRetimed || ladderStayCuts != null)
                 ladderTimings[launch.Cycle] = ComposeTimingEntry(
-                    ladder.Coast.StartUT, ladder.Coast.EndUT, ladder.Coast.PeriodSeconds,
-                    ladder.Coast.RecordedLaps, null, ladder.Coast.SpanSeconds, launch.Laps,
+                    ladder.Coast?.StartUT ?? double.NaN, ladder.Coast?.EndUT ?? double.NaN,
+                    ladder.Coast?.PeriodSeconds ?? 0.0, ladder.Coast?.RecordedLaps ?? 0, ladderStayCuts,
+                    ladder.Coast?.SpanSeconds ?? ladder.Stay.SpanSeconds, coastRetimed ? launch.Laps : 0,
                     Math.Abs(launch.DestinationErrorSeconds),
                     Math.Abs(launch.DestinationErrorSeconds) <= ladder.Strict[0].ToleranceSeconds,
-                    ladder.Coast.HoldUT);
+                    coastRetimed ? ladder.Coast.HoldUT : double.NaN);
             resolvedStationLaunches.Add(new StationCommittedLaunch
             {
                 LaunchUT = launch.LaunchUT,
@@ -518,7 +533,8 @@ namespace Parsek
         }
 
         /// <summary>The seconds ladder cycle <paramref name="cycle"/> runs longer than the
-        /// recording (its extra laps of the coast; negative with fewer), 0 on every rung-1 and
+        /// run without extra laps (<see cref="StationLadderCoast"/>; negative with fewer; the docked
+        /// waiting every run leaves out is not in it), 0 on every rung-1 and
         /// rung-4 launch, on another schedule and for an unresolved cycle. Everything after the
         /// coast, its docks included, moves by it.</summary>
         internal double LadderExtraSeconds(long cycle)
@@ -527,13 +543,16 @@ namespace Parsek
         }
 
         // The seconds a ladder launch moves a recorded event: its laps for an event at or after
-        // the coast's end (the held instant of a direct hop's coast), 0 before it.
+        // the coast's end (the held instant of a direct hop's coast), 0 before it, less the docked
+        // waiting left out before the event.
         internal double LadderEventShiftSeconds(in LadderLaunch launch, double eventUT)
         {
+            double stay = ladderStayCuts == null
+                ? 0.0 : GhostPlaybackLogic.CompressSpanUT(eventUT, ladderStayCuts) - eventUT;
             if (ladder?.Coast == null || launch.Laps == 0)
-                return 0.0;
+                return stay;
             double from = ladder.Coast.HoldsClock ? ladder.Coast.HoldUT : ladder.Coast.EndUT - 1e-6;
-            return eventUT >= from ? LadderLapSeconds(launch.Laps) : 0.0;
+            return eventUT >= from ? LadderLapSeconds(launch.Laps) + stay : stay;
         }
 
         // Extends the chain until its tail is after `ut` (or the valve parks it).

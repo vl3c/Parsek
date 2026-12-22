@@ -58,6 +58,12 @@ namespace Parsek
         public double PeriodSeconds;
         public double BiasSeconds;
         public double ToleranceSeconds;
+        /// <summary>The recorded meeting this station is timed to (the dock, or its approach).</summary>
+        public double DockUT;
+        /// <summary>The docked waiting left out before this dock
+        /// (<see cref="StationLadderStay"/>): it comes this many seconds earlier in the run, on
+        /// every launch.</summary>
+        public double StayCutSeconds;
     }
 
     /// <summary>
@@ -145,6 +151,13 @@ namespace Parsek
         /// <summary>The coast rung 2 adds laps to; null when the run has none (rungs 1 and 4
         /// only).</summary>
         public StationLadderCoast Coast;
+        /// <summary>The docked wait at the destination and the whole laps of it every run leaves
+        /// out; unset when none is handed in, <see cref="StayReason"/> when no lap can be left
+        /// out.</summary>
+        public StationLadderStay Stay;
+        public long StayLaps;
+        public double StayCutSeconds;
+        public string StayReason;
         public double CapSeconds;
         /// <summary>Which of several good launches a run takes.</summary>
         public LadderLaunchRule Rule;
@@ -238,7 +251,7 @@ namespace Parsek
         public double ExtraSeconds;
     }
 
-    internal static class StationLadder
+    internal static partial class StationLadder
     {
         /// <summary>The rule every ladder is built with. <see cref="IsPreferred"/> is the one
         /// place it is read, so this line is the whole choice between the two.</summary>
@@ -408,7 +421,7 @@ namespace Parsek
         /// </summary>
         internal static bool TryBuildInput(
             IReadOnlyList<PhaseConstraint> constraints, double ut0, string tag,
-            out StationLadderInput input, StationLadderCoast coast = null)
+            out StationLadderInput input, StationLadderCoast coast = null, StationLadderStay stay = default)
         {
             input = null;
             if (!IsLadderConstraintSet(constraints) || double.IsNaN(ut0) || double.IsInfinity(ut0))
@@ -426,12 +439,12 @@ namespace Parsek
             if (originIdx < 0 || destIdx < 0)
                 return false;
             var strict = new List<StationLadderStrict>(constraints.Count - 1);
-            strict.Add(ToStrict(constraints[destIdx]));
+            strict.Add(ToStrict(constraints[destIdx], ut0));
             for (int i = 0; i < constraints.Count; i++)
             {
                 if (i == originIdx || i == destIdx)
                     continue;
-                strict.Add(ToStrict(constraints[i]));
+                strict.Add(ToStrict(constraints[i], ut0));
             }
             PhaseConstraint s = constraints[originIdx];
             PhaseConstraint d = constraints[destIdx];
@@ -450,10 +463,12 @@ namespace Parsek
                 Rule = LaunchRule,
                 Tag = string.IsNullOrEmpty(tag) ? "?" : tag,
             };
+            if (stay.IsSet)
+                ApplyStay(input, stay);
             return true;
         }
 
-        private static StationLadderStrict ToStrict(PhaseConstraint c)
+        private static StationLadderStrict ToStrict(PhaseConstraint c, double ut0)
         {
             return new StationLadderStrict
             {
@@ -462,6 +477,7 @@ namespace Parsek
                 PeriodSeconds = c.PeriodSeconds,
                 BiasSeconds = c.LivePhaseBiasSeconds,
                 ToleranceSeconds = MissionPeriodicity.ToleranceSecondsFor(c, null),
+                DockUT = ut0 + c.PhaseOffsetSeconds,
             };
         }
 
@@ -469,19 +485,21 @@ namespace Parsek
         /// Builds the ladder schedule of a ladder constraint set (called by
         /// <see cref="MissionPeriodicity.TryBuildRelaunchSchedule"/>). <paramref name="floorUT"/>
         /// is the first-play floor; <paramref name="ladderBase"/> the route's chain base;
-        /// <paramref name="committedLaunches"/> the previous build's announced launches. False
-        /// when the input is degenerate. Pure apart from one Verbose line.
+        /// <paramref name="committedLaunches"/> the previous build's announced launches;
+        /// <paramref name="stay"/> the docked wait the runs shorten. False when the input is
+        /// degenerate. Pure apart from one Verbose line.
         /// </summary>
         internal static bool TryBuildSchedule(
             IReadOnlyList<PhaseConstraint> constraints, double ut0, double floorUT,
             out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             IReadOnlyList<StationCommittedLaunch> committedLaunches,
-            StationLadderBase ladderBase, string tag, StationLadderCoast coast = null)
+            StationLadderBase ladderBase, string tag, StationLadderCoast coast = null,
+            StationLadderStay stay = default)
         {
             schedule = null;
             if (double.IsNaN(floorUT) || double.IsInfinity(floorUT))
                 return false;
-            if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, coast))
+            if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, coast, stay))
                 return false;
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches);
@@ -499,6 +517,9 @@ namespace Parsek
                     $"biasD={input.DestinationBiasSeconds.ToString("F2", ic)}s " +
                     $"tolD={input.Strict[0].ToleranceSeconds.ToString("F2", ic)}s strict={input.Strict.Length.ToString(ic)} " +
                     $"coast=[{(coast != null ? coast.ToString() : "none")}] " +
+                    (stay.IsSet
+                        ? $"stay=[{stay} skipped={input.StayLaps.ToString(ic)} why={input.StayReason ?? "fits"}] "
+                        : "") +
                     $"cap={input.CapSeconds.ToString("F0", ic)}s floor={floorUT.ToString("F2", ic)} " +
                     $"minSpacing={candidate.MinSpacingSeconds.ToString("F2", ic)}s base=[{ladderBase}] " +
                     $"firstCycle={first.Cycle.ToString(ic)} firstLaunch={first.LaunchUT.ToString("F2", ic)} " +

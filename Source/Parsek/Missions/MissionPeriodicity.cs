@@ -1650,7 +1650,8 @@ namespace Parsek
             bool loneStation = false,
             StationLadderBase ladderBase = default,
             string ladderTag = null,
-            StationLadderCoast ladderCoast = null)
+            StationLadderCoast ladderCoast = null,
+            StationLadderStay ladderStay = default)
         {
             schedule = null;
             if (support != Support.Supported)
@@ -1665,7 +1666,7 @@ namespace Parsek
             if (StationLadder.IsLadderConstraintSet(constraints))
                 return StationLadder.TryBuildSchedule(
                     constraints, ut0, floorUT, out schedule, minSpacingSeconds,
-                    committedLaunches, ladderBase, ladderTag, ladderCoast);
+                    committedLaunches, ladderBase, ladderTag, ladderCoast, ladderStay);
             // The lone station (lock plan gap 5, rung 4 and owner ruling Q6): a locked station
             // that is the mission's only constraint builds a schedule anchored on that station,
             // ahead of the two-constraint guards below, so no other input reaches this branch.
@@ -4083,6 +4084,9 @@ namespace Parsek
                     StartUT = runStartUT,
                     LengthSeconds = -d * periodSeconds,
                 });
+                // The clock walks the cuts in recorded order; a ladder's docked wait lies after
+                // the coast.
+                merged.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
                 cuts = merged;
             }
             else if (d > 0)
@@ -4110,12 +4114,13 @@ namespace Parsek
 
         /// <summary>True when launch <paramref name="cycleIndex"/> flies more or fewer laps than
         /// the recording: every launch of a knob-engaged schedule (d = 0 included, today's rule)
-        /// and a station ladder launch with extra laps. The body-fixed shift is computed only
+        /// and a station ladder launch with extra laps or a shortened docked wait. The body-fixed shift is computed only
         /// then, so every other launch keeps it at exactly 0.</summary>
         internal bool LaunchRetimesCoast(long cycleIndex)
         {
             return knob != null
-                || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l) && l.Laps != 0);
+                || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
+                    && (l.Laps != 0 || ladderStayCuts != null));
         }
 
         /// <summary>
@@ -4128,7 +4133,8 @@ namespace Parsek
         internal bool TryGetLaunchTiming(long cycleIndex, out LaunchTimingEntry entry)
         {
             entry = default;
-            // A station ladder has an entry only for a launch with extra or fewer laps (rung 2).
+            // A station ladder has an entry only for a launch with extra or fewer laps (rung 2), or
+            // for every launch when the docked waiting is shortened.
             if (ladder != null)
                 return TryGetLadderLaunch(cycleIndex, out _)
                     && ladderTimings.TryGetValue(cycleIndex, out entry);

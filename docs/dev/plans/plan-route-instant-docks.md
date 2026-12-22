@@ -2,7 +2,9 @@
 
 Status 2026-12-22: step 2 is BUILT (branch `claude/instant-docks-local`): ground stops leave out the
 docked time beyond 10 s per dock, for new and existing routes. Section 9.2 is the inert half, 9.3 the
-switch-on. Its flights are owed (RVR-27, RVR-28 and the re-timed relay lanes). Next: step 3.
+switch-on. Its flights are owed (RVR-27, RVR-28 and the re-timed relay lanes). Step 3's core for a
+round trip between two orbiting stations is built and inert (section 9.4); it waits for the recorded
+fixture T5.0c.
 Status 2026-12-19, later (task T3.0 of `plan-routes-1-0-6.md`): main 49f9dd825 is merged into step
 1a on branch `claude/route-docked-stays-1a` (branched from `claude/project-thread-y3qgsm`), the
 three blockers of the Fable review of 2026-12-19 are fixed there (section 9.1, "Review fixes"), the
@@ -629,6 +631,47 @@ shown and flown.
 **Numbers.** `rover-relay-c-recorded`: 162.74 -> 116.02 s, docks at launch + 44.38 and + 116.02.
 `rover-relay-recorded`: 151.44 -> 103.66 s. No other committed route fixture holds a middle stop on the
 ground.
+
+### 9.4 Step 3, the inert core for a round trip (2026-12-22)
+
+`Missions/StationLadderStay.cs` and the station ladder take a docked wait at the destination of a round
+trip A to B to A: `StationLadderStay` is one unbroken stretch on rails at B with its measured lap, and
+every run leaves out the most whole laps of it that still bring A inside its tolerance at the return dock
+(`StationLadder.SolveStayLaps`). Nothing hands a stay in: with none, every schedule, clock and lane is
+unchanged.
+
+- One number per schedule. A launch sits on A's own grid, so the return error is the same on every launch:
+  `bias at the return - bias at the undock - n x lap`, wrapped into A's lap. What that gives (tolerance
+  3 degrees of A's lap, about 16 s), in cells: laps 1957.1 / 1894.8 s leave out 0 of 11, 0 of 22 and 94 of
+  113 for 1, 2 and 10 Kerbin days docked; 1958 / 2349 s give 5 of 9, 15 of 18 and 25 of 91; two stations on
+  one orbit give nearly all of them (0.5 s apart: 11, 22 and 32 of 110). So the wait that stays is under one
+  lap only when the two laps match, and nothing at all is left out for most pairs docked a day or two.
+- Every launch carries a clock entry with the cut, rung 4 and the runs with as many laps as recorded
+  included. Extra laps of the way out stay an independent part of the entry; a lap left out there is cut
+  before the wait's, so the cuts are sorted. The next run is due after the played run, a dock after the wait
+  comes earlier by it (the direct dock instant agrees with the drawn clock), and the body-fixed shift covers
+  the flight after the wait.
+- Refused, flown as recorded, with the reason on the schedule's line (`stay=[... skipped=0 why=...]`): no
+  timed return dock, a later dock at another station (R8), a dock inside the stretch, a wait at another
+  station than the destination, a stretch that overlaps the way out's coast, no lap that fits.
+- xUnit `StationLadderStayTests`.
+
+Owed before it can be switched on:
+1. The fixture (T5.0c). No committed fixture holds a middle stop in orbit (`bdock-redock-transfer-recorded`'s
+   lies outside its run). Record A to B to A, docked at B about 5 laps on rails, A and B on ONE orbit some
+   degrees apart, model PHC-0, harvested with `harvest_bdock_station.py --keep-parsek`.
+2. The stay reader's row for "back to the start station" (`RouteDockedStays.ApplyRow`), which hands over the
+   stretch it already measures (`OnRailsStartUT`, `OnRailsEndUT`, `OnRailsLapSeconds`), and `RouteStayCuts`
+   passing it to `MissionLoopUnitBuilder.TryApplyStationLadder` instead of refusing a scheduled unit.
+3. The builder's spacing and the route's run length from the played run (`RouteStaySwitch` writes it from the
+   solved laps).
+4. The solved number kept with the run under way: it is read from the live stations at every rebuild, and
+   near the tolerance a small drift changes it, which would move a ghost already past its dock.
+5. A choice per launch when extra laps are flown on the way out (R7): today the number is solved for the run
+   without them, and a launch whose return then misses is not taken.
+
+Not in this step: whole body days for a landed stay before a flight to orbit, and ground stops on a scheduled
+route (still refused `scheduled-unit`, kept as recorded).
 
 ## A1 x A4: the warp catch-up and instant docks touch the same code
 
