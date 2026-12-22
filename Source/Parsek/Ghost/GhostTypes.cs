@@ -464,6 +464,54 @@ namespace Parsek
         public int engineClipModuleIndex;
         /// <summary>For <see cref="EngineClipLink.AnyEngine"/>: the running engine modules, one bit each.</summary>
         public int engineRunMask;
+
+        // A part with several recorded deploy modules (GhostPlaybackLogic.DeployClips.cs). Every
+        // field below keeps its default on a part with one.
+        /// <summary>
+        /// The part's clips in module order, this one included and one list for all of them; null
+        /// on a part with one deploy module.
+        /// </summary>
+        public List<DeployableGhostInfo> clips;
+        /// <summary>The transforms more than one of <see cref="clips"/> carries, one list for all of
+        /// them; null when they move separate ones.</summary>
+        public List<DeploySharedTransform> sharedPoses;
+        /// <summary>The module in part.Modules whose events move this clip; read only with <see cref="clips"/>.</summary>
+        public int moduleIndex = -1;
+        /// <summary>Stock's animation layer of the clip (<c>ModuleAnimateGeneric.layer</c>).</summary>
+        public int clipLayer;
+        /// <summary>
+        /// The UT at which a recorded motion of this clip ended and stock's Animation stopped
+        /// writing its pose; NaN while the clip still holds it, as it does after a load.
+        /// </summary>
+        public double poseReleasedUT = double.NaN;
+        /// <summary>Per transform: true when a sibling clip has it too, so the shared write poses it. Null when none.</summary>
+        public bool[] sharedTransforms;
+    }
+
+    /// <summary>What a clip changes on a transform between its two ends.</summary>
+    [System.Flags]
+    internal enum DeployPoseChannels
+    {
+        None = 0,
+        Position = 1,
+        Rotation = 2,
+        Scale = 4,
+    }
+
+    /// <summary>One transform several clips of a part carry, with what each of them moves on it.</summary>
+    internal sealed class DeploySharedTransform
+    {
+        public Transform t;
+        public readonly List<DeploySharedClip> clips = new List<DeploySharedClip>();
+    }
+
+    internal struct DeploySharedClip
+    {
+        /// <summary>Index into <see cref="DeployableGhostInfo.clips"/>.</summary>
+        public int clip;
+        /// <summary>Index into that clip's <see cref="DeployableGhostInfo.transforms"/>.</summary>
+        public int transform;
+        public DeployPoseChannels moves;
     }
 
     /// <summary>Which recorded engine state opens a <see cref="DeployableGhostInfo"/>'s clip.</summary>

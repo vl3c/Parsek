@@ -275,9 +275,10 @@ namespace Parsek
         /// <summary>
         /// The row that applies to module <paramref name="moduleIndex"/> of a part, given the
         /// part's module names. Pure half of the one-owner rules the recorders, the snapshot
-        /// reader and the ghost builder share: the first module of a family owns it, and only where
-        /// no stock module of the family does. A part's ghost has one deploy pose, one shroud
-        /// state, one lamp and one glow, so a second module of a family has nothing to drive.
+        /// reader and the ghost builder share: a family is a stock module's where the part has one.
+        /// Every deploy module owns its row, since each clip has its own pose on the ghost; of the
+        /// other families only the first does, because a part's ghost has one shroud state, one
+        /// lamp and one glow.
         /// </summary>
         internal static bool TryGetOwningRow(
             IList<string> moduleNames, int moduleIndex, bool stockDeployFamily, out ModPartModuleRow row)
@@ -302,7 +303,7 @@ namespace Parsek
                     if (moduleNames.Contains("ModuleAnimateHeat")) return false;
                     break;
             }
-            for (int i = 0; i < moduleIndex; i++)
+            for (int i = 0; found.family != ModPartStateFamily.Deploy && i < moduleIndex; i++)
                 if (TryGetRow(moduleNames[i], found.family, out _)) return false;
             row = found;
             return true;
