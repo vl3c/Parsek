@@ -434,15 +434,14 @@ namespace Parsek
                 BeginLoopCellSlot(valueW);
                 GUILayout.TextField(shownText, loopCellFieldStyle, GUILayout.Width(valueW));
                 GUI.contentColor = prevManual;
-                loopPeriodEditRect = GUILayoutUtility.GetLastRect();
                 DisabledHoverEcho.CarryLastControl(!rewatchLocked, RewatchEditLock.DisabledReason(rewatchLocked));
                 EndLoopCellSlot();
                 if (enabled && !rewatchLocked && GUI.GetNameOfFocusedControl() == controlName)
                 {
                     loopPeriodFocusedMissionId = mission.Id;
-                    loopPeriodEditText = ParsekUI.FormatLoopValue(
-                        ParsekUI.ConvertFromSeconds(mission.LoopIntervalSeconds, mission.LoopTimeUnit),
-                        mission.LoopTimeUnit);
+                    loopPeriodEditRect = default;
+                    loopPeriodEditText = ParsekUI.FormatStoredLoopSeconds(
+                        mission.LoopIntervalSeconds, mission.LoopTimeUnit);
                     ParsekLog.Verbose("Mission",
                         $"Loop period edit started for '{mission.Name}': value='{loopPeriodEditText}'");
                 }
@@ -461,7 +460,7 @@ namespace Parsek
                 BeginLoopCellSlot(valueW);
                 string newText = GUILayout.TextField(
                     loopPeriodEditText, loopCellFieldStyle, GUILayout.Width(valueW));
-                loopPeriodEditRect = GUILayoutUtility.GetLastRect();
+                EditFieldClickAway.CaptureLastControl(ref loopPeriodEditRect);
                 EndLoopCellSlot();
                 if (newText != loopPeriodEditText)
                     loopPeriodEditText = newText;
@@ -528,6 +527,12 @@ namespace Parsek
             if (mission.LoopTimeUnit == LoopTimeUnit.Auto)
                 return;
             var ic = System.Globalization.CultureInfo.InvariantCulture;
+            if (ParsekUI.IsLoopTextOfStoredValue(text, mission.LoopIntervalSeconds, mission.LoopTimeUnit))
+            {
+                ParsekLog.Verbose("Mission",
+                    $"Loop period edit closed unchanged for '{mission.Name}': value='{text}'");
+                return;
+            }
             if (!ParsekUI.TryParseLoopInput(text, mission.LoopTimeUnit, out double parsed))
                 return;
             double newSeconds = ParsekUI.ConvertToSeconds(parsed, mission.LoopTimeUnit);

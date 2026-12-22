@@ -242,10 +242,11 @@ namespace Parsek.Tests
             Assert.True(decision.Emit,
                 "the fixture's captured VesselLoss event must produce a kerbal-death "
                 + "reputation penalty row, or CL-3 / CL-4 tombstone the death alone");
-            Assert.Equal(deathUt, decision.UT);
+            KerbalDeathRepPenalty.Loss loss = Assert.Single(decision.Losses);
+            Assert.Equal(deathUt, loss.UT);
             Assert.Equal(
                 (float)RewindCrewLossFixture.VesselLossReputationApplied,
-                decision.Magnitude, 1e-4f);
+                loss.Magnitude, 1e-4f);
         }
 
         [Fact]

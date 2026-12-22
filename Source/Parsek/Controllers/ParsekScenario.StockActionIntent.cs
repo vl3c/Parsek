@@ -70,8 +70,36 @@ namespace Parsek
             ParsekLog.Info("SwitchIntent",
                 $"cleared: intentId={marker.IntentId:D} action={marker.Action} " +
                 $"targetPid={marker.TargetVesselPersistentId.ToString(ic)} " +
-                $"reason={reason ?? "<none>"}");
+                $"reason={reason ?? "<none>"} ageS={IntentAgeText(marker)}");
         }
+
+        /// <summary>
+        /// Seconds of real time since the click that armed <paramref name="marker"/>, for the
+        /// intent log lines: a slow scene load that outlives the marker's limit shows here (todo
+        /// FLY-INTENT-EXPIRES-ON-SLOW-LOAD). "unknown" outside KSP.
+        /// </summary>
+        private static string IntentAgeText(StockActionIntentMarker marker)
+        {
+            float now;
+            try
+            {
+                now = ReadRealtimeSinceStartup();
+            }
+            catch (Exception)
+            {
+                return "unknown";
+            }
+            return FormatIntentAge(now, marker.CapturedRealtime);
+        }
+
+        internal static string FormatIntentAge(float now, float captured)
+        {
+            return ((double)now - captured).ToString("F1", CultureInfo.InvariantCulture);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static float ReadRealtimeSinceStartup() => Time.realtimeSinceStartup;
 
         /// <summary>
         /// Arms an active switch-segment session. Replaces any previously
@@ -96,7 +124,8 @@ namespace Parsek
                 $"activeSegmentRecordingId={session.ActiveSegmentRecordingId ?? "<null>"} " +
                 $"sourcePid={session.SourceVesselPersistentId.ToString(ic)} " +
                 $"focusedPid={session.FocusedVesselPersistentId.ToString(ic)} " +
-                $"switchUT={session.SwitchUT.ToString("R", ic)}");
+                $"switchUT={session.SwitchUT.ToString("R", ic)} " +
+                $"endingStampedRecordingId={session.EndingStampedRecordingId ?? "<null>"}");
         }
 
         /// <summary>
@@ -184,7 +213,8 @@ namespace Parsek
                     ParsekLog.Info("SwitchIntent",
                         $"intent kept-armed on OnLoad: intentId={activeStockActionIntent.IntentId:D} " +
                         $"action={activeStockActionIntent.Action} " +
-                        $"targetPid={activeStockActionIntent.TargetVesselPersistentId}");
+                        $"targetPid={activeStockActionIntent.TargetVesselPersistentId} " +
+                        $"ageS={IntentAgeText(activeStockActionIntent)}");
                     return;
             }
         }

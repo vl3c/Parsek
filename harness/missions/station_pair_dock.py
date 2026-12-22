@@ -15,9 +15,10 @@ the second station) and `stabilizeAfterUndock`: after each undock the station is
 under SAS until its spin dies, and the tug is steadied under SAS before it backs off
 and again before it targets, each hold bounded (the section comment in mlib says why).
 
-The phasing lane (PHC-0) turns on `phasingTransfer`: the second station is on the first
+The phasing lanes (PHC-0, PHC-1) turn on `phasingTransfer`: the second station is on the first
 station's orbit far ahead, and after the first undock the tug flies a two-burn RCS transfer
-down to a lower orbit with whole laps on rails in between, and the seam lowers the second
+down to a lower orbit with whole laps on rails in between (none on PHC-1's direct
+transfer: half a lap from burn to burn), and the seam lowers the second
 station onto the tug's orbit as the tug passes under it (the section comment in mlib says
 how). That coast is the only rails warp the mission ever asks for.
 

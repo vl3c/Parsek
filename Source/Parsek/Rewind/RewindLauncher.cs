@@ -436,7 +436,7 @@ namespace Parsek
 
             if (PendingTreeSlot.HasPendingTree)
             {
-                reason = "Merge or discard pending tree first";
+                reason = "Merge or discard your last flight first";
                 // Per-frame logging removed (was 3.7% of all log output); reason returned to caller
                 return false;
             }
@@ -510,7 +510,7 @@ namespace Parsek
                     RecordingStore.CommittedRecordings,
                     object.ReferenceEquals(null, scenario) ? null : scenario.RecordingRewindRetirements))
             {
-                reason = "Recording was rewound out of timeline";
+                reason = "This recording was removed by a rewind";
                 return false;
             }
 
@@ -523,7 +523,7 @@ namespace Parsek
 
             if (PendingTreeSlot.HasPendingTree)
             {
-                reason = "Merge or discard pending tree first";
+                reason = "Merge or discard your last flight first";
                 // Per-frame logging removed (was 20% of all log output); reason returned to caller
                 return false;
             }

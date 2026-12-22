@@ -824,6 +824,22 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[INFO]") && l.Contains("END REPORT"));
         }
 
+        // Guards against: a second report repeating the file sizes of the first. The UT the
+        // report passes is the last recording's end, so the cache age never grows.
+        [Fact]
+        public void RunDiagnosticsReport_MeasuresTheStorageAgain()
+        {
+            var rec = BuildRecordingWithCounts("Sized", pointCount: 10, eventCount: 0, segmentCount: 0);
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            DiagnosticsComputation.ClockSource = () => 1000.0;
+            DiagnosticsState.storageBreakdownCache[rec.RecordingId] =
+                (new StorageBreakdown { trajectoryFileBytes = 777, totalBytes = 777 }, rec.EndUT);
+
+            DiagnosticsComputation.RunDiagnosticsReport();
+
+            Assert.Equal(0, DiagnosticsState.storageBreakdownCache[rec.RecordingId].breakdown.totalBytes);
+        }
+
         // =====================================================================
         // Edge case: StorageBreakdown with valid duration computes bytesPerSecond
         // Guards against: correct division when duration > 0 and totalBytes > 0.

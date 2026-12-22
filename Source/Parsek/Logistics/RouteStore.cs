@@ -1832,7 +1832,7 @@ namespace Parsek.Logistics
         /// Active-family but whose LATEST kept lifecycle row
         /// (<see cref="RouteEventType.RoutePaused"/> /
         /// <see cref="RouteEventType.RouteResumed"/>, any reason, read from
-        /// <see cref="RouteEventLog.Events"/>, which a rewind has already
+        /// <see cref="RouteEventLog.StoredRows"/>, which a rewind has already
         /// retired past its cutoff) is still a RoutePaused gets a
         /// <see cref="RouteEventType.RouteResumed"/> row with
         /// <see cref="AutoResumeCatchUpReason"/>. This repairs pause history
@@ -1853,7 +1853,7 @@ namespace Parsek.Logistics
                 return 0;
 
             Dictionary<string, RouteEventType> latestByRoute =
-                BuildLatestLifecycleRowIndex(RouteEventLog.Events);
+                BuildLatestLifecycleRowIndex(RouteEventLog.StoredRows);
             if (latestByRoute.Count == 0)
                 return 0;
 

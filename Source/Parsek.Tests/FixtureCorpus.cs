@@ -128,15 +128,15 @@ namespace Parsek.Tests
         /// CopyToRecursive into a new ConfigNode (name and id taken while the copy's are "",
         /// the comment when it is not empty, each value through AddValue(name, value, comment),
         /// each child through AddNode(child.name) and a recursive copy).</summary>
-        private static ConfigNode Unpack(Packed packed)
+        private static ConfigNode Unpack(Packed packed, bool withoutParts = false)
         {
             if (packed == null) return null;
             var node = new ConfigNode();
-            UnpackInto(packed, node);
+            UnpackInto(packed, node, withoutParts);
             return node;
         }
 
-        private static void UnpackInto(Packed packed, ConfigNode node)
+        private static void UnpackInto(Packed packed, ConfigNode node, bool withoutParts)
         {
             if (node.name == "") node.name = packed.Name;
             if (node.id == "") node.id = packed.Id;
@@ -150,7 +150,8 @@ namespace Parsek.Tests
                 else node.values.Add(new ConfigNode.Value(pairs[i], pairs[i + 1], comment));
             }
             foreach (Packed child in packed.Children)
-                UnpackInto(child, node.AddNode(child.Name));
+                if (!withoutParts || child.Name != "PART")
+                    UnpackInto(child, node.AddNode(child.Name), withoutParts);
         }
 
         internal static string RepoRoot()
@@ -232,7 +233,7 @@ namespace Parsek.Tests
                         .ToArray();
                     scenarioNodes[key] = cached;
                 }
-                return cached.Select(Unpack).ToArray();
+                return cached.Select(n => Unpack(n)).ToArray();
             }
         }
 
@@ -290,8 +291,12 @@ namespace Parsek.Tests
         /// production loader reads besides its log context, so a hit writes the
         /// same four fields the loader would (as fresh copies). A load that throws is not
         /// cached and throws again on the next call.
+        ///
+        /// <paramref name="withoutParts"/> leaves the PART nodes out of the copies, for a test that
+        /// reads only the vessel's own values and its ORBIT: they are nearly all of a snapshot, and a
+        /// sweep that loads every fixture several times spends most of its time copying them.
         /// </summary>
-        internal static void LoadSnapshotSidecars(Recording rec, string vesselPath, string ghostPath)
+        internal static void LoadSnapshotSidecars(Recording rec, string vesselPath, string ghostPath, bool withoutParts = false)
         {
             if (rec == null)
             {
@@ -312,10 +317,15 @@ namespace Parsek.Tests
                         Mode = rec.GhostSnapshotMode,
                         Guid = rec.RecordedVesselGuid,
                     };
+                    if (withoutParts)
+                    {
+                        rec.VesselSnapshot = Unpack(snapshots[key].Vessel, true);
+                        rec.GhostVisualSnapshot = Unpack(snapshots[key].Ghost, true);
+                    }
                     return;
                 }
-                rec.VesselSnapshot = Unpack(r.Vessel);
-                rec.GhostVisualSnapshot = Unpack(r.Ghost);
+                rec.VesselSnapshot = Unpack(r.Vessel, withoutParts);
+                rec.GhostVisualSnapshot = Unpack(r.Ghost, withoutParts);
                 rec.GhostSnapshotMode = r.Mode;
                 if (guidUnknown && !string.IsNullOrEmpty(r.Guid))
                     rec.RecordedVesselGuid = r.Guid;

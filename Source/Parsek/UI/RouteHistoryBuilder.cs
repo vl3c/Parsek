@@ -34,13 +34,20 @@ namespace Parsek
     /// Cargo reads amount first everywhere ("150.0 LiquidFuel, 40.0 Oxidizer"), as the Sent
     /// cost and a short delivery do. Stored parts in a held reason are named by
     /// <c>partTitle</c> (the part's title; the raw name when it does not resolve).
+    /// <para><b>A warp catch-up of more than three runs</b> (<see cref="RouteEvent.CatchUpUT"/>,
+    /// owner ruling R8, 2026-12-16) shows one row per stop with the totals, at its last run there:
+    /// "Runs 13 to 60: Delivered 19,200.0 LiquidFuel, held 4 times (cost 9,600.0 Ore)". The holds
+    /// are the runs held between its first and last run; a hold before its first or after its last run keeps
+    /// its row. The holds and the cost stand on its first summary row only. Runs flown at 1x, runs
+    /// sent by Send once and catch-ups of up to three runs keep a row per event.</para>
     /// N is the run's position in dispatch order (a run's first row assigns it). The input
-    /// is the route event log (<see cref="Logistics.RouteEventLog.Events"/>), so a run a
+    /// is the route event log's stored rows (<see cref="Logistics.RouteEventLog.StoredRows"/>;
+    /// the expanded <c>Events</c> give the same rows), so a run a
     /// rewind retired is simply absent, its debit with it. Debit rows (origin cargo)
     /// are not shown as rows: their cost is folded into the run's Sent row, and a
     /// debit with no Sent row of its own adds nothing. Pure: names come through the resolvers.
     /// </summary>
-    internal static class RouteHistoryBuilder
+    internal static partial class RouteHistoryBuilder
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
@@ -77,13 +84,42 @@ namespace Parsek
                     debitByRun[d.RouteCycleId] = d;
             }
 
-            var runOrdinal = new Dictionary<string, int>(StringComparer.Ordinal);
+            CatchUpRuns[] catchUps = FindSummarizedCatchUps(els, routeId, out List<CatchUpRuns> summaries);
+            var runOrdinal = new RunOrdinals();
             int order = 0;
             for (int i = 0; i < els.Count; i++)
             {
                 RouteEvent a = els[i];
                 if (a == null || !string.Equals(a.RouteId, routeId, StringComparison.Ordinal))
                     continue;
+                CatchUpRuns catchUp = catchUps[i];
+                if (catchUp != null && !(a.Type == RouteEventType.RouteHeld && i > catchUp.LastRunIndex))
+                {
+                    if (a.RunTable == null)
+                    {
+                        catchUp.Add(a, 1, a.HistoryUT, ref order);
+                        if (a.Type == RouteEventType.RouteDispatched)
+                            catchUp.NoteRuns(runOrdinal.Of(a.RouteCycleId), 1);
+                        continue;
+                    }
+                    RouteRunTable table = a.RunTable;
+                    bool opensCatchUp = !catchUp.HasRuns;
+                    catchUp.NoteRuns(runOrdinal.AddFolded(table.RunCount), table.RunCount);
+                    bool sent = false;
+                    for (int t = 0; t < table.RowsPerRun; t++)
+                    {
+                        RouteEvent first = table.Template[t];
+                        sent |= first.Type == RouteEventType.RouteDispatched;
+                        if (first.Type == RouteEventType.RouteHeld && opensCatchUp && !sent)
+                        {
+                            // A hold before the catch-up's first run is not between its runs.
+                            rows.Add(new KeyValuePair<int, StructureStep>(order++, HeldRow(table.RowAt(t),
+                                originPlace, originVessel, vesselByPid, partTitle, routeName)));
+                        }
+                        catchUp.Add(first, table.RunCount, table.InstantOf(table.RunCount - 1, t), ref order);
+                    }
+                    continue;
+                }
                 StructureStep step;
                 switch (a.Type)
                 {
@@ -100,9 +136,7 @@ namespace Parsek
                     }
                     case RouteEventType.RouteCargoPickedUp:
                     {
-                        string vessel = (a.RouteOriginVesselPid != 0u && vesselByPid != null
-                                ? vesselByPid(a.RouteOriginVesselPid) : null)
-                            ?? (stopVessel != null ? stopVessel(a.RouteStopIndex) : null);
+                        string vessel = PickupVessel(a, stopVessel, vesselByPid);
                         step = Row(a.HistoryUT, StructureStepKind.Dock,
                             RunPrefix(runOrdinal, a.RouteCycleId) + "Picked up "
                                 + Amounts(null, a.RouteResourceManifest, a.RouteInventoryManifest)
@@ -121,17 +155,8 @@ namespace Parsek
                             Or(stopVessel != null ? stopVessel(a.RouteStopIndex) : null));
                         break;
                     case RouteEventType.RouteHeld:
-                    {
-                        HeldPlace(a, originPlace, originVessel, vesselByPid,
-                            out string heldPlace, out string heldVessel);
-                        step = Row(a.HistoryUT, StructureStepKind.Terminal,
-                            LogisticsHoldPresentation.FormatHistoryHeldRow(
-                                LogisticsHoldPresentation.DescribeHoldForHistory(
-                                    a.RouteHoldKind, HeldDetailForDisplay(a, routeName),
-                                    a.RouteHoldShortfall, partTitle)),
-                            heldPlace, heldVessel);
+                        step = HeldRow(a, originPlace, originVessel, vesselByPid, partTitle, routeName);
                         break;
-                    }
                     case RouteEventType.RoutePaused:
                         step = Row(a.HistoryUT, StructureStepKind.Terminal, PausedLabel(a.RouteEndpointReason),
                             StructureLocationFormatter.Missing, StructureLocationFormatter.Missing);
@@ -163,6 +188,9 @@ namespace Parsek
                 }
                 rows.Add(new KeyValuePair<int, StructureStep>(order++, step));
             }
+
+            foreach (CatchUpRuns catchUp in summaries)
+                AddSummaryRows(catchUp, rows, ref order, originPlace, originVessel, stopPlace, stopVessel, vesselByPid);
 
             // Time order; log order breaks ties (a run's Sent before its first cargo row).
             rows.Sort((x, y) =>
@@ -331,16 +359,55 @@ namespace Parsek
             return cells;
         }
 
-        private static string RunPrefix(Dictionary<string, int> ordinals, string cycleId)
+        private static string PickupVessel(
+            RouteEvent a, Func<int, string> stopVessel, Func<uint, string> vesselByPid)
         {
-            if (string.IsNullOrEmpty(cycleId))
-                return "";
-            if (!ordinals.TryGetValue(cycleId, out int n))
+            return (a.RouteOriginVesselPid != 0u && vesselByPid != null
+                    ? vesselByPid(a.RouteOriginVesselPid) : null)
+                ?? (stopVessel != null ? stopVessel(a.RouteStopIndex) : null);
+        }
+
+        private static StructureStep HeldRow(
+            RouteEvent a, string originPlace, string originVessel,
+            Func<uint, string> vesselByPid, Func<string, string> partTitle, Func<string, string> routeName)
+        {
+            HeldPlace(a, originPlace, originVessel, vesselByPid, out string heldPlace, out string heldVessel);
+            return Row(a.HistoryUT, StructureStepKind.Terminal,
+                LogisticsHoldPresentation.FormatHistoryHeldRow(
+                    LogisticsHoldPresentation.DescribeHoldForHistory(
+                        a.RouteHoldKind, HeldDetailForDisplay(a, routeName),
+                        a.RouteHoldShortfall, partTitle)),
+                heldPlace, heldVessel);
+        }
+
+        // The run numbers of one route's log: a cycle's first row assigns the next number; the
+        // runs of a folded table take one each, in order.
+        private sealed class RunOrdinals
+        {
+            private readonly Dictionary<string, int> byCycle = new Dictionary<string, int>(StringComparer.Ordinal);
+            private int count;
+
+            internal int Of(string cycleId)
             {
-                n = ordinals.Count + 1;
-                ordinals[cycleId] = n;
+                if (string.IsNullOrEmpty(cycleId))
+                    return 0;
+                if (!byCycle.TryGetValue(cycleId, out int n))
+                    byCycle[cycleId] = n = ++count;
+                return n;
             }
-            return "Run " + n.ToString(IC) + ": ";
+
+            internal int AddFolded(int runs)
+            {
+                int first = count + 1;
+                count += runs;
+                return first;
+            }
+        }
+
+        private static string RunPrefix(RunOrdinals ordinals, string cycleId)
+        {
+            int n = ordinals.Of(cycleId);
+            return n == 0 ? "" : "Run " + n.ToString(IC) + ": ";
         }
 
         // A delivery that fell short: "40.0 of 150.0 LiquidFuel (110.0 did not fit), 2 stored

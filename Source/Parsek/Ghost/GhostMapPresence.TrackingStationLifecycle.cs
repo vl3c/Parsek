@@ -1152,6 +1152,42 @@ namespace Parsek
                 loopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
 
             var chains = GhostChainWalker.ComputeAllGhostChains(RecordingStore.CommittedTrees, currentUT);
+            List<int> eligibleIndices;
+            // The decisions below change no recording's chain fields, loop flag or trajectory, so
+            // they share one chain index; the spawns after them run outside it.
+            CommittedChainIndexScope.Begin(RecordingStore.CommittedRecordings, RecordingStore.StateVersion);
+            try
+            {
+                eligibleIndices = CollectTrackingStationSpawnHandoffs(committed, currentUT, loopUnits, chains);
+            }
+            finally
+            {
+                CommittedChainIndexScope.End();
+            }
+
+            if (eligibleIndices == null || eligibleIndices.Count == 0)
+                return;
+
+            GhostPlaybackLogic.InvalidateVesselCache();
+
+            for (int i = 0; i < eligibleIndices.Count; i++)
+            {
+                RunTrackingStationSpawnHandoffForEligibleIndex(
+                    committed,
+                    eligibleIndices[i],
+                    currentUT,
+                    chains);
+            }
+        }
+
+        /// <summary>The committed indices whose end spawn the Tracking Station runs now (null when
+        /// none). Decides only; the caller spawns.</summary>
+        private static List<int> CollectTrackingStationSpawnHandoffs(
+            IReadOnlyList<Recording> committed,
+            double currentUT,
+            GhostPlaybackLogic.LoopUnitSet loopUnits,
+            Dictionary<uint, GhostChain> chains)
+        {
             var timelineInactiveIds = CurrentTimelineInactiveRecordingIds(committed);
             List<int> eligibleIndices = null;
             for (int i = 0; i < committed.Count; i++)
@@ -1209,20 +1245,7 @@ namespace Parsek
                     eligibleIndices = new List<int>();
                 eligibleIndices.Add(i);
             }
-
-            if (eligibleIndices == null || eligibleIndices.Count == 0)
-                return;
-
-            GhostPlaybackLogic.InvalidateVesselCache();
-
-            for (int i = 0; i < eligibleIndices.Count; i++)
-            {
-                RunTrackingStationSpawnHandoffForEligibleIndex(
-                    committed,
-                    eligibleIndices[i],
-                    currentUT,
-                    chains);
-            }
+            return eligibleIndices;
         }
 
         internal static bool TryRunTrackingStationSpawnHandoffForIndex(

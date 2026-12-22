@@ -5851,6 +5851,11 @@ class B5Params:
                                            # (m, above the air); 0 leaves that
                                            # coast to MechJeb's physics warp.
                                            # Spec key descentAirRailsFloorMeters.
+    park_rails_dwell: bool = False         # True: the PARK dwell is one RAILS warp,
+                                           # as a player waits an orbit out; the park
+                                           # is then recorded as on-rails
+                                           # checkpoints. Replaces the physics warp.
+                                           # Spec key parkDwellOnRails.
     landing_progress_window: float = 900.0
                                            # landing-no-progress window (GAME s):
                                            # the descent must drop
@@ -6518,6 +6523,7 @@ def b5_params_from_dict(params: Dict) -> B5Params:
         landing_deploy_chutes=bool(params.get("landingDeployChutes", False)),
         landing_rcs_adjustment=bool(params.get("landingRcsAdjustment", False)),
         descent_air_floor=float(params.get("descentAirRailsFloorMeters", 0.0)),
+        park_rails_dwell=bool(params.get("parkDwellOnRails", False)),
         landing_progress_window=float(
             params.get("landingProgressWindowSeconds", 900.0)),
         landing_progress_min_drop=float(
@@ -15753,6 +15759,41 @@ def _b5_park_phys_warp_down(state: B5State) -> List[Action]:
     return [Action(ACTION_SET_PHYSICS_WARP, 0.0, text="park exit: physics warp off")]
 
 
+def _b5_park_rails_dwell_step(state: B5State, snapshot: TelemetrySnapshot
+                              ) -> Tuple[B5State, List[Action]]:
+    """One frame of the opt-in RAILS park dwell (``park_rails_dwell``).
+
+    Issues one native warp to PHYSICS_DWELL_TAIL_SECONDS before the dwell ends,
+    once the park has proven stable for the whole debounce at 1x, and ends it on
+    arrival, so the exit gate is read again off rails. A warp that ends early is
+    issued again, at most DESCENT_WARP_MAX_ISSUES times; after that the rest of
+    the dwell runs at 1x and the phase budget bounds it."""
+    ut = snapshot.ut
+    if not _is_finite(ut):
+        return state, []
+    if state.warp_to_cmd is not None:
+        arrived = ut >= state.warp_to_cmd - NODE_WAIT_ARRIVAL_TOLERANCE_SECONDS
+        dropped = (not _is_finite(snapshot.warping_to)
+                   and snapshot.warp_mode != WARP_RAILS
+                   and ut - state.last_warp_issue_ut > PHYSICS_DWELL_TAIL_SECONDS)
+        if not arrived and not dropped:
+            return state, []
+        actions = ([Action(ACTION_CANCEL_WARP, text="park dwell: rails warp arrived")]
+                   if _is_finite(snapshot.warping_to) else [])
+        return replace(state, warp_to_cmd=None, warp_cmd=0), actions
+    target = state.phase_entry_ut + state.params.park_dwell - PHYSICS_DWELL_TAIL_SECONDS
+    if (state.park_stable_streak < state.params.park_debounce
+            or state.phase_warp_issues >= DESCENT_WARP_MAX_ISSUES
+            or target - ut <= PHYSICS_DWELL_TAIL_SECONDS):
+        return state, []
+    return (replace(state, warp_to_cmd=target, warp_cmd=0,
+                    last_warp_issue_ut=float(ut),
+                    phase_warp_issues=state.phase_warp_issues + 1),
+            [Action(ACTION_WARP_TO_UT, target,
+                    text="park dwell: rails warp (remaining=%.0f s)"
+                         % (target + PHYSICS_DWELL_TAIL_SECONDS - ut))])
+
+
 def _b5_park_entry_actions() -> List[Action]:
     """The vehicle configuration the PARKED, COMMITTED recording must capture:
     throttle CUT (nothing is burning when the tree closes), every maneuver node
@@ -16327,10 +16368,11 @@ def _b5_policy_physics_field(state) -> str:
 
 
 def _b5_policy_native_warp(state) -> bool:
-    """A held capture (or opt-in circularize) hand-off or a DESCENT coast warp
-    is the policy's."""
+    """A held capture (or opt-in circularize) hand-off, a DESCENT coast warp or
+    an opt-in rails park dwell is the policy's."""
     return (state.warp_to_cmd is not None
-            and (state.node_wait_ut is not None or state.phase == B5_DESCENT))
+            and (state.node_wait_ut is not None
+                 or state.phase in (B5_DESCENT, B5_PARK)))
 
 
 @_policy_warp_terminal_teardown(_b5_policy_physics_field, _b5_policy_native_warp)
@@ -17949,6 +17991,12 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
         # lines per park).
         streak = (min(state.park_stable_streak + 1, state.params.park_debounce)
                   if stable else 0)
+        # A frame on rails holds the attitude frozen, so it proves no stability:
+        # the exit needs a full debounce of frames read after the rails dwell.
+        rails_dwell = state.params.park_rails_dwell
+        if rails_dwell and (state.warp_to_cmd is not None
+                            or snapshot.warp_mode == WARP_RAILS):
+            streak = 0
         st = replace(state, peak_apoapsis=peak, park_stable_streak=streak,
                      park_ever_stable=(state.park_ever_stable
                                        or streak >= state.params.park_debounce))
@@ -17992,12 +18040,16 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
         # emits nothing. This is NOT a coast phase, so the no-1x-coast invariant
         # (COAST-TO-TARGET / TARGET-FLYBY) does not apply.
         warp_actions: List[Action] = []
-        if st.warp_to_cmd is not None or _is_finite(snapshot.warping_to):
+        if rails_dwell and st.warp_to_cmd is not None and not _b5_over_budget(st, snapshot):
+            st, warp_actions = _b5_park_rails_dwell_step(st, snapshot)
+        elif st.warp_to_cmd is not None or _is_finite(snapshot.warping_to):
             st = replace(st, warp_to_cmd=None, warp_cmd=0)
             warp_actions.append(Action(ACTION_CANCEL_WARP))
         elif st.warp_cmd != 0 or snapshot.warp_mode == WARP_RAILS:
             st = replace(st, warp_cmd=0)
             warp_actions.append(Action(ACTION_SET_RAILS_WARP, 0.0))
+        elif rails_dwell:
+            st, warp_actions = _b5_park_rails_dwell_step(st, snapshot)
         elif state.params.park_physics_warp:
             # MISSION WARP POLICY (2026-10-01): the dwell checks a tumble
             # ceiling (angular velocity, a physics reading) and IS the
@@ -21548,7 +21600,7 @@ def evaluate_tdock_assertions(frames, params: TDockParams, phases_reached=(),
 # gate lines per hold carry the measured spin: holdStartAngV (the read on the frame SAS
 # was asked) and holdCalmAngV (the read that passed).
 #
-# THE PHASING TRANSFER (phasing, OFF by default; lane PHC-0, plan T5.0f): the second
+# THE PHASING TRANSFER (phasing, OFF by default; lanes PHC-0 / PHC-1, plan T5.0f): the second
 # station is NOT parked beside the first. The spec has already put it on the first
 # station's orbit with a lead (two seam SetVesselOrbit shifts before the recording),
 # and leg 1's coast does not hand over to SP-TARGET2. The tug instead flies an RCS
@@ -21568,7 +21620,8 @@ def evaluate_tdock_assertions(frames, params: TDockParams, phases_reached=(),
 #   SP-XF-COAST  (after burn 1) AutoPilot off, SAS on, target the second station; once the
 #                orbit settles, schedule burn 2 half a lap past xfer_laps whole laps of the
 #                measured transfer orbit after burn 1's midpoint (so it burns opposite
-#                burn 1 and the arrival orbit keeps the start orbit's shape), and rails-warp
+#                burn 1 and the arrival orbit keeps the start orbit's shape; xfer_laps 0 is
+#                PHC-1's direct transfer, half a lap and no more), and rails-warp
 #                to xfer_align_lead before it
 #   SP-XF-ALIGN / SP-XF-BURN again (burn 2)
 #   SP-XF-MEET   AutoPilot off, SAS on; fit the last target distances (squared distance is
