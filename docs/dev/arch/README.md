@@ -882,34 +882,6 @@ for instructions, and the leaks of the headless ones (`*`):
 | Controllers | 5,061 | 42% | 29% | 13% | 375,108 | 64% | 48% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,254 | 66% | 49% | 17% | 56,455 | 80% | 65% |  |
-<<<<<<< HEAD
-| RaceCore * | 180 | 0% | 0% | 0% | 8,204 | 0% | 0% | 0 |
-| RaceWorld | 175 | 5% | 3% | 2% | 8,257 | 6% | 4% |  |
-=======
-| RaceCore * | 177 | 0% | 0% | 0% | 7,978 | 0% | 0% | 0 |
-| RaceExport | 20 | 10% | 5% | 5% | 1,561 | 1% | 1% |  |
->>>>>>> mp/r3e-01-exchange-vocabulary
-| Core * | 313 | 5% | 2% | 3% | 15,711 | 6% | 2% | 14 |
-| LogIO | 311 | 9% | 5% | 3% | 12,552 | 12% | 8% |  |
-| RaceExport | 89 | 6% | 0% | 6% | 5,429 | 18% | 0% |  |
-| Trajectory * | 372 | 17% | 13% | 3% | 26,860 | 19% | 8% | 80 |
-| Missions * | 1,371 | 10% | 4% | 6% | 123,664 | 20% | 4% | 174 |
-| Timeline * | 121 | 9% | 0% | 9% | 9,286 | 26% | 0% | 5 |
-| GameActions | 2,726 | 19% | 9% | 10% | 193,931 | 30% | 16% |  |
-| Recording | 4,504 | 21% | 14% | 7% | 354,692 | 31% | 19% |  |
-| Logistics | 1,469 | 17% | 7% | 10% | 134,714 | 31% | 11% |  |
-| SwitchIntent | 74 | 22% | 3% | 19% | 8,383 | 32% | 1% |  |
-| MapRender | 753 | 15% | 7% | 8% | 30,993 | 34% | 20% |  |
-| Rewind | 1,344 | 19% | 8% | 11% | 119,427 | 34% | 11% |  |
-| Reaim * | 374 | 10% | 4% | 6% | 24,996 | 35% | 16% | 42 |
-| Crew | 358 | 22% | 15% | 6% | 29,117 | 36% | 19% |  |
-| Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
-| Display | 372 | 24% | 19% | 5% | 33,216 | 48% | 42% |  |
-| Ghost | 4,297 | 33% | 25% | 9% | 331,821 | 56% | 46% |  |
-| UI | 2,430 | 35% | 23% | 13% | 136,258 | 56% | 41% |  |
-| Controllers | 5,061 | 42% | 29% | 13% | 375,108 | 64% | 48% |  |
-| Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
-| Patches | 1,254 | 66% | 49% | 17% | 56,455 | 80% | 65% |  |
 At the pin: 315 leaks in 141 methods, 36 seam calls.
 The live things leaked to most: `UnityEngine.Object` 52, `CelestialBody` 50, `Orbit` 43, `Vessel` 23, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
